@@ -1,0 +1,120 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Auth;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Handler for admin login command
+/// </summary>
+public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand, TokenResponse>
+{
+    private readonly IAdminRepository _adminRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly IJwtService _jwtService;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public AdminLoginCommandHandler(
+        IAdminRepository adminRepository,
+        IRefreshTokenRepository refreshTokenRepository,
+        IPasswordHasher passwordHasher,
+        IJwtService jwtService,
+        IUnitOfWork unitOfWork)
+    {
+        _adminRepository = adminRepository;
+        _refreshTokenRepository = refreshTokenRepository;
+        _passwordHasher = passwordHasher;
+        _jwtService = jwtService;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result<TokenResponse>> Handle(AdminLoginCommand request, CancellationToken ct)
+    {
+        // Find admin by username
+        var admin = await _adminRepository.GetByUsernameAsync(request.Username, ct);
+        if (admin == null)
+        {
+            return Error.Unauthorized("Invalid username or password");
+        }
+
+        // Check if locked out
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        {
+            return Error.Unauthorized($"Account is locked until {admin.LockoutEnd:g}");
+        }
+
+        // Verify password
+        if (!_passwordHasher.Verify(request.Password, admin.PasswordHash))
+        {
+            // Record failed attempt
+            admin.FailedLoginAttempts++;
+            if (admin.FailedLoginAttempts >= 5)
+            {
+                admin.LockoutEnd = DateTime.UtcNow.AddMinutes(15);
+            }
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return Error.Unauthorized("Invalid username or password");
+        }
+
+        // Get admin with roles for token generation
+        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        
+        // Extract roles and permissions
+        var roles = adminWithRoles?.AdminRoles
+            .Where(ar => ar.IsActive && !ar.IsDeleted)
+            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+            .Select(ar => ar.Role.Code)
+            .Distinct()
+            .ToList() ?? [];
+
+        var permissions = adminWithRoles?.AdminRoles
+            .Where(ar => ar.IsActive && !ar.IsDeleted)
+            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+            .SelectMany(ar => ar.Role.RolePermissions)
+            .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
+            .Distinct()
+            .ToList() ?? [];
+
+        // Get primary site (first non-global role's site)
+        var siteId = adminWithRoles?.AdminRoles
+            .FirstOrDefault(ar => ar.SiteId.HasValue)?.SiteId;
+
+        // Generate tokens
+        var accessToken = _jwtService.GenerateAdminToken(admin.Id, admin.Username, roles, permissions, siteId);
+        var refreshTokenValue = _jwtService.GenerateRefreshToken();
+
+        // Create refresh token entity
+        var refreshToken = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            AdminId = admin.Id,
+            Token = refreshTokenValue,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            DeviceInfo = request.DeviceInfo,
+            IpAddress = request.IpAddress,
+            IsActive = true
+        };
+
+        await _refreshTokenRepository.AddAsync(refreshToken, ct);
+
+        // Update admin login info
+        admin.LastLoginAt = DateTime.UtcNow;
+        admin.FailedLoginAttempts = 0;
+        admin.LockoutEnd = null;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return new TokenResponse(
+            AccessToken: accessToken,
+            RefreshToken: refreshTokenValue,
+            ExpiresAt: DateTime.UtcNow.AddHours(1)
+        );
+    }
+}

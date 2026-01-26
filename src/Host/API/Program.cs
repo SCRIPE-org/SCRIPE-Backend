@@ -1,6 +1,7 @@
 using Core.Application;
 using Core.Infrastructure;
 using Identity.Infrastructure;
+using Identity.Application;
 using Microsoft.OpenApi.Models;
 using Serilog;
 
@@ -24,7 +25,6 @@ builder.Services.AddSwaggerGen(c =>
         Description = "Modular Monolith API using CQRS and DDD"
     });
 
-    // Validating JWT on Swagger
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -32,7 +32,7 @@ builder.Services.AddSwaggerGen(c =>
         Scheme = "Bearer",
         BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "Enter 'Bearer' [space] and then your valid token in the text input below.\r\n\r\nExample: \"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\""
+        Description = "Enter 'Bearer' [space] and then your valid token"
     });
 
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
@@ -51,9 +51,10 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// Register Modules
-builder.Services.AddCoreApplication(typeof(Identity.Application.DependencyInjection));
-builder.Services.AddCoreInfrastructure(builder.Configuration);
+// Register Core Application (MediatR, Behaviors)
+builder.Services.AddCoreApplication(Identity.Application.DependencyInjection.GetAssembly());
+
+// Register Identity Module (DbContext, Repositories, Services, JWT Auth)
 builder.Services.AddIdentityModule(builder.Configuration);
 
 // Add CORS

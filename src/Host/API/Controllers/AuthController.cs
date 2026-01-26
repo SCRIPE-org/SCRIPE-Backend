@@ -1,0 +1,97 @@
+using Identity.Application.Commands.Auth;
+using Identity.Application.DTOs.Auth;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class AuthController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public AuthController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Admin login
+    /// </summary>
+    [HttpPost("admin/login")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> AdminLogin([FromBody] AdminLoginRequest request)
+    {
+        var command = new AdminLoginCommand(
+            request.Username,
+            request.Password,
+            request.DeviceInfo,
+            HttpContext.Connection.RemoteIpAddress?.ToString()
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : Unauthorized(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Refresh access token
+    /// </summary>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
+    {
+        var command = new RefreshTokenCommand(
+            request.RefreshToken,
+            Request.Headers.UserAgent.ToString(),
+            HttpContext.Connection.RemoteIpAddress?.ToString()
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : Unauthorized(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get current user info
+    /// </summary>
+    [HttpGet("me")]
+    [Authorize]
+    [ProducesResponseType(typeof(CurrentUserResponse), StatusCodes.Status200OK)]
+    public IActionResult GetCurrentUser()
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var username = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value;
+        var isAdmin = User.FindFirst("admin")?.Value == "true";
+        var siteId = User.FindFirst("siteId")?.Value;
+        
+        var roles = User.FindAll(System.Security.Claims.ClaimTypes.Role)
+            .Select(c => c.Value).ToList();
+        
+        var permissions = User.FindAll("permission")
+            .Select(c => c.Value).ToList();
+
+        return Ok(new CurrentUserResponse(
+            Id: userId ?? "",
+            Username: username ?? "",
+            FirstName: null,
+            LastName: null,
+            Email: null,
+            IsAdmin: isAdmin,
+            SiteId: siteId,
+            SiteName: null,
+            Roles: roles,
+            Permissions: permissions
+        ));
+    }
+}
