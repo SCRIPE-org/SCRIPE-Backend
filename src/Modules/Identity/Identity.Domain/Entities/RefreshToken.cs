@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// RefreshToken entity - PURE DATA CLASS.  
+/// RefreshToken entity - PURE DATA CLASS.
 /// </summary>
 public class RefreshToken : Entity<Guid>
 {
@@ -29,6 +29,14 @@ public class RefreshToken : Entity<Guid>
 
     [MaxLength(50)]
     public string? IpAddress { get; set; }
+
+    public void Revoke(string reason, string? ipAddress = null, string? replacedByToken = null)
+    {
+        RevokedAt = DateTime.UtcNow;
+        RevokedReason = reason;
+        IpAddress = ipAddress;
+        ReplacedByToken = replacedByToken;
+    }
 
     // Navigation
     public virtual User? User { get; set; }

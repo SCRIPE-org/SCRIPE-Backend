@@ -28,6 +28,9 @@ public class Permission : Entity<Guid>
 
     public bool IsSystem { get; set; }
 
+    // Computed
+    public string PermissionCode => $"{Resource}.{Action}";
+
     // Navigation
     public virtual ICollection<RolePermission> RolePermissions { get; set; } = [];
 }

@@ -21,6 +21,15 @@ public class OtpCode : Entity<Guid>
     public int MaxAttempts { get; set; } = 5;
     public bool IsUsed { get; set; }
 
+    [Required]
+    [MaxLength(200)]
+    public string Email { get; set; } = null!;
+
+    public void Invalidate()
+    {
+        IsUsed = true;
+    }
+
     // Navigation
     public virtual User? User { get; set; }
     public virtual Admin? Admin { get; set; }

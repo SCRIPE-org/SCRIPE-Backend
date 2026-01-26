@@ -30,7 +30,8 @@ public class AdminsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] bool? isActive = null)
+        [FromQuery] bool? isActive = null
+    )
     {
         var query = new GetAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
@@ -52,9 +53,7 @@ public class AdminsController : ControllerBase
         var query = new GetAdminByIdQuery(id);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -83,12 +82,18 @@ public class AdminsController : ControllerBase
         {
             return result.Error.Type switch
             {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message })
+                Core.Application.Common.ErrorType.Conflict => Conflict(
+                    new { error = result.Error.Message }
+                ),
+                _ => BadRequest(new { error = result.Error.Message }),
             };
         }
 
-        return CreatedAtAction(nameof(GetAdmin), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetAdmin),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -115,9 +120,13 @@ public class AdminsController : ControllerBase
         {
             return result.Error.Type switch
             {
-                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message })
+                Core.Application.Common.ErrorType.Conflict => Conflict(
+                    new { error = result.Error.Message }
+                ),
+                Core.Application.Common.ErrorType.NotFound => NotFound(
+                    new { error = result.Error.Message }
+                ),
+                _ => BadRequest(new { error = result.Error.Message }),
             };
         }
 
@@ -131,13 +140,15 @@ public class AdminsController : ControllerBase
     [PermissionRequired("admins.assign_roles")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RemoveRole(string id, string roleId, [FromQuery] string? siteId = null)
+    public async Task<IActionResult> RemoveRole(
+        string id,
+        string roleId,
+        [FromQuery] string? siteId = null
+    )
     {
         var command = new RemoveRoleFromAdminCommand(id, roleId, siteId);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? NoContent()
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
 }
