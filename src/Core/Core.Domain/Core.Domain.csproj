@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>Core.Domain</RootNamespace>
+    <AssemblyName>Core.Domain</AssemblyName>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Enable latest C# features -->
+    <LangVersion>latest</LangVersion>
+    <!-- Enable analyzers for best practices -->
+    <AnalysisLevel>latest-All</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+</Project>

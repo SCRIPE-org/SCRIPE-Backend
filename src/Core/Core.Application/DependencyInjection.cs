@@ -1,0 +1,47 @@
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Core.Application;
+
+/// <summary>
+/// Extension methods for registering Core.Application services
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add Core Application services to the DI container
+    /// </summary>
+    public static IServiceCollection AddCoreApplication(
+        this IServiceCollection services,
+        params Type[] handlerAssemblyMarkerTypes)
+    {
+        // Register MediatR with specified assemblies
+        services.AddMediatR(cfg =>
+        {
+            cfg.RegisterServicesFromAssemblyContaining(typeof(DependencyInjection));
+
+            foreach (var markerType in handlerAssemblyMarkerTypes)
+            {
+                cfg.RegisterServicesFromAssemblyContaining(markerType);
+            }
+
+            // Add pipeline behaviors in order
+            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+        });
+
+        // Register validators from all specified assemblies
+        services.AddValidatorsFromAssemblyContaining(typeof(DependencyInjection));
+        foreach (var markerType in handlerAssemblyMarkerTypes)
+        {
+            services.AddValidatorsFromAssemblyContaining(markerType);
+        }
+
+        // Register DateTimeProvider
+        services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
+
+        return services;
+    }
+}

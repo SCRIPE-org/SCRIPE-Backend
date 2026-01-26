@@ -1,0 +1,36 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Identity.Domain.Entities;
+
+/// <summary>
+/// RefreshToken entity - PURE DATA CLASS.  
+/// </summary>
+public class RefreshToken : Entity<Guid>
+{
+    public Guid? UserId { get; set; }
+    public Guid? AdminId { get; set; }
+
+    [Required]
+    [MaxLength(500)]
+    public string Token { get; set; } = null!;
+
+    public DateTime ExpiresAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+
+    [MaxLength(500)]
+    public string? ReplacedByToken { get; set; }
+
+    [MaxLength(200)]
+    public string? RevokedReason { get; set; }
+
+    [MaxLength(500)]
+    public string? DeviceInfo { get; set; }
+
+    [MaxLength(50)]
+    public string? IpAddress { get; set; }
+
+    // Navigation
+    public virtual User? User { get; set; }
+    public virtual Admin? Admin { get; set; }
+}

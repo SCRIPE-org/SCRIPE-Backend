@@ -1,0 +1,71 @@
+using Core.Application.Common;
+using FluentValidation;
+using MediatR;
+
+namespace Core.Application.Behaviors;
+
+/// <summary>
+/// MediatR pipeline behavior that validates requests using FluentValidation.
+/// Runs before the handler and returns validation errors as Result.Failure.
+/// </summary>
+/// <typeparam name="TRequest">The request type</typeparam>
+/// <typeparam name="TResponse">The response type</typeparam>
+public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : notnull
+    where TResponse : Result
+{
+    private readonly IEnumerable<IValidator<TRequest>> _validators;
+
+    public ValidationBehavior(IEnumerable<IValidator<TRequest>> validators)
+    {
+        _validators = validators;
+    }
+
+    public async Task<TResponse> Handle(
+        TRequest request,
+        RequestHandlerDelegate<TResponse> next,
+        CancellationToken cancellationToken)
+    {
+        if (!_validators.Any())
+        {
+            return await next();
+        }
+
+        var context = new ValidationContext<TRequest>(request);
+
+        var validationResults = await Task.WhenAll(
+            _validators.Select(v => v.ValidateAsync(context, cancellationToken)));
+
+        var failures = validationResults
+            .SelectMany(r => r.Errors)
+            .Where(f => f != null)
+            .ToList();
+
+        if (failures.Count != 0)
+        {
+            var errorMessages = string.Join("; ", failures.Select(f => f.ErrorMessage));
+            var error = Error.Validation(errorMessages);
+
+            // Create failure result - we need to handle both Result and Result<T>
+            if (typeof(TResponse) == typeof(Result))
+            {
+                return (TResponse)(object)Result.Failure(error);
+            }
+
+            // For Result<T>, we need to create a failure using reflection or a factory
+            var resultType = typeof(TResponse);
+            if (resultType.IsGenericType && resultType.GetGenericTypeDefinition() == typeof(Result<>))
+            {
+                var valueType = resultType.GetGenericArguments()[0];
+                var failureMethod = typeof(Result)
+                    .GetMethod(nameof(Result.Failure), 1, [typeof(Error)])!
+                    .MakeGenericMethod(valueType);
+                return (TResponse)failureMethod.Invoke(null, [error])!;
+            }
+
+            return (TResponse)(object)Result.Failure(error);
+        }
+
+        return await next();
+    }
+}
