@@ -1,7 +1,9 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,6 +31,17 @@ public static class DependencyInjection
         services.Configure<IdEncryptionOptions>(
             configuration.GetSection(IdEncryptionOptions.SectionName));
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
+
+        // Register CurrentUser service
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUserService>();
+
+        // Register Permission Checker
+        services.AddScoped<IPermissionChecker, PermissionChecker>();
+
+        // Register Dynamic Permission Policy Provider
+        services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
+        services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         return services;
     }

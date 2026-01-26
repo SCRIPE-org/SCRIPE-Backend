@@ -1,0 +1,56 @@
+using System.Security.Claims;
+using Core.Application.Abstractions;
+using Microsoft.AspNetCore.Http;
+
+namespace Core.Infrastructure.Services;
+
+/// <summary>
+/// Implementation of ICurrentUser using HttpContext
+/// </summary>
+public class CurrentUserService : ICurrentUser
+{
+    private readonly IHttpContextAccessor _httpContextAccessor;
+
+    public CurrentUserService(IHttpContextAccessor httpContextAccessor)
+    {
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
+
+    public Guid? Id
+    {
+        get
+        {
+            var id = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            return Guid.TryParse(id, out var result) ? result : null;
+        }
+    }
+
+    public string? Username => User?.FindFirst(ClaimTypes.Name)?.Value;
+
+    public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
+
+    public bool IsAdmin => User?.FindFirst("admin")?.Value == "true";
+
+    public Guid? SiteId
+    {
+        get
+        {
+            var siteId = User?.FindFirst("siteId")?.Value;
+            return Guid.TryParse(siteId, out var result) ? result : null;
+        }
+    }
+
+    public IEnumerable<string> Roles => 
+        User?.FindAll(ClaimTypes.Role).Select(c => c.Value) ?? [];
+
+    public IEnumerable<string> Permissions => 
+        User?.FindAll("permission").Select(c => c.Value) ?? [];
+
+    public bool HasPermission(string permission) => 
+        Permissions.Contains(permission);
+
+    public bool HasRole(string role) => 
+        Roles.Contains(role);
+}

@@ -1,16 +1,16 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Commands.Admin;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Admin;
 using MediatR;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[AdminOnly]  // Only admins can access this controller
 public class AdminsController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -24,6 +24,7 @@ public class AdminsController : ControllerBase
     /// Get paginated list of admins
     /// </summary>
     [HttpGet]
+    [PermissionRequired("admins.view")]
     [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdmins(
         [FromQuery] int page = 1,
@@ -43,6 +44,7 @@ public class AdminsController : ControllerBase
     /// Get admin by ID
     /// </summary>
     [HttpGet("{id}")]
+    [PermissionRequired("admins.view")]
     [ProducesResponseType(typeof(AdminResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAdmin(string id)
@@ -59,6 +61,7 @@ public class AdminsController : ControllerBase
     /// Create new admin
     /// </summary>
     [HttpPost]
+    [PermissionRequired("admins.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]

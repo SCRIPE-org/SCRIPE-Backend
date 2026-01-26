@@ -1,89 +1,52 @@
 namespace Core.Application.Abstractions;
 
 /// <summary>
-/// Abstraction for accessing the current authenticated user's context.
-/// Injected into services that need user information.
+/// Current user context - provides information about the authenticated user
 /// </summary>
 public interface ICurrentUser
 {
     /// <summary>
-    /// Current user's ID. Throws if not authenticated.
+    /// User or Admin ID
     /// </summary>
-    Guid UserId { get; }
-
-    /// <summary>
-    /// Current user's ID or null if not authenticated
-    /// </summary>
-    Guid? UserIdOrDefault { get; }
+    Guid? Id { get; }
 
     /// <summary>
     /// Username
     /// </summary>
-    string Username { get; }
+    string? Username { get; }
 
     /// <summary>
-    /// User's email address
-    /// </summary>
-    string? Email { get; }
-
-    /// <summary>
-    /// User's phone number
-    /// </summary>
-    string? PhoneNumber { get; }
-
-    /// <summary>
-    /// User's first name
-    /// </summary>
-    string? FirstName { get; }
-
-    /// <summary>
-    /// User's last name
-    /// </summary>
-    string? LastName { get; }
-
-    /// <summary>
-    /// Full display name
-    /// </summary>
-    string FullName => $"{FirstName} {LastName}".Trim();
-
-    /// <summary>
-    /// Current site/tenant ID for multi-tenancy
-    /// </summary>
-    Guid? SiteId { get; }
-
-    /// <summary>
-    /// User's roles
-    /// </summary>
-    IReadOnlyCollection<string> Roles { get; }
-
-    /// <summary>
-    /// User's permissions (granular)
-    /// </summary>
-    IReadOnlyCollection<string> Permissions { get; }
-
-    /// <summary>
-    /// Whether the user is authenticated
+    /// Is the user authenticated
     /// </summary>
     bool IsAuthenticated { get; }
 
     /// <summary>
-    /// Whether the user is a system administrator
+    /// Is the user an admin (vs a client user)
     /// </summary>
     bool IsAdmin { get; }
 
     /// <summary>
-    /// Check if user has a specific role
+    /// Admin's primary site ID (null for global admins)
     /// </summary>
-    bool HasRole(string role);
+    Guid? SiteId { get; }
 
     /// <summary>
-    /// Check if user has a specific permission
+    /// Admin's role codes
+    /// </summary>
+    IEnumerable<string> Roles { get; }
+
+    /// <summary>
+    /// Admin's permission codes (resource.action format)
+    /// </summary>
+    IEnumerable<string> Permissions { get; }
+
+    /// <summary>
+    /// Check if current admin has a specific permission
     /// </summary>
     bool HasPermission(string permission);
 
     /// <summary>
-    /// Check if user has permission for a resource action
+    /// Check if current admin has a specific role
     /// </summary>
-    bool HasPermission(string resource, string action) =>
-        HasPermission($"{resource}.{action}");
+    bool HasRole(string role);
 }

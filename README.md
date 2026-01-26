@@ -1,119 +1,107 @@
 # Template.CQRS
 
-> **.NET 8 Clean Architecture Template** with CQRS, DDD, and Dynamic RBAC Permission System
+> **.NET 8 Modular Monolith Template** with CQRS, DDD, and Dynamic RBAC
 
 ## 🏗️ Architecture
 
 ```
 src/
-├── Core/                           # Shared Kernel
-│   ├── Core.Domain/               # Base entities, interfaces, domain events
-│   ├── Core.Application/          # CQRS abstractions, Result pattern, behaviors
-│   └── Core.Infrastructure/       # Generic repository, UoW, interceptors
-│
-└── Modules/
-    └── Identity/                  # Authentication & Authorization Module
-        ├── Identity.Domain/       # User, Admin, Role, Permission, Site entities
-        ├── Identity.Application/  # DTOs, Mapping, Commands, Queries
-        └── Identity.Infrastructure/ # Repositories, DbContext, EF configurations
+├── Core/                    # Shared Kernel
+│   ├── Core.Domain/        # Base entities, interfaces
+│   ├── Core.Application/   # CQRS, Result pattern, Authorization
+│   └── Core.Infrastructure/# Repository, UoW, ID encryption
+├── Modules/
+│   └── Identity/           # Authentication & Authorization
+│       ├── Identity.Domain/
+│       ├── Identity.Application/
+│       └── Identity.Infrastructure/
+└── Host/
+    └── API/                # Entry point
 ```
 
-## ✨ Features
+## ✨ Key Features
 
-### Core Framework
+- **CQRS** with MediatR + FluentValidation
+- **Result Pattern** for error handling
+- **ID Encryption** (AES) for API security
+- **Dynamic RBAC** with `[PermissionRequired("resource.action")]`
+- **Multi-tenant** Site hierarchy
+- **JWT Auth** with role/permission claims
 
-- **CQRS Pattern** with MediatR
-- **Result Pattern** for error handling (no exceptions for expected failures)
-- **Pure Data Entities** following Single Responsibility Principle
-- **Domain Events** infrastructure
-- **Audit Trail** automatic via EF Interceptors
-- **Soft Delete** support on all entities
-- **ID Encryption** for secure API responses
+## 🔐 Dynamic Permission System
 
-### Identity Module
+### How It Works
 
-- **Multi-tenant Site Hierarchy** (materialized path for efficient tree queries)
-- **Dynamic RBAC** with Resource.Action permissions
-- **Role-Permission Scoping** (all, own_site, own_site_children, own)
-- **Field-level Restrictions** per role-permission
-- **JWT Authentication** with refresh tokens
-- **Social Auth** ready (Google, Facebook, Apple)
-- **Admin & User** management
+1. **Admins create permissions** via API (e.g., `contracts.approve`)
+2. **Permissions assigned to roles** with scope overrides
+3. **Roles assigned to admins** for specific sites
+4. **JWT includes all permissions** as claims
+5. **`DynamicPermissionPolicyProvider`** creates policies automatically
+6. **Endpoints protected** with `[PermissionRequired("x.y")]`
 
-### DTOs Structure
+### Authorization Attributes
 
-Each entity has separate DTOs:
+| Attribute                     | Description                        |
+| ----------------------------- | ---------------------------------- |
+| `[AdminOnly]`                 | Only authenticated admins          |
+| `[UserOnly]`                  | Only authenticated users (clients) |
+| `[Authenticated]`             | Both admins and users              |
+| `[PermissionRequired("x.y")]` | Admin with specific permission     |
 
-- `Create*Request` - POST operations
-- `Update*Request` - PUT operations
-- `*Response` - GET operations
-- `*ListResponse` - GET list operations
+### Permission Scopes
+
+| Scope               | Access Level     |
+| ------------------- | ---------------- |
+| `all`               | All records      |
+| `own_site`          | User's site only |
+| `own_site_children` | Site + children  |
+| `own`               | Own records only |
 
 ## 🚀 Getting Started
 
-### Prerequisites
+```bash
+# Build
+dotnet build Template.CQRS.sln
 
-- .NET 8 SDK
-- SQL Server (or update connection string for your DB)
+# Run
+dotnet run --project src/Host/API/API.csproj
+```
 
 ### Configuration
 
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=.;Database=TemplateCQRS;Trusted_Connection=True;TrustServerCertificate=True"
+    "DefaultConnection": "Server=.;Database=TemplateCQRS;Trusted_Connection=True"
   },
   "IdEncryption": {
-    "Key": "your-32-character-secret-key-here!"
+    "Key": "your-32-char-secret-key!!"
+  },
+  "Jwt": {
+    "Secret": "your-jwt-secret-min-32-chars",
+    "Issuer": "TemplateCQRS",
+    "Audience": "TemplateCQRS"
   }
 }
 ```
 
-### Registration in Program.cs
+## 📝 API Endpoints
 
-```csharp
-builder.Services.AddCoreApplication(typeof(Identity.Application.DependencyInjection));
-builder.Services.AddCoreInfrastructure(builder.Configuration);
-builder.Services.AddIdentityModule(builder.Configuration);
-```
-
-## 📁 Project Structure
-
-| Project                   | Description                                               |
-| ------------------------- | --------------------------------------------------------- |
-| `Core.Domain`             | Base entity classes, repository interfaces, domain events |
-| `Core.Application`        | MediatR abstractions, behaviors, Result pattern           |
-| `Core.Infrastructure`     | Generic repository, UnitOfWork, EF interceptors           |
-| `Identity.Domain`         | User, Admin, Role, Permission, Site entities              |
-| `Identity.Application`    | DTOs (Create/Update/Response), AutoMapper profiles        |
-| `Identity.Infrastructure` | IdentityDbContext, repositories, EF configurations        |
-
-## 🔐 Permission System
-
-### Permission Format
-
-```
-resource.action (e.g., users.view, contracts.approve)
-```
-
-### Scope Levels
-
-| Scope               | Description                        |
-| ------------------- | ---------------------------------- |
-| `all`               | Access all records                 |
-| `own_site`          | Access records in user's site only |
-| `own_site_children` | Access site and all child sites    |
-| `own`               | Access only own records            |
+| Endpoint                      | Method | Permission                 |
+| ----------------------------- | ------ | -------------------------- |
+| `/api/auth/admin/login`       | POST   | Anonymous                  |
+| `/api/auth/refresh`           | POST   | Anonymous                  |
+| `/api/auth/me`                | GET    | Authenticated              |
+| `/api/admins`                 | GET    | `admins.view`              |
+| `/api/admins/{id}`            | GET    | `admins.view`              |
+| `/api/admins`                 | POST   | `admins.create`            |
+| `/api/permissions`            | POST   | `permissions.create`       |
+| `/api/roles`                  | POST   | `roles.create`             |
+| `/api/roles/{id}/permissions` | POST   | `roles.manage_permissions` |
 
 ## 🛠️ Best Practices
 
-- **SOLID Principles** - Pure data entities, ISP for repositories
+- **SOLID** - Pure data entities, ISP repositories
 - **Clean Architecture** - Dependencies flow inward
 - **CQRS** - Separate read/write models
-- **Repository Pattern** with Unit of Work
-- **Domain Events** for decoupled modules
-- **ID Encryption** for API security
-
-## 📝 License
-
-MIT License
+- **DDD** - Aggregate roots, domain events
