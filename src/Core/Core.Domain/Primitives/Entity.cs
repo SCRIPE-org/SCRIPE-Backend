@@ -18,5 +18,5 @@ public abstract class Entity<TId> : IEntity<TId>, ISoftDeletable
     [MaxLength(500)]
     public string? Notes { get; set; }
 
-    public object GetId() => Id;
+    public object GetIdValue() => Id;
 }

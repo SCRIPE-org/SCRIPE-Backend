@@ -17,6 +17,7 @@ public static class SoftDeletableExtensions
 {
     public static void SoftDelete(this ISoftDeletable entity, Guid? userId)
     {
+        ArgumentNullException.ThrowIfNull(entity);
         entity.IsDeleted = true;
         entity.DeletedAt = DateTime.UtcNow;
         entity.DeletedBy = userId;

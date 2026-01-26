@@ -1,5 +1,5 @@
-using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Identity.Application;
 
@@ -13,8 +13,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
     {
-        // AutoMapper profiles
-        services.AddAutoMapper(Assembly.GetExecutingAssembly());
+        // AutoMapper profiles (v16+ API requires configuration delegate)
+        services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
 
         return services;
     }

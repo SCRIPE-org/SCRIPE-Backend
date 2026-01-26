@@ -19,11 +19,12 @@ public sealed record Error(string Code, string Message)
     public static Error NotFound(string entity, object id) =>
         new($"{entity}.NotFound", $"{entity} with ID '{id}' was not found");
 
-    public static Error Conflict(string message) =>
-        new("Error.Conflict", message);
+    public static Error NotFound(string entity) =>
+        new($"{entity}.NotFound", $"{entity} was not found");
 
-    public static Error Validation(string message) =>
-        new("Error.Validation", message);
+    public static Error Conflict(string message) => new("Error.Conflict", message);
+
+    public static Error Validation(string message) => new("Error.Validation", message);
 
     public static Error Unauthorized(string message = "Unauthorized access") =>
         new("Error.Unauthorized", message);
@@ -31,6 +32,5 @@ public sealed record Error(string Code, string Message)
     public static Error Forbidden(string message = "Access forbidden") =>
         new("Error.Forbidden", message);
 
-    public static Error Problem(string message) =>
-        new("Error.Problem", message);
+    public static Error Problem(string message) => new("Error.Problem", message);
 }

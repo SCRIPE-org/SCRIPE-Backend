@@ -14,17 +14,18 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public DynamicPermissionPolicyProvider(IServiceProvider serviceProvider)
     {
-        var options = serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthorizationOptions>>();
+        var options =
+            serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthorizationOptions>>();
         _fallbackPolicyProvider = new DefaultAuthorizationPolicyProvider(options);
     }
 
     public async Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
     {
         // Handle dynamic permission policies
-        if (policyName.StartsWith(PermissionPrefix))
+        if (policyName.StartsWith(PermissionPrefix, StringComparison.Ordinal))
         {
             var permission = policyName[PermissionPrefix.Length..];
-            
+
             var policy = new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireClaim("admin", "true")
@@ -51,11 +52,9 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
                 .RequireClaim("admin", "false")
                 .Build(),
 
-            "Authenticated" => new AuthorizationPolicyBuilder()
-                .RequireAuthenticatedUser()
-                .Build(),
+            "Authenticated" => new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build(),
 
-            _ => await _fallbackPolicyProvider.GetPolicyAsync(policyName)
+            _ => await _fallbackPolicyProvider.GetPolicyAsync(policyName),
         };
     }
 

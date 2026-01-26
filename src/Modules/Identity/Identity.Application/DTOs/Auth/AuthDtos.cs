@@ -12,7 +12,7 @@ public sealed record LoginRequest(
 );
 
 /// <summary>
-/// DTO for admin login request  
+/// DTO for admin login request
 /// </summary>
 public sealed record AdminLoginRequest(
     [Required] string Username,
@@ -24,11 +24,11 @@ public sealed record AdminLoginRequest(
 /// DTO for registration request
 /// </summary>
 public sealed record RegisterRequest(
-    [Required][MaxLength(100)] string Username,
-    [Required][MinLength(6)] string Password,
-    [Required][Compare("Password")] string ConfirmPassword,
-    [EmailAddress][MaxLength(100)] string? Email,
-    [Phone][MaxLength(20)] string? PhoneNumber
+    [Required] [MaxLength(100)] string Username,
+    [Required] [MinLength(6)] string Password,
+    [Required] [property: Compare("Password")] string ConfirmPassword,
+    [EmailAddress] [MaxLength(100)] string? Email,
+    [Phone] [MaxLength(20)] string? PhoneNumber
 );
 
 /// <summary>
@@ -44,17 +44,15 @@ public sealed record TokenResponse(
 /// <summary>
 /// DTO for refresh token request
 /// </summary>
-public sealed record RefreshTokenRequest(
-    [Required] string RefreshToken
-);
+public sealed record RefreshTokenRequest([Required] string RefreshToken);
 
 /// <summary>
 /// DTO for change password request
 /// </summary>
 public sealed record ChangePasswordRequest(
     [Required] string CurrentPassword,
-    [Required][MinLength(6)] string NewPassword,
-    [Required][Compare("NewPassword")] string ConfirmPassword
+    [Required] [MinLength(6)] string NewPassword,
+    [Required] [property: Compare("NewPassword")] string ConfirmPassword
 );
 
 /// <summary>
@@ -63,29 +61,25 @@ public sealed record ChangePasswordRequest(
 public sealed record ResetPasswordRequest(
     [Required] string Email,
     [Required] string Code,
-    [Required][MinLength(6)] string NewPassword,
-    [Required][Compare("NewPassword")] string ConfirmPassword
+    [Required] [MinLength(6)] string NewPassword,
+    [Required] [property: Compare("NewPassword")] string ConfirmPassword
 );
 
 /// <summary>
 /// DTO for forgot password request
 /// </summary>
-public sealed record ForgotPasswordRequest(
-    [Required][EmailAddress] string Email
-);
+public sealed record ForgotPasswordRequest([Required] [EmailAddress] string Email);
 
 /// <summary>
 /// DTO for verify email/phone request
 /// </summary>
-public sealed record VerifyCodeRequest(
-    [Required] string Code
-);
+public sealed record VerifyCodeRequest([Required] string Code);
 
 /// <summary>
 /// DTO for external login request
 /// </summary>
 public sealed record ExternalLoginRequest(
-    [Required] string Provider,  // "google", "facebook", "apple"
+    [Required] string Provider, // "google", "facebook", "apple"
     [Required] string Token,
     string? DeviceInfo
 );

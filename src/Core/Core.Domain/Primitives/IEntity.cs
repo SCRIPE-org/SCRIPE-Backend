@@ -5,13 +5,14 @@ namespace Core.Domain.Primitives;
 /// </summary>
 public interface IEntity
 {
-    object GetId();
+    object GetIdValue();
 }
 
 /// <summary>
 /// Typed entity interface
 /// </summary>
-public interface IEntity<TId> : IEntity where TId : struct
+public interface IEntity<TId> : IEntity
+    where TId : struct
 {
     TId Id { get; }
 }

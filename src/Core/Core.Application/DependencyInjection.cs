@@ -8,19 +8,20 @@ namespace Core.Application;
 /// <summary>
 /// Extension methods for registering Core.Application services
 /// </summary>
-public static class DependencyInjection
+public static class ApplicationServiceExtensions
 {
     /// <summary>
     /// Add Core Application services to the DI container
     /// </summary>
     public static IServiceCollection AddCoreApplication(
         this IServiceCollection services,
-        params Type[] handlerAssemblyMarkerTypes)
+        params Type[] handlerAssemblyMarkerTypes
+    )
     {
         // Register MediatR with specified assemblies
         services.AddMediatR(cfg =>
         {
-            cfg.RegisterServicesFromAssemblyContaining(typeof(DependencyInjection));
+            cfg.RegisterServicesFromAssemblyContaining(typeof(ApplicationServiceExtensions));
 
             foreach (var markerType in handlerAssemblyMarkerTypes)
             {
@@ -33,7 +34,7 @@ public static class DependencyInjection
         });
 
         // Register validators from all specified assemblies
-        services.AddValidatorsFromAssemblyContaining(typeof(DependencyInjection));
+        services.AddValidatorsFromAssemblyContaining(typeof(ApplicationServiceExtensions));
         foreach (var markerType in handlerAssemblyMarkerTypes)
         {
             services.AddValidatorsFromAssemblyContaining(markerType);

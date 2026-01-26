@@ -1,12 +1,13 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
-using Core.Application.Abstractions;
 using Identity.Application.DTOs.Site;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Site;
 
-public sealed class GetSitesQueryHandler : IQueryHandler<GetSitesQuery, PagedResult<SiteListResponse>>
+public sealed class GetSitesQueryHandler
+    : IQueryHandler<GetSitesQuery, PagedResult<SiteListResponse>>
 {
     private readonly ISiteRepository _siteRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -17,7 +18,10 @@ public sealed class GetSitesQueryHandler : IQueryHandler<GetSitesQuery, PagedRes
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<PagedResult<SiteListResponse>>> Handle(GetSitesQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<SiteListResponse>>> Handle(
+        GetSitesQuery request,
+        CancellationToken ct
+    )
     {
         var sites = await _siteRepository.GetAllAsync(ct);
         var query = sites.AsQueryable();
@@ -34,9 +38,9 @@ public sealed class GetSitesQueryHandler : IQueryHandler<GetSitesQuery, PagedRes
         if (!string.IsNullOrEmpty(request.Search))
         {
             var search = request.Search.ToLower();
-            query = query.Where(s => 
-                s.Name.ToLower().Contains(search) || 
-                s.Code.ToLower().Contains(search));
+            query = query.Where(s =>
+                s.Name.ToLower().Contains(search) || s.Code.ToLower().Contains(search)
+            );
         }
 
         var totalCount = query.Count();
@@ -47,15 +51,17 @@ public sealed class GetSitesQueryHandler : IQueryHandler<GetSitesQuery, PagedRes
             .Take(request.PageSize)
             .ToList();
 
-        var dtos = items.Select(s => new SiteListResponse(
-            Id: _idEncryption.Encrypt(s.Id),
-            Name: s.Name,
-            Code: s.Code,
-            ParentSiteName: s.ParentSite?.Name,
-            HierarchyLevel: s.HierarchyLevel,
-            IsActive: s.IsActive
-        )).ToList();
+        var dtos = items
+            .Select(s => new SiteListResponse(
+                Id: _idEncryption.Encrypt(s.Id),
+                Name: s.Name,
+                Code: s.Code,
+                ParentSiteName: s.ParentSite?.Name,
+                HierarchyLevel: s.HierarchyLevel,
+                IsActive: s.IsActive
+            ))
+            .ToList();
 
-        return PagedResult<SiteListResponse>.Create(dtos, totalCount, request.Page, request.PageSize);
+        return new PagedResult<SiteListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }

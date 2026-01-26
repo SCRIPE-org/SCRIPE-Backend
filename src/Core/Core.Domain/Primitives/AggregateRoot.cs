@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Core.Domain.Events;
 
 namespace Core.Domain.Primitives;
@@ -22,7 +23,7 @@ public abstract class AggregateRoot<TId> : AuditableEntity<TId>, IHasDomainEvent
 
     public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
-    protected void RaiseDomainEvent(IDomainEvent domainEvent) => _domainEvents.Add(domainEvent);
+    protected void AddDomainEvent(IDomainEvent domainEvent) => _domainEvents.Add(domainEvent);
 
     public void ClearDomainEvents() => _domainEvents.Clear();
 }

@@ -49,4 +49,9 @@ public interface ICurrentUser
     /// Check if current admin has a specific role
     /// </summary>
     bool HasRole(string role);
+
+    /// <summary>
+    /// Gets the user ID for auditing, returns null if not authenticated
+    /// </summary>
+    Guid? UserIdOrDefault => Id;
 }

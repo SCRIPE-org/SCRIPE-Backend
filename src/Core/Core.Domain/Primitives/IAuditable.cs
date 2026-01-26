@@ -18,12 +18,14 @@ public static class AuditableExtensions
 {
     public static void SetCreated(this IAuditable entity, Guid? userId)
     {
+        ArgumentNullException.ThrowIfNull(entity);
         entity.CreatedAt = DateTime.UtcNow;
         entity.CreatedBy = userId;
     }
 
     public static void SetModified(this IAuditable entity, Guid? userId)
     {
+        ArgumentNullException.ThrowIfNull(entity);
         entity.ModifiedAt = DateTime.UtcNow;
         entity.ModifiedBy = userId;
     }
