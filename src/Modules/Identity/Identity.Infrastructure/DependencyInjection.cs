@@ -1,5 +1,7 @@
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Services;
+using Identity.Infrastructure.Persistence;
+using Identity.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,11 +9,9 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
+using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Interfaces;
-using Identity.Infrastructure.Persistence;
-using Identity.Infrastructure.Persistence.Repositories;
-using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure;
 
@@ -30,17 +30,9 @@ public static class DependencyInjection
         // Add Core infrastructure
         services.AddCoreInfrastructure(configuration);
 
-        // Register DbContext
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
-
-        services.AddDbContext<IdentityDbContext>(options =>
-        {
-            options.UseSqlServer(connectionString, sqlOptions =>
-            {
-                sqlOptions.MigrationsAssembly(typeof(IdentityDbContext).Assembly.FullName);
-                sqlOptions.EnableRetryOnFailure(3);
-            });
-        });
+        // Register DbContext using flexible database configuration
+        // Just change appsettings.json - no code changes needed!
+        services.AddDatabase<IdentityDbContext>(configuration);
 
         // Register UnitOfWork for Identity context
         services.AddScoped<IUnitOfWork>(sp =>

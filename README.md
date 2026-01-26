@@ -1,162 +1,152 @@
 # Template.CQRS
 
-> **.NET 8 Modular Monolith Template** — CQRS, DDD, Dynamic RBAC, Microservices-Ready
+> **.NET 8 Modular Monolith** — CQRS, DDD, Dynamic RBAC, Multi-Database Support
+
+## 🚀 Quick Start
+
+```bash
+dotnet run --project src/Host/API/API.csproj
+```
+
+**Default login**: `superadmin` / `Admin@123`
+
+---
+
+## 🗄️ Database Configuration
+
+**Just change `appsettings.json` — no code changes needed!**
+
+### SQL Server (Default)
+
+```json
+{
+  "Database": {
+    "Provider": "SqlServer",
+    "ConnectionString": "Server=.;Database=TemplateCQRS;Trusted_Connection=True;TrustServerCertificate=True"
+  }
+}
+```
+
+### Oracle
+
+```json
+{
+  "Database": {
+    "Provider": "Oracle",
+    "ConnectionString": "Data Source=//localhost:1521/XEPDB1;User Id=system;Password=oracle;"
+  }
+}
+```
+
+### PostgreSQL
+
+```json
+{
+  "Database": {
+    "Provider": "PostgreSql",
+    "ConnectionString": "Host=localhost;Database=templatecqrs;Username=postgres;Password=postgres"
+  }
+}
+```
+
+### Auto-Detection
+
+```json
+{
+  "Database": {
+    "Provider": "Auto",
+    "ConnectionString": "..."
+  }
+}
+```
+
+System auto-detects provider from connection string format.
+
+### How It Works
+
+| Feature  | SQL Server         | Oracle      | PostgreSQL  |
+| -------- | ------------------ | ----------- | ----------- |
+| Bool     | `bit`              | `NUMBER(1)` | `boolean`   |
+| Guid     | `uniqueidentifier` | `RAW(16)`   | `uuid`      |
+| DateTime | `datetime2`        | `TIMESTAMP` | `timestamp` |
+| Naming   | PascalCase         | UPPERCASE   | snake_case  |
+
+**All handled automatically!**
+
+---
 
 ## 🏗️ Architecture
 
 ```
 src/
-├── Core/                      # Shared Kernel
-│   ├── Core.Domain/          # Base entities, interfaces, domain events
-│   ├── Core.Application/     # CQRS, Result pattern, Authorization
-│   └── Core.Infrastructure/  # Repository, UoW, ID encryption
-├── Modules/
-│   └── Identity/             # Authentication & Authorization
-│       ├── Identity.Domain/
-│       ├── Identity.Application/
-│       └── Identity.Infrastructure/
-└── Host/
-    └── API/                  # Entry point
+├── Core/                    # Shared Kernel
+│   ├── Core.Domain/        # Entities, interfaces
+│   ├── Core.Application/   # CQRS, Authorization
+│   └── Core.Infrastructure/# Database, Services
+├── Modules/Identity/        # Auth module
+└── Host/API/               # Entry point
 ```
+
+---
 
 ## ✨ Features
 
-| Feature             | Description                                |
-| ------------------- | ------------------------------------------ |
-| **CQRS**            | Commands/Queries with MediatR              |
-| **Result Pattern**  | No exceptions for expected failures        |
-| **Dynamic RBAC**    | Admin-created permissions, auto-enforced   |
-| **ID Encryption**   | AES encryption for API IDs                 |
-| **Multi-tenant**    | Site hierarchy with scoped access          |
-| **JWT Auth**        | Roles & permissions as claims              |
-| **Health Checks**   | `/health`, `/health/ready`, `/health/live` |
-| **API Versioning**  | Ready for breaking changes                 |
-| **Database Seeder** | Auto-creates SuperAdmin on startup         |
+| Feature            | Description                    |
+| ------------------ | ------------------------------ |
+| **Multi-Database** | SQL Server, Oracle, PostgreSQL |
+| **Dynamic RBAC**   | Create permissions at runtime  |
+| **CQRS**           | Commands/Queries via MediatR   |
+| **ID Encryption**  | AES for API security           |
+| **Health Checks**  | `/health`, `/health/ready`     |
+| **API Versioning** | Ready for v1, v2               |
 
-## 🚀 Quick Start
+---
 
-```bash
-# Run
-dotnet run --project src/Host/API/API.csproj
-
-# Default login
-Username: superadmin
-Password: Admin@123
-```
-
-### Configuration
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=.;Database=TemplateCQRS;Trusted_Connection=True"
-  },
-  "IdEncryption": { "Key": "your-32-char-secret-key!!" },
-  "Jwt": {
-    "Secret": "your-jwt-secret-min-32-chars",
-    "Issuer": "TemplateCQRS",
-    "Audience": "TemplateCQRS"
-  }
-}
-```
-
-## 🔐 Authorization System
-
-### Attributes
+## 🔐 Authorization
 
 ```csharp
-[AdminOnly]                              // Admin auth required
-[UserOnly]                               // User (client) auth required
-[Authenticated]                          // Any auth
-[PermissionRequired("admins.create")]    // Admin + permission
+[AdminOnly]                           // Admin auth required
+[UserOnly]                            // User (client) auth
+[PermissionRequired("admins.create")] // Dynamic permission
 ```
 
-### How Dynamic Permissions Work
-
-1. Admin creates permission: `POST /api/permissions` → `{ "resource": "invoices", "action": "approve" }`
-2. Creates role: `POST /api/roles` → `{ "name": "Accountant" }`
-3. Assigns permission: `POST /api/roles/{id}/permissions`
-4. Assigns role to admin: `POST /api/admins/{id}/roles`
-5. Admin logs in → JWT includes all permissions
-6. Endpoint checks: `[PermissionRequired("invoices.approve")]` ✓
-
-### Scopes
-
-| Scope               | Access           |
-| ------------------- | ---------------- |
-| `all`               | All records      |
-| `own_site`          | User's site only |
-| `own_site_children` | Site + children  |
-| `own`               | Own records only |
+---
 
 ## 📡 API Endpoints
 
 ### Auth
 
-| Method | Endpoint                  | Description       |
-| ------ | ------------------------- | ----------------- |
-| POST   | `/api/auth/admin/login`   | Admin login       |
-| POST   | `/api/auth/user/login`    | User login        |
-| POST   | `/api/auth/user/register` | User registration |
-| POST   | `/api/auth/refresh`       | Refresh token     |
-| GET    | `/api/auth/me`            | Current user info |
+- `POST /api/auth/admin/login` - Admin login
+- `POST /api/auth/user/login` - User login
+- `POST /api/auth/user/register` - User registration
+- `POST /api/auth/refresh` - Refresh token
 
-### Admins (requires `admins.*` permissions)
+### Protected (requires permissions)
 
-| Method | Endpoint                          | Permission            |
-| ------ | --------------------------------- | --------------------- |
-| GET    | `/api/admins`                     | `admins.view`         |
-| GET    | `/api/admins/{id}`                | `admins.view`         |
-| POST   | `/api/admins`                     | `admins.create`       |
-| POST   | `/api/admins/{id}/roles`          | `admins.assign_roles` |
-| DELETE | `/api/admins/{id}/roles/{roleId}` | `admins.assign_roles` |
-
-### Roles & Permissions
-
-| Method | Endpoint                      | Permission                 |
-| ------ | ----------------------------- | -------------------------- |
-| POST   | `/api/roles`                  | `roles.create`             |
-| POST   | `/api/roles/{id}/permissions` | `roles.manage_permissions` |
-| POST   | `/api/permissions`            | `permissions.create`       |
-
-### Sites
-
-| Method | Endpoint          | Permission     |
-| ------ | ----------------- | -------------- |
-| GET    | `/api/sites`      | `sites.view`   |
-| GET    | `/api/sites/tree` | `sites.view`   |
-| POST   | `/api/sites`      | `sites.create` |
-| PUT    | `/api/sites/{id}` | `sites.update` |
+- `GET/POST /api/admins` - Admin management
+- `GET/POST /api/roles` - Role management
+- `POST /api/permissions` - Create permissions
+- `GET/POST /api/sites` - Site hierarchy
 
 ### Health
 
-| Endpoint        | Purpose            |
-| --------------- | ------------------ |
-| `/health`       | Full health status |
-| `/health/ready` | Readiness probe    |
-| `/health/live`  | Liveness probe     |
+- `/health` - Full status
+- `/health/ready` - Readiness probe
+- `/health/live` - Liveness probe
 
-## 🎯 Microservices-Ready
+---
 
-✅ Modular structure  
-✅ Own DbContext per module  
-✅ Domain events infrastructure  
-✅ No cross-module entity references  
-✅ Health checks  
-✅ API versioning
+## 🎯 For New Projects
 
-To split Identity to microservice:
+1. Clone template
+2. Update `appsettings.json`:
+   - Set `Database.Provider` and `ConnectionString`
+   - Change `Jwt.Secret` and `IdEncryption.Key`
+3. Run: `dotnet run --project src/Host/API`
+4. Add your modules in `src/Modules/`
 
-1. Extract `Identity.Contracts` for shared DTOs
-2. Add message bus (RabbitMQ/Azure Service Bus)
-3. Replace direct DB with API/gRPC calls
+---
 
-## 📁 Seeded Permissions
+## 📊 20 Seeded Permissions
 
-On first run, the following are auto-created:
-
-- `admins.view`, `admins.create`, `admins.update`, `admins.delete`, `admins.assign_roles`
-- `roles.view`, `roles.create`, `roles.update`, `roles.delete`, `roles.manage_permissions`
-- `permissions.view`, `permissions.create`
-- `sites.view`, `sites.create`, `sites.update`, `sites.delete`
-- `users.view`, `users.create`, `users.update`, `users.delete`
+`admins.*`, `roles.*`, `permissions.*`, `sites.*`, `users.*`
