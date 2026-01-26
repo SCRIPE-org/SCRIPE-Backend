@@ -1,105 +1,119 @@
-# .Net Login Project – Clean Architecture
+# Template.CQRS
 
-This repository provides a starting point for building ASP.NET Core Web APIs using a layered **Clean Architecture**. It combines Entity Framework Core for data access, JWT bearer authentication and a variety of infrastructure concerns (caching, logging, localization, file storage and more) to create a secure login and user management template.
+> **.NET 8 Clean Architecture Template** with CQRS, DDD, and Dynamic RBAC Permission System
 
-## Project structure
+## 🏗️ Architecture
 
-| Folder | Description |
-| ------ | ----------- |
-| `Domain` | Entity models, enums, interfaces and domain‑level exceptions. |
-| `Application` | DTOs, mappings and service contracts that implement business rules. |
-| `Infrastructure` | EF Core context, repositories, authentication helpers and other service implementations. |
-| `WebAPI` | ASP.NET Core host project containing controllers, middleware and API configuration. |
-| `Benchmarks` | BenchmarkDotNet project used for performance testing repository queries. |
-
-## Features
-
-- Registration and authentication with JWT access tokens and refresh tokens stored in cookies.
-- Email and phone verification using one‑time passwords and configurable resend limits.
-- Password reset flow and support for external login providers.
-- Role based administration with **SuperAdmin** and **Admin** policies.
-- CRUD operations for users and administrators with encrypted identifier support.
-- File upload handling up to 10 GB and static serving of stored images, videos, PDFs and PPTX files.
-- Localization for English and Arabic cultures.
-- Request logging, exception handling, cache headers and ETag middleware.
-- Authentication endpoint rate limiting and response caching.
-
-## Configuration
-
-All settings are read from *appsettings.json* (or environment variables) in the `WebAPI` project.
-
-- **ConnectionStrings** – provide `SqlServerConnection` or `OracleConnection` for the database.
-- **JwtSettings** – `Issuer`, `Audience`, `SecretKey`, `Lifetime` and `RefreshTokenExpiration` values.
-- **ImageSettings**, **PdfSettings**, **PptxSettings**, **VideoSettings** and **AllFileSettings** – storage and request paths, allowed extensions and `MaxFileSizeMb`.
-- **EmailSettings** – SMTP `Host`, `Port`, `FromName`/`FromEmail` and optional `Mode` value. Credentials are supplied via environment variables (`EmailSettings__User`, `EmailSettings__Pass`).
-- **Verification** – configure OTP expiration and resend limits.
-- **CacheHeaders** and **ETag** – options for the corresponding middlewares.
-
-Update these values before running the application.
-
-## Running the application
-
-```bash
-# Restore and build the solution
-dotnet build
-
-# Run the WebAPI project
-dotnet run --project WebAPI
+```
+src/
+├── Core/                           # Shared Kernel
+│   ├── Core.Domain/               # Base entities, interfaces, domain events
+│   ├── Core.Application/          # CQRS abstractions, Result pattern, behaviors
+│   └── Core.Infrastructure/       # Generic repository, UoW, interceptors
+│
+└── Modules/
+    └── Identity/                  # Authentication & Authorization Module
+        ├── Identity.Domain/       # User, Admin, Role, Permission, Site entities
+        ├── Identity.Application/  # DTOs, Mapping, Commands, Queries
+        └── Identity.Infrastructure/ # Repositories, DbContext, EF configurations
 ```
 
-A Dockerfile is also provided. Build and run with:
+## ✨ Features
 
-```bash
-docker build -t login-template .
-docker run -p 8080:8080 login-template
+### Core Framework
+
+- **CQRS Pattern** with MediatR
+- **Result Pattern** for error handling (no exceptions for expected failures)
+- **Pure Data Entities** following Single Responsibility Principle
+- **Domain Events** infrastructure
+- **Audit Trail** automatic via EF Interceptors
+- **Soft Delete** support on all entities
+- **ID Encryption** for secure API responses
+
+### Identity Module
+
+- **Multi-tenant Site Hierarchy** (materialized path for efficient tree queries)
+- **Dynamic RBAC** with Resource.Action permissions
+- **Role-Permission Scoping** (all, own_site, own_site_children, own)
+- **Field-level Restrictions** per role-permission
+- **JWT Authentication** with refresh tokens
+- **Social Auth** ready (Google, Facebook, Apple)
+- **Admin & User** management
+
+### DTOs Structure
+
+Each entity has separate DTOs:
+
+- `Create*Request` - POST operations
+- `Update*Request` - PUT operations
+- `*Response` - GET operations
+- `*ListResponse` - GET list operations
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- .NET 8 SDK
+- SQL Server (or update connection string for your DB)
+
+### Configuration
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=.;Database=TemplateCQRS;Trusted_Connection=True;TrustServerCertificate=True"
+  },
+  "IdEncryption": {
+    "Key": "your-32-character-secret-key-here!"
+  }
+}
 ```
 
-## API endpoints
+### Registration in Program.cs
 
-### Authentication
-
-- `POST /api/authentication/register` – register a new user.
-- `POST /api/authentication/verify-email` – verify e‑mail using OTP.
-- `POST /api/authentication/verify-phone` – verify phone number using OTP.
-- `POST /api/authentication/login` – login with e‑mail/phone/username and password.
-- `POST /api/authentication/login/admin` – administrator login.
-- `POST /api/authentication/login/{provider}` – external provider login.
-- `POST /api/authentication/refresh-token` – refresh the access token.
-- `POST /api/authentication/logout` – revoke the refresh token and clear cookies.
-
-### Admin operations
-
-- `POST /api/admins` – create a new administrator (**SuperAdmin** only).
-- `POST /api/admins/users` – create a regular user (**Admin** or **SuperAdmin**).
-- `PUT /api/admins/{id}/password` – change another admin's password (**Admin** or **SuperAdmin**).
-- `PUT /api/admins/{id}/activate` / `deactivate` – enable or disable an admin (**SuperAdmin**).
-- `DELETE /api/admins/me` – remove the current administrator.
-
-### User operations
-
-- `GET /api/users/me` – retrieve the current user's profile.
-- `PUT /api/users/me` – update profile details.
-- `PUT /api/users/me/password` – change the current user's password.
-- `GET /api/users` – list all users (**SuperAdmin** only).
-- `GET /api/users/{id}` – retrieve a user by ID (**SuperAdmin** only).
-- `POST /api/users` – create a user (**SuperAdmin** only).
-- `PUT /api/users/{id}` – update a user (**SuperAdmin** only).
-- `DELETE /api/users/{id}` – delete a user (**SuperAdmin** only).
-- `POST /api/users/{id}/reset-password` – reset a user's password (**SuperAdmin** only).
-
-Request/exception logging, cache headers and ETag middleware are enabled by default for easier diagnostics and performance.
-
-## Benchmarks
-
-Run repository benchmarks in release mode:
-
-```bash
-dotnet run -c Release --project Benchmarks
+```csharp
+builder.Services.AddCoreApplication(typeof(Identity.Application.DependencyInjection));
+builder.Services.AddCoreInfrastructure(builder.Configuration);
+builder.Services.AddIdentityModule(builder.Configuration);
 ```
 
-This executes `RepositorySearchBenchmark` using BenchmarkDotNet.
+## 📁 Project Structure
 
----
+| Project                   | Description                                               |
+| ------------------------- | --------------------------------------------------------- |
+| `Core.Domain`             | Base entity classes, repository interfaces, domain events |
+| `Core.Application`        | MediatR abstractions, behaviors, Result pattern           |
+| `Core.Infrastructure`     | Generic repository, UnitOfWork, EF interceptors           |
+| `Identity.Domain`         | User, Admin, Role, Permission, Site entities              |
+| `Identity.Application`    | DTOs (Create/Update/Response), AutoMapper profiles        |
+| `Identity.Infrastructure` | IdentityDbContext, repositories, EF configurations        |
 
-This template is intended as a learning tool or a starting point for projects requiring a robust authentication and authorization system built on top of ASP.NET Core's clean architecture approach.
+## 🔐 Permission System
 
+### Permission Format
+
+```
+resource.action (e.g., users.view, contracts.approve)
+```
+
+### Scope Levels
+
+| Scope               | Description                        |
+| ------------------- | ---------------------------------- |
+| `all`               | Access all records                 |
+| `own_site`          | Access records in user's site only |
+| `own_site_children` | Access site and all child sites    |
+| `own`               | Access only own records            |
+
+## 🛠️ Best Practices
+
+- **SOLID Principles** - Pure data entities, ISP for repositories
+- **Clean Architecture** - Dependencies flow inward
+- **CQRS** - Separate read/write models
+- **Repository Pattern** with Unit of Work
+- **Domain Events** for decoupled modules
+- **ID Encryption** for API security
+
+## 📝 License
+
+MIT License
