@@ -1,34 +1,41 @@
 # Build stage
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-WORKDIR /app
+WORKDIR /src
 
-# Copy solution and csproj files
-COPY *.sln ./
-COPY ./WebAPI/WebAPI.csproj ./WebAPI/
-COPY ./Application/Application.csproj ./Application/
-COPY ./Domain/Domain.csproj ./Domain/
-COPY ./Infrastructure/Infrastructure.csproj ./Infrastructure/
+# Copy solution file
+COPY ["Template.CQRS.sln", "./"]
+
+# Copy Core projects
+COPY ["src/Core/Core.Domain/Core.Domain.csproj", "src/Core/Core.Domain/"]
+COPY ["src/Core/Core.Application/Core.Application.csproj", "src/Core/Core.Application/"]
+COPY ["src/Core/Core.Infrastructure/Core.Infrastructure.csproj", "src/Core/Core.Infrastructure/"]
+
+# Copy Module projects
+COPY ["src/Modules/Identity/Identity.Domain/Identity.Domain.csproj", "src/Modules/Identity/Identity.Domain/"]
+COPY ["src/Modules/Identity/Identity.Application/Identity.Application.csproj", "src/Modules/Identity/Identity.Application/"]
+COPY ["src/Modules/Identity/Identity.Infrastructure/Identity.Infrastructure.csproj", "src/Modules/Identity/Identity.Infrastructure/"]
+
+# Copy Host project
+COPY ["src/Host/API/API.csproj", "src/Host/API/"]
 
 # Restore dependencies
-RUN dotnet restore "WebAPI/WebAPI.csproj"
+RUN dotnet restore "src/Host/API/API.csproj"
 
-# Copy source code
-COPY ./WebAPI ./WebAPI/
-COPY ./Application ./Application/
-COPY ./Domain ./Domain/
-COPY ./Infrastructure ./Infrastructure/
+# Copy full source code
+COPY . .
 
 # Build and publish
-RUN dotnet publish "WebAPI/WebAPI.csproj" -c Release -o /app/publish
+WORKDIR "/src/src/Host/API"
+RUN dotnet build "API.csproj" -c Release -o /app/build
+RUN dotnet publish "API.csproj" -c Release -o /app/publish
 
 # Runtime stage
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
-EXPOSE 10000
 
-# Set environment variables for email configuration
-ENV EmailSettings__User=seif.moustafa516@gmail.com \
-    EmailSettings__Pass=paagqvddbrdagikq
+# Environment variables
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
 
-ENTRYPOINT ["sh", "-c", "dotnet WebAPI.dll --urls http://0.0.0.0:$PORT"]
+ENTRYPOINT ["dotnet", "API.dll"]
