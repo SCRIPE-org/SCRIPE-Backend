@@ -10,6 +10,8 @@ dotnet run --project src/Host/API/API.csproj
 
 **Default login**: `superadmin` / `Admin@123`
 
+📚 **[Full Documentation](docs/README.md)**
+
 ---
 
 ## 🗄️ Database Configuration
@@ -33,7 +35,7 @@ dotnet run --project src/Host/API/API.csproj
 {
   "Database": {
     "Provider": "Oracle",
-    "ConnectionString": "Data Source=//localhost:1521/XEPDB1;User Id=system;Password=oracle;"
+    "ConnectionString": "Data Source=//localhost:1521/XE;User Id=CQRS;Password=cqrs;"
   }
 }
 ```
@@ -49,21 +51,6 @@ dotnet run --project src/Host/API/API.csproj
 }
 ```
 
-### Auto-Detection
-
-```json
-{
-  "Database": {
-    "Provider": "Auto",
-    "ConnectionString": "..."
-  }
-}
-```
-
-System auto-detects provider from connection string format.
-
-### How It Works
-
 | Feature  | SQL Server         | Oracle      | PostgreSQL  |
 | -------- | ------------------ | ----------- | ----------- |
 | Bool     | `bit`              | `NUMBER(1)` | `boolean`   |
@@ -71,34 +58,49 @@ System auto-detects provider from connection string format.
 | DateTime | `datetime2`        | `TIMESTAMP` | `timestamp` |
 | Naming   | PascalCase         | UPPERCASE   | snake_case  |
 
-**All handled automatically!**
-
 ---
 
 ## 🏗️ Architecture
 
 ```
 src/
-├── Core/                    # Shared Kernel
-│   ├── Core.Domain/        # Entities, interfaces
-│   ├── Core.Application/   # CQRS, Authorization
-│   └── Core.Infrastructure/# Database, Services
-├── Modules/Identity/        # Auth module
-└── Host/API/               # Entry point
+├── Core/                      # Shared Kernel
+│   ├── Core.Domain/          # Base entities, interfaces
+│   ├── Core.Application/     # CQRS, behaviors, authorization
+│   └── Core.Infrastructure/  # Database, services
+├── Modules/
+│   └── Identity/             # Authentication module
+└── Host/API/                 # Entry point
 ```
 
 ---
 
 ## ✨ Features
 
-| Feature            | Description                    |
-| ------------------ | ------------------------------ |
-| **Multi-Database** | SQL Server, Oracle, PostgreSQL |
-| **Dynamic RBAC**   | Create permissions at runtime  |
-| **CQRS**           | Commands/Queries via MediatR   |
-| **ID Encryption**  | AES for API security           |
-| **Health Checks**  | `/health`, `/health/ready`     |
-| **API Versioning** | Ready for v1, v2               |
+| Feature            | Description                     |
+| ------------------ | ------------------------------- |
+| **Multi-Database** | SQL Server, Oracle, PostgreSQL  |
+| **Dynamic RBAC**   | Create permissions at runtime   |
+| **CQRS**           | Commands/Queries via MediatR    |
+| **ID Encryption**  | AES encryption for API security |
+| **Health Checks**  | `/health`, `/health/ready`      |
+| **SOLID**          | One class per file              |
+
+---
+
+## 📚 Documentation
+
+- [Getting Started](docs/getting-started.md)
+- [Database Configuration](docs/database-configuration.md)
+
+### Tutorials
+
+1. [Add a New Module](docs/tutorials/01-add-new-module.md)
+2. [Add an Entity](docs/tutorials/02-add-entity.md)
+3. [Add a Command (CQRS)](docs/tutorials/03-add-command.md)
+4. [Add a Query (CQRS)](docs/tutorials/04-add-query.md)
+5. [Add a Permission](docs/tutorials/05-add-permission.md)
+6. [Add an API Endpoint](docs/tutorials/06-add-api-endpoint.md)
 
 ---
 
@@ -121,7 +123,7 @@ src/
 - `POST /api/auth/user/register` - User registration
 - `POST /api/auth/refresh` - Refresh token
 
-### Protected (requires permissions)
+### Protected
 
 - `GET/POST /api/admins` - Admin management
 - `GET/POST /api/roles` - Role management

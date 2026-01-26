@@ -1,4 +1,4 @@
-using Core.Domain.Entities;
+using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 

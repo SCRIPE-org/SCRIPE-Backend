@@ -1,0 +1,14 @@
+using Core.Application.Messaging;
+using Identity.Application.DTOs.Auth;
+
+namespace Identity.Application.Commands.User;
+
+/// <summary>
+/// Register user (client) command
+/// </summary>
+public sealed record RegisterUserCommand(
+    string Username,
+    string Password,
+    string? Email,
+    string? PhoneNumber
+) : ICommand<TokenResponse>;

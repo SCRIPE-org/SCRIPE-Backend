@@ -10,3 +10,21 @@ public interface IAuditable
     DateTime? ModifiedAt { get; set; }
     Guid? ModifiedBy { get; set; }
 }
+
+/// <summary>
+/// Extension methods for IAuditable
+/// </summary>
+public static class AuditableExtensions
+{
+    public static void SetCreated(this IAuditable entity, Guid? userId)
+    {
+        entity.CreatedAt = DateTime.UtcNow;
+        entity.CreatedBy = userId;
+    }
+
+    public static void SetModified(this IAuditable entity, Guid? userId)
+    {
+        entity.ModifiedAt = DateTime.UtcNow;
+        entity.ModifiedBy = userId;
+    }
+}

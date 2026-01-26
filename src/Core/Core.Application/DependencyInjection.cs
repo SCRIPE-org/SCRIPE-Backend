@@ -42,6 +42,9 @@ public static class DependencyInjection
         // Register DateTimeProvider
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
+        // Register Domain Event Publisher
+        services.AddScoped<Events.IDomainEventPublisher, Events.MediatRDomainEventPublisher>();
+
         return services;
     }
 }

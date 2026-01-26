@@ -1,0 +1,15 @@
+using Core.Domain.Abstractions;
+using Identity.Domain.Entities;
+
+namespace Identity.Domain.Interfaces;
+
+/// <summary>
+/// Role repository interface
+/// </summary>
+public interface IRoleRepository : IRepository<Role, Guid>
+{
+    Task<Role?> GetByCodeAsync(string code, CancellationToken ct = default);
+    Task<Role?> GetWithPermissionsAsync(Guid id, CancellationToken ct = default);
+    Task<IReadOnlyList<Role>> GetBySiteAsync(Guid? siteId, CancellationToken ct = default);
+    Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
+}
