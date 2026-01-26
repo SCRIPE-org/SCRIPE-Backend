@@ -1,70 +1,47 @@
 # Template.CQRS
 
-> **.NET 8 Modular Monolith Template** with CQRS, DDD, and Dynamic RBAC
+> **.NET 8 Modular Monolith Template** — CQRS, DDD, Dynamic RBAC, Microservices-Ready
 
 ## 🏗️ Architecture
 
 ```
 src/
-├── Core/                    # Shared Kernel
-│   ├── Core.Domain/        # Base entities, interfaces
-│   ├── Core.Application/   # CQRS, Result pattern, Authorization
-│   └── Core.Infrastructure/# Repository, UoW, ID encryption
+├── Core/                      # Shared Kernel
+│   ├── Core.Domain/          # Base entities, interfaces, domain events
+│   ├── Core.Application/     # CQRS, Result pattern, Authorization
+│   └── Core.Infrastructure/  # Repository, UoW, ID encryption
 ├── Modules/
-│   └── Identity/           # Authentication & Authorization
+│   └── Identity/             # Authentication & Authorization
 │       ├── Identity.Domain/
 │       ├── Identity.Application/
 │       └── Identity.Infrastructure/
 └── Host/
-    └── API/                # Entry point
+    └── API/                  # Entry point
 ```
 
-## ✨ Key Features
+## ✨ Features
 
-- **CQRS** with MediatR + FluentValidation
-- **Result Pattern** for error handling
-- **ID Encryption** (AES) for API security
-- **Dynamic RBAC** with `[PermissionRequired("resource.action")]`
-- **Multi-tenant** Site hierarchy
-- **JWT Auth** with role/permission claims
+| Feature             | Description                                |
+| ------------------- | ------------------------------------------ |
+| **CQRS**            | Commands/Queries with MediatR              |
+| **Result Pattern**  | No exceptions for expected failures        |
+| **Dynamic RBAC**    | Admin-created permissions, auto-enforced   |
+| **ID Encryption**   | AES encryption for API IDs                 |
+| **Multi-tenant**    | Site hierarchy with scoped access          |
+| **JWT Auth**        | Roles & permissions as claims              |
+| **Health Checks**   | `/health`, `/health/ready`, `/health/live` |
+| **API Versioning**  | Ready for breaking changes                 |
+| **Database Seeder** | Auto-creates SuperAdmin on startup         |
 
-## 🔐 Dynamic Permission System
-
-### How It Works
-
-1. **Admins create permissions** via API (e.g., `contracts.approve`)
-2. **Permissions assigned to roles** with scope overrides
-3. **Roles assigned to admins** for specific sites
-4. **JWT includes all permissions** as claims
-5. **`DynamicPermissionPolicyProvider`** creates policies automatically
-6. **Endpoints protected** with `[PermissionRequired("x.y")]`
-
-### Authorization Attributes
-
-| Attribute                     | Description                        |
-| ----------------------------- | ---------------------------------- |
-| `[AdminOnly]`                 | Only authenticated admins          |
-| `[UserOnly]`                  | Only authenticated users (clients) |
-| `[Authenticated]`             | Both admins and users              |
-| `[PermissionRequired("x.y")]` | Admin with specific permission     |
-
-### Permission Scopes
-
-| Scope               | Access Level     |
-| ------------------- | ---------------- |
-| `all`               | All records      |
-| `own_site`          | User's site only |
-| `own_site_children` | Site + children  |
-| `own`               | Own records only |
-
-## 🚀 Getting Started
+## 🚀 Quick Start
 
 ```bash
-# Build
-dotnet build Template.CQRS.sln
-
 # Run
 dotnet run --project src/Host/API/API.csproj
+
+# Default login
+Username: superadmin
+Password: Admin@123
 ```
 
 ### Configuration
@@ -74,9 +51,7 @@ dotnet run --project src/Host/API/API.csproj
   "ConnectionStrings": {
     "DefaultConnection": "Server=.;Database=TemplateCQRS;Trusted_Connection=True"
   },
-  "IdEncryption": {
-    "Key": "your-32-char-secret-key!!"
-  },
+  "IdEncryption": { "Key": "your-32-char-secret-key!!" },
   "Jwt": {
     "Secret": "your-jwt-secret-min-32-chars",
     "Issuer": "TemplateCQRS",
@@ -85,23 +60,103 @@ dotnet run --project src/Host/API/API.csproj
 }
 ```
 
-## 📝 API Endpoints
+## 🔐 Authorization System
 
-| Endpoint                      | Method | Permission                 |
-| ----------------------------- | ------ | -------------------------- |
-| `/api/auth/admin/login`       | POST   | Anonymous                  |
-| `/api/auth/refresh`           | POST   | Anonymous                  |
-| `/api/auth/me`                | GET    | Authenticated              |
-| `/api/admins`                 | GET    | `admins.view`              |
-| `/api/admins/{id}`            | GET    | `admins.view`              |
-| `/api/admins`                 | POST   | `admins.create`            |
-| `/api/permissions`            | POST   | `permissions.create`       |
-| `/api/roles`                  | POST   | `roles.create`             |
-| `/api/roles/{id}/permissions` | POST   | `roles.manage_permissions` |
+### Attributes
 
-## 🛠️ Best Practices
+```csharp
+[AdminOnly]                              // Admin auth required
+[UserOnly]                               // User (client) auth required
+[Authenticated]                          // Any auth
+[PermissionRequired("admins.create")]    // Admin + permission
+```
 
-- **SOLID** - Pure data entities, ISP repositories
-- **Clean Architecture** - Dependencies flow inward
-- **CQRS** - Separate read/write models
-- **DDD** - Aggregate roots, domain events
+### How Dynamic Permissions Work
+
+1. Admin creates permission: `POST /api/permissions` → `{ "resource": "invoices", "action": "approve" }`
+2. Creates role: `POST /api/roles` → `{ "name": "Accountant" }`
+3. Assigns permission: `POST /api/roles/{id}/permissions`
+4. Assigns role to admin: `POST /api/admins/{id}/roles`
+5. Admin logs in → JWT includes all permissions
+6. Endpoint checks: `[PermissionRequired("invoices.approve")]` ✓
+
+### Scopes
+
+| Scope               | Access           |
+| ------------------- | ---------------- |
+| `all`               | All records      |
+| `own_site`          | User's site only |
+| `own_site_children` | Site + children  |
+| `own`               | Own records only |
+
+## 📡 API Endpoints
+
+### Auth
+
+| Method | Endpoint                  | Description       |
+| ------ | ------------------------- | ----------------- |
+| POST   | `/api/auth/admin/login`   | Admin login       |
+| POST   | `/api/auth/user/login`    | User login        |
+| POST   | `/api/auth/user/register` | User registration |
+| POST   | `/api/auth/refresh`       | Refresh token     |
+| GET    | `/api/auth/me`            | Current user info |
+
+### Admins (requires `admins.*` permissions)
+
+| Method | Endpoint                          | Permission            |
+| ------ | --------------------------------- | --------------------- |
+| GET    | `/api/admins`                     | `admins.view`         |
+| GET    | `/api/admins/{id}`                | `admins.view`         |
+| POST   | `/api/admins`                     | `admins.create`       |
+| POST   | `/api/admins/{id}/roles`          | `admins.assign_roles` |
+| DELETE | `/api/admins/{id}/roles/{roleId}` | `admins.assign_roles` |
+
+### Roles & Permissions
+
+| Method | Endpoint                      | Permission                 |
+| ------ | ----------------------------- | -------------------------- |
+| POST   | `/api/roles`                  | `roles.create`             |
+| POST   | `/api/roles/{id}/permissions` | `roles.manage_permissions` |
+| POST   | `/api/permissions`            | `permissions.create`       |
+
+### Sites
+
+| Method | Endpoint          | Permission     |
+| ------ | ----------------- | -------------- |
+| GET    | `/api/sites`      | `sites.view`   |
+| GET    | `/api/sites/tree` | `sites.view`   |
+| POST   | `/api/sites`      | `sites.create` |
+| PUT    | `/api/sites/{id}` | `sites.update` |
+
+### Health
+
+| Endpoint        | Purpose            |
+| --------------- | ------------------ |
+| `/health`       | Full health status |
+| `/health/ready` | Readiness probe    |
+| `/health/live`  | Liveness probe     |
+
+## 🎯 Microservices-Ready
+
+✅ Modular structure  
+✅ Own DbContext per module  
+✅ Domain events infrastructure  
+✅ No cross-module entity references  
+✅ Health checks  
+✅ API versioning
+
+To split Identity to microservice:
+
+1. Extract `Identity.Contracts` for shared DTOs
+2. Add message bus (RabbitMQ/Azure Service Bus)
+3. Replace direct DB with API/gRPC calls
+
+## 📁 Seeded Permissions
+
+On first run, the following are auto-created:
+
+- `admins.view`, `admins.create`, `admins.update`, `admins.delete`, `admins.assign_roles`
+- `roles.view`, `roles.create`, `roles.update`, `roles.delete`, `roles.manage_permissions`
+- `permissions.view`, `permissions.create`
+- `sites.view`, `sites.create`, `sites.update`, `sites.delete`
+- `users.view`, `users.create`, `users.update`, `users.delete`

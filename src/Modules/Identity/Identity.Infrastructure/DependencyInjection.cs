@@ -89,6 +89,9 @@ public static class DependencyInjection
         // Register AutoMapper
         services.AddAutoMapper(typeof(DependencyInjection).Assembly);
 
+        // Register Database Seeder (runs on startup)
+        services.AddHostedService<DatabaseSeeder>();
+
         return services;
     }
 }

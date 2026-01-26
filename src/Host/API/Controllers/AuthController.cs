@@ -1,4 +1,5 @@
 using Identity.Application.Commands.Auth;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -38,6 +39,59 @@ public class AuthController : ControllerBase
         return result.IsSuccess
             ? Ok(result.Value)
             : Unauthorized(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// User (client) login
+    /// </summary>
+    [HttpPost("user/login")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UserLogin([FromBody] LoginRequest request)
+    {
+        var command = new UserLoginCommand(
+            request.Username,
+            request.Password,
+            request.DeviceInfo,
+            HttpContext.Connection.RemoteIpAddress?.ToString()
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : Unauthorized(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// User (client) registration
+    /// </summary>
+    [HttpPost("user/register")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+    {
+        var command = new RegisterUserCommand(
+            request.Username,
+            request.Password,
+            request.Email,
+            request.PhoneNumber
+        );
+
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message })
+            };
+        }
+
+        return Created("/api/auth/me", result.Value);
     }
 
     /// <summary>

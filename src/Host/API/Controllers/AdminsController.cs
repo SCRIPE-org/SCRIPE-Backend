@@ -10,7 +10,7 @@ namespace API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[AdminOnly]  // Only admins can access this controller
+[AdminOnly]
 public class AdminsController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -89,5 +89,55 @@ public class AdminsController : ControllerBase
         }
 
         return CreatedAtAction(nameof(GetAdmin), new { id = result.Value }, new { id = result.Value });
+    }
+
+    /// <summary>
+    /// Assign role to admin
+    /// </summary>
+    [HttpPost("{id}/roles")]
+    [PermissionRequired("admins.assign_roles")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AssignRole(string id, [FromBody] AssignRoleRequest request)
+    {
+        var command = new AssignRoleToAdminCommand(
+            id,
+            request.RoleId,
+            request.SiteId,
+            request.InheritToChildren,
+            request.ExpiresAt
+        );
+
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message })
+            };
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Remove role from admin
+    /// </summary>
+    [HttpDelete("{id}/roles/{roleId}")]
+    [PermissionRequired("admins.assign_roles")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveRole(string id, string roleId, [FromQuery] string? siteId = null)
+    {
+        var command = new RemoveRoleFromAdminCommand(id, roleId, siteId);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? NoContent()
+            : NotFound(new { error = result.Error.Message });
     }
 }
