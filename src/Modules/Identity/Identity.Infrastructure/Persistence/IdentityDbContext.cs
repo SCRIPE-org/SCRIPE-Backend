@@ -1,4 +1,7 @@
+using Core.Application.Abstractions;
+using Core.Domain.Entities;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Services;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,17 +11,20 @@ namespace Identity.Infrastructure.Persistence;
 /// Identity module database context.
 /// Inherits from BaseDbContext for automatic:
 /// - Soft delete handling
-/// - Audit fields
+/// - Audit fields (with user tracking)
 /// - Database provider conventions (SQL Server/Oracle/PostgreSQL)
+/// Implements IAuditDbContext for audit logging.
 /// </summary>
-public class IdentityDbContext : BaseDbContext
+public class IdentityDbContext : BaseDbContext, IAuditDbContext
 {
-    public IdentityDbContext(DbContextOptions<IdentityDbContext> options, DatabaseOptions databaseOptions) 
-        : base(options, databaseOptions)
-    {
-    }
+    public IdentityDbContext(
+        DbContextOptions<IdentityDbContext> options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
-    // Entities
+    // Identity Entities
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
@@ -28,6 +34,9 @@ public class IdentityDbContext : BaseDbContext
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
+
+    // Audit Log
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -40,60 +49,69 @@ public class IdentityDbContext : BaseDbContext
     private static void ConfigureIndexes(ModelBuilder modelBuilder)
     {
         // Admin indexes
-        modelBuilder.Entity<Admin>()
-            .HasIndex(a => a.Username)
-            .IsUnique();
+        modelBuilder.Entity<Admin>().HasIndex(a => a.Username).IsUnique();
 
-        modelBuilder.Entity<Admin>()
+        modelBuilder
+            .Entity<Admin>()
             .HasIndex(a => a.Email)
             .IsUnique()
             .HasFilter("Email IS NOT NULL");
 
         // User indexes
-        modelBuilder.Entity<User>()
-            .HasIndex(u => u.Username)
-            .IsUnique();
+        modelBuilder.Entity<User>().HasIndex(u => u.Username).IsUnique();
 
-        modelBuilder.Entity<User>()
+        modelBuilder
+            .Entity<User>()
             .HasIndex(u => u.Email)
             .IsUnique()
             .HasFilter("Email IS NOT NULL");
 
         // Role indexes
-        modelBuilder.Entity<Role>()
-            .HasIndex(r => r.Code)
-            .IsUnique();
+        modelBuilder.Entity<Role>().HasIndex(r => r.Code).IsUnique();
 
         // Permission index
-        modelBuilder.Entity<Permission>()
-            .HasIndex(p => new { p.Resource, p.Action })
-            .IsUnique();
+        modelBuilder.Entity<Permission>().HasIndex(p => new { p.Resource, p.Action }).IsUnique();
 
         // Site indexes
-        modelBuilder.Entity<Site>()
-            .HasIndex(s => s.Code)
-            .IsUnique();
+        modelBuilder.Entity<Site>().HasIndex(s => s.Code).IsUnique();
 
-        modelBuilder.Entity<Site>()
-            .HasIndex(s => s.HierarchyPath);
+        modelBuilder.Entity<Site>().HasIndex(s => s.HierarchyPath);
 
         // RefreshToken index
-        modelBuilder.Entity<RefreshToken>()
-            .HasIndex(t => t.Token)
-            .IsUnique();
+        modelBuilder.Entity<RefreshToken>().HasIndex(t => t.Token).IsUnique();
 
         // OtpCode index
-        modelBuilder.Entity<OtpCode>()
-            .HasIndex(o => new { o.Email, o.Purpose, o.ExpiresAt });
+        modelBuilder
+            .Entity<OtpCode>()
+            .HasIndex(o => new
+            {
+                o.Email,
+                o.Purpose,
+                o.ExpiresAt,
+            });
 
         // AdminRole composite index
-        modelBuilder.Entity<AdminRole>()
-            .HasIndex(ar => new { ar.AdminId, ar.RoleId, ar.SiteId })
+        modelBuilder
+            .Entity<AdminRole>()
+            .HasIndex(ar => new
+            {
+                ar.AdminId,
+                ar.RoleId,
+                ar.SiteId,
+            })
             .IsUnique();
 
         // RolePermission composite index
-        modelBuilder.Entity<RolePermission>()
+        modelBuilder
+            .Entity<RolePermission>()
             .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
             .IsUnique();
+
+        // AuditLog indexes for efficient querying
+        modelBuilder.Entity<AuditLog>().HasIndex(a => a.Timestamp);
+        modelBuilder.Entity<AuditLog>().HasIndex(a => a.UserId);
+        modelBuilder.Entity<AuditLog>().HasIndex(a => a.EventType);
+        modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.Endpoint, a.Timestamp });
+        modelBuilder.Entity<AuditLog>().HasIndex(a => a.CorrelationId);
     }
 }

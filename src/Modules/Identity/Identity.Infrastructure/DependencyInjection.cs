@@ -3,6 +3,7 @@ using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
@@ -48,6 +49,9 @@ public static class DependencyInjection
         services.AddScoped<ISiteRepository, SiteRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IOtpCodeRepository, OtpCodeRepository>();
+
+        // Register IAuditDbContext for audit logging
+        services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
 
         // Register services
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));

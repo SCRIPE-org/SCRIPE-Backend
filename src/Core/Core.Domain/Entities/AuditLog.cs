@@ -1,0 +1,147 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Core.Domain.Entities;
+
+/// <summary>
+/// Audit log entry - tracks all system activity.
+/// Used for: Security auditing, compliance, analytics, debugging.
+///
+/// Two types of events:
+/// 1. API Requests - HTTP requests to endpoints
+/// 2. Entity Changes - CRUD operations on entities
+/// </summary>
+public class AuditLog
+{
+    public Guid Id { get; set; }
+
+    /// <summary>
+    /// Type of audit event: Request, Login, Logout, Create, Update, Delete, Error
+    /// </summary>
+    [Required]
+    [MaxLength(50)]
+    public string EventType { get; set; } = null!;
+
+    /// <summary>
+    /// HTTP method (GET, POST, PUT, DELETE) for request events
+    /// </summary>
+    [MaxLength(10)]
+    public string? HttpMethod { get; set; }
+
+    /// <summary>
+    /// API endpoint path (e.g., /api/admins/123)
+    /// </summary>
+    [MaxLength(500)]
+    public string? Endpoint { get; set; }
+
+    /// <summary>
+    /// Entity type affected (e.g., Admin, User, Role)
+    /// </summary>
+    [MaxLength(100)]
+    public string? EntityType { get; set; }
+
+    /// <summary>
+    /// Entity ID affected (encrypted format for security)
+    /// </summary>
+    [MaxLength(100)]
+    public string? EntityId { get; set; }
+
+    /// <summary>
+    /// JSON snapshot of old values (for updates/deletes)
+    /// </summary>
+    public string? OldValues { get; set; }
+
+    /// <summary>
+    /// JSON snapshot of new values (for creates/updates)
+    /// </summary>
+    public string? NewValues { get; set; }
+
+    /// <summary>
+    /// Properties that were changed (comma-separated)
+    /// </summary>
+    [MaxLength(1000)]
+    public string? ChangedProperties { get; set; }
+
+    /// <summary>
+    /// User ID who performed the action (null for anonymous)
+    /// </summary>
+    public Guid? UserId { get; set; }
+
+    /// <summary>
+    /// Username who performed the action
+    /// </summary>
+    [MaxLength(100)]
+    public string? Username { get; set; }
+
+    /// <summary>
+    /// Whether the user was an admin
+    /// </summary>
+    public bool IsAdmin { get; set; }
+
+    /// <summary>
+    /// Client IP address
+    /// </summary>
+    [MaxLength(50)]
+    public string? IpAddress { get; set; }
+
+    /// <summary>
+    /// User agent / device info
+    /// </summary>
+    [MaxLength(500)]
+    public string? UserAgent { get; set; }
+
+    /// <summary>
+    /// Correlation ID for request tracing
+    /// </summary>
+    [MaxLength(50)]
+    public string? CorrelationId { get; set; }
+
+    /// <summary>
+    /// HTTP status code returned
+    /// </summary>
+    public int? StatusCode { get; set; }
+
+    /// <summary>
+    /// Request duration in milliseconds
+    /// </summary>
+    public long? DurationMs { get; set; }
+
+    /// <summary>
+    /// Whether the operation was successful
+    /// </summary>
+    public bool IsSuccess { get; set; } = true;
+
+    /// <summary>
+    /// Error message if operation failed
+    /// </summary>
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>
+    /// Timestamp of the event (UTC)
+    /// </summary>
+    public DateTime Timestamp { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Additional metadata (JSON)
+    /// </summary>
+    public string? Metadata { get; set; }
+}
+
+/// <summary>
+/// Audit event types
+/// </summary>
+public static class AuditEventTypes
+{
+    public const string Request = "Request";
+    public const string Login = "Login";
+    public const string LoginFailed = "LoginFailed";
+    public const string Logout = "Logout";
+    public const string TokenRefresh = "TokenRefresh";
+    public const string Create = "Create";
+    public const string Update = "Update";
+    public const string Delete = "Delete";
+    public const string Error = "Error";
+    public const string AccessDenied = "AccessDenied";
+    public const string PasswordChange = "PasswordChange";
+    public const string AccountLocked = "AccountLocked";
+    public const string AccountUnlocked = "AccountUnlocked";
+}

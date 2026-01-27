@@ -4,6 +4,7 @@ using Identity.Application.Commands.Admin;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Admin;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -18,6 +19,29 @@ public class AdminsController : ControllerBase
     public AdminsController(IMediator mediator)
     {
         _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get current logged-in admin's profile
+    /// </summary>
+    [HttpGet("me")]
+    [ProducesResponseType(typeof(AdminResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetMe()
+    {
+        var query = new GetCurrentAdminQuery();
+        var result = await _mediator.Send(query);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.Unauthorized => Unauthorized(new { error = result.Error.Message }),
+                _ => NotFound(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(result.Value);
     }
 
     /// <summary>
@@ -57,6 +81,21 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
+    /// Get admin's assigned roles
+    /// </summary>
+    [HttpGet("{id}/roles")]
+    [PermissionRequired("admins.view")]
+    [ProducesResponseType(typeof(List<AdminRoleResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAdminRoles(string id)
+    {
+        var query = new GetAdminRolesQuery(id);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Create new admin
     /// </summary>
     [HttpPost]
@@ -82,9 +121,7 @@ public class AdminsController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Conflict => Conflict(
-                    new { error = result.Error.Message }
-                ),
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -94,6 +131,109 @@ public class AdminsController : ControllerBase
             new { id = result.Value },
             new { id = result.Value }
         );
+    }
+
+    /// <summary>
+    /// Update admin
+    /// </summary>
+    [HttpPut("{id}")]
+    [PermissionRequired("admins.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateAdmin(string id, [FromBody] UpdateAdminRequest request)
+    {
+        var command = new UpdateAdminCommand(
+            id,
+            request.FirstName,
+            request.LastName,
+            request.Email,
+            request.PhoneNumber,
+            request.Notes,
+            request.IsActive
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Delete admin (soft delete)
+    /// </summary>
+    [HttpDelete("{id}")]
+    [PermissionRequired("admins.delete")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteAdmin(string id)
+    {
+        var command = new DeleteAdminCommand(id);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Activate or deactivate admin
+    /// </summary>
+    [HttpPatch("{id}/active")]
+    [PermissionRequired("admins.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetAdminActive(string id, [FromBody] bool isActive)
+    {
+        var command = new SetAdminActiveCommand(id, isActive);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Change admin's own password
+    /// </summary>
+    [HttpPost("{id}/change-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChangePassword(
+        string id,
+        [FromBody] ChangePasswordRequest request
+    )
+    {
+        var command = new ChangeAdminPasswordCommand(
+            id,
+            request.CurrentPassword,
+            request.NewPassword
+        );
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Reset admin's password (by super admin)
+    /// </summary>
+    [HttpPost("{id}/reset-password")]
+    [PermissionRequired("admins.reset_password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ResetPassword(
+        string id,
+        [FromBody] ResetPasswordRequest request
+    )
+    {
+        var command = new ResetAdminPasswordCommand(id, request.NewPassword);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -120,12 +260,8 @@ public class AdminsController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Conflict => Conflict(
-                    new { error = result.Error.Message }
-                ),
-                Core.Application.Common.ErrorType.NotFound => NotFound(
-                    new { error = result.Error.Message }
-                ),
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }

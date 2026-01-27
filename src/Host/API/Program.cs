@@ -1,6 +1,7 @@
 using System.Text.Json;
 using API.Extensions;
 using API.Health;
+using API.Middleware;
 using Core.Application;
 using Core.Infrastructure;
 using Identity.Application;
@@ -9,13 +10,19 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add Services (Serilog, CORS, Versioning, Controllers)
+// Add Services (Serilog, Versioning, Controllers)
 builder.Services.AddInfrastructureServices(builder);
+
+// Add CORS Configuration (Development vs Production policies)
+builder.Services.AddCorsConfiguration(builder.Configuration);
+
+// Add Rate Limiting (DDoS, Per-IP, Login protection)
+builder.Services.AddRateLimitingConfiguration(builder.Configuration);
 
 // Swagger Configuration
 builder.Services.AddSwaggerConfiguration();
 
-// Register Core Application (MediatR, Behaviors, Domain Events)
+// Register Core Application (MediatR, Behaviors, Domain Events, Caching)
 builder.Services.AddCoreApplication(typeof(Identity.Application.DependencyInjection));
 
 // Register Identity Module (DbContext, Repositories, Services, JWT Auth)
@@ -23,6 +30,9 @@ builder.Services.AddIdentityModule(builder.Configuration);
 
 // Health Checks
 builder.Services.AddHealthCheckConfiguration();
+
+// Background Jobs (Hangfire-ready, see comments in BackgroundJobsConfiguration.cs)
+builder.Services.AddBackgroundJobsConfiguration(builder.Configuration);
 
 var app = builder.Build();
 
@@ -37,11 +47,25 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// Security headers (HSTS, X-Frame-Options, etc.) - runs early
+app.UseSecurityConfiguration(builder.Configuration);
+
+// Correlation ID for request tracing (all logs will include this ID)
+app.UseCorrelationId();
+
 app.UseHttpsRedirection();
-app.UseCors("AllowAll");
+
+// Use environment-aware CORS policy
+app.UseCorsConfiguration(app.Environment);
+
+// Rate Limiting middleware
+app.UseRateLimitingConfiguration(builder.Configuration);
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Request logging for audit trail (after auth so we have user info)
+app.UseRequestLogging();
 
 // Map Health Check Endpoints
 app.MapHealthCheckEndpoints();

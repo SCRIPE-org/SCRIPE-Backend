@@ -1,0 +1,20 @@
+using Core.Application.Messaging;
+using Identity.Application.DTOs.Permission;
+
+namespace Identity.Application.Queries.Permission;
+
+/// <summary>
+/// Get all permissions with optional filtering
+/// </summary>
+public sealed record GetPermissionsQuery(string? Category = null, string? Search = null)
+    : IQuery<List<PermissionResponse>>;
+
+/// <summary>
+/// Get permission by ID
+/// </summary>
+public sealed record GetPermissionByIdQuery(string Id) : IQuery<PermissionResponse>;
+
+/// <summary>
+/// Get all permission categories
+/// </summary>
+public sealed record GetPermissionCategoriesQuery() : IQuery<List<string>>;

@@ -19,7 +19,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddCoreInfrastructure(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register UnitOfWork
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -29,12 +30,19 @@ public static class DependencyInjection
 
         // Register ID Encryption Service
         services.Configure<IdEncryptionOptions>(
-            configuration.GetSection(IdEncryptionOptions.SectionName));
+            configuration.GetSection(IdEncryptionOptions.SectionName)
+        );
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
 
         // Register CurrentUser service
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUserService>();
+
+        // Register HttpContextInfo for audit logging
+        services.AddScoped<IHttpContextInfo, HttpContextInfoService>();
+
+        // Register Audit Service
+        services.AddScoped<IAuditService, AuditService>();
 
         // Register Permission Checker
         services.AddScoped<IPermissionChecker, PermissionChecker>();

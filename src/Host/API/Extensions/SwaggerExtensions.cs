@@ -28,11 +28,11 @@ public static class SwaggerExtensions
                 new OpenApiSecurityScheme
                 {
                     Name = "Authorization",
-                    Type = SecuritySchemeType.ApiKey,
-                    Scheme = "Bearer",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
                     BearerFormat = "JWT",
                     In = ParameterLocation.Header,
-                    Description = "Enter 'Bearer' [space] and your token",
+                    Description = "Enter your JWT token (without 'Bearer' prefix)",
                 }
             );
 

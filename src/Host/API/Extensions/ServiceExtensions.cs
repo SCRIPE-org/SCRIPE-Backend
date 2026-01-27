@@ -27,14 +27,8 @@ public static class ServiceExtensions
             options.ReportApiVersions = true;
         });
 
-        // CORS
-        services.AddCors(options =>
-        {
-            options.AddPolicy(
-                "AllowAll",
-                b => b.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()
-            );
-        });
+        // CORS is now configured in CorsConfiguration.cs
+        // Call: services.AddCorsConfiguration(configuration);
 
         return services;
     }

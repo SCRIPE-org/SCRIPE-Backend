@@ -30,6 +30,7 @@ public static class ApplicationServiceExtensions
 
             // Add pipeline behaviors in order
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+            cfg.AddOpenBehavior(typeof(CachingBehavior<,>)); // Smart caching
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
 
@@ -45,6 +46,9 @@ public static class ApplicationServiceExtensions
 
         // Register Domain Event Publisher
         services.AddScoped<Events.IDomainEventPublisher, Events.MediatRDomainEventPublisher>();
+
+        // Register Memory Cache for CachingBehavior
+        services.AddMemoryCache();
 
         return services;
     }

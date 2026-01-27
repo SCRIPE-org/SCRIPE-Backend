@@ -88,7 +88,8 @@ public class UnitOfWork : IUnitOfWork
         if (!_disposed && disposing)
         {
             _transaction?.Dispose();
-            _context.Dispose();
+            // NOTE: Do NOT dispose DbContext here - let DI container manage its lifetime
+            // _context.Dispose(); // REMOVED - caused issues when other services use context after UnitOfWork disposal
         }
         _disposed = true;
     }
@@ -99,6 +100,7 @@ public class UnitOfWork : IUnitOfWork
         {
             await _transaction.DisposeAsync();
         }
-        await _context.DisposeAsync();
+        // NOTE: Do NOT dispose DbContext here - let DI container manage its lifetime
+        // await _context.DisposeAsync(); // REMOVED
     }
 }

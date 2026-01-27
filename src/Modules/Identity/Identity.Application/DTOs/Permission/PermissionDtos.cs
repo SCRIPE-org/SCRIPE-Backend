@@ -6,8 +6,8 @@ namespace Identity.Application.DTOs.Permission;
 /// DTO for creating a permission (POST) - Usually admin only
 /// </summary>
 public sealed record CreatePermissionRequest(
-    [Required][MaxLength(100)] string Resource,
-    [Required][MaxLength(50)] string Action,
+    [Required] [MaxLength(100)] string Resource,
+    [Required] [MaxLength(50)] string Action,
     [MaxLength(50)] string DefaultScope = "own_site",
     [MaxLength(500)] string? Description = null,
     [MaxLength(100)] string? Category = null,
@@ -31,13 +31,11 @@ public sealed record PermissionResponse(
     string Id,
     string Resource,
     string Action,
-    string PermissionCode,
+    string Code,
     string DefaultScope,
     string? Description,
     string? Category,
-    int DisplayOrder,
-    bool IsSystem,
-    bool IsActive
+    int DisplayOrder
 );
 
 /// <summary>

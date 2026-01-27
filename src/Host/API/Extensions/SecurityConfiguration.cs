@@ -1,0 +1,81 @@
+namespace API.Extensions;
+
+/// <summary>
+/// Security settings from appsettings.json
+/// </summary>
+public class SecuritySettings
+{
+    public const string SectionName = "Security";
+
+    /// <summary>
+    /// Enable HSTS (HTTP Strict Transport Security).
+    /// Only enable in production with a valid SSL certificate.
+    /// </summary>
+    public bool EnableHsts { get; set; } = false;
+
+    /// <summary>
+    /// Enable security response headers (X-Frame-Options, X-Content-Type-Options, etc.)
+    /// </summary>
+    public bool EnableSecurityHeaders { get; set; } = true;
+}
+
+/// <summary>
+/// Security configuration extension methods.
+/// Adds security headers and HSTS based on configuration.
+/// </summary>
+public static class SecurityConfiguration
+{
+    /// <summary>
+    /// Add security middleware to the application pipeline.
+    /// Should be called early in the pipeline.
+    /// </summary>
+    public static IApplicationBuilder UseSecurityConfiguration(
+        this IApplicationBuilder app,
+        IConfiguration configuration
+    )
+    {
+        var settings =
+            configuration.GetSection(SecuritySettings.SectionName).Get<SecuritySettings>()
+            ?? new SecuritySettings();
+
+        // HSTS: Enforce HTTPS
+        if (settings.EnableHsts)
+        {
+            app.UseHsts();
+        }
+
+        // Security Headers Middleware
+        if (settings.EnableSecurityHeaders)
+        {
+            app.Use(
+                async (context, next) =>
+                {
+                    // Prevent MIME type sniffing
+                    context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
+
+                    // Prevent clickjacking
+                    context.Response.Headers.Append("X-Frame-Options", "DENY");
+
+                    // XSS protection (legacy, but still useful)
+                    context.Response.Headers.Append("X-XSS-Protection", "1; mode=block");
+
+                    // Referrer policy
+                    context.Response.Headers.Append(
+                        "Referrer-Policy",
+                        "strict-origin-when-cross-origin"
+                    );
+
+                    // Permissions policy (disable sensitive features)
+                    context.Response.Headers.Append(
+                        "Permissions-Policy",
+                        "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+                    );
+
+                    await next();
+                }
+            );
+        }
+
+        return app;
+    }
+}

@@ -1,6 +1,8 @@
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Role;
+using Identity.Application.Queries.Role;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,6 +18,57 @@ public class RolesController : ControllerBase
     public RolesController(IMediator mediator)
     {
         _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get paginated list of roles
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("roles.view")]
+    [ProducesResponseType(typeof(PagedResult<RoleResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRoles(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? siteId = null
+    )
+    {
+        var query = new GetRolesQuery(page, pageSize, search, siteId);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get role by ID
+    /// </summary>
+    [HttpGet("{id}")]
+    [PermissionRequired("roles.view")]
+    [ProducesResponseType(typeof(RoleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetRole(string id)
+    {
+        var query = new GetRoleByIdQuery(id);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get role's permissions
+    /// </summary>
+    [HttpGet("{id}/permissions")]
+    [PermissionRequired("roles.view")]
+    [ProducesResponseType(typeof(List<RolePermissionResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetRolePermissions(string id)
+    {
+        var query = new GetRolePermissionsQuery(id);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -42,12 +95,67 @@ public class RolesController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message })
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
             };
         }
 
         return Created($"/api/roles/{result.Value}", new { id = result.Value });
+    }
+
+    /// <summary>
+    /// Update a role
+    /// </summary>
+    [HttpPut("{id}")]
+    [PermissionRequired("roles.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateRole(string id, [FromBody] UpdateRoleRequest request)
+    {
+        var command = new UpdateRoleCommand(
+            id,
+            request.Name,
+            request.Description,
+            request.Priority
+        );
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Delete a role
+    /// </summary>
+    [HttpDelete("{id}")]
+    [PermissionRequired("roles.delete")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> DeleteRole(string id)
+    {
+        var command = new DeleteRoleCommand(id);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
     }
 
     /// <summary>
@@ -57,16 +165,29 @@ public class RolesController : ControllerBase
     [PermissionRequired("roles.manage_permissions")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> AssignPermissions(string id, [FromBody] AssignPermissionsRequest request)
+    public async Task<IActionResult> AssignPermissions(
+        string id,
+        [FromBody] AssignPermissionsRequest request
+    )
     {
         var command = new AssignPermissionsToRoleCommand(id, request.Permissions);
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return NotFound(new { error = result.Error.Message });
-        }
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
 
-        return NoContent();
+    /// <summary>
+    /// Remove a permission from a role
+    /// </summary>
+    [HttpDelete("{id}/permissions/{permissionId}")]
+    [PermissionRequired("roles.manage_permissions")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemovePermission(string id, string permissionId)
+    {
+        var command = new RemovePermissionFromRoleCommand(id, permissionId);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
 }

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -6,18 +7,24 @@ namespace Core.Infrastructure.Database;
 
 /// <summary>
 /// Base DbContext with common functionality for all modules.
-/// Handles: Auditing, database conventions.
+/// Handles: Auditing (with user tracking), database conventions.
 /// NOTE: Global query filters for soft delete are removed due to Oracle provider issues.
 /// Soft delete must be handled at the repository level.
 /// </summary>
 public abstract class BaseDbContext : DbContext
 {
     private readonly DatabaseOptions _databaseOptions;
+    private readonly ICurrentUser? _currentUser;
 
-    protected BaseDbContext(DbContextOptions options, DatabaseOptions databaseOptions)
+    protected BaseDbContext(
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
         : base(options)
     {
         _databaseOptions = databaseOptions;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -29,6 +36,11 @@ public abstract class BaseDbContext : DbContext
     /// Get the schema (if configured)
     /// </summary>
     protected string? Schema => _databaseOptions.Schema;
+
+    /// <summary>
+    /// Get current user ID for auditing
+    /// </summary>
+    protected Guid? CurrentUserId => _currentUser?.Id;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -73,27 +85,34 @@ public abstract class BaseDbContext : DbContext
                 e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
             );
 
+        var userId = CurrentUserId;
+
         foreach (var entry in entries)
         {
-            if (entry.Entity is AuditableEntity<Guid> auditableEntity)
+            // Handle audit timestamps using IAuditable interface (works for ANY ID type)
+            if (entry.Entity is IAuditable auditable)
             {
                 switch (entry.State)
                 {
                     case EntityState.Added:
-                        auditableEntity.CreatedAt = DateTime.UtcNow;
+                        auditable.CreatedAt = DateTime.UtcNow;
+                        auditable.CreatedBy = userId;
                         break;
 
                     case EntityState.Modified:
-                        auditableEntity.ModifiedAt = DateTime.UtcNow;
-                        break;
-
-                    case EntityState.Deleted:
-                        // Soft delete
-                        entry.State = EntityState.Modified;
-                        auditableEntity.IsDeleted = true;
-                        auditableEntity.DeletedAt = DateTime.UtcNow;
+                        auditable.ModifiedAt = DateTime.UtcNow;
+                        auditable.ModifiedBy = userId;
                         break;
                 }
+            }
+
+            // Handle soft delete using ISoftDeletable interface (works for ANY ID type)
+            if (entry.State == EntityState.Deleted && entry.Entity is ISoftDeletable softDeletable)
+            {
+                entry.State = EntityState.Modified;
+                softDeletable.IsDeleted = true;
+                softDeletable.DeletedAt = DateTime.UtcNow;
+                softDeletable.DeletedBy = userId;
             }
         }
     }
