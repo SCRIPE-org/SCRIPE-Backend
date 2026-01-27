@@ -8,6 +8,6 @@ public interface IPermissionChecker
     bool HasPermission(string permission);
     bool HasAnyPermission(params string[] permissions);
     bool HasAllPermissions(params string[] permissions);
-    Guid? GetCurrentSiteId();
-    bool CanAccessSite(Guid siteId);
+    Guid? GetCurrentTenantId();
+    bool CanAccessTenant(Guid tenantId);
 }

@@ -9,28 +9,28 @@ public class PermissionChecker : IPermissionChecker
 {
     private readonly ICurrentUser _currentUser;
     private readonly HashSet<string> _permissions;
-    private readonly Guid? _siteId;
+    private readonly Guid? _tenantId;
 
     public PermissionChecker(ICurrentUser currentUser)
     {
         _currentUser = currentUser;
         _permissions = currentUser.Permissions?.ToHashSet() ?? [];
-        _siteId = currentUser.TenantId;
+        _tenantId = currentUser.TenantId;
     }
 
     public bool HasPermission(string permission) => _permissions.Contains(permission);
 
-    public bool HasAnyPermission(params string[] permissions) => 
+    public bool HasAnyPermission(params string[] permissions) =>
         permissions.Any(p => _permissions.Contains(p));
 
-    public bool HasAllPermissions(params string[] permissions) => 
+    public bool HasAllPermissions(params string[] permissions) =>
         permissions.All(p => _permissions.Contains(p));
 
-    public Guid? GetCurrentSiteId() => _siteId;
+    public Guid? GetCurrentTenantId() => _tenantId;
 
-    public bool CanAccessSite(Guid siteId)
+    public bool CanAccessTenant(Guid tenantId)
     {
-        // TODO: Implement site hierarchy check
-        return _siteId == siteId || !_siteId.HasValue;
+        // TODO: Implement tenant hierarchy check
+        return _tenantId == tenantId || !_tenantId.HasValue;
     }
 }

@@ -43,22 +43,38 @@ public class DatabaseSeeder : IHostedService
                 CreatePermission("admins", "create", "Create admins", "Admin Management"),
                 CreatePermission("admins", "update", "Update admins", "Admin Management"),
                 CreatePermission("admins", "delete", "Delete admins", "Admin Management"),
-                CreatePermission("admins", "assign_roles", "Assign roles to admins", "Admin Management"),
-
+                CreatePermission(
+                    "admins",
+                    "assign_roles",
+                    "Assign roles to admins",
+                    "Admin Management"
+                ),
                 CreatePermission("roles", "view", "View roles", "Role Management"),
                 CreatePermission("roles", "create", "Create roles", "Role Management"),
                 CreatePermission("roles", "update", "Update roles", "Role Management"),
                 CreatePermission("roles", "delete", "Delete roles", "Role Management"),
-                CreatePermission("roles", "manage_permissions", "Manage role permissions", "Role Management"),
-
-                CreatePermission("permissions", "view", "View permissions", "Permission Management"),
-                CreatePermission("permissions", "create", "Create permissions", "Permission Management"),
-
-                CreatePermission("sites", "view", "View sites", "Site Management"),
-                CreatePermission("sites", "create", "Create sites", "Site Management"),
-                CreatePermission("sites", "update", "Update sites", "Site Management"),
-                CreatePermission("sites", "delete", "Delete sites", "Site Management"),
-
+                CreatePermission(
+                    "roles",
+                    "manage_permissions",
+                    "Manage role permissions",
+                    "Role Management"
+                ),
+                CreatePermission(
+                    "permissions",
+                    "view",
+                    "View permissions",
+                    "Permission Management"
+                ),
+                CreatePermission(
+                    "permissions",
+                    "create",
+                    "Create permissions",
+                    "Permission Management"
+                ),
+                CreatePermission("tenants", "view", "View tenants", "Tenant Management"),
+                CreatePermission("tenants", "create", "Create tenants", "Tenant Management"),
+                CreatePermission("tenants", "update", "Update tenants", "Tenant Management"),
+                CreatePermission("tenants", "delete", "Delete tenants", "Tenant Management"),
                 CreatePermission("users", "view", "View users", "User Management"),
                 CreatePermission("users", "create", "Create users", "User Management"),
                 CreatePermission("users", "update", "Update users", "User Management"),
@@ -77,20 +93,22 @@ public class DatabaseSeeder : IHostedService
                 IsSystem = true,
                 IsActive = true,
                 Priority = 0,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
             };
 
             // Assign all permissions to SuperAdmin
             foreach (var permission in permissions)
             {
-                superAdminRole.RolePermissions.Add(new RolePermission
-                {
-                    Id = Guid.NewGuid(),
-                    RoleId = superAdminRole.Id,
-                    PermissionId = permission.Id,
-                    ScopeOverride = "all",
-                    IsActive = true
-                });
+                superAdminRole.RolePermissions.Add(
+                    new RolePermission
+                    {
+                        Id = Guid.NewGuid(),
+                        RoleId = superAdminRole.Id,
+                        PermissionId = permission.Id,
+                        ScopeOverride = "all",
+                        IsActive = true,
+                    }
+                );
             }
 
             await context.Roles.AddAsync(superAdminRole, cancellationToken);
@@ -105,29 +123,38 @@ public class DatabaseSeeder : IHostedService
                 LastName = "Admin",
                 Email = "admin@template.local",
                 IsActive = true,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
             };
 
-            superAdmin.AdminRoles.Add(new AdminRole
-            {
-                Id = Guid.NewGuid(),
-                AdminId = superAdmin.Id,
-                RoleId = superAdminRole.Id,
-                InheritToChildren = true,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow
-            });
+            superAdmin.AdminRoles.Add(
+                new AdminRole
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = superAdmin.Id,
+                    RoleId = superAdminRole.Id,
+                    InheritToChildren = true,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                }
+            );
 
             await context.Admins.AddAsync(superAdmin, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
 
-            _logger.LogInformation("Seeding complete. SuperAdmin created with username 'superadmin'");
+            _logger.LogInformation(
+                "Seeding complete. SuperAdmin created with username 'superadmin'"
+            );
         }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    private static Permission CreatePermission(string resource, string action, string description, string category)
+    private static Permission CreatePermission(
+        string resource,
+        string action,
+        string description,
+        string category
+    )
     {
         return new Permission
         {
@@ -136,9 +163,9 @@ public class DatabaseSeeder : IHostedService
             Action = action,
             Description = description,
             Category = category,
-            DefaultScope = "own_site",
+            DefaultScope = "own_tenant",
             IsSystem = true,
-            IsActive = true
+            IsActive = true,
         };
     }
 }

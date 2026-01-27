@@ -249,7 +249,7 @@ public class AdminsController : ControllerBase
         var command = new AssignRoleToAdminCommand(
             id,
             request.RoleId,
-            request.SiteId,
+            request.TenantId,
             request.InheritToChildren,
             request.ExpiresAt
         );
@@ -279,10 +279,10 @@ public class AdminsController : ControllerBase
     public async Task<IActionResult> RemoveRole(
         string id,
         string roleId,
-        [FromQuery] string? siteId = null
+        [FromQuery] string? tenantId = null
     )
     {
-        var command = new RemoveRoleFromAdminCommand(id, roleId, siteId);
+        var command = new RemoveRoleFromAdminCommand(id, roleId, tenantId);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });

@@ -94,8 +94,8 @@ public sealed record CurrentUserResponse(
     string? LastName,
     string? Email,
     bool IsAdmin,
-    string? SiteId,
-    string? SiteName,
+    string? TenantId,
+    string? TenantName,
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions
 );

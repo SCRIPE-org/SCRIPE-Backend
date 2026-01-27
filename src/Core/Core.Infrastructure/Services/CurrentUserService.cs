@@ -37,20 +37,17 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            var siteId = User?.FindFirst("siteId")?.Value;
-            return Guid.TryParse(siteId, out var result) ? result : null;
+            var tenantId = User?.FindFirst("tenantId")?.Value;
+            return Guid.TryParse(tenantId, out var result) ? result : null;
         }
     }
 
-    public IEnumerable<string> Roles => 
-        User?.FindAll(ClaimTypes.Role).Select(c => c.Value) ?? [];
+    public IEnumerable<string> Roles => User?.FindAll(ClaimTypes.Role).Select(c => c.Value) ?? [];
 
-    public IEnumerable<string> Permissions => 
+    public IEnumerable<string> Permissions =>
         User?.FindAll("permission").Select(c => c.Value) ?? [];
 
-    public bool HasPermission(string permission) => 
-        Permissions.Contains(permission);
+    public bool HasPermission(string permission) => Permissions.Contains(permission);
 
-    public bool HasRole(string role) => 
-        Roles.Contains(role);
+    public bool HasRole(string role) => Roles.Contains(role);
 }

@@ -86,8 +86,10 @@ public class AuthController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
-                _ => BadRequest(new { error = result.Error.Message })
+                Core.Application.Common.ErrorType.Conflict => Conflict(
+                    new { error = result.Error.Message }
+                ),
+                _ => BadRequest(new { error = result.Error.Message }),
             };
         }
 
@@ -127,25 +129,27 @@ public class AuthController : ControllerBase
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         var username = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value;
         var isAdmin = User.FindFirst("admin")?.Value == "true";
-        var siteId = User.FindFirst("siteId")?.Value;
-        
-        var roles = User.FindAll(System.Security.Claims.ClaimTypes.Role)
-            .Select(c => c.Value).ToList();
-        
-        var permissions = User.FindAll("permission")
-            .Select(c => c.Value).ToList();
+        var tenantId = User.FindFirst("tenantId")?.Value;
 
-        return Ok(new CurrentUserResponse(
-            Id: userId ?? "",
-            Username: username ?? "",
-            FirstName: null,
-            LastName: null,
-            Email: null,
-            IsAdmin: isAdmin,
-            SiteId: siteId,
-            SiteName: null,
-            Roles: roles,
-            Permissions: permissions
-        ));
+        var roles = User.FindAll(System.Security.Claims.ClaimTypes.Role)
+            .Select(c => c.Value)
+            .ToList();
+
+        var permissions = User.FindAll("permission").Select(c => c.Value).ToList();
+
+        return Ok(
+            new CurrentUserResponse(
+                Id: userId ?? "",
+                Username: username ?? "",
+                FirstName: null,
+                LastName: null,
+                Email: null,
+                IsAdmin: isAdmin,
+                TenantId: tenantId,
+                TenantName: null,
+                Roles: roles,
+                Permissions: permissions
+            )
+        );
     }
 }

@@ -5,7 +5,7 @@ namespace Identity.Application.DTOs.Admin;
 /// </summary>
 public sealed record AssignRoleRequest(
     string RoleId,
-    string? SiteId = null,
+    string? TenantId = null,
     bool InheritToChildren = false,
     DateTime? ExpiresAt = null
 );
@@ -13,9 +13,7 @@ public sealed record AssignRoleRequest(
 /// <summary>
 /// Request to assign permissions to a role
 /// </summary>
-public sealed record AssignPermissionsRequest(
-    IReadOnlyList<PermissionAssignment> Permissions
-);
+public sealed record AssignPermissionsRequest(IReadOnlyList<PermissionAssignment> Permissions);
 
 /// <summary>
 /// Permission assignment with optional overrides
