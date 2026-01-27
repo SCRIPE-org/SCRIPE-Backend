@@ -3,19 +3,27 @@ using Core.Application.Abstractions;
 namespace Core.Application.Authorization;
 
 /// <summary>
-/// Implementation of permission checker using current user context
+/// Implementation of permission checker using current user context.
+/// Supports hierarchical tenant access checking.
 /// </summary>
 public class PermissionChecker : IPermissionChecker
 {
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly HashSet<string> _permissions;
     private readonly Guid? _tenantId;
+    private readonly bool _isSuperAdmin;
 
-    public PermissionChecker(ICurrentUser currentUser)
+    public PermissionChecker(
+        ICurrentUser currentUser,
+        ITenantHierarchyService? tenantHierarchyService = null
+    )
     {
         _currentUser = currentUser;
+        _tenantHierarchyService = tenantHierarchyService;
         _permissions = currentUser.Permissions?.ToHashSet() ?? [];
         _tenantId = currentUser.TenantId;
+        _isSuperAdmin = currentUser.HasRole("SUPER_ADMIN");
     }
 
     public bool HasPermission(string permission) => _permissions.Contains(permission);
@@ -30,7 +38,51 @@ public class PermissionChecker : IPermissionChecker
 
     public bool CanAccessTenant(Guid tenantId)
     {
-        // TODO: Implement tenant hierarchy check
-        return _tenantId == tenantId || !_tenantId.HasValue;
+        // Super Admin can access any tenant
+        if (_isSuperAdmin)
+            return true;
+
+        // No tenant assigned = global access (legacy behavior, but typically filtered by permissions)
+        if (!_tenantId.HasValue)
+            return true;
+
+        // Direct match
+        if (_tenantId == tenantId)
+            return true;
+
+        // Hierarchy check not possible synchronously without service
+        // Use CanAccessTenantAsync for full hierarchy checking
+        return false;
+    }
+
+    /// <summary>
+    /// Async version of CanAccessTenant that properly checks hierarchy.
+    /// Use this in command/query handlers.
+    /// </summary>
+    public async Task<bool> CanAccessTenantAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        // Super Admin can access any tenant
+        if (_isSuperAdmin)
+            return true;
+
+        // No tenant assigned = global access
+        if (!_tenantId.HasValue)
+            return true;
+
+        // Direct match
+        if (_tenantId == tenantId)
+            return true;
+
+        // Check if target tenant is a descendant of user's assigned tenant
+        if (_tenantHierarchyService != null)
+        {
+            return await _tenantHierarchyService.IsDescendantOrSameAsync(
+                _tenantId.Value,
+                tenantId,
+                ct
+            );
+        }
+
+        return false;
     }
 }

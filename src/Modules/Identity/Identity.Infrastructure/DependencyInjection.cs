@@ -61,6 +61,12 @@ public static class DependencyInjection
         services.AddSingleton<IJwtService, JwtService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
+        // Register tenant hierarchy service for permission checking
+        services.AddScoped<
+            Core.Application.Abstractions.ITenantHierarchyService,
+            TenantHierarchyService
+        >();
+
         // Configure JWT Authentication
         var jwtSecret =
             configuration["Jwt:Secret"] ?? "change-this-to-a-secure-secret-key-min-32-chars";

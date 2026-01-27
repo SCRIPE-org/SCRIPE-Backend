@@ -16,7 +16,7 @@ public class Permission : Entity<Guid>
     public string Action { get; set; } = null!;
 
     [MaxLength(50)]
-    public string DefaultScope { get; set; } = "own_site";
+    public string DefaultScope { get; set; } = "own_tenant";
 
     [MaxLength(500)]
     public string? Description { get; set; }

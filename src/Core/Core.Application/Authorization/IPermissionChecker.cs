@@ -10,4 +10,10 @@ public interface IPermissionChecker
     bool HasAllPermissions(params string[] permissions);
     Guid? GetCurrentTenantId();
     bool CanAccessTenant(Guid tenantId);
+
+    /// <summary>
+    /// Async version that properly checks hierarchy using ITenantHierarchyService.
+    /// Preferred method for use in handlers.
+    /// </summary>
+    Task<bool> CanAccessTenantAsync(Guid tenantId, CancellationToken ct = default);
 }

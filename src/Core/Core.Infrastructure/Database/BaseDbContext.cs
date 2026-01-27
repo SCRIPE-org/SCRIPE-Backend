@@ -55,6 +55,64 @@ public abstract class BaseDbContext : DbContext
         // NOTE: Global query filters for IsDeleted are intentionally NOT applied here.
         // The Oracle EF Core provider has issues with boolean handling in query filters.
         // Soft delete filtering must be done at the repository level.
+
+        // Apply tenant isolation filters (optional - call from derived context if needed)
+        // This is safe for Oracle because it uses Guid comparison, not boolean.
+    }
+
+    /// <summary>
+    /// Get current user's tenant ID for filtering
+    /// </summary>
+    protected Guid? CurrentTenantId => _currentUser?.TenantId;
+
+    /// <summary>
+    /// Apply tenant isolation filters to all entities implementing ITenantAwareEntity.
+    /// Call this from derived context's OnModelCreating if tenant isolation is required.
+    /// Note: Entities with TenantId = null will be visible to all (system/global data).
+    /// </summary>
+    protected void ApplyTenantFilters(ModelBuilder modelBuilder)
+    {
+        // Only apply if we have a tenant context
+        var tenantId = CurrentTenantId;
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (
+                typeof(Core.Domain.Abstractions.ITenantAwareEntity).IsAssignableFrom(
+                    entityType.ClrType
+                )
+            )
+            {
+                var parameter = System.Linq.Expressions.Expression.Parameter(
+                    entityType.ClrType,
+                    "e"
+                );
+                var tenantProperty = System.Linq.Expressions.Expression.Property(
+                    parameter,
+                    "TenantId"
+                );
+
+                // Filter: TenantId == currentTenantId OR TenantId == null (global data)
+                var currentTenantConstant = System.Linq.Expressions.Expression.Constant(
+                    tenantId,
+                    typeof(Guid?)
+                );
+                var nullConstant = System.Linq.Expressions.Expression.Constant(null, typeof(Guid?));
+
+                var matchesTenant = System.Linq.Expressions.Expression.Equal(
+                    tenantProperty,
+                    currentTenantConstant
+                );
+                var isGlobal = System.Linq.Expressions.Expression.Equal(
+                    tenantProperty,
+                    nullConstant
+                );
+                var filter = System.Linq.Expressions.Expression.OrElse(matchesTenant, isGlobal);
+
+                var lambda = System.Linq.Expressions.Expression.Lambda(filter, parameter);
+                entityType.SetQueryFilter(lambda);
+            }
+        }
     }
 
     /// <summary>
