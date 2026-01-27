@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- .NET 8 SDK
+- .NET 10 SDK
 - SQL Server, Oracle, or PostgreSQL
 - Visual Studio 2022 / VS Code / Rider
 
