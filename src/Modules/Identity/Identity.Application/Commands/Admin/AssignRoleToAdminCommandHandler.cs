@@ -70,6 +70,38 @@ public sealed class AssignRoleToAdminCommandHandler
                 return Error.NotFound("Tenant not found");
         }
 
+        // SECURITY: Privilege escalation prevention
+        // Admins can only assign roles with permissions they already possess
+        // SuperAdmin bypasses this check
+        if (!_currentUser.HasRole("SUPER_ADMIN"))
+        {
+            var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
+                _currentUser.Id!.Value,
+                ct
+            );
+            var currentPermissions =
+                currentAdminWithRoles
+                    ?.AdminRoles.Where(ar => ar.IsActive)
+                    .SelectMany(ar =>
+                        ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode)
+                    )
+                    .ToHashSet() ?? [];
+
+            var roleToAssign = await _roleRepository.GetWithPermissionsAsync(roleId.Value, ct);
+            var rolePermissions =
+                roleToAssign?.RolePermissions.Select(rp => rp.Permission.PermissionCode) ?? [];
+
+            foreach (var permission in rolePermissions)
+            {
+                if (!currentPermissions.Contains(permission))
+                {
+                    return Error.Forbidden(
+                        $"Cannot assign role with permission '{permission}' that you don't possess"
+                    );
+                }
+            }
+        }
+
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
         if (
             adminWithRoles?.AdminRoles.Any(ar =>
