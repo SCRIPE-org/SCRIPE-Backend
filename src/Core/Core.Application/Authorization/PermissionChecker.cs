@@ -15,7 +15,7 @@ public class PermissionChecker : IPermissionChecker
     {
         _currentUser = currentUser;
         _permissions = currentUser.Permissions?.ToHashSet() ?? [];
-        _siteId = currentUser.SiteId;
+        _siteId = currentUser.TenantId;
     }
 
     public bool HasPermission(string permission) => _permissions.Contains(permission);

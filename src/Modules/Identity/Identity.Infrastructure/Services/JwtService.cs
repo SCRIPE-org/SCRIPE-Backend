@@ -29,7 +29,13 @@ public sealed class JwtService : IJwtService
         _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
     }
 
-    public string GenerateAdminToken(Guid adminId, string username, IEnumerable<string> roles, IEnumerable<string> permissions, Guid? siteId)
+    public string GenerateAdminToken(
+        Guid adminId,
+        string username,
+        IEnumerable<string> roles,
+        IEnumerable<string> permissions,
+        Guid? tenantId
+    )
     {
         var claims = new List<Claim>
         {
@@ -38,9 +44,9 @@ public sealed class JwtService : IJwtService
             new("admin", "true"),
         };
 
-        if (siteId.HasValue)
+        if (tenantId.HasValue)
         {
-            claims.Add(new Claim("siteId", siteId.Value.ToString()));
+            claims.Add(new Claim("tenantId", tenantId.Value.ToString()));
         }
 
         foreach (var role in roles)
@@ -90,11 +96,15 @@ public sealed class JwtService : IJwtService
                 ValidIssuer = _options.Issuer,
                 ValidAudience = _options.Audience,
                 IssuerSigningKey = _key,
-                ClockSkew = TimeSpan.Zero
+                ClockSkew = TimeSpan.Zero,
             };
 
-            var principal = tokenHandler.ValidateToken(token, validationParameters, out var validatedToken);
-            
+            var principal = tokenHandler.ValidateToken(
+                token,
+                validationParameters,
+                out var validatedToken
+            );
+
             var userIdClaim = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             var username = principal.FindFirst(ClaimTypes.Name)?.Value;
 

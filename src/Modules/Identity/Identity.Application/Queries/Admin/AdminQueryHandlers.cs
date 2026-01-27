@@ -60,8 +60,10 @@ public sealed class GetCurrentAdminQueryHandler : IQueryHandler<GetCurrentAdminQ
                     RoleId: _idEncryption.Encrypt(ar.RoleId),
                     RoleName: ar.Role.Name,
                     RoleCode: ar.Role.Code,
-                    SiteId: ar.SiteId.HasValue ? _idEncryption.Encrypt(ar.SiteId.Value) : null,
-                    SiteName: ar.Site?.Name,
+                    TenantId: ar.TenantId.HasValue
+                        ? _idEncryption.Encrypt(ar.TenantId.Value)
+                        : null,
+                    TenantName: ar.Tenant?.Name,
                     InheritToChildren: ar.InheritToChildren,
                     ExpiresAt: ar.ExpiresAt
                 ))
@@ -111,8 +113,8 @@ public sealed class GetAdminRolesQueryHandler
                 RoleId: _idEncryption.Encrypt(ar.RoleId),
                 RoleName: ar.Role.Name,
                 RoleCode: ar.Role.Code,
-                SiteId: ar.SiteId.HasValue ? _idEncryption.Encrypt(ar.SiteId.Value) : null,
-                SiteName: ar.Site?.Name,
+                TenantId: ar.TenantId.HasValue ? _idEncryption.Encrypt(ar.TenantId.Value) : null,
+                TenantName: ar.Tenant?.Name,
                 InheritToChildren: ar.InheritToChildren,
                 ExpiresAt: ar.ExpiresAt
             ))

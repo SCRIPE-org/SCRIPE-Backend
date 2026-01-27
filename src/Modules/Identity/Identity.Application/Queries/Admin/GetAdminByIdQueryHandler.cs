@@ -1,6 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
-using Core.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 
@@ -16,7 +16,8 @@ public sealed class GetAdminByIdQueryHandler : IQueryHandler<GetAdminByIdQuery, 
 
     public GetAdminByIdQueryHandler(
         IAdminRepository adminRepository,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
@@ -36,17 +37,18 @@ public sealed class GetAdminByIdQueryHandler : IQueryHandler<GetAdminByIdQuery, 
             return Error.NotFound("Admin not found");
         }
 
-        var roles = admin.AdminRoles
-            .Where(ar => ar.IsActive && !ar.IsDeleted)
+        var roles = admin
+            .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
             .Select(ar => new AdminRoleResponse(
                 RoleId: _idEncryption.Encrypt(ar.RoleId),
                 RoleName: ar.Role.Name,
                 RoleCode: ar.Role.Code,
-                SiteId: ar.SiteId.HasValue ? _idEncryption.Encrypt(ar.SiteId.Value) : null,
-                SiteName: ar.Site?.Name,
+                TenantId: ar.TenantId.HasValue ? _idEncryption.Encrypt(ar.TenantId.Value) : null,
+                TenantName: ar.Tenant?.Name,
                 InheritToChildren: ar.InheritToChildren,
                 ExpiresAt: ar.ExpiresAt
-            )).ToList();
+            ))
+            .ToList();
 
         return new AdminResponse(
             Id: _idEncryption.Encrypt(admin.Id),

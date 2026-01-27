@@ -26,9 +26,9 @@ public interface ICurrentUser
     bool IsAdmin { get; }
 
     /// <summary>
-    /// Admin's primary site ID (null for global admins)
+    /// Admin's primary tenant ID (null for global admins)
     /// </summary>
-    Guid? SiteId { get; }
+    Guid? TenantId { get; }
 
     /// <summary>
     /// Admin's role codes

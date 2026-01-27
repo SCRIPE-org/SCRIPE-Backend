@@ -90,7 +90,9 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 .ToList() ?? [];
 
         // Get primary site (first non-global role's site)
-        var siteId = adminWithRoles?.AdminRoles.FirstOrDefault(ar => ar.SiteId.HasValue)?.SiteId;
+        var tenantId = adminWithRoles
+            ?.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)
+            ?.TenantId;
 
         // Generate tokens
         var accessToken = _jwtService.GenerateAdminToken(
@@ -98,7 +100,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             admin.Username,
             roles,
             permissions,
-            siteId
+            tenantId
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 

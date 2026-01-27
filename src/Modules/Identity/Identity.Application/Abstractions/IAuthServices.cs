@@ -8,7 +8,13 @@ public interface IJwtService
     /// <summary>
     /// Generate access token for admin
     /// </summary>
-    string GenerateAdminToken(Guid adminId, string username, IEnumerable<string> roles, IEnumerable<string> permissions, Guid? siteId);
+    string GenerateAdminToken(
+        Guid adminId,
+        string username,
+        IEnumerable<string> roles,
+        IEnumerable<string> permissions,
+        Guid? tenantId
+    );
 
     /// <summary>
     /// Generate access token for user

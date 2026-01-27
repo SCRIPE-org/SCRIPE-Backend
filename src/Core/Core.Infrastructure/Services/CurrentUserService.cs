@@ -33,7 +33,7 @@ public class CurrentUserService : ICurrentUser
 
     public bool IsAdmin => User?.FindFirst("admin")?.Value == "true";
 
-    public Guid? SiteId
+    public Guid? TenantId
     {
         get
         {

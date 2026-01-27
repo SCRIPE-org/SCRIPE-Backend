@@ -24,7 +24,8 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         IAdminRepository adminRepository,
         IUserRepository userRepository,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork
+    )
     {
         _refreshTokenRepository = refreshTokenRepository;
         _adminRepository = adminRepository;
@@ -33,7 +34,10 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result<TokenResponse>> Handle(RefreshTokenCommand request, CancellationToken ct)
+    public async Task<Result<TokenResponse>> Handle(
+        RefreshTokenCommand request,
+        CancellationToken ct
+    )
     {
         var token = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
 
@@ -62,7 +66,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
-            IsActive = true
+            IsActive = true,
         };
 
         token.ReplacedByToken = newRefreshTokenValue;
@@ -73,24 +77,30 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             if (admin == null)
                 return Error.Unauthorized("Admin not found");
 
-            var roles = admin.AdminRoles
-                .Where(ar => ar.IsActive && !ar.IsDeleted)
+            var roles = admin
+                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
                 .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
                 .Select(ar => ar.Role.Code)
                 .Distinct()
                 .ToList();
 
-            var permissions = admin.AdminRoles
-                .Where(ar => ar.IsActive && !ar.IsDeleted)
+            var permissions = admin
+                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
                 .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
                 .SelectMany(ar => ar.Role.RolePermissions)
                 .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
                 .Distinct()
                 .ToList();
 
-            var siteId = admin.AdminRoles.FirstOrDefault(ar => ar.SiteId.HasValue)?.SiteId;
+            var tenantId = admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
-            accessToken = _jwtService.GenerateAdminToken(admin.Id, admin.Username, roles, permissions, siteId);
+            accessToken = _jwtService.GenerateAdminToken(
+                admin.Id,
+                admin.Username,
+                roles,
+                permissions,
+                tenantId
+            );
         }
         else if (token.UserId.HasValue)
         {
