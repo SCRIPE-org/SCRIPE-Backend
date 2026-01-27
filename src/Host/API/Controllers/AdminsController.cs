@@ -110,7 +110,6 @@ public class AdminsController : ControllerBase
             request.Password,
             request.FirstName,
             request.LastName,
-            request.Email,
             request.PhoneNumber,
             request.Notes
         );
@@ -146,7 +145,6 @@ public class AdminsController : ControllerBase
             id,
             request.FirstName,
             request.LastName,
-            request.Email,
             request.PhoneNumber,
             request.Notes,
             request.IsActive

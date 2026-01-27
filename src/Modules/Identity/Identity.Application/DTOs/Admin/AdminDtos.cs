@@ -10,7 +10,6 @@ public sealed record CreateAdminRequest(
     [Required] [MinLength(6)] string Password,
     [MaxLength(100)] string? FirstName,
     [MaxLength(100)] string? LastName,
-    [EmailAddress] [MaxLength(100)] string? Email,
     [Phone] [MaxLength(20)] string? PhoneNumber,
     string? Notes
 );
@@ -21,7 +20,6 @@ public sealed record CreateAdminRequest(
 public sealed record UpdateAdminRequest(
     [MaxLength(100)] string? FirstName,
     [MaxLength(100)] string? LastName,
-    [EmailAddress] [MaxLength(100)] string? Email,
     [Phone] [MaxLength(20)] string? PhoneNumber,
     string? Notes,
     bool? IsActive
@@ -33,7 +31,6 @@ public sealed record UpdateAdminRequest(
 public sealed record PatchAdminRequest(
     string? FirstName = null,
     string? LastName = null,
-    string? Email = null,
     string? PhoneNumber = null,
     string? Notes = null,
     bool? IsActive = null
@@ -47,7 +44,6 @@ public sealed record AdminResponse(
     string Username,
     string? FirstName,
     string? LastName,
-    string? Email,
     string? PhoneNumber,
     bool IsActive,
     DateTime? LastLoginAt,
@@ -65,7 +61,6 @@ public sealed record AdminListResponse(
     string Username,
     string? FirstName,
     string? LastName,
-    string? Email,
     bool IsActive,
     DateTime? LastLoginAt
 );

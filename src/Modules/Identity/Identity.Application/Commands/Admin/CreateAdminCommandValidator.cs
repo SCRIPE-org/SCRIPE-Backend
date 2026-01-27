@@ -10,20 +10,23 @@ public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminC
     public CreateAdminCommandValidator()
     {
         RuleFor(x => x.Username)
-            .NotEmpty().WithMessage("Username is required")
+            .NotEmpty()
+            .WithMessage("Username is required")
             .MaximumLength(100)
-            .Matches("^[a-zA-Z0-9_]+$").WithMessage("Username can only contain letters, numbers, and underscores");
+            .Matches("^[a-zA-Z0-9_]+$")
+            .WithMessage("Username can only contain letters, numbers, and underscores");
 
         RuleFor(x => x.Password)
-            .NotEmpty().WithMessage("Password is required")
-            .MinimumLength(6).WithMessage("Password must be at least 6 characters")
-            .Matches("[A-Z]").WithMessage("Password must contain at least one uppercase letter")
-            .Matches("[a-z]").WithMessage("Password must contain at least one lowercase letter")
-            .Matches("[0-9]").WithMessage("Password must contain at least one number");
-
-        RuleFor(x => x.Email)
-            .EmailAddress().When(x => !string.IsNullOrEmpty(x.Email))
-            .MaximumLength(100);
+            .NotEmpty()
+            .WithMessage("Password is required")
+            .MinimumLength(6)
+            .WithMessage("Password must be at least 6 characters")
+            .Matches("[A-Z]")
+            .WithMessage("Password must contain at least one uppercase letter")
+            .Matches("[a-z]")
+            .WithMessage("Password must contain at least one lowercase letter")
+            .Matches("[0-9]")
+            .WithMessage("Password must contain at least one number");
 
         RuleFor(x => x.FirstName).MaximumLength(100);
         RuleFor(x => x.LastName).MaximumLength(100);

@@ -9,7 +9,6 @@ public sealed record UpdateAdminCommand(
     string Id,
     string? FirstName,
     string? LastName,
-    string? Email,
     string? PhoneNumber,
     string? Notes,
     bool? IsActive

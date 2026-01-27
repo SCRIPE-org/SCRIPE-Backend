@@ -15,11 +15,9 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.PasswordHash).IsRequired().HasMaxLength(200);
         builder.Property(a => a.FirstName).HasMaxLength(100);
         builder.Property(a => a.LastName).HasMaxLength(100);
-        builder.Property(a => a.Email).HasMaxLength(100);
         builder.Property(a => a.PhoneNumber).HasMaxLength(20);
 
         builder.HasIndex(a => a.Username).IsUnique();
-        builder.HasIndex(a => a.Email);
         builder.HasIndex(a => a.IsDeleted);
 
         // Ignore domain events collection

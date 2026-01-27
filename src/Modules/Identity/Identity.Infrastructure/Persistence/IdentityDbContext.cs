@@ -51,12 +51,6 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
         // Admin indexes
         modelBuilder.Entity<Admin>().HasIndex(a => a.Username).IsUnique();
 
-        modelBuilder
-            .Entity<Admin>()
-            .HasIndex(a => a.Email)
-            .IsUnique()
-            .HasFilter("Email IS NOT NULL");
-
         // User indexes
         modelBuilder.Entity<User>().HasIndex(u => u.Username).IsUnique();
 

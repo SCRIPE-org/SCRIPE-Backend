@@ -1,7 +1,7 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
-using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -22,7 +22,8 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork
+    )
     {
         _adminRepository = adminRepository;
         _passwordHasher = passwordHasher;
@@ -44,11 +45,10 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             PasswordHash = _passwordHasher.Hash(request.Password),
             FirstName = request.FirstName,
             LastName = request.LastName,
-            Email = request.Email,
             PhoneNumber = request.PhoneNumber,
             Notes = request.Notes,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
         };
 
         await _adminRepository.AddAsync(admin, ct);

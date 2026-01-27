@@ -44,7 +44,6 @@ public sealed class GetAdminsQueryHandler
                 a.Username.ToLower().Contains(search)
                 || (a.FirstName != null && a.FirstName.ToLower().Contains(search))
                 || (a.LastName != null && a.LastName.ToLower().Contains(search))
-                || (a.Email != null && a.Email.ToLower().Contains(search))
             );
         }
 
@@ -66,7 +65,6 @@ public sealed class GetAdminsQueryHandler
                 Username: a.Username,
                 FirstName: a.FirstName,
                 LastName: a.LastName,
-                Email: a.Email,
                 IsActive: a.IsActive,
                 LastLoginAt: a.LastLoginAt
             ))

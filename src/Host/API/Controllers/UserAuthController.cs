@@ -1,54 +1,36 @@
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
+using Identity.Application.Queries.User;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
+/// <summary>
+/// Authentication endpoints for regular Users (clients)
+/// </summary>
 [ApiController]
-[Route("api/[controller]")]
-public class AuthController : ControllerBase
+[Route("api/auth/user")]
+public class UserAuthController : ControllerBase
 {
     private readonly IMediator _mediator;
 
-    public AuthController(IMediator mediator)
+    public UserAuthController(IMediator mediator)
     {
         _mediator = mediator;
     }
 
     /// <summary>
-    /// Admin login
+    /// User login
     /// </summary>
-    [HttpPost("admin/login")]
+    [HttpPost("login")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> AdminLogin([FromBody] AdminLoginRequest request)
-    {
-        var command = new AdminLoginCommand(
-            request.Username,
-            request.Password,
-            request.DeviceInfo,
-            HttpContext.Connection.RemoteIpAddress?.ToString()
-        );
-
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : Unauthorized(new { error = result.Error.Message });
-    }
-
-    /// <summary>
-    /// User (client) login
-    /// </summary>
-    [HttpPost("user/login")]
-    [AllowAnonymous]
-    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> UserLogin([FromBody] LoginRequest request)
+    public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         var command = new UserLoginCommand(
             request.Username,
@@ -65,9 +47,9 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// User (client) registration
+    /// User registration
     /// </summary>
-    [HttpPost("user/register")]
+    [HttpPost("register")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -93,11 +75,11 @@ public class AuthController : ControllerBase
             };
         }
 
-        return Created("/api/auth/me", result.Value);
+        return Created("/api/auth/user/me", result.Value);
     }
 
     /// <summary>
-    /// Refresh access token
+    /// Refresh user access token
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
@@ -119,37 +101,41 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Get current user info
+    /// Get current user's profile
     /// </summary>
     [HttpGet("me")]
     [Authorize]
-    [ProducesResponseType(typeof(CurrentUserResponse), StatusCodes.Status200OK)]
-    public IActionResult GetCurrentUser()
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetMe()
     {
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        var username = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value;
-        var isAdmin = User.FindFirst("admin")?.Value == "true";
-        var tenantId = User.FindFirst("tenantId")?.Value;
+        var query = new GetCurrentUserQuery();
+        var result = await _mediator.Send(query);
 
-        var roles = User.FindAll(System.Security.Claims.ClaimTypes.Role)
-            .Select(c => c.Value)
-            .ToList();
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(
+                    new { error = result.Error.Message }
+                ),
+                _ => NotFound(new { error = result.Error.Message }),
+            };
+        }
 
-        var permissions = User.FindAll("permission").Select(c => c.Value).ToList();
+        return Ok(result.Value);
+    }
 
-        return Ok(
-            new CurrentUserResponse(
-                Id: userId ?? "",
-                Username: username ?? "",
-                FirstName: null,
-                LastName: null,
-                Email: null,
-                IsAdmin: isAdmin,
-                TenantId: tenantId,
-                TenantName: null,
-                Roles: roles,
-                Permissions: permissions
-            )
-        );
+    /// <summary>
+    /// User logout (invalidate refresh token)
+    /// </summary>
+    [HttpPost("logout")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
+    {
+        var command = new RevokeRefreshTokenCommand(request.RefreshToken);
+        await _mediator.Send(command);
+        return NoContent();
     }
 }

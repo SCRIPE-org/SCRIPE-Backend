@@ -47,7 +47,6 @@ public sealed class GetCurrentAdminQueryHandler : IQueryHandler<GetCurrentAdminQ
             Username: admin.Username,
             FirstName: admin.FirstName,
             LastName: admin.LastName,
-            Email: admin.Email,
             PhoneNumber: admin.PhoneNumber,
             IsActive: admin.IsActive,
             LastLoginAt: admin.LastLoginAt,

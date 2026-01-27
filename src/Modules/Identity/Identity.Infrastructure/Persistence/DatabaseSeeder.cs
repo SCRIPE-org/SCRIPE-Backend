@@ -121,7 +121,6 @@ public class DatabaseSeeder : IHostedService
                 PasswordHash = passwordHasher.Hash("P@ssw0rd"),
                 FirstName = "Super",
                 LastName = "Admin",
-                Email = "admin@template.local",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             };

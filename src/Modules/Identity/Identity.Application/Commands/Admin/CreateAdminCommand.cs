@@ -10,7 +10,6 @@ public sealed record CreateAdminCommand(
     string Password,
     string? FirstName,
     string? LastName,
-    string? Email,
     string? PhoneNumber,
     string? Notes
 ) : ICommand<string>;
