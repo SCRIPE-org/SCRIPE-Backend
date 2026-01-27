@@ -24,6 +24,6 @@ packages/
 
 # Ignore appsettings.json
 # appsettings.json
-/Infrastructure/Migrations
+**/Migrations/
 /WebAPI/FileHost
 logs/

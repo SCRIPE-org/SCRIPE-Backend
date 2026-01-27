@@ -6,14 +6,18 @@ namespace Core.Infrastructure.Database;
 
 /// <summary>
 /// Database conventions that handle differences between SQL Server, Oracle, PostgreSQL.
-/// Applies naming conventions, type mappings, and handles Bool/Guid compatibility.
+/// Applies naming conventions only. Type mappings are handled by the providers natively.
 /// </summary>
 public static class DatabaseConventions
 {
     /// <summary>
     /// Apply database-specific conventions to the model
     /// </summary>
-    public static void ApplyConventions(ModelBuilder modelBuilder, DatabaseProvider provider, string? schema = null)
+    public static void ApplyConventions(
+        ModelBuilder modelBuilder,
+        DatabaseProvider provider,
+        string? schema = null
+    )
     {
         // Apply schema if specified
         if (!string.IsNullOrEmpty(schema))
@@ -40,7 +44,9 @@ public static class DatabaseConventions
                     property.SetColumnName(ConvertColumnName(columnName, provider));
                 }
 
-                // Handle Bool for Oracle (Oracle doesn't have native bool)
+                // Handle Bool for Oracle (Oracle pre-23c doesn't support native BOOLEAN)
+                // Set column type to NUMBER(1) for migrations, but NO value converter
+                // The Oracle provider should handle the runtime conversion natively
                 if (property.ClrType == typeof(bool) || property.ClrType == typeof(bool?))
                 {
                     ApplyBoolConversion(property, provider);
@@ -73,7 +79,7 @@ public static class DatabaseConventions
         {
             DatabaseProvider.Oracle => name.ToUpperInvariant(),
             DatabaseProvider.PostgreSql => ToSnakeCase(name),
-            _ => name
+            _ => name,
         };
     }
 
@@ -83,7 +89,7 @@ public static class DatabaseConventions
         {
             DatabaseProvider.Oracle => name.ToUpperInvariant(),
             DatabaseProvider.PostgreSql => ToSnakeCase(name),
-            _ => name
+            _ => name,
         };
     }
 
@@ -91,17 +97,11 @@ public static class DatabaseConventions
     {
         if (provider == DatabaseProvider.Oracle)
         {
-            // Oracle: Use NUMBER(1) with 0/1 for bool
+            // Oracle pre-23ai doesn't support native BOOLEAN type in migrations
+            // Use NUMBER(1) with 0/1 values
+            // The UseOracleSQLCompatibility(DatabaseVersion19) in DatabaseExtensions.cs
+            // handles query translation to use 0/1 instead of TRUE/FALSE literals
             property.SetColumnType("NUMBER(1)");
-            
-            if (property.ClrType == typeof(bool))
-            {
-                property.SetValueConverter(new BoolToZeroOneConverter<int>());
-            }
-            else
-            {
-                property.SetValueConverter(new BoolToZeroOneConverter<int?>());
-            }
         }
     }
 
@@ -109,12 +109,14 @@ public static class DatabaseConventions
     {
         if (provider == DatabaseProvider.Oracle)
         {
-            // Oracle: Use RAW(16) for Guid
             property.SetColumnType("RAW(16)");
         }
     }
 
-    private static void ApplyDateTimeConversion(IMutableProperty property, DatabaseProvider provider)
+    private static void ApplyDateTimeConversion(
+        IMutableProperty property,
+        DatabaseProvider provider
+    )
     {
         switch (provider)
         {
@@ -133,7 +135,6 @@ public static class DatabaseConventions
 
         if (provider == DatabaseProvider.Oracle)
         {
-            // Oracle: VARCHAR2 with max 4000 chars, use CLOB for larger
             if (maxLength == null || maxLength > 4000)
             {
                 property.SetColumnType("CLOB");
@@ -148,23 +149,10 @@ public static class DatabaseConventions
     private static string ToSnakeCase(string name)
     {
         return string.Concat(
-            name.Select((c, i) => 
-                i > 0 && char.IsUpper(c) 
-                    ? "_" + char.ToLower(c) 
-                    : char.ToLower(c).ToString()
+            name.Select(
+                (c, i) =>
+                    i > 0 && char.IsUpper(c) ? "_" + char.ToLower(c) : char.ToLower(c).ToString()
             )
         );
-    }
-}
-
-/// <summary>
-/// Value converter for bool to int (Oracle compatibility)
-/// </summary>
-public class BoolToZeroOneConverter<T> : ValueConverter<bool, T>
-{
-    public BoolToZeroOneConverter() : base(
-        v => v ? (T)(object)1 : (T)(object)0,
-        v => Convert.ToInt32(v) == 1)
-    {
     }
 }

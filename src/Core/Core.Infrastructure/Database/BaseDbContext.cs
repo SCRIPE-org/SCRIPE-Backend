@@ -6,13 +6,16 @@ namespace Core.Infrastructure.Database;
 
 /// <summary>
 /// Base DbContext with common functionality for all modules.
-/// Handles: Soft delete, auditing, database conventions.
+/// Handles: Auditing, database conventions.
+/// NOTE: Global query filters for soft delete are removed due to Oracle provider issues.
+/// Soft delete must be handled at the repository level.
 /// </summary>
 public abstract class BaseDbContext : DbContext
 {
     private readonly DatabaseOptions _databaseOptions;
 
-    protected BaseDbContext(DbContextOptions options, DatabaseOptions databaseOptions) : base(options)
+    protected BaseDbContext(DbContextOptions options, DatabaseOptions databaseOptions)
+        : base(options)
     {
         _databaseOptions = databaseOptions;
     }
@@ -34,11 +37,12 @@ public abstract class BaseDbContext : DbContext
         // Apply entity configurations from this assembly
         ApplyConfigurations(modelBuilder);
 
-        // Apply global query filters (soft delete)
-        ApplyGlobalFilters(modelBuilder);
-
-        // Apply database-specific conventions (handles Bool/Guid/DateTime)
+        // Apply database-specific conventions (handles Guid/DateTime/String naming)
         DatabaseConventions.ApplyConventions(modelBuilder, Provider, Schema);
+
+        // NOTE: Global query filters for IsDeleted are intentionally NOT applied here.
+        // The Oracle EF Core provider has issues with boolean handling in query filters.
+        // Soft delete filtering must be done at the repository level.
     }
 
     /// <summary>
@@ -46,30 +50,7 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     protected virtual void ApplyConfigurations(ModelBuilder modelBuilder)
     {
-        // Apply all IEntityTypeConfiguration from derived context's assembly
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
-    }
-
-    /// <summary>
-    /// Apply soft delete filter to all entities
-    /// </summary>
-    private static void ApplyGlobalFilters(ModelBuilder modelBuilder)
-    {
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-        {
-            // Check if entity has IsDeleted property
-            var isDeletedProperty = entityType.FindProperty("IsDeleted");
-            if (isDeletedProperty != null && isDeletedProperty.ClrType == typeof(bool))
-            {
-                var parameter = System.Linq.Expressions.Expression.Parameter(entityType.ClrType, "e");
-                var property = System.Linq.Expressions.Expression.Property(parameter, "IsDeleted");
-                var falseConstant = System.Linq.Expressions.Expression.Constant(false);
-                var comparison = System.Linq.Expressions.Expression.Equal(property, falseConstant);
-                var lambda = System.Linq.Expressions.Expression.Lambda(comparison, parameter);
-
-                modelBuilder.Entity(entityType.ClrType).HasQueryFilter(lambda);
-            }
-        }
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -86,8 +67,11 @@ public abstract class BaseDbContext : DbContext
 
     private void HandleAuditableEntities()
     {
-        var entries = ChangeTracker.Entries()
-            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+        var entries = ChangeTracker
+            .Entries()
+            .Where(e =>
+                e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+            );
 
         foreach (var entry in entries)
         {

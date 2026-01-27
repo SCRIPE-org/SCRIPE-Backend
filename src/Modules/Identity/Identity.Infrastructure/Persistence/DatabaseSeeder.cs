@@ -100,7 +100,7 @@ public class DatabaseSeeder : IHostedService
             {
                 Id = Guid.NewGuid(),
                 Username = "superadmin",
-                PasswordHash = passwordHasher.Hash("Admin@123"),
+                PasswordHash = passwordHasher.Hash("P@ssw0rd"),
                 FirstName = "Super",
                 LastName = "Admin",
                 Email = "admin@template.local",
