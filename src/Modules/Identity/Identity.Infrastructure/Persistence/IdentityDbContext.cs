@@ -29,7 +29,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<Permission> Permissions => Set<Permission>();
-    public DbSet<Site> Sites => Set<Site>();
+    public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<AdminRole> AdminRoles => Set<AdminRole>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -72,10 +72,10 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
         // Permission index
         modelBuilder.Entity<Permission>().HasIndex(p => new { p.Resource, p.Action }).IsUnique();
 
-        // Site indexes
-        modelBuilder.Entity<Site>().HasIndex(s => s.Code).IsUnique();
+        // Tenant indexes
+        modelBuilder.Entity<Tenant>().HasIndex(t => t.Code).IsUnique();
 
-        modelBuilder.Entity<Site>().HasIndex(s => s.HierarchyPath);
+        modelBuilder.Entity<Tenant>().HasIndex(t => t.HierarchyPath);
 
         // RefreshToken index
         modelBuilder.Entity<RefreshToken>().HasIndex(t => t.Token).IsUnique();
@@ -97,7 +97,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
             {
                 ar.AdminId,
                 ar.RoleId,
-                ar.SiteId,
+                ar.TenantId,
             })
             .IsUnique();
 

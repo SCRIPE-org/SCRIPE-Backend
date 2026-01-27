@@ -2,7 +2,7 @@ using AutoMapper;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
-using Identity.Application.DTOs.Site;
+using Identity.Application.DTOs.Tenant;
 using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 
@@ -30,12 +30,12 @@ public class IdentityMappingProfile : Profile
 
         CreateMap<AdminRole, AdminRoleResponse>()
             .ForMember(d => d.RoleId, opt => opt.Ignore())
-            .ForMember(d => d.SiteId, opt => opt.Ignore())
+            .ForMember(d => d.TenantId, opt => opt.Ignore())
             .ForMember(d => d.RoleName, opt => opt.MapFrom(s => s.Role.Name))
             .ForMember(d => d.RoleCode, opt => opt.MapFrom(s => s.Role.Code))
             .ForMember(
-                d => d.SiteName,
-                opt => opt.MapFrom(s => s.Site != null ? s.Site.Name : null)
+                d => d.TenantName,
+                opt => opt.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null)
             );
 
         // User mappings
@@ -52,24 +52,24 @@ public class IdentityMappingProfile : Profile
         // Role mappings
         CreateMap<Role, RoleResponse>()
             .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.SiteId, opt => opt.Ignore())
+            .ForMember(d => d.TenantId, opt => opt.Ignore())
             .ForMember(
-                d => d.SiteName,
-                opt => opt.MapFrom(s => s.Site != null ? s.Site.Name : null)
+                d => d.TenantName,
+                opt => opt.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null)
             )
             .ForMember(d => d.Permissions, opt => opt.MapFrom(s => s.RolePermissions));
 
         CreateMap<Role, RoleListResponse>()
             .ForMember(d => d.Id, opt => opt.Ignore())
             .ForMember(
-                d => d.SiteName,
-                opt => opt.MapFrom(s => s.Site != null ? s.Site.Name : null)
+                d => d.TenantName,
+                opt => opt.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null)
             )
             .ForMember(d => d.PermissionCount, opt => opt.MapFrom(s => s.RolePermissions.Count));
 
         CreateMap<CreateRoleRequest, Role>()
             .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.SiteId, opt => opt.Ignore())
+            .ForMember(d => d.TenantId, opt => opt.Ignore())
             .ForMember(d => d.Code, opt => opt.MapFrom(s => s.Code.ToUpperInvariant()));
 
         CreateMap<RolePermission, RolePermissionResponse>()
@@ -99,31 +99,31 @@ public class IdentityMappingProfile : Profile
             .ForMember(d => d.Resource, opt => opt.MapFrom(s => s.Resource.ToLowerInvariant()))
             .ForMember(d => d.Action, opt => opt.MapFrom(s => s.Action.ToLowerInvariant()));
 
-        // Site mappings
-        CreateMap<Site, SiteResponse>()
+        // Tenant mappings
+        CreateMap<Tenant, TenantResponse>()
             .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.ParentSiteId, opt => opt.Ignore())
+            .ForMember(d => d.ParentTenantId, opt => opt.Ignore())
             .ForMember(
-                d => d.ParentSiteName,
-                opt => opt.MapFrom(s => s.ParentSite != null ? s.ParentSite.Name : null)
+                d => d.ParentTenantName,
+                opt => opt.MapFrom(s => s.ParentTenant != null ? s.ParentTenant.Name : null)
             )
-            .ForMember(d => d.ChildCount, opt => opt.MapFrom(s => s.ChildSites.Count))
+            .ForMember(d => d.ChildCount, opt => opt.MapFrom(s => s.ChildTenants.Count))
             .ForMember(d => d.AdminCount, opt => opt.MapFrom(s => s.AdminRoles.Count));
 
-        CreateMap<Site, SiteListResponse>()
+        CreateMap<Tenant, TenantListResponse>()
             .ForMember(d => d.Id, opt => opt.Ignore())
             .ForMember(
-                d => d.ParentSiteName,
-                opt => opt.MapFrom(s => s.ParentSite != null ? s.ParentSite.Name : null)
+                d => d.ParentTenantName,
+                opt => opt.MapFrom(s => s.ParentTenant != null ? s.ParentTenant.Name : null)
             );
 
-        CreateMap<Site, SiteTreeNode>()
+        CreateMap<Tenant, TenantTreeNode>()
             .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.Children, opt => opt.MapFrom(s => s.ChildSites));
+            .ForMember(d => d.Children, opt => opt.MapFrom(s => s.ChildTenants));
 
-        CreateMap<CreateSiteRequest, Site>()
+        CreateMap<CreateTenantRequest, Tenant>()
             .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.ParentSiteId, opt => opt.Ignore())
+            .ForMember(d => d.ParentTenantId, opt => opt.Ignore())
             .ForMember(d => d.Code, opt => opt.MapFrom(s => s.Code.ToUpperInvariant()))
             .ForMember(d => d.HierarchyLevel, opt => opt.Ignore())
             .ForMember(d => d.HierarchyPath, opt => opt.Ignore());

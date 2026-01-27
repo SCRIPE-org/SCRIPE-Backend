@@ -1,6 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
-using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -9,7 +9,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for remove role from admin command
 /// </summary>
-public sealed class RemoveRoleFromAdminCommandHandler : ICommandHandler<RemoveRoleFromAdminCommand, bool>
+public sealed class RemoveRoleFromAdminCommandHandler
+    : ICommandHandler<RemoveRoleFromAdminCommand, bool>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -18,7 +19,8 @@ public sealed class RemoveRoleFromAdminCommandHandler : ICommandHandler<RemoveRo
     public RemoveRoleFromAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork
+    )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
@@ -29,7 +31,9 @@ public sealed class RemoveRoleFromAdminCommandHandler : ICommandHandler<RemoveRo
     {
         var adminId = _idEncryption.TryDecrypt(request.AdminId);
         var roleId = _idEncryption.TryDecrypt(request.RoleId);
-        Guid? siteId = string.IsNullOrEmpty(request.SiteId) ? null : _idEncryption.TryDecrypt(request.SiteId);
+        Guid? tenantId = string.IsNullOrEmpty(request.TenantId)
+            ? null
+            : _idEncryption.TryDecrypt(request.TenantId);
 
         if (!adminId.HasValue || !roleId.HasValue)
             return Error.NotFound("Invalid IDs");
@@ -38,7 +42,9 @@ public sealed class RemoveRoleFromAdminCommandHandler : ICommandHandler<RemoveRo
         if (admin == null)
             return Error.NotFound("Admin not found");
 
-        var assignment = admin.AdminRoles.FirstOrDefault(ar => ar.RoleId == roleId.Value && ar.SiteId == siteId);
+        var assignment = admin.AdminRoles.FirstOrDefault(ar =>
+            ar.RoleId == roleId.Value && ar.TenantId == tenantId
+        );
         if (assignment == null)
             return Error.NotFound("Role assignment not found");
 

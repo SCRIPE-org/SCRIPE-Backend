@@ -25,18 +25,18 @@ public sealed class GetRolesQueryHandler : IQueryHandler<GetRolesQuery, PagedRes
         CancellationToken ct
     )
     {
-        Guid? siteId = null;
-        if (!string.IsNullOrEmpty(request.SiteId))
+        Guid? tenantId = null;
+        if (!string.IsNullOrEmpty(request.TenantId))
         {
-            siteId = _idEncryption.Decrypt(request.SiteId);
+            tenantId = _idEncryption.Decrypt(request.TenantId);
         }
 
         var roles = await _roleRepository.GetAllAsync(ct);
 
-        // Filter by site
-        if (siteId.HasValue)
+        // Filter by tenant
+        if (tenantId.HasValue)
         {
-            roles = roles.Where(r => r.SiteId == siteId).ToList();
+            roles = roles.Where(r => r.TenantId == tenantId).ToList();
         }
 
         // Filter by search
@@ -65,8 +65,8 @@ public sealed class GetRolesQueryHandler : IQueryHandler<GetRolesQuery, PagedRes
                 Name: r.Name,
                 Code: r.Code,
                 Description: r.Description,
-                SiteId: r.SiteId.HasValue ? _idEncryption.Encrypt(r.SiteId.Value) : null,
-                SiteName: r.Site?.Name,
+                TenantId: r.TenantId.HasValue ? _idEncryption.Encrypt(r.TenantId.Value) : null,
+                TenantName: r.Tenant?.Name,
                 IsSystem: r.IsSystem,
                 Priority: r.Priority,
                 IsActive: r.IsActive,
@@ -125,8 +125,8 @@ public sealed class GetRoleByIdQueryHandler : IQueryHandler<GetRoleByIdQuery, Ro
             Name: role.Name,
             Code: role.Code,
             Description: role.Description,
-            SiteId: role.SiteId.HasValue ? _idEncryption.Encrypt(role.SiteId.Value) : null,
-            SiteName: role.Site?.Name,
+            TenantId: role.TenantId.HasValue ? _idEncryption.Encrypt(role.TenantId.Value) : null,
+            TenantName: role.Tenant?.Name,
             IsSystem: role.IsSystem,
             Priority: role.Priority,
             IsActive: role.IsActive,

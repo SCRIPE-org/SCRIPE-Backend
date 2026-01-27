@@ -3,8 +3,10 @@ using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -18,19 +20,23 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly SecurityOptions _securityOptions;
 
     public AdminLoginCommandHandler(
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IOptions<SecurityOptions> securityOptions
+    )
     {
         _adminRepository = adminRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _passwordHasher = passwordHasher;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
+        _securityOptions = securityOptions.Value;
     }
 
     public async Task<Result<TokenResponse>> Handle(AdminLoginCommand request, CancellationToken ct)
@@ -53,9 +59,9 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         {
             // Record failed attempt
             admin.FailedLoginAttempts++;
-            if (admin.FailedLoginAttempts >= 5)
+            if (admin.FailedLoginAttempts >= _securityOptions.MaxFailedAttempts)
             {
-                admin.LockoutEnd = DateTime.UtcNow.AddMinutes(15);
+                admin.LockoutEnd = DateTime.UtcNow.AddMinutes(_securityOptions.LockoutMinutes);
             }
             await _unitOfWork.SaveChangesAsync(ct);
 
@@ -64,29 +70,36 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
 
         // Get admin with roles for token generation
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        
-        // Extract roles and permissions
-        var roles = adminWithRoles?.AdminRoles
-            .Where(ar => ar.IsActive && !ar.IsDeleted)
-            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-            .Select(ar => ar.Role.Code)
-            .Distinct()
-            .ToList() ?? [];
 
-        var permissions = adminWithRoles?.AdminRoles
-            .Where(ar => ar.IsActive && !ar.IsDeleted)
-            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-            .SelectMany(ar => ar.Role.RolePermissions)
-            .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
-            .Distinct()
-            .ToList() ?? [];
+        // Extract roles and permissions
+        var roles =
+            adminWithRoles
+                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+                .Select(ar => ar.Role.Code)
+                .Distinct()
+                .ToList() ?? [];
+
+        var permissions =
+            adminWithRoles
+                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+                .SelectMany(ar => ar.Role.RolePermissions)
+                .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
+                .Distinct()
+                .ToList() ?? [];
 
         // Get primary site (first non-global role's site)
-        var siteId = adminWithRoles?.AdminRoles
-            .FirstOrDefault(ar => ar.SiteId.HasValue)?.SiteId;
+        var siteId = adminWithRoles?.AdminRoles.FirstOrDefault(ar => ar.SiteId.HasValue)?.SiteId;
 
         // Generate tokens
-        var accessToken = _jwtService.GenerateAdminToken(admin.Id, admin.Username, roles, permissions, siteId);
+        var accessToken = _jwtService.GenerateAdminToken(
+            admin.Id,
+            admin.Username,
+            roles,
+            permissions,
+            siteId
+        );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         // Create refresh token entity
@@ -99,7 +112,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
-            IsActive = true
+            IsActive = true,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);

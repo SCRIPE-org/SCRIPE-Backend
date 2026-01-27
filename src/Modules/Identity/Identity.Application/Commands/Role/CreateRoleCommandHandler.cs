@@ -1,6 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
-using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -19,7 +19,8 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork
+    )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
@@ -35,13 +36,13 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             return Error.Conflict($"Role with code '{code}' already exists");
         }
 
-        Guid? siteId = null;
-        if (!string.IsNullOrEmpty(request.SiteId))
+        Guid? tenantId = null;
+        if (!string.IsNullOrEmpty(request.TenantId))
         {
-            siteId = _idEncryption.TryDecrypt(request.SiteId);
-            if (!siteId.HasValue)
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (!tenantId.HasValue)
             {
-                return Error.Validation("Invalid site ID");
+                return Error.Validation("Invalid tenant ID");
             }
         }
 
@@ -51,11 +52,11 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             Name = request.Name,
             Code = code,
             Description = request.Description,
-            SiteId = siteId,
+            TenantId = tenantId,
             Priority = request.Priority,
             IsActive = true,
             IsSystem = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
         };
 
         await _roleRepository.AddAsync(role, ct);

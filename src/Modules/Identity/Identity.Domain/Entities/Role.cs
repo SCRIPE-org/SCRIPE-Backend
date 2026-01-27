@@ -18,14 +18,14 @@ public class Role : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? Description { get; set; }
 
-    public Guid? SiteId { get; set; }
+    public Guid? TenantId { get; set; }
 
     public bool IsSystem { get; set; }
 
     public int Priority { get; set; }
 
     // Navigation
-    public virtual Site? Site { get; set; }
+    public virtual Tenant? Tenant { get; set; }
     public virtual ICollection<RolePermission> RolePermissions { get; set; } = [];
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
 }

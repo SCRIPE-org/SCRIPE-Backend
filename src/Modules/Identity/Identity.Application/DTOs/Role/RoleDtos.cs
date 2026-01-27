@@ -6,10 +6,10 @@ namespace Identity.Application.DTOs.Role;
 /// DTO for creating a new role (POST)
 /// </summary>
 public sealed record CreateRoleRequest(
-    [Required][MaxLength(100)] string Name,
-    [Required][MaxLength(50)] string Code,
+    [Required] [MaxLength(100)] string Name,
+    [Required] [MaxLength(50)] string Code,
     [MaxLength(500)] string? Description,
-    string? SiteId,  // Encrypted
+    string? TenantId, // Encrypted
     int Priority = 0
 );
 
@@ -17,7 +17,7 @@ public sealed record CreateRoleRequest(
 /// DTO for updating a role (PUT)
 /// </summary>
 public sealed record UpdateRoleRequest(
-    [Required][MaxLength(100)] string Name,
+    [Required] [MaxLength(100)] string Name,
     [MaxLength(500)] string? Description,
     int Priority
 );
@@ -30,8 +30,8 @@ public sealed record RoleResponse(
     string Name,
     string Code,
     string? Description,
-    string? SiteId,
-    string? SiteName,
+    string? TenantId,
+    string? TenantName,
     bool IsSystem,
     int Priority,
     bool IsActive,
@@ -46,7 +46,7 @@ public sealed record RoleListResponse(
     string Id,
     string Name,
     string Code,
-    string? SiteName,
+    string? TenantName,
     bool IsSystem,
     int PermissionCount
 );
@@ -65,9 +65,7 @@ public sealed record RolePermissionResponse(
 /// <summary>
 /// DTO for assigning permissions to a role
 /// </summary>
-public sealed record AssignPermissionsRequest(
-    IReadOnlyList<PermissionAssignment> Permissions
-);
+public sealed record AssignPermissionsRequest(IReadOnlyList<PermissionAssignment> Permissions);
 
 /// <summary>
 /// DTO for single permission assignment

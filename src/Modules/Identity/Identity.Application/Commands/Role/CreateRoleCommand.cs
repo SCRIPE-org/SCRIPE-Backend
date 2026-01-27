@@ -9,6 +9,6 @@ public sealed record CreateRoleCommand(
     string Name,
     string Code,
     string? Description,
-    string? SiteId,
+    string? TenantId,
     int Priority = 0
 ) : ICommand<string>;

@@ -1,0 +1,153 @@
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Identity.Application.Commands.Tenant;
+using Identity.Application.DTOs.Tenant;
+using Identity.Application.Queries.Tenant;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[AdminOnly]
+public class TenantsController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public TenantsController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get paginated list of tenants
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(PagedResult<TenantListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTenants(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? parentTenantId = null
+    )
+    {
+        var query = new GetTenantsQuery(page, pageSize, search, parentTenantId);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get tenant hierarchy tree
+    /// </summary>
+    [HttpGet("tree")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTenantHierarchy([FromQuery] string? rootTenantId = null)
+    {
+        var query = new GetTenantHierarchyQuery(rootTenantId);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get tenant by ID
+    /// </summary>
+    [HttpGet("{id}")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTenant(string id)
+    {
+        var query = new GetTenantByIdQuery(id);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Create a new tenant
+    /// </summary>
+    [HttpPost]
+    [PermissionRequired("tenants.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateTenant([FromBody] CreateTenantRequest request)
+    {
+        var command = new CreateTenantCommand(
+            request.Name,
+            request.Code,
+            request.ParentTenantId,
+            request.Description,
+            request.Address
+        );
+
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Created($"/api/tenants/{result.Value}", new { id = result.Value });
+    }
+
+    /// <summary>
+    /// Update a tenant
+    /// </summary>
+    [HttpPut("{id}")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateTenant(string id, [FromBody] UpdateTenantRequest request)
+    {
+        var command = new UpdateTenantCommand(
+            id,
+            request.Name,
+            request.Description,
+            request.Address,
+            request.IsActive ?? true
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Delete a tenant (soft delete)
+    /// </summary>
+    [HttpDelete("{id}")]
+    [PermissionRequired("tenants.delete")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> DeleteTenant(string id)
+    {
+        var command = new DeleteTenantCommand(id);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
+    }
+}

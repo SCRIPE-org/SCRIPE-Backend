@@ -6,9 +6,9 @@ namespace Identity.Application.Commands.Admin;
 /// Assign role to admin command
 /// </summary>
 public sealed record AssignRoleToAdminCommand(
-    string AdminId,      // Encrypted
-    string RoleId,       // Encrypted
-    string? SiteId,      // Encrypted, null = global
+    string AdminId, // Encrypted
+    string RoleId, // Encrypted
+    string? TenantId, // Encrypted, null = global
     bool InheritToChildren = false,
     DateTime? ExpiresAt = null
 ) : ICommand<bool>;

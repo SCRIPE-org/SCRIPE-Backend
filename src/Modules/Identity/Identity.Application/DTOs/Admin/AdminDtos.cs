@@ -77,8 +77,8 @@ public sealed record AdminRoleResponse(
     string RoleId,
     string RoleName,
     string RoleCode,
-    string? SiteId,
-    string? SiteName,
+    string? TenantId,
+    string? TenantName,
     bool InheritToChildren,
     DateTime? ExpiresAt
 );

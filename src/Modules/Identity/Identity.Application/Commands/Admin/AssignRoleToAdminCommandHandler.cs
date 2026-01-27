@@ -1,6 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
-using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -10,11 +10,12 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for assign role to admin command
 /// </summary>
-public sealed class AssignRoleToAdminCommandHandler : ICommandHandler<AssignRoleToAdminCommand, bool>
+public sealed class AssignRoleToAdminCommandHandler
+    : ICommandHandler<AssignRoleToAdminCommand, bool>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
-    private readonly ISiteRepository _siteRepository;
+    private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
@@ -22,14 +23,15 @@ public sealed class AssignRoleToAdminCommandHandler : ICommandHandler<AssignRole
     public AssignRoleToAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
-        ISiteRepository siteRepository,
+        ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork
+    )
     {
         _adminRepository = adminRepository;
         _roleRepository = roleRepository;
-        _siteRepository = siteRepository;
+        _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
@@ -45,12 +47,12 @@ public sealed class AssignRoleToAdminCommandHandler : ICommandHandler<AssignRole
         if (!roleId.HasValue)
             return Error.NotFound("Role not found");
 
-        Guid? siteId = null;
-        if (!string.IsNullOrEmpty(request.SiteId))
+        Guid? tenantId = null;
+        if (!string.IsNullOrEmpty(request.TenantId))
         {
-            siteId = _idEncryption.TryDecrypt(request.SiteId);
-            if (!siteId.HasValue)
-                return Error.NotFound("Site not found");
+            tenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (!tenantId.HasValue)
+                return Error.NotFound("Tenant not found");
         }
 
         var admin = await _adminRepository.GetByIdAsync(adminId.Value, ct);
@@ -61,17 +63,21 @@ public sealed class AssignRoleToAdminCommandHandler : ICommandHandler<AssignRole
         if (role == null)
             return Error.NotFound("Role not found");
 
-        if (siteId.HasValue)
+        if (tenantId.HasValue)
         {
-            var site = await _siteRepository.GetByIdAsync(siteId.Value, ct);
-            if (site == null)
-                return Error.NotFound("Site not found");
+            var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ct);
+            if (tenant == null)
+                return Error.NotFound("Tenant not found");
         }
 
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
-        if (adminWithRoles?.AdminRoles.Any(ar => ar.RoleId == roleId.Value && ar.SiteId == siteId) == true)
+        if (
+            adminWithRoles?.AdminRoles.Any(ar =>
+                ar.RoleId == roleId.Value && ar.TenantId == tenantId
+            ) == true
+        )
         {
-            return Error.Conflict("Role already assigned to this admin for this site");
+            return Error.Conflict("Role already assigned to this admin for this tenant");
         }
 
         var adminRole = new AdminRole
@@ -79,12 +85,12 @@ public sealed class AssignRoleToAdminCommandHandler : ICommandHandler<AssignRole
             Id = Guid.NewGuid(),
             AdminId = adminId.Value,
             RoleId = roleId.Value,
-            SiteId = siteId,
+            TenantId = tenantId,
             InheritToChildren = request.InheritToChildren,
             ExpiresAt = request.ExpiresAt,
             AssignedBy = _currentUser.Id,
             CreatedAt = DateTime.UtcNow,
-            IsActive = true
+            IsActive = true,
         };
 
         admin.AdminRoles.Add(adminRole);

@@ -3,9 +3,10 @@ using System.ComponentModel.DataAnnotations;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Site entity - PURE DATA CLASS.
+/// Tenant entity - PURE DATA CLASS.
+/// Represents a hierarchical organization unit (company, branch, department).
 /// </summary>
-public class Site : AuditableEntity<Guid>
+public class Tenant : AuditableEntity<Guid>
 {
     [Required]
     [MaxLength(200)]
@@ -15,7 +16,7 @@ public class Site : AuditableEntity<Guid>
     [MaxLength(50)]
     public string Code { get; set; } = null!;
 
-    public Guid? ParentSiteId { get; set; }
+    public Guid? ParentTenantId { get; set; }
 
     public int HierarchyLevel { get; set; }
 
@@ -29,8 +30,8 @@ public class Site : AuditableEntity<Guid>
     public string? Address { get; set; }
 
     // Navigation
-    public virtual Site? ParentSite { get; set; }
-    public virtual ICollection<Site> ChildSites { get; set; } = [];
+    public virtual Tenant? ParentTenant { get; set; }
+    public virtual ICollection<Tenant> ChildTenants { get; set; } = [];
     public virtual ICollection<Role> Roles { get; set; } = [];
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
 }

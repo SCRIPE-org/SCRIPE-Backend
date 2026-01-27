@@ -25,7 +25,8 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         // Ignore domain events collection
         builder.Ignore(a => a.DomainEvents);
 
-        builder.HasMany(a => a.AdminRoles)
+        builder
+            .HasMany(a => a.AdminRoles)
             .WithOne(ar => ar.Admin)
             .HasForeignKey(ar => ar.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -89,19 +90,22 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(r => r.Description).HasMaxLength(500);
 
         builder.HasIndex(r => r.Code).IsUnique();
-        builder.HasIndex(r => r.SiteId);
+        builder.HasIndex(r => r.TenantId);
 
-        builder.HasOne(r => r.Site)
-            .WithMany(s => s.Roles)
-            .HasForeignKey(r => r.SiteId)
+        builder
+            .HasOne(r => r.Tenant)
+            .WithMany(t => t.Roles)
+            .HasForeignKey(r => r.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(r => r.RolePermissions)
+        builder
+            .HasMany(r => r.RolePermissions)
             .WithOne(rp => rp.Role)
             .HasForeignKey(rp => rp.RoleId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasMany(r => r.AdminRoles)
+        builder
+            .HasMany(r => r.AdminRoles)
             .WithOne(ar => ar.Role)
             .HasForeignKey(ar => ar.RoleId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -120,7 +124,8 @@ public class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermissi
 
         builder.HasIndex(rp => new { rp.RoleId, rp.PermissionId }).IsUnique();
 
-        builder.HasOne(rp => rp.Permission)
+        builder
+            .HasOne(rp => rp.Permission)
             .WithMany(p => p.RolePermissions)
             .HasForeignKey(rp => rp.PermissionId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -134,36 +139,45 @@ public class AdminRoleConfiguration : IEntityTypeConfiguration<AdminRole>
         builder.ToTable("AdminRoles");
         builder.HasKey(ar => ar.Id);
 
-        builder.HasIndex(ar => new { ar.AdminId, ar.RoleId, ar.SiteId }).IsUnique();
+        builder
+            .HasIndex(ar => new
+            {
+                ar.AdminId,
+                ar.RoleId,
+                ar.TenantId,
+            })
+            .IsUnique();
         builder.HasIndex(ar => ar.ExpiresAt);
 
-        builder.HasOne(ar => ar.Site)
-            .WithMany(s => s.AdminRoles)
-            .HasForeignKey(ar => ar.SiteId)
+        builder
+            .HasOne(ar => ar.Tenant)
+            .WithMany(t => t.AdminRoles)
+            .HasForeignKey(ar => ar.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
-public class SiteConfiguration : IEntityTypeConfiguration<Site>
+public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
-    public void Configure(EntityTypeBuilder<Site> builder)
+    public void Configure(EntityTypeBuilder<Tenant> builder)
     {
-        builder.ToTable("Sites");
-        builder.HasKey(s => s.Id);
+        builder.ToTable("Tenants");
+        builder.HasKey(t => t.Id);
 
-        builder.Property(s => s.Name).IsRequired().HasMaxLength(200);
-        builder.Property(s => s.Code).IsRequired().HasMaxLength(50);
-        builder.Property(s => s.Description).HasMaxLength(500);
-        builder.Property(s => s.Address).HasMaxLength(500);
-        builder.Property(s => s.HierarchyPath).HasMaxLength(1000);
+        builder.Property(t => t.Name).IsRequired().HasMaxLength(200);
+        builder.Property(t => t.Code).IsRequired().HasMaxLength(50);
+        builder.Property(t => t.Description).HasMaxLength(500);
+        builder.Property(t => t.Address).HasMaxLength(500);
+        builder.Property(t => t.HierarchyPath).HasMaxLength(1000);
 
-        builder.HasIndex(s => s.Code).IsUnique();
-        builder.HasIndex(s => s.ParentSiteId);
-        builder.HasIndex(s => s.HierarchyPath);
+        builder.HasIndex(t => t.Code).IsUnique();
+        builder.HasIndex(t => t.ParentTenantId);
+        builder.HasIndex(t => t.HierarchyPath);
 
-        builder.HasOne(s => s.ParentSite)
-            .WithMany(s => s.ChildSites)
-            .HasForeignKey(s => s.ParentSiteId)
+        builder
+            .HasOne(t => t.ParentTenant)
+            .WithMany(t => t.ChildTenants)
+            .HasForeignKey(t => t.ParentTenantId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -186,12 +200,14 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         builder.HasIndex(rt => rt.AdminId);
         builder.HasIndex(rt => rt.ExpiresAt);
 
-        builder.HasOne(rt => rt.User)
+        builder
+            .HasOne(rt => rt.User)
             .WithMany()
             .HasForeignKey(rt => rt.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(rt => rt.Admin)
+        builder
+            .HasOne(rt => rt.Admin)
             .WithMany()
             .HasForeignKey(rt => rt.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -211,12 +227,14 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
         builder.HasIndex(o => o.AdminId);
         builder.HasIndex(o => o.ExpiresAt);
 
-        builder.HasOne(o => o.User)
+        builder
+            .HasOne(o => o.User)
             .WithMany()
             .HasForeignKey(o => o.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(o => o.Admin)
+        builder
+            .HasOne(o => o.Admin)
             .WithMany()
             .HasForeignKey(o => o.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
