@@ -1,15 +1,13 @@
-# 🎯 Refined Implementation Plan: Path to 10/10
+# 🚀 Master Implementation Plan: The Path to 10/10
 
-## 📋 Requirements Summary
+## 🎯 Project Goals
 
-| Requirement | Solution |
-|-------------|----------|
-| **No paid services** | ✅ Built-in .NET features, MemoryCache, Existing DB for Jobs |
-| **Offline/LAN support** | ✅ 100% self-contained, no external dependencies |
-| **Toggleable features** | ✅ All features (Jobs, Caching, RateLimit) via [appsettings.json](file:///e:/Templates/ASP.Net-Login-Project-CQRS/src/Host/API/appsettings.json) |
-| **CORS structure** | ✅ Separate `CorsConfiguration.cs` file |
-| **Background Jobs** | ✅ Uses **active database** (SQL/Oracle) - No extra install |
-| **Module reusability** | ✅ Zero coupling, portable modules |
+1.  **Strict SOLID Compliance**: Fix broken Liskov substitution in auditing.
+2.  **Enterprise Security**: Rate limiting, HSTS, Secure Headers.
+3.  **Smart Caching**: Auto-invalidation via Pipeline Behavior.
+4.  **Zero-External-Dependency**: Background jobs use existing DB.
+5.  **100% Reusability**: Modules remain fully portable.
+6.  **Offline Capable**: All features work without internet.
 
 ---
 
@@ -27,7 +25,7 @@ graph TD
     end
     
     subgraph "Core Layer (Shared)"
-        pipelines["MediatR Behaviors (Logging, Validation, Performance)"]
+        pipelines["MediatR Behaviors (Logging, Validation, Performance, CACHING)"]
         Interfaces["Domain Interfaces (IRepository, IUnitOfWork)"]
     end
     
@@ -54,7 +52,7 @@ graph TD
     Interfaces --> EF
     EF --> DB
     Jobs --> DB
-    Identity --> Cache
+    pipelines --> Cache
 ```
 
 ### 2. Request Processing Flow (The Life of a Request)
@@ -76,6 +74,7 @@ sequenceDiagram
     rect rgb(240, 248, 255)
     Note over PL: Pipeline Behaviors
     PL->>PL: Log Start (LoggingBehavior)
+    PL->>PL: Check Cache (CachingBehavior)
     PL->>PL: Validate Input (ValidationBehavior)
     end
     
@@ -92,13 +91,42 @@ sequenceDiagram
     end
     
     H-->>PL: Return Result
+    PL->>PL: Invalidate Cache (CachingBehavior)
     PL->>PL: Log End (Perf metric)
     PL-->>API: Return Result
     API-->>M: HTTP Response
     M-->>C: 200 OK
 ```
 
-### 3. Background Job Flow (Event-Driven Simulation)
+### 3. Smart Caching Flow
+```mermaid
+sequenceDiagram
+    participant API
+    participant CacheBehavior
+    participant Cache as MemoryCache
+    participant DB
+    
+    Note over API: 1. Read Operation (Query)
+    API->>CacheBehavior: GetSiteQuery(1)
+    CacheBehavior->>Cache: Get("Site:1")
+    alt Hit
+        Cache-->>CacheBehavior: Return Data
+        CacheBehavior-->>API: Return Data
+    else Miss
+        CacheBehavior->>DB: Query Database
+        DB-->>CacheBehavior: Data
+        CacheBehavior->>Cache: Set("Site:1", 10min)
+        CacheBehavior-->>API: Return Data
+    end
+    
+    Note over API: 2. Write Operation (Command)
+    API->>CacheBehavior: UpdateSiteCommand(1)
+    CacheBehavior->>DB: Update Database
+    CacheBehavior->>Cache: Remove("Site:1")
+    CacheBehavior-->>API: Success
+```
+
+### 4. Background Job Flow (Event-Driven Simulation)
 ```mermaid
 graph LR
     User["User Action"] --> API["API Controller"]
@@ -119,88 +147,88 @@ graph LR
 
 ## 🏗️ Implementation Phases
 
-### Phase 1: SOLID & Core Architecture
+### Phase 1: SOLID & Core Architecture Fixes
 
 #### 1.1 Fix Liskov Substitution (BaseDbContext)
-**File:** [BaseDbContext.cs](file:///e:/Templates/ASP.Net-Login-Project-CQRS/src/Core/Core.Infrastructure/Database/BaseDbContext.cs)
-- Change casting from `AuditableEntity<Guid>` to [IAuditable](file:///e:/Templates/ASP.Net-Login-Project-CQRS/src/Core/Core.Domain/Primitives/IAuditable.cs#6-13).
-- Ensures entities with [int](file:///e:/Templates/ASP.Net-Login-Project-CQRS/src/Host/API/Extensions/HealthCheckExtensions.cs#19-62) or `long` IDs are correctly audited without crashing.
+**Goal:** Ensure Auditing works for ANY ID type (int/long/Guid).
+**Action:** Refactor [BaseDbContext.cs](file:///e:/Templates/ASP.Net-Login-Project-CQRS/src/Core/Core.Infrastructure/Database/BaseDbContext.cs) to use [IAuditable](file:///e:/Templates/ASP.Net-Login-Project-CQRS/src/Core/Core.Domain/Primitives/IAuditable.cs#6-13) interface instead of concrete `AuditableEntity<Guid>` class. This fixes the silent failure for non-Guid entities.
 
-#### 1.2 Fix CORS (Separate File)
-**File:** `Extensions/CorsConfiguration.cs`
-- Move CORS logic out of Program.cs.
-- Implement "Development" (AllowAll) vs "Production" (Restricted) policies.
-
----
-
-### Phase 2: Security Hardening (Toggleable)
-
-#### 2.1 Security Headers
-**File:** `Extensions/SecurityConfiguration.cs`
-- `EnableHsts`: Enforces HTTPS (toggleable).
-- `EnableSecurityHeaders`: X-Frame-Options, X-XSS-Protection.
-
-#### 2.2 Rate Limiting (No Paid Service)
-**File:** `Extensions/RateLimitingConfiguration.cs`
-- Uses built-in .NET 8 RateLimiter.
-- Policies:
-  - **Global:** 1000/min (DDoS protection)
-  - **Per-IP:** 100/min (Abuse protection)
-  - **Login:** 10/5min (Brute-force protection)
+#### 1.2 Separate CORS Configuration
+**Goal:** Clean up Program.cs and support Production settings.
+**Action:** Create `Extensions/CorsConfiguration.cs`.
+**Design:** "Development" policy (AllowAll) vs "Production" policy (Restricted from appsettings).
 
 ---
 
-### Phase 3: Reliability & Observability
+### Phase 2: Smart Caching Strategy (Performance)
 
-#### 3.1 Correlation IDs
-**File:** `Middleware/CorrelationIdMiddleware.cs`
-- Generates unique ID for every request.
-- Pushes to Serilog context so *every* log message has this ID.
+#### 2.1 Caching Abstractions
+**Goal:** Define standard interfaces for what can be cached.
+**Action:** Create `Core.Application/Caching` interfaces:
+- `ICacheable`: Objects that should be cached.
+- `IInvalidatesCache`: Commands that should clear the cache.
 
-#### 3.2 In-Memory Caching
-**File:** `Extensions/CachingConfiguration.cs`
-- Uses `IMemoryCache` (RAM).
-- Configurable size limit via appsettings.
-
----
-
-### Phase 4: Background Jobs (Zero-Config)
-
-#### 4.1 Hangfire Configuration
-**File:** `Extensions/BackgroundJobsConfiguration.cs`
-
-This is the big update. We detect the provider and verify the table structure exists.
-
-```csharp
-public static IServiceCollection AddBackgroundJobs(this IServiceCollection services, IConfiguration config)
-{
-    var provider = config["Database:Provider"];
-    var connectionString = config["Database:ConnectionString"];
-    
-    services.AddHangfire(cfg => 
-    {
-        if (provider == "SqlServer")
-            cfg.UseSqlServerStorage(connectionString);
-        else if (provider == "PostgreSql")
-            cfg.UsePostgreSqlStorage(connectionString);
-        else if (provider == "Oracle")
-            // Oracle fallback to Memory or specific Oracle package
-            cfg.UseInMemoryStorage(); 
-    });
-    
-    services.AddHangfireServer();
-    return services;
-}
-```
+#### 2.2 Caching Behavior
+**Goal:** Automate caching logic (Decorator Pattern).
+**Action:** Create `CachingBehavior.cs`.
+- Intercepts requests.
+- **Query:** Check Cache -> DB -> Set Cache.
+- **Command:** Execute -> Invalidate Cache.
 
 ---
 
-## 📝 Configuration (appsettings.json)
+### Phase 3: Enterprise Security (Hardening)
+
+#### 3.1 Security Headers
+**Goal:** Prevent XSS, Clickjacking, Protocol Downgrade.
+**Action:** Create `Extensions/SecurityConfiguration.cs`.
+- `UseHsts()`: Enforce HTTPS.
+- Headers: `X-Frame-Options`, `X-XSS-Protection`.
+- Toggleable via `Security` section in appsettings.
+
+#### 3.2 Advanced Rate Limiting
+**Goal:** Prevent DDoS and Brute Force attacks.
+**Action:** Create `Extensions/RateLimitingConfiguration.cs` using .NET 10 built-in limiter.
+- **Global:** 1000/min.
+- **Per-IP:** 60/min.
+- **Login Endpoint:** 10/5min (Strict).
+
+---
+
+### Phase 4: Reliability Observability
+
+#### 4.1 Correlation IDs
+**Goal:** Trace requests across logs.
+**Action:** Create `Middleware/CorrelationIdMiddleware.cs`.
+- Generates `X-Correlation-ID`.
+- Pushes to Serilog Context for all logs.
+
+#### 4.2 Module Reusability Guarantee
+**Goal:** Ensure modules remain portable.
+**Action:** Verify dependency graph.
+- Modules depend ONLY on [Core](file:///e:/Templates/ASP.Net-Login-Project-CQRS/src/Core/Core.Infrastructure/Persistence/UnitOfWork.cs#96-104).
+- No cross-module dependencies.
+- Configs injected via `IConfiguration`.
+
+---
+
+### Phase 5: Zero-Config Background Jobs
+
+#### 5.1 Hangfire Implementation
+**Goal:** Run background tasks without extra servers.
+**Action:** Create `Extensions/BackgroundJobsConfiguration.cs`.
+- Detects provider (SQL/Oracle).
+- Reuses existing connection string.
+- Creates explicit tables in the existing DB.
+
+---
+
+## 📝 Configuration Reference (appsettings.json)
 
 ```json
 {
   "Cors": {
-    // "AllowedOrigins": ["https://my-company.com"] 
+    "AllowedOrigins": [] // Set in Production
   },
   "Security": {
     "EnableHsts": false,
@@ -210,7 +238,11 @@ public static IServiceCollection AddBackgroundJobs(this IServiceCollection servi
     "Enabled": true,
     "GlobalLimit": 1000,
     "PerIpLimit": 60,
-    "LoginLimit": 5
+    "LoginLimit": 10
+  },
+  "Caching": {
+    "Enabled": true,
+    "SizeLimitMb": 100
   },
   "BackgroundJobs": {
     "Enabled": true
@@ -220,11 +252,12 @@ public static IServiceCollection AddBackgroundJobs(this IServiceCollection servi
 
 ---
 
-## 🚀 Execution Order
+## 🚀 Execution Steps
 
-1.  **Phase 1 (Core Fixes):** Fix Liskov violation & Extract CORS.
-2.  **Phase 2 (Security):** Add Rate Limiting & Security Headers.
-3.  **Phase 3 (Reliability):** Add Correlation IDs & Caching.
-4.  **Phase 4 (Jobs):** configure Hangfire to use existing DB.
+1.  **Phase 1:** Fix SOLID (Liskov) + Extract CORS.
+2.  **Phase 2:** Implement Smart Caching (Behavior + Config).
+3.  **Phase 3:** Implement Security (RateLimit + Headers).
+4.  **Phase 4:** Implement Reliability (Correlation ID).
+5.  **Phase 5:** Implement Background Jobs (Hangfire).
 
-Ready to start Phase 1?
+Ready to begin Phase 1?
