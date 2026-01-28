@@ -69,7 +69,7 @@ public class AdminAuthController : ControllerBase
     }
 
     /// <summary>
-    /// Get current admin's profile (fetches from database)
+    /// Get current admin's profile
     /// </summary>
     [HttpGet("me")]
     [AdminOnly]

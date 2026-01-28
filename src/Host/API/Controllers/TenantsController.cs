@@ -24,7 +24,7 @@ public class TenantsController : ControllerBase
     /// Get paginated list of tenants
     /// </summary>
     [HttpGet]
-    [PermissionRequired("tenants.view")]
+    [PermissionRequired("sites.view")]
     [ProducesResponseType(typeof(PagedResult<TenantListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTenants(
         [FromQuery] int page = 1,
@@ -45,7 +45,7 @@ public class TenantsController : ControllerBase
     /// Get tenant hierarchy tree
     /// </summary>
     [HttpGet("tree")]
-    [PermissionRequired("tenants.view")]
+    [PermissionRequired("sites.view")]
     [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTenantHierarchy([FromQuery] string? rootTenantId = null)
     {
@@ -61,7 +61,7 @@ public class TenantsController : ControllerBase
     /// Get tenant by ID
     /// </summary>
     [HttpGet("{id}")]
-    [PermissionRequired("tenants.view")]
+    [PermissionRequired("sites.view")]
     [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenant(string id)
@@ -76,7 +76,7 @@ public class TenantsController : ControllerBase
     /// Create a new tenant
     /// </summary>
     [HttpPost]
-    [PermissionRequired("tenants.create")]
+    [PermissionRequired("sites.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -108,7 +108,7 @@ public class TenantsController : ControllerBase
     /// Update a tenant
     /// </summary>
     [HttpPut("{id}")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("sites.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateTenant(string id, [FromBody] UpdateTenantRequest request)
@@ -130,7 +130,7 @@ public class TenantsController : ControllerBase
     /// Delete a tenant (soft delete)
     /// </summary>
     [HttpDelete("{id}")]
-    [PermissionRequired("tenants.delete")]
+    [PermissionRequired("sites.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

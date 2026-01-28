@@ -22,29 +22,6 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
-    /// Get current logged-in admin's profile
-    /// </summary>
-    [HttpGet("me")]
-    [ProducesResponseType(typeof(AdminResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetMe()
-    {
-        var query = new GetCurrentAdminQuery();
-        var result = await _mediator.Send(query);
-
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                ErrorType.Unauthorized => Unauthorized(new { error = result.Error.Message }),
-                _ => NotFound(new { error = result.Error.Message }),
-            };
-        }
-
-        return Ok(result.Value);
-    }
-
-    /// <summary>
     /// Get paginated list of admins
     /// </summary>
     [HttpGet]

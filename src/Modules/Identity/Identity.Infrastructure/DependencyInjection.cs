@@ -95,8 +95,10 @@ public static class DependencyInjection
 
         services.AddAuthorization();
 
-        // Register AutoMapper
-        services.AddAutoMapper(cfg => cfg.AddMaps(typeof(DependencyInjection).Assembly));
+        // Register AutoMapper (profiles are in Identity.Application)
+        services.AddAutoMapper(cfg =>
+            cfg.AddMaps(typeof(Identity.Application.DependencyInjection).Assembly)
+        );
 
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();

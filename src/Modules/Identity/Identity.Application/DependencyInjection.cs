@@ -1,4 +1,5 @@
 using System.Reflection;
+using Identity.Application.Mapping;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Identity.Application;
@@ -13,6 +14,18 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
     {
+        // Register AutoMapper ID encryption resolvers
+        services.AddTransient<AdminIdResolver>();
+        services.AddTransient<UserIdResolver>();
+        services.AddTransient<RoleIdResolver>();
+        services.AddTransient<RoleTenantIdResolver>();
+        services.AddTransient<PermissionIdResolver>();
+        services.AddTransient<TenantIdResolver>();
+        services.AddTransient<TenantParentIdResolver>();
+        services.AddTransient<AdminRoleIdResolver>();
+        services.AddTransient<AdminRoleTenantIdResolver>();
+        services.AddTransient<RolePermissionIdResolver>();
+
         // AutoMapper profiles (v16+ API requires configuration delegate)
         services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
 
