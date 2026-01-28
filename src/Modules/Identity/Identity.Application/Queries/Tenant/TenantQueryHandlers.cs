@@ -1,3 +1,4 @@
+using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
@@ -14,14 +15,17 @@ public sealed class GetTenantsQueryHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetTenantsQueryHandler(
         ITenantRepository tenantRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<PagedResult<TenantListResponse>>> Handle(
@@ -29,43 +33,21 @@ public sealed class GetTenantsQueryHandler
         CancellationToken ct
     )
     {
-        var tenants = await _tenantRepository.GetAllAsync(["ParentTenant"], ct);
-        var query = tenants.AsQueryable().Where(t => !t.IsDeleted);
-
-        // Filter by parent
+        Guid? parentId = null;
         if (!string.IsNullOrEmpty(request.ParentTenantId))
         {
-            var parentId = _idEncryption.Decrypt(request.ParentTenantId);
-            query = query.Where(t => t.ParentTenantId == parentId);
+            parentId = _idEncryption.Decrypt(request.ParentTenantId);
         }
 
-        // Search
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var search = request.Search.ToLower();
-            query = query.Where(t =>
-                t.Name.ToLower().Contains(search) || t.Code.ToLower().Contains(search)
-            );
-        }
+        var (items, totalCount) = await _tenantRepository.GetPagedAsync(
+            request.Page,
+            request.PageSize,
+            parentId,
+            request.Search,
+            ct
+        );
 
-        var totalCount = query.Count();
-        var items = query
-            .OrderBy(t => t.HierarchyLevel)
-            .ThenBy(t => t.Name)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ToList();
-
-        var dtos = items
-            .Select(t => new TenantListResponse(
-                _idEncryption.Encrypt(t.Id),
-                t.Name,
-                t.Code,
-                t.ParentTenant?.Name,
-                t.HierarchyLevel,
-                t.IsActive
-            ))
-            .ToList();
+        var dtos = _mapper.Map<List<TenantListResponse>>(items);
 
         return new PagedResult<TenantListResponse>(
             dtos,

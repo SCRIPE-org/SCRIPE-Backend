@@ -50,4 +50,39 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
         return await AsNoTracking().Where(t => ancestorIds.Contains(t.Id)).ToListAsync(ct);
     }
+
+    public async Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? parentTenantId = null,
+        string? search = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Include(t => t.ParentTenant).Where(t => !t.IsDeleted);
+
+        if (parentTenantId.HasValue)
+        {
+            query = query.Where(t => t.ParentTenantId == parentTenantId);
+        }
+
+        if (!string.IsNullOrEmpty(search))
+        {
+            var searchLower = search.ToLower();
+            query = query.Where(t =>
+                t.Name.ToLower().Contains(searchLower) || t.Code.ToLower().Contains(searchLower)
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(t => t.HierarchyLevel)
+            .ThenBy(t => t.Name)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
 }

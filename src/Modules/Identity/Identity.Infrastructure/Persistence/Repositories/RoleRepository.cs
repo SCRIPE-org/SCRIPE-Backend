@@ -40,4 +40,44 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         return await AsNoTracking()
             .AnyAsync(r => r.Code == code && (!excludeId.HasValue || r.Id != excludeId.Value), ct);
     }
+
+    public async Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? tenantId = null,
+        string? search = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking()
+            .Include(r => r.RolePermissions)
+            .ThenInclude(rp => rp.Permission)
+            .AsQueryable();
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(r => r.TenantId == tenantId);
+        }
+
+        if (!string.IsNullOrEmpty(search))
+        {
+            var searchLower = search.ToLower();
+            query = query.Where(r =>
+                r.Name.ToLower().Contains(searchLower)
+                || r.Code.ToLower().Contains(searchLower)
+                || (r.Description != null && r.Description.ToLower().Contains(searchLower))
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(r => r.Priority)
+            .ThenBy(r => r.Name)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
 }

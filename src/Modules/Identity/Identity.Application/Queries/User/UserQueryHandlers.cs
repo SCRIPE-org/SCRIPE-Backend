@@ -1,3 +1,4 @@
+using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
@@ -13,12 +14,12 @@ public sealed class GetUsersQueryHandler
     : IQueryHandler<GetUsersQuery, PagedResult<UserListResponse>>
 {
     private readonly IUserRepository _userRepository;
-    private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
-    public GetUsersQueryHandler(IUserRepository userRepository, IIdEncryptionService idEncryption)
+    public GetUsersQueryHandler(IUserRepository userRepository, IMapper mapper)
     {
         _userRepository = userRepository;
-        _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<PagedResult<UserListResponse>>> Handle(
@@ -26,44 +27,15 @@ public sealed class GetUsersQueryHandler
         CancellationToken ct
     )
     {
-        var users = await _userRepository.GetAllAsync(ct);
-        var query = users.AsQueryable().Where(u => !u.IsDeleted);
+        var (items, totalCount) = await _userRepository.GetPagedAsync(
+            request.Page,
+            request.PageSize,
+            request.Search,
+            request.IsActive,
+            ct
+        );
 
-        // Apply filters
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var search = request.Search.ToLower();
-            query = query.Where(u =>
-                u.Username.ToLower().Contains(search)
-                || (u.FirstName != null && u.FirstName.ToLower().Contains(search))
-                || (u.LastName != null && u.LastName.ToLower().Contains(search))
-                || (u.Email != null && u.Email.ToLower().Contains(search))
-            );
-        }
-
-        if (request.IsActive.HasValue)
-        {
-            query = query.Where(u => u.IsActive == request.IsActive.Value);
-        }
-
-        var totalCount = query.Count();
-
-        var items = query
-            .OrderByDescending(u => u.CreatedAt)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ToList();
-
-        var dtos = items
-            .Select(u => new UserListResponse(
-                _idEncryption.Encrypt(u.Id),
-                u.Username,
-                u.FirstName,
-                u.LastName,
-                u.Email,
-                u.IsActive
-            ))
-            .ToList();
+        var dtos = _mapper.Map<List<UserListResponse>>(items);
 
         return new PagedResult<UserListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }

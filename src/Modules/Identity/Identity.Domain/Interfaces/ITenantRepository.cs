@@ -12,4 +12,12 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
     Task<IReadOnlyList<Tenant>> GetChildrenAsync(Guid parentId, CancellationToken ct = default);
     Task<IReadOnlyList<Tenant>> GetHierarchyAsync(Guid tenantId, CancellationToken ct = default);
+
+    Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? parentTenantId = null,
+        string? search = null,
+        CancellationToken ct = default
+    );
 }
