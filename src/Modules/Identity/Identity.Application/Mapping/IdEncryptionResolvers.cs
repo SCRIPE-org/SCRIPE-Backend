@@ -1,265 +1,127 @@
 using AutoMapper;
 using Core.Application.Abstractions;
+using Core.Application.Mapping;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Custom value resolver that encrypts Guid IDs to strings using IIdEncryptionService.
-/// Use this for any entity-to-DTO mapping where the DTO needs an encrypted ID.
+/// Identity module ID resolvers - inherit from Core base classes.
+/// Each resolver specifies which property to encrypt for its entity.
 /// </summary>
-public class IdEncryptionResolver<TSource> : IValueResolver<TSource, object, string>
-    where TSource : class
+// ============ ADMIN ============
+public class AdminIdResolver : BaseIdResolver<Admin>
 {
-    private readonly IIdEncryptionService _idEncryption;
-    private readonly Func<TSource, Guid> _idSelector;
-
-    public IdEncryptionResolver(IIdEncryptionService idEncryption, Func<TSource, Guid> idSelector)
-    {
-        _idEncryption = idEncryption;
-        _idSelector = idSelector;
-    }
-
-    public string Resolve(
-        TSource source,
-        object destination,
-        string destMember,
-        ResolutionContext context
-    )
-    {
-        var id = _idSelector(source);
-        return _idEncryption.Encrypt(id);
-    }
-}
-
-/// <summary>
-/// Resolver for Admin.Id -> encrypted string
-/// </summary>
-public class AdminIdResolver : IValueResolver<Admin, object, string>
-{
-    private readonly IIdEncryptionService _idEncryption;
-
     public AdminIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
+        : base(idEncryption) { }
 
-    public string Resolve(
-        Admin source,
-        object destination,
-        string destMember,
-        ResolutionContext context
-    )
-    {
-        return _idEncryption.Encrypt(source.Id);
-    }
+    public override string Resolve(Admin src, object dest, string member, ResolutionContext ctx) =>
+        EncryptId(src.Id);
 }
 
-/// <summary>
-/// Resolver for User.Id -> encrypted string
-/// </summary>
-public class UserIdResolver : IValueResolver<User, object, string>
+// ============ USER ============
+public class UserIdResolver : BaseIdResolver<User>
 {
-    private readonly IIdEncryptionService _idEncryption;
-
     public UserIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
+        : base(idEncryption) { }
 
-    public string Resolve(
-        User source,
-        object destination,
-        string destMember,
-        ResolutionContext context
-    )
-    {
-        return _idEncryption.Encrypt(source.Id);
-    }
+    public override string Resolve(User src, object dest, string member, ResolutionContext ctx) =>
+        EncryptId(src.Id);
 }
 
-/// <summary>
-/// Resolver for Role.Id -> encrypted string
-/// </summary>
-public class RoleIdResolver : IValueResolver<Role, object, string>
+// ============ ROLE ============
+public class RoleIdResolver : BaseIdResolver<Role>
 {
-    private readonly IIdEncryptionService _idEncryption;
-
     public RoleIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
+        : base(idEncryption) { }
 
-    public string Resolve(
-        Role source,
-        object destination,
-        string destMember,
-        ResolutionContext context
-    )
-    {
-        return _idEncryption.Encrypt(source.Id);
-    }
+    public override string Resolve(Role src, object dest, string member, ResolutionContext ctx) =>
+        EncryptId(src.Id);
 }
 
-/// <summary>
-/// Resolver for Tenant.Id -> encrypted string
-/// </summary>
-public class TenantIdResolver : IValueResolver<Tenant, object, string>
+public class RoleTenantIdResolver : BaseNullableIdResolver<Role>
 {
-    private readonly IIdEncryptionService _idEncryption;
-
-    public TenantIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
-
-    public string Resolve(
-        Tenant source,
-        object destination,
-        string destMember,
-        ResolutionContext context
-    )
-    {
-        return _idEncryption.Encrypt(source.Id);
-    }
-}
-
-/// <summary>
-/// Resolver for Permission.Id -> encrypted string
-/// </summary>
-public class PermissionIdResolver : IValueResolver<Permission, object, string>
-{
-    private readonly IIdEncryptionService _idEncryption;
-
-    public PermissionIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
-
-    public string Resolve(
-        Permission source,
-        object destination,
-        string destMember,
-        ResolutionContext context
-    )
-    {
-        return _idEncryption.Encrypt(source.Id);
-    }
-}
-
-/// <summary>
-/// Resolver for nullable TenantId in Role -> encrypted string or null
-/// </summary>
-public class RoleTenantIdResolver : IValueResolver<Role, object, string?>
-{
-    private readonly IIdEncryptionService _idEncryption;
-
     public RoleTenantIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
+        : base(idEncryption) { }
 
-    public string? Resolve(
-        Role source,
-        object destination,
-        string? destMember,
-        ResolutionContext context
-    )
-    {
-        return source.TenantId.HasValue ? _idEncryption.Encrypt(source.TenantId.Value) : null;
-    }
+    public override string? Resolve(Role src, object dest, string? member, ResolutionContext ctx) =>
+        EncryptNullableId(src.TenantId);
 }
 
-/// <summary>
-/// Resolver for AdminRole.RoleId -> encrypted string
-/// </summary>
-public class AdminRoleIdResolver : IValueResolver<AdminRole, object, string>
+// ============ PERMISSION ============
+public class PermissionIdResolver : BaseIdResolver<Permission>
 {
-    private readonly IIdEncryptionService _idEncryption;
+    public PermissionIdResolver(IIdEncryptionService idEncryption)
+        : base(idEncryption) { }
 
-    public AdminRoleIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
-
-    public string Resolve(
-        AdminRole source,
-        object destination,
-        string destMember,
-        ResolutionContext context
-    )
-    {
-        return _idEncryption.Encrypt(source.RoleId);
-    }
+    public override string Resolve(
+        Permission src,
+        object dest,
+        string member,
+        ResolutionContext ctx
+    ) => EncryptId(src.Id);
 }
 
-/// <summary>
-/// Resolver for AdminRole.TenantId -> encrypted string or null
-/// </summary>
-public class AdminRoleTenantIdResolver : IValueResolver<AdminRole, object, string?>
+// ============ TENANT ============
+public class TenantIdResolver : BaseIdResolver<Tenant>
 {
-    private readonly IIdEncryptionService _idEncryption;
+    public TenantIdResolver(IIdEncryptionService idEncryption)
+        : base(idEncryption) { }
 
-    public AdminRoleTenantIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
-
-    public string? Resolve(
-        AdminRole source,
-        object destination,
-        string? destMember,
-        ResolutionContext context
-    )
-    {
-        return source.TenantId.HasValue ? _idEncryption.Encrypt(source.TenantId.Value) : null;
-    }
+    public override string Resolve(Tenant src, object dest, string member, ResolutionContext ctx) =>
+        EncryptId(src.Id);
 }
 
-/// <summary>
-/// Resolver for Tenant.ParentTenantId -> encrypted string or null
-/// </summary>
-public class TenantParentIdResolver : IValueResolver<Tenant, object, string?>
+public class TenantParentIdResolver : BaseNullableIdResolver<Tenant>
 {
-    private readonly IIdEncryptionService _idEncryption;
-
     public TenantParentIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
+        : base(idEncryption) { }
 
-    public string? Resolve(
-        Tenant source,
-        object destination,
-        string? destMember,
-        ResolutionContext context
-    )
-    {
-        return source.ParentTenantId.HasValue
-            ? _idEncryption.Encrypt(source.ParentTenantId.Value)
-            : null;
-    }
+    public override string? Resolve(
+        Tenant src,
+        object dest,
+        string? member,
+        ResolutionContext ctx
+    ) => EncryptNullableId(src.ParentTenantId);
 }
 
-/// <summary>
-/// Resolver for RolePermission.PermissionId -> encrypted string
-/// </summary>
-public class RolePermissionIdResolver : IValueResolver<RolePermission, object, string>
+// ============ ADMIN ROLE (Join Entity) ============
+public class AdminRoleIdResolver : BaseIdResolver<AdminRole>
 {
-    private readonly IIdEncryptionService _idEncryption;
+    public AdminRoleIdResolver(IIdEncryptionService idEncryption)
+        : base(idEncryption) { }
 
+    public override string Resolve(
+        AdminRole src,
+        object dest,
+        string member,
+        ResolutionContext ctx
+    ) => EncryptId(src.RoleId);
+}
+
+public class AdminRoleTenantIdResolver : BaseNullableIdResolver<AdminRole>
+{
+    public AdminRoleTenantIdResolver(IIdEncryptionService idEncryption)
+        : base(idEncryption) { }
+
+    public override string? Resolve(
+        AdminRole src,
+        object dest,
+        string? member,
+        ResolutionContext ctx
+    ) => EncryptNullableId(src.TenantId);
+}
+
+// ============ ROLE PERMISSION (Join Entity) ============
+public class RolePermissionIdResolver : BaseIdResolver<RolePermission>
+{
     public RolePermissionIdResolver(IIdEncryptionService idEncryption)
-    {
-        _idEncryption = idEncryption;
-    }
+        : base(idEncryption) { }
 
-    public string Resolve(
-        RolePermission source,
-        object destination,
-        string destMember,
-        ResolutionContext context
-    )
-    {
-        return _idEncryption.Encrypt(source.PermissionId);
-    }
+    public override string Resolve(
+        RolePermission src,
+        object dest,
+        string member,
+        ResolutionContext ctx
+    ) => EncryptId(src.PermissionId);
 }
