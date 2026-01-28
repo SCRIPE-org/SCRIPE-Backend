@@ -1,3 +1,4 @@
+using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
@@ -13,17 +14,17 @@ public sealed class GetCurrentAdminQueryHandler : IQueryHandler<GetCurrentAdminQ
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetCurrentAdminQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption
+        IMapper mapper
     )
     {
         _adminRepository = adminRepository;
         _currentUser = currentUser;
-        _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<AdminResponse>> Handle(
@@ -42,32 +43,7 @@ public sealed class GetCurrentAdminQueryHandler : IQueryHandler<GetCurrentAdminQ
             return Error.NotFound("Admin not found");
         }
 
-        return new AdminResponse(
-            Id: _idEncryption.Encrypt(admin.Id),
-            Username: admin.Username,
-            FirstName: admin.FirstName,
-            LastName: admin.LastName,
-            PhoneNumber: admin.PhoneNumber,
-            IsActive: admin.IsActive,
-            LastLoginAt: admin.LastLoginAt,
-            CreatedAt: admin.CreatedAt,
-            ModifiedAt: admin.ModifiedAt,
-            Notes: admin.Notes,
-            Roles: admin
-                .AdminRoles.Where(ar => !ar.IsDeleted)
-                .Select(ar => new AdminRoleResponse(
-                    RoleId: _idEncryption.Encrypt(ar.RoleId),
-                    RoleName: ar.Role.Name,
-                    RoleCode: ar.Role.Code,
-                    TenantId: ar.TenantId.HasValue
-                        ? _idEncryption.Encrypt(ar.TenantId.Value)
-                        : null,
-                    TenantName: ar.Tenant?.Name,
-                    InheritToChildren: ar.InheritToChildren,
-                    ExpiresAt: ar.ExpiresAt
-                ))
-                .ToList()
-        );
+        return _mapper.Map<AdminResponse>(admin);
     }
 }
 
@@ -79,14 +55,17 @@ public sealed class GetAdminRolesQueryHandler
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetAdminRolesQueryHandler(
         IAdminRepository adminRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<List<AdminRoleResponse>>> Handle(
@@ -106,17 +85,7 @@ public sealed class GetAdminRolesQueryHandler
             return Error.NotFound("Admin not found");
         }
 
-        return admin
-            .AdminRoles.Where(ar => !ar.IsDeleted)
-            .Select(ar => new AdminRoleResponse(
-                RoleId: _idEncryption.Encrypt(ar.RoleId),
-                RoleName: ar.Role.Name,
-                RoleCode: ar.Role.Code,
-                TenantId: ar.TenantId.HasValue ? _idEncryption.Encrypt(ar.TenantId.Value) : null,
-                TenantName: ar.Tenant?.Name,
-                InheritToChildren: ar.InheritToChildren,
-                ExpiresAt: ar.ExpiresAt
-            ))
-            .ToList();
+        var activeRoles = admin.AdminRoles.Where(ar => !ar.IsDeleted).ToList();
+        return _mapper.Map<List<AdminRoleResponse>>(activeRoles);
     }
 }

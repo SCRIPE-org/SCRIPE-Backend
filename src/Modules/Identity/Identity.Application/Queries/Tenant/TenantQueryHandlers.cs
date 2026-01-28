@@ -48,7 +48,6 @@ public sealed class GetTenantsQueryHandler
         );
 
         var dtos = _mapper.Map<List<TenantListResponse>>(items);
-
         return new PagedResult<TenantListResponse>(
             dtos,
             totalCount,
@@ -65,14 +64,17 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetTenantByIdQueryHandler(
         ITenantRepository tenantRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<TenantResponse>> Handle(
@@ -96,22 +98,7 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
             return Error.NotFound("Tenant not found");
         }
 
-        return new TenantResponse(
-            _idEncryption.Encrypt(tenant.Id),
-            tenant.Name,
-            tenant.Code,
-            tenant.ParentTenantId.HasValue
-                ? _idEncryption.Encrypt(tenant.ParentTenantId.Value)
-                : null,
-            tenant.ParentTenant?.Name,
-            tenant.HierarchyLevel,
-            tenant.Description,
-            tenant.Address,
-            tenant.IsActive,
-            tenant.CreatedAt,
-            tenant.ChildTenants?.Count ?? 0,
-            tenant.AdminRoles?.Count ?? 0
-        );
+        return _mapper.Map<TenantResponse>(tenant);
     }
 }
 
@@ -123,14 +110,17 @@ public sealed class GetTenantHierarchyQueryHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetTenantHierarchyQueryHandler(
         ITenantRepository tenantRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<List<TenantTreeNode>>> Handle(
@@ -166,12 +156,9 @@ public sealed class GetTenantHierarchyQueryHandler
             .Select(t => BuildTreeNode(t, allTenants))
             .ToList();
 
-        return new TenantTreeNode(
-            _idEncryption.Encrypt(tenant.Id),
-            tenant.Name,
-            tenant.Code,
-            tenant.HierarchyLevel,
-            children
-        );
+        return _mapper.Map<TenantTreeNode>(tenant) with
+        {
+            Children = children,
+        };
     }
 }

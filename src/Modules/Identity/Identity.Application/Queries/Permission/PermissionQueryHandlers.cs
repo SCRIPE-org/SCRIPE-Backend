@@ -1,3 +1,4 @@
+using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
@@ -13,15 +14,12 @@ public sealed class GetPermissionsQueryHandler
     : IQueryHandler<GetPermissionsQuery, List<PermissionResponse>>
 {
     private readonly IPermissionRepository _permissionRepository;
-    private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
-    public GetPermissionsQueryHandler(
-        IPermissionRepository permissionRepository,
-        IIdEncryptionService idEncryption
-    )
+    public GetPermissionsQueryHandler(IPermissionRepository permissionRepository, IMapper mapper)
     {
         _permissionRepository = permissionRepository;
-        _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<List<PermissionResponse>>> Handle(
@@ -56,24 +54,14 @@ public sealed class GetPermissionsQueryHandler
                 .ToList();
         }
 
-        var response = permissions
+        var orderedPermissions = permissions
             .OrderBy(p => p.Category)
             .ThenBy(p => p.DisplayOrder)
             .ThenBy(p => p.Resource)
             .ThenBy(p => p.Action)
-            .Select(p => new PermissionResponse(
-                Id: _idEncryption.Encrypt(p.Id),
-                Resource: p.Resource,
-                Action: p.Action,
-                Code: $"{p.Resource}.{p.Action}",
-                Description: p.Description,
-                Category: p.Category,
-                DefaultScope: p.DefaultScope,
-                DisplayOrder: p.DisplayOrder
-            ))
             .ToList();
 
-        return response;
+        return _mapper.Map<List<PermissionResponse>>(orderedPermissions);
     }
 }
 
@@ -85,14 +73,17 @@ public sealed class GetPermissionByIdQueryHandler
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetPermissionByIdQueryHandler(
         IPermissionRepository permissionRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _permissionRepository = permissionRepository;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<PermissionResponse>> Handle(
@@ -112,16 +103,7 @@ public sealed class GetPermissionByIdQueryHandler
             return Error.NotFound("Permission not found");
         }
 
-        return new PermissionResponse(
-            Id: _idEncryption.Encrypt(permission.Id),
-            Resource: permission.Resource,
-            Action: permission.Action,
-            Code: $"{permission.Resource}.{permission.Action}",
-            Description: permission.Description,
-            Category: permission.Category,
-            DefaultScope: permission.DefaultScope,
-            DisplayOrder: permission.DisplayOrder
-        );
+        return _mapper.Map<PermissionResponse>(permission);
     }
 }
 

@@ -36,7 +36,6 @@ public sealed class GetUsersQueryHandler
         );
 
         var dtos = _mapper.Map<List<UserListResponse>>(items);
-
         return new PagedResult<UserListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }
@@ -48,14 +47,17 @@ public sealed class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, Us
 {
     private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetUserByIdQueryHandler(
         IUserRepository userRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _userRepository = userRepository;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<UserResponse>> Handle(GetUserByIdQuery request, CancellationToken ct)
@@ -72,26 +74,7 @@ public sealed class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, Us
             return Error.NotFound("User not found");
         }
 
-        return new UserResponse(
-            _idEncryption.Encrypt(user.Id),
-            user.Username,
-            user.FirstName,
-            user.LastName,
-            user.MiddleName,
-            user.Email,
-            user.IsEmailVerified,
-            user.PhoneNumber,
-            user.IsPhoneVerified,
-            user.BirthDate,
-            user.Gender,
-            user.ImagePath,
-            user.Country,
-            user.Government,
-            user.City,
-            user.IsActive,
-            user.LastLoginAt,
-            user.CreatedAt
-        );
+        return _mapper.Map<UserResponse>(user);
     }
 }
 
@@ -101,18 +84,18 @@ public sealed class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, Us
 public sealed class GetCurrentUserQueryHandler : IQueryHandler<GetCurrentUserQuery, UserResponse>
 {
     private readonly IUserRepository _userRepository;
-    private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IMapper _mapper;
 
     public GetCurrentUserQueryHandler(
         IUserRepository userRepository,
-        IIdEncryptionService idEncryption,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IMapper mapper
     )
     {
         _userRepository = userRepository;
-        _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _mapper = mapper;
     }
 
     public async Task<Result<UserResponse>> Handle(
@@ -131,25 +114,6 @@ public sealed class GetCurrentUserQueryHandler : IQueryHandler<GetCurrentUserQue
             return Error.NotFound("User not found");
         }
 
-        return new UserResponse(
-            _idEncryption.Encrypt(user.Id),
-            user.Username,
-            user.FirstName,
-            user.LastName,
-            user.MiddleName,
-            user.Email,
-            user.IsEmailVerified,
-            user.PhoneNumber,
-            user.IsPhoneVerified,
-            user.BirthDate,
-            user.Gender,
-            user.ImagePath,
-            user.Country,
-            user.Government,
-            user.City,
-            user.IsActive,
-            user.LastLoginAt,
-            user.CreatedAt
-        );
+        return _mapper.Map<UserResponse>(user);
     }
 }

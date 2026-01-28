@@ -47,7 +47,6 @@ public sealed class GetRolesQueryHandler : IQueryHandler<GetRolesQuery, PagedRes
         );
 
         var dtos = _mapper.Map<List<RoleResponse>>(items);
-
         return new PagedResult<RoleResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }
@@ -59,14 +58,17 @@ public sealed class GetRoleByIdQueryHandler : IQueryHandler<GetRoleByIdQuery, Ro
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetRoleByIdQueryHandler(
         IRoleRepository roleRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<RoleResponse>> Handle(GetRoleByIdQuery request, CancellationToken ct)
@@ -83,29 +85,7 @@ public sealed class GetRoleByIdQueryHandler : IQueryHandler<GetRoleByIdQuery, Ro
             return Error.NotFound("Role not found");
         }
 
-        return new RoleResponse(
-            Id: _idEncryption.Encrypt(role.Id),
-            Name: role.Name,
-            Code: role.Code,
-            Description: role.Description,
-            TenantId: role.TenantId.HasValue ? _idEncryption.Encrypt(role.TenantId.Value) : null,
-            TenantName: role.Tenant?.Name,
-            IsSystem: role.IsSystem,
-            Priority: role.Priority,
-            IsActive: role.IsActive,
-            CreatedAt: role.CreatedAt,
-            Permissions: role.RolePermissions.Select(rp => new RolePermissionResponse(
-                    PermissionId: _idEncryption.Encrypt(rp.PermissionId),
-                    PermissionCode: $"{rp.Permission.Resource}.{rp.Permission.Action}",
-                    Description: rp.Permission.Description,
-                    Scope: rp.ScopeOverride ?? rp.Permission.DefaultScope,
-                    RestrictedFields: rp.RestrictedFieldsJson?.Split(
-                        ',',
-                        StringSplitOptions.RemoveEmptyEntries
-                    ) ?? []
-                ))
-                .ToList()
-        );
+        return _mapper.Map<RoleResponse>(role);
     }
 }
 
@@ -117,14 +97,17 @@ public sealed class GetRolePermissionsQueryHandler
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetRolePermissionsQueryHandler(
         IRoleRepository roleRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<List<RolePermissionResponse>>> Handle(
@@ -144,17 +127,6 @@ public sealed class GetRolePermissionsQueryHandler
             return Error.NotFound("Role not found");
         }
 
-        return role
-            .RolePermissions.Select(rp => new RolePermissionResponse(
-                PermissionId: _idEncryption.Encrypt(rp.PermissionId),
-                PermissionCode: $"{rp.Permission.Resource}.{rp.Permission.Action}",
-                Description: rp.Permission.Description,
-                Scope: rp.ScopeOverride ?? rp.Permission.DefaultScope,
-                RestrictedFields: rp.RestrictedFieldsJson?.Split(
-                    ',',
-                    StringSplitOptions.RemoveEmptyEntries
-                ) ?? []
-            ))
-            .ToList();
+        return _mapper.Map<List<RolePermissionResponse>>(role.RolePermissions.ToList());
     }
 }
