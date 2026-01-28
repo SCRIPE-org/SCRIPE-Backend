@@ -1,0 +1,18 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Identity.Application.DTOs.User;
+
+/// <summary>
+/// Request DTO for updating user profile
+/// </summary>
+public sealed record UpdateUserRequest(
+    [MaxLength(100)] string? FirstName,
+    [MaxLength(100)] string? LastName,
+    [MaxLength(100)] string? MiddleName,
+    DateTime? BirthDate,
+    int? Gender,
+    [MaxLength(100)] string? Country,
+    [MaxLength(100)] string? Government,
+    [MaxLength(100)] string? City,
+    string? Notes
+);

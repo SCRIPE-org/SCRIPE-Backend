@@ -7,33 +7,65 @@ namespace Identity.Application.Mapping;
 /// <summary>
 /// AutoMapper profile for Admin entity mappings.
 /// Single Responsibility: Only handles Admin and AdminRole mappings.
+/// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class AdminMappingProfile : Profile
 {
     public AdminMappingProfile()
     {
+        // AdminRole -> AdminRoleResponse (must be defined first for nested mapping)
+        CreateMap<AdminRole, AdminRoleResponse>()
+            .ConstructUsing(
+                (src, ctx) =>
+                    new AdminRoleResponse(
+                        ctx.Mapper.Map<string>(src.RoleId),
+                        src.Role?.Name ?? string.Empty,
+                        src.Role?.Code ?? string.Empty,
+                        src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
+                        src.Tenant?.Name,
+                        src.InheritToChildren,
+                        src.ExpiresAt
+                    )
+            )
+            .ForMember(d => d.RoleId, opt => opt.MapFrom<AdminRoleIdResolver>())
+            .ForMember(d => d.TenantId, opt => opt.MapFrom<AdminRoleTenantIdResolver>());
+
         // Admin -> AdminResponse (with roles)
         CreateMap<Admin, AdminResponse>()
-            .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>())
-            .ForMember(
-                d => d.Roles,
-                opt => opt.MapFrom(s => s.AdminRoles.Where(ar => !ar.IsDeleted))
-            );
+            .ConstructUsing(
+                (src, ctx) =>
+                    new AdminResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Username,
+                        src.FirstName,
+                        src.LastName,
+                        src.PhoneNumber,
+                        src.IsActive,
+                        src.LastLoginAt,
+                        src.CreatedAt,
+                        src.ModifiedAt,
+                        src.Notes,
+                        ctx.Mapper.Map<IReadOnlyList<AdminRoleResponse>>(
+                            src.AdminRoles.Where(ar => !ar.IsDeleted).ToList()
+                        )
+                    )
+            )
+            .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>());
 
         // Admin -> AdminListResponse
         CreateMap<Admin, AdminListResponse>()
+            .ConstructUsing(
+                (src, ctx) =>
+                    new AdminListResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Username,
+                        src.FirstName,
+                        src.LastName,
+                        src.IsActive,
+                        src.LastLoginAt
+                    )
+            )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>());
-
-        // AdminRole -> AdminRoleResponse
-        CreateMap<AdminRole, AdminRoleResponse>()
-            .ForMember(d => d.RoleId, opt => opt.MapFrom<AdminRoleIdResolver>())
-            .ForMember(d => d.TenantId, opt => opt.MapFrom<AdminRoleTenantIdResolver>())
-            .ForMember(d => d.RoleName, opt => opt.MapFrom(s => s.Role.Name))
-            .ForMember(d => d.RoleCode, opt => opt.MapFrom(s => s.Role.Code))
-            .ForMember(
-                d => d.TenantName,
-                opt => opt.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null)
-            );
 
         // CreateAdminRequest -> Admin
         CreateMap<CreateAdminRequest, Admin>()

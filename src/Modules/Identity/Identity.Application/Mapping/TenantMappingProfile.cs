@@ -6,7 +6,7 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for Tenant entity mappings.
-/// Single Responsibility: Only handles Tenant mappings.
+/// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class TenantMappingProfile : Profile
 {
@@ -14,33 +14,58 @@ public class TenantMappingProfile : Profile
     {
         // Tenant -> TenantResponse
         CreateMap<Tenant, TenantResponse>()
+            .ConstructUsing(
+                (src, ctx) =>
+                    new TenantResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Name,
+                        src.Code,
+                        src.ParentTenantId.HasValue
+                            ? ctx.Mapper.Map<string>(src.ParentTenantId)
+                            : null,
+                        src.ParentTenant?.Name,
+                        src.HierarchyLevel,
+                        src.Description,
+                        src.Address,
+                        src.IsActive,
+                        src.CreatedAt,
+                        src.ChildTenants?.Count ?? 0,
+                        src.AdminRoles?.Count ?? 0
+                    )
+            )
             .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>())
-            .ForMember(d => d.ParentTenantId, opt => opt.MapFrom<TenantParentIdResolver>())
-            .ForMember(
-                d => d.ParentTenantName,
-                opt => opt.MapFrom(s => s.ParentTenant != null ? s.ParentTenant.Name : null)
-            )
-            .ForMember(
-                d => d.ChildCount,
-                opt => opt.MapFrom(s => s.ChildTenants != null ? s.ChildTenants.Count : 0)
-            )
-            .ForMember(
-                d => d.AdminCount,
-                opt => opt.MapFrom(s => s.AdminRoles != null ? s.AdminRoles.Count : 0)
-            );
+            .ForMember(d => d.ParentTenantId, opt => opt.MapFrom<TenantParentIdResolver>());
 
         // Tenant -> TenantListResponse
         CreateMap<Tenant, TenantListResponse>()
-            .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>())
-            .ForMember(
-                d => d.ParentTenantName,
-                opt => opt.MapFrom(s => s.ParentTenant != null ? s.ParentTenant.Name : null)
-            );
+            .ConstructUsing(
+                (src, ctx) =>
+                    new TenantListResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Name,
+                        src.Code,
+                        src.ParentTenant?.Name,
+                        src.HierarchyLevel,
+                        src.IsActive
+                    )
+            )
+            .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>());
 
         // Tenant -> TenantTreeNode
         CreateMap<Tenant, TenantTreeNode>()
-            .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>())
-            .ForMember(d => d.Children, opt => opt.MapFrom(s => s.ChildTenants));
+            .ConstructUsing(
+                (src, ctx) =>
+                    new TenantTreeNode(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Name,
+                        src.Code,
+                        src.HierarchyLevel,
+                        ctx.Mapper.Map<IReadOnlyList<TenantTreeNode>>(
+                            src.ChildTenants ?? new List<Tenant>()
+                        )
+                    )
+            )
+            .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>());
 
         // CreateTenantRequest -> Tenant
         CreateMap<CreateTenantRequest, Tenant>()

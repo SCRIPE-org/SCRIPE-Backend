@@ -4,6 +4,7 @@ using Core.Infrastructure;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Services;
+using Identity.Application;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
@@ -31,6 +32,9 @@ public static class DependencyInjection
     {
         // Add Core infrastructure
         services.AddCoreInfrastructure(configuration);
+
+        // Register Identity Application services (resolvers, AutoMapper profiles)
+        services.AddIdentityApplication();
 
         // Register DbContext using flexible database configuration
         // Just change appsettings.json - no code changes needed!
@@ -95,10 +99,7 @@ public static class DependencyInjection
 
         services.AddAuthorization();
 
-        // Register AutoMapper (profiles are in Identity.Application)
-        services.AddAutoMapper(cfg =>
-            cfg.AddMaps(typeof(Identity.Application.DependencyInjection).Assembly)
-        );
+        // Note: AutoMapper is registered in Identity.Application.AddIdentityApplication()
 
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();

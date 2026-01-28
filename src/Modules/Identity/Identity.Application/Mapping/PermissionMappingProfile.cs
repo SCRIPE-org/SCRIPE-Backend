@@ -6,7 +6,7 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for Permission entity mappings.
-/// Single Responsibility: Only handles Permission mappings.
+/// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class PermissionMappingProfile : Profile
 {
@@ -14,13 +14,33 @@ public class PermissionMappingProfile : Profile
     {
         // Permission -> PermissionResponse
         CreateMap<Permission, PermissionResponse>()
-            .ForMember(d => d.Id, opt => opt.MapFrom<PermissionIdResolver>())
-            .ForMember(d => d.Code, opt => opt.MapFrom(s => $"{s.Resource}.{s.Action}"));
+            .ConstructUsing(
+                (src, ctx) =>
+                    new PermissionResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Resource,
+                        src.Action,
+                        $"{src.Resource}.{src.Action}",
+                        src.DefaultScope,
+                        src.Description,
+                        src.Category,
+                        src.DisplayOrder
+                    )
+            )
+            .ForMember(d => d.Id, opt => opt.MapFrom<PermissionIdResolver>());
 
         // Permission -> PermissionListResponse
         CreateMap<Permission, PermissionListResponse>()
-            .ForMember(d => d.Id, opt => opt.MapFrom<PermissionIdResolver>())
-            .ForMember(d => d.PermissionCode, opt => opt.MapFrom(s => $"{s.Resource}.{s.Action}"));
+            .ConstructUsing(
+                (src, ctx) =>
+                    new PermissionListResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        $"{src.Resource}.{src.Action}",
+                        src.Description,
+                        src.Category
+                    )
+            )
+            .ForMember(d => d.Id, opt => opt.MapFrom<PermissionIdResolver>());
 
         // CreatePermissionRequest -> Permission
         CreateMap<CreatePermissionRequest, Permission>()

@@ -1,0 +1,19 @@
+namespace Identity.Application.DTOs.Tenant;
+
+/// <summary>
+/// Response DTO for tenant details (GET)
+/// </summary>
+public sealed record TenantResponse(
+    string Id,
+    string Name,
+    string Code,
+    string? ParentTenantId,
+    string? ParentTenantName,
+    int HierarchyLevel,
+    string? Description,
+    string? Address,
+    bool IsActive,
+    DateTime CreatedAt,
+    int ChildCount,
+    int AdminCount
+);

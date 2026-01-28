@@ -6,55 +6,68 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for Role entity mappings.
-/// Single Responsibility: Only handles Role and RolePermission mappings.
+/// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class RoleMappingProfile : Profile
 {
     public RoleMappingProfile()
     {
+        // RolePermission -> RolePermissionResponse (must be defined first)
+        CreateMap<RolePermission, RolePermissionResponse>()
+            .ConstructUsing(
+                (src, ctx) =>
+                    new RolePermissionResponse(
+                        ctx.Mapper.Map<string>(src.PermissionId),
+                        $"{src.Permission.Resource}.{src.Permission.Action}",
+                        src.Permission.Description,
+                        src.ScopeOverride ?? src.Permission.DefaultScope,
+                        src.RestrictedFieldsJson != null
+                            ? src
+                                .RestrictedFieldsJson.Split(
+                                    ',',
+                                    StringSplitOptions.RemoveEmptyEntries
+                                )
+                                .ToList()
+                            : new List<string>()
+                    )
+            )
+            .ForMember(d => d.PermissionId, opt => opt.MapFrom<RolePermissionIdResolver>());
+
         // Role -> RoleResponse
         CreateMap<Role, RoleResponse>()
-            .ForMember(d => d.Id, opt => opt.MapFrom<RoleIdResolver>())
-            .ForMember(d => d.TenantId, opt => opt.MapFrom<RoleTenantIdResolver>())
-            .ForMember(
-                d => d.TenantName,
-                opt => opt.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null)
+            .ConstructUsing(
+                (src, ctx) =>
+                    new RoleResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Name,
+                        src.Code,
+                        src.Description,
+                        src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
+                        src.Tenant?.Name,
+                        src.IsSystem,
+                        src.Priority,
+                        src.IsActive,
+                        src.CreatedAt,
+                        ctx.Mapper.Map<IReadOnlyList<RolePermissionResponse>>(src.RolePermissions)
+                    )
             )
-            .ForMember(d => d.Permissions, opt => opt.MapFrom(s => s.RolePermissions));
+            .ForMember(d => d.Id, opt => opt.MapFrom<RoleIdResolver>())
+            .ForMember(d => d.TenantId, opt => opt.MapFrom<RoleTenantIdResolver>());
 
         // Role -> RoleListResponse
         CreateMap<Role, RoleListResponse>()
-            .ForMember(d => d.Id, opt => opt.MapFrom<RoleIdResolver>())
-            .ForMember(
-                d => d.TenantName,
-                opt => opt.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null)
-            )
-            .ForMember(d => d.PermissionCount, opt => opt.MapFrom(s => s.RolePermissions.Count));
-
-        // RolePermission -> RolePermissionResponse
-        CreateMap<RolePermission, RolePermissionResponse>()
-            .ForMember(d => d.PermissionId, opt => opt.MapFrom<RolePermissionIdResolver>())
-            .ForMember(
-                d => d.PermissionCode,
-                opt => opt.MapFrom(s => $"{s.Permission.Resource}.{s.Permission.Action}")
-            )
-            .ForMember(d => d.Description, opt => opt.MapFrom(s => s.Permission.Description))
-            .ForMember(
-                d => d.Scope,
-                opt => opt.MapFrom(s => s.ScopeOverride ?? s.Permission.DefaultScope)
-            )
-            .ForMember(
-                d => d.RestrictedFields,
-                opt =>
-                    opt.MapFrom(s =>
-                        s.RestrictedFieldsJson != null
-                            ? s.RestrictedFieldsJson.Split(
-                                ',',
-                                StringSplitOptions.RemoveEmptyEntries
-                            )
-                            : Array.Empty<string>()
+            .ConstructUsing(
+                (src, ctx) =>
+                    new RoleListResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Name,
+                        src.Code,
+                        src.Tenant?.Name,
+                        src.IsSystem,
+                        src.RolePermissions.Count
                     )
-            );
+            )
+            .ForMember(d => d.Id, opt => opt.MapFrom<RoleIdResolver>());
 
         // CreateRoleRequest -> Role
         CreateMap<CreateRoleRequest, Role>()
