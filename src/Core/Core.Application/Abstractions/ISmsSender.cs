@@ -1,4 +1,4 @@
-namespace Identity.Application.Abstractions;
+namespace Core.Application.Abstractions;
 
 /// <summary>
 /// SMS sending service abstraction.
@@ -8,8 +8,8 @@ public interface ISmsSender
     /// <summary>
     /// Send an SMS to the specified phone number.
     /// </summary>
-    /// <param name="phoneNumber">Recipient phone number (E.164 format).</param>
-    /// <param name="message">SMS message content.</param>
+    /// <param name="phoneNumber">Recipient phone number.</param>
+    /// <param name="message">SMS content.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task SendSmsAsync(
         string phoneNumber,

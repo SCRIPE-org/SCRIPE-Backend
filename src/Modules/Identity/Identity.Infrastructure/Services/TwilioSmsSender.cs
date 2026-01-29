@@ -1,5 +1,5 @@
 using System.Net.Http.Json;
-using Identity.Application.Abstractions;
+using Core.Application.Abstractions;
 using Identity.Infrastructure.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

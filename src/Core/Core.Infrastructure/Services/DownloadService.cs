@@ -131,7 +131,7 @@ public sealed class DownloadService : IDownloadService
     {
         // Security: Prevent path traversal
         var normalizedPath = filePath.Replace("..", "").TrimStart('/', '\\');
-        return Path.Combine(_settings.BasePath, normalizedPath);
+        return Path.Combine(_settings.StoragePath ?? "uploads", normalizedPath);
     }
 
     private string GetContentType(string filePath)

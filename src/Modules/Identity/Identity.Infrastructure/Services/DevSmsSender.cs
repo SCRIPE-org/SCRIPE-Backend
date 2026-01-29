@@ -1,4 +1,4 @@
-using Identity.Application.Abstractions;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Services;

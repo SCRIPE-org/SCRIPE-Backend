@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;

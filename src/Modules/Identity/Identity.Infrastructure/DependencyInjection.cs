@@ -1,4 +1,5 @@
 using System.Text;
+using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Database;
