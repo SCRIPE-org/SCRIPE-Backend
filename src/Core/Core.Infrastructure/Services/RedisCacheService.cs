@@ -2,6 +2,7 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using StackExchange.Redis;
 
 namespace Core.Infrastructure.Services;
 
@@ -11,11 +12,16 @@ namespace Core.Infrastructure.Services;
 public sealed class RedisCacheService : ICacheService
 {
     private readonly IDistributedCache _cache;
+    private readonly IConnectionMultiplexer _connectionMultiplexer;
     private readonly ILogger<RedisCacheService> _logger;
 
-    public RedisCacheService(IDistributedCache cache, ILogger<RedisCacheService> logger)
+    public RedisCacheService(
+        IDistributedCache cache, 
+        IConnectionMultiplexer connectionMultiplexer,
+        ILogger<RedisCacheService> logger)
     {
         _cache = cache;
+        _connectionMultiplexer = connectionMultiplexer;
         _logger = logger;
     }
 
@@ -62,14 +68,27 @@ public sealed class RedisCacheService : ICacheService
         _logger.LogDebug("Redis cache removed: {Key}", key);
     }
 
-    public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
+    public async Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
     {
-        // Note: Redis SCAN for pattern deletion requires StackExchange.Redis directly
-        // This is a simplified version - full implementation would use IConnectionMultiplexer
-        _logger.LogWarning(
-            "RemoveByPrefixAsync is not fully supported in distributed cache. Consider using StackExchange.Redis directly for pattern deletion."
-        );
-        return Task.CompletedTask;
+        var server = _connectionMultiplexer.GetServer(_connectionMultiplexer.GetEndPoints().FirstOrDefault());
+        if (server == null) return;
+
+        var db = _connectionMultiplexer.GetDatabase();
+
+        // Safe pattern scan
+        // Note: Keys() blocks in some redis versions/configs, but SCAN is safer. 
+        // StackExchange.Redis uses SCAN internally for Keys()
+        var keys = server.Keys(pattern: $"{prefix}*");
+        
+        var tasks = new List<Task>();
+        foreach (var key in keys)
+        {
+            tasks.Add(db.KeyDeleteAsync(key));
+        }
+        
+        await Task.WhenAll(tasks);
+        
+        _logger.LogInformation("Redis cache cleared prefix: {Prefix}", prefix);
     }
 
     public async Task<bool> ExistsAsync(string key, CancellationToken ct = default)

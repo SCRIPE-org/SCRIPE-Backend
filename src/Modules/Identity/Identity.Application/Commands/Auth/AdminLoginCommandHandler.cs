@@ -68,6 +68,17 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return Error.Unauthorized("Invalid username or password");
         }
 
+        // Check if 2FA is enabled - return challenge instead of tokens
+        if (admin.IsTwoFactorEnabled)
+        {
+            return new TokenResponse(
+                AccessToken: null!,
+                RefreshToken: null!,
+                ExpiresAt: DateTime.MinValue,
+                Requires2FA: true
+            );
+        }
+
         // Get admin with roles for token generation
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
 

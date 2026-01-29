@@ -56,4 +56,16 @@ public class User : AggregateRoot<Guid>
     public DateTime? LastLoginAt { get; set; }
     public int FailedLoginAttempts { get; set; }
     public DateTime? LockoutEnd { get; set; }
+
+    // 2FA Fields
+    [MaxLength(100)]
+    public string? TwoFactorSecret { get; set; }
+    public bool IsTwoFactorEnabled { get; set; }
+    
+    [MaxLength(2000)]
+    public string? BackupCodesJson { get; set; }
+
+    [MaxLength(100)]
+    public string? LastTwoFactorCodeUsed { get; set; }
+    public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 }

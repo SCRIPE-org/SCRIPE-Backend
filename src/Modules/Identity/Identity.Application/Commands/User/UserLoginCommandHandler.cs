@@ -48,6 +48,18 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             return Error.Unauthorized("Invalid username or password");
         }
 
+        // 2FA Challenge
+        if (user.IsTwoFactorEnabled)
+        {
+            // Return response indicating 2FA is required, without tokens
+            return new TokenResponse(
+                AccessToken: string.Empty,
+                RefreshToken: string.Empty,
+                ExpiresAt: DateTime.UtcNow,
+                Requires2FA: true
+            );
+        }
+
         var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 

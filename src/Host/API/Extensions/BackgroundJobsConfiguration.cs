@@ -1,3 +1,7 @@
+using Hangfire;
+using Hangfire.Dashboard;
+using Hangfire.SqlServer;
+
 namespace API.Extensions;
 
 /// <summary>
@@ -13,122 +17,136 @@ public class BackgroundJobsSettings
     public bool Enabled { get; set; } = true;
 
     /// <summary>
+    /// Use Hangfire for persistent background jobs.
+    /// When false, uses in-memory queue (simpler but not persistent).
+    /// </summary>
+    public bool UseHangfire { get; set; } = false;
+
+    /// <summary>
     /// Polling interval in seconds for checking new jobs.
-    /// Only used when Hangfire is not available (e.g., Oracle without Hangfire.Pro).
     /// </summary>
     public int PollingIntervalSeconds { get; set; } = 30;
 }
 
 /// <summary>
-/// Background jobs configuration.
-///
-/// IMPORTANT: Hangfire storage providers:
-/// - SQL Server: Install Hangfire.SqlServer (free)
-/// - PostgreSQL: Install Hangfire.PostgreSql (free)
-/// - Oracle: Requires Hangfire.Pro (paid) - use simple hosted service instead
-///
-/// This template provides a Hangfire-ready configuration.
-/// For production Oracle environments, consider using Quartz.NET or a custom solution.
+/// Background jobs configuration with Hangfire support.
+/// Hangfire persists jobs to database - survives application restarts.
 /// </summary>
 public static class BackgroundJobsConfiguration
 {
     /// <summary>
     /// Add background jobs services.
-    /// NOTE: You must install the appropriate Hangfire storage package for your database:
-    /// - dotnet add package Hangfire.SqlServer (for SQL Server)
-    /// - dotnet add package Hangfire.PostgreSql (for PostgreSQL)
-    ///
-    /// Then uncomment the Hangfire configuration below.
     /// </summary>
     public static IServiceCollection AddBackgroundJobsConfiguration(
         this IServiceCollection services,
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration
-                .GetSection(BackgroundJobsSettings.SectionName)
-                .Get<BackgroundJobsSettings>()
-            ?? new BackgroundJobsSettings();
+        var settings = configuration
+            .GetSection(BackgroundJobsSettings.SectionName)
+            .Get<BackgroundJobsSettings>() ?? new BackgroundJobsSettings();
+
+        services.AddSingleton(settings);
 
         if (!settings.Enabled)
         {
             return services;
         }
 
-        var provider = configuration.GetValue<string>("Database:Provider") ?? "SqlServer";
-        var connectionString = configuration.GetValue<string>("Database:ConnectionString");
+        if (settings.UseHangfire)
+        {
+            var connectionString = configuration.GetValue<string>("Database:ConnectionString");
+            var provider = configuration.GetValue<string>("Database:Provider") ?? "SqlServer";
 
-        // HANGFIRE CONFIGURATION (Uncomment after installing the appropriate package)
-        /*
-        // For SQL Server:
-        // services.AddHangfire(config => config
-        //     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-        //     .UseSimpleAssemblyNameTypeSerializer()
-        //     .UseRecommendedSerializerSettings()
-        //     .UseSqlServerStorage(connectionString));
-        // services.AddHangfireServer();
-        
-        // For PostgreSQL:
-        // services.AddHangfire(config => config
-        //     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-        //     .UseSimpleAssemblyNameTypeSerializer()
-        //     .UseRecommendedSerializerSettings()
-        //     .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(connectionString)));
-        // services.AddHangfireServer();
-        */
+            if (string.IsNullOrEmpty(connectionString))
+            {
+                // Fall back to in-memory if no connection string
+                return services;
+            }
 
-        // For Oracle or simpler needs: Use hosted service pattern
-        // This is a placeholder - implement IBackgroundJobService in your module
-        services.AddSingleton(settings);
+            // Configure Hangfire with SQL Server storage
+            if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
+            {
+                services.AddHangfire(config => config
+                    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                    .UseSimpleAssemblyNameTypeSerializer()
+                    .UseRecommendedSerializerSettings()
+                    .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
+                    {
+                        CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+                        SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+                        QueuePollInterval = TimeSpan.Zero,
+                        UseRecommendedIsolationLevel = true,
+                        DisableGlobalLocks = true,
+                        SchemaName = "HangFire" // Separate schema for organization
+                    }));
+            }
+            // Add PostgreSQL support if needed in future
+            // else if (provider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase))
+            // {
+            //     services.AddHangfire(config => config
+            //         .UsePostgreSqlStorage(connectionString));
+            // }
+
+            // Add Hangfire server to process background jobs
+            services.AddHangfireServer(options =>
+            {
+                options.WorkerCount = Environment.ProcessorCount * 2;
+                options.Queues = ["default", "emails", "critical"];
+            });
+        }
 
         return services;
     }
 
     /// <summary>
     /// Use background jobs middleware (Hangfire dashboard).
-    /// NOTE: Uncomment after installing Hangfire.
     /// </summary>
     public static IApplicationBuilder UseBackgroundJobsConfiguration(
         this IApplicationBuilder app,
         IConfiguration configuration
     )
     {
-        var settings =
-            configuration
-                .GetSection(BackgroundJobsSettings.SectionName)
-                .Get<BackgroundJobsSettings>()
-            ?? new BackgroundJobsSettings();
+        var settings = configuration
+            .GetSection(BackgroundJobsSettings.SectionName)
+            .Get<BackgroundJobsSettings>() ?? new BackgroundJobsSettings();
 
-        if (!settings.Enabled)
+        if (!settings.Enabled || !settings.UseHangfire)
         {
             return app;
         }
 
-        // HANGFIRE DASHBOARD (Uncomment after installing Hangfire)
-        /*
+        // Hangfire Dashboard - accessible at /hangfire
         app.UseHangfireDashboard("/hangfire", new DashboardOptions
         {
-            Authorization = new[] { new HangfireDashboardAuthorizationFilter() }
+            Authorization = [new HangfireDashboardAuthorizationFilter()],
+            DashboardTitle = "Background Jobs",
+            DisplayStorageConnectionString = false // Security: hide connection string
         });
-        */
 
         return app;
     }
 }
 
-/*
-// Sample Hangfire Dashboard Authorization Filter
-// Uncomment and customize as needed:
-//
-// public class HangfireDashboardAuthorizationFilter : IDashboardAuthorizationFilter
-// {
-//     public bool Authorize(DashboardContext context)
-//     {
-//         var httpContext = context.GetHttpContext();
-//         // Only allow authenticated admins
-//         return httpContext.User.Identity?.IsAuthenticated == true
-//             && httpContext.User.IsInRole("Admin");
-//     }
-// }
-*/
+/// <summary>
+/// Hangfire Dashboard Authorization Filter.
+/// Only allows authenticated admins to access the dashboard.
+/// </summary>
+public class HangfireDashboardAuthorizationFilter : IDashboardAuthorizationFilter
+{
+    public bool Authorize(DashboardContext context)
+    {
+        var httpContext = context.GetHttpContext();
+        
+        // In development, allow all access for easier debugging
+        if (httpContext.RequestServices.GetService<IWebHostEnvironment>()?.IsDevelopment() == true)
+        {
+            return true;
+        }
+
+        // In production, require authenticated admin
+        return httpContext.User.Identity?.IsAuthenticated == true
+            && httpContext.User.IsInRole("SuperAdmin");
+    }
+}
+

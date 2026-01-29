@@ -306,4 +306,93 @@ public class UserAuthController : ControllerBase
         await _mediator.Send(command);
         return NoContent();
     }
+
+    #region Two-Factor Authentication (2FA)
+
+    /// <summary>
+    /// Enable 2FA - Returns QR code and backup codes
+    /// </summary>
+    [HttpPost("2fa/enable")]
+    [Authorize]
+    [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Enable2FA()
+    {
+        var userId = User.FindFirst("sub")?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+            return Unauthorized();
+
+        var command = new EnableUser2FACommand(id);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Confirm 2FA setup by verifying code from authenticator app
+    /// </summary>
+    [HttpPost("2fa/confirm")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Confirm2FA([FromBody] Confirm2FARequest request)
+    {
+        var userId = User.FindFirst("sub")?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+            return Unauthorized();
+
+        var command = new ConfirmUser2FACommand(id, request.Code);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(new { message = "2FA enabled successfully" })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Verify 2FA code during login
+    /// </summary>
+    [HttpPost("2fa/verify")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(Verify2FAResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
+    {
+        var command = new VerifyUser2FACommand(
+            request.Username,
+            request.Password,
+            request.Code
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : Unauthorized(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Disable 2FA for account
+    /// </summary>
+    [HttpPost("2fa/disable")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Disable2FA([FromBody] Disable2FARequest request)
+    {
+        var userId = User.FindFirst("sub")?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+            return Unauthorized();
+
+        var command = new DisableUser2FACommand(id, request.Password);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(new { message = "2FA disabled successfully" })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    #endregion
 }

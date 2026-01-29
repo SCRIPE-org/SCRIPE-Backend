@@ -31,6 +31,26 @@ public class Admin : AggregateRoot<Guid>
 
     public DateTime? LockoutEnd { get; set; }
 
+    // 2FA/MFA Fields
+    public bool IsTwoFactorEnabled { get; set; }
+
+    [MaxLength(100)]
+    public string? TwoFactorSecret { get; set; }
+
+    /// <summary>
+    /// JSON-serialized list of hashed backup codes
+    /// </summary>
+    [MaxLength(2000)]
+    public string? BackupCodesJson { get; set; }
+
+    /// <summary>
+    /// Hashed last used 2FA code to prevent replay attacks
+    /// </summary>
+    [MaxLength(100)]
+    public string? LastTwoFactorCodeUsed { get; set; }
+
+    public DateTime? LastTwoFactorCodeUsedAt { get; set; }
+
     // Navigation
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
 }

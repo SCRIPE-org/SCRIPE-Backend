@@ -1,0 +1,65 @@
+using System.Text.Json;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Handler for enabling 2FA.
+/// Generates secret, QR code, and backup codes.
+/// </summary>
+public sealed class Enable2FACommandHandler : ICommandHandler<Enable2FACommand, Enable2FAResult>
+{
+    private readonly IAdminRepository _adminRepository;
+    private readonly ITfaService _tfaService;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public Enable2FACommandHandler(
+        IAdminRepository adminRepository,
+        ITfaService tfaService,
+        IUnitOfWork unitOfWork)
+    {
+        _adminRepository = adminRepository;
+        _tfaService = tfaService;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result<Enable2FAResult>> Handle(Enable2FACommand request, CancellationToken ct)
+    {
+        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        if (admin == null)
+        {
+            return Error.NotFound("Admin not found");
+        }
+
+        if (admin.IsTwoFactorEnabled)
+        {
+            return Error.Conflict("2FA is already enabled for this account");
+        }
+
+        // Generate 2FA setup info
+        var email = admin.Username; // Use username as identifier
+        var setupInfo = _tfaService.GenerateSetupInfo(email);
+
+        // Generate backup codes
+        var backupCodes = _tfaService.GenerateBackupCodes(10);
+        var hashedBackupCodes = backupCodes.Select(_tfaService.HashBackupCode).ToList();
+
+        // Store secret and hashed backup codes (NOT enabled yet - user must verify first)
+        admin.TwoFactorSecret = setupInfo.Secret;
+        admin.BackupCodesJson = JsonSerializer.Serialize(hashedBackupCodes);
+        // Note: IsTwoFactorEnabled remains false until user confirms with Confirm2FACommand
+
+        _adminRepository.Update(admin);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return new Enable2FAResult(
+            QrCodeDataUri: setupInfo.QrCodeDataUri,
+            ManualEntryKey: setupInfo.ManualEntryKey,
+            BackupCodes: backupCodes // Return plain codes for user to save
+        );
+    }
+}

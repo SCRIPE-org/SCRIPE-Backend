@@ -78,6 +78,11 @@ public static class DependencyInjection
                     options.InstanceName =
                         configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
                 });
+                
+                // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)
+                services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp => 
+                    StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection));
+
                 services.AddSingleton<ICacheService, RedisCacheService>();
             }
             else
@@ -94,9 +99,24 @@ public static class DependencyInjection
             services.AddSingleton<ICacheService, MemoryCacheService>();
         }
 
-        // Register Email Queue and Background Worker
-        services.AddSingleton<IEmailQueue, EmailQueue>();
-        services.AddHostedService<EmailQueueWorker>();
+        // Register Background Job Service and Email Queue
+        // Check if Hangfire is enabled (requires database connection)
+        var useHangfire = configuration.GetValue<bool>("BackgroundJobs:UseHangfire", false);
+        
+        if (useHangfire)
+        {
+            // Hangfire-backed queue (database persisted, survives restarts)
+            services.AddSingleton<IBackgroundJobService, HangfireBackgroundJobService>();
+            services.AddSingleton<IEmailQueue, HangfireEmailQueue>();
+            services.AddScoped<EmailJobProcessor>();
+            // Note: Hangfire server is configured in Program.cs (Host layer)
+        }
+        else
+        {
+            // In-memory queue (development/simple deployments)
+            services.AddSingleton<IEmailQueue, EmailQueue>();
+            services.AddHostedService<EmailQueueWorker>();
+        }
 
         return services;
     }

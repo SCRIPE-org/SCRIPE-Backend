@@ -80,6 +80,9 @@ public static class DependencyInjection
         // Register OTP service
         services.AddScoped<IOtpService, OtpService>();
 
+        // Register 2FA/TFA service
+        services.AddSingleton<ITfaService, TfaService>();
+
         // Register Email service (Dev or Prod based on config)
         var emailMode = configuration[$"{EmailSettings.SectionName}:Mode"] ?? "Dev";
         if (emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
