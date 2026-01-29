@@ -11,6 +11,8 @@
 ## Architecture
 
 - [Architecture Overview](architecture.md) - CQRS, DDD, layers
+- [Deep Internal Analysis](deep-analysis.md) - 🧠 For Architects & Seniors
+- [Audit & Scorecard](audit-scorecard.md) - ⚖️ Honest Performance Rating
 - [Authorization System](authorization.md) - Dynamic RBAC, permissions
 
 ## Tutorials

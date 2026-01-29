@@ -55,6 +55,9 @@ src/
 | **Dynamic RBAC**   | Create permissions at runtime                 |
 | **ID Encryption**  | AES encryption for API security               |
 | **Site Hierarchy** | Multi-tenant with parent/child sites          |
+| **File Storage**   | Chunked uploads, local/cloud                  |
+| **Caching**        | Redis with Memory fallback                    |
+| **Background Jobs**| Email queue, async workers                    |
 | **SOLID**          | One class per file                            |
 | **Soft Delete**    | Never hard delete                             |
 | **Audit Trail**    | CreatedBy, ModifiedBy tracking                |

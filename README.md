@@ -83,6 +83,9 @@ src/
 | **Dynamic RBAC**   | Create permissions at runtime   |
 | **CQRS**           | Commands/Queries via MediatR    |
 | **ID Encryption**  | AES encryption for API security |
+| **File Storage**   | Chunked uploads, local/cloud    |
+| **Caching**        | Redis with Memory fallback      |
+| **Background Jobs**| Email queue, async workers      |
 | **Health Checks**  | `/health`, `/health/ready`      |
 | **SOLID**          | One class per file              |
 
