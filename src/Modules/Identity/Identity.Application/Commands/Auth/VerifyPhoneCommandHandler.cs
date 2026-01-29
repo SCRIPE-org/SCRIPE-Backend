@@ -1,0 +1,68 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Domain.Enums;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Handler for VerifyPhoneCommand.
+/// </summary>
+public sealed class VerifyPhoneCommandHandler : ICommandHandler<VerifyPhoneCommand>
+{
+    private readonly IOtpService _otpService;
+    private readonly IUserRepository _userRepository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public VerifyPhoneCommandHandler(
+        IOtpService otpService,
+        IUserRepository userRepository,
+        IUnitOfWork unitOfWork
+    )
+    {
+        _otpService = otpService;
+        _userRepository = userRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(VerifyPhoneCommand request, CancellationToken ct)
+    {
+        // Verify OTP
+        var result = await _otpService.VerifyOtpAsync(
+            request.PhoneNumber,
+            request.Code,
+            OtpPurpose.PhoneVerification,
+            ct
+        );
+
+        if (!result.IsValid)
+        {
+            return Result.Failure(
+                Error.Validation(result.ErrorMessage ?? "Invalid or expired verification code")
+            );
+        }
+
+        // Find user by phone number
+        var user = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber, ct);
+        if (user is null)
+        {
+            return Result.Failure(Error.NotFound("User"));
+        }
+
+        // Mark phone as verified
+        user.IsPhoneVerified = true;
+
+        // Invalidate all phone verification OTPs for this user
+        await _otpService.InvalidateAllOtpsAsync(
+            request.PhoneNumber,
+            OtpPurpose.PhoneVerification,
+            ct
+        );
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

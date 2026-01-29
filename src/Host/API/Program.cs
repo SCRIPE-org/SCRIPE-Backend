@@ -61,14 +61,19 @@ app.UseCorsConfiguration(app.Environment);
 // Rate Limiting middleware
 app.UseRateLimitingConfiguration(builder.Configuration);
 
+// Cache Headers
+app.UseMiddleware<CacheHeadersMiddleware>();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
 // Request logging for audit trail (after auth so we have user info)
 app.UseRequestLogging();
 
-// Map Health Check Endpoints
 app.MapHealthCheckEndpoints();
+
+// ETag middleware (wraps controller execution)
+app.UseMiddleware<ETagMiddleware>();
 
 app.MapControllers();
 

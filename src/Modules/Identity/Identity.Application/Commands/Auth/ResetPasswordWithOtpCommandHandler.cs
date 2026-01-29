@@ -1,0 +1,72 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Domain.Enums;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Handler for ResetPasswordWithOtpCommand.
+/// </summary>
+public sealed class ResetPasswordWithOtpCommandHandler
+    : ICommandHandler<ResetPasswordWithOtpCommand>
+{
+    private readonly IOtpService _otpService;
+    private readonly IUserRepository _userRepository;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public ResetPasswordWithOtpCommandHandler(
+        IOtpService otpService,
+        IUserRepository userRepository,
+        IPasswordHasher passwordHasher,
+        IUnitOfWork unitOfWork
+    )
+    {
+        _otpService = otpService;
+        _userRepository = userRepository;
+        _passwordHasher = passwordHasher;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(ResetPasswordWithOtpCommand request, CancellationToken ct)
+    {
+        // Verify OTP
+        var result = await _otpService.VerifyOtpAsync(
+            request.Email,
+            request.Code,
+            OtpPurpose.PasswordReset,
+            ct
+        );
+
+        if (!result.IsValid)
+        {
+            return Result.Failure(
+                Error.Validation(result.ErrorMessage ?? "Invalid or expired verification code")
+            );
+        }
+
+        // Find user by email
+        var user = await _userRepository.GetByEmailAsync(request.Email, ct);
+        if (user is null)
+        {
+            return Result.Failure(Error.NotFound("User"));
+        }
+
+        // Update password
+        user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+
+        // Invalidate all password reset OTPs
+        await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.PasswordReset, ct);
+
+        // Reset failed login attempts
+        user.FailedLoginAttempts = 0;
+        user.LockoutEnd = null;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

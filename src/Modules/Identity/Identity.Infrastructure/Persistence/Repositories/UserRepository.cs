@@ -25,6 +25,11 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
         return await AsNoTracking().FirstOrDefaultAsync(u => u.PhoneNumber == phone, ct);
     }
 
+    public Task<User?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default)
+    {
+        return GetByPhoneAsync(phoneNumber, ct);
+    }
+
     public async Task<bool> UsernameExistsAsync(
         string username,
         Guid? excludeId = null,

@@ -11,6 +11,7 @@ public interface IUserRepository : IRepository<User, Guid>
     Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default);
     Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
     Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default);
+    Task<User?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default);
     Task<bool> UsernameExistsAsync(
         string username,
         Guid? excludeId = null,

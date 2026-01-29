@@ -51,6 +51,14 @@ public static class DependencyInjection
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
+        // Register File Services
+        services.AddScoped<IFileService, FileService>();
+        services.AddScoped<IUploadService, UploadService>();
+
+        // Register Localization Service
+        services.AddLocalization();
+        services.AddScoped<ILocalizationService, LocalizationService>();
+
         return services;
     }
 }

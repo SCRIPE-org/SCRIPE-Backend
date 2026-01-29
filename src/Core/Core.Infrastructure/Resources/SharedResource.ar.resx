@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="0" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter</value>
+  </resheader>
+
+  <!-- Validation Messages -->
+  <data name="Validation.Required" xml:space="preserve">
+    <value>{0} مطلوب</value>
+  </data>
+  <data name="Validation.InvalidEmail" xml:space="preserve">
+    <value>عنوان البريد الإلكتروني غير صالح</value>
+  </data>
+  <data name="Validation.InvalidPhone" xml:space="preserve">
+    <value>رقم الهاتف غير صالح</value>
+  </data>
+  <data name="Validation.PasswordTooShort" xml:space="preserve">
+    <value>يجب أن تكون كلمة المرور {0} أحرف على الأقل</value>
+  </data>
+  <data name="Validation.PasswordMismatch" xml:space="preserve">
+    <value>كلمات المرور غير متطابقة</value>
+  </data>
+
+  <!-- Auth Messages -->
+  <data name="Auth.InvalidCredentials" xml:space="preserve">
+    <value>اسم المستخدم أو كلمة المرور غير صالحة</value>
+  </data>
+  <data name="Auth.AccountLocked" xml:space="preserve">
+    <value>الحساب مقفل. يرجى المحاولة لاحقاً</value>
+  </data>
+  <data name="Auth.EmailNotVerified" xml:space="preserve">
+    <value>لم يتم التحقق من عنوان البريد الإلكتروني</value>
+  </data>
+  <data name="Auth.PhoneNotVerified" xml:space="preserve">
+    <value>لم يتم التحقق من رقم الهاتف</value>
+  </data>
+  <data name="Auth.TokenExpired" xml:space="preserve">
+    <value>انتهت صلاحية الرمز المميز</value>
+  </data>
+  <data name="Auth.InvalidToken" xml:space="preserve">
+    <value>رمز مميز غير صالح</value>
+  </data>
+
+  <!-- Verification Messages -->
+  <data name="Verification.CodeSent" xml:space="preserve">
+    <value>تم إرسال رمز التحقق</value>
+  </data>
+  <data name="Verification.InvalidCode" xml:space="preserve">
+    <value>رمز التحقق غير صالح</value>
+  </data>
+  <data name="Verification.CodeExpired" xml:space="preserve">
+    <value>انتهت صلاحية رمز التحقق</value>
+  </data>
+  <data name="Verification.TooManyAttempts" xml:space="preserve">
+    <value>محاولات كثيرة جداً. يرجى المحاولة بعد {0} دقائق</value>
+  </data>
+  <data name="Verification.EmailVerified" xml:space="preserve">
+    <value>تم التحقق من البريد الإلكتروني بنجاح</value>
+  </data>
+  <data name="Verification.PhoneVerified" xml:space="preserve">
+    <value>تم التحقق من رقم الهاتف بنجاح</value>
+  </data>
+
+  <!-- Error Messages -->
+  <data name="Error.NotFound" xml:space="preserve">
+    <value>المورد غير موجود</value>
+  </data>
+  <data name="Error.Unauthorized" xml:space="preserve">
+    <value>وصول غير مصرح به</value>
+  </data>
+  <data name="Error.Forbidden" xml:space="preserve">
+    <value>الوصول محظور</value>
+  </data>
+  <data name="Error.Conflict" xml:space="preserve">
+    <value>المورد موجود بالفعل</value>
+  </data>
+  <data name="Error.InternalError" xml:space="preserve">
+    <value>حدث خطأ غير متوقع</value>
+  </data>
+
+  <!-- User Messages -->
+  <data name="User.NotFound" xml:space="preserve">
+    <value>المستخدم غير موجود</value>
+  </data>
+  <data name="User.EmailExists" xml:space="preserve">
+    <value>عنوان البريد الإلكتروني مستخدم بالفعل</value>
+  </data>
+  <data name="User.UsernameExists" xml:space="preserve">
+    <value>اسم المستخدم مأخوذ بالفعل</value>
+  </data>
+  <data name="User.PhoneExists" xml:space="preserve">
+    <value>رقم الهاتف مستخدم بالفعل</value>
+  </data>
+</root>

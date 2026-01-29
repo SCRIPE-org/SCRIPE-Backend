@@ -10,6 +10,7 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Services;
+using Identity.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -57,13 +58,51 @@ public static class DependencyInjection
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
 
-        // Register services
+        // Register core services
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<Identity.Application.Options.SecurityOptions>(
             configuration.GetSection(Identity.Application.Options.SecurityOptions.SectionName)
         );
         services.AddSingleton<IJwtService, JwtService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
+
+        // Register new verification settings
+        services.Configure<VerificationSettings>(
+            configuration.GetSection(VerificationSettings.SectionName)
+        );
+        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
+        services.Configure<SmsSettings>(configuration.GetSection(SmsSettings.SectionName));
+        services.Configure<ExternalAuthSettings>(
+            configuration.GetSection(ExternalAuthSettings.SectionName)
+        );
+
+        // Register OTP service
+        services.AddScoped<IOtpService, OtpService>();
+
+        // Register Email service (Dev or Prod based on config)
+        var emailMode = configuration[$"{EmailSettings.SectionName}:Mode"] ?? "Dev";
+        if (emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddScoped<IEmailSender, SmtpEmailSender>();
+        }
+        else
+        {
+            services.AddScoped<IEmailSender, DevEmailSender>();
+        }
+
+        // Register SMS service (Dev or Prod based on config)
+        var smsMode = configuration[$"{SmsSettings.SectionName}:Mode"] ?? "Dev";
+        if (smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<ISmsSender, TwilioSmsSender>();
+        }
+        else
+        {
+            services.AddScoped<ISmsSender, DevSmsSender>();
+        }
+
+        // Register External Auth service
+        services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
 
         // Register tenant hierarchy service for permission checking
         services.AddScoped<

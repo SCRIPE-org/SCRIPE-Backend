@@ -1,0 +1,64 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Domain.Enums;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Handler for VerifyEmailCommand.
+/// </summary>
+public sealed class VerifyEmailCommandHandler : ICommandHandler<VerifyEmailCommand>
+{
+    private readonly IOtpService _otpService;
+    private readonly IUserRepository _userRepository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public VerifyEmailCommandHandler(
+        IOtpService otpService,
+        IUserRepository userRepository,
+        IUnitOfWork unitOfWork
+    )
+    {
+        _otpService = otpService;
+        _userRepository = userRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(VerifyEmailCommand request, CancellationToken ct)
+    {
+        // Verify OTP
+        var result = await _otpService.VerifyOtpAsync(
+            request.Email,
+            request.Code,
+            OtpPurpose.EmailVerification,
+            ct
+        );
+
+        if (!result.IsValid)
+        {
+            return Result.Failure(
+                Error.Validation(result.ErrorMessage ?? "Invalid or expired verification code")
+            );
+        }
+
+        // Find user by email
+        var user = await _userRepository.GetByEmailAsync(request.Email, ct);
+        if (user is null)
+        {
+            return Result.Failure(Error.NotFound("User"));
+        }
+
+        // Mark email as verified
+        user.IsEmailVerified = true;
+
+        // Invalidate all email verification OTPs for this user
+        await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.EmailVerification, ct);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

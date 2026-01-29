@@ -1,0 +1,86 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Auth;
+using Identity.Domain.Enums;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Handler for SendEmailVerificationCommand.
+/// </summary>
+public sealed class SendEmailVerificationCommandHandler
+    : ICommandHandler<SendEmailVerificationCommand, OtpSendResponse>
+{
+    private readonly IOtpService _otpService;
+    private readonly IEmailSender _emailSender;
+    private readonly IUserRepository _userRepository;
+
+    public SendEmailVerificationCommandHandler(
+        IOtpService otpService,
+        IEmailSender emailSender,
+        IUserRepository userRepository
+    )
+    {
+        _otpService = otpService;
+        _emailSender = emailSender;
+        _userRepository = userRepository;
+    }
+
+    public async Task<Result<OtpSendResponse>> Handle(
+        SendEmailVerificationCommand request,
+        CancellationToken ct
+    )
+    {
+        // Check if user exists
+        var user = await _userRepository.GetByEmailAsync(request.Email, ct);
+        if (user is null)
+        {
+            // Don't reveal whether email exists
+            return new OtpSendResponse(true, null, null);
+        }
+
+        // Check if already verified
+        if (user.IsEmailVerified)
+        {
+            return new OtpSendResponse(false, "Email is already verified", null);
+        }
+
+        // Check rate limiting
+        var canSend = await _otpService.CanSendOtpAsync(
+            request.Email,
+            OtpPurpose.EmailVerification,
+            ct
+        );
+
+        if (!canSend.CanSend)
+        {
+            return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
+        }
+
+        // Generate OTP
+        var code = await _otpService.GenerateOtpAsync(
+            user.Id,
+            null,
+            request.Email,
+            null,
+            OtpPurpose.EmailVerification,
+            ct
+        );
+
+        // Send email
+        await _emailSender.SendTemplatedEmailAsync(
+            request.Email,
+            "EmailVerification",
+            new Dictionary<string, string>
+            {
+                { "Code", code },
+                { "UserName", user.FirstName ?? user.Username },
+            },
+            ct
+        );
+
+        return new OtpSendResponse(true, null, null);
+    }
+}
