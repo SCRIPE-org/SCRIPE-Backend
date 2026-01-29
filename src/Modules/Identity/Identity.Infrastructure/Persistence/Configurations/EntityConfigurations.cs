@@ -17,6 +17,12 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.LastName).HasMaxLength(100);
         builder.Property(a => a.PhoneNumber).HasMaxLength(20);
 
+        // 2FA Fields
+        builder.Property(a => a.TwoFactorSecret).HasMaxLength(100);
+        builder.Property(a => a.IsTwoFactorEnabled).HasDefaultValue(false);
+        builder.Property(a => a.BackupCodesJson).HasMaxLength(2000);
+        builder.Property(a => a.LastTwoFactorCodeUsed).HasMaxLength(100);
+
         builder.HasIndex(a => a.Username).IsUnique();
         builder.HasIndex(a => a.IsDeleted);
 
@@ -46,6 +52,12 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.LastName).HasMaxLength(100);
         builder.Property(u => u.NationalId).HasMaxLength(50);
         builder.Property(u => u.ImagePath).HasMaxLength(500);
+
+        // 2FA Fields
+        builder.Property(u => u.TwoFactorSecret).HasMaxLength(100);
+        builder.Property(u => u.IsTwoFactorEnabled).HasDefaultValue(false);
+        builder.Property(u => u.BackupCodesJson).HasMaxLength(2000);
+        builder.Property(u => u.LastTwoFactorCodeUsed).HasMaxLength(100);
 
         builder.HasIndex(u => u.Username).IsUnique();
         builder.HasIndex(u => u.Email);

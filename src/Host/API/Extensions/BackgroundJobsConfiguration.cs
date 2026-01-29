@@ -1,6 +1,7 @@
 using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.SqlServer;
+using Hangfire.MemoryStorage;
 
 namespace API.Extensions;
 
@@ -64,37 +65,41 @@ public static class BackgroundJobsConfiguration
                 return services;
             }
 
-            // Configure Hangfire with SQL Server storage
-            if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
-            {
-                services.AddHangfire(config => config
-                    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-                    .UseSimpleAssemblyNameTypeSerializer()
-                    .UseRecommendedSerializerSettings()
-                    .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
-                    {
-                        CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
-                        SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
-                        QueuePollInterval = TimeSpan.Zero,
-                        UseRecommendedIsolationLevel = true,
-                        DisableGlobalLocks = true,
-                        SchemaName = "HangFire" // Separate schema for organization
-                    }));
-            }
-            // Add PostgreSQL support if needed in future
-            // else if (provider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase))
-            // {
-            //     services.AddHangfire(config => config
-            //         .UsePostgreSqlStorage(connectionString));
-            // }
-
-            // Add Hangfire server to process background jobs
-            services.AddHangfireServer(options =>
-            {
-                options.WorkerCount = Environment.ProcessorCount * 2;
-                options.Queues = ["default", "emails", "critical"];
-            });
+        // Configure Hangfire Storage
+        if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHangfire(config => config
+                .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                .UseSimpleAssemblyNameTypeSerializer()
+                .UseRecommendedSerializerSettings()
+                .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
+                {
+                    CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+                    SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+                    QueuePollInterval = TimeSpan.Zero,
+                    UseRecommendedIsolationLevel = true,
+                    DisableGlobalLocks = true,
+                    SchemaName = "HangFire"
+                }));
         }
+        else
+        {
+            // Fallback for Oracle/Other providers without specific adapter installed
+            // Prevents crash by ensuring IBackgroundJobClient is registered
+            services.AddHangfire(config => config
+                .UseSimpleAssemblyNameTypeSerializer()
+                .UseRecommendedSerializerSettings()
+                .UseMemoryStorage());
+        }
+
+        // Add Hangfire server to process background jobs
+        // Add Hangfire server to process background jobs
+        services.AddHangfireServer(options =>
+        {
+            options.WorkerCount = Environment.ProcessorCount * 2;
+            options.Queues = ["default", "emails", "critical"];
+        });
+        } // Close if (settings.UseHangfire)
 
         return services;
     }
