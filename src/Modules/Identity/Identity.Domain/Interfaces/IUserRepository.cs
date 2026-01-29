@@ -30,4 +30,39 @@ public interface IUserRepository : IRepository<User, Guid>
         bool? isActive = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Bulk update IsActive status for multiple users
+    /// </summary>
+    /// <param name="ids">Specific IDs or null for all matching filter</param>
+    /// <param name="isActive">Target status</param>
+    /// <param name="search">Optional search filter (when ids is null)</param>
+    /// <param name="currentStatus">Optional current status filter (when ids is null)</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>Number of affected records</returns>
+    Task<int> BulkUpdateStatusAsync(
+        IEnumerable<Guid>? ids,
+        bool isActive,
+        IEnumerable<Guid>? allowedTenantIds = null,
+        string? search = null,
+        bool? currentStatus = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Bulk soft delete users
+    /// </summary>
+    /// <param name="ids">Specific IDs or null for all matching filter</param>
+    /// <param name="allowedTenantIds">Optional list of tenant IDs to limit scope (null = global/all)</param>
+    /// <param name="search">Optional search filter (when ids is null)</param>
+    /// <param name="isActive">Optional status filter (when ids is null)</param>
+    /// <param name="ct">Cancellation token</param>
+    /// <returns>Number of affected records</returns>
+    Task<int> BulkDeleteAsync(
+        IEnumerable<Guid>? ids,
+        IEnumerable<Guid>? allowedTenantIds = null,
+        string? search = null,
+        bool? isActive = null,
+        CancellationToken ct = default
+    );
 }

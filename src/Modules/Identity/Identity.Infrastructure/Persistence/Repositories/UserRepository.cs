@@ -92,4 +92,109 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
 
         return (items, totalCount);
     }
+
+    public async Task<int> BulkUpdateStatusAsync(
+        IEnumerable<Guid>? ids,
+        bool isActive,
+        IEnumerable<Guid>? allowedTenantIds = null,
+        string? search = null,
+        bool? currentStatus = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsQueryable().Where(u => !u.IsDeleted);
+
+        // Apply Tenant Scope
+        if (allowedTenantIds != null)
+        {
+            var allowedSet = allowedTenantIds.ToList();
+            // Only include users who HAVE a TenantId AND that TenantId is in the allowed set.
+            query = query.Where(u => u.TenantId.HasValue && allowedSet.Contains(u.TenantId.Value));
+        }
+
+        // If specific IDs provided, filter by them
+        if (ids != null && ids.Any())
+        {
+            var idList = ids.ToList();
+            query = query.Where(u => idList.Contains(u.Id));
+        }
+        else
+        {
+            // Apply search filter when using "Select All"
+            if (!string.IsNullOrEmpty(search))
+            {
+                var searchLower = search.ToLower();
+                query = query.Where(u =>
+                    u.Username.ToLower().Contains(searchLower)
+                    || u.Email.ToLower().Contains(searchLower)
+                    || (u.FirstName != null && u.FirstName.ToLower().Contains(searchLower))
+                    || (u.LastName != null && u.LastName.ToLower().Contains(searchLower))
+                );
+            }
+
+            // Apply current status filter
+            if (currentStatus.HasValue)
+            {
+                query = query.Where(u => u.IsActive == currentStatus.Value);
+            }
+        }
+
+        // Use ExecuteUpdateAsync for efficient bulk update
+        return await query.ExecuteUpdateAsync(
+            setters => setters.SetProperty(u => u.IsActive, isActive),
+            ct
+        );
+    }
+
+    public async Task<int> BulkDeleteAsync(
+        IEnumerable<Guid>? ids,
+        IEnumerable<Guid>? allowedTenantIds = null,
+        string? search = null,
+        bool? isActive = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsQueryable().Where(u => !u.IsDeleted);
+
+        // Apply Tenant Scope
+        if (allowedTenantIds != null)
+        {
+            var allowedSet = allowedTenantIds.ToList();
+            // Only include users who HAVE a TenantId AND that TenantId is in the allowed set.
+            query = query.Where(u => u.TenantId.HasValue && allowedSet.Contains(u.TenantId.Value));
+        }
+
+        // If specific IDs provided, filter by them
+        if (ids != null && ids.Any())
+        {
+            var idList = ids.ToList();
+            query = query.Where(u => idList.Contains(u.Id));
+        }
+        else
+        {
+            // Apply search filter when using "Select All"
+            if (!string.IsNullOrEmpty(search))
+            {
+                var searchLower = search.ToLower();
+                query = query.Where(u =>
+                    u.Username.ToLower().Contains(searchLower)
+                    || u.Email.ToLower().Contains(searchLower)
+                    || (u.FirstName != null && u.FirstName.ToLower().Contains(searchLower))
+                    || (u.LastName != null && u.LastName.ToLower().Contains(searchLower))
+                );
+            }
+
+            // Apply status filter
+            if (isActive.HasValue)
+            {
+                query = query.Where(u => u.IsActive == isActive.Value);
+            }
+        }
+
+        // Soft delete: Set IsDeleted = true
+        return await query.ExecuteUpdateAsync(
+            setters => setters.SetProperty(u => u.IsDeleted, true),
+            ct
+        );
+    }
 }

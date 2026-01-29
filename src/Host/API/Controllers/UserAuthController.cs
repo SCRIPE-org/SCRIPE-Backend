@@ -85,7 +85,8 @@ public class UserAuthController : ControllerBase
             request.Username,
             request.Password,
             request.Email,
-            request.PhoneNumber
+            request.PhoneNumber,
+            request.TenantId
         );
 
         var result = await _mediator.Send(command);

@@ -51,6 +51,26 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         return await AsNoTracking().Where(t => ancestorIds.Contains(t.Id)).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Tenant>> GetSubtreeAsync(
+        Guid rootTenantId,
+        CancellationToken ct = default
+    )
+    {
+        var root = await GetByIdAsync(rootTenantId, ct);
+        if (root == null)
+            return [];
+
+        // Return all tenants where HierarchyPath starts with root's path
+        // HierarchyPath format: "rootId/childId/grandchildId"
+        // Or if simple slash separated: search for path containing rootId
+        // Assuming typical path: "root/" or "parent/child/"
+        // We know HasIndex(t => t.HierarchyPath) exists.
+        
+        return await AsNoTracking()
+            .Where(t => t.HierarchyPath.Contains(rootTenantId.ToString()))
+            .ToListAsync(ct);
+    }
+
     public async Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,

@@ -10,5 +10,6 @@ public sealed record RegisterUserCommand(
     string Username,
     string Password,
     string? Email,
-    string? PhoneNumber
+    string? PhoneNumber,
+    Guid? TenantId
 ) : ICommand<TokenResponse>;

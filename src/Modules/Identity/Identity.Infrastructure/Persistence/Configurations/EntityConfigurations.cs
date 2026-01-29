@@ -46,6 +46,14 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.Username).IsRequired().HasMaxLength(100);
         builder.Property(u => u.PasswordHash).IsRequired().HasMaxLength(200);
+        
+        builder
+            .HasOne(u => u.Tenant)
+            .WithMany()
+            .HasForeignKey(u => u.TenantId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(u => u.Email).HasMaxLength(100);
         builder.Property(u => u.PhoneNumber).HasMaxLength(20);
         builder.Property(u => u.FirstName).HasMaxLength(100);

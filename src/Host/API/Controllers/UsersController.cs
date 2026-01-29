@@ -127,4 +127,82 @@ public class UsersController : ControllerBase
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Activate selected users
+    /// </summary>
+    [HttpPost("bulk/activate")]
+    [PermissionRequired("users.update")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkActivate([FromBody] IEnumerable<Guid> ids)
+    {
+        var command = new BulkUpdateUsersStatusCommand(ids, true);
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Deactivate selected users
+    /// </summary>
+    [HttpPost("bulk/deactivate")]
+    [PermissionRequired("users.update")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkDeactivate([FromBody] IEnumerable<Guid> ids)
+    {
+        var command = new BulkUpdateUsersStatusCommand(ids, false);
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Delete selected users (Soft Delete)
+    /// </summary>
+    [HttpPost("bulk/delete")]
+    [PermissionRequired("users.delete")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkDelete([FromBody] IEnumerable<Guid> ids)
+    {
+        var command = new BulkDeleteUsersCommand(ids);
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Activate ALL matching users (Scoped to Tenant)
+    /// </summary>
+    [HttpPost("bulk/activate-all")]
+    [PermissionRequired("users.update")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkActivateAll([FromBody] BulkUsersFilterRequest filter)
+    {
+        var command = new BulkUpdateUsersStatusCommand(null, true, filter.Search, filter.IsActive);
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Deactivate ALL matching users (Scoped to Tenant)
+    /// </summary>
+    [HttpPost("bulk/deactivate-all")]
+    [PermissionRequired("users.update")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkDeactivateAll([FromBody] BulkUsersFilterRequest filter)
+    {
+        var command = new BulkUpdateUsersStatusCommand(null, false, filter.Search, filter.IsActive);
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Delete ALL matching users (Scoped to Tenant)
+    /// </summary>
+    [HttpPost("bulk/delete-all")]
+    [PermissionRequired("users.delete")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkDeleteAll([FromBody] BulkUsersFilterRequest filter)
+    {
+        var command = new BulkDeleteUsersCommand(null, filter.Search, filter.IsActive);
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
 }

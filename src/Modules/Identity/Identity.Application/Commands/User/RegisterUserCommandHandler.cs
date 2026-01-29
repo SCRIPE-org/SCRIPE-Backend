@@ -12,6 +12,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
     private readonly IUnitOfWork _unitOfWork;
@@ -19,12 +20,14 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
     public RegisterUserCommandHandler(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
+        ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
         IUnitOfWork unitOfWork)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
+        _tenantRepository = tenantRepository;
         _passwordHasher = passwordHasher;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
@@ -42,6 +45,15 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             return Error.Conflict("Email already exists");
         }
 
+        if (request.TenantId.HasValue)
+        {
+            var tenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
+            if (tenant == null)
+            {
+                return Error.Validation("Invalid Tenant ID provided");
+            }
+        }
+
         var user = new Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
@@ -49,6 +61,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             PasswordHash = _passwordHasher.Hash(request.Password),
             Email = request.Email,
             PhoneNumber = request.PhoneNumber,
+            TenantId = request.TenantId,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };

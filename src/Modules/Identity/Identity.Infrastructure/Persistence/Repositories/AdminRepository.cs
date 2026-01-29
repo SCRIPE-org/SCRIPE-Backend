@@ -73,4 +73,89 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         return (items, totalCount);
     }
+
+    public async Task<int> BulkUpdateStatusAsync(
+        IEnumerable<Guid>? ids,
+        bool isActive,
+        string? search = null,
+        bool? currentStatus = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsQueryable().Where(a => !a.IsDeleted);
+
+        // If specific IDs provided, filter by them
+        if (ids != null && ids.Any())
+        {
+            var idList = ids.ToList();
+            query = query.Where(a => idList.Contains(a.Id));
+        }
+        else
+        {
+            // Apply search filter when using "Select All"
+            if (!string.IsNullOrEmpty(search))
+            {
+                var searchLower = search.ToLower();
+                query = query.Where(a =>
+                    a.Username.ToLower().Contains(searchLower)
+                    || (a.FirstName != null && a.FirstName.ToLower().Contains(searchLower))
+                    || (a.LastName != null && a.LastName.ToLower().Contains(searchLower))
+                );
+            }
+
+            // Apply current status filter
+            if (currentStatus.HasValue)
+            {
+                query = query.Where(a => a.IsActive == currentStatus.Value);
+            }
+        }
+
+        // Use ExecuteUpdateAsync for efficient bulk update
+        return await query.ExecuteUpdateAsync(
+            setters => setters.SetProperty(a => a.IsActive, isActive),
+            ct
+        );
+    }
+
+    public async Task<int> BulkDeleteAsync(
+        IEnumerable<Guid>? ids,
+        string? search = null,
+        bool? isActive = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsQueryable().Where(a => !a.IsDeleted);
+
+        // If specific IDs provided, filter by them
+        if (ids != null && ids.Any())
+        {
+            var idList = ids.ToList();
+            query = query.Where(a => idList.Contains(a.Id));
+        }
+        else
+        {
+            // Apply search filter when using "Select All"
+            if (!string.IsNullOrEmpty(search))
+            {
+                var searchLower = search.ToLower();
+                query = query.Where(a =>
+                    a.Username.ToLower().Contains(searchLower)
+                    || (a.FirstName != null && a.FirstName.ToLower().Contains(searchLower))
+                    || (a.LastName != null && a.LastName.ToLower().Contains(searchLower))
+                );
+            }
+
+            // Apply status filter
+            if (isActive.HasValue)
+            {
+                query = query.Where(a => a.IsActive == isActive.Value);
+            }
+        }
+
+        // Soft delete: Set IsDeleted = true
+        return await query.ExecuteUpdateAsync(
+            setters => setters.SetProperty(a => a.IsDeleted, true),
+            ct
+        );
+    }
 }
