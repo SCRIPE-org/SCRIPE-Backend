@@ -3,6 +3,7 @@ using Core.Application.Authorization;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Services;
+using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,10 +55,48 @@ public static class DependencyInjection
         // Register File Services
         services.AddScoped<IFileService, FileService>();
         services.AddScoped<IUploadService, UploadService>();
+        services.AddScoped<IDownloadService, DownloadService>();
 
         // Register Localization Service
         services.AddLocalization();
         services.AddScoped<ILocalizationService, LocalizationService>();
+
+        // Register Cache Service (Memory by default, Redis optional)
+        services.Configure<CacheSettings>(configuration.GetSection(CacheSettings.SectionName));
+        var cacheMode = configuration[$"{CacheSettings.SectionName}:Mode"] ?? "Memory";
+
+        if (cacheMode.Equals("Redis", StringComparison.OrdinalIgnoreCase))
+        {
+            var redisConnection = configuration[
+                $"{CacheSettings.SectionName}:RedisConnectionString"
+            ];
+            if (!string.IsNullOrEmpty(redisConnection))
+            {
+                services.AddStackExchangeRedisCache(options =>
+                {
+                    options.Configuration = redisConnection;
+                    options.InstanceName =
+                        configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+                });
+                services.AddSingleton<ICacheService, RedisCacheService>();
+            }
+            else
+            {
+                // Fallback to memory if Redis connection not configured
+                services.AddMemoryCache();
+                services.AddSingleton<ICacheService, MemoryCacheService>();
+            }
+        }
+        else
+        {
+            // Default: In-memory cache (no Redis required)
+            services.AddMemoryCache();
+            services.AddSingleton<ICacheService, MemoryCacheService>();
+        }
+
+        // Register Email Queue and Background Worker
+        services.AddSingleton<IEmailQueue, EmailQueue>();
+        services.AddHostedService<EmailQueueWorker>();
 
         return services;
     }

@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Mail;
-using Identity.Application.Abstractions;
+using Core.Application.Abstractions;
 using Identity.Infrastructure.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

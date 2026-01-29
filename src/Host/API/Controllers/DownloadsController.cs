@@ -1,0 +1,156 @@
+using Core.Application.Abstractions;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers;
+
+/// <summary>
+/// File download endpoints with resumable download support.
+/// </summary>
+[ApiController]
+[Route("api/[controller]")]
+public class DownloadsController : ControllerBase
+{
+    private readonly IDownloadService _downloadService;
+    private readonly ILogger<DownloadsController> _logger;
+
+    public DownloadsController(
+        IDownloadService downloadService,
+        ILogger<DownloadsController> logger
+    )
+    {
+        _downloadService = downloadService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Download a file by path (requires authentication).
+    /// </summary>
+    [HttpGet("{*filePath}")]
+    public async Task<IActionResult> Download(string filePath, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(filePath))
+        {
+            return BadRequest("File path is required");
+        }
+
+        var info = await _downloadService.GetDownloadInfoAsync(filePath, ct);
+        if (info is null)
+        {
+            return NotFound();
+        }
+
+        // Check If-None-Match header for caching
+        if (Request.Headers.TryGetValue("If-None-Match", out var etag) && etag == info.ETag)
+        {
+            return StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        // Handle Range requests for resumable downloads
+        var (rangeStart, rangeEnd) = ParseRangeHeader(info.FileSize);
+
+        var stream = await _downloadService.GetFileStreamAsync(filePath, rangeStart, rangeEnd, ct);
+        if (stream is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.ETag = info.ETag;
+        Response.Headers.AcceptRanges = "bytes";
+        Response.Headers.LastModified = info.LastModified.ToString("R");
+
+        if (rangeStart.HasValue)
+        {
+            var start = rangeStart.Value;
+            var end = rangeEnd ?? (info.FileSize - 1);
+            var length = end - start + 1;
+
+            Response.Headers.ContentRange = $"bytes {start}-{end}/{info.FileSize}";
+            Response.StatusCode = StatusCodes.Status206PartialContent;
+
+            return File(stream, info.ContentType, info.FileName, enableRangeProcessing: true);
+        }
+
+        return File(stream, info.ContentType, info.FileName, enableRangeProcessing: true);
+    }
+
+    /// <summary>
+    /// Create a temporary download session for secure downloads.
+    /// </summary>
+    [HttpPost("session")]
+    public async Task<IActionResult> CreateSession(
+        [FromBody] CreateDownloadSessionRequest request,
+        CancellationToken ct
+    )
+    {
+        if (string.IsNullOrEmpty(request.FilePath))
+        {
+            return BadRequest("File path is required");
+        }
+
+        var info = await _downloadService.GetDownloadInfoAsync(request.FilePath, ct);
+        if (info is null)
+        {
+            return NotFound();
+        }
+
+        var sessionId = await _downloadService.CreateDownloadSessionAsync(
+            request.FilePath,
+            TimeSpan.FromHours(request.ExpirationHours ?? 1),
+            ct
+        );
+
+        return Ok(new { sessionId, expiresIn = $"{request.ExpirationHours ?? 1} hours" });
+    }
+
+    /// <summary>
+    /// Download using a session ID (no auth required if session valid).
+    /// </summary>
+    [HttpGet("session/{sessionId}")]
+    public async Task<IActionResult> DownloadBySession(string sessionId, CancellationToken ct)
+    {
+        var filePath = await _downloadService.ValidateSessionAsync(sessionId, ct);
+        if (filePath is null)
+        {
+            return NotFound("Invalid or expired session");
+        }
+
+        return await Download(filePath, ct);
+    }
+
+    private (long? Start, long? End) ParseRangeHeader(long fileSize)
+    {
+        if (!Request.Headers.TryGetValue("Range", out var rangeHeader))
+        {
+            return (null, null);
+        }
+
+        var range = rangeHeader.ToString();
+        if (!range.StartsWith("bytes="))
+        {
+            return (null, null);
+        }
+
+        var parts = range["bytes=".Length..].Split('-');
+        if (parts.Length != 2)
+        {
+            return (null, null);
+        }
+
+        long? start = string.IsNullOrEmpty(parts[0]) ? null : long.Parse(parts[0]);
+        long? end = string.IsNullOrEmpty(parts[1]) ? null : long.Parse(parts[1]);
+
+        // Handle suffix range (last N bytes)
+        if (!start.HasValue && end.HasValue)
+        {
+            start = fileSize - end.Value;
+            end = fileSize - 1;
+        }
+
+        return (start, end);
+    }
+}
+
+/// <summary>
+/// Request to create a download session.
+/// </summary>
+public sealed record CreateDownloadSessionRequest(string FilePath, int? ExpirationHours = null);
