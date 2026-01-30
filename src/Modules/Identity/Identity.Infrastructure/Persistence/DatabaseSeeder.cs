@@ -144,6 +144,156 @@ public class DatabaseSeeder : IHostedService
                 "Seeding complete. SuperAdmin created with username 'superadmin'"
             );
         }
+
+        // Seed Menu Items if not exists
+        if (!await context.MenuItems.AnyAsync(cancellationToken))
+        {
+            _logger.LogInformation("Seeding menu items...");
+
+            // Add menu permissions if not already added
+            var menuPermissions = new List<Permission>
+            {
+                CreatePermission("menus", "view", "View menus", "Menu Management"),
+                CreatePermission("menus", "create", "Create menus", "Menu Management"),
+                CreatePermission("menus", "update", "Update menus", "Menu Management"),
+                CreatePermission("menus", "delete", "Delete menus", "Menu Management"),
+            };
+
+            // Only add if they don't exist
+            foreach (var perm in menuPermissions)
+            {
+                if (!await context.Permissions.AnyAsync(p => p.Resource == perm.Resource && p.Action == perm.Action, cancellationToken))
+                {
+                    await context.Permissions.AddAsync(perm, cancellationToken);
+                }
+            }
+
+            // Create menu items
+            var dashboardId = Guid.NewGuid();
+            var usersId = Guid.NewGuid();
+            var adminsId = Guid.NewGuid();
+            var rolesId = Guid.NewGuid();
+            var tenantsId = Guid.NewGuid();
+            var settingsId = Guid.NewGuid();
+
+            var menuItems = new List<MenuItem>
+            {
+                // Dashboard (no permission required - visible to all authenticated)
+                new MenuItem
+                {
+                    Id = dashboardId,
+                    Slug = "dashboard",
+                    Name = "Dashboard",
+                    Href = "/",
+                    Icon = "LayoutDashboard",
+                    Order = 1,
+                    Resource = null, // No resource = visible to all
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+
+                // Users Management
+                new MenuItem
+                {
+                    Id = usersId,
+                    Slug = "users",
+                    Name = "Users",
+                    Href = "/users",
+                    Icon = "Users",
+                    Order = 2,
+                    Resource = "users",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+
+                // Admins Management
+                new MenuItem
+                {
+                    Id = adminsId,
+                    Slug = "admins",
+                    Name = "Admins",
+                    Href = "/admins",
+                    Icon = "UserCog",
+                    Order = 3,
+                    Resource = "admins",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+
+                // Roles Management
+                new MenuItem
+                {
+                    Id = rolesId,
+                    Slug = "roles",
+                    Name = "Roles",
+                    Href = "/roles",
+                    Icon = "Shield",
+                    Order = 4,
+                    Resource = "roles",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+
+                // Tenants Management
+                new MenuItem
+                {
+                    Id = tenantsId,
+                    Slug = "tenants",
+                    Name = "Tenants",
+                    Href = "/tenants",
+                    Icon = "Building2",
+                    Order = 5,
+                    Resource = "tenants",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+
+                // Settings (parent with children)
+                new MenuItem
+                {
+                    Id = settingsId,
+                    Slug = "settings",
+                    Name = "Settings",
+                    Href = null, // No href = parent only
+                    Icon = "Settings",
+                    Order = 6,
+                    Resource = null,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "settings-permissions",
+                    Name = "Permissions",
+                    Href = "/settings/permissions",
+                    Icon = "Key",
+                    Order = 1,
+                    ParentMenuItemId = settingsId,
+                    Resource = "permissions",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "settings-menus",
+                    Name = "Menu Management",
+                    Href = "/settings/menus",
+                    Icon = "Menu",
+                    Order = 2,
+                    ParentMenuItemId = settingsId,
+                    Resource = "menus",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                }
+            };
+
+            await context.MenuItems.AddRangeAsync(menuItems, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Menu items seeded successfully.");
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
