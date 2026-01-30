@@ -130,7 +130,7 @@ IRepository<T, TId>      // Both + Queryable
 | Concept       | Location               | Purpose                            |
 | ------------- | ---------------------- | ---------------------------------- |
 | Domain Events | `AggregateRoot`        | Cross-aggregate communication      |
-| Soft Delete   | `ISoftDeletable`       | Never hard delete, set `IsDeleted` |
+| Tenant Hierarchy | `ITenantRepository`    | Multi-tenant with parent/child tenants |
 | Audit Trail   | `IAuditable`           | Track CreatedBy, ModifiedBy        |
 | ID Encryption | `IIdEncryptionService` | Hide internal IDs from API         |
 | Permissions   | `PermissionRequired`   | Dynamic RBAC                       |

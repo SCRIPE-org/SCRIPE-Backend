@@ -2,12 +2,12 @@
 
 ## Overview
 
-Template.CQRS uses **Dynamic Role-Based Access Control (RBAC)** with site hierarchy support.
+Template.CQRS uses **Dynamic Role-Based Access Control (RBAC)** with tenant hierarchy support.
 
 ```
 Admin ──→ AdminRole ──→ Role ──→ RolePermission ──→ Permission
             │
-         SiteId (optional scope)
+         TenantId (optional scope)
 ```
 
 ---
@@ -28,7 +28,7 @@ resource.action
 | `admins.create`     | Create new admins      |
 | `admins.update`     | Update admins          |
 | `roles.assign`      | Assign roles to admins |
-| `contracts.approve` | Approve contracts      |
+| `menus.view`        | View menu items        |
 
 ### Creating Permissions
 
@@ -54,9 +54,9 @@ POST /api/permissions
 ```http
 POST /api/roles
 {
-  "name": "Contract Manager",
-  "code": "CONTRACT_MANAGER",
-  "siteId": null  // null = global
+  "name": "Branch Manager",
+  "code": "BRANCH_MANAGER",
+  "tenantId": null  // null = global results
 }
 ```
 
@@ -79,7 +79,7 @@ POST /api/roles/{id}/permissions
 POST /api/admins/{id}/roles
 {
   "roleId": "encrypted-id",
-  "siteId": "encrypted-site-id",  // null = global
+  "tenantId": "encrypted-tenant-id",  // null = global
   "inheritToChildren": true
 }
 ```
@@ -88,9 +88,9 @@ POST /api/admins/{id}/roles
 
 | Scope          | Access                |
 | -------------- | --------------------- |
-| No site        | Global (all sites)    |
-| Specific site  | Only that site        |
-| Site + inherit | Site and all children |
+| No tenant      | Global (all tenants)  |
+| Specific tenant| Only that tenant      |
+| Tenant+inherit | Tenant and all children|
 
 ---
 
@@ -166,14 +166,14 @@ public class MyService
 {
   "sub": "admin-id",
   "admin": "true",
-  "site": "site-id",
+  "tenant": "tenant-id",
   "permission": ["admins.view", "admins.create", ...]
 }
 ```
 
 ---
 
-## Site Hierarchy
+## Tenant Hierarchy
 
 ```
 HQ (level 0)
@@ -198,5 +198,6 @@ Admin assigned to "Region A" with `inheritToChildren: true` can access:
 | Admins      | view, create, update, delete |
 | Roles       | view, create, update, delete |
 | Permissions | view, create                 |
-| Sites       | view, create, update, delete |
+| Tenants     | view, create, update, delete |
 | Users       | view, create, update, delete |
+| Menus       | view, create, update, delete |

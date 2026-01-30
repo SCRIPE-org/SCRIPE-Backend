@@ -74,7 +74,7 @@ src/
 
 - Permissions are created at runtime
 - Roles are assigned permissions
-- Admins are assigned roles (optionally scoped to sites)
+- Admins are assigned roles (optionally scoped to tenants)
 
 ### Multi-Database
 

@@ -81,11 +81,15 @@ src/
 | ------------------ | ------------------------------- |
 | **Multi-Database** | SQL Server, Oracle, PostgreSQL  |
 | **Dynamic RBAC**   | Create permissions at runtime   |
+| **Tenant Scoping** | Multi-tenant hierarchy support  |
+| **Menu System**    | Dynamic, permission-based menus |
 | **CQRS**           | Commands/Queries via MediatR    |
 | **ID Encryption**  | AES encryption for API security |
+| **Two-Factor Auth**| TOTP 2FA for Admins & Users     |
+| **Bulk Actions**   | Efficient CRUD for large datasets|
 | **File Storage**   | Chunked uploads, local/cloud    |
 | **Caching**        | Redis with Memory fallback      |
-| **Background Jobs**| Email queue, async workers      |
+| **Background Jobs**| Hangfire Dashboard, Async Jobs  |
 | **Health Checks**  | `/health`, `/health/ready`      |
 | **SOLID**          | One class per file              |
 
@@ -95,6 +99,7 @@ src/
 
 - [Getting Started](docs/getting-started.md)
 - [Database Configuration](docs/database-configuration.md)
+- [Authorization & Menus](docs/authorization.md)
 
 ### Tutorials
 
@@ -125,19 +130,22 @@ src/
 - `POST /api/auth/user/login` - User login
 - `POST /api/auth/user/register` - User registration
 - `POST /api/auth/refresh` - Refresh token
+- `POST /api/auth/mfa/setup` - Setup 2FA
+- `POST /api/auth/mfa/verify` - Verify 2FA
 
 ### Protected
 
+- `GET/POST /api/menus/my` - Dynamic Menu
 - `GET/POST /api/admins` - Admin management
 - `GET/POST /api/roles` - Role management
 - `POST /api/permissions` - Create permissions
-- `GET/POST /api/sites` - Site hierarchy
+- `GET/POST /api/tenants` - Tenant hierarchy
 
-### Health
+### Utilities
 
-- `/health` - Full status
-- `/health/ready` - Readiness probe
-- `/health/live` - Liveness probe
+- `POST /api/uploads` - Chunked file upload
+- `/hangfire` - Background jobs dashboard
+- `/health` - System health
 
 ---
 
@@ -154,4 +162,4 @@ src/
 
 ## 📊 20 Seeded Permissions
 
-`admins.*`, `roles.*`, `permissions.*`, `sites.*`, `users.*`
+`admins.*`, `roles.*`, `permissions.*`, `tenants.*`, `users.*`, `menus.*`

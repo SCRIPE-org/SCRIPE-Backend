@@ -53,11 +53,13 @@ src/
 | ------------------ | --------------------------------------------- |
 | **CQRS**           | Commands (write) / Queries (read) via MediatR |
 | **Dynamic RBAC**   | Create permissions at runtime                 |
+| **Tenant Scoping** | Multi-tenant hierarchy support                |
+| **Menu System**    | Dynamic, permission-based navigation          |
 | **ID Encryption**  | AES encryption for API security               |
-| **Site Hierarchy** | Multi-tenant with parent/child sites          |
+| **Two-Factor Auth**| TOTP 2FA for Admins & Users                   |
 | **File Storage**   | Chunked uploads, local/cloud                  |
 | **Caching**        | Redis with Memory fallback                    |
-| **Background Jobs**| Email queue, async workers                    |
+| **Background Jobs**| Hangfire Dashboard, Async Workers             |
 | **SOLID**          | One class per file                            |
 | **Soft Delete**    | Never hard delete                             |
 | **Audit Trail**    | CreatedBy, ModifiedBy tracking                |
@@ -72,7 +74,7 @@ src/
 [PermissionRequired("admins.create")] // Dynamic permission
 ```
 
-**20 Seeded Permissions**: `admins.*`, `roles.*`, `permissions.*`, `sites.*`, `users.*`
+**Seeded Permissions**: `admins.*`, `roles.*`, `permissions.*`, `tenants.*`, `users.*`, `menus.*`
 
 ---
 
@@ -81,12 +83,13 @@ src/
 | Endpoint                       | Description        |
 | ------------------------------ | ------------------ |
 | `POST /api/auth/admin/login`   | Admin login        |
+| `POST /api/auth/mfa/verify`    | 2FA Verification   |
 | `POST /api/auth/user/register` | User registration  |
-| `POST /api/auth/refresh`       | Refresh token      |
+| `GET /api/menus/my`            | Dynamic Menu       |
 | `GET/POST /api/admins`         | Admin CRUD         |
 | `GET/POST /api/roles`          | Role management    |
-| `POST /api/permissions`        | Create permissions |
-| `GET/POST /api/sites`          | Site hierarchy     |
+| `GET/POST /api/tenants`        | Tenant hierarchy   |
+| `/hangfire`                    | Jobs Dashboard     |
 | `/health`                      | Health check       |
 
 ---
