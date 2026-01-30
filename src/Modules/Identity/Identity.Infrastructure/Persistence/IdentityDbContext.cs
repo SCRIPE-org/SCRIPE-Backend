@@ -34,6 +34,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
+    public DbSet<MenuItem> MenuItems => Set<MenuItem>();
 
     // Audit Log
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();

@@ -258,3 +258,33 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
+{
+    public void Configure(EntityTypeBuilder<MenuItem> builder)
+    {
+        builder.ToTable("MenuItems");
+        builder.HasKey(m => m.Id);
+
+        builder.Property(m => m.Slug).IsRequired().HasMaxLength(100);
+        builder.Property(m => m.Name).IsRequired().HasMaxLength(200);
+        builder.Property(m => m.Href).HasMaxLength(500);
+        builder.Property(m => m.Icon).HasMaxLength(100);
+        builder.Property(m => m.Resource).HasMaxLength(100);
+        builder.Property(m => m.TenantScopeJson).HasMaxLength(2000);
+        builder.Property(m => m.FeatureFlag).HasMaxLength(100);
+
+        builder.HasIndex(m => m.Slug).IsUnique();
+        builder.HasIndex(m => m.IsDeleted);
+        builder.HasIndex(m => m.ParentMenuItemId);
+
+        // Self-referencing relationship
+        builder
+            .HasOne(m => m.ParentMenuItem)
+            .WithMany(m => m.Children)
+            .HasForeignKey(m => m.ParentMenuItemId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+

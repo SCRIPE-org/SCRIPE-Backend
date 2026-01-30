@@ -1,0 +1,46 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Menu;
+
+public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuItemCommand>
+{
+    private readonly IMenuItemRepository _menuItemRepository;
+
+    public UpdateMenuItemCommandHandler(IMenuItemRepository menuItemRepository)
+    {
+        _menuItemRepository = menuItemRepository;
+    }
+
+    public async Task<Result> Handle(UpdateMenuItemCommand request, CancellationToken ct)
+    {
+        var menuItem = await _menuItemRepository.GetByIdAsync(request.Id, ct);
+        if (menuItem == null)
+        {
+            return Error.NotFound("MenuItem", request.Id);
+        }
+
+        // Check slug uniqueness (excluding current)
+        if (await _menuItemRepository.SlugExistsAsync(request.Slug, request.Id, ct))
+        {
+            return Error.Conflict($"Menu item with slug '{request.Slug}' already exists");
+        }
+
+        menuItem.Slug = request.Slug;
+        menuItem.Name = request.Name;
+        menuItem.Href = request.Href;
+        menuItem.Icon = request.Icon;
+        menuItem.Order = request.Order;
+        menuItem.ParentMenuItemId = request.ParentMenuItemId;
+        menuItem.Resource = request.Resource;
+        menuItem.TenantScopeJson = request.TenantScopeJson;
+        menuItem.FeatureFlag = request.FeatureFlag;
+        menuItem.IsActive = request.IsActive;
+        menuItem.ModifiedAt = DateTime.UtcNow;
+
+        _menuItemRepository.Update(menuItem);
+
+        return Result.Success();
+    }
+}

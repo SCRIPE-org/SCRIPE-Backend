@@ -1,0 +1,45 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Menu;
+
+public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuItemCommand, Guid>
+{
+    private readonly IMenuItemRepository _menuItemRepository;
+
+    public CreateMenuItemCommandHandler(IMenuItemRepository menuItemRepository)
+    {
+        _menuItemRepository = menuItemRepository;
+    }
+
+    public async Task<Result<Guid>> Handle(CreateMenuItemCommand request, CancellationToken ct)
+    {
+        // Check slug uniqueness
+        if (await _menuItemRepository.SlugExistsAsync(request.Slug, null, ct))
+        {
+            return Error.Conflict($"Menu item with slug '{request.Slug}' already exists");
+        }
+
+        var menuItem = new MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = request.Slug,
+            Name = request.Name,
+            Href = request.Href,
+            Icon = request.Icon,
+            Order = request.Order,
+            ParentMenuItemId = request.ParentMenuItemId,
+            Resource = request.Resource,
+            TenantScopeJson = request.TenantScopeJson,
+            FeatureFlag = request.FeatureFlag,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _menuItemRepository.AddAsync(menuItem, ct);
+
+        return menuItem.Id;
+    }
+}
