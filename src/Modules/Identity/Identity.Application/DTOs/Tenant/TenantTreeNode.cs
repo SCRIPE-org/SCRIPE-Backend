@@ -8,5 +8,8 @@ public sealed record TenantTreeNode(
     string Name,
     string Code,
     int HierarchyLevel,
+    bool IsActive,
+    string? Description,
+    string? ParentId,
     IReadOnlyList<TenantTreeNode> Children
 );

@@ -60,6 +60,11 @@ public class TenantMappingProfile : Profile
                         src.Name,
                         src.Code,
                         src.HierarchyLevel,
+                        src.IsActive,
+                        src.Description,
+                        src.ParentTenantId.HasValue
+                            ? ctx.Mapper.Map<string>(src.ParentTenantId)
+                            : null,
                         ctx.Mapper.Map<IReadOnlyList<TenantTreeNode>>(
                             src.ChildTenants ?? new List<Tenant>()
                         )
