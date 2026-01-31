@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -15,16 +16,19 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<string>> Handle(CreateRoleCommand request, CancellationToken ct)
@@ -44,6 +48,27 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             {
                 return Error.Validation("Invalid tenant ID");
             }
+
+            // Validate Data Scope
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.create", ct);
+            if (accessibleTenantIds != null)
+            {
+                if (!accessibleTenantIds.Contains(tenantId.Value))
+                {
+                    // Disguise as validation issue or not found
+                    return Error.Validation("Invalid tenant ID");
+                }
+            }
+        }
+        else
+        {
+            // Trying to create a GLOBAL role (TenantId = null)
+           var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.create", ct);
+           if (accessibleTenantIds != null)
+           {
+               // If I have any restriction, I cannot create global roles
+               return Error.Validation("Insufficient permissions to create global roles");
+           }
         }
 
         var role = new Identity.Domain.Entities.Role
