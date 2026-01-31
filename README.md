@@ -10,7 +10,17 @@ dotnet run --project src/Host/API/API.csproj
 
 **Default login**: `superadmin` / `Admin@123`
 
-📚 **[Full Documentation](docs/README.md)**
+📚 **[Technical Reference & Architecture](docs/TECHNICAL_REFERENCE.md)** | [Full Documentation](docs/README.md)
+
+---
+
+## 🛡️ Security Highlights
+
+- **Rate Limiting & DDoS Protection**
+- **Global Exception Handling (No Leaks)**
+- **Strict File Upload Security**
+- **Optimistic Concurrency (RowVersion)**
+- **Encrypted IDs & Field-Level Security**
 
 ---
 
@@ -77,21 +87,21 @@ src/
 
 ## ✨ Features
 
-| Feature            | Description                     |
-| ------------------ | ------------------------------- |
-| **Multi-Database** | SQL Server, Oracle, PostgreSQL  |
-| **Dynamic RBAC**   | Create permissions at runtime   |
-| **Tenant Scoping** | Multi-tenant hierarchy support  |
-| **Menu System**    | Dynamic, permission-based menus |
-| **CQRS**           | Commands/Queries via MediatR    |
-| **ID Encryption**  | AES encryption for API security |
-| **Two-Factor Auth**| TOTP 2FA for Admins & Users     |
-| **Bulk Actions**   | Efficient CRUD for large datasets|
-| **File Storage**   | Chunked uploads, local/cloud    |
-| **Caching**        | Redis with Memory fallback      |
-| **Background Jobs**| Hangfire Dashboard, Async Jobs  |
-| **Health Checks**  | `/health`, `/health/ready`      |
-| **SOLID**          | One class per file              |
+| Feature             | Description                       |
+| ------------------- | --------------------------------- |
+| **Multi-Database**  | SQL Server, Oracle, PostgreSQL    |
+| **Dynamic RBAC**    | Create permissions at runtime     |
+| **Tenant Scoping**  | Multi-tenant hierarchy support    |
+| **Menu System**     | Dynamic, permission-based menus   |
+| **CQRS**            | Commands/Queries via MediatR      |
+| **ID Encryption**   | AES encryption for API security   |
+| **Two-Factor Auth** | TOTP 2FA for Admins & Users       |
+| **Bulk Actions**    | Efficient CRUD for large datasets |
+| **File Storage**    | Chunked uploads, local/cloud      |
+| **Caching**         | Redis with Memory fallback        |
+| **Background Jobs** | Hangfire Dashboard, Async Jobs    |
+| **Health Checks**   | `/health`, `/health/ready`        |
+| **SOLID**           | One class per file                |
 
 ---
 

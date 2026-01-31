@@ -49,20 +49,20 @@ src/
 
 ## ⚡ Key Features
 
-| Feature            | Description                                   |
-| ------------------ | --------------------------------------------- |
-| **CQRS**           | Commands (write) / Queries (read) via MediatR |
-| **Dynamic RBAC**   | Create permissions at runtime                 |
-| **Tenant Scoping** | Multi-tenant hierarchy support                |
-| **Menu System**    | Dynamic, permission-based navigation          |
-| **ID Encryption**  | AES encryption for API security               |
-| **Two-Factor Auth**| TOTP 2FA for Admins & Users                   |
-| **File Storage**   | Chunked uploads, local/cloud                  |
-| **Caching**        | Redis with Memory fallback                    |
-| **Background Jobs**| Hangfire Dashboard, Async Workers             |
-| **SOLID**          | One class per file                            |
-| **Soft Delete**    | Never hard delete                             |
-| **Audit Trail**    | CreatedBy, ModifiedBy tracking                |
+| Feature             | Description                                   |
+| ------------------- | --------------------------------------------- |
+| **CQRS**            | Commands (write) / Queries (read) via MediatR |
+| **Dynamic RBAC**    | Create permissions at runtime                 |
+| **Tenant Scoping**  | Multi-tenant hierarchy support                |
+| **Menu System**     | Dynamic, permission-based navigation          |
+| **ID Encryption**   | AES encryption for API security               |
+| **Two-Factor Auth** | TOTP 2FA for Admins & Users                   |
+| **File Storage**    | Chunked uploads, local/cloud                  |
+| **Caching**         | Redis with Memory fallback                    |
+| **Background Jobs** | Hangfire Dashboard, Async Workers             |
+| **SOLID**           | One class per file                            |
+| **Soft Delete**     | Never hard delete                             |
+| **Audit Trail**     | CreatedBy, ModifiedBy tracking                |
 
 ---
 
@@ -80,28 +80,29 @@ src/
 
 ## 📡 API Endpoints
 
-| Endpoint                       | Description        |
-| ------------------------------ | ------------------ |
-| `POST /api/auth/admin/login`   | Admin login        |
-| `POST /api/auth/mfa/verify`    | 2FA Verification   |
-| `POST /api/auth/user/register` | User registration  |
-| `GET /api/menus/my`            | Dynamic Menu       |
-| `GET/POST /api/admins`         | Admin CRUD         |
-| `GET/POST /api/roles`          | Role management    |
-| `GET/POST /api/tenants`        | Tenant hierarchy   |
-| `/hangfire`                    | Jobs Dashboard     |
-| `/health`                      | Health check       |
+| Endpoint                       | Description       |
+| ------------------------------ | ----------------- |
+| `POST /api/auth/admin/login`   | Admin login       |
+| `POST /api/auth/mfa/verify`    | 2FA Verification  |
+| `POST /api/auth/user/register` | User registration |
+| `GET /api/menus/my`            | Dynamic Menu      |
+| `GET/POST /api/admins`         | Admin CRUD        |
+| `GET/POST /api/roles`          | Role management   |
+| `GET/POST /api/tenants`        | Tenant hierarchy  |
+| `/hangfire`                    | Jobs Dashboard    |
+| `/health`                      | Health check      |
 
 ---
 
 ## 📚 Documentation
 
-| Doc                                               | Content            |
-| ------------------------------------------------- | ------------------ |
-| [Getting Started](docs/getting-started.md)        | Quick setup guide  |
-| [Database Config](docs/database-configuration.md) | Multi-DB support   |
-| [Architecture](docs/architecture.md)              | CQRS, DDD patterns |
-| [Authorization](docs/authorization.md)            | RBAC system        |
+| Doc                                                | Content                           |
+| -------------------------------------------------- | --------------------------------- |
+| [Getting Started](docs/getting-started.md)         | Quick setup guide                 |
+| [Database Config](docs/database-configuration.md)  | Multi-DB support                  |
+| [Architecture](docs/architecture.md)               | CQRS, DDD patterns                |
+| [Technical Reference](docs/TECHNICAL_REFERENCE.md) | **Deep Dive: Security & Tenancy** |
+| [Authorization](docs/authorization.md)             | RBAC system                       |
 
 ### Tutorials
 
