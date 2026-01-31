@@ -11,13 +11,16 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly IFeatureFlagService _featureFlagService;
 
     public GetMyMenuQueryHandler(
         IMenuItemRepository menuItemRepository,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IFeatureFlagService featureFlagService)
     {
         _menuItemRepository = menuItemRepository;
         _currentUser = currentUser;
+        _featureFlagService = featureFlagService;
     }
 
     public async Task<Result<MyMenuResponse>> Handle(GetMyMenuQuery request, CancellationToken ct)
@@ -55,6 +58,13 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
     {
         // Super admin sees everything
         if (isSuperAdmin) return true;
+
+        // Check feature flag (if set, feature must be enabled)
+        if (!string.IsNullOrEmpty(item.FeatureFlag))
+        {
+            if (!_featureFlagService.IsEnabledForCurrentUser(item.FeatureFlag))
+                return false;
+        }
 
         // Check resource permission (if resource is set, admin needs {resource}.view)
         if (!string.IsNullOrEmpty(item.Resource))

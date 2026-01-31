@@ -16,28 +16,29 @@ public static class TenantHierarchyQueryExtensions
     /// Otherwise, only includes current tenant + global data.
     /// 
     /// IMPORTANT: Call this on queries where you need hierarchy access.
-    /// The entity must have a TenantId property and the Tenant table must have HierarchyPath.
+    /// Pass the list of accessible tenant IDs from IDataScopeService.GetAccessibleTenantIdsAsync().
     /// </summary>
     public static IQueryable<TEntity> WithTenantHierarchy<TEntity>(
         this IQueryable<TEntity> query,
         ICurrentUser currentUser,
-        DbSet<TEntity> dbSet,
-        Func<TEntity, Guid?> getTenantId)
-        where TEntity : class
+        IReadOnlyList<Guid>? accessibleTenantIds)
+        where TEntity : class, ITenantAwareEntity
     {
-        // If not requesting hierarchy mode or no hierarchy path, return as-is (global filter handles it)
+        // If not requesting hierarchy mode or no accessible tenants, return as-is (global filter handles it)
         if (!currentUser.IncludeChildTenants || string.IsNullOrEmpty(currentUser.TenantHierarchyPath))
         {
             return query;
         }
 
-        var hierarchyPath = currentUser.TenantHierarchyPath;
+        // If null = all tenants (super admin), ignore filters
+        if (accessibleTenantIds == null)
+        {
+            return query.IgnoreQueryFilters();
+        }
 
-        // IgnoreQueryFilters and manually filter by TenantId being null OR in hierarchy
-        // NOTE: This simplified version filters by TenantId list - caller should provide tenant IDs
-        // For complex hierarchy, use the repository-specific implementation
+        // Filter by accessible tenant IDs OR global data (TenantId == null)
         return query.IgnoreQueryFilters()
-            .Where(e => getTenantId(e) == null); // Simplified - see repository for full impl
+            .Where(e => e.TenantId == null || accessibleTenantIds.Contains(e.TenantId.Value));
     }
 
     /// <summary>

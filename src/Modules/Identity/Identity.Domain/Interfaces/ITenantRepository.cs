@@ -21,4 +21,9 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
         string? search = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Gets all descendant tenants whose HierarchyPath starts with the given path.
+    /// </summary>
+    Task<IReadOnlyList<Tenant>> GetDescendantsAsync(string hierarchyPath, CancellationToken ct = default);
 }

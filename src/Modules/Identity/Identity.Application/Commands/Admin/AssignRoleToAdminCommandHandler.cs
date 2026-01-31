@@ -70,6 +70,24 @@ public sealed class AssignRoleToAdminCommandHandler
                 return Error.NotFound("Tenant not found");
         }
 
+        // SECURITY: Role-Tenant compatibility validation
+        // Tenant-specific roles can only be assigned to their own tenant
+        // Global roles (TenantId = null) can be assigned to any tenant
+        if (role.TenantId.HasValue && role.TenantId != tenantId)
+        {
+            return Error.Validation(
+                $"Role '{role.Code}' is tenant-specific and can only be assigned within tenant '{role.TenantId}'"
+            );
+        }
+
+        // SECURITY: If role is tenant-specific, assignment must specify same tenant
+        if (role.TenantId.HasValue && !tenantId.HasValue)
+        {
+            return Error.Validation(
+                $"Role '{role.Code}' is tenant-specific and requires a tenant assignment"
+            );
+        }
+
         // SECURITY: Privilege escalation prevention
         // Admins can only assign roles with permissions they already possess
         // SuperAdmin bypasses this check

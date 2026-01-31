@@ -105,4 +105,14 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
         return (items, totalCount);
     }
+
+    public async Task<IReadOnlyList<Tenant>> GetDescendantsAsync(
+        string hierarchyPath, 
+        CancellationToken ct = default)
+    {
+        // Get all tenants whose HierarchyPath starts with the given path (excluding the parent itself)
+        return await AsNoTracking()
+            .Where(t => !t.IsDeleted && t.HierarchyPath.StartsWith(hierarchyPath) && t.HierarchyPath != hierarchyPath)
+            .ToListAsync(ct);
+    }
 }

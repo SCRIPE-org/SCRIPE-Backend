@@ -144,4 +144,21 @@ public static class AuditEventTypes
     public const string PasswordChange = "PasswordChange";
     public const string AccountLocked = "AccountLocked";
     public const string AccountUnlocked = "AccountUnlocked";
+    
+    // Permission and Role Management Events
+    public const string RoleAssigned = "RoleAssigned";
+    public const string RoleUnassigned = "RoleUnassigned";
+    public const string PermissionGranted = "PermissionGranted";
+    public const string PermissionRevoked = "PermissionRevoked";
+    public const string ScopeChanged = "ScopeChanged";
+    public const string TenantAccess = "TenantAccess";
+    public const string HierarchyAccess = "HierarchyAccess";
+    
+    // Security Events
+    public const string TwoFactorEnabled = "TwoFactorEnabled";
+    public const string TwoFactorDisabled = "TwoFactorDisabled";
+    public const string TwoFactorVerified = "TwoFactorVerified";
+    public const string BackupCodeUsed = "BackupCodeUsed";
+    public const string SessionRevoked = "SessionRevoked";
+    public const string PrivilegeEscalationAttempt = "PrivilegeEscalationAttempt";
 }

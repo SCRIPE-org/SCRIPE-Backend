@@ -20,4 +20,10 @@ public interface ITenantHierarchyService
     /// Gets the hierarchy path for a tenant (cached if possible).
     /// </summary>
     Task<string?> GetHierarchyPathAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets all descendant tenant IDs for a given parent tenant.
+    /// Uses HierarchyPath.StartsWith for efficient querying.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(Guid parentTenantId, CancellationToken ct = default);
 }

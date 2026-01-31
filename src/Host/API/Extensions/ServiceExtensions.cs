@@ -30,6 +30,9 @@ public static class ServiceExtensions
         // CORS is now configured in CorsConfiguration.cs
         // Call: services.AddCorsConfiguration(configuration);
 
+        // Register Field-Level Security services
+        services.AddScoped<API.Filters.IRestrictedFieldsResolver, API.Filters.RestrictedFieldsResolver>();
+
         return services;
     }
 }

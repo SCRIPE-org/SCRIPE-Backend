@@ -65,4 +65,9 @@ public interface ICurrentUser
     /// Gets the user ID for auditing, returns null if not authenticated
     /// </summary>
     Guid? UserIdOrDefault => Id;
+
+    /// <summary>
+    /// Gets a specific claim value by type
+    /// </summary>
+    string? GetClaim(string claimType);
 }

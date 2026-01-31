@@ -115,15 +115,26 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             .Distinct()
             .ToList() ?? [];
 
+        // Get primary role using Priority (higher = more important)
         var primaryAdminRole = adminWithRoles?.AdminRoles
-            .FirstOrDefault(ar => ar.TenantId.HasValue);
+            .Where(ar => ar.IsActive && !ar.IsDeleted && ar.TenantId.HasValue)
+            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+            .OrderByDescending(ar => ar.Role.Priority)
+            .FirstOrDefault();
 
         var tenantId = primaryAdminRole?.TenantId;
 
+        // For hierarchy path, find highest priority role with InheritToChildren = true
         string? hierarchyPath = null;
-        if (primaryAdminRole is { InheritToChildren: true, Tenant: not null })
+        var hierarchyRole = adminWithRoles?.AdminRoles
+            .Where(ar => ar.IsActive && !ar.IsDeleted && ar.InheritToChildren && ar.Tenant != null)
+            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+            .OrderByDescending(ar => ar.Role.Priority)
+            .FirstOrDefault();
+            
+        if (hierarchyRole?.Tenant != null)
         {
-            hierarchyPath = primaryAdminRole.Tenant.HierarchyPath;
+            hierarchyPath = hierarchyRole.Tenant.HierarchyPath;
         }
 
         // Generate tokens

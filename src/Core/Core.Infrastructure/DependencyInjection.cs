@@ -48,6 +48,12 @@ public static class DependencyInjection
         // Register Permission Checker
         services.AddScoped<IPermissionChecker, PermissionChecker>();
 
+        // Register Data Scope Service (for permission-based data access control)
+        services.AddScoped<IDataScopeService, DataScopeService>();
+
+        // Register Feature Flag Service (configuration-based feature toggles)
+        services.AddScoped<IFeatureFlagService, FeatureFlagService>();
+
         // Register Dynamic Permission Policy Provider
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

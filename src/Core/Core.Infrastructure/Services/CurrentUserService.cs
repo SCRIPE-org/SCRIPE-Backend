@@ -64,5 +64,7 @@ public class CurrentUserService : ICurrentUser
 
     public bool HasPermission(string permission) => Permissions.Contains(permission);
 
-    public bool HasRole(string role) => Roles.Contains(role);
+    public bool HasRole(string role) => Roles.Contains(role, StringComparer.OrdinalIgnoreCase);
+
+    public string? GetClaim(string claimType) => User?.FindFirst(claimType)?.Value;
 }
