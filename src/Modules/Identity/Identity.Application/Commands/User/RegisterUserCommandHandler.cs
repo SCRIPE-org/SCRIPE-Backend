@@ -16,6 +16,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly Microsoft.Extensions.Localization.IStringLocalizer<Core.Application.Resources.SharedResources> _localizer;
 
     public RegisterUserCommandHandler(
         IUserRepository userRepository,
@@ -23,7 +24,8 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
         ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        Microsoft.Extensions.Localization.IStringLocalizer<Core.Application.Resources.SharedResources> localizer)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -31,18 +33,19 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
         _passwordHasher = passwordHasher;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
+        _localizer = localizer;
     }
 
     public async Task<Result<TokenResponse>> Handle(RegisterUserCommand request, CancellationToken ct)
     {
         if (await _userRepository.UsernameExistsAsync(request.Username, null, ct))
         {
-            return Error.Conflict("Username already exists");
+            return Error.Conflict(_localizer["Username_Already_Exists"]);
         }
 
         if (!string.IsNullOrEmpty(request.Email) && await _userRepository.EmailExistsAsync(request.Email, null, ct))
         {
-            return Error.Conflict("Email already exists");
+            return Error.Conflict(_localizer["Email_Already_Exists"]);
         }
 
         if (request.TenantId.HasValue)

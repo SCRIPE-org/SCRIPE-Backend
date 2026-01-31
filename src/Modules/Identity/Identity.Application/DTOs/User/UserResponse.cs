@@ -3,6 +3,16 @@ namespace Identity.Application.DTOs.User;
 /// <summary>
 /// Response DTO for user details (GET)
 /// </summary>
+/// <example>
+/// {
+///   "id": "U2FsdGVkX1+...",
+///   "username": "jdoe",
+///   "firstName": "John",
+///   "lastName": "Doe",
+///   "email": "john.doe@example.com",
+///   "isActive": true
+/// }
+/// </example>
 public sealed record UserResponse(
     string Id,
     string Username,

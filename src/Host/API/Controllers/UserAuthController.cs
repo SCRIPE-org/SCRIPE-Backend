@@ -6,6 +6,7 @@ using Identity.Application.Queries.User;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Core.Application.Common;
 
 namespace API.Controllers;
 
@@ -29,7 +30,7 @@ public class UserAuthController : ControllerBase
     [HttpPost("login")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         var command = new UserLoginCommand(
@@ -43,7 +44,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new { error = result.Error.Message });
+            : Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, result.Error.Message));
     }
 
     /// <summary>
@@ -78,7 +79,8 @@ public class UserAuthController : ControllerBase
     [HttpPost("register")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
         var command = new RegisterUserCommand(
@@ -96,9 +98,9 @@ public class UserAuthController : ControllerBase
             return result.Error.Type switch
             {
                 Core.Application.Common.ErrorType.Conflict => Conflict(
-                    new { error = result.Error.Message }
+                    new ErrorResponse(StatusCodes.Status409Conflict, result.Error.Message)
                 ),
-                _ => BadRequest(new { error = result.Error.Message }),
+                _ => BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message)),
             };
         }
 
@@ -111,7 +113,7 @@ public class UserAuthController : ControllerBase
     [HttpPost("verify-email")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
     {
         var command = new VerifyEmailCommand(request.Email, request.Code);
@@ -119,7 +121,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "Email verified successfully" })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
     }
 
     /// <summary>
@@ -128,7 +130,7 @@ public class UserAuthController : ControllerBase
     [HttpPost("verify-phone")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> VerifyPhone([FromBody] VerifyPhoneRequest request)
     {
         var command = new VerifyPhoneCommand(request.PhoneNumber, request.Code);
@@ -136,7 +138,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "Phone verified successfully" })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
     }
 
     /// <summary>
@@ -146,7 +148,8 @@ public class UserAuthController : ControllerBase
     [HttpPost("resend-email-verification")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
-    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> SendEmailVerification(
         [FromBody] SendEmailVerificationRequest request
     )
@@ -156,14 +159,15 @@ public class UserAuthController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
         }
 
         var response = result.Value;
         if (!response.Sent)
         {
             Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(StatusCodes.Status429TooManyRequests, response);
+            return StatusCode(StatusCodes.Status429TooManyRequests, 
+                new ErrorResponse(StatusCodes.Status429TooManyRequests, $"Too many requests. Retry after {response.RetryAfterSeconds}s"));
         }
 
         return Accepted(response);
@@ -176,7 +180,8 @@ public class UserAuthController : ControllerBase
     [HttpPost("resend-phone-verification")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
-    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> SendPhoneVerification(
         [FromBody] SendPhoneVerificationRequest request
     )
@@ -186,14 +191,15 @@ public class UserAuthController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
         }
 
         var response = result.Value;
         if (!response.Sent)
         {
             Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(StatusCodes.Status429TooManyRequests, response);
+            return StatusCode(StatusCodes.Status429TooManyRequests,
+                new ErrorResponse(StatusCodes.Status429TooManyRequests, $"Too many requests. Retry after {response.RetryAfterSeconds}s"));
         }
 
         return Accepted(response);
@@ -205,7 +211,8 @@ public class UserAuthController : ControllerBase
     [HttpPost("request-password-reset")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
-    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> RequestPasswordReset(
         [FromBody] RequestPasswordResetRequest request
     )
@@ -215,14 +222,15 @@ public class UserAuthController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error.Message });
+            return BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
         }
 
         var response = result.Value;
         if (!response.Sent)
         {
             Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(StatusCodes.Status429TooManyRequests, response);
+            return StatusCode(StatusCodes.Status429TooManyRequests,
+                new ErrorResponse(StatusCodes.Status429TooManyRequests, $"Too many requests. Retry after {response.RetryAfterSeconds}s"));
         }
 
         return Accepted(response);
@@ -234,7 +242,7 @@ public class UserAuthController : ControllerBase
     [HttpPost("reset-password")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordWithOtpRequest request)
     {
         var command = new ResetPasswordWithOtpCommand(
@@ -244,7 +252,9 @@ public class UserAuthController : ControllerBase
         );
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess 
+            ? NoContent() 
+            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
     }
 
     /// <summary>
@@ -253,7 +263,7 @@ public class UserAuthController : ControllerBase
     [HttpPost("refresh")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
     {
         var command = new RefreshTokenCommand(
@@ -266,7 +276,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new { error = result.Error.Message });
+            : Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, result.Error.Message));
     }
 
     /// <summary>
@@ -275,7 +285,8 @@ public class UserAuthController : ControllerBase
     [HttpGet("me")]
     [Authorize]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetMe()
     {
         var query = new GetCurrentUserQuery();
@@ -286,9 +297,9 @@ public class UserAuthController : ControllerBase
             return result.Error.Type switch
             {
                 Core.Application.Common.ErrorType.Unauthorized => Unauthorized(
-                    new { error = result.Error.Message }
+                    new ErrorResponse(StatusCodes.Status401Unauthorized, result.Error.Message)
                 ),
-                _ => NotFound(new { error = result.Error.Message }),
+                _ => NotFound(new ErrorResponse(StatusCodes.Status404NotFound, result.Error.Message)),
             };
         }
 
@@ -316,19 +327,20 @@ public class UserAuthController : ControllerBase
     [HttpPost("2fa/enable")]
     [Authorize]
     [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Enable2FA()
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized();
+            return Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, "Unauthorized"));
 
         var command = new EnableUser2FACommand(id);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
     }
 
     /// <summary>
@@ -337,19 +349,20 @@ public class UserAuthController : ControllerBase
     [HttpPost("2fa/confirm")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Confirm2FA([FromBody] Confirm2FARequest request)
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized();
+            return Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, "Unauthorized"));
 
         var command = new ConfirmUser2FACommand(id, request.Code);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
             ? Ok(new { message = "2FA enabled successfully" })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
     }
 
     /// <summary>
@@ -358,7 +371,7 @@ public class UserAuthController : ControllerBase
     [HttpPost("2fa/verify")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(Verify2FAResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
         var command = new VerifyUser2FACommand(
@@ -371,7 +384,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new { error = result.Error.Message });
+            : Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, result.Error.Message));
     }
 
     /// <summary>
@@ -380,19 +393,20 @@ public class UserAuthController : ControllerBase
     [HttpPost("2fa/disable")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Disable2FA([FromBody] Disable2FARequest request)
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized();
+            return Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, "Unauthorized"));
 
         var command = new DisableUser2FACommand(id, request.Password);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
             ? Ok(new { message = "2FA disabled successfully" })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
     }
 
     #endregion

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Username_Already_Exists" xml:space="preserve">
+    <value>اسم المستخدم موجود بالفعل.</value>
+  </data>
+  <data name="Email_Already_Exists" xml:space="preserve">
+    <value>البريد الإلكتروني مسجل بالفعل.</value>
+  </data>
+  <data name="User_Not_Found" xml:space="preserve">
+    <value>المستخدم غير موجود.</value>
+  </data>
+  <data name="Invalid_Credentials" xml:space="preserve">
+    <value>اسم المستخدم أو كلمة المرور غير صحيحة.</value>
+  </data>
+  <data name="Account_Locked" xml:space="preserve">
+    <value>الحساب مقفل بسبب تجاوز عدد محاولات الدخول الخاطئة.</value>
+  </data>
+  <data name="Email_Not_Verified" xml:space="preserve">
+    <value>لم يتم تأكيد البريد الإلكتروني.</value>
+  </data>
+  <data name="Phone_Not_Verified" xml:space="preserve">
+    <value>لم يتم تأكيد رقم الهاتف.</value>
+  </data>
+  <data name="Invalid_OTP" xml:space="preserve">
+    <value>رمز التحقق غير صحيح أو انتهت صلاحيته.</value>
+  </data>
+  <data name="Tenant_Not_Found" xml:space="preserve">
+    <value>المستأجر (الجهة) غير موجود.</value>
+  </data>
+  <data name="Role_Not_Found" xml:space="preserve">
+    <value>الدور الوظيفي غير موجود.</value>
+  </data>
+  <data name="Permission_Not_Found" xml:space="preserve">
+    <value>الصلاحية غير موجودة.</value>
+  </data>
+  <data name="Unauthorized_Access" xml:space="preserve">
+    <value>ليس لديك صلاحية للوصول إلى هذا المورد.</value>
+  </data>
+  <data name="Validation_Failed" xml:space="preserve">
+    <value>حدث خطأ أو أكثر أثناء التحقق من البيانات.</value>
+  </data>
+  <data name="Internal_Error" xml:space="preserve">
+    <value>حدث خطأ داخلي في النظام.</value>
+  </data>
+  <data name="Operation_Success" xml:space="preserve">
+    <value>تمت العملية بنجاح.</value>
+  </data>
+</root>

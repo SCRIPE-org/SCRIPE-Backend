@@ -42,37 +42,27 @@ public class GlobalExceptionMiddleware
     {
         context.Response.ContentType = "application/json";
         
-        int statusCode;
-        string message;
-        IEnumerable<string>? errors = null;
-
-        switch (exception)
+        // Type inference works now because all arms return ErrorResponse
+        var response = exception switch
         {
-            case ValidationException validationEx:
-                statusCode = (int)HttpStatusCode.BadRequest;
-                message = "Validation failed";
-                errors = validationEx.Errors.Select(e => e.ErrorMessage);
-                break;
-            case UnauthorizedAccessException:
-                statusCode = (int)HttpStatusCode.Unauthorized;
-                message = "Unauthorized";
-                break;
-            case KeyNotFoundException:
-                statusCode = (int)HttpStatusCode.NotFound;
-                message = "Resource not found";
-                break;
-            default:
-                statusCode = (int)HttpStatusCode.InternalServerError;
-                message = _env.IsDevelopment() ? exception.Message : "An internal error occurred.";
-                errors = _env.IsDevelopment() ? new[] { exception.StackTrace ?? "" } : null;
-                break;
-        }
-
-        var response = new
-        {
-            StatusCode = statusCode,
-            Message = message,
-            Errors = errors
+            ValidationException validationEx => new ErrorResponse(
+                (int)HttpStatusCode.BadRequest,
+                "Validation failed",
+                validationEx.Errors.Select(e => e.ErrorMessage)
+            ),
+            UnauthorizedAccessException => new ErrorResponse(
+                (int)HttpStatusCode.Unauthorized,
+                "Unauthorized"
+            ),
+            KeyNotFoundException => new ErrorResponse(
+                (int)HttpStatusCode.NotFound,
+                "Resource not found"
+            ),
+            _ => new ErrorResponse(
+                (int)HttpStatusCode.InternalServerError,
+                _env.IsDevelopment() ? exception.Message : "An internal error occurred.",
+                _env.IsDevelopment() ? new[] { exception.StackTrace ?? "" } : null
+            )
         };
 
         context.Response.StatusCode = response.StatusCode;
