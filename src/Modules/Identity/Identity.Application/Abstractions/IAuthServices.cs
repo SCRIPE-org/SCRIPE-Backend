@@ -8,7 +8,7 @@ public interface IJwtService
     /// <summary>
     /// Generate access token for admin with field-level security
     /// </summary>
-    /// <param name="restrictedFields">Fields that should be hidden from responses</param>
+    /// <param name="restrictedFields">Map of Resource -> Fields that should be hidden</param>
     string GenerateAdminToken(
         Guid adminId,
         string username,
@@ -16,7 +16,7 @@ public interface IJwtService
         IEnumerable<string> permissions,
         Guid? tenantId,
         string? hierarchyPath = null,
-        IEnumerable<string>? restrictedFields = null
+        Dictionary<string, List<string>>? restrictedFields = null
     );
 
     /// <summary>

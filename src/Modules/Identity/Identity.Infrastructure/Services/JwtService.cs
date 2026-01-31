@@ -36,7 +36,7 @@ public sealed class JwtService : IJwtService
         IEnumerable<string> permissions,
         Guid? tenantId,
         string? hierarchyPath = null,
-        IEnumerable<string>? restrictedFields = null
+        Dictionary<string, List<string>>? restrictedFields = null
     )
     {
         var claims = new List<Claim>
@@ -57,9 +57,10 @@ public sealed class JwtService : IJwtService
         }
 
         // Add restricted fields for field-level security
-        if (restrictedFields != null && restrictedFields.Any())
+        if (restrictedFields != null && restrictedFields.Count > 0)
         {
-            claims.Add(new Claim("restricted_fields", string.Join(",", restrictedFields)));
+            var json = System.Text.Json.JsonSerializer.Serialize(restrictedFields);
+            claims.Add(new Claim("restricted_fields", json));
         }
 
         foreach (var role in roles)

@@ -116,14 +116,17 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             }
 
             // Extract restricted fields for field-level security
+            // Extract restricted fields for field-level security
             var restrictedFields = admin
                 .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
                 .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
                 .SelectMany(ar => ar.Role.RolePermissions)
                 .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
-                .SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
-                .Distinct()
-                .ToList();
+                .GroupBy(rp => rp.Permission.Resource)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson)).Distinct().ToList()
+                );
 
             accessToken = _jwtService.GenerateAdminToken(
                 admin.Id,

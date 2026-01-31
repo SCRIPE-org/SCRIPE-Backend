@@ -67,6 +67,9 @@ app.UseMiddleware<CacheHeadersMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Filter sensitive fields from responses based on user role
+app.UseMiddleware<FieldProjectionMiddleware>();
+
 // Request logging for audit trail (after auth so we have user info)
 app.UseRequestLogging();
 

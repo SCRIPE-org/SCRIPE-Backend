@@ -101,14 +101,17 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 .ToList() ?? [];
 
         // Extract restricted fields from role permissions for field-level security
+        // Extract restricted fields for field-level security
         var restrictedFields = adminWithRoles
             ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
             .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
             .SelectMany(ar => ar.Role.RolePermissions)
             .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
-            .SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
-            .Distinct()
-            .ToList() ?? [];
+            .GroupBy(rp => rp.Permission.Resource)
+            .ToDictionary(
+                g => g.Key,
+                g => g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson)).Distinct().ToList()
+            ) ?? [];
 
         // Get primary role using Priority (higher = more important)
         // First, find the highest priority role with a tenant

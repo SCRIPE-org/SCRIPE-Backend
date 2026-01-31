@@ -143,9 +143,11 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
             .SelectMany(ar => ar.Role.RolePermissions)
             .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
-            .SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
-            .Distinct()
-            .ToList() ?? [];
+            .GroupBy(rp => rp.Permission.Resource)
+            .ToDictionary(
+                g => g.Key,
+                g => g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson)).Distinct().ToList()
+            ) ?? [];
 
         // Generate tokens
         var accessToken = _jwtService.GenerateAdminToken(
