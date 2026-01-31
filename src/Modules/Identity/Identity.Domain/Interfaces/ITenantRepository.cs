@@ -14,11 +14,17 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     Task<IReadOnlyList<Tenant>> GetHierarchyAsync(Guid tenantId, CancellationToken ct = default);
     Task<IReadOnlyList<Tenant>> GetSubtreeAsync(Guid rootTenantId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Get paginated list of tenants with server-side filtering.
+    /// Supports tenant-scoped filtering via accessibleTenantIds.
+    /// </summary>
+    /// <param name="accessibleTenantIds">List of tenant IDs user can access, or null for no restriction</param>
     Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         Guid? parentTenantId = null,
         string? search = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
 

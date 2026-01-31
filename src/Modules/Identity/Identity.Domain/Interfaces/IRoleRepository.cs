@@ -13,11 +13,17 @@ public interface IRoleRepository : IRepository<Role, Guid>
     Task<IReadOnlyList<Role>> GetByTenantAsync(Guid? tenantId, CancellationToken ct = default);
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
 
+    /// <summary>
+    /// Get paginated list of roles with server-side filtering.
+    /// Supports tenant-scoped filtering via accessibleTenantIds.
+    /// </summary>
+    /// <param name="accessibleTenantIds">List of tenant IDs user can access, or null for no restriction</param>
     Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         Guid? tenantId = null,
         string? search = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
 }

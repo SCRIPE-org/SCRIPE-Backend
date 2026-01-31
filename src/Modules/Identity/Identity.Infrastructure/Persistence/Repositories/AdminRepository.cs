@@ -45,10 +45,34 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         int pageSize,
         string? search = null,
         bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking();
+        var query = AsNoTracking()
+            .Include(a => a.AdminRoles)
+            .ThenInclude(ar => ar.Tenant)
+            .AsQueryable();
+
+        // Apply tenant filtering if specified
+        // accessibleTenantIds = null means no restriction (super admin)
+        // accessibleTenantIds = empty means no access
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+            {
+                // No accessible tenants = return empty
+                return (Array.Empty<Admin>(), 0);
+            }
+            
+            // Filter admins who have at least one role in accessible tenants
+            query = query.Where(a => 
+                a.AdminRoles.Any(ar => 
+                    ar.TenantId == null || // Global roles
+                    accessibleTenantIds.Contains(ar.TenantId.Value)
+                )
+            );
+        }
 
         if (!string.IsNullOrEmpty(search))
         {

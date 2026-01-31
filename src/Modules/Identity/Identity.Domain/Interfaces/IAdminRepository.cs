@@ -18,13 +18,16 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
-    /// Get paginated list of admins with server-side filtering
+    /// Get paginated list of admins with server-side filtering.
+    /// Supports tenant-scoped filtering via accessibleTenantIds.
     /// </summary>
+    /// <param name="accessibleTenantIds">List of tenant IDs user can access, or null for no restriction</param>
     Task<(IReadOnlyList<Admin> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
 

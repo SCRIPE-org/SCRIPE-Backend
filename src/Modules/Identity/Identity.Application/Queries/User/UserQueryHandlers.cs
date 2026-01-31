@@ -8,17 +8,22 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Handler for GetUsersQuery - paginated list of users
+/// Handler for GetUsersQuery - paginated list of users with tenant filtering
 /// </summary>
 public sealed class GetUsersQueryHandler
     : IQueryHandler<GetUsersQuery, PagedResult<UserListResponse>>
 {
     private readonly IUserRepository _userRepository;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
 
-    public GetUsersQueryHandler(IUserRepository userRepository, IMapper mapper)
+    public GetUsersQueryHandler(
+        IUserRepository userRepository,
+        IDataScopeService dataScopeService,
+        IMapper mapper)
     {
         _userRepository = userRepository;
+        _dataScopeService = dataScopeService;
         _mapper = mapper;
     }
 
@@ -27,11 +32,15 @@ public sealed class GetUsersQueryHandler
         CancellationToken ct
     )
     {
+        // Get accessible tenant IDs based on user's data scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("users.view", ct);
+
         var (items, totalCount) = await _userRepository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             request.IsActive,
+            accessibleTenantIds,
             ct
         );
 

@@ -46,6 +46,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         int pageSize,
         Guid? tenantId = null,
         string? search = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     )
     {
@@ -53,6 +54,16 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .Include(r => r.RolePermissions)
             .ThenInclude(rp => rp.Permission)
             .AsQueryable();
+
+        // Apply tenant filtering if specified
+        // For roles: include global roles (TenantId = null) + roles in accessible tenants
+        if (accessibleTenantIds != null)
+        {
+            query = query.Where(r => 
+                r.TenantId == null || // Global roles visible to all
+                accessibleTenantIds.Contains(r.TenantId.Value)
+            );
+        }
 
         if (tenantId.HasValue)
         {

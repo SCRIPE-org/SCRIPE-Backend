@@ -6,15 +6,17 @@ namespace Identity.Application.Abstractions;
 public interface IJwtService
 {
     /// <summary>
-    /// Generate access token for admin
+    /// Generate access token for admin with field-level security
     /// </summary>
+    /// <param name="restrictedFields">Fields that should be hidden from responses</param>
     string GenerateAdminToken(
         Guid adminId,
         string username,
         IEnumerable<string> roles,
         IEnumerable<string> permissions,
         Guid? tenantId,
-        string? hierarchyPath = null
+        string? hierarchyPath = null,
+        IEnumerable<string>? restrictedFields = null
     );
 
     /// <summary>

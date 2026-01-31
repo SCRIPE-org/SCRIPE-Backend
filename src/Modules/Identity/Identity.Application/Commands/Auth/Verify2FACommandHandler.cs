@@ -137,6 +137,16 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             hierarchyPath = hierarchyRole.Tenant.HierarchyPath;
         }
 
+        // Extract restricted fields for field-level security
+        var restrictedFields = adminWithRoles
+            ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+            .SelectMany(ar => ar.Role.RolePermissions)
+            .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
+            .SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
+            .Distinct()
+            .ToList() ?? [];
+
         // Generate tokens
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
@@ -144,7 +154,8 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             roles,
             permissions,
             tenantId,
-            hierarchyPath
+            hierarchyPath,
+            restrictedFields
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -174,4 +185,23 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             ExpiresAt: DateTime.UtcNow.AddHours(1)
         );
     }
+
+    /// <summary>
+    /// Parse restricted fields from JSON string
+    /// </summary>
+    private static IEnumerable<string> ParseRestrictedFields(string? json)
+    {
+        if (string.IsNullOrEmpty(json))
+            return [];
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
 }
+

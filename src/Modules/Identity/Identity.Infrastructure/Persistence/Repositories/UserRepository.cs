@@ -61,10 +61,27 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
         int pageSize,
         string? search = null,
         bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     )
     {
         var query = AsNoTracking();
+
+        // Apply tenant filtering if specified
+        // accessibleTenantIds = null means no restriction (super admin)
+        // accessibleTenantIds = empty means no access
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+            {
+                return (Array.Empty<User>(), 0);
+            }
+            
+            // Filter users by TenantId (include null = global users if needed)
+            query = query.Where(u => 
+                u.TenantId.HasValue && accessibleTenantIds.Contains(u.TenantId.Value)
+            );
+        }
 
         if (!string.IsNullOrEmpty(search))
         {

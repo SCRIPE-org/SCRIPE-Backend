@@ -76,10 +76,24 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         int pageSize,
         Guid? parentTenantId = null,
         string? search = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     )
     {
         var query = AsNoTracking().Include(t => t.ParentTenant).Where(t => !t.IsDeleted);
+
+        // Apply tenant filtering if specified
+        // accessibleTenantIds = null means no restriction (super admin)
+        // accessibleTenantIds = empty means no access
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+            {
+                return (Array.Empty<Tenant>(), 0);
+            }
+            
+            query = query.Where(t => accessibleTenantIds.Contains(t.Id));
+        }
 
         if (parentTenantId.HasValue)
         {

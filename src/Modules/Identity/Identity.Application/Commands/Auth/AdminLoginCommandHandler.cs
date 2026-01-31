@@ -100,6 +100,16 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 .Distinct()
                 .ToList() ?? [];
 
+        // Extract restricted fields from role permissions for field-level security
+        var restrictedFields = adminWithRoles
+            ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+            .SelectMany(ar => ar.Role.RolePermissions)
+            .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
+            .SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
+            .Distinct()
+            .ToList() ?? [];
+
         // Get primary role using Priority (higher = more important)
         // First, find the highest priority role with a tenant
         var primaryAdminRole = adminWithRoles
@@ -132,7 +142,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             roles,
             permissions,
             tenantId,
-            hierarchyPath
+            hierarchyPath,
+            restrictedFields
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -164,4 +175,23 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             ExpiresAt: DateTime.UtcNow.AddHours(1)
         );
     }
+
+    /// <summary>
+    /// Parse restricted fields from JSON string
+    /// </summary>
+    private static IEnumerable<string> ParseRestrictedFields(string? json)
+    {
+        if (string.IsNullOrEmpty(json))
+            return [];
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
 }
+
