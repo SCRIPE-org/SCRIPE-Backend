@@ -42,10 +42,19 @@ public static class CorsConfiguration
 
         services.AddCors(options =>
         {
-            // Development policy: Allow all origins (for local development)
+            // Development policy: Allow local development origins with credentials
             options.AddPolicy(
                 "Development",
-                builder => builder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()
+                builder => builder
+                    .WithOrigins(
+                        "http://localhost:3000",
+                        "https://localhost:3000",
+                        "http://localhost:3001",
+                        "https://localhost:3001"
+                    )
+                    .AllowAnyMethod()
+                    .AllowAnyHeader()
+                    .AllowCredentials()
             );
 
             // Production policy: Restricted origins from configuration
