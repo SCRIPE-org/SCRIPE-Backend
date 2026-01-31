@@ -2,6 +2,7 @@ using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 
@@ -14,16 +15,19 @@ public sealed class GetAdminByIdQueryHandler : IQueryHandler<GetAdminByIdQuery, 
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
 
     public GetAdminByIdQueryHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService,
         IMapper mapper
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
         _mapper = mapper;
     }
 
@@ -39,6 +43,60 @@ public sealed class GetAdminByIdQueryHandler : IQueryHandler<GetAdminByIdQuery, 
         if (admin == null)
         {
             return Error.NotFound("Admin not found");
+        }
+
+        // Validate Data Scope
+        // 1. Get accessible tenant IDs for the current user (using a relevant permission like "admins.view")
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.view", ct);
+        
+        // 2. If restricted, check if the admin belongs to an accessible tenant
+        // If accessibleTenantIds is null, it means global access (Super Admin)
+        if (accessibleTenantIds != null)
+        {
+             // If the target admin has a tenant, it must be in the accessible list
+             // If the target admin is global (TenantId is null), typically only Super Admins can see them.
+             // However, logic can vary. Usually, if I am restricted to Tenant A, I shouldn't see Global Admins unless I am one.
+             // Safe default: proper strict check.
+             
+             // Case: Target Admin has a Tenant
+             if (admin.AdminRoles.Any(ar => ar.TenantId.HasValue && !accessibleTenantIds.Contains(ar.TenantId.Value)))
+             {
+                 // If the admin has ANY role in a tenant I don't have access to, hide it? 
+                 // Or just check if they have ANY intersection?
+                 // Simpler: Check if the admin is "in" a tenant I can access.
+                 // Unlike users, Admins have roles in tenants. 
+                 // Let's assume we check if we share ANY tenant access or if I can see them.
+                 
+                 // Better logic for Admins:
+                 // An admin might exist in multiple tenants.
+                 // If I have access to Tenant A, and this Admin has a role in Tenant A, I should see them.
+                 
+                 var adminTenantIds = admin.AdminRoles
+                    .Where(ar => ar.TenantId.HasValue)
+                    .Select(ar => ar.TenantId.Value)
+                    .ToList();
+
+                 // If admin has no tenant roles (Global only) AND I am restricted -> Hidden
+                 if (adminTenantIds.Count == 0 && accessibleTenantIds.Any()) 
+                 {
+                      return Error.NotFound("Admin not found");
+                 }
+
+                 // If admin has tenant roles, I must have access to at least one of them
+                 if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
+                 {
+                      return Error.NotFound("Admin not found"); 
+                 }
+             }
+             else 
+             {
+                 // If admin only has global roles (TenantId == null on AdminRole), and accessibleTenantIds != null (I am not super admin)
+                 // I probably shouldn't see global admins.
+                 if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue))
+                 {
+                     return Error.NotFound("Admin not found");
+                 }
+             }
         }
 
         return _mapper.Map<AdminResponse>(admin);

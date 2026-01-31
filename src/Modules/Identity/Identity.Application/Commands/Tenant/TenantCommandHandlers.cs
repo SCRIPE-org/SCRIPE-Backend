@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -15,16 +16,19 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<string>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -57,6 +61,16 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 return Error.NotFound("Parent tenant not found");
             }
 
+            // Validate Data Scope for Parent Tenant
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.create", ct);
+            if (accessibleTenantIds != null)
+            {
+                if (!accessibleTenantIds.Contains(parent.Id))
+                {
+                    return Error.NotFound("Parent tenant not found");
+                }
+            }
+
             tenant.ParentTenantId = parentId;
             tenant.HierarchyLevel = parent.HierarchyLevel + 1;
             tenant.HierarchyPath = $"{parent.HierarchyPath}{parent.Id}/";
@@ -77,16 +91,19 @@ public sealed class UpdateTenantCommandHandler : ICommandHandler<UpdateTenantCom
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public UpdateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result> Handle(UpdateTenantCommand request, CancellationToken ct)
@@ -101,6 +118,16 @@ public sealed class UpdateTenantCommandHandler : ICommandHandler<UpdateTenantCom
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.update", ct);
+        if (accessibleTenantIds != null)
+        {
+            if (!accessibleTenantIds.Contains(tenant.Id))
+            {
+                return Error.NotFound("Tenant not found");
+            }
         }
 
         tenant.Name = request.Name;
@@ -121,16 +148,19 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public DeleteTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result> Handle(DeleteTenantCommand request, CancellationToken ct)
@@ -145,6 +175,16 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.delete", ct);
+        if (accessibleTenantIds != null)
+        {
+            if (!accessibleTenantIds.Contains(tenant.Id))
+            {
+                return Error.NotFound("Tenant not found");
+            }
         }
 
         // Check if tenant has children

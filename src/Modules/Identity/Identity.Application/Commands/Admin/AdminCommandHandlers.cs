@@ -15,16 +15,19 @@ public sealed class UpdateAdminCommandHandler : ICommandHandler<UpdateAdminComma
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public UpdateAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result> Handle(UpdateAdminCommand request, CancellationToken ct)
@@ -35,10 +38,38 @@ public sealed class UpdateAdminCommandHandler : ICommandHandler<UpdateAdminComma
             return Error.NotFound("Invalid admin ID");
         }
 
-        var admin = await _adminRepository.GetByIdAsync(id, ct);
+        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
             return Error.NotFound("Admin not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.update", ct);
+        if (accessibleTenantIds != null)
+        {
+             var adminTenantIds = admin.AdminRoles
+                .Where(ar => ar.TenantId.HasValue)
+                .Select(ar => ar.TenantId.Value)
+                .ToList();
+
+             // If admin has no tenant roles (Global) and I am restricted -> Hidden
+             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())       
+             {
+                  return Error.NotFound("Admin not found");
+             }
+
+             // If admin has tenant roles, I must have access to at least one
+             if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
+             {
+                  return Error.NotFound("Admin not found"); 
+             }
+             
+             // If global admin and I am restricted -> Hidden
+             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+             {
+                 return Error.NotFound("Admin not found");
+             }
         }
 
         if (request.FirstName != null)
@@ -70,16 +101,19 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public DeleteAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result> Handle(DeleteAdminCommand request, CancellationToken ct)
@@ -90,10 +124,35 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
             return Error.NotFound("Invalid admin ID");
         }
 
-        var admin = await _adminRepository.GetByIdAsync(id, ct);
+        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
             return Error.NotFound("Admin not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.delete", ct);
+        if (accessibleTenantIds != null)
+        {
+             var adminTenantIds = admin.AdminRoles
+                .Where(ar => ar.TenantId.HasValue)
+                .Select(ar => ar.TenantId.Value)
+                .ToList();
+
+             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+             {
+                  return Error.NotFound("Admin not found");
+             }
+
+             if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
+             {
+                  return Error.NotFound("Admin not found"); 
+             }
+
+             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+             {
+                 return Error.NotFound("Admin not found");
+             }
         }
 
         _adminRepository.Delete(admin);
@@ -106,21 +165,27 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
 /// <summary>
 /// Handler for SetAdminActiveCommand
 /// </summary>
+/// <summary>
+/// Handler for SetAdminActiveCommand
+/// </summary>
 public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiveCommand>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public SetAdminActiveCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result> Handle(SetAdminActiveCommand request, CancellationToken ct)
@@ -131,10 +196,35 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
             return Error.NotFound("Invalid admin ID");
         }
 
-        var admin = await _adminRepository.GetByIdAsync(id, ct);
+        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
             return Error.NotFound("Admin not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.update", ct);
+        if (accessibleTenantIds != null)
+        {
+             var adminTenantIds = admin.AdminRoles
+                .Where(ar => ar.TenantId.HasValue)
+                .Select(ar => ar.TenantId.Value)
+                .ToList();
+
+             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+             {
+                  return Error.NotFound("Admin not found");
+             }
+
+             if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
+             {
+                  return Error.NotFound("Admin not found"); 
+             }
+
+             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+             {
+                 return Error.NotFound("Admin not found");
+             }
         }
 
         admin.IsActive = request.IsActive;
@@ -153,18 +243,21 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public ChangeAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result> Handle(ChangeAdminPasswordCommand request, CancellationToken ct)
@@ -175,10 +268,35 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
             return Error.NotFound("Invalid admin ID");
         }
 
-        var admin = await _adminRepository.GetByIdAsync(id, ct);
+        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
             return Error.NotFound("Admin not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.update", ct);
+        if (accessibleTenantIds != null)
+        {
+             var adminTenantIds = admin.AdminRoles
+                .Where(ar => ar.TenantId.HasValue)
+                .Select(ar => ar.TenantId.Value)
+                .ToList();
+
+             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+             {
+                  return Error.NotFound("Admin not found");
+             }
+
+             if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
+             {
+                  return Error.NotFound("Admin not found"); 
+             }
+
+             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+             {
+                 return Error.NotFound("Admin not found");
+             }
         }
 
         // Verify current password
@@ -203,18 +321,21 @@ public sealed class ResetAdminPasswordCommandHandler : ICommandHandler<ResetAdmi
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
 
     public ResetAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result> Handle(ResetAdminPasswordCommand request, CancellationToken ct)
@@ -225,10 +346,35 @@ public sealed class ResetAdminPasswordCommandHandler : ICommandHandler<ResetAdmi
             return Error.NotFound("Invalid admin ID");
         }
 
-        var admin = await _adminRepository.GetByIdAsync(id, ct);
+        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
             return Error.NotFound("Admin not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.update", ct);
+        if (accessibleTenantIds != null)
+        {
+             var adminTenantIds = admin.AdminRoles
+                .Where(ar => ar.TenantId.HasValue)
+                .Select(ar => ar.TenantId.Value)
+                .ToList();
+
+             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+             {
+                  return Error.NotFound("Admin not found");
+             }
+
+             if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
+             {
+                  return Error.NotFound("Admin not found"); 
+             }
+
+             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+             {
+                 return Error.NotFound("Admin not found");
+             }
         }
 
         admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);

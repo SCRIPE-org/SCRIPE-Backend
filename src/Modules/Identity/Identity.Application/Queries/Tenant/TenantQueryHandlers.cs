@@ -2,6 +2,7 @@ using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -72,16 +73,19 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
+    private readonly IDataScopeService _dataScopeService;
 
     public GetTenantByIdQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper
+        IMapper mapper,
+        IDataScopeService dataScopeService
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<TenantResponse>> Handle(
@@ -103,6 +107,16 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        if (accessibleTenantIds != null)
+        {
+            if (!accessibleTenantIds.Contains(tenant.Id))
+            {
+                return Error.NotFound("Tenant not found");
+            }
         }
 
         return _mapper.Map<TenantResponse>(tenant);
