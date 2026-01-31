@@ -30,7 +30,7 @@ public class AdminMappingProfile : Profile
             .ForMember(d => d.RoleId, opt => opt.MapFrom<AdminRoleIdResolver>())
             .ForMember(d => d.TenantId, opt => opt.MapFrom<AdminRoleTenantIdResolver>());
 
-        // Admin -> AdminResponse (with roles)
+        // Admin -> AdminResponse (with roles and permissions)
         CreateMap<Admin, AdminResponse>()
             .ConstructUsing(
                 (src, ctx) =>
@@ -47,10 +47,20 @@ public class AdminMappingProfile : Profile
                         src.Notes,
                         ctx.Mapper.Map<IReadOnlyList<AdminRoleResponse>>(
                             src.AdminRoles.Where(ar => !ar.IsDeleted).ToList()
-                        )
+                        ),
+                        // Calculate effective permissions: flatten all permissions from active roles
+                        src.AdminRoles
+                            .Where(ar => ar.IsActive && !ar.IsDeleted)
+                            .SelectMany(ar => ar.Role?.RolePermissions ?? [])
+                            .Where(rp => rp.Permission != null)
+                            .Select(rp => rp.Permission.PermissionCode)
+                            .Distinct()
+                            .OrderBy(p => p)
+                            .ToList()
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>());
+
 
         // Admin -> AdminListResponse
         CreateMap<Admin, AdminListResponse>()

@@ -14,5 +14,10 @@ public sealed record AdminResponse(
     DateTime CreatedAt,
     DateTime? ModifiedAt,
     string? Notes,
-    IReadOnlyList<AdminRoleResponse> Roles
+    IReadOnlyList<AdminRoleResponse> Roles,
+    /// <summary>
+    /// Flattened list of all effective permission codes (e.g., "admins.create", "reports.print").
+    /// This is the union of all permissions from all active roles assigned to this admin.
+    /// </summary>
+    IReadOnlyList<string> Permissions
 );
