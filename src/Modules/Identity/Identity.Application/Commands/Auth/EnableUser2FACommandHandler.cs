@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Core.Application.Common;
+using Core.Application.Abstractions; // Added missing import
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -13,15 +14,21 @@ public class EnableUser2FACommandHandler : IRequestHandler<EnableUser2FACommand,
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
 
     public EnableUser2FACommandHandler(
         IUserRepository userRepository,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IDataScopeService dataScopeService)
     {
         _userRepository = userRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<Enable2FAResult>> Handle(EnableUser2FACommand request, CancellationToken ct)
@@ -30,6 +37,20 @@ public class EnableUser2FACommandHandler : IRequestHandler<EnableUser2FACommand,
         if (user == null)
         {
             return Result.Failure<Enable2FAResult>(new Error("User.NotFound", "User not found"));
+        }
+
+        // Validate Access: Self or Admin
+        if (user.Id != _currentUser.Id)
+        {
+            // If acting on another user, must have permission and scope access
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("users.update", ct);
+            if (accessibleTenantIds != null)
+            {
+                if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
+                {
+                    return Result.Failure<Enable2FAResult>(new Error("User.NotFound", "User not found"));
+                }
+            }
         }
 
         if (user.IsTwoFactorEnabled)

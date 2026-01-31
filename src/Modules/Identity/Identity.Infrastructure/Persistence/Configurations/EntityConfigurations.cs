@@ -68,7 +68,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.LastTwoFactorCodeUsed).HasMaxLength(100);
 
         builder.HasIndex(u => u.Username).IsUnique();
-        builder.HasIndex(u => u.Email);
+        builder.HasIndex(u => u.Email).IsUnique(); // Enforce unique email
         builder.HasIndex(u => u.PhoneNumber);
         builder.HasIndex(u => u.IsDeleted);
 
@@ -107,7 +107,11 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(r => r.Code).IsRequired().HasMaxLength(50);
         builder.Property(r => r.Description).HasMaxLength(500);
 
-        builder.HasIndex(r => r.Code).IsUnique();
+        // Code must be unique per Tenant (or global if TenantId is null)
+        // Note: SQL unique constraint treats multiple NULLs as unique in some DBs, 
+        // but explicit index on {Code, TenantId} is safer for logical scoping.
+        // For Oracle compat, we rely on the composite index.
+        builder.HasIndex(r => new { r.Code, r.TenantId }).IsUnique();
         builder.HasIndex(r => r.TenantId);
 
         builder
@@ -256,6 +260,8 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
             .WithMany()
             .HasForeignKey(o => o.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(o => o.RowVersion).IsRowVersion();
     }
 }
 

@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Abstractions; // Added missing import
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -11,15 +12,21 @@ public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FAComman
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
 
     public DisableUser2FACommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IDataScopeService dataScopeService)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<bool>> Handle(DisableUser2FACommand request, CancellationToken ct)
@@ -28,6 +35,20 @@ public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FAComman
         if (user == null)
         {
             return Result.Failure<bool>(new Error("User.NotFound", "User not found"));
+        }
+
+        // Validate Access: Self or Admin
+        if (user.Id != _currentUser.Id)
+        {
+            // If acting on another user, must have permission and scope access
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("users.update", ct);
+            if (accessibleTenantIds != null)
+            {
+                if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
+                {
+                    return Result.Failure<bool>(new Error("User.NotFound", "User not found"));
+                }
+            }
         }
 
         // Verify password before disabling security feature

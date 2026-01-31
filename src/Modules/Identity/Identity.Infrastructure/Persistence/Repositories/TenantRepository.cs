@@ -102,7 +102,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
         if (!string.IsNullOrEmpty(search))
         {
-            var searchLower = search.ToLower();
+            var searchLower = search.ToLowerInvariant();
             query = query.Where(t =>
                 t.Name.ToLower().Contains(searchLower) || t.Code.ToLower().Contains(searchLower)
             );

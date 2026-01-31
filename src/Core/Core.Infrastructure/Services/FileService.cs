@@ -147,13 +147,7 @@ public sealed class FileService : IFileService
             return settings;
         }
 
-        // Default fallback
-        return new FileSettings
-        {
-            StoragePath = $"uploads/{scheme}",
-            RequestPath = $"/api/files/{scheme}",
-            AllowedExtensions = null,
-            MaxFileSizeMb = 10,
-        };
+        // Secure-by-default: Do not allow unknown schemes
+        throw new InvalidOperationException($"Unknown file scheme '{scheme}'. Allowed schemes: {string.Join(", ", _schemeSettings.Keys)}");
     }
 }

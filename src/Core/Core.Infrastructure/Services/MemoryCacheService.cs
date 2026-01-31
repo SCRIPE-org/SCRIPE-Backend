@@ -70,7 +70,7 @@ public sealed class MemoryCacheService : ICacheService
 
     public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
     {
-        var keysToRemove = _keys.Keys.Where(k => k.StartsWith(prefix)).ToList();
+        var keysToRemove = _keys.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList();
 
         foreach (var key in keysToRemove)
         {

@@ -46,6 +46,11 @@ if (app.Environment.IsDevelopment())
         c.RoutePrefix = string.Empty; // Serve Swagger at root
     });
 }
+else
+{
+    // Global Exception Handler for Production (prevents leakage)
+    app.UseMiddleware<GlobalExceptionMiddleware>();
+}
 
 // Security headers (HSTS, X-Frame-Options, etc.) - runs early
 app.UseSecurityConfiguration(builder.Configuration);
