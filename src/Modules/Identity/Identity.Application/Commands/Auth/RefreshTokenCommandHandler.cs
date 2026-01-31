@@ -92,14 +92,22 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                 .Distinct()
                 .ToList();
 
-            var tenantId = admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            var primaryAdminRole = admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue);
+            var tenantId = primaryAdminRole?.TenantId;
+
+            string? hierarchyPath = null;
+            if (primaryAdminRole is { InheritToChildren: true, Tenant: not null })
+            {
+                hierarchyPath = primaryAdminRole.Tenant.HierarchyPath;
+            }
 
             accessToken = _jwtService.GenerateAdminToken(
                 admin.Id,
                 admin.Username,
                 roles,
                 permissions,
-                tenantId
+                tenantId,
+                hierarchyPath
             );
         }
         else if (token.UserId.HasValue)

@@ -69,50 +69,39 @@ public abstract class BaseDbContext : DbContext
     /// Apply tenant isolation filters to all entities implementing ITenantAwareEntity.
     /// Call this from derived context's OnModelCreating if tenant isolation is required.
     /// Note: Entities with TenantId = null will be visible to all (system/global data).
+    /// 
+    /// IMPORTANT: This uses the correct EF Core pattern where the DbContext property
+    /// is referenced inside the lambda, allowing runtime evaluation per-query.
     /// </summary>
     protected void ApplyTenantFilters(ModelBuilder modelBuilder)
     {
-        // Only apply if we have a tenant context
-        var tenantId = CurrentTenantId;
-
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            if (
-                typeof(Core.Domain.Abstractions.ITenantAwareEntity).IsAssignableFrom(
-                    entityType.ClrType
-                )
-            )
+            // Handle entities that implement ITenantAwareEntity
+            if (typeof(Core.Domain.Abstractions.ITenantAwareEntity).IsAssignableFrom(entityType.ClrType))
             {
-                var parameter = System.Linq.Expressions.Expression.Parameter(
-                    entityType.ClrType,
-                    "e"
-                );
-                var tenantProperty = System.Linq.Expressions.Expression.Property(
-                    parameter,
-                    "TenantId"
-                );
-
-                // Filter: TenantId == currentTenantId OR TenantId == null (global data)
-                var currentTenantConstant = System.Linq.Expressions.Expression.Constant(
-                    tenantId,
-                    typeof(Guid?)
-                );
-                var nullConstant = System.Linq.Expressions.Expression.Constant(null, typeof(Guid?));
-
-                var matchesTenant = System.Linq.Expressions.Expression.Equal(
-                    tenantProperty,
-                    currentTenantConstant
-                );
-                var isGlobal = System.Linq.Expressions.Expression.Equal(
-                    tenantProperty,
-                    nullConstant
-                );
-                var filter = System.Linq.Expressions.Expression.OrElse(matchesTenant, isGlobal);
-
-                var lambda = System.Linq.Expressions.Expression.Lambda(filter, parameter);
-                entityType.SetQueryFilter(lambda);
+                var method = typeof(BaseDbContext)
+                    .GetMethod(nameof(ApplyTenantFilterForEntity), 
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                    .MakeGenericMethod(entityType.ClrType);
+                
+                method.Invoke(this, new object[] { modelBuilder });
             }
         }
+    }
+
+    /// <summary>
+    /// Apply tenant filter for a specific entity type.
+    /// Uses expression that references DbContext properties for runtime evaluation.
+    /// </summary>
+    private void ApplyTenantFilterForEntity<TEntity>(ModelBuilder modelBuilder) 
+        where TEntity : class, Core.Domain.Abstractions.ITenantAwareEntity
+    {
+        // This lambda references 'this.CurrentTenantId' which EF Core evaluates per-query
+        modelBuilder.Entity<TEntity>().HasQueryFilter(e => 
+            e.TenantId == null ||  // Global data visible to all
+            e.TenantId == CurrentTenantId  // Tenant-specific data
+        );
     }
 
     /// <summary>

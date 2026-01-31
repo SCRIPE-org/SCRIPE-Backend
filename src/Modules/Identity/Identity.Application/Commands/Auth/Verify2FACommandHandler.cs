@@ -115,8 +115,16 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             .Distinct()
             .ToList() ?? [];
 
-        var tenantId = adminWithRoles?.AdminRoles
-            .FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var primaryAdminRole = adminWithRoles?.AdminRoles
+            .FirstOrDefault(ar => ar.TenantId.HasValue);
+
+        var tenantId = primaryAdminRole?.TenantId;
+
+        string? hierarchyPath = null;
+        if (primaryAdminRole is { InheritToChildren: true, Tenant: not null })
+        {
+            hierarchyPath = primaryAdminRole.Tenant.HierarchyPath;
+        }
 
         // Generate tokens
         var accessToken = _jwtService.GenerateAdminToken(
@@ -124,7 +132,8 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             admin.Username,
             roles,
             permissions,
-            tenantId
+            tenantId,
+            hierarchyPath
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 

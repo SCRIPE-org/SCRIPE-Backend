@@ -13,7 +13,8 @@ public interface IJwtService
         string username,
         IEnumerable<string> roles,
         IEnumerable<string> permissions,
-        Guid? tenantId
+        Guid? tenantId,
+        string? hierarchyPath = null
     );
 
     /// <summary>

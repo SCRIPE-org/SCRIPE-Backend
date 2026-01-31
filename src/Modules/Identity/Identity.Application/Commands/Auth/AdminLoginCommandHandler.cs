@@ -101,9 +101,17 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 .ToList() ?? [];
 
         // Get primary site (first non-global role's site)
-        var tenantId = adminWithRoles
-            ?.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)
-            ?.TenantId;
+        var primaryAdminRole = adminWithRoles
+            ?.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue);
+        
+        var tenantId = primaryAdminRole?.TenantId;
+        
+        // Extract hierarchy path if role allows inheritance
+        string? hierarchyPath = null;
+        if (primaryAdminRole is { InheritToChildren: true, Tenant: not null })
+        {
+            hierarchyPath = primaryAdminRole.Tenant.HierarchyPath;
+        }
 
         // Generate tokens
         var accessToken = _jwtService.GenerateAdminToken(
@@ -111,7 +119,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             admin.Username,
             roles,
             permissions,
-            tenantId
+            tenantId,
+            hierarchyPath
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 

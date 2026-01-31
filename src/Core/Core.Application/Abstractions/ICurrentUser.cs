@@ -31,6 +31,17 @@ public interface ICurrentUser
     Guid? TenantId { get; }
 
     /// <summary>
+    /// Admin's tenant hierarchy path (e.g. /root-id/child-id/)
+    /// </summary>
+    string? TenantHierarchyPath { get; }
+
+    /// <summary>
+    /// Whether to include child tenants in data queries.
+    /// Triggered by 'X-Tenant-Scope: Hierarchy' header.
+    /// </summary>
+    bool IncludeChildTenants { get; }
+
+    /// <summary>
     /// Admin's role codes
     /// </summary>
     IEnumerable<string> Roles { get; }

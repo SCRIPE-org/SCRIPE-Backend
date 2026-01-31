@@ -34,7 +34,8 @@ public sealed class JwtService : IJwtService
         string username,
         IEnumerable<string> roles,
         IEnumerable<string> permissions,
-        Guid? tenantId
+        Guid? tenantId,
+        string? hierarchyPath = null
     )
     {
         var claims = new List<Claim>
@@ -47,6 +48,11 @@ public sealed class JwtService : IJwtService
         if (tenantId.HasValue)
         {
             claims.Add(new Claim("tenantId", tenantId.Value.ToString()));
+        }
+
+        if (!string.IsNullOrEmpty(hierarchyPath))
+        {
+            claims.Add(new Claim("hierarchy_path", hierarchyPath));
         }
 
         foreach (var role in roles)

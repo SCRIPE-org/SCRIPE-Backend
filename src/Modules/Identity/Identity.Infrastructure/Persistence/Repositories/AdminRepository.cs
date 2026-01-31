@@ -35,6 +35,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .ThenInclude(ar => ar.Role)
             .ThenInclude(r => r.RolePermissions)
             .ThenInclude(rp => rp.Permission)
+            .Include(a => a.AdminRoles)
+            .ThenInclude(ar => ar.Tenant)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 

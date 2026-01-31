@@ -43,6 +43,9 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // Apply tenant isolation filters (runtime-evaluated per query)
+        ApplyTenantFilters(modelBuilder);
+        
         // Configure indexes
         ConfigureIndexes(modelBuilder);
     }

@@ -42,6 +42,21 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
+    public string? TenantHierarchyPath => User?.FindFirst("hierarchy_path")?.Value;
+
+    public bool IncludeChildTenants
+    {
+        get
+        {
+            // Security: Only allow hierarchy mode if user HAS a hierarchy path (from InheritToChildren role)
+            if (string.IsNullOrEmpty(TenantHierarchyPath))
+                return false;
+                
+            var header = _httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Scope"];
+            return header?.ToString().Equals("Hierarchy", StringComparison.OrdinalIgnoreCase) ?? false;
+        }
+    }
+
     public IEnumerable<string> Roles => User?.FindAll(ClaimTypes.Role).Select(c => c.Value) ?? [];
 
     public IEnumerable<string> Permissions =>
