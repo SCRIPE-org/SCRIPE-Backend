@@ -171,6 +171,7 @@ public class DatabaseSeeder : IHostedService
             // Create menu items
             var dashboardId = Guid.NewGuid();
             var usersId = Guid.NewGuid();
+            var systemId = Guid.NewGuid(); // System parent
             var adminsId = Guid.NewGuid();
             var rolesId = Guid.NewGuid();
             var tenantsId = Guid.NewGuid();
@@ -183,7 +184,7 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = dashboardId,
                     Slug = "dashboard",
-                    Name = "Dashboard",
+                    Name = "nav.dashboard",
                     Href = "/",
                     Icon = "LayoutDashboard",
                     Order = 1,
@@ -197,7 +198,7 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = usersId,
                     Slug = "users",
-                    Name = "Users",
+                    Name = "nav.users",
                     Href = "/users",
                     Icon = "Users",
                     Order = 2,
@@ -206,43 +207,60 @@ public class DatabaseSeeder : IHostedService
                     CreatedAt = DateTime.UtcNow
                 },
 
-                // Admins Management
+                // System (parent menu - no route)
+                new MenuItem
+                {
+                    Id = systemId,
+                    Slug = "system",
+                    Name = "nav.system",
+                    Href = null, // No href = parent only
+                    Icon = "Shield",
+                    Order = 3,
+                    Resource = null, // Visible if any child is visible
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+
+                // Admins Management (child of System)
                 new MenuItem
                 {
                     Id = adminsId,
                     Slug = "admins",
-                    Name = "Admins",
+                    Name = "nav.admins",
                     Href = "/admins",
                     Icon = "UserCog",
-                    Order = 3,
+                    Order = 1,
+                    ParentMenuItemId = systemId,
                     Resource = "admins",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
                 },
 
-                // Roles Management
+                // Roles Management (child of System)
                 new MenuItem
                 {
                     Id = rolesId,
                     Slug = "roles",
-                    Name = "Roles",
+                    Name = "nav.roles",
                     Href = "/roles",
                     Icon = "Shield",
-                    Order = 4,
+                    Order = 2,
+                    ParentMenuItemId = systemId,
                     Resource = "roles",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
                 },
 
-                // Tenants Management
+                // Tenants Management (child of System)
                 new MenuItem
                 {
                     Id = tenantsId,
                     Slug = "tenants",
-                    Name = "Tenants",
+                    Name = "nav.tenants",
                     Href = "/tenants",
                     Icon = "Building2",
-                    Order = 5,
+                    Order = 3,
+                    ParentMenuItemId = systemId,
                     Resource = "tenants",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
@@ -253,10 +271,10 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = settingsId,
                     Slug = "settings",
-                    Name = "Settings",
+                    Name = "nav.settings",
                     Href = null, // No href = parent only
                     Icon = "Settings",
-                    Order = 6,
+                    Order = 4,
                     Resource = null,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
@@ -265,7 +283,7 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = Guid.NewGuid(),
                     Slug = "settings-permissions",
-                    Name = "Permissions",
+                    Name = "nav.permissions",
                     Href = "/settings/permissions",
                     Icon = "Key",
                     Order = 1,
@@ -278,7 +296,7 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = Guid.NewGuid(),
                     Slug = "settings-menus",
-                    Name = "Menu Management",
+                    Name = "nav.menus",
                     Href = "/settings/menus",
                     Icon = "Menu",
                     Order = 2,
