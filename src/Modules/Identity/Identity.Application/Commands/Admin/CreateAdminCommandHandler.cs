@@ -49,6 +49,8 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             Notes = request.Notes,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
+            TenantId = request.TenantId,
+            IsSuperAdmin = request.TenantId == null, // System admin if no tenant
         };
 
         await _adminRepository.AddAsync(admin, ct);

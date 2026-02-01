@@ -11,5 +11,6 @@ public sealed record CreateAdminCommand(
     string? FirstName,
     string? LastName,
     string? PhoneNumber,
-    string? Notes
+    string? Notes,
+    Guid? TenantId = null
 ) : ICommand<string>;

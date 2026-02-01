@@ -10,6 +10,8 @@ public sealed record PermissionResponse(
     string Code,
     string DefaultScope,
     string? Description,
+    string? NameEn,
+    string? NameAr,
     string? Category,
     int DisplayOrder
 );

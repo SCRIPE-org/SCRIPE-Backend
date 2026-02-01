@@ -21,6 +21,18 @@ public class Permission : Entity<Guid>
     [MaxLength(500)]
     public string? Description { get; set; }
 
+    /// <summary>
+    /// English name for display
+    /// </summary>
+    [MaxLength(200)]
+    public string? NameEn { get; set; }
+
+    /// <summary>
+    /// Arabic name for display
+    /// </summary>
+    [MaxLength(200)]
+    public string? NameAr { get; set; }
+
     [MaxLength(100)]
     public string? Category { get; set; }
 

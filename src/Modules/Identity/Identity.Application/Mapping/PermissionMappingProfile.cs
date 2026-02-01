@@ -23,6 +23,8 @@ public class PermissionMappingProfile : Profile
                         $"{src.Resource}.{src.Action}",
                         src.DefaultScope,
                         src.Description,
+                        src.NameEn,
+                        src.NameAr,
                         src.Category,
                         src.DisplayOrder
                     )

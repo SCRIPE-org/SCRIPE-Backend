@@ -1,5 +1,7 @@
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Admin;
@@ -15,10 +17,18 @@ namespace API.Controllers;
 public class AdminsController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
 
-    public AdminsController(IMediator mediator)
+    public AdminsController(
+        IMediator mediator,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser
+    )
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -123,7 +133,7 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
-    /// Create new admin
+    /// Create new admin (with optional explicit TenantId)
     /// </summary>
     [HttpPost]
     [PermissionRequired("admins.create")]
@@ -132,13 +142,65 @@ public class AdminsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateAdmin([FromBody] CreateAdminRequest request)
     {
+        // Decrypt tenantId if provided
+        Guid? tenantId = null;
+        if (!string.IsNullOrEmpty(request.TenantId))
+        {
+            tenantId = _idEncryption.Decrypt(request.TenantId);
+            if (tenantId == Guid.Empty)
+                return BadRequest(new { error = "Invalid tenant ID" });
+        }
+
         var command = new CreateAdminCommand(
             request.Username,
             request.Password,
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
-            request.Notes
+            request.Notes,
+            tenantId
+        );
+
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return CreatedAtAction(
+            nameof(GetAdmin),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
+    }
+
+    /// <summary>
+    /// Create admin for the current user's tenant (gets TenantId from JWT token)
+    /// If user is a system admin (no tenant), creates a system admin
+    /// </summary>
+    [HttpPost("createForMyTenant")]
+    [PermissionRequired("admins.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateForMyTenant([FromBody] CreateAdminRequest request)
+    {
+        // Get current user's tenant from token
+        var currentTenantId = _currentUser.TenantId;
+
+        var command = new CreateAdminCommand(
+            request.Username,
+            request.Password,
+            request.FirstName,
+            request.LastName,
+            request.PhoneNumber,
+            request.Notes,
+            currentTenantId  // Uses current user's tenant (null for system admins)
         );
 
         var result = await _mediator.Send(command);
