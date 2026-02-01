@@ -22,8 +22,7 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
-    /// Get paginated list of admins
-    /// If tenantId is provided, returns admins belonging to that specific tenant only
+    /// Get paginated list of admins based on user's data scope
     /// </summary>
     [HttpGet]
     [PermissionRequired("admins.view")]
@@ -32,11 +31,60 @@ public class AdminsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] bool? isActive = null,
-        [FromQuery] string? tenantId = null
+        [FromQuery] bool? isActive = null
     )
     {
-        var query = new GetAdminsQuery(page, pageSize, search, isActive, tenantId);
+        var query = new GetAdminsQuery(page, pageSize, search, isActive);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get admins for a specific tenant by tenant ID
+    /// </summary>
+    [HttpGet("byTenantId/{tenantId}")]
+    [PermissionRequired("admins.view")]
+    [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetAdminsByTenantId(
+        string tenantId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] bool? isActive = null
+    )
+    {
+        var query = new GetAdminsByTenantIdQuery(tenantId, page, pageSize, search, isActive);
+        var result = await _mediator.Send(query);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error.Code == "Forbidden")
+                return Forbid();
+            return BadRequest(new { error = result.Error.Message });
+        }
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Get admins belonging to the current user's tenant
+    /// Returns error if user is not associated with any tenant
+    /// </summary>
+    [HttpGet("myTenantAdmins")]
+    [PermissionRequired("admins.view")]
+    [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetMyTenantAdmins(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] bool? isActive = null
+    )
+    {
+        var query = new GetMyTenantAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess

@@ -5,6 +5,7 @@ namespace Core.Infrastructure.Services;
 
 /// <summary>
 /// Implementation of IHttpContextInfo using ASP.NET Core HttpContext
+/// Provides null-safe access to HTTP context properties
 /// </summary>
 public class HttpContextInfoService : IHttpContextInfo
 {
@@ -15,17 +16,81 @@ public class HttpContextInfoService : IHttpContextInfo
         _httpContextAccessor = httpContextAccessor;
     }
 
-    private HttpContext? Context => _httpContextAccessor.HttpContext;
+    private HttpContext? Context => _httpContextAccessor?.HttpContext;
 
-    public string? IpAddress => Context?.Connection.RemoteIpAddress?.ToString();
+    public string? IpAddress
+    {
+        get
+        {
+            try
+            {
+                return Context?.Connection?.RemoteIpAddress?.ToString();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
 
-    public string? UserAgent => Context?.Request.Headers.UserAgent.ToString();
+    public string? UserAgent
+    {
+        get
+        {
+            try
+            {
+                return Context?.Request?.Headers?.UserAgent.ToString();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
 
-    public string? CorrelationId =>
-        Context?.Items["CorrelationId"]?.ToString()
-        ?? Context?.Request.Headers["X-Correlation-ID"].FirstOrDefault();
+    public string? CorrelationId
+    {
+        get
+        {
+            try
+            {
+                return Context?.Items?["CorrelationId"]?.ToString()
+                    ?? Context?.Request?.Headers?["X-Correlation-ID"].FirstOrDefault();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
 
-    public string? RequestPath => Context?.Request.Path.Value;
+    public string? RequestPath
+    {
+        get
+        {
+            try
+            {
+                return Context?.Request?.Path.Value;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
 
-    public string? HttpMethod => Context?.Request.Method;
+    public string? HttpMethod
+    {
+        get
+        {
+            try
+            {
+                return Context?.Request?.Method;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
 }
