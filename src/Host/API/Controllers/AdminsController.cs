@@ -23,6 +23,7 @@ public class AdminsController : ControllerBase
 
     /// <summary>
     /// Get paginated list of admins
+    /// If tenantId is provided, returns admins belonging to that specific tenant only
     /// </summary>
     [HttpGet]
     [PermissionRequired("admins.view")]
@@ -31,10 +32,11 @@ public class AdminsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] bool? isActive = null
+        [FromQuery] bool? isActive = null,
+        [FromQuery] string? tenantId = null
     )
     {
-        var query = new GetAdminsQuery(page, pageSize, search, isActive);
+        var query = new GetAdminsQuery(page, pageSize, search, isActive, tenantId);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess
