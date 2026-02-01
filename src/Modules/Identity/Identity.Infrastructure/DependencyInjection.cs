@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
@@ -146,48 +147,34 @@ public static class DependencyInjection
                 {
                     OnTokenValidated = async context =>
                     {
-                        var adminIdClaim = context.Principal?.FindFirst("adminId")?.Value;
-                        var userIdClaim = context.Principal?.FindFirst("userId")?.Value;
+                        // Get the user/admin ID from the standard claim
+                        var idClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                        var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
 
-                        if (string.IsNullOrEmpty(adminIdClaim) && string.IsNullOrEmpty(userIdClaim))
+                        if (string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id))
                         {
-                            context.Fail("Invalid token: missing user/admin claim");
+                            context.Fail("Invalid token: missing or invalid ID claim");
                             return;
                         }
 
                         using var scope = context.HttpContext.RequestServices.CreateScope();
-                        var idEncryption = scope.ServiceProvider.GetRequiredService<IIdEncryptionService>();
 
-                        // Check if admin exists
-                        if (!string.IsNullOrEmpty(adminIdClaim))
+                        if (isAdmin)
                         {
+                            // Check if admin exists
                             var adminRepo = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
-                            var adminId = idEncryption.Decrypt(adminIdClaim);
-                            if (adminId == Guid.Empty)
-                            {
-                                context.Fail("Invalid admin ID in token");
-                                return;
-                            }
-
-                            var admin = await adminRepo.GetByIdAsync(adminId, context.HttpContext.RequestAborted);
+                            var admin = await adminRepo.GetByIdAsync(id, context.HttpContext.RequestAborted);
                             if (admin == null || admin.IsDeleted || !admin.IsActive)
                             {
                                 context.Fail("Admin no longer exists or is inactive");
                                 return;
                             }
                         }
-                        // Check if user exists
-                        else if (!string.IsNullOrEmpty(userIdClaim))
+                        else
                         {
+                            // Check if user exists
                             var userRepo = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-                            var userId = idEncryption.Decrypt(userIdClaim);
-                            if (userId == Guid.Empty)
-                            {
-                                context.Fail("Invalid user ID in token");
-                                return;
-                            }
-
-                            var user = await userRepo.GetByIdAsync(userId, context.HttpContext.RequestAborted);
+                            var user = await userRepo.GetByIdAsync(id, context.HttpContext.RequestAborted);
                             if (user == null || user.IsDeleted || !user.IsActive)
                             {
                                 context.Fail("User no longer exists or is inactive");
