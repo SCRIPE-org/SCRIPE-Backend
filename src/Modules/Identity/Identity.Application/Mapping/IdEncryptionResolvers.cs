@@ -19,6 +19,15 @@ public class AdminIdResolver : BaseIdResolver<Admin>
         EncryptId(src.Id);
 }
 
+public class AdminTenantIdResolver : BaseNullableIdResolver<Admin>
+{
+    public AdminTenantIdResolver(IIdEncryptionService idEncryption)
+        : base(idEncryption) { }
+
+    public override string? Resolve(Admin src, object dest, string? member, ResolutionContext ctx) =>
+        EncryptNullableId(src.TenantId);
+}
+
 // ============ USER ============
 public class UserIdResolver : BaseIdResolver<User>
 {

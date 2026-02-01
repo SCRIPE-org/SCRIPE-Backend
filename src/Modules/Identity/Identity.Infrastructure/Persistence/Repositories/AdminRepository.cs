@@ -46,18 +46,24 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         string? search = null,
         bool? isActive = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
+        bool systemAdminsOnly = false,
         CancellationToken ct = default
     )
     {
         var query = AsNoTracking()
+            .Include(a => a.Tenant)
             .Include(a => a.AdminRoles)
             .ThenInclude(ar => ar.Tenant)
             .AsQueryable();
 
-        // Apply tenant filtering if specified
-        // accessibleTenantIds = null means no restriction (super admin)
-        // accessibleTenantIds = empty means no access
-        if (accessibleTenantIds != null)
+        // If requesting system admins only (for super admin users)
+        if (systemAdminsOnly)
+        {
+            // Return only admins who are super admins (IsSuperAdmin=true AND TenantId=null)
+            query = query.Where(a => a.IsSuperAdmin && a.TenantId == null);
+        }
+        // Apply tenant filtering based on Admin.TenantId directly
+        else if (accessibleTenantIds != null)
         {
             if (accessibleTenantIds.Count == 0)
             {
@@ -65,12 +71,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 return (Array.Empty<Admin>(), 0);
             }
             
-            // Filter admins who have at least one role in accessible tenants
+            // Filter admins by their direct TenantId
+            // Include admins whose TenantId matches one of the accessible tenants
             query = query.Where(a => 
-                a.AdminRoles.Any(ar => 
-                    ar.TenantId == null || // Global roles
-                    accessibleTenantIds.Contains(ar.TenantId.Value)
-                )
+                a.TenantId.HasValue && accessibleTenantIds.Contains(a.TenantId.Value)
             );
         }
 

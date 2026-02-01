@@ -139,6 +139,63 @@ public static class DependencyInjection
                     IssuerSigningKey = key,
                     ClockSkew = TimeSpan.Zero,
                 };
+
+                // Validate that the user still exists in the database
+                // This prevents old JWT tokens from working after user is deleted or DB is reset
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var adminIdClaim = context.Principal?.FindFirst("adminId")?.Value;
+                        var userIdClaim = context.Principal?.FindFirst("userId")?.Value;
+
+                        if (string.IsNullOrEmpty(adminIdClaim) && string.IsNullOrEmpty(userIdClaim))
+                        {
+                            context.Fail("Invalid token: missing user/admin claim");
+                            return;
+                        }
+
+                        using var scope = context.HttpContext.RequestServices.CreateScope();
+                        var idEncryption = scope.ServiceProvider.GetRequiredService<IIdEncryptionService>();
+
+                        // Check if admin exists
+                        if (!string.IsNullOrEmpty(adminIdClaim))
+                        {
+                            var adminRepo = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
+                            var adminId = idEncryption.Decrypt(adminIdClaim);
+                            if (adminId == Guid.Empty)
+                            {
+                                context.Fail("Invalid admin ID in token");
+                                return;
+                            }
+
+                            var admin = await adminRepo.GetByIdAsync(adminId, context.HttpContext.RequestAborted);
+                            if (admin == null || admin.IsDeleted || !admin.IsActive)
+                            {
+                                context.Fail("Admin no longer exists or is inactive");
+                                return;
+                            }
+                        }
+                        // Check if user exists
+                        else if (!string.IsNullOrEmpty(userIdClaim))
+                        {
+                            var userRepo = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+                            var userId = idEncryption.Decrypt(userIdClaim);
+                            if (userId == Guid.Empty)
+                            {
+                                context.Fail("Invalid user ID in token");
+                                return;
+                            }
+
+                            var user = await userRepo.GetByIdAsync(userId, context.HttpContext.RequestAborted);
+                            if (user == null || user.IsDeleted || !user.IsActive)
+                            {
+                                context.Fail("User no longer exists or is inactive");
+                                return;
+                            }
+                        }
+                    }
+                };
             });
 
         services.AddAuthorization();

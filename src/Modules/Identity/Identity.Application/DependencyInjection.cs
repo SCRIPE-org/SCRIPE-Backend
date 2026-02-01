@@ -16,6 +16,7 @@ public static class DependencyInjection
     {
         // Register AutoMapper ID encryption resolvers
         services.AddTransient<AdminIdResolver>();
+        services.AddTransient<AdminTenantIdResolver>();
         services.AddTransient<UserIdResolver>();
         services.AddTransient<RoleIdResolver>();
         services.AddTransient<RoleTenantIdResolver>();

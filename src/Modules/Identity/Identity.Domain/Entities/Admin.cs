@@ -25,6 +25,18 @@ public class Admin : AggregateRoot<Guid>
     [MaxLength(200)]
     public string PasswordHash { get; set; } = null!;
 
+    /// <summary>
+    /// The tenant this admin belongs to.
+    /// Null means admin has no specific tenant (could be system admin if IsSuperAdmin is true)
+    /// </summary>
+    public Guid? TenantId { get; set; }
+
+    /// <summary>
+    /// Indicates if this admin is a super/system admin with access to all tenants.
+    /// Only valid when TenantId is null.
+    /// </summary>
+    public bool IsSuperAdmin { get; set; }
+
     public DateTime? LastLoginAt { get; set; }
 
     public int FailedLoginAttempts { get; set; }
@@ -52,5 +64,6 @@ public class Admin : AggregateRoot<Guid>
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
     // Navigation
+    public virtual Tenant? Tenant { get; set; }
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
 }

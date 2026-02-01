@@ -9,5 +9,8 @@ public sealed record AdminListResponse(
     string? FirstName,
     string? LastName,
     bool IsActive,
-    DateTime? LastLoginAt
+    DateTime? LastLoginAt,
+    string? TenantId,
+    string? TenantName,
+    bool IsSuperAdmin
 );

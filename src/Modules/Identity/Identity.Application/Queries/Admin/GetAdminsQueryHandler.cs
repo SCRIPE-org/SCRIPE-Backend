@@ -41,6 +41,7 @@ public sealed class GetAdminsQueryHandler
             request.Search,
             request.IsActive,
             accessibleTenantIds,
+            systemAdminsOnly: false,
             ct
         );
 
@@ -98,6 +99,7 @@ public sealed class GetAdminsByTenantIdQueryHandler
             request.Search,
             request.IsActive,
             new[] { tenantId },
+            systemAdminsOnly: false,
             ct
         );
 
@@ -108,7 +110,7 @@ public sealed class GetAdminsByTenantIdQueryHandler
 
 /// <summary>
 /// Handler for GetMyTenantAdminsQuery - returns admins for current user's tenant
-/// If user has no tenant (system admin), returns system admins with global roles
+/// If user is a super admin (TenantId = null), returns only system/super admins
 /// </summary>
 public sealed class GetMyTenantAdminsQueryHandler
     : IQueryHandler<GetMyTenantAdminsQuery, PagedResult<AdminListResponse>>
@@ -135,29 +137,34 @@ public sealed class GetMyTenantAdminsQueryHandler
         // Get current user's tenant ID
         var tenantId = _currentUser.TenantId;
         
-        IReadOnlyList<Guid>? accessibleTenantIds;
+        (IReadOnlyList<Identity.Domain.Entities.Admin> Items, int TotalCount) result;
         
         if (tenantId == null)
         {
-            // System admin - return admins with global/system roles (no specific tenant)
-            // Pass null to get all admins or use data scope service
-            // Passing null means "no restriction" - super admin access
-            accessibleTenantIds = null;
+            // System admin (no tenant) - return only super admins
+            result = await _adminRepository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.IsActive,
+                accessibleTenantIds: null,
+                systemAdminsOnly: true, // Only return IsSuperAdmin=true AND TenantId=null
+                ct
+            );
         }
         else
         {
-            // Filter by current user's tenant only
-            accessibleTenantIds = new[] { tenantId.Value };
+            // Tenant admin - filter by current user's tenant only
+            result = await _adminRepository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.IsActive,
+                accessibleTenantIds: new[] { tenantId.Value },
+                systemAdminsOnly: false,
+                ct
+            );
         }
-
-        var result = await _adminRepository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            request.IsActive,
-            accessibleTenantIds,
-            ct
-        );
 
         var dtos = _mapper.Map<List<AdminListResponse>>(result.Items);
         return new PagedResult<AdminListResponse>(dtos, result.TotalCount, request.Page, request.PageSize);

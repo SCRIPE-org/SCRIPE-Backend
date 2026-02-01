@@ -72,10 +72,14 @@ public class AdminMappingProfile : Profile
                         src.FirstName,
                         src.LastName,
                         src.IsActive,
-                        src.LastLoginAt
+                        src.LastLoginAt,
+                        src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
+                        src.Tenant?.Name,
+                        src.IsSuperAdmin
                     )
             )
-            .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>());
+            .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>())
+            .ForMember(d => d.TenantId, opt => opt.MapFrom<AdminTenantIdResolver>());
 
         // CreateAdminRequest -> Admin
         CreateMap<CreateAdminRequest, Admin>()

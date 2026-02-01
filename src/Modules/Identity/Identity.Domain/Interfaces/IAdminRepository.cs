@@ -22,12 +22,14 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Supports tenant-scoped filtering via accessibleTenantIds.
     /// </summary>
     /// <param name="accessibleTenantIds">List of tenant IDs user can access, or null for no restriction</param>
+    /// <param name="systemAdminsOnly">If true, only return admins with IsSuperAdmin=true and no TenantId</param>
     Task<(IReadOnlyList<Admin> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
+        bool systemAdminsOnly = false,
         CancellationToken ct = default
     );
 

@@ -113,7 +113,7 @@ public class DatabaseSeeder : IHostedService
 
             await context.Roles.AddAsync(superAdminRole, cancellationToken);
 
-            // Create default SuperAdmin user
+            // Create default SuperAdmin user (system-level, no tenant)
             var superAdmin = new Admin
             {
                 Id = Guid.NewGuid(),
@@ -123,6 +123,9 @@ public class DatabaseSeeder : IHostedService
                 LastName = "Admin",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
+                // System admin flags
+                TenantId = null, // No tenant = system level
+                IsSuperAdmin = true, // Mark as super admin
             };
 
             superAdmin.AdminRoles.Add(
