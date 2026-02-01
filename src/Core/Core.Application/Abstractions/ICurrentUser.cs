@@ -42,6 +42,18 @@ public interface ICurrentUser
     bool IncludeChildTenants { get; }
 
     /// <summary>
+    /// Optional tenant context override from X-Tenant-Context header.
+    /// Allows system admins to operate within a specific tenant's scope.
+    /// </summary>
+    Guid? ContextTenantId { get; }
+
+    /// <summary>
+    /// The effective tenant ID for data operations.
+    /// Returns ContextTenantId if set (for system admins), otherwise TenantId.
+    /// </summary>
+    Guid? EffectiveTenantId => ContextTenantId ?? TenantId;
+
+    /// <summary>
     /// Admin's role codes
     /// </summary>
     IEnumerable<string> Roles { get; }

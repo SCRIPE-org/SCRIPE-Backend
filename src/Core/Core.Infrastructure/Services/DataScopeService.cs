@@ -21,6 +21,12 @@ public class DataScopeService : IDataScopeService
 
     public Task<string> GetEffectiveScopeAsync(string permissionCode, CancellationToken ct = default)
     {
+        // If system admin is operating in a tenant context, scope to that tenant
+        if (_currentUser.ContextTenantId.HasValue)
+        {
+            return Task.FromResult(DataScope.ContextTenant);
+        }
+
         // Super admin always has all_tenants scope
         if (_currentUser.HasRole("SUPER_ADMIN"))
         {
@@ -68,6 +74,7 @@ public class DataScopeService : IDataScopeService
         return scope switch
         {
             DataScope.AllTenants => null, // null means no restriction
+            DataScope.ContextTenant when _currentUser.ContextTenantId.HasValue => new[] { _currentUser.ContextTenantId.Value },
             DataScope.Hierarchy => await GetHierarchyTenantIdsAsync(ct),
             DataScope.OwnTenant when _currentUser.TenantId.HasValue => new[] { _currentUser.TenantId.Value },
             _ => Array.Empty<Guid>()

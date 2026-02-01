@@ -42,4 +42,7 @@ public static class DataScope
     
     /// <summary>All records in all tenants</summary>
     public const string AllTenants = "all_tenants";
+    
+    /// <summary>Records in a specific tenant context (via X-Tenant-Context header)</summary>
+    public const string ContextTenant = "context_tenant";
 }

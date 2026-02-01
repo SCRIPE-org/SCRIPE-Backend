@@ -57,6 +57,24 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
+    public Guid? ContextTenantId
+    {
+        get
+        {
+            // Security: Only system admins (SUPER_ADMIN role or no TenantId) can use context tenant
+            if (!HasRole("SUPER_ADMIN") && TenantId.HasValue)
+                return null;
+                
+            var header = _httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Context"];
+            var contextTenantStr = header?.ToString();
+            
+            if (string.IsNullOrEmpty(contextTenantStr))
+                return null;
+                
+            return Guid.TryParse(contextTenantStr, out var result) ? result : null;
+        }
+    }
+
     public IEnumerable<string> Roles => User?.FindAll(ClaimTypes.Role).Select(c => c.Value) ?? [];
 
     public IEnumerable<string> Permissions =>
