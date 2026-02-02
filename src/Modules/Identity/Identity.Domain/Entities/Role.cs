@@ -11,6 +11,12 @@ public class Role : AuditableEntity<Guid>
     [MaxLength(100)]
     public string Name { get; set; } = null!;
 
+    [MaxLength(100)]
+    public string? NameEn { get; set; }
+
+    [MaxLength(100)]
+    public string? NameAr { get; set; }
+
     [Required]
     [MaxLength(50)]
     public string Code { get; set; } = null!;
@@ -22,6 +28,14 @@ public class Role : AuditableEntity<Guid>
 
     public bool IsSystem { get; set; }
 
+    /// <summary>
+    /// Whether this role can be deleted. System roles cannot be deleted.
+    /// </summary>
+    public bool IsDeletable { get; set; } = true;
+
+    /// <summary>
+    /// Role priority. Lower number = higher priority. 0 = highest.
+    /// </summary>
     public int Priority { get; set; }
 
     // Navigation

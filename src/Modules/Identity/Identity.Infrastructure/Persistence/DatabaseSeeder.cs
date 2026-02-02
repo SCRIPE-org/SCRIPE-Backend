@@ -31,64 +31,85 @@ public class DatabaseSeeder : IHostedService
         // Apply pending migrations
         await context.Database.MigrateAsync(cancellationToken);
 
-        // Seed SuperAdmin role if not exists
-        if (!await context.Roles.AnyAsync(r => r.Code == "SUPER_ADMIN", cancellationToken))
+        // Seed System roles if not exists
+        if (!await context.Roles.AnyAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", cancellationToken))
         {
-            _logger.LogInformation("Seeding SuperAdmin role and permissions...");
+            _logger.LogInformation("Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and 33 permissions...");
 
-            // Create system permissions with bilingual names
+            // Create system permissions with bilingual names (33 total)
             var permissions = new List<Permission>
             {
-                // Admin Management
-                CreatePermission("admins", "view", "View admins", "Admin Management", "View Admins", "عرض المسؤولين"),
-                CreatePermission("admins", "create", "Create admins", "Admin Management", "Create Admins", "إنشاء مسؤول"),
-                CreatePermission("admins", "update", "Update admins", "Admin Management", "Update Admins", "تعديل المسؤولين"),
-                CreatePermission("admins", "delete", "Delete admins", "Admin Management", "Delete Admins", "حذف المسؤولين"),
+                // === ADMIN MANAGEMENT (9 permissions) ===
+                CreatePermission("admins", "view", "View admins", "Admin Management", "View Admins", "عرض المشرفين"),
+                CreatePermission("admins", "view_details", "View admin details", "Admin Management", "View Admin Details", "عرض تفاصيل المشرف"),
+                CreatePermission("admins", "create", "Create admins", "Admin Management", "Create Admin", "إنشاء مشرف"),
+                CreatePermission("admins", "update", "Update admins", "Admin Management", "Update Admin", "تعديل المشرف"),
+                CreatePermission("admins", "delete", "Delete admins", "Admin Management", "Delete Admin", "حذف المشرف"),
                 CreatePermission("admins", "assign_roles", "Assign roles to admins", "Admin Management", "Assign Roles", "تعيين الأدوار"),
                 CreatePermission("admins", "reset_password", "Reset admin password", "Admin Management", "Reset Password", "إعادة تعيين كلمة المرور"),
+                CreatePermission("admins", "bulk_activate", "Bulk activate admins", "Admin Management", "Bulk Activate", "تفعيل بالجملة"),
+                CreatePermission("admins", "bulk_deactivate", "Bulk deactivate admins", "Admin Management", "Bulk Deactivate", "إلغاء التفعيل بالجملة"),
+                CreatePermission("admins", "bulk_delete", "Bulk delete admins", "Admin Management", "Bulk Delete", "حذف بالجملة"),
+                CreatePermission("admins", "impersonate", "Impersonate admin", "Admin Management", "Impersonate Admin", "انتحال صفة مشرف"),
+                CreatePermission("admins", "transfer", "Transfer admin between tenants", "Admin Management", "Transfer Admin", "نقل مشرف"),
                 
-                // Role Management
+                // === ROLE MANAGEMENT (6 permissions) ===
                 CreatePermission("roles", "view", "View roles", "Role Management", "View Roles", "عرض الأدوار"),
-                CreatePermission("roles", "create", "Create roles", "Role Management", "Create Roles", "إنشاء دور"),
-                CreatePermission("roles", "update", "Update roles", "Role Management", "Update Roles", "تعديل الأدوار"),
-                CreatePermission("roles", "delete", "Delete roles", "Role Management", "Delete Roles", "حذف الأدوار"),
+                CreatePermission("roles", "create", "Create roles", "Role Management", "Create Role", "إنشاء دور"),
+                CreatePermission("roles", "update", "Update roles", "Role Management", "Update Role", "تعديل الدور"),
+                CreatePermission("roles", "delete", "Delete roles", "Role Management", "Delete Role", "حذف الدور"),
                 CreatePermission("roles", "manage_permissions", "Manage role permissions", "Role Management", "Manage Permissions", "إدارة الصلاحيات"),
+                CreatePermission("roles", "clone", "Clone existing role", "Role Management", "Clone Role", "نسخ دور"),
                 
-                // Permission Management
+                // === PERMISSION MANAGEMENT (1 permission - read only) ===
                 CreatePermission("permissions", "view", "View permissions", "Permission Management", "View Permissions", "عرض الصلاحيات"),
-                CreatePermission("permissions", "create", "Create permissions", "Permission Management", "Create Permissions", "إنشاء صلاحية"),
-                CreatePermission("permissions", "update", "Update permissions", "Permission Management", "Update Permissions", "تعديل الصلاحيات"),
-                CreatePermission("permissions", "delete", "Delete permissions", "Permission Management", "Delete Permissions", "حذف الصلاحيات"),
                 
-                // Tenant Management
+                // === TENANT MANAGEMENT (8 permissions) ===
                 CreatePermission("tenants", "view", "View tenants", "Tenant Management", "View Tenants", "عرض المستأجرين"),
-                CreatePermission("tenants", "create", "Create tenants", "Tenant Management", "Create Tenants", "إنشاء مستأجر"),
-                CreatePermission("tenants", "update", "Update tenants", "Tenant Management", "Update Tenants", "تعديل المستأجرين"),
-                CreatePermission("tenants", "delete", "Delete tenants", "Tenant Management", "Delete Tenants", "حذف المستأجرين"),
+                CreatePermission("tenants", "view_admins", "View tenant admins (drill-down)", "Tenant Management", "View Tenant Admins", "عرض مشرفي المستأجر"),
+                CreatePermission("tenants", "view_roles", "View tenant roles (drill-down)", "Tenant Management", "View Tenant Roles", "عرض أدوار المستأجر"),
+                CreatePermission("tenants", "create", "Create tenants", "Tenant Management", "Create Tenant", "إنشاء مستأجر"),
+                CreatePermission("tenants", "update", "Update tenants", "Tenant Management", "Update Tenant", "تعديل المستأجر"),
+                CreatePermission("tenants", "delete", "Delete tenants", "Tenant Management", "Delete Tenant", "حذف المستأجر"),
+                CreatePermission("tenants", "manage_quotas", "Manage tenant quotas", "Tenant Management", "Manage Quotas", "إدارة الحصص"),
+                CreatePermission("tenants", "manage_settings", "Manage tenant settings", "Tenant Management", "Manage Settings", "إدارة الإعدادات"),
                 
-                // User Management
-                CreatePermission("users", "view", "View users", "User Management", "View Users", "عرض المستخدمين"),
-                CreatePermission("users", "create", "Create users", "User Management", "Create Users", "إنشاء مستخدم"),
-                CreatePermission("users", "update", "Update users", "User Management", "Update Users", "تعديل المستخدمين"),
-                CreatePermission("users", "delete", "Delete users", "User Management", "Delete Users", "حذف المستخدمين"),
+                // === MENU MANAGEMENT (5 permissions) ===
+                CreatePermission("menus", "view", "View menus", "Menu Management", "View Menus", "عرض القوائم"),
+                CreatePermission("menus", "create", "Create menus", "Menu Management", "Create Menu", "إنشاء قائمة"),
+                CreatePermission("menus", "update", "Update menus", "Menu Management", "Update Menu", "تعديل القائمة"),
+                CreatePermission("menus", "delete", "Delete menus", "Menu Management", "Delete Menu", "حذف القائمة"),
+                CreatePermission("menus", "manage_links", "Manage link pages (system only)", "Menu Management", "Manage Link Pages", "إدارة صفحات الروابط"),
+                
+                // === AUDIT MANAGEMENT (2 permissions) ===
+                CreatePermission("audit", "view", "View audit logs", "Audit Management", "View Audit Logs", "عرض سجلات التدقيق"),
+                CreatePermission("audit", "export", "Export audit logs", "Audit Management", "Export Audit Logs", "تصدير سجلات التدقيق"),
+                
+                // === SYSTEM MANAGEMENT (2 permissions) ===
+                CreatePermission("system", "impersonate", "System-wide impersonation", "System Management", "System Impersonation", "انتحال صفة النظام"),
+                CreatePermission("system", "manage_settings", "Manage system settings", "System Management", "System Settings", "إعدادات النظام"),
             };
 
             await context.Permissions.AddRangeAsync(permissions, cancellationToken);
 
-            // Create SuperAdmin role
+            // Create SYSTEM_SUPER_ADMIN role (all permissions, priority 0)
             var superAdminRole = new Role
             {
                 Id = Guid.NewGuid(),
-                Name = "Super Administrator",
-                Code = "SUPER_ADMIN",
-                Description = "Full system access",
+                Name = "System Super Administrator",
+                NameEn = "System Super Admin",
+                NameAr = "مدير النظام الأعلى",
+                Code = "SYSTEM_SUPER_ADMIN",
+                Description = "Full system access - highest privilege",
                 IsSystem = true,
+                IsDeletable = false,
                 IsActive = true,
-                Priority = 0,
+                Priority = 0, // Highest priority
+                TenantId = null, // System-level
                 CreatedAt = DateTime.UtcNow,
             };
 
-            // Assign all permissions to SuperAdmin
+            // Assign ALL permissions to SYSTEM_SUPER_ADMIN
             foreach (var permission in permissions)
             {
                 superAdminRole.RolePermissions.Add(
@@ -104,6 +125,26 @@ public class DatabaseSeeder : IHostedService
             }
 
             await context.Roles.AddAsync(superAdminRole, cancellationToken);
+
+            // Create SYSTEM_DEFAULT role (no permissions, priority 999)
+            var defaultRole = new Role
+            {
+                Id = Guid.NewGuid(),
+                Name = "System Default",
+                NameEn = "System Default",
+                NameAr = "الافتراضي للنظام",
+                Code = "SYSTEM_DEFAULT",
+                Description = "Default system role with no permissions",
+                IsSystem = true,
+                IsDeletable = false,
+                IsActive = true,
+                Priority = 999, // Lowest priority
+                TenantId = null, // System-level
+                CreatedAt = DateTime.UtcNow,
+            };
+            // SYSTEM_DEFAULT has NO permissions
+
+            await context.Roles.AddAsync(defaultRole, cancellationToken);
 
             // Create default SuperAdmin user (system-level, no tenant)
             var superAdmin = new Admin
@@ -145,23 +186,7 @@ public class DatabaseSeeder : IHostedService
         {
             _logger.LogInformation("Seeding menu items...");
 
-            // Add menu permissions if not already added
-            var menuPermissions = new List<Permission>
-            {
-                CreatePermission("menus", "view", "View menus", "Menu Management"),
-                CreatePermission("menus", "create", "Create menus", "Menu Management"),
-                CreatePermission("menus", "update", "Update menus", "Menu Management"),
-                CreatePermission("menus", "delete", "Delete menus", "Menu Management"),
-            };
-
-            // Only add if they don't exist
-            foreach (var perm in menuPermissions)
-            {
-                if (!await context.Permissions.AnyAsync(p => p.Resource == perm.Resource && p.Action == perm.Action, cancellationToken))
-                {
-                    await context.Permissions.AddAsync(perm, cancellationToken);
-                }
-            }
+            // Menu permissions are now part of the main 33 permissions seed above
 
             // Create menu items
             var dashboardId = Guid.NewGuid();
