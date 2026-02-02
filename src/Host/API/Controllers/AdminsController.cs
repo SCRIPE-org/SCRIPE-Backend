@@ -158,6 +158,7 @@ public class AdminsController : ControllerBase
             request.LastName,
             request.PhoneNumber,
             request.Notes,
+            request.RoleId,
             tenantId
         );
 
@@ -200,6 +201,7 @@ public class AdminsController : ControllerBase
             request.LastName,
             request.PhoneNumber,
             request.Notes,
+            request.RoleId,
             currentTenantId  // Uses current user's tenant (null for system admins)
         );
 

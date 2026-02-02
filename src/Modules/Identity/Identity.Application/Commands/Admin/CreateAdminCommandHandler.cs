@@ -14,18 +14,21 @@ namespace Identity.Application.Commands.Admin;
 public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminCommand, string>
 {
     private readonly IAdminRepository _adminRepository;
+    private readonly IRoleRepository _roleRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
 
     public CreateAdminCommandHandler(
         IAdminRepository adminRepository,
+        IRoleRepository roleRepository,
         IPasswordHasher passwordHasher,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork
     )
     {
         _adminRepository = adminRepository;
+        _roleRepository = roleRepository;
         _passwordHasher = passwordHasher;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
@@ -33,6 +36,14 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 
     public async Task<Result<string>> Handle(CreateAdminCommand request, CancellationToken ct)
     {
+        // Validate role exists
+        var roleId = _idEncryption.Decrypt(request.RoleId);
+        var role = await _roleRepository.GetByIdAsync(roleId, ct);
+        if (role == null)
+        {
+            return Error.NotFound($"Role with ID '{request.RoleId}' not found");
+        }
+
         if (await _adminRepository.UsernameExistsAsync(request.Username, null, ct))
         {
             return Error.Conflict("Username already exists");
@@ -53,9 +64,21 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             IsSuperAdmin = request.TenantId == null, // System admin if no tenant
         };
 
+        // Assign the role to the admin (required)
+        admin.AdminRoles.Add(new AdminRole
+        {
+            Id = Guid.NewGuid(),
+            AdminId = admin.Id,
+            RoleId = roleId,
+            InheritToChildren = true,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        });
+
         await _adminRepository.AddAsync(admin, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return _idEncryption.Encrypt(admin.Id);
     }
 }
+

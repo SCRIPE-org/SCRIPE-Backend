@@ -1,5 +1,7 @@
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Role;
 using Identity.Application.Queries.Role;
@@ -14,10 +16,18 @@ namespace API.Controllers;
 public class RolesController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
 
-    public RolesController(IMediator mediator)
+    public RolesController(
+        IMediator mediator,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser
+    )
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -34,6 +44,58 @@ public class RolesController : ControllerBase
     )
     {
         var query = new GetRolesQuery(page, pageSize, search, tenantId);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get roles for a specific tenant by tenant ID
+    /// </summary>
+    [HttpGet("byTenantId/{tenantId}")]
+    [PermissionRequired("roles.view")]
+    [ProducesResponseType(typeof(PagedResult<RoleResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetRolesByTenantId(
+        string tenantId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null
+    )
+    {
+        var query = new GetRolesQuery(page, pageSize, search, tenantId);
+        var result = await _mediator.Send(query);
+
+        if (!result.IsSuccess)
+        {
+            if (result.Error.Code == "Forbidden")
+                return Forbid();
+            return BadRequest(new { error = result.Error.Message });
+        }
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Get roles belonging to the current user's tenant
+    /// Returns system roles if user is a system admin (no tenant)
+    /// </summary>
+    [HttpGet("myTenantRoles")]
+    [PermissionRequired("roles.view")]
+    [ProducesResponseType(typeof(PagedResult<RoleResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetMyTenantRoles(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null
+    )
+    {
+        // Get tenant ID from current user's token
+        var tenantId = _currentUser.TenantId;
+        var encryptedTenantId = tenantId.HasValue ? _idEncryption.Encrypt(tenantId.Value) : null;
+        
+        var query = new GetRolesQuery(page, pageSize, search, encryptedTenantId);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess

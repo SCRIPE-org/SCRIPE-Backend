@@ -36,49 +36,41 @@ public class DatabaseSeeder : IHostedService
         {
             _logger.LogInformation("Seeding SuperAdmin role and permissions...");
 
-            // Create system permissions
+            // Create system permissions with bilingual names
             var permissions = new List<Permission>
             {
-                CreatePermission("admins", "view", "View admins", "Admin Management"),
-                CreatePermission("admins", "create", "Create admins", "Admin Management"),
-                CreatePermission("admins", "update", "Update admins", "Admin Management"),
-                CreatePermission("admins", "delete", "Delete admins", "Admin Management"),
-                CreatePermission(
-                    "admins",
-                    "assign_roles",
-                    "Assign roles to admins",
-                    "Admin Management"
-                ),
-                CreatePermission("roles", "view", "View roles", "Role Management"),
-                CreatePermission("roles", "create", "Create roles", "Role Management"),
-                CreatePermission("roles", "update", "Update roles", "Role Management"),
-                CreatePermission("roles", "delete", "Delete roles", "Role Management"),
-                CreatePermission(
-                    "roles",
-                    "manage_permissions",
-                    "Manage role permissions",
-                    "Role Management"
-                ),
-                CreatePermission(
-                    "permissions",
-                    "view",
-                    "View permissions",
-                    "Permission Management"
-                ),
-                CreatePermission(
-                    "permissions",
-                    "create",
-                    "Create permissions",
-                    "Permission Management"
-                ),
-                CreatePermission("tenants", "view", "View tenants", "Tenant Management"),
-                CreatePermission("tenants", "create", "Create tenants", "Tenant Management"),
-                CreatePermission("tenants", "update", "Update tenants", "Tenant Management"),
-                CreatePermission("tenants", "delete", "Delete tenants", "Tenant Management"),
-                CreatePermission("users", "view", "View users", "User Management"),
-                CreatePermission("users", "create", "Create users", "User Management"),
-                CreatePermission("users", "update", "Update users", "User Management"),
-                CreatePermission("users", "delete", "Delete users", "User Management"),
+                // Admin Management
+                CreatePermission("admins", "view", "View admins", "Admin Management", "View Admins", "عرض المسؤولين"),
+                CreatePermission("admins", "create", "Create admins", "Admin Management", "Create Admins", "إنشاء مسؤول"),
+                CreatePermission("admins", "update", "Update admins", "Admin Management", "Update Admins", "تعديل المسؤولين"),
+                CreatePermission("admins", "delete", "Delete admins", "Admin Management", "Delete Admins", "حذف المسؤولين"),
+                CreatePermission("admins", "assign_roles", "Assign roles to admins", "Admin Management", "Assign Roles", "تعيين الأدوار"),
+                CreatePermission("admins", "reset_password", "Reset admin password", "Admin Management", "Reset Password", "إعادة تعيين كلمة المرور"),
+                
+                // Role Management
+                CreatePermission("roles", "view", "View roles", "Role Management", "View Roles", "عرض الأدوار"),
+                CreatePermission("roles", "create", "Create roles", "Role Management", "Create Roles", "إنشاء دور"),
+                CreatePermission("roles", "update", "Update roles", "Role Management", "Update Roles", "تعديل الأدوار"),
+                CreatePermission("roles", "delete", "Delete roles", "Role Management", "Delete Roles", "حذف الأدوار"),
+                CreatePermission("roles", "manage_permissions", "Manage role permissions", "Role Management", "Manage Permissions", "إدارة الصلاحيات"),
+                
+                // Permission Management
+                CreatePermission("permissions", "view", "View permissions", "Permission Management", "View Permissions", "عرض الصلاحيات"),
+                CreatePermission("permissions", "create", "Create permissions", "Permission Management", "Create Permissions", "إنشاء صلاحية"),
+                CreatePermission("permissions", "update", "Update permissions", "Permission Management", "Update Permissions", "تعديل الصلاحيات"),
+                CreatePermission("permissions", "delete", "Delete permissions", "Permission Management", "Delete Permissions", "حذف الصلاحيات"),
+                
+                // Tenant Management
+                CreatePermission("tenants", "view", "View tenants", "Tenant Management", "View Tenants", "عرض المستأجرين"),
+                CreatePermission("tenants", "create", "Create tenants", "Tenant Management", "Create Tenants", "إنشاء مستأجر"),
+                CreatePermission("tenants", "update", "Update tenants", "Tenant Management", "Update Tenants", "تعديل المستأجرين"),
+                CreatePermission("tenants", "delete", "Delete tenants", "Tenant Management", "Delete Tenants", "حذف المستأجرين"),
+                
+                // User Management
+                CreatePermission("users", "view", "View users", "User Management", "View Users", "عرض المستخدمين"),
+                CreatePermission("users", "create", "Create users", "User Management", "Create Users", "إنشاء مستخدم"),
+                CreatePermission("users", "update", "Update users", "User Management", "Update Users", "تعديل المستخدمين"),
+                CreatePermission("users", "delete", "Delete users", "User Management", "Delete Users", "حذف المستخدمين"),
             };
 
             await context.Permissions.AddRangeAsync(permissions, cancellationToken);
@@ -323,7 +315,9 @@ public class DatabaseSeeder : IHostedService
         string resource,
         string action,
         string description,
-        string category
+        string category,
+        string? nameEn = null,
+        string? nameAr = null
     )
     {
         return new Permission
@@ -333,6 +327,8 @@ public class DatabaseSeeder : IHostedService
             Action = action,
             Description = description,
             Category = category,
+            NameEn = nameEn ?? $"{char.ToUpper(resource[0])}{resource[1..]} - {char.ToUpper(action[0])}{action[1..]}",
+            NameAr = nameAr,
             DefaultScope = "own_tenant",
             IsSystem = true,
             IsActive = true,
