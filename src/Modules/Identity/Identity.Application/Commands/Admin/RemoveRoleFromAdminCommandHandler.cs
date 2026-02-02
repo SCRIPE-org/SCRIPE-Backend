@@ -2,6 +2,8 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Services;
+using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -14,17 +16,23 @@ public sealed class RemoveRoleFromAdminCommandHandler
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IRoleAuditService _auditService;
 
     public RemoveRoleFromAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        ICurrentUser currentUser,
+        IUnitOfWork unitOfWork,
+        IRoleAuditService auditService
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _unitOfWork = unitOfWork;
+        _auditService = auditService;
     }
 
     public async Task<Result<bool>> Handle(RemoveRoleFromAdminCommand request, CancellationToken ct)
@@ -51,6 +59,16 @@ public sealed class RemoveRoleFromAdminCommandHandler
         admin.AdminRoles.Remove(assignment);
         await _unitOfWork.SaveChangesAsync(ct);
 
+        // Audit log the role removal
+        await _auditService.LogRoleRemovalAsync(new RoleRemovalAuditEvent(
+            AdminId: adminId.Value,
+            RoleId: roleId.Value,
+            TenantId: tenantId,
+            RemovedBy: _currentUser.Id,
+            OccurredAt: DateTime.UtcNow
+        ), ct);
+
         return true;
     }
 }
+

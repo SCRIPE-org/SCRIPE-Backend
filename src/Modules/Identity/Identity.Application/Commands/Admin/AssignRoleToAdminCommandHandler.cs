@@ -2,7 +2,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
+using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -19,6 +21,7 @@ public sealed class AssignRoleToAdminCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IRoleAuditService _auditService;
 
     public AssignRoleToAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -26,7 +29,8 @@ public sealed class AssignRoleToAdminCommandHandler
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IRoleAuditService auditService
     )
     {
         _adminRepository = adminRepository;
@@ -35,6 +39,7 @@ public sealed class AssignRoleToAdminCommandHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
+        _auditService = auditService;
     }
 
     public async Task<Result<bool>> Handle(AssignRoleToAdminCommand request, CancellationToken ct)
@@ -97,6 +102,24 @@ public sealed class AssignRoleToAdminCommandHandler
                 _currentUser.Id!.Value,
                 ct
             );
+
+            // Priority-based check: Can't assign roles with equal or higher priority
+            // Lower Priority number = higher privilege (0 is highest)
+            var assignerBestPriority = currentAdminWithRoles
+                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+                .Select(ar => ar.Role.Priority)
+                .DefaultIfEmpty(int.MaxValue)
+                .Min() ?? int.MaxValue;
+
+            if (role.Priority <= assignerBestPriority)
+            {
+                return Error.Forbidden(
+                    $"Cannot assign role '{role.Code}' (priority {role.Priority}) as it has equal or higher priority than your best role (priority {assignerBestPriority})"
+                );
+            }
+
+            // Permission-based check: Can't assign roles with permissions you don't have
             var currentPermissions =
                 currentAdminWithRoles
                     ?.AdminRoles.Where(ar => ar.IsActive)
@@ -145,6 +168,17 @@ public sealed class AssignRoleToAdminCommandHandler
 
         admin.AdminRoles.Add(adminRole);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Audit log the role assignment
+        await _auditService.LogRoleAssignmentAsync(new RoleAssignmentAuditEvent(
+            AdminId: adminId.Value,
+            RoleId: roleId.Value,
+            TenantId: tenantId,
+            InheritToChildren: request.InheritToChildren,
+            ExpiresAt: request.ExpiresAt,
+            AssignedBy: _currentUser.Id,
+            OccurredAt: DateTime.UtcNow
+        ), ct);
 
         return true;
     }

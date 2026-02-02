@@ -1,5 +1,6 @@
 using System.Reflection;
 using Identity.Application.Mapping;
+using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Identity.Application;
@@ -14,6 +15,9 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
     {
+        // Register role audit service
+        services.AddScoped<IRoleAuditService, RoleAuditService>();
+
         // Register AutoMapper ID encryption resolvers
         services.AddTransient<AdminIdResolver>();
         services.AddTransient<AdminTenantIdResolver>();
