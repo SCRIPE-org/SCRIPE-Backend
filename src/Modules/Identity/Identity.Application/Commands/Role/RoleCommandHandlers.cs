@@ -10,27 +10,30 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Handler for UpdateRoleCommand
 /// </summary>
-/// <summary>
-/// Handler for UpdateRoleCommand
-/// </summary>
 public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand>
 {
     private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
 
     public UpdateRoleCommandHandler(
         IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ICurrentUser currentUser
     )
     {
         _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(UpdateRoleCommand request, CancellationToken ct)
@@ -50,6 +53,25 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
         if (role.IsSystem)
         {
             return Error.Validation("Cannot modify system roles");
+        }
+
+        // Priority validation: user cannot set higher priority (lower number) than their own
+        if (_currentUser.Id.HasValue)
+        {
+            var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
+            if (admin != null && admin.AdminRoles.Any())
+            {
+                var userMinPriority = admin.AdminRoles
+                    .Where(ar => ar.Role != null)
+                    .Select(ar => ar.Role!.Priority)
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min();
+                
+                if (request.Priority < userMinPriority)
+                {
+                    return Error.Validation($"Cannot set role priority to {request.Priority}. Your minimum priority is {userMinPriority}.");
+                }
+            }
         }
 
         // Validate Data Scope

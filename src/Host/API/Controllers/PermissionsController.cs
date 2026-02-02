@@ -39,6 +39,24 @@ public class PermissionsController : ControllerBase
     }
 
     /// <summary>
+    /// Get current user's assigned permissions with optional filtering
+    /// </summary>
+    [HttpGet("my")]
+    [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyPermissions(
+        [FromQuery] string? category = null,
+        [FromQuery] string? search = null
+    )
+    {
+        var query = new GetMyPermissionsQuery(category, search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get permission by ID
     /// </summary>
     [HttpGet("{id}")]

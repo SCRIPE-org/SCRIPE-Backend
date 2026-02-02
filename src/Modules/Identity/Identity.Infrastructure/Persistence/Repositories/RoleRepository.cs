@@ -91,4 +91,12 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
 
         return (items, totalCount);
     }
+
+    public async Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        return await context.AdminRoles
+            .Where(ar => ar.RoleId == roleId)
+            .CountAsync(ct);
+    }
 }

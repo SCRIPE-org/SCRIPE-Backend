@@ -10,6 +10,12 @@ public sealed record GetPermissionsQuery(string? Category = null, string? Search
     : IQuery<List<PermissionResponse>>;
 
 /// <summary>
+/// Get current user's assigned permissions
+/// </summary>
+public sealed record GetMyPermissionsQuery(string? Category = null, string? Search = null)
+    : IQuery<List<PermissionResponse>>;
+
+/// <summary>
 /// Get permission by ID
 /// </summary>
 public sealed record GetPermissionByIdQuery(string Id) : IQuery<PermissionResponse>;

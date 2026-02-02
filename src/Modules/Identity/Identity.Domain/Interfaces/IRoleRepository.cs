@@ -26,4 +26,9 @@ public interface IRoleRepository : IRepository<Role, Guid>
         IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Count how many admins have this role assigned
+    /// </summary>
+    Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default);
 }

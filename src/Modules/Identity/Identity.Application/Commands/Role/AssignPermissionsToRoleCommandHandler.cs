@@ -51,6 +51,28 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
             return Error.NotFound("Role not found");
         }
 
+        // Permission ownership validation: user can only assign permissions they have
+        var userPermissionCodes = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var requestedPermissionIds = new List<Guid>();
+        
+        foreach (var assignment in request.Permissions)
+        {
+            var permissionId = _idEncryption.TryDecrypt(assignment.PermissionId);
+            if (!permissionId.HasValue) continue;
+
+            var permission = await _permissionRepository.GetByIdAsync(permissionId.Value, ct);
+            if (permission == null) continue;
+            
+            // Check if user has this permission - only applies if user is not a super admin
+            var permissionCode = $"{permission.Resource}.{permission.Action}";
+            if (!userPermissionCodes.Contains(permissionCode))
+            {
+                return Error.Forbidden($"Cannot assign permission '{permissionCode}' that you do not have.");
+            }
+            
+            requestedPermissionIds.Add(permissionId.Value);
+        }
+
         // Track old permissions for audit
         var oldPermissionIds = role.RolePermissions.Select(rp => rp.PermissionId).ToList();
 

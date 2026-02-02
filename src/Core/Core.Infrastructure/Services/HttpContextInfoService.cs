@@ -24,7 +24,9 @@ public class HttpContextInfoService : IHttpContextInfo
         {
             try
             {
-                return Context?.Connection?.RemoteIpAddress?.ToString();
+                if (_httpContextAccessor?.HttpContext == null)
+                    return null;
+                return _httpContextAccessor.HttpContext.Connection?.RemoteIpAddress?.ToString();
             }
             catch
             {

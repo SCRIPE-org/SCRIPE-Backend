@@ -15,6 +15,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
     : ICommandHandler<RemoveRoleFromAdminCommand, bool>
 {
     private readonly IAdminRepository _adminRepository;
+    private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
@@ -22,6 +23,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
 
     public RemoveRoleFromAdminCommandHandler(
         IAdminRepository adminRepository,
+        IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IUnitOfWork unitOfWork,
@@ -29,6 +31,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
     )
     {
         _adminRepository = adminRepository;
+        _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
@@ -56,6 +59,20 @@ public sealed class RemoveRoleFromAdminCommandHandler
         if (assignment == null)
             return Error.NotFound("Role assignment not found");
 
+        // Last SuperAdmin protection: check if removing a *_SUPER_ADMIN role would leave none
+        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
+        if (role != null && role.Code.EndsWith("_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase))
+        {
+            // Count other admins with this role (excluding current admin being modified)
+            var roleAdminCount = await _roleRepository.CountAdminsWithRoleAsync(roleId.Value, ct);
+            
+            // If only 1 admin has this role and we're removing it, block
+            if (roleAdminCount <= 1)
+            {
+                return Error.Validation($"Cannot remove last admin from '{role.Code}' role. At least one admin must have this role.");
+            }
+        }
+
         admin.AdminRoles.Remove(assignment);
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -71,4 +88,5 @@ public sealed class RemoveRoleFromAdminCommandHandler
         return true;
     }
 }
+
 
