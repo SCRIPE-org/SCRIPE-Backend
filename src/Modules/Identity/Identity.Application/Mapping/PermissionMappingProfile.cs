@@ -44,10 +44,6 @@ public class PermissionMappingProfile : Profile
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<PermissionIdResolver>());
 
-        // CreatePermissionRequest -> Permission
-        CreateMap<CreatePermissionRequest, Permission>()
-            .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.Resource, opt => opt.MapFrom(s => s.Resource.ToLowerInvariant()))
-            .ForMember(d => d.Action, opt => opt.MapFrom(s => s.Action.ToLowerInvariant()));
+        // NOTE: CreatePermissionRequest mapping removed - permissions are seeded only
     }
 }

@@ -51,31 +51,7 @@ public class RolesController : ControllerBase
             : BadRequest(new { error = result.Error.Message });
     }
 
-    /// <summary>
-    /// Get roles for a specific tenant by tenant ID
-    /// </summary>
-    [HttpGet("byTenantId/{tenantId}")]
-    [PermissionRequired("roles.view")]
-    [ProducesResponseType(typeof(PagedResult<RoleResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetRolesByTenantId(
-        string tenantId,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        [FromQuery] string? search = null
-    )
-    {
-        var query = new GetRolesQuery(page, pageSize, search, tenantId);
-        var result = await _mediator.Send(query);
-
-        if (!result.IsSuccess)
-        {
-            if (result.Error.Code == "Forbidden")
-                return Forbid();
-            return BadRequest(new { error = result.Error.Message });
-        }
-        return Ok(result.Value);
-    }
+    // NOTE: byTenantId/{tenantId} endpoint removed - use GET /api/Tenants/{id}/roles instead
 
     /// <summary>
     /// Get roles belonging to the current user's tenant

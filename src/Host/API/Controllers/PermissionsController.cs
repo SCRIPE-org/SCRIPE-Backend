@@ -1,5 +1,4 @@
 using Core.Application.Authorization;
-using Identity.Application.Commands.Permission;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.Queries.Permission;
 using MediatR;
@@ -7,6 +6,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
+/// <summary>
+/// Permissions controller - READ ONLY
+/// Permissions are seeded at startup and managed via database migrations.
+/// Per RBAC design, admins can only view permissions (not create/update/delete).
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
 [AdminOnly]
@@ -85,80 +89,5 @@ public class PermissionsController : ControllerBase
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
-    }
-
-    /// <summary>
-    /// Create a new permission (dynamic RBAC)
-    /// </summary>
-    [HttpPost]
-    [PermissionRequired("permissions.create")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreatePermission([FromBody] CreatePermissionRequest request)
-    {
-        var command = new CreatePermissionCommand(
-            request.Resource,
-            request.Action,
-            request.Description,
-            request.Category,
-            request.DefaultScope,
-            request.DisplayOrder
-        );
-
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return result.Error.Type switch
-            {
-                Core.Application.Common.ErrorType.Conflict => Conflict(
-                    new { error = result.Error.Message }
-                ),
-                _ => BadRequest(new { error = result.Error.Message }),
-            };
-        }
-
-        return Created($"/api/permissions/{result.Value}", new { id = result.Value });
-    }
-
-    /// <summary>
-    /// Update a permission
-    /// </summary>
-    [HttpPut("{id}")]
-    [PermissionRequired("permissions.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdatePermission(
-        string id,
-        [FromBody] UpdatePermissionRequest request
-    )
-    {
-        var command = new UpdatePermissionCommand(
-            id,
-            request.Description,
-            request.Category,
-            request.DefaultScope,
-            request.DisplayOrder
-        );
-
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
-    }
-
-    /// <summary>
-    /// Delete a permission
-    /// </summary>
-    [HttpDelete("{id}")]
-    [PermissionRequired("permissions.delete")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeletePermission(string id)
-    {
-        var command = new DeletePermissionCommand(id);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
 }
