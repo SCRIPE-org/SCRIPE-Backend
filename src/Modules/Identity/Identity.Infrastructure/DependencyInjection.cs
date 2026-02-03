@@ -148,39 +148,47 @@ public static class DependencyInjection
                 {
                     OnTokenValidated = async context =>
                     {
-                        // Get the user/admin ID from the standard claim
-                        var idClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                        var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
-
-                        if (string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id))
+                        try
                         {
-                            context.Fail("Invalid token: missing or invalid ID claim");
-                            return;
-                        }
+                            // Get the user/admin ID from the standard claim
+                            var idClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                            var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
 
-                        using var scope = context.HttpContext.RequestServices.CreateScope();
-
-                        if (isAdmin)
-                        {
-                            // Check if admin exists
-                            var adminRepo = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
-                            var admin = await adminRepo.GetByIdAsync(id, context.HttpContext.RequestAborted);
-                            if (admin == null || admin.IsDeleted || !admin.IsActive)
+                            if (string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id))
                             {
-                                context.Fail("Admin no longer exists or is inactive");
+                                context.Fail("Invalid token: missing or invalid ID claim");
                                 return;
                             }
-                        }
-                        else
-                        {
-                            // Check if user exists
-                            var userRepo = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-                            var user = await userRepo.GetByIdAsync(id, context.HttpContext.RequestAborted);
-                            if (user == null || user.IsDeleted || !user.IsActive)
+
+                            using var scope = context.HttpContext.RequestServices.CreateScope();
+
+                            if (isAdmin)
                             {
-                                context.Fail("User no longer exists or is inactive");
-                                return;
+                                // Check if admin exists
+                                var adminRepo = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
+                                var admin = await adminRepo.GetByIdAsync(id, context.HttpContext.RequestAborted);
+                                if (admin == null || admin.IsDeleted || !admin.IsActive)
+                                {
+                                    context.Fail("Admin no longer exists or is inactive");
+                                    return;
+                                }
                             }
+                            else
+                            {
+                                // Check if user exists
+                                var userRepo = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+                                var user = await userRepo.GetByIdAsync(id, context.HttpContext.RequestAborted);
+                                if (user == null || user.IsDeleted || !user.IsActive)
+                                {
+                                    context.Fail("User no longer exists or is inactive");
+                                    return;
+                                }
+                            }
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            // Request was cancelled (user navigated away) - this is normal, just mark as failed silently
+                            context.Fail("Request cancelled");
                         }
                     }
                 };

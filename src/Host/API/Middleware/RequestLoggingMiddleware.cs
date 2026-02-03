@@ -38,16 +38,22 @@ public class RequestLoggingMiddleware
         {
             stopwatch.Stop();
 
+            // IMPORTANT: Capture values BEFORE Task.Run since HttpContext may be disposed after await
+            var method = context.Request.Method;
+            var path = context.Request.Path.Value ?? "/";
+            var statusCode = context.Response.StatusCode;
+            var elapsedMs = stopwatch.ElapsedMilliseconds;
+
             // Log the request asynchronously (fire and forget)
             _ = Task.Run(async () =>
             {
                 try
                 {
                     await auditService.LogRequestAsync(
-                        context.Request.Method,
-                        context.Request.Path.Value ?? "/",
-                        context.Response.StatusCode,
-                        stopwatch.ElapsedMilliseconds,
+                        method,
+                        path,
+                        statusCode,
+                        elapsedMs,
                         correlationId
                     );
                 }

@@ -31,6 +31,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public async Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default)
     {
         return await AsQueryable()
+            .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(a => a.AdminRoles)
             .ThenInclude(ar => ar.Role)
             .ThenInclude(r => r.RolePermissions)
@@ -51,6 +52,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     )
     {
         var query = AsNoTracking()
+            .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(a => a.Tenant)
             .Include(a => a.AdminRoles)
             .ThenInclude(ar => ar.Tenant)

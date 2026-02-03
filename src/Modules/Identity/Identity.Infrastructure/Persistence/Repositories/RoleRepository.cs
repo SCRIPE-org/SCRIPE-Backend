@@ -18,6 +18,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
     public async Task<Role?> GetWithPermissionsAsync(Guid id, CancellationToken ct = default)
     {
         return await AsQueryable()
+            .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(r => r.RolePermissions)
             .ThenInclude(rp => rp.Permission)
             .FirstOrDefaultAsync(r => r.Id == id, ct);
@@ -51,6 +52,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
     )
     {
         var query = AsNoTracking()
+            .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(r => r.RolePermissions)
             .ThenInclude(rp => rp.Permission)
             .AsQueryable();
