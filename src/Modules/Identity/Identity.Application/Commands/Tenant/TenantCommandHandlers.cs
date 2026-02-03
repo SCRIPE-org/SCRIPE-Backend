@@ -10,25 +10,42 @@ namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
 /// Handler for CreateTenantCommand
+/// Implements:
+/// - Permission validation (creator can only assign permissions they have)
+/// - Store TenantPermissions 
+/// - Auto-create {CODE}_SUPER_ADMIN role with all selected permissions
+/// - Auto-create {CODE}_DEFAULT role with 0 permissions
 /// </summary>
 public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, string>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IPermissionRepository _permissionRepository;
+    private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
+        IRoleRepository roleRepository,
+        IPermissionRepository permissionRepository,
+        ITenantPermissionRepository tenantPermissionRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ICurrentUser currentUser
     )
     {
         _tenantRepository = tenantRepository;
+        _roleRepository = roleRepository;
+        _permissionRepository = permissionRepository;
+        _tenantPermissionRepository = tenantPermissionRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<string>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -43,7 +60,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
-            Code = request.Code,
+            Code = request.Code.ToUpperInvariant(),
             Description = request.Description,
             Address = request.Address,
             IsActive = true,
@@ -77,6 +94,97 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         }
 
         await _tenantRepository.AddAsync(tenant, ct);
+
+        // === PERMISSION ASSIGNMENT ===
+        var assignedPermissionIds = new List<Guid>();
+
+        if (request.AvailablePermissionIds != null && request.AvailablePermissionIds.Count > 0)
+        {
+            // 🔒 SECURITY: Validate permissions are subset of creator's permissions
+            var creatorPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var allPermissions = await _permissionRepository.GetAllAsync(ct);
+            var permissionLookup = allPermissions.ToDictionary(p => p.Id, p => p);
+            var permissionCodeLookup = allPermissions.ToDictionary(p => p.PermissionCode, p => p, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var encryptedPermissionId in request.AvailablePermissionIds)
+            {
+                var permissionId = _idEncryption.Decrypt(encryptedPermissionId);
+                if (!permissionLookup.TryGetValue(permissionId, out var permission))
+                {
+                    return Error.NotFound($"Permission not found: {encryptedPermissionId}");
+                }
+
+                // System SuperAdmin (TenantId = null) can assign any permission
+                if (_currentUser.TenantId != null)
+                {
+                    if (!creatorPermissions.Contains(permission.PermissionCode))
+                    {
+                        return Error.Forbidden($"Cannot assign permission '{permission.PermissionCode}' that you don't have");
+                    }
+                }
+
+                assignedPermissionIds.Add(permissionId);
+            }
+
+            // Store TenantPermissions
+            var tenantPermissions = assignedPermissionIds.Select(pid => new TenantPermission
+            {
+                TenantId = tenant.Id,
+                PermissionId = pid,
+                AssignedBy = _currentUser.Id ?? Guid.Empty,
+                AssignedAt = DateTime.UtcNow,
+            });
+
+            await _tenantPermissionRepository.AddRangeAsync(tenantPermissions, ct);
+        }
+
+        // === AUTO-CREATE ROLES ===
+        
+        // 1. Create {CODE}_SUPER_ADMIN role with ALL selected permissions
+        var superAdminRole = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = $"{tenant.Code}_SUPER_ADMIN",
+            Name = $"{tenant.Name} Super Admin",
+            NameEn = $"{tenant.Name} Super Admin",
+            NameAr = $"مدير {tenant.Name} الأعلى",
+            TenantId = tenant.Id,
+            Priority = 1,
+            IsSystem = true,
+            IsDeletable = false,
+            IsActive = true,
+        };
+
+        // Assign all selected permissions to SuperAdmin role
+        foreach (var permissionId in assignedPermissionIds)
+        {
+            superAdminRole.RolePermissions.Add(new Identity.Domain.Entities.RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = superAdminRole.Id,
+                PermissionId = permissionId,
+            });
+        }
+
+        await _roleRepository.AddAsync(superAdminRole, ct);
+
+        // 2. Create {CODE}_DEFAULT role with 0 permissions
+        var defaultRole = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = $"{tenant.Code}_DEFAULT",
+            Name = $"{tenant.Name} Default",
+            NameEn = $"{tenant.Name} Default",
+            NameAr = $"الافتراضي لـ {tenant.Name}",
+            TenantId = tenant.Id,
+            Priority = 999,
+            IsSystem = true,
+            IsDeletable = false,
+            IsActive = true,
+        };
+
+        await _roleRepository.AddAsync(defaultRole, ct);
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return _idEncryption.Encrypt(tenant.Id);

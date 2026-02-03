@@ -34,4 +34,5 @@ public class Tenant : AuditableEntity<Guid>
     public virtual ICollection<Tenant> ChildTenants { get; set; } = [];
     public virtual ICollection<Role> Roles { get; set; } = [];
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
+    public virtual ICollection<TenantPermission> TenantPermissions { get; set; } = [];
 }

@@ -1,6 +1,8 @@
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Tenant;
 using MediatR;
@@ -73,7 +75,52 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Create a new tenant
+    /// Get admins for a specific tenant (drill-down)
+    /// </summary>
+    [HttpGet("{id}/admins")]
+    [PermissionRequired("tenants.view_admins")]
+    [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTenantAdmins(
+        string id,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null
+    )
+    {
+        var query = new GetTenantAdminsQuery(id, page, pageSize, search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get roles for a specific tenant (drill-down)
+    /// </summary>
+    [HttpGet("{id}/roles")]
+    [PermissionRequired("tenants.view_roles")]
+    [ProducesResponseType(typeof(PagedResult<RoleListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTenantRoles(
+        string id,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null
+    )
+    {
+        var query = new GetTenantRolesQuery(id, page, pageSize, search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Create a new tenant with available permissions
+    /// Auto-creates {CODE}_SUPER_ADMIN and {CODE}_DEFAULT roles
     /// </summary>
     [HttpPost]
     [PermissionRequired("tenants.create")]
@@ -87,7 +134,8 @@ public class TenantsController : ControllerBase
             request.Code,
             request.ParentTenantId,
             request.Description,
-            request.Address
+            request.Address,
+            request.AvailablePermissionIds
         );
 
         var result = await _mediator.Send(command);
@@ -97,6 +145,7 @@ public class TenantsController : ControllerBase
             return result.Error.Type switch
             {
                 ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }

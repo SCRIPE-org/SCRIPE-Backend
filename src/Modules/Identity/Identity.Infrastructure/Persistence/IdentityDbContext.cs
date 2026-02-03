@@ -35,6 +35,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+    public DbSet<TenantPermission> TenantPermissions => Set<TenantPermission>();
 
     // Audit Log
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();

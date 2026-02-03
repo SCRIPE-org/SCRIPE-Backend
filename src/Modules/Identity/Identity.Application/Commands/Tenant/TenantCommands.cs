@@ -3,14 +3,15 @@ using Core.Application.Messaging;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Create a new tenant
+/// Create a new tenant with available permissions and auto-created roles
 /// </summary>
 public sealed record CreateTenantCommand(
     string Name,
     string Code,
     string? ParentTenantId,
     string? Description,
-    string? Address
+    string? Address,
+    List<string>? AvailablePermissionIds = null  // Encrypted permission IDs to assign to tenant
 ) : ICommand<string>;
 
 /// <summary>

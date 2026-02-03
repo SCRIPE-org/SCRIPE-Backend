@@ -294,3 +294,29 @@ public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
     }
 }
 
+public class TenantPermissionConfiguration : IEntityTypeConfiguration<TenantPermission>
+{
+    public void Configure(EntityTypeBuilder<TenantPermission> builder)
+    {
+        builder.ToTable("TenantPermissions");
+        
+        // Composite primary key
+        builder.HasKey(tp => new { tp.TenantId, tp.PermissionId });
+
+        builder.HasIndex(tp => tp.TenantId);
+        builder.HasIndex(tp => tp.PermissionId);
+
+        builder
+            .HasOne(tp => tp.Tenant)
+            .WithMany(t => t.TenantPermissions)
+            .HasForeignKey(tp => tp.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(tp => tp.Permission)
+            .WithMany(p => p.TenantPermissions)
+            .HasForeignKey(tp => tp.PermissionId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+

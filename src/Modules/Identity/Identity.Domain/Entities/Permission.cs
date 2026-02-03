@@ -45,4 +45,5 @@ public class Permission : Entity<Guid>
 
     // Navigation
     public virtual ICollection<RolePermission> RolePermissions { get; set; } = [];
+    public virtual ICollection<TenantPermission> TenantPermissions { get; set; } = [];
 }
