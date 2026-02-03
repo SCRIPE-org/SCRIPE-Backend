@@ -12,7 +12,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
     public async Task<Admin?> GetByUsernameAsync(string username, CancellationToken ct = default)
     {
-        return await AsNoTracking().FirstOrDefaultAsync(a => a.Username == username, ct);
+        // Do NOT use AsNoTracking here - the login handler needs to update FailedLoginAttempts
+        return await AsQueryable().FirstOrDefaultAsync(a => a.Username == username, ct);
     }
 
     public async Task<bool> UsernameExistsAsync(

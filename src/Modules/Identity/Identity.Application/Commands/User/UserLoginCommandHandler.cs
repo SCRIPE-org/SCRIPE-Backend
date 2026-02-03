@@ -3,8 +3,10 @@ using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.User;
 
@@ -15,19 +17,22 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly SecurityOptions _securityOptions;
 
     public UserLoginCommandHandler(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IOptions<SecurityOptions> securityOptions)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _passwordHasher = passwordHasher;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
+        _securityOptions = securityOptions.Value;
     }
 
     public async Task<Result<TokenResponse>> Handle(UserLoginCommand request, CancellationToken ct)
@@ -38,13 +43,28 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             return Error.Unauthorized("Invalid username or password");
         }
 
+        // Check if locked out
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        {
+            return Error.Unauthorized($"Account is locked until {user.LockoutEnd:g}");
+        }
+
         if (!user.IsActive)
         {
             return Error.Unauthorized("Account is deactivated");
         }
 
+        // Verify password
         if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
+            // Record failed attempt
+            user.FailedLoginAttempts++;
+            if (user.FailedLoginAttempts >= _securityOptions.MaxFailedAttempts)
+            {
+                user.LockoutEnd = DateTime.UtcNow.AddMinutes(_securityOptions.LockoutMinutes);
+            }
+            await _unitOfWork.SaveChangesAsync(ct);
+
             return Error.Unauthorized("Invalid username or password");
         }
 
@@ -77,7 +97,10 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
+        // Reset failed attempts on successful login
         user.LastLoginAt = DateTime.UtcNow;
+        user.FailedLoginAttempts = 0;
+        user.LockoutEnd = null;
         await _unitOfWork.SaveChangesAsync(ct);
 
         return new TokenResponse(
@@ -87,3 +110,4 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
         );
     }
 }
+

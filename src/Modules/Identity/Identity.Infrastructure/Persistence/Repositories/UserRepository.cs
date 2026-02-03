@@ -12,7 +12,8 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
 
     public async Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default)
     {
-        return await AsNoTracking().FirstOrDefaultAsync(u => u.Username == username, ct);
+        // Do NOT use AsNoTracking here - the login handler needs to update FailedLoginAttempts
+        return await AsQueryable().FirstOrDefaultAsync(u => u.Username == username, ct);
     }
 
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)

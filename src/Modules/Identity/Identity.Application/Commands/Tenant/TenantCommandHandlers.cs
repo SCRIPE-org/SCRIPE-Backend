@@ -194,9 +194,9 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
 
         // === AUTO-CREATE SUPER ADMIN USER ===
         // Create a super admin user for the tenant with default credentials
-        // Username: {tenant_code}_admin, Password: {tenant_code} (should be changed on first login)
+        // Username: {tenant_code}_admin, Password: P@ssw0rd (should be changed on first login)
         var superAdminUsername = $"{tenant.Code.ToLowerInvariant()}_admin";
-        var defaultPassword = tenant.Code; // User should change this on first login
+        const string defaultPassword = "P@ssw0rd"; // Default password - user should change on first login
         
         var superAdminUser = new Identity.Domain.Entities.Admin
         {
