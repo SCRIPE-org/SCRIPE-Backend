@@ -153,4 +153,19 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             .Select(t => t.Id)
             .ToListAsync(ct);
     }
+
+    public async Task<int> CountChildrenAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Where(t => t.ParentTenantId == tenantId)
+            .CountAsync(ct);
+    }
+
+    public async Task<int> CountAvailablePermissionsAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        return await context.TenantPermissions
+            .Where(tp => tp.TenantId == tenantId)
+            .CountAsync(ct);
+    }
 }

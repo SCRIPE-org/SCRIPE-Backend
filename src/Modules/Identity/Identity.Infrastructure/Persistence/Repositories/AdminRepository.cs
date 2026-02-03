@@ -251,4 +251,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         await context.SaveChangesAsync(ct);
         return transferred;
     }
+
+    public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Where(a => a.TenantId == tenantId)
+            .CountAsync(ct);
+    }
 }

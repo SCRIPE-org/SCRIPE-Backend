@@ -15,14 +15,17 @@ namespace Identity.Application.Commands.Tenant;
 /// - Store TenantPermissions 
 /// - Auto-create {CODE}_SUPER_ADMIN role with all selected permissions
 /// - Auto-create {CODE}_DEFAULT role with 0 permissions
+/// - Auto-create a super admin user with the SUPER_ADMIN role
 /// </summary>
 public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, string>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly IPermissionRepository _permissionRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IPasswordHasher _passwordHasher;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
@@ -30,9 +33,11 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
         IPermissionRepository permissionRepository,
         ITenantPermissionRepository tenantPermissionRepository,
         IIdEncryptionService idEncryption,
+        IPasswordHasher passwordHasher,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser
@@ -40,9 +45,11 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     {
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
         _idEncryption = idEncryption;
+        _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
@@ -185,11 +192,43 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
 
         await _roleRepository.AddAsync(defaultRole, ct);
 
+        // === AUTO-CREATE SUPER ADMIN USER ===
+        // Create a super admin user for the tenant with default credentials
+        // Username: {tenant_code}_admin, Password: {tenant_code} (should be changed on first login)
+        var superAdminUsername = $"{tenant.Code.ToLowerInvariant()}_admin";
+        var defaultPassword = tenant.Code; // User should change this on first login
+        
+        var superAdminUser = new Identity.Domain.Entities.Admin
+        {
+            Id = Guid.NewGuid(),
+            Username = superAdminUsername,
+            PasswordHash = _passwordHasher.Hash(defaultPassword),
+            FirstName = "Super",
+            LastName = "Admin",
+            TenantId = tenant.Id,
+            IsSuperAdmin = false, // Not a system super admin, just tenant super admin
+            IsActive = true,
+        };
+
+        // Assign the SuperAdmin role to this user
+        superAdminUser.AdminRoles.Add(new Identity.Domain.Entities.AdminRole
+        {
+            Id = Guid.NewGuid(),
+            AdminId = superAdminUser.Id,
+            RoleId = superAdminRole.Id,
+            TenantId = tenant.Id,
+            InheritToChildren = false,
+            AssignedBy = _currentUser.Id,
+        });
+
+        await _adminRepository.AddAsync(superAdminUser, ct);
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return _idEncryption.Encrypt(tenant.Id);
     }
 }
+
 
 /// <summary>
 /// Handler for UpdateTenantCommand

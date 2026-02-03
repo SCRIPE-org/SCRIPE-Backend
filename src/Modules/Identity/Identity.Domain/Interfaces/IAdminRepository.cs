@@ -79,4 +79,9 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// <param name="toRoleId">Role ID to transfer admins TO</param>
     /// <returns>Number of admin assignments transferred</returns>
     Task<int> TransferAdminsFromRoleToRoleAsync(Guid fromRoleId, Guid toRoleId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Count admins belonging to a specific tenant.
+    /// </summary>
+    Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
 }

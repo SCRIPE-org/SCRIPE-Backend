@@ -372,3 +372,72 @@ public sealed class GetTenantRolesQueryHandler
     }
 }
 
+/// <summary>
+/// Handler for GetTenantStatsQuery - get dashboard statistics for a tenant
+/// Requires: tenants.view permission
+/// </summary>
+public sealed class GetTenantStatsQueryHandler
+    : IQueryHandler<GetTenantStatsQuery, TenantStatsResponse>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IAdminRepository _adminRepository;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
+
+    public GetTenantStatsQueryHandler(
+        ITenantRepository tenantRepository,
+        IAdminRepository adminRepository,
+        IRoleRepository roleRepository,
+        IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _adminRepository = adminRepository;
+        _roleRepository = roleRepository;
+        _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
+    }
+
+    public async Task<Result<TenantStatsResponse>> Handle(
+        GetTenantStatsQuery request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+        {
+            return Error.NotFound("Invalid tenant ID");
+        }
+
+        // Verify tenant exists
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
+        if (tenant == null || tenant.IsDeleted)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope - must have access to this tenant
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound("Tenant not found"); // Don't reveal existence
+        }
+
+        // Fetch counts sequentially (DbContext is not thread-safe, cannot use Task.WhenAll)
+        var adminsCount = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
+        var rolesCount = await _roleRepository.CountByTenantIdAsync(tenantId, ct);
+        var subTenantsCount = await _tenantRepository.CountChildrenAsync(tenantId, ct);
+        var permissionsCount = await _tenantRepository.CountAvailablePermissionsAsync(tenantId, ct);
+
+        return new TenantStatsResponse
+        {
+            AdminsCount = adminsCount,
+            RolesCount = rolesCount,
+            SubTenantsCount = subTenantsCount,
+            PermissionsCount = permissionsCount
+        };
+    }
+}
+

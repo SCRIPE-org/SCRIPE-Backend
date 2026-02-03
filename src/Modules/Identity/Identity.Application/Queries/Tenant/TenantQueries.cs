@@ -48,3 +48,9 @@ public sealed record GetTenantRolesQuery(
     int PageSize = 20,
     string? Search = null
 ) : IQuery<PagedResult<RoleListResponse>>;
+
+/// <summary>
+/// Get statistics for a specific tenant (dashboard)
+/// Requires: tenants.view permission
+/// </summary>
+public sealed record GetTenantStatsQuery(string TenantId) : IQuery<TenantStatsResponse>;

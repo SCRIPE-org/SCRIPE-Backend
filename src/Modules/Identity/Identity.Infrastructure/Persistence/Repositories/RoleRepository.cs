@@ -128,4 +128,11 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .Distinct()
             .ToListAsync(ct);
     }
+
+    public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Where(r => r.TenantId == tenantId)
+            .CountAsync(ct);
+    }
 }

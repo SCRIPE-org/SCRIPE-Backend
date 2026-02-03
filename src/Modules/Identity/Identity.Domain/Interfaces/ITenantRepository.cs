@@ -42,4 +42,14 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     /// Gets all descendant tenant IDs using HierarchyPath.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Count direct child tenants (sub-tenants).
+    /// </summary>
+    Task<int> CountChildrenAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Count available permissions for a tenant.
+    /// </summary>
+    Task<int> CountAvailablePermissionsAsync(Guid tenantId, CancellationToken ct = default);
 }

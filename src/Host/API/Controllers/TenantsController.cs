@@ -75,6 +75,21 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
+    /// Get statistics for a specific tenant (dashboard)
+    /// </summary>
+    [HttpGet("{id}/stats")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(TenantStatsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTenantStats(string id)
+    {
+        var query = new GetTenantStatsQuery(id);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get admins for a specific tenant (drill-down)
     /// </summary>
     [HttpGet("{id}/admins")]

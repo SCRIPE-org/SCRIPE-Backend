@@ -43,4 +43,9 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Used for role deletion with fallback.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetAdminIdsByRoleIdAsync(Guid roleId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Count roles belonging to a specific tenant.
+    /// </summary>
+    Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
 }
