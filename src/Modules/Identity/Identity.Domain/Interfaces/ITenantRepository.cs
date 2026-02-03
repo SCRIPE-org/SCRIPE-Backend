@@ -32,4 +32,14 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     /// Gets all descendant tenants whose HierarchyPath starts with the given path.
     /// </summary>
     Task<IReadOnlyList<Tenant>> GetDescendantsAsync(string hierarchyPath, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets the count of all descendant tenants.
+    /// </summary>
+    Task<int> GetDescendantCountAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets all descendant tenant IDs using HierarchyPath.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(Guid tenantId, CancellationToken ct = default);
 }

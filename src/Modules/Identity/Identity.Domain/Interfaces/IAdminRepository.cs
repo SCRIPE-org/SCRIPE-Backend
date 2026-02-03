@@ -64,4 +64,19 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         bool? isActive = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Bulk soft delete all admins belonging to the specified tenant IDs.
+    /// Used for cascade tenant deletion.
+    /// </summary>
+    Task<int> BulkSoftDeleteByTenantIdsAsync(IEnumerable<Guid> tenantIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Transfer all admins from one role to another role.
+    /// Used for role deletion with fallback.
+    /// </summary>
+    /// <param name="fromRoleId">Role ID to transfer admins FROM</param>
+    /// <param name="toRoleId">Role ID to transfer admins TO</param>
+    /// <returns>Number of admin assignments transferred</returns>
+    Task<int> TransferAdminsFromRoleToRoleAsync(Guid fromRoleId, Guid toRoleId, CancellationToken ct = default);
 }

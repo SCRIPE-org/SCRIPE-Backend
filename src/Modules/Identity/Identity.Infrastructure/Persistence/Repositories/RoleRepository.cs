@@ -99,4 +99,31 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .Where(ar => ar.RoleId == roleId)
             .CountAsync(ct);
     }
+
+    public async Task<int> BulkSoftDeleteByTenantIdsAsync(
+        IEnumerable<Guid> tenantIds, 
+        CancellationToken ct = default)
+    {
+        var tenantIdList = tenantIds.ToList();
+        if (tenantIdList.Count == 0) return 0;
+
+        return await AsQueryable()
+            .Where(r => !r.IsDeleted && r.TenantId.HasValue && tenantIdList.Contains(r.TenantId.Value))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(r => r.IsDeleted, true)
+                    .SetProperty(r => r.DeletedAt, DateTime.UtcNow),
+                ct
+            );
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetAdminIdsByRoleIdAsync(Guid roleId, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        return await context.AdminRoles
+            .Where(ar => ar.RoleId == roleId)
+            .Select(ar => ar.AdminId)
+            .Distinct()
+            .ToListAsync(ct);
+    }
 }

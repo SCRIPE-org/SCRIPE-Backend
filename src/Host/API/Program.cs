@@ -63,6 +63,12 @@ app.UseHttpsRedirection();
 // Use environment-aware CORS policy
 app.UseCorsConfiguration(app.Environment);
 
+// Background Jobs Dashboard (accessible at /hangfire)
+app.UseBackgroundJobsConfiguration(builder.Configuration);
+
+// Register recurring jobs (hard delete cleanup, etc.)
+app.RegisterRecurringJobs(builder.Configuration);
+
 // Rate Limiting middleware
 app.UseRateLimitingConfiguration(builder.Configuration);
 

@@ -129,4 +129,28 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             .Where(t => !t.IsDeleted && t.HierarchyPath.StartsWith(hierarchyPath) && t.HierarchyPath != hierarchyPath)
             .ToListAsync(ct);
     }
+
+    public async Task<int> GetDescendantCountAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        var tenant = await GetByIdAsync(tenantId, ct);
+        if (tenant == null) return 0;
+
+        var pathPrefix = $"{tenant.HierarchyPath}{tenantId}/";
+        return await AsNoTracking()
+            .Where(t => !t.IsDeleted && t.HierarchyPath.StartsWith(pathPrefix))
+            .CountAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        var tenant = await GetByIdAsync(tenantId, ct);
+        if (tenant == null) return [];
+
+        var pathPrefix = $"{tenant.HierarchyPath}{tenantId}/";
+        return await AsNoTracking()
+            .Where(t => !t.IsDeleted && t.HierarchyPath.StartsWith(pathPrefix))
+            .OrderByDescending(t => t.HierarchyLevel) // Bottom-up for proper cascade order
+            .Select(t => t.Id)
+            .ToListAsync(ct);
+    }
 }

@@ -28,4 +28,7 @@ public sealed record UpdateTenantCommand(
 /// <summary>
 /// Delete a tenant (soft delete)
 /// </summary>
-public sealed record DeleteTenantCommand(string Id) : ICommand;
+/// <param name="Id">Encrypted tenant ID</param>
+/// <param name="CascadeChildren">If true, soft delete all descendant tenants, their admins, and roles</param>
+public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand;
+

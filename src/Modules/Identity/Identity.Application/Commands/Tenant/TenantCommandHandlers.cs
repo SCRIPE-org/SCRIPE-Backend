@@ -250,22 +250,29 @@ public sealed class UpdateTenantCommandHandler : ICommandHandler<UpdateTenantCom
 
 /// <summary>
 /// Handler for DeleteTenantCommand
+/// Supports cascade soft delete of entire tenant hierarchy
 /// </summary>
 public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCommand>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly IAdminRepository _adminRepository;
+    private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
 
     public DeleteTenantCommandHandler(
         ITenantRepository tenantRepository,
+        IAdminRepository adminRepository,
+        IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService
     )
     {
         _tenantRepository = tenantRepository;
+        _adminRepository = adminRepository;
+        _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -298,11 +305,37 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         // Check if tenant has children
         if (tenant.ChildTenants?.Count > 0)
         {
-            return Error.Validation(
-                "Cannot delete tenant with child tenants. Delete children first."
-            );
+            if (!request.CascadeChildren)
+            {
+                var childCount = await _tenantRepository.GetDescendantCountAsync(tenant.Id, ct);
+                return Error.Validation(
+                    $"Cannot delete tenant with {childCount} descendant(s). Set CascadeChildren=true to delete the entire hierarchy."
+                );
+            }
+
+            // CASCADE DELETE: Get all descendant tenant IDs using HierarchyPath
+            var descendantIds = await _tenantRepository.GetDescendantIdsAsync(tenant.Id, ct);
+            var allTenantIds = new List<Guid> { tenant.Id };
+            allTenantIds.AddRange(descendantIds);
+
+            // Soft delete all admins in these tenants
+            await _adminRepository.BulkSoftDeleteByTenantIdsAsync(allTenantIds, ct);
+
+            // Soft delete all roles in these tenants
+            await _roleRepository.BulkSoftDeleteByTenantIdsAsync(allTenantIds, ct);
+
+            // Soft delete all descendant tenants (bottom-up for integrity)
+            foreach (var descendantId in descendantIds.Reverse())
+            {
+                var descendant = await _tenantRepository.GetByIdAsync(descendantId, ct);
+                if (descendant != null && !descendant.IsDeleted)
+                {
+                    _tenantRepository.Delete(descendant);
+                }
+            }
         }
 
+        // Finally delete the target tenant
         _tenantRepository.Delete(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
 

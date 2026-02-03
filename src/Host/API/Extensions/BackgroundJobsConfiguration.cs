@@ -99,9 +99,51 @@ public static class BackgroundJobsConfiguration
             options.WorkerCount = Environment.ProcessorCount * 2;
             options.Queues = ["default", "emails", "critical"];
         });
+
+        // Register job options from configuration
+        services.Configure<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions>(
+            configuration.GetSection(Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions.SectionName));
+
+        // Register job classes for DI
+        services.AddScoped<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupJob>();
+
         } // Close if (settings.UseHangfire)
 
         return services;
+    }
+
+    /// <summary>
+    /// Register all recurring jobs with Hangfire.
+    /// Call this after app is built, typically in Program.cs.
+    /// </summary>
+    public static void RegisterRecurringJobs(this IApplicationBuilder app, IConfiguration configuration)
+    {
+        var settings = configuration
+            .GetSection(BackgroundJobsSettings.SectionName)
+            .Get<BackgroundJobsSettings>() ?? new BackgroundJobsSettings();
+
+        if (!settings.Enabled || !settings.UseHangfire)
+        {
+            return;
+        }
+
+        var cleanupOptions = configuration
+            .GetSection(Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions.SectionName)
+            .Get<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions>() 
+            ?? new Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions();
+
+        if (cleanupOptions.Enabled)
+        {
+            RecurringJob.AddOrUpdate<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupJob>(
+                "hard-delete-cleanup",
+                job => job.ExecuteAsync(CancellationToken.None),
+                cleanupOptions.CronExpression,
+                new RecurringJobOptions
+                {
+                    TimeZone = TimeZoneInfo.Local,
+                    MisfireHandling = MisfireHandlingMode.Relaxed
+                });
+        }
     }
 
     /// <summary>

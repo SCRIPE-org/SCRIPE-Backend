@@ -11,7 +11,9 @@ public sealed record UpdateRoleCommand(string Id, string Name, string? Descripti
 /// <summary>
 /// Delete role command
 /// </summary>
-public sealed record DeleteRoleCommand(string Id) : ICommand;
+/// <param name="Id">Encrypted role ID to delete</param>
+/// <param name="FallbackRoleId">Optional encrypted role ID to transfer admins to before deletion</param>
+public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null) : ICommand;
 
 /// <summary>
 /// Remove permission from role command

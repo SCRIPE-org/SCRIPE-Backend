@@ -188,4 +188,65 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             ct
         );
     }
+
+    public async Task<int> BulkSoftDeleteByTenantIdsAsync(
+        IEnumerable<Guid> tenantIds, 
+        CancellationToken ct = default)
+    {
+        var tenantIdList = tenantIds.ToList();
+        if (tenantIdList.Count == 0) return 0;
+
+        return await AsQueryable()
+            .Where(a => !a.IsDeleted && a.TenantId.HasValue && tenantIdList.Contains(a.TenantId.Value))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(a => a.IsDeleted, true)
+                    .SetProperty(a => a.DeletedAt, DateTime.UtcNow),
+                ct
+            );
+    }
+
+    public async Task<int> TransferAdminsFromRoleToRoleAsync(
+        Guid fromRoleId, 
+        Guid toRoleId, 
+        CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        
+        // Get all admin role assignments for the source role
+        var adminRoles = await context.AdminRoles
+            .Where(ar => ar.RoleId == fromRoleId)
+            .ToListAsync(ct);
+
+        if (adminRoles.Count == 0) return 0;
+
+        var transferred = 0;
+        foreach (var adminRole in adminRoles)
+        {
+            // Check if admin already has the target role in same tenant
+            var hasExisting = await context.AdminRoles
+                .AnyAsync(ar => ar.AdminId == adminRole.AdminId 
+                                && ar.RoleId == toRoleId 
+                                && ar.TenantId == adminRole.TenantId, ct);
+            
+            if (!hasExisting)
+            {
+                // Create new role assignment
+                context.AdminRoles.Add(new AdminRole
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminRole.AdminId,
+                    RoleId = toRoleId,
+                    TenantId = adminRole.TenantId
+                });
+                transferred++;
+            }
+            
+            // Remove old assignment
+            context.AdminRoles.Remove(adminRole);
+        }
+
+        await context.SaveChangesAsync(ct);
+        return transferred;
+    }
 }

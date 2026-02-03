@@ -31,4 +31,16 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Count how many admins have this role assigned
     /// </summary>
     Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Bulk soft delete all roles belonging to the specified tenant IDs.
+    /// Used for cascade tenant deletion.
+    /// </summary>
+    Task<int> BulkSoftDeleteByTenantIdsAsync(IEnumerable<Guid> tenantIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get all admin IDs that have this role assigned.
+    /// Used for role deletion with fallback.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetAdminIdsByRoleIdAsync(Guid roleId, CancellationToken ct = default);
 }

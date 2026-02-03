@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -105,22 +106,26 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
 
 /// <summary>
 /// Handler for DeleteRoleCommand
+/// Supports admin transfer to fallback role before deletion
 /// </summary>
 public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand>
 {
     private readonly IRoleRepository _roleRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
 
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
+        IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService
     )
     {
         _roleRepository = roleRepository;
+        _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -145,11 +150,16 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
             return Error.Validation("Cannot delete system roles");
         }
 
+        if (!role.IsDeletable)
+        {
+            return Error.Validation("This role cannot be deleted");
+        }
+
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.delete", ct);
         if (accessibleTenantIds != null)
         {
-             if (!role.TenantId.HasValue)
+            if (!role.TenantId.HasValue)
             {
                 return Error.NotFound("Role not found");
             }
@@ -158,6 +168,41 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
             {
                 return Error.NotFound("Role not found");
             }
+        }
+
+        // Check if role has admins
+        var adminCount = await _roleRepository.CountAdminsWithRoleAsync(id, ct);
+        if (adminCount > 0)
+        {
+            if (string.IsNullOrEmpty(request.FallbackRoleId))
+            {
+                // Return warning with admin count
+                return Error.Validation(
+                    $"Cannot delete role with {adminCount} assigned admin(s). Provide a FallbackRoleId to transfer admins before deletion."
+                );
+            }
+
+            // Validate fallback role
+            var fallbackId = _idEncryption.Decrypt(request.FallbackRoleId);
+            if (fallbackId == Guid.Empty)
+            {
+                return Error.NotFound("Invalid fallback role ID");
+            }
+
+            var fallbackRole = await _roleRepository.GetByIdAsync(fallbackId, ct);
+            if (fallbackRole == null)
+            {
+                return Error.NotFound("Fallback role not found");
+            }
+
+            // Ensure fallback role is in same tenant
+            if (role.TenantId != fallbackRole.TenantId)
+            {
+                return Error.Validation("Fallback role must be in the same tenant");
+            }
+
+            // Transfer admins to fallback role via repository
+            await _adminRepository.TransferAdminsFromRoleToRoleAsync(id, fallbackId, ct);
         }
 
         _roleRepository.Delete(role);
