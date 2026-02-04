@@ -37,6 +37,21 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         await _context.TenantPermissions.AddRangeAsync(tenantPermissions, ct);
     }
 
+    public async Task AddAsync(TenantPermission tenantPermission, CancellationToken ct)
+    {
+        await _context.TenantPermissions.AddAsync(tenantPermission, ct);
+    }
+
+    public async Task DeleteAsync(Guid tenantId, Guid permissionId, CancellationToken ct)
+    {
+        var entity = await _context.TenantPermissions
+            .FirstOrDefaultAsync(tp => tp.TenantId == tenantId && tp.PermissionId == permissionId, ct);
+        if (entity != null)
+        {
+            _context.TenantPermissions.Remove(entity);
+        }
+    }
+
     public async Task<bool> TenantHasPermissionAsync(Guid tenantId, Guid permissionId, CancellationToken ct)
     {
         return await _context.TenantPermissions
@@ -44,3 +59,4 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             .AnyAsync(tp => tp.TenantId == tenantId && tp.PermissionId == permissionId, ct);
     }
 }
+

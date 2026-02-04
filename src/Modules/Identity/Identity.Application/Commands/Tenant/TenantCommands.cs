@@ -32,3 +32,14 @@ public sealed record UpdateTenantCommand(
 /// <param name="CascadeChildren">If true, soft delete all descendant tenants, their admins, and roles</param>
 public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand;
 
+/// <summary>
+/// Update a tenant's available permissions
+/// Validates that requested permissions are subset of parent's permissions (or all for system admin)
+/// </summary>
+/// <param name="TenantId">Encrypted tenant ID</param>
+/// <param name="PermissionIds">List of encrypted permission IDs to assign</param>
+public sealed record UpdateTenantPermissionsCommand(
+    string TenantId,
+    List<string> PermissionIds
+) : ICommand;
+

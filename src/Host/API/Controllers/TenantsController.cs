@@ -382,4 +382,31 @@ public class TenantsController : ControllerBase
 
         return NoContent();
     }
+
+    /// <summary>
+    /// Update a tenant's available permissions
+    /// </summary>
+    [HttpPut("{id}/permissions")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> UpdateTenantPermissions(string id, [FromBody] UpdateTenantPermissionsRequest request)
+    {
+        var command = new UpdateTenantPermissionsCommand(id, request.PermissionIds);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
+    }
 }
+
