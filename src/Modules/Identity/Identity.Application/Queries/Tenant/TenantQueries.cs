@@ -54,3 +54,48 @@ public sealed record GetTenantRolesQuery(
 /// Requires: tenants.view permission
 /// </summary>
 public sealed record GetTenantStatsQuery(string TenantId) : IQuery<TenantStatsResponse>;
+
+/// <summary>
+/// Get direct children of the current user's tenant
+/// For /tenants page - shows only MY direct children (not my own tenant)
+/// Requires: tenants.view permission
+/// </summary>
+public sealed record GetMyChildrenQuery(string? Search = null) : IQuery<List<TenantTreeNode>>;
+
+/// <summary>
+/// Get direct children of a specific tenant
+/// For /tenants/{id}/children tab - shows only DIRECT children of specified parent
+/// Requires: tenants.view permission
+/// </summary>
+public sealed record GetTenantChildrenQuery(string ParentTenantId, string? Search = null) 
+    : IQuery<List<TenantTreeNode>>;
+
+/// <summary>
+/// Get settings for a specific tenant
+/// Requires: tenants.view permission
+/// </summary>
+public sealed record GetTenantSettingsQuery(string TenantId) : IQuery<TenantSettingsResponse>;
+
+/// <summary>
+/// Update settings for a specific tenant
+/// Requires: tenants.update permission
+/// </summary>
+public sealed record UpdateTenantSettingsCommand(
+    string TenantId,
+    int? MaxAdmins,
+    int? MaxRoles,
+    int? MaxSubTenants,
+    int? PasswordMinLength,
+    bool? PasswordRequireUppercase,
+    bool? PasswordRequireNumber,
+    bool? PasswordRequireSpecial,
+    int? PasswordExpiryDays,
+    int? LoginLockoutThreshold,
+    int? LoginLockoutMinutes,
+    bool? Require2FA,
+    int? AuditRetentionDays,
+    bool? AuditEnabled,
+    string? LogoUrl,
+    string? PrimaryColor,
+    string? CompanyName
+) : Core.Application.Messaging.ICommand;

@@ -441,3 +441,319 @@ public sealed class GetTenantStatsQueryHandler
     }
 }
 
+/// <summary>
+/// Handler for GetMyChildrenQuery - get direct children of current user's tenant
+/// For /tenants page - shows only MY direct children (not my own tenant)
+/// Requires: tenants.view permission
+/// </summary>
+public sealed class GetMyChildrenQueryHandler
+    : IQueryHandler<GetMyChildrenQuery, List<TenantTreeNode>>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly IMapper _mapper;
+
+    public GetMyChildrenQueryHandler(
+        ITenantRepository tenantRepository,
+        ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
+        IMapper mapper
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<List<TenantTreeNode>>> Handle(
+        GetMyChildrenQuery request,
+        CancellationToken ct
+    )
+    {
+        // Get accessible tenant IDs based on user's scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        
+        // Get all tenants
+        var allTenants = await _tenantRepository.GetAllAsync(ct);
+        var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
+
+        // SECURITY: Filter to only accessible tenants
+        if (accessibleTenantIds != null)
+        {
+            activeTenants = activeTenants
+                .Where(t => accessibleTenantIds.Contains(t.Id))
+                .ToList();
+        }
+
+        // Get ONLY direct children of current user's tenant
+        // System admins (TenantId = null) see root tenants (ParentTenantId = null)
+        var myTenantId = _currentUser.TenantId;
+        
+        var children = activeTenants
+            .Where(t => t.ParentTenantId == myTenantId)
+            .OrderBy(t => t.Name)
+            .ToList();
+
+        // Apply search filter if provided
+        if (!string.IsNullOrEmpty(request.Search))
+        {
+            var searchLower = request.Search.ToLower();
+            children = children
+                .Where(t => t.Name.ToLower().Contains(searchLower) || 
+                            t.Code.ToLower().Contains(searchLower))
+                .ToList();
+        }
+
+        // Map to tree nodes (without recursive children for performance)
+        var result = children.Select(t => _mapper.Map<TenantTreeNode>(t) with
+        {
+            Children = [] // Return flat list, frontend can expand as needed
+        }).ToList();
+
+        return result;
+    }
+}
+
+/// <summary>
+/// Handler for GetTenantChildrenQuery - get direct children of a specific tenant
+/// For /tenants/{id}/children tab - shows only DIRECT children of specified parent
+/// Requires: tenants.view permission
+/// </summary>
+public sealed class GetTenantChildrenQueryHandler
+    : IQueryHandler<GetTenantChildrenQuery, List<TenantTreeNode>>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly IMapper _mapper;
+
+    public GetTenantChildrenQueryHandler(
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService,
+        IMapper mapper
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<List<TenantTreeNode>>> Handle(
+        GetTenantChildrenQuery request,
+        CancellationToken ct
+    )
+    {
+        // Decrypt parent tenant ID
+        var parentId = _idEncryption.Decrypt(request.ParentTenantId);
+        if (parentId == Guid.Empty)
+        {
+            return Error.NotFound("Invalid parent tenant ID");
+        }
+
+        // Verify parent tenant exists
+        var parentTenant = await _tenantRepository.GetByIdAsync(parentId, ct);
+        if (parentTenant == null || parentTenant.IsDeleted)
+        {
+            return Error.NotFound("Parent tenant not found");
+        }
+
+        // Get accessible tenant IDs based on user's scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        
+        // Verify user has access to parent tenant
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(parentId))
+        {
+            return Error.NotFound("Parent tenant not found"); // Don't reveal existence
+        }
+
+        // Get all tenants
+        var allTenants = await _tenantRepository.GetAllAsync(ct);
+        var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
+
+        // SECURITY: Filter to only accessible tenants
+        if (accessibleTenantIds != null)
+        {
+            activeTenants = activeTenants
+                .Where(t => accessibleTenantIds.Contains(t.Id))
+                .ToList();
+        }
+
+        // Get ONLY direct children of the specified parent
+        var children = activeTenants
+            .Where(t => t.ParentTenantId == parentId)
+            .OrderBy(t => t.Name)
+            .ToList();
+
+        // Apply search filter if provided
+        if (!string.IsNullOrEmpty(request.Search))
+        {
+            var searchLower = request.Search.ToLower();
+            children = children
+                .Where(t => t.Name.ToLower().Contains(searchLower) || 
+                            t.Code.ToLower().Contains(searchLower))
+                .ToList();
+        }
+
+        // Map to tree nodes (without recursive children for performance)
+        var result = children.Select(t => _mapper.Map<TenantTreeNode>(t) with
+        {
+            Children = [] // Return flat list, frontend can expand as needed
+        }).ToList();
+
+        return result;
+    }
+}
+
+/// <summary>
+/// Handler for GetTenantSettingsQuery - get settings for a specific tenant
+/// Requires: tenants.view permission
+/// </summary>
+public sealed class GetTenantSettingsQueryHandler
+    : IQueryHandler<GetTenantSettingsQuery, TenantSettingsResponse>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
+
+    public GetTenantSettingsQueryHandler(
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
+    }
+
+    public async Task<Result<TenantSettingsResponse>> Handle(
+        GetTenantSettingsQuery request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+        {
+            return Error.NotFound("Invalid tenant ID");
+        }
+
+        // Verify tenant exists
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        if (tenant == null || tenant.IsDeleted)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Return settings (or defaults if none exist)
+        var settings = tenant.Settings;
+        return new TenantSettingsResponse
+        {
+            MaxAdmins = settings?.MaxAdmins ?? -1,
+            MaxRoles = settings?.MaxRoles ?? -1,
+            MaxSubTenants = settings?.MaxSubTenants ?? -1,
+            PasswordMinLength = settings?.PasswordMinLength ?? 8,
+            PasswordRequireUppercase = settings?.PasswordRequireUppercase ?? true,
+            PasswordRequireNumber = settings?.PasswordRequireNumber ?? true,
+            PasswordRequireSpecial = settings?.PasswordRequireSpecial ?? false,
+            PasswordExpiryDays = settings?.PasswordExpiryDays,
+            LoginLockoutThreshold = settings?.LoginLockoutThreshold ?? 5,
+            LoginLockoutMinutes = settings?.LoginLockoutMinutes ?? 15,
+            Require2FA = settings?.Require2FA ?? false,
+            AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
+            AuditEnabled = settings?.AuditEnabled ?? true,
+            LogoUrl = settings?.LogoUrl,
+            PrimaryColor = settings?.PrimaryColor,
+            CompanyName = settings?.CompanyName
+        };
+    }
+}
+
+/// <summary>
+/// Handler for UpdateTenantSettingsCommand - update settings for a specific tenant
+/// Requires: tenants.update permission
+/// </summary>
+public sealed class UpdateTenantSettingsCommandHandler
+    : Core.Application.Messaging.ICommandHandler<UpdateTenantSettingsCommand>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly Core.Domain.Abstractions.IUnitOfWork _unitOfWork;
+
+    public UpdateTenantSettingsCommandHandler(
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService,
+        Core.Domain.Abstractions.IUnitOfWork unitOfWork
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(
+        UpdateTenantSettingsCommand request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+        {
+            return Error.NotFound("Invalid tenant ID");
+        }
+
+        // Verify tenant exists
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        if (tenant == null || tenant.IsDeleted)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.update", ct);
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Create or update settings
+        var settings = tenant.Settings ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
+        
+        // Apply updates (only if value provided)
+        if (request.MaxAdmins.HasValue) settings.MaxAdmins = request.MaxAdmins.Value;
+        if (request.MaxRoles.HasValue) settings.MaxRoles = request.MaxRoles.Value;
+        if (request.MaxSubTenants.HasValue) settings.MaxSubTenants = request.MaxSubTenants.Value;
+        if (request.PasswordMinLength.HasValue) settings.PasswordMinLength = request.PasswordMinLength.Value;
+        if (request.PasswordRequireUppercase.HasValue) settings.PasswordRequireUppercase = request.PasswordRequireUppercase.Value;
+        if (request.PasswordRequireNumber.HasValue) settings.PasswordRequireNumber = request.PasswordRequireNumber.Value;
+        if (request.PasswordRequireSpecial.HasValue) settings.PasswordRequireSpecial = request.PasswordRequireSpecial.Value;
+        if (request.PasswordExpiryDays.HasValue) settings.PasswordExpiryDays = request.PasswordExpiryDays.Value;
+        if (request.LoginLockoutThreshold.HasValue) settings.LoginLockoutThreshold = request.LoginLockoutThreshold.Value;
+        if (request.LoginLockoutMinutes.HasValue) settings.LoginLockoutMinutes = request.LoginLockoutMinutes.Value;
+        if (request.Require2FA.HasValue) settings.Require2FA = request.Require2FA.Value;
+        if (request.AuditRetentionDays.HasValue) settings.AuditRetentionDays = request.AuditRetentionDays.Value;
+        if (request.AuditEnabled.HasValue) settings.AuditEnabled = request.AuditEnabled.Value;
+        if (request.LogoUrl != null) settings.LogoUrl = request.LogoUrl;
+        if (request.PrimaryColor != null) settings.PrimaryColor = request.PrimaryColor;
+        if (request.CompanyName != null) settings.CompanyName = request.CompanyName;
+
+        tenant.Settings = settings;
+        _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

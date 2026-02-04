@@ -1,0 +1,61 @@
+namespace Identity.Application.DTOs.Tenant;
+
+/// <summary>
+/// Tenant settings response DTO
+/// </summary>
+public record TenantSettingsResponse
+{
+    // Quota settings
+    public int MaxAdmins { get; init; } = -1;
+    public int MaxRoles { get; init; } = -1;
+    public int MaxSubTenants { get; init; } = -1;
+
+    // Security settings
+    public int PasswordMinLength { get; init; } = 8;
+    public bool PasswordRequireUppercase { get; init; } = true;
+    public bool PasswordRequireNumber { get; init; } = true;
+    public bool PasswordRequireSpecial { get; init; } = false;
+    public int? PasswordExpiryDays { get; init; }
+    public int LoginLockoutThreshold { get; init; } = 5;
+    public int LoginLockoutMinutes { get; init; } = 15;
+    public bool Require2FA { get; init; } = false;
+
+    // Audit settings
+    public int AuditRetentionDays { get; init; } = 90;
+    public bool AuditEnabled { get; init; } = true;
+
+    // Branding settings
+    public string? LogoUrl { get; init; }
+    public string? PrimaryColor { get; init; }
+    public string? CompanyName { get; init; }
+}
+
+/// <summary>
+/// Request to update tenant settings
+/// </summary>
+public record UpdateTenantSettingsRequest
+{
+    // Quota settings (null = don't change)
+    public int? MaxAdmins { get; init; }
+    public int? MaxRoles { get; init; }
+    public int? MaxSubTenants { get; init; }
+
+    // Security settings (null = don't change)
+    public int? PasswordMinLength { get; init; }
+    public bool? PasswordRequireUppercase { get; init; }
+    public bool? PasswordRequireNumber { get; init; }
+    public bool? PasswordRequireSpecial { get; init; }
+    public int? PasswordExpiryDays { get; init; }
+    public int? LoginLockoutThreshold { get; init; }
+    public int? LoginLockoutMinutes { get; init; }
+    public bool? Require2FA { get; init; }
+
+    // Audit settings (null = don't change)
+    public int? AuditRetentionDays { get; init; }
+    public bool? AuditEnabled { get; init; }
+
+    // Branding settings (null = don't change)
+    public string? LogoUrl { get; init; }
+    public string? PrimaryColor { get; init; }
+    public string? CompanyName { get; init; }
+}

@@ -69,6 +69,42 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
+    /// Get MY direct children tenants (for /tenants page)
+    /// Returns ONLY direct children of the current user's tenant
+    /// System admins see root-level tenants
+    /// </summary>
+    [HttpGet("myChildren")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyChildren([FromQuery] string? search = null)
+    {
+        var query = new GetMyChildrenQuery(search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get direct children of a specific tenant (for sub-tenants tab)
+    /// Returns ONLY direct children of the specified parent tenant
+    /// </summary>
+    [HttpGet("{id}/children")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTenantChildren(string id, [FromQuery] string? search = null)
+    {
+        var query = new GetTenantChildrenQuery(id, search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get tenant by ID
     /// </summary>
     [HttpGet("{id}")]
@@ -96,6 +132,55 @@ public class TenantsController : ControllerBase
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get settings for a specific tenant
+    /// </summary>
+    [HttpGet("{id}/settings")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(TenantSettingsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTenantSettings(string id)
+    {
+        var query = new GetTenantSettingsQuery(id);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Update settings for a specific tenant
+    /// </summary>
+    [HttpPut("{id}/settings")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateTenantSettings(string id, [FromBody] UpdateTenantSettingsRequest request)
+    {
+        var command = new UpdateTenantSettingsCommand(
+            id,
+            request.MaxAdmins,
+            request.MaxRoles,
+            request.MaxSubTenants,
+            request.PasswordMinLength,
+            request.PasswordRequireUppercase,
+            request.PasswordRequireNumber,
+            request.PasswordRequireSpecial,
+            request.PasswordExpiryDays,
+            request.LoginLockoutThreshold,
+            request.LoginLockoutMinutes,
+            request.Require2FA,
+            request.AuditRetentionDays,
+            request.AuditEnabled,
+            request.LogoUrl,
+            request.PrimaryColor,
+            request.CompanyName
+        );
+        
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>

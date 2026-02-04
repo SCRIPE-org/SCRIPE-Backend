@@ -36,6 +36,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
     public DbSet<TenantPermission> TenantPermissions => Set<TenantPermission>();
+    public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
 
     // Audit Log
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -49,6 +50,13 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
         
         // Configure indexes
         ConfigureIndexes(modelBuilder);
+        
+        // Configure TenantSettings one-to-one relationship
+        modelBuilder.Entity<Tenant>()
+            .HasOne(t => t.Settings)
+            .WithOne(s => s.Tenant)
+            .HasForeignKey<TenantSettings>(s => s.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 
     private static void ConfigureIndexes(ModelBuilder modelBuilder)
