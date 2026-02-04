@@ -43,6 +43,12 @@ public class Admin : AggregateRoot<Guid>
 
     public DateTime? LockoutEnd { get; set; }
 
+    /// <summary>
+    /// When the password was last changed, used for password expiry enforcement.
+    /// Set when password is first created or changed.
+    /// </summary>
+    public DateTime? PasswordLastChanged { get; set; }
+
     // 2FA/MFA Fields
     public bool IsTwoFactorEnabled { get; set; }
 

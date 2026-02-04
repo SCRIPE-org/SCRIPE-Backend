@@ -757,3 +757,150 @@ public sealed class UpdateTenantSettingsCommandHandler
         return Result.Success();
     }
 }
+
+/// <summary>
+/// Handler for GetMyTenantSettingsQuery - get settings for current user's tenant
+/// Requires: tenant_settings.view permission
+/// </summary>
+public sealed class GetMyTenantSettingsQueryHandler
+    : IQueryHandler<GetMyTenantSettingsQuery, TenantSettingsResponse>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly ICurrentUser _currentUser;
+
+    public GetMyTenantSettingsQueryHandler(
+        ITenantRepository tenantRepository,
+        ICurrentUser currentUser
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<TenantSettingsResponse>> Handle(
+        GetMyTenantSettingsQuery request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Validation("System administrators do not have tenant settings. Please select a specific tenant.");
+        }
+
+        // Fetch tenant with settings and parent settings (for inheritance)
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings", "ParentTenant.Settings"], ct);
+        if (tenant == null || tenant.IsDeleted)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Get effective settings (with inheritance)
+        var settings = GetEffectiveSettings(tenant);
+        
+        return new TenantSettingsResponse
+        {
+            MaxAdmins = settings?.MaxAdmins ?? -1,
+            MaxRoles = settings?.MaxRoles ?? -1,
+            MaxSubTenants = settings?.MaxSubTenants ?? -1,
+            PasswordMinLength = settings?.PasswordMinLength ?? 8,
+            PasswordRequireUppercase = settings?.PasswordRequireUppercase ?? true,
+            PasswordRequireNumber = settings?.PasswordRequireNumber ?? true,
+            PasswordRequireSpecial = settings?.PasswordRequireSpecial ?? false,
+            PasswordExpiryDays = settings?.PasswordExpiryDays,
+            LoginLockoutThreshold = settings?.LoginLockoutThreshold ?? 5,
+            LoginLockoutMinutes = settings?.LoginLockoutMinutes ?? 15,
+            Require2FA = settings?.Require2FA ?? false,
+            AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
+            AuditEnabled = settings?.AuditEnabled ?? true,
+            LogoUrl = settings?.LogoUrl,
+            PrimaryColor = settings?.PrimaryColor,
+            CompanyName = settings?.CompanyName
+        };
+    }
+
+    private static Identity.Domain.Entities.TenantSettings? GetEffectiveSettings(Identity.Domain.Entities.Tenant tenant)
+    {
+        // If tenant has own settings, use them
+        if (tenant.Settings != null)
+            return tenant.Settings;
+            
+        // Otherwise inherit from parent
+        if (tenant.ParentTenant?.Settings != null)
+            return tenant.ParentTenant.Settings;
+            
+        return null;
+    }
+}
+
+/// <summary>
+/// Handler for UpdateMyTenantSettingsCommand - update settings for current user's tenant
+/// Requires: tenant_settings.update permission
+/// </summary>
+public sealed class UpdateMyTenantSettingsCommandHandler
+    : Core.Application.Messaging.ICommandHandler<UpdateMyTenantSettingsCommand>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly Core.Domain.Abstractions.IUnitOfWork _unitOfWork;
+
+    public UpdateMyTenantSettingsCommandHandler(
+        ITenantRepository tenantRepository,
+        ICurrentUser currentUser,
+        Core.Domain.Abstractions.IUnitOfWork unitOfWork
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _currentUser = currentUser;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(
+        UpdateMyTenantSettingsCommand request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+        {
+            return Error.Validation("System administrators do not have tenant settings. Use the tenant management page to configure specific tenant settings.");
+        }
+
+        // Fetch tenant with settings
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
+        if (tenant == null || tenant.IsDeleted)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Create settings if none exist
+        var settings = tenant.Settings ?? new Identity.Domain.Entities.TenantSettings
+        {
+            TenantId = tenantId.Value
+        };
+
+        // Apply updates (only if value provided)
+        if (request.MaxAdmins.HasValue) settings.MaxAdmins = request.MaxAdmins.Value;
+        if (request.MaxRoles.HasValue) settings.MaxRoles = request.MaxRoles.Value;
+        if (request.MaxSubTenants.HasValue) settings.MaxSubTenants = request.MaxSubTenants.Value;
+        if (request.PasswordMinLength.HasValue) settings.PasswordMinLength = request.PasswordMinLength.Value;
+        if (request.PasswordRequireUppercase.HasValue) settings.PasswordRequireUppercase = request.PasswordRequireUppercase.Value;
+        if (request.PasswordRequireNumber.HasValue) settings.PasswordRequireNumber = request.PasswordRequireNumber.Value;
+        if (request.PasswordRequireSpecial.HasValue) settings.PasswordRequireSpecial = request.PasswordRequireSpecial.Value;
+        if (request.PasswordExpiryDays.HasValue) settings.PasswordExpiryDays = request.PasswordExpiryDays.Value;
+        if (request.LoginLockoutThreshold.HasValue) settings.LoginLockoutThreshold = request.LoginLockoutThreshold.Value;
+        if (request.LoginLockoutMinutes.HasValue) settings.LoginLockoutMinutes = request.LoginLockoutMinutes.Value;
+        if (request.Require2FA.HasValue) settings.Require2FA = request.Require2FA.Value;
+        if (request.AuditRetentionDays.HasValue) settings.AuditRetentionDays = request.AuditRetentionDays.Value;
+        if (request.AuditEnabled.HasValue) settings.AuditEnabled = request.AuditEnabled.Value;
+        if (request.LogoUrl != null) settings.LogoUrl = request.LogoUrl;
+        if (request.PrimaryColor != null) settings.PrimaryColor = request.PrimaryColor;
+        if (request.CompanyName != null) settings.CompanyName = request.CompanyName;
+
+        tenant.Settings = settings;
+        _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

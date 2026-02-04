@@ -87,6 +87,60 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
+    /// Get MY tenant settings (current user's tenant)
+    /// For the /settings/tenant page
+    /// </summary>
+    [HttpGet("my/settings")]
+    [PermissionRequired("tenant_settings.view")]
+    [ProducesResponseType(typeof(TenantSettingsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetMyTenantSettings()
+    {
+        var query = new GetMyTenantSettingsQuery();
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Update MY tenant settings (current user's tenant)
+    /// For the /settings/tenant page
+    /// </summary>
+    [HttpPut("my/settings")]
+    [PermissionRequired("tenant_settings.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateMyTenantSettings([FromBody] UpdateTenantSettingsRequest request)
+    {
+        var command = new UpdateMyTenantSettingsCommand(
+            request.MaxAdmins,
+            request.MaxRoles,
+            request.MaxSubTenants,
+            request.PasswordMinLength,
+            request.PasswordRequireUppercase,
+            request.PasswordRequireNumber,
+            request.PasswordRequireSpecial,
+            request.PasswordExpiryDays,
+            request.LoginLockoutThreshold,
+            request.LoginLockoutMinutes,
+            request.Require2FA,
+            request.AuditRetentionDays,
+            request.AuditEnabled,
+            request.LogoUrl,
+            request.PrimaryColor,
+            request.CompanyName
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get direct children of a specific tenant (for sub-tenants tab)
     /// Returns ONLY direct children of the specified parent tenant
     /// </summary>

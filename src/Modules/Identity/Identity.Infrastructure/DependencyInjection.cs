@@ -117,6 +117,10 @@ public static class DependencyInjection
             TenantHierarchyService
         >();
 
+        // Register tenant settings enforcement services
+        services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
+        services.AddScoped<ITenantQuotaService, TenantQuotaService>();
+
         // Configure JWT Authentication
         var jwtSecret =
             configuration["Jwt:Secret"] ?? "change-this-to-a-secure-secret-key-min-32-chars";

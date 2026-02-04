@@ -99,3 +99,34 @@ public sealed record UpdateTenantSettingsCommand(
     string? PrimaryColor,
     string? CompanyName
 ) : Core.Application.Messaging.ICommand;
+
+/// <summary>
+/// Get MY tenant settings (current user's tenant)
+/// Requires: tenant_settings.view permission
+/// Uses ICurrentUser.TenantId to determine which tenant
+/// </summary>
+public sealed record GetMyTenantSettingsQuery() : IQuery<TenantSettingsResponse>;
+
+/// <summary>
+/// Update MY tenant settings (current user's tenant)
+/// Requires: tenant_settings.update permission
+/// Uses ICurrentUser.TenantId to determine which tenant
+/// </summary>
+public sealed record UpdateMyTenantSettingsCommand(
+    int? MaxAdmins,
+    int? MaxRoles,
+    int? MaxSubTenants,
+    int? PasswordMinLength,
+    bool? PasswordRequireUppercase,
+    bool? PasswordRequireNumber,
+    bool? PasswordRequireSpecial,
+    int? PasswordExpiryDays,
+    int? LoginLockoutThreshold,
+    int? LoginLockoutMinutes,
+    bool? Require2FA,
+    int? AuditRetentionDays,
+    bool? AuditEnabled,
+    string? LogoUrl,
+    string? PrimaryColor,
+    string? CompanyName
+) : Core.Application.Messaging.ICommand;

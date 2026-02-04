@@ -88,6 +88,10 @@ public class DatabaseSeeder : IHostedService
                 // === SYSTEM MANAGEMENT (2 permissions) ===
                 CreatePermission("system", "impersonate", "System-wide impersonation", "System Management", "System Impersonation", "انتحال صفة النظام"),
                 CreatePermission("system", "manage_settings", "Manage system settings", "System Management", "System Settings", "إعدادات النظام"),
+                
+                // === TENANT SETTINGS (2 permissions) - For My Tenant Settings page ===
+                CreatePermission("tenant_settings", "view", "View my tenant settings", "Tenant Settings", "View Tenant Settings", "عرض إعدادات المستأجر"),
+                CreatePermission("tenant_settings", "update", "Update my tenant settings", "Tenant Settings", "Update Tenant Settings", "تعديل إعدادات المستأجر"),
             };
 
             await context.Permissions.AddRangeAsync(permissions, cancellationToken);
@@ -322,6 +326,20 @@ public class DatabaseSeeder : IHostedService
                     Order = 2,
                     ParentMenuItemId = settingsId,
                     Resource = "menus",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+                // My Tenant Settings (for tenant admins to configure their tenant)
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "settings-tenant",
+                    Name = "nav.tenant_settings",
+                    Href = "/settings/tenant",
+                    Icon = "Building",
+                    Order = 3,
+                    ParentMenuItemId = settingsId,
+                    Resource = "tenant_settings",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
                 }

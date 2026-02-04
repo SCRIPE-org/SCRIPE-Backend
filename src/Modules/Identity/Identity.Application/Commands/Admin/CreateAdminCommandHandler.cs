@@ -10,6 +10,7 @@ namespace Identity.Application.Commands.Admin;
 
 /// <summary>
 /// Handler for create admin command
+/// Enforces tenant-specific password policies and quota limits.
 /// </summary>
 public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminCommand, string>
 {
@@ -18,13 +19,17 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ITenantPasswordValidator _passwordValidator;
+    private readonly ITenantQuotaService _quotaService;
 
     public CreateAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
         IPasswordHasher passwordHasher,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        ITenantPasswordValidator passwordValidator,
+        ITenantQuotaService quotaService
     )
     {
         _adminRepository = adminRepository;
@@ -32,10 +37,33 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         _passwordHasher = passwordHasher;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _passwordValidator = passwordValidator;
+        _quotaService = quotaService;
     }
 
     public async Task<Result<string>> Handle(CreateAdminCommand request, CancellationToken ct)
     {
+        // ===== ENFORCE TENANT SETTINGS =====
+        
+        // 1. Validate password against tenant security policies
+        var passwordResult = await _passwordValidator.ValidateAsync(request.Password, request.TenantId, ct);
+        if (passwordResult.IsFailure)
+        {
+            return Error.Validation(passwordResult.Error.Message);
+        }
+
+        // 2. Check admin quota (only for tenant admins, not system)
+        if (request.TenantId.HasValue)
+        {
+            var quotaResult = await _quotaService.CanCreateAdminAsync(request.TenantId.Value, ct);
+            if (quotaResult.IsFailure)
+            {
+                return Error.Validation(quotaResult.Error.Message);
+            }
+        }
+
+        // ===== EXISTING VALIDATION =====
+        
         // Validate role exists
         var roleId = _idEncryption.Decrypt(request.RoleId);
         var role = await _roleRepository.GetByIdAsync(roleId, ct);
@@ -62,6 +90,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             CreatedAt = DateTime.UtcNow,
             TenantId = request.TenantId,
             IsSuperAdmin = request.TenantId == null, // System admin if no tenant
+            PasswordLastChanged = DateTime.UtcNow, // Track for password expiry
         };
 
         // Assign the role to the admin (required)
