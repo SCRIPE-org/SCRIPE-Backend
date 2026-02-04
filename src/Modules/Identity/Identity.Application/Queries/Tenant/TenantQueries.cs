@@ -142,3 +142,11 @@ public sealed record UpdateMyTenantSettingsCommand(
 public sealed record GetAvailablePermissionsForTenantCreationQuery(string? ParentTenantId = null) 
     : IQuery<List<PermissionResponse>>;
 
+/// <summary>
+/// Get permissions available to a specific tenant by ID
+/// Used by RolePermissionsDialog when assigning permissions to roles
+/// Requires: tenants.view permission
+/// </summary>
+public sealed record GetTenantPermissionsQuery(string TenantId) 
+    : IQuery<List<PermissionResponse>>;
+

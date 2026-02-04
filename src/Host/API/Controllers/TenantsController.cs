@@ -106,10 +106,28 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
+    /// Get permissions available to a specific tenant
+    /// Used by RolePermissionsDialog to show only tenant's available permissions
+    /// </summary>
+    [HttpGet("{id}/permissions")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTenantPermissions(string id)
+    {
+        var query = new GetTenantPermissionsQuery(id);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get MY tenant settings (current user's tenant)
     /// For the /settings/tenant page
     /// </summary>
     [HttpGet("my/settings")]
+
     [PermissionRequired("tenant_settings.view")]
     [ProducesResponseType(typeof(TenantSettingsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

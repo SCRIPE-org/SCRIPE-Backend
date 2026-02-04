@@ -1007,3 +1007,65 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
     }
 }
 
+/// <summary>
+/// Handler for GetTenantPermissionsQuery - get permissions available to a specific tenant
+/// Used by RolePermissionsDialog when assigning permissions to roles
+/// </summary>
+public class GetTenantPermissionsQueryHandler(
+    ITenantRepository tenantRepository,
+    ITenantPermissionRepository tenantPermissionRepository,
+    IPermissionRepository permissionRepository,
+    IIdEncryptionService idEncryption,
+    IDataScopeService dataScopeService,
+    IMapper mapper
+) : IQueryHandler<GetTenantPermissionsQuery, List<PermissionResponse>>
+{
+    private readonly ITenantRepository _tenantRepository = tenantRepository;
+    private readonly ITenantPermissionRepository _tenantPermissionRepository = tenantPermissionRepository;
+    private readonly IPermissionRepository _permissionRepository = permissionRepository;
+    private readonly IIdEncryptionService _idEncryption = idEncryption;
+    private readonly IDataScopeService _dataScopeService = dataScopeService;
+    private readonly IMapper _mapper = mapper;
+
+    public async Task<Result<List<PermissionResponse>>> Handle(
+        GetTenantPermissionsQuery request,
+        CancellationToken ct)
+    {
+        // Decrypt tenant ID
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        
+        // Verify tenant exists
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
+        if (tenant == null)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Check data scope access
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Get permissions assigned to this tenant
+        var permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(tenantId, ct);
+        var permissionIdSet = permissionIds.ToHashSet();
+        
+        // Get all permissions and filter to this tenant's
+        var allPermissions = await _permissionRepository.GetAllAsync(ct);
+        var tenantPermissions = allPermissions
+            .Where(p => permissionIdSet.Contains(p.Id))
+            .ToList();
+
+        // Map to response
+        var result = tenantPermissions
+            .Select(p => _mapper.Map<PermissionResponse>(p))
+            .OrderBy(p => p.Resource)
+            .ThenBy(p => p.Action)
+            .ToList();
+
+        return result;
+    }
+}
+
