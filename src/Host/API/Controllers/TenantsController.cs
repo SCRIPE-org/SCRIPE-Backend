@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Commands.Tenant;
@@ -5,6 +6,7 @@ using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Tenant;
+using Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,10 +18,17 @@ namespace API.Controllers;
 public class TenantsController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public TenantsController(IMediator mediator)
+    public TenantsController(
+        IMediator mediator,
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -87,6 +96,26 @@ public class TenantsController : ControllerBase
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get count of descendant tenants (children + grandchildren etc.)
+    /// Used for cascade delete warning
+    /// </summary>
+    [HttpGet("{id}/descendant-count")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetDescendantCount(string id)
+    {
+        var decryptedId = _idEncryption.Decrypt(id);
+        if (decryptedId == Guid.Empty)
+        {
+            return NotFound(new { error = "Invalid tenant ID" });
+        }
+
+        var count = await _tenantRepository.GetDescendantCountAsync(decryptedId, HttpContext.RequestAborted);
+        return Ok(count);
     }
 
     /// <summary>

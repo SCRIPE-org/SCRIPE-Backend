@@ -5,6 +5,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Role;
 using Identity.Application.Queries.Role;
+using Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,16 +19,19 @@ public class RolesController : ControllerBase
     private readonly IMediator _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IRoleRepository _roleRepository;
 
     public RolesController(
         IMediator mediator,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IRoleRepository roleRepository
     )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _roleRepository = roleRepository;
     }
 
     /// <summary>
@@ -92,6 +96,26 @@ public class RolesController : ControllerBase
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get count of admins assigned to this role
+    /// Used for delete warning dialog
+    /// </summary>
+    [HttpGet("{id}/admin-count")]
+    [PermissionRequired("roles.view")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAdminCount(string id)
+    {
+        var decryptedId = _idEncryption.Decrypt(id);
+        if (decryptedId == Guid.Empty)
+        {
+            return NotFound(new { error = "Invalid role ID" });
+        }
+
+        var count = await _roleRepository.CountAdminsWithRoleAsync(decryptedId, HttpContext.RequestAborted);
+        return Ok(count);
     }
 
     /// <summary>
