@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
 
@@ -130,3 +131,14 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? PrimaryColor,
     string? CompanyName
 ) : Core.Application.Messaging.ICommand;
+
+/// <summary>
+/// Get available permissions for creating a child tenant
+/// - If parentId is null and user is system admin → all permissions
+/// - If parentId is null and user is tenant admin → user's tenant permissions
+/// - If parentId is set → that parent tenant's permissions
+/// Requires: tenants.create permission
+/// </summary>
+public sealed record GetAvailablePermissionsForTenantCreationQuery(string? ParentTenantId = null) 
+    : IQuery<List<PermissionResponse>>;
+

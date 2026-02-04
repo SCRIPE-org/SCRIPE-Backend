@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -480,9 +481,10 @@ public sealed class GetMyChildrenQueryHandler
         var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
 
         // SECURITY: Filter to only accessible tenants
+        var accessibleTenants = activeTenants;
         if (accessibleTenantIds != null)
         {
-            activeTenants = activeTenants
+            accessibleTenants = activeTenants
                 .Where(t => accessibleTenantIds.Contains(t.Id))
                 .ToList();
         }
@@ -491,26 +493,41 @@ public sealed class GetMyChildrenQueryHandler
         // System admins (TenantId = null) see root tenants (ParentTenantId = null)
         var myTenantId = _currentUser.TenantId;
         
-        var children = activeTenants
+        var directChildren = accessibleTenants
             .Where(t => t.ParentTenantId == myTenantId)
             .OrderBy(t => t.Name)
             .ToList();
 
-        // Apply search filter if provided
+        // Apply search filter if provided (only affects root level)
         if (!string.IsNullOrEmpty(request.Search))
         {
             var searchLower = request.Search.ToLower();
-            children = children
+            directChildren = directChildren
                 .Where(t => t.Name.ToLower().Contains(searchLower) || 
                             t.Code.ToLower().Contains(searchLower))
                 .ToList();
         }
 
-        // Map to tree nodes (without recursive children for performance)
-        var result = children.Select(t => _mapper.Map<TenantTreeNode>(t) with
+        // Build accessible tenant lookup for recursive building
+        var accessibleTenantSet = accessibleTenants.ToHashSet();
+        
+        // Helper function to recursively build tree
+        TenantTreeNode BuildTreeNode(Identity.Domain.Entities.Tenant tenant)
         {
-            Children = [] // Return flat list, frontend can expand as needed
-        }).ToList();
+            var node = _mapper.Map<TenantTreeNode>(tenant);
+            
+            // Find children that are accessible
+            var children = accessibleTenants
+                .Where(t => t.ParentTenantId == tenant.Id)
+                .OrderBy(t => t.Name)
+                .Select(BuildTreeNode)
+                .ToList();
+            
+            return node with { Children = children };
+        }
+
+        // Build full tree for each direct child
+        var result = directChildren.Select(BuildTreeNode).ToList();
 
         return result;
     }
@@ -904,3 +921,89 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         return Result.Success();
     }
 }
+
+/// <summary>
+/// Handler for GetAvailablePermissionsForTenantCreationQuery
+/// Returns permissions that can be assigned when creating a child tenant
+/// </summary>
+public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
+    : IQueryHandler<GetAvailablePermissionsForTenantCreationQuery, List<PermissionResponse>>
+{
+    private readonly IPermissionRepository _permissionRepository;
+    private readonly ITenantPermissionRepository _tenantPermissionRepository;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
+    private readonly IMapper _mapper;
+
+    public GetAvailablePermissionsForTenantCreationQueryHandler(
+        IPermissionRepository permissionRepository,
+        ITenantPermissionRepository tenantPermissionRepository,
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
+        IMapper mapper)
+    {
+        _permissionRepository = permissionRepository;
+        _tenantPermissionRepository = tenantPermissionRepository;
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<List<PermissionResponse>>> Handle(
+        GetAvailablePermissionsForTenantCreationQuery request,
+        CancellationToken ct)
+    {
+        // Get all permissions
+        var allPermissions = await _permissionRepository.GetAllAsync(ct);
+        
+        List<Identity.Domain.Entities.Permission> availablePermissions;
+
+        // Determine available permissions based on context
+        if (!string.IsNullOrEmpty(request.ParentTenantId))
+        {
+            // Creating child of specific parent - use parent's permissions
+            var parentId = _idEncryption.Decrypt(request.ParentTenantId);
+            var parent = await _tenantRepository.GetByIdAsync(parentId, ct);
+            if (parent == null)
+            {
+                return Error.NotFound("Parent tenant not found");
+            }
+
+            // Get parent's available permission IDs
+            var parentPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(parentId, ct);
+            var parentPermissionSet = parentPermissionIds.ToHashSet();
+            
+            availablePermissions = allPermissions
+                .Where(p => parentPermissionSet.Contains(p.Id))
+                .ToList();
+        }
+        else if (_currentUser.TenantId.HasValue)
+        {
+            // Tenant admin creating root child - use their tenant's permissions
+            var currentTenantPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(_currentUser.TenantId.Value, ct);
+            var tenantPermissionSet = currentTenantPermissionIds.ToHashSet();
+            
+            availablePermissions = allPermissions
+                .Where(p => tenantPermissionSet.Contains(p.Id))
+                .ToList();
+        }
+        else
+        {
+            // System admin creating root tenant - all permissions available
+            availablePermissions = allPermissions.ToList();
+        }
+
+        // Map to response with encrypted IDs
+        var result = availablePermissions
+            .Select(p => _mapper.Map<PermissionResponse>(p))
+            .OrderBy(p => p.Resource)
+            .ThenBy(p => p.Action)
+            .ToList();
+
+        return result;
+    }
+}
+

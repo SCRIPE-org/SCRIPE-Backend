@@ -3,6 +3,7 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Tenant;
@@ -84,6 +85,24 @@ public class TenantsController : ControllerBase
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get available permissions for creating a child tenant
+    /// - If parentId is null: returns current user's tenant permissions (or all for system admin)
+    /// - If parentId is set: returns that parent tenant's permissions
+    /// </summary>
+    [HttpGet("creation-permissions")]
+    [PermissionRequired("tenants.create")]
+    [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCreationPermissions([FromQuery] string? parentId = null)
+    {
+        var query = new GetAvailablePermissionsForTenantCreationQuery(parentId);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
