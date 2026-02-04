@@ -73,9 +73,15 @@ public class AdminMappingProfile : Profile
                         src.LastName,
                         src.IsActive,
                         src.LastLoginAt,
+                        src.CreatedAt,
                         src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
                         src.Tenant?.Name,
-                        src.IsSuperAdmin
+                        src.IsSuperAdmin,
+                        // Get role names from AdminRoles navigation property
+                        src.AdminRoles
+                            .Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                            .Select(ar => ar.Role!.Name)
+                            .ToList()
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>())

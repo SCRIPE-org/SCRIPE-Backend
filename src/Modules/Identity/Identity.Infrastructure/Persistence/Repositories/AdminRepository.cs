@@ -56,6 +56,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(a => a.Tenant)
             .Include(a => a.AdminRoles)
+            .ThenInclude(ar => ar.Role)  // Needed for RoleNames in AdminListResponse
+            .Include(a => a.AdminRoles)
             .ThenInclude(ar => ar.Tenant)
             .AsQueryable();
 

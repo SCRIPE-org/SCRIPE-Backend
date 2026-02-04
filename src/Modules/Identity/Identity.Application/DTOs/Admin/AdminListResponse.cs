@@ -10,7 +10,9 @@ public sealed record AdminListResponse(
     string? LastName,
     bool IsActive,
     DateTime? LastLoginAt,
+    DateTime CreatedAt,
     string? TenantId,
     string? TenantName,
-    bool IsSuperAdmin
+    bool IsSuperAdmin,
+    IReadOnlyList<string> RoleNames
 );
