@@ -6,6 +6,11 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for Tenant entity mappings.
+/// 
+/// MAPPING STRATEGY:
+/// - Entity → Response DTO: Used by Query Handlers (AutoMapper)
+/// - Request DTO → Entity: NOT used (Command Handlers use manual mapping for business logic)
+/// 
 /// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class TenantMappingProfile : Profile
@@ -71,13 +76,5 @@ public class TenantMappingProfile : Profile
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>());
-
-        // CreateTenantRequest -> Tenant
-        CreateMap<CreateTenantRequest, Tenant>()
-            .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.ParentTenantId, opt => opt.Ignore())
-            .ForMember(d => d.Code, opt => opt.MapFrom(s => s.Code.ToUpperInvariant()))
-            .ForMember(d => d.HierarchyLevel, opt => opt.Ignore())
-            .ForMember(d => d.HierarchyPath, opt => opt.Ignore());
     }
 }

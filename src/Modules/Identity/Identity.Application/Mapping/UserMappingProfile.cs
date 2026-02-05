@@ -6,6 +6,11 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for User entity mappings.
+/// 
+/// MAPPING STRATEGY:
+/// - Entity → Response DTO: Used by Query Handlers (AutoMapper)
+/// - Request DTO → Entity: NOT used (Command Handlers use manual mapping for business logic)
+/// 
 /// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class UserMappingProfile : Profile
@@ -53,10 +58,5 @@ public class UserMappingProfile : Profile
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<UserIdResolver>());
-
-        // CreateUserRequest -> User
-        CreateMap<CreateUserRequest, User>()
-            .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.PasswordHash, opt => opt.Ignore());
     }
 }

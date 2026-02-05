@@ -6,7 +6,11 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for Admin entity mappings.
-/// Single Responsibility: Only handles Admin and AdminRole mappings.
+/// 
+/// MAPPING STRATEGY:
+/// - Entity → Response DTO: Used by Query Handlers (AutoMapper)
+/// - Request DTO → Entity: NOT used (Command Handlers use manual mapping for business logic)
+/// 
 /// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class AdminMappingProfile : Profile
@@ -86,10 +90,5 @@ public class AdminMappingProfile : Profile
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>())
             .ForMember(d => d.TenantId, opt => opt.MapFrom<AdminTenantIdResolver>());
-
-        // CreateAdminRequest -> Admin
-        CreateMap<CreateAdminRequest, Admin>()
-            .ForMember(d => d.Id, opt => opt.Ignore())
-            .ForMember(d => d.PasswordHash, opt => opt.Ignore());
     }
 }
