@@ -95,9 +95,9 @@ public class TenantsController : ControllerBase
     [HttpGet("creation-permissions")]
     [PermissionRequired("tenants.create")]
     [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCreationPermissions([FromQuery] string? parentId = null)
+    public async Task<IActionResult> GetCreationPermissions([FromQuery] string? parentId = null, [FromQuery] string? search = null)
     {
-        var query = new GetAvailablePermissionsForTenantCreationQuery(parentId);
+        var query = new GetAvailablePermissionsForTenantCreationQuery(ParentTenantId: parentId, Search: search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess
@@ -112,9 +112,9 @@ public class TenantsController : ControllerBase
     [HttpGet("{id}/permissions")]
     [PermissionRequired("tenants.view")]
     [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetTenantPermissions(string id)
+    public async Task<IActionResult> GetTenantPermissions(string id, [FromQuery] string? search = null)
     {
-        var query = new GetTenantPermissionsQuery(id);
+        var query = new GetTenantPermissionsQuery(TenantId: id, Search: search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess

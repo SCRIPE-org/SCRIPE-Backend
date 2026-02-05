@@ -82,6 +82,20 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
             availablePermissions = allPermissions.ToList();
         }
 
+        // Apply search filter if provided
+        if (!string.IsNullOrEmpty(request.Search))
+        {
+            var search = request.Search.ToLower();
+            availablePermissions = availablePermissions
+                .Where(p => 
+                    p.PermissionCode.ToLower().Contains(search) || 
+                    p.Resource.ToLower().Contains(search) ||
+                    p.Action.ToLower().Contains(search) ||
+                    (p.Description != null && p.Description.ToLower().Contains(search))
+                )
+                .ToList();
+        }
+
         // Map to response with encrypted IDs
         var result = availablePermissions
             .Select(p => _mapper.Map<PermissionResponse>(p))

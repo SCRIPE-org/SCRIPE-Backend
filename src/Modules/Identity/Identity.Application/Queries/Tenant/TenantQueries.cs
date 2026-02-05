@@ -139,7 +139,7 @@ public sealed record UpdateMyTenantSettingsCommand(
 /// - If parentId is set → that parent tenant's permissions
 /// Requires: tenants.create permission
 /// </summary>
-public sealed record GetAvailablePermissionsForTenantCreationQuery(string? ParentTenantId = null) 
+public sealed record GetAvailablePermissionsForTenantCreationQuery(string? ParentTenantId = null, string? Search = null) 
     : IQuery<List<PermissionResponse>>;
 
 /// <summary>
@@ -147,6 +147,6 @@ public sealed record GetAvailablePermissionsForTenantCreationQuery(string? Paren
 /// Used by RolePermissionsDialog when assigning permissions to roles
 /// Requires: tenants.view permission
 /// </summary>
-public sealed record GetTenantPermissionsQuery(string TenantId) 
+public sealed record GetTenantPermissionsQuery(string TenantId, string? Search = null) 
     : IQuery<List<PermissionResponse>>;
 

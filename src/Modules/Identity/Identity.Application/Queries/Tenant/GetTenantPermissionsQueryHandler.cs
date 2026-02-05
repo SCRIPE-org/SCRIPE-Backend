@@ -69,6 +69,20 @@ public sealed class GetTenantPermissionsQueryHandler
             .Where(p => permissionIdSet.Contains(p.Id))
             .ToList();
 
+        // Apply search filter if provided
+        if (!string.IsNullOrEmpty(request.Search))
+        {
+            var search = request.Search.ToLower();
+            tenantPermissions = tenantPermissions
+                .Where(p => 
+                    p.PermissionCode.ToLower().Contains(search) || 
+                    p.Resource.ToLower().Contains(search) ||
+                    p.Action.ToLower().Contains(search) ||
+                    (p.Description != null && p.Description.ToLower().Contains(search))
+                )
+                .ToList();
+        }
+
         // Map to response
         var result = tenantPermissions
             .Select(p => _mapper.Map<PermissionResponse>(p))
