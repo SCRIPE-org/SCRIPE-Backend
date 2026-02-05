@@ -1,0 +1,100 @@
+using AutoMapper;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Application.DTOs.Tenant;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Tenant;
+
+/// <summary>
+/// Handler for GetTenantChildrenQuery - get direct children of a specific tenant
+/// For /tenants/{id}/children tab - shows only DIRECT children of specified parent
+/// Requires: tenants.view permission
+/// </summary>
+public sealed class GetTenantChildrenQueryHandler
+    : IQueryHandler<GetTenantChildrenQuery, List<TenantTreeNode>>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly IMapper _mapper;
+
+    public GetTenantChildrenQueryHandler(
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService,
+        IMapper mapper
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<List<TenantTreeNode>>> Handle(
+        GetTenantChildrenQuery request,
+        CancellationToken ct
+    )
+    {
+        // Decrypt parent tenant ID
+        var parentId = _idEncryption.Decrypt(request.ParentTenantId);
+        if (parentId == Guid.Empty)
+        {
+            return Error.NotFound("Invalid parent tenant ID");
+        }
+
+        // Verify parent tenant exists
+        var parentTenant = await _tenantRepository.GetByIdAsync(parentId, ct);
+        if (parentTenant == null || parentTenant.IsDeleted)
+        {
+            return Error.NotFound("Parent tenant not found");
+        }
+
+        // Get accessible tenant IDs based on user's scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        
+        // Verify user has access to parent tenant
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(parentId))
+        {
+            return Error.NotFound("Parent tenant not found"); // Don't reveal existence
+        }
+
+        // Get all tenants
+        var allTenants = await _tenantRepository.GetAllAsync(ct);
+        var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
+
+        // SECURITY: Filter to only accessible tenants
+        if (accessibleTenantIds != null)
+        {
+            activeTenants = activeTenants
+                .Where(t => accessibleTenantIds.Contains(t.Id))
+                .ToList();
+        }
+
+        // Get ONLY direct children of the specified parent
+        var children = activeTenants
+            .Where(t => t.ParentTenantId == parentId)
+            .OrderBy(t => t.Name)
+            .ToList();
+
+        // Apply search filter if provided
+        if (!string.IsNullOrEmpty(request.Search))
+        {
+            var searchLower = request.Search.ToLower();
+            children = children
+                .Where(t => t.Name.ToLower().Contains(searchLower) || 
+                            t.Code.ToLower().Contains(searchLower))
+                .ToList();
+        }
+
+        // Map to tree nodes (without recursive children for performance)
+        var result = children.Select(t => _mapper.Map<TenantTreeNode>(t) with
+        {
+            Children = [] // Return flat list, frontend can expand as needed
+        }).ToList();
+
+        return result;
+    }
+}

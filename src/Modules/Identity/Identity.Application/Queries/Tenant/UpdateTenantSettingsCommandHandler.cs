@@ -1,0 +1,86 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Tenant;
+
+/// <summary>
+/// Handler for UpdateTenantSettingsCommand - update settings for a specific tenant
+/// Requires: tenants.update permission
+/// </summary>
+public sealed class UpdateTenantSettingsCommandHandler
+    : ICommandHandler<UpdateTenantSettingsCommand>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public UpdateTenantSettingsCommandHandler(
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService,
+        IUnitOfWork unitOfWork
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(
+        UpdateTenantSettingsCommand request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+        {
+            return Error.NotFound("Invalid tenant ID");
+        }
+
+        // Verify tenant exists
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        if (tenant == null || tenant.IsDeleted)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.update", ct);
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Create or update settings
+        var settings = tenant.Settings ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
+        
+        // Apply updates (only if value provided)
+        if (request.MaxAdmins.HasValue) settings.MaxAdmins = request.MaxAdmins.Value;
+        if (request.MaxRoles.HasValue) settings.MaxRoles = request.MaxRoles.Value;
+        if (request.MaxSubTenants.HasValue) settings.MaxSubTenants = request.MaxSubTenants.Value;
+        if (request.PasswordMinLength.HasValue) settings.PasswordMinLength = request.PasswordMinLength.Value;
+        if (request.PasswordRequireUppercase.HasValue) settings.PasswordRequireUppercase = request.PasswordRequireUppercase.Value;
+        if (request.PasswordRequireNumber.HasValue) settings.PasswordRequireNumber = request.PasswordRequireNumber.Value;
+        if (request.PasswordRequireSpecial.HasValue) settings.PasswordRequireSpecial = request.PasswordRequireSpecial.Value;
+        if (request.PasswordExpiryDays.HasValue) settings.PasswordExpiryDays = request.PasswordExpiryDays.Value;
+        if (request.LoginLockoutThreshold.HasValue) settings.LoginLockoutThreshold = request.LoginLockoutThreshold.Value;
+        if (request.LoginLockoutMinutes.HasValue) settings.LoginLockoutMinutes = request.LoginLockoutMinutes.Value;
+        if (request.Require2FA.HasValue) settings.Require2FA = request.Require2FA.Value;
+        if (request.AuditRetentionDays.HasValue) settings.AuditRetentionDays = request.AuditRetentionDays.Value;
+        if (request.AuditEnabled.HasValue) settings.AuditEnabled = request.AuditEnabled.Value;
+        if (request.LogoUrl != null) settings.LogoUrl = request.LogoUrl;
+        if (request.PrimaryColor != null) settings.PrimaryColor = request.PrimaryColor;
+        if (request.CompanyName != null) settings.CompanyName = request.CompanyName;
+
+        tenant.Settings = settings;
+        _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

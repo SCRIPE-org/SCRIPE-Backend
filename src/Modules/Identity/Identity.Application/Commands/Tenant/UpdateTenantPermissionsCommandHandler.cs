@@ -1,0 +1,120 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Tenant;
+
+/// <summary>
+/// Handler for UpdateTenantPermissionsCommand
+/// Implements permission inheritance rules - cannot assign permissions parent doesn't have
+/// </summary>
+public sealed class UpdateTenantPermissionsCommandHandler : ICommandHandler<UpdateTenantPermissionsCommand>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IPermissionRepository _permissionRepository;
+    private readonly ITenantPermissionRepository _tenantPermissionRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
+
+    public UpdateTenantPermissionsCommandHandler(
+        ITenantRepository tenantRepository,
+        IPermissionRepository permissionRepository,
+        ITenantPermissionRepository tenantPermissionRepository,
+        IIdEncryptionService idEncryption,
+        IUnitOfWork unitOfWork,
+        IDataScopeService dataScopeService,
+        ICurrentUser currentUser)
+    {
+        _tenantRepository = tenantRepository;
+        _permissionRepository = permissionRepository;
+        _tenantPermissionRepository = tenantPermissionRepository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result> Handle(UpdateTenantPermissionsCommand request, CancellationToken ct)
+    {
+        // Decrypt tenant ID
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
+        if (tenant == null)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope - can user modify this tenant?
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.update", ct);
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.Forbidden("You don't have permission to modify this tenant");
+        }
+
+        // Get all permissions for lookup
+        var allPermissions = await _permissionRepository.GetAllAsync(ct);
+        var permissionLookup = allPermissions.ToDictionary(p => p.Id, p => p);
+
+        // Decrypt and validate requested permission IDs
+        var requestedPermissionIds = new List<Guid>();
+        foreach (var encryptedId in request.PermissionIds ?? new List<string>())
+        {
+            var permId = _idEncryption.Decrypt(encryptedId);
+            if (!permissionLookup.ContainsKey(permId))
+            {
+                return Error.NotFound($"Permission not found: {encryptedId}");
+            }
+            requestedPermissionIds.Add(permId);
+        }
+
+        // Validate permission inheritance:
+        // - System admins (TenantId = null) can assign any permission
+        // - Tenant admins can only assign permissions they have
+        if (_currentUser.TenantId != null)
+        {
+            var currentUserPermissionCodes = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var permId in requestedPermissionIds)
+            {
+                var permission = permissionLookup[permId];
+                if (!currentUserPermissionCodes.Contains(permission.PermissionCode))
+                {
+                    return Error.Forbidden($"Cannot assign permission '{permission.PermissionCode}' that you don't have");
+                }
+            }
+        }
+
+        // Get existing tenant permissions
+        var existingTenantPermissions = await _tenantPermissionRepository.GetByTenantIdAsync(tenantId, ct);
+        var existingPermissionIds = existingTenantPermissions.Select(tp => tp.PermissionId).ToHashSet();
+
+        // Determine what to add and remove
+        var toAdd = requestedPermissionIds.Except(existingPermissionIds).ToList();
+        var toRemove = existingPermissionIds.Except(requestedPermissionIds).ToList();
+
+        // Remove permissions no longer assigned
+        foreach (var permId in toRemove)
+        {
+            await _tenantPermissionRepository.DeleteAsync(tenantId, permId, ct);
+        }
+
+        // Add new permissions
+        foreach (var permId in toAdd)
+        {
+            var newTenantPerm = new Identity.Domain.Entities.TenantPermission
+            {
+                TenantId = tenantId,
+                PermissionId = permId,
+                AssignedBy = _currentUser.Id ?? Guid.Empty,
+                AssignedAt = DateTime.UtcNow,
+            };
+            await _tenantPermissionRepository.AddAsync(newTenantPerm, ct);
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

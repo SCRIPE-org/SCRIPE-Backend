@@ -1,0 +1,78 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Application.DTOs.Tenant;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Tenant;
+
+/// <summary>
+/// Handler for GetTenantSettingsQuery - get settings for a specific tenant
+/// Requires: tenants.view permission
+/// </summary>
+public sealed class GetTenantSettingsQueryHandler
+    : IQueryHandler<GetTenantSettingsQuery, TenantSettingsResponse>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
+
+    public GetTenantSettingsQueryHandler(
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService
+    )
+    {
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
+    }
+
+    public async Task<Result<TenantSettingsResponse>> Handle(
+        GetTenantSettingsQuery request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+        {
+            return Error.NotFound("Invalid tenant ID");
+        }
+
+        // Verify tenant exists
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        if (tenant == null || tenant.IsDeleted)
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.NotFound("Tenant not found");
+        }
+
+        // Return settings (or defaults if none exist)
+        var settings = tenant.Settings;
+        return new TenantSettingsResponse
+        {
+            MaxAdmins = settings?.MaxAdmins ?? -1,
+            MaxRoles = settings?.MaxRoles ?? -1,
+            MaxSubTenants = settings?.MaxSubTenants ?? -1,
+            PasswordMinLength = settings?.PasswordMinLength ?? 8,
+            PasswordRequireUppercase = settings?.PasswordRequireUppercase ?? true,
+            PasswordRequireNumber = settings?.PasswordRequireNumber ?? true,
+            PasswordRequireSpecial = settings?.PasswordRequireSpecial ?? false,
+            PasswordExpiryDays = settings?.PasswordExpiryDays,
+            LoginLockoutThreshold = settings?.LoginLockoutThreshold ?? 5,
+            LoginLockoutMinutes = settings?.LoginLockoutMinutes ?? 15,
+            Require2FA = settings?.Require2FA ?? false,
+            AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
+            AuditEnabled = settings?.AuditEnabled ?? true,
+            LogoUrl = settings?.LogoUrl,
+            PrimaryColor = settings?.PrimaryColor,
+            CompanyName = settings?.CompanyName
+        };
+    }
+}

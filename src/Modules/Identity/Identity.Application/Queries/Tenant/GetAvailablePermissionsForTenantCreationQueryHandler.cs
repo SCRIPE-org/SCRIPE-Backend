@@ -1,0 +1,94 @@
+using AutoMapper;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Permission;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Tenant;
+
+/// <summary>
+/// Handler for GetAvailablePermissionsForTenantCreationQuery
+/// Returns permissions that can be assigned when creating a child tenant
+/// </summary>
+public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
+    : IQueryHandler<GetAvailablePermissionsForTenantCreationQuery, List<PermissionResponse>>
+{
+    private readonly IPermissionRepository _permissionRepository;
+    private readonly ITenantPermissionRepository _tenantPermissionRepository;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
+    private readonly IMapper _mapper;
+
+    public GetAvailablePermissionsForTenantCreationQueryHandler(
+        IPermissionRepository permissionRepository,
+        ITenantPermissionRepository tenantPermissionRepository,
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
+        IMapper mapper)
+    {
+        _permissionRepository = permissionRepository;
+        _tenantPermissionRepository = tenantPermissionRepository;
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<List<PermissionResponse>>> Handle(
+        GetAvailablePermissionsForTenantCreationQuery request,
+        CancellationToken ct)
+    {
+        // Get all permissions
+        var allPermissions = await _permissionRepository.GetAllAsync(ct);
+        
+        List<Identity.Domain.Entities.Permission> availablePermissions;
+
+        // Determine available permissions based on context
+        if (!string.IsNullOrEmpty(request.ParentTenantId))
+        {
+            // Creating child of specific parent - use parent's permissions
+            var parentId = _idEncryption.Decrypt(request.ParentTenantId);
+            var parent = await _tenantRepository.GetByIdAsync(parentId, ct);
+            if (parent == null)
+            {
+                return Error.NotFound("Parent tenant not found");
+            }
+
+            // Get parent's available permission IDs
+            var parentPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(parentId, ct);
+            var parentPermissionSet = parentPermissionIds.ToHashSet();
+            
+            availablePermissions = allPermissions
+                .Where(p => parentPermissionSet.Contains(p.Id))
+                .ToList();
+        }
+        else if (_currentUser.TenantId.HasValue)
+        {
+            // Tenant admin creating root child - use their tenant's permissions
+            var currentTenantPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(_currentUser.TenantId.Value, ct);
+            var tenantPermissionSet = currentTenantPermissionIds.ToHashSet();
+            
+            availablePermissions = allPermissions
+                .Where(p => tenantPermissionSet.Contains(p.Id))
+                .ToList();
+        }
+        else
+        {
+            // System admin creating root tenant - all permissions available
+            availablePermissions = allPermissions.ToList();
+        }
+
+        // Map to response with encrypted IDs
+        var result = availablePermissions
+            .Select(p => _mapper.Map<PermissionResponse>(p))
+            .OrderBy(p => p.Resource)
+            .ThenBy(p => p.Action)
+            .ToList();
+
+        return result;
+    }
+}
