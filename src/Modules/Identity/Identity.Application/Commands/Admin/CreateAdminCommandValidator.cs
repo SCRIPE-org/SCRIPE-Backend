@@ -28,6 +28,12 @@ public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminC
             .Matches("[0-9]")
             .WithMessage("Password must contain at least one number");
 
+        RuleFor(x => x.RoleIds)
+            .NotEmpty()
+            .WithMessage("At least one role must be assigned")
+            .Must(x => x != null && x.Count > 0)
+            .WithMessage("At least one role is required");
+
         RuleFor(x => x.FirstName).MaximumLength(100);
         RuleFor(x => x.LastName).MaximumLength(100);
         RuleFor(x => x.PhoneNumber).MaximumLength(20);
