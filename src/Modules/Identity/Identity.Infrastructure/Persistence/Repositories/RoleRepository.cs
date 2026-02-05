@@ -48,7 +48,8 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         Guid? tenantId = null,
         string? search = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        bool strictTenantFilter = false // When true, strictly matches tenantId (including null)
     )
     {
         var query = AsNoTracking()
@@ -57,19 +58,27 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .ThenInclude(rp => rp.Permission)
             .AsQueryable();
 
-        // Apply tenant filtering if specified
-        // For roles: include global roles (TenantId = null) + roles in accessible tenants
-        if (accessibleTenantIds != null)
+        // Strict tenant filtering: exact match (used by myTenantRoles endpoint)
+        if (strictTenantFilter)
         {
-            query = query.Where(r => 
-                r.TenantId == null || // Global roles visible to all
-                accessibleTenantIds.Contains(r.TenantId.Value)
-            );
-        }
-
-        if (tenantId.HasValue)
-        {
+            // Strictly filter by tenantId (including null for system roles)
             query = query.Where(r => r.TenantId == tenantId);
+        }
+        else
+        {
+            // Standard filtering with accessible tenants
+            if (accessibleTenantIds != null)
+            {
+                query = query.Where(r => 
+                    r.TenantId == null || // Global roles visible to all
+                    accessibleTenantIds.Contains(r.TenantId.Value)
+                );
+            }
+
+            if (tenantId.HasValue)
+            {
+                query = query.Where(r => r.TenantId == tenantId);
+            }
         }
 
         if (!string.IsNullOrEmpty(search))

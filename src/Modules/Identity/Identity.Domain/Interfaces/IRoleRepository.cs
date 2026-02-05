@@ -18,13 +18,15 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Supports tenant-scoped filtering via accessibleTenantIds.
     /// </summary>
     /// <param name="accessibleTenantIds">List of tenant IDs user can access, or null for no restriction</param>
+    /// <param name="strictTenantFilter">When true, strictly matches tenantId (including null for system roles)</param>
     Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         Guid? tenantId = null,
         string? search = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        bool strictTenantFilter = false
     );
 
     /// <summary>

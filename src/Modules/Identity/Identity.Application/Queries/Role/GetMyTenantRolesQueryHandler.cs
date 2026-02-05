@@ -1,0 +1,56 @@
+using AutoMapper;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Application.DTOs.Role;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Role;
+
+/// <summary>
+/// Handler for GetMyTenantRolesQuery - strict tenant filtering
+/// - If TenantId == null (super admin): returns roles where TenantId == null
+/// - Else: returns roles where TenantId == currentUser.TenantId
+/// </summary>
+public sealed class GetMyTenantRolesQueryHandler
+    : IQueryHandler<GetMyTenantRolesQuery, PagedResult<RoleListItemResponse>>
+{
+    private readonly IRoleRepository _roleRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly IMapper _mapper;
+
+    public GetMyTenantRolesQueryHandler(
+        IRoleRepository roleRepository,
+        ICurrentUser currentUser,
+        IMapper mapper
+    )
+    {
+        _roleRepository = roleRepository;
+        _currentUser = currentUser;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<PagedResult<RoleListItemResponse>>> Handle(
+        GetMyTenantRolesQuery request,
+        CancellationToken ct
+    )
+    {
+        // Get current user's tenant ID from token
+        var tenantId = _currentUser.TenantId;
+
+        // Strict filtering: only return roles for this exact tenant (or null for super admins)
+        // strictTenantFilter = true ensures TenantId == null matching works
+        var (items, totalCount) = await _roleRepository.GetPagedAsync(
+            request.Page,
+            request.PageSize,
+            tenantId, // Pass exact tenant ID (null for super admins)
+            request.Search,
+            null, // No accessibleTenantIds - strict match only
+            ct,
+            strictTenantFilter: true // STRICT: exactly match tenantId including null
+        );
+
+        var dtos = _mapper.Map<List<RoleListItemResponse>>(items);
+        return new PagedResult<RoleListItemResponse>(dtos, totalCount, request.Page, request.PageSize);
+    }
+}

@@ -3,6 +3,7 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Role;
+using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.Queries.Role;
 using Identity.Domain.Interfaces;
@@ -59,11 +60,12 @@ public class RolesController : ControllerBase
 
     /// <summary>
     /// Get roles belonging to the current user's tenant
-    /// Returns system roles if user is a system admin (no tenant)
+    /// - Super admin (TenantId = null): returns system roles (TenantId = null)
+    /// - Tenant user: returns only their tenant's roles
     /// </summary>
     [HttpGet("myTenantRoles")]
     [PermissionRequired("roles.view")]
-    [ProducesResponseType(typeof(PagedResult<RoleResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PagedResult<RoleListItemResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetMyTenantRoles(
         [FromQuery] int page = 1,
@@ -71,11 +73,27 @@ public class RolesController : ControllerBase
         [FromQuery] string? search = null
     )
     {
-        // Get tenant ID from current user's token
-        var tenantId = _currentUser.TenantId;
-        var encryptedTenantId = tenantId.HasValue ? _idEncryption.Encrypt(tenantId.Value) : null;
-        
-        var query = new GetRolesQuery(page, pageSize, search, encryptedTenantId);
+        var query = new GetMyTenantRolesQuery(page, pageSize, search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get available permissions for role assignment in current user's tenant
+    /// - Super admin: returns ALL permissions
+    /// - Tenant user: returns only their tenant's permission pool
+    /// </summary>
+    [HttpGet("myTenant/available-permissions")]
+    [PermissionRequired("roles.view")]
+    [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyTenantAvailablePermissions(
+        [FromQuery] string? category = null
+    )
+    {
+        var query = new GetMyTenantAvailablePermissionsQuery(category);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess
@@ -148,6 +166,43 @@ public class RolesController : ControllerBase
             request.Code,
             request.Description,
             request.TenantId,
+            request.Priority
+        );
+
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Created($"/api/roles/{result.Value}", new { id = result.Value });
+    }
+
+    /// <summary>
+    /// Create a new role for current user's tenant
+    /// Uses tenant ID from JWT token
+    /// </summary>
+    [HttpPost("createForMyTenant")]
+    [PermissionRequired("roles.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateRoleForMyTenant([FromBody] CreateRoleForMyTenantRequest request)
+    {
+        // Get tenant ID from current user's token
+        var tenantId = _currentUser.TenantId;
+        var encryptedTenantId = tenantId.HasValue ? _idEncryption.Encrypt(tenantId.Value) : null;
+        
+        var command = new CreateRoleCommand(
+            request.Name,
+            request.Code,
+            request.Description,
+            encryptedTenantId,
             request.Priority
         );
 

@@ -73,5 +73,25 @@ public class RoleMappingProfile : Profile
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<RoleIdResolver>());
+
+        // Role -> RoleListItemResponse (no embedded permissions)
+        CreateMap<Role, RoleListItemResponse>()
+            .ConstructUsing(
+                (src, ctx) =>
+                    new RoleListItemResponse(
+                        ctx.Mapper.Map<string>(src.Id),
+                        src.Name,
+                        src.Code,
+                        src.Description,
+                        src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
+                        src.Tenant?.Name,
+                        src.IsSystem,
+                        src.Priority,
+                        src.IsActive,
+                        src.CreatedAt
+                    )
+            )
+            .ForMember(d => d.Id, opt => opt.MapFrom<RoleIdResolver>())
+            .ForMember(d => d.TenantId, opt => opt.MapFrom<RoleTenantIdResolver>());
     }
 }
