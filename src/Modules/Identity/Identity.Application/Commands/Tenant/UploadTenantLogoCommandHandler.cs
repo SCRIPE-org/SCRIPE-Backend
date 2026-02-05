@@ -1,0 +1,81 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Domain.Abstractions;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using MediatR;
+
+namespace Identity.Application.Commands.Tenant;
+
+public class UploadTenantLogoCommandHandler : IRequestHandler<UploadTenantLogoCommand, Result<string>>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IFileService _fileService;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public UploadTenantLogoCommandHandler(
+        ITenantRepository tenantRepository,
+        IFileService fileService,
+        IIdEncryptionService idEncryption,
+        IUnitOfWork unitOfWork)
+    {
+        _tenantRepository = tenantRepository;
+        _fileService = fileService;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result<string>> Handle(UploadTenantLogoCommand request, CancellationToken cancellationToken)
+    {
+        var decryptedId = _idEncryption.Decrypt(request.TenantId);
+        if (decryptedId == Guid.Empty)
+        {
+            return Result.Failure<string>(Error.NotFound("Tenant", "Invalid tenant ID"));
+        }
+
+        // Use GetByIdWithSettingsAsync to ensure Settings are loaded
+        // This prevents creating a duplicate settings record and violating unique constraints
+        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(decryptedId, cancellationToken);
+        if (tenant == null)
+        {
+            return Result.Failure<string>(Error.NotFound("Tenant", "Tenant not found"));
+        }
+
+        // Generate filename based on Tenant Code as requested
+        var extension = Path.GetExtension(request.FileName).TrimStart('.').ToLowerInvariant();
+        var storedFileName = $"{tenant.Code}_logo.{extension}";
+
+        try
+        {
+            // Save file using new "tenant-logo" scheme and custom filename
+            var logoUrl = await _fileService.SaveFileAsync(
+                request.FileStream,
+                request.FileName,
+                "tenant-logo",
+                preferredFileName: storedFileName,
+                cancellationToken: cancellationToken
+            );
+
+            // Update Tenant Settings
+            if (tenant.Settings == null)
+            {
+                tenant.Settings = new TenantSettings { TenantId = tenant.Id };
+            }
+
+            tenant.Settings.LogoUrl = logoUrl;
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return Result.Success(logoUrl);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure<string>(Error.Validation(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure<string>(Error.Problem("Failed to upload logo: " + ex.Message));
+        }
+    }
+}

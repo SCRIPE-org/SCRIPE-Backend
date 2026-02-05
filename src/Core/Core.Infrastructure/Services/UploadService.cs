@@ -106,7 +106,8 @@ public sealed class UploadService : IUploadService
             tempStream,
             session.FileName,
             session.Scheme,
-            cancellationToken
+            preferredFileName: null,
+            cancellationToken: cancellationToken
         );
 
         session.FinalUrl = url;

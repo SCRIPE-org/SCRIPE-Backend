@@ -1,6 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -18,7 +20,8 @@ public sealed class FileService : IFileService
     public FileService(
         IWebHostEnvironment environment,
         IOptionsMonitor<FileSettings> imageSettings,
-        ILogger<FileService> logger
+        ILogger<FileService> logger,
+        Microsoft.Extensions.Configuration.IConfiguration configuration
     )
     {
         _environment = environment;
@@ -32,6 +35,13 @@ public sealed class FileService : IFileService
                 StoragePath = "uploads/images",
                 RequestPath = "/api/files/images",
                 AllowedExtensions = ["jpg", "jpeg", "png", "gif", "webp"],
+                MaxFileSizeMb = 10,
+            },
+            ["tenant-logo"] = configuration.GetSection("TenantLogoSettings").Get<FileSettings>() ?? new FileSettings
+            {
+                StoragePath = "FileHost/TenantLogos",
+                RequestPath = "api/files/tenant-logos",
+                AllowedExtensions = null,
                 MaxFileSizeMb = 10,
             },
             ["video"] = new FileSettings
@@ -62,6 +72,7 @@ public sealed class FileService : IFileService
         Stream stream,
         string fileName,
         string scheme,
+        string? preferredFileName = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -84,8 +95,12 @@ public sealed class FileService : IFileService
             );
         }
 
-        // Generate unique filename
-        var uniqueFileName = $"{Guid.NewGuid():N}.{extension}";
+        // Generate filename
+        // If preferredFileName is provided, use it. Otherwise generate unique ID.
+        var uniqueFileName = !string.IsNullOrEmpty(preferredFileName) 
+            ? preferredFileName 
+            : $"{Guid.NewGuid():N}.{extension}";
+            
         var relativePath = Path.Combine(settings.StoragePath!, uniqueFileName);
         var absolutePath = GetAbsolutePath(relativePath);
 

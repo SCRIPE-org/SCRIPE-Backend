@@ -445,5 +445,35 @@ public class TenantsController : ControllerBase
 
         return NoContent();
     }
+    /// <summary>
+    /// Upload tenant logo
+    /// </summary>
+    [HttpPost("{id}/logo")]
+    [Consumes("multipart/form-data")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UploadLogo(string id, IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { error = "No file uploaded" });
+        }
+
+        using var stream = file.OpenReadStream();
+        var command = new UploadTenantLogoCommand(
+            id,
+            stream,
+            file.FileName,
+            file.Length
+        );
+
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(new { url = result.Value })
+            : BadRequest(new { error = result.Error.Message });
+    }
 }
 

@@ -15,6 +15,11 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     Task<IReadOnlyList<Tenant>> GetSubtreeAsync(Guid rootTenantId, CancellationToken ct = default);
 
     /// <summary>
+    /// Get tenant by ID with settings eagerly loaded
+    /// </summary>
+    Task<Tenant?> GetByIdWithSettingsAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
     /// Get paginated list of tenants with server-side filtering.
     /// Supports tenant-scoped filtering via accessibleTenantIds.
     /// </summary>

@@ -19,6 +19,7 @@ public interface IFileService
         Stream stream,
         string fileName,
         string scheme,
+        string? preferredFileName = null,
         CancellationToken cancellationToken = default
     );
 

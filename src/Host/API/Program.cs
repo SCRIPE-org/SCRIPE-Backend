@@ -4,6 +4,7 @@ using API.Health;
 using API.Middleware;
 using Core.Application;
 using Core.Infrastructure;
+using Core.Infrastructure.Settings;
 using Identity.Application;
 using Identity.Infrastructure;
 using Serilog;
@@ -59,6 +60,24 @@ app.UseSecurityConfiguration(builder.Configuration);
 app.UseCorrelationId();
 
 app.UseHttpsRedirection();
+
+// Serve Tenant Logos
+var tenantLogoSettings = builder.Configuration.GetSection("TenantLogoSettings").Get<FileSettings>();
+if (tenantLogoSettings != null && !string.IsNullOrEmpty(tenantLogoSettings.StoragePath))
+{
+    var tenantLogosPath = Path.Combine(builder.Environment.ContentRootPath, tenantLogoSettings.StoragePath);
+    if (!Directory.Exists(tenantLogosPath))
+    {
+        Directory.CreateDirectory(tenantLogosPath);
+    }
+
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(tenantLogosPath),
+        RequestPath = tenantLogoSettings.RequestPath,
+        ServeUnknownFileTypes = true
+    });
+}
 
 // Use environment-aware CORS policy
 app.UseCorsConfiguration(app.Environment);
