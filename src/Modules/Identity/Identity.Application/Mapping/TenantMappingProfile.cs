@@ -75,6 +75,7 @@ public class TenantMappingProfile : Profile
                         )
                     )
             )
-            .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>());
+            .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>())
+            .ForMember(d => d.ParentId, opt => opt.MapFrom<TenantParentIdResolver>());
     }
 }
