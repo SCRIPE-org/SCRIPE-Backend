@@ -5,7 +5,7 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Update role command
 /// </summary>
-public sealed record UpdateRoleCommand(string Id, string Name, string? Description, int Priority)
+public sealed record UpdateRoleCommand(string Id, string NameEn, string NameAr, string? DescriptionEn, string? DescriptionAr, int Priority)
     : ICommand;
 
 /// <summary>

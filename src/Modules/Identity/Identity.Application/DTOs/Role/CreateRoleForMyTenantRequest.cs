@@ -7,8 +7,10 @@ namespace Identity.Application.DTOs.Role;
 /// TenantId is automatically derived from JWT claims
 /// </summary>
 public sealed record CreateRoleForMyTenantRequest(
-    [Required] [MaxLength(100)] string Name,
+    [Required] [MaxLength(100)] string NameEn,
+    [Required] [MaxLength(100)] string NameAr,
     [Required] [MaxLength(50)] string Code,
-    [MaxLength(500)] string? Description,
+    [MaxLength(500)] string? DescriptionEn,
+    [MaxLength(500)] string? DescriptionAr,
     int Priority = 0
 );

@@ -6,9 +6,11 @@ namespace Identity.Application.Commands.Role;
 /// Create role command
 /// </summary>
 public sealed record CreateRoleCommand(
-    string Name,
+    string NameEn,
+    string NameAr,
     string Code,
-    string? Description,
+    string? DescriptionEn,
+    string? DescriptionAr,
     string? TenantId,
     int Priority = 0
 ) : ICommand<string>;

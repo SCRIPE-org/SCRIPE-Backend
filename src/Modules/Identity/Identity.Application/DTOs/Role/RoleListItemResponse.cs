@@ -7,8 +7,12 @@ namespace Identity.Application.DTOs.Role;
 public sealed record RoleListItemResponse(
     string Id,
     string Name,
+    string? NameEn,
+    string? NameAr,
     string Code,
     string? Description,
+    string? DescriptionEn,
+    string? DescriptionAr,
     string? TenantId,
     string? TenantName,
     bool IsSystem,

@@ -162,9 +162,11 @@ public class RolesController : ControllerBase
     public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request)
     {
         var command = new CreateRoleCommand(
-            request.Name,
+            request.NameEn,
+            request.NameAr,
             request.Code,
-            request.Description,
+            request.DescriptionEn,
+            request.DescriptionAr,
             request.TenantId,
             request.Priority
         );
@@ -199,9 +201,11 @@ public class RolesController : ControllerBase
         var encryptedTenantId = tenantId.HasValue ? _idEncryption.Encrypt(tenantId.Value) : null;
         
         var command = new CreateRoleCommand(
-            request.Name,
+            request.NameEn,
+            request.NameAr,
             request.Code,
-            request.Description,
+            request.DescriptionEn,
+            request.DescriptionAr,
             encryptedTenantId,
             request.Priority
         );
@@ -232,8 +236,10 @@ public class RolesController : ControllerBase
     {
         var command = new UpdateRoleCommand(
             id,
-            request.Name,
-            request.Description,
+            request.NameEn,
+            request.NameAr,
+            request.DescriptionEn,
+            request.DescriptionAr,
             request.Priority
         );
         var result = await _mediator.Send(command);

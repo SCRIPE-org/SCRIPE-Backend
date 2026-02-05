@@ -99,9 +99,13 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
         var role = new Identity.Domain.Entities.Role
         {
             Id = Guid.NewGuid(),
-            Name = request.Name,
+            Name = request.NameEn, // Primary name for backwards compatibility
+            NameEn = request.NameEn,
+            NameAr = request.NameAr,
             Code = code,
-            Description = request.Description,
+            Description = request.DescriptionEn, // Primary description
+            DescriptionEn = request.DescriptionEn,
+            DescriptionAr = request.DescriptionAr,
             TenantId = tenantId,
             Priority = request.Priority,
             IsActive = true,

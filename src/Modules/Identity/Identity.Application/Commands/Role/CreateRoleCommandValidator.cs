@@ -9,8 +9,12 @@ public sealed class CreateRoleCommandValidator : AbstractValidator<CreateRoleCom
 {
     public CreateRoleCommandValidator()
     {
-        RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Name is required")
+        RuleFor(x => x.NameEn)
+            .NotEmpty().WithMessage("English Name is required")
+            .MaximumLength(100);
+            
+        RuleFor(x => x.NameAr)
+            .NotEmpty().WithMessage("Arabic Name is required")
             .MaximumLength(100);
 
         RuleFor(x => x.Code)
