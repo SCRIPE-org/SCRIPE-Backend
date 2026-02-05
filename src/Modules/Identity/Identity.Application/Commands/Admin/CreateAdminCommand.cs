@@ -4,7 +4,7 @@ namespace Identity.Application.Commands.Admin;
 
 /// <summary>
 /// Create admin command
-/// RoleId is required - admin must be assigned to a role at creation
+/// RoleIds is required - admin must be assigned to at least one role at creation
 /// </summary>
 public sealed record CreateAdminCommand(
     string Username,
@@ -13,7 +13,7 @@ public sealed record CreateAdminCommand(
     string? LastName,
     string? PhoneNumber,
     string? Notes,
-    string RoleId, // Required - every admin must have a role
+    List<string> RoleIds, // Required - at least one role
     Guid? TenantId = null
 ) : ICommand<string>;
 

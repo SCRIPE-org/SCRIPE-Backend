@@ -4,7 +4,7 @@ namespace Identity.Application.DTOs.Admin;
 
 /// <summary>
 /// Request DTO for creating a new admin
-/// RoleId is required - every admin must be assigned to a role at creation
+/// RoleIds is required - every admin must be assigned to at least one role at creation
 /// </summary>
 public sealed record CreateAdminRequest(
     [Required] [MaxLength(100)] string Username,
@@ -13,7 +13,7 @@ public sealed record CreateAdminRequest(
     [MaxLength(100)] string? LastName,
     [Phone] [MaxLength(20)] string? PhoneNumber,
     string? Notes,
-    [Required] string RoleId, // Required - every admin must have a role
+    [Required] [MinLength(1)] List<string> RoleIds, // Required - at least one role
     string? TenantId = null
 );
 

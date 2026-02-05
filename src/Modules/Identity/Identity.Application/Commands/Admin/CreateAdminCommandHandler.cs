@@ -43,6 +43,14 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 
     public async Task<Result<string>> Handle(CreateAdminCommand request, CancellationToken ct)
     {
+        // ===== VALIDATE ROLES =====
+        
+        // Must have at least one role
+        if (request.RoleIds == null || request.RoleIds.Count == 0)
+        {
+            return Error.Validation("At least one role must be assigned to the admin");
+        }
+
         // ===== ENFORCE TENANT SETTINGS =====
         
         // 1. Validate password against tenant security policies
@@ -62,21 +70,29 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             }
         }
 
-        // ===== EXISTING VALIDATION =====
+        // ===== VALIDATE ALL ROLES EXIST =====
         
-        // Validate role exists
-        var roleId = _idEncryption.Decrypt(request.RoleId);
-        var role = await _roleRepository.GetByIdAsync(roleId, ct);
-        if (role == null)
+        var roleIds = new List<Guid>();
+        foreach (var encryptedRoleId in request.RoleIds)
         {
-            return Error.NotFound($"Role with ID '{request.RoleId}' not found");
+            var roleId = _idEncryption.Decrypt(encryptedRoleId);
+            var role = await _roleRepository.GetByIdAsync(roleId, ct);
+            if (role == null)
+            {
+                return Error.NotFound($"Role with ID '{encryptedRoleId}' not found");
+            }
+            roleIds.Add(roleId);
         }
 
+        // ===== VALIDATE USERNAME =====
+        
         if (await _adminRepository.UsernameExistsAsync(request.Username, null, ct))
         {
             return Error.Conflict("Username already exists");
         }
 
+        // ===== CREATE ADMIN =====
+        
         var admin = new Identity.Domain.Entities.Admin
         {
             Id = Guid.NewGuid(),
@@ -93,16 +109,20 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             PasswordLastChanged = DateTime.UtcNow, // Track for password expiry
         };
 
-        // Assign the role to the admin (required)
-        admin.AdminRoles.Add(new AdminRole
+        // ===== ASSIGN ALL ROLES =====
+        
+        foreach (var roleId in roleIds)
         {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            RoleId = roleId,
-            InheritToChildren = true,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow,
-        });
+            admin.AdminRoles.Add(new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = admin.Id,
+                RoleId = roleId,
+                InheritToChildren = true,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            });
+        }
 
         await _adminRepository.AddAsync(admin, ct);
         await _unitOfWork.SaveChangesAsync(ct);
