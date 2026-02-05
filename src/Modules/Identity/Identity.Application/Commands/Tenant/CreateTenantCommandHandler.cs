@@ -169,7 +169,6 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         {
             Id = Guid.NewGuid(),
             Code = $"{tenant.Code}_SUPER_ADMIN",
-            Name = $"{tenant.Name} Super Admin",
             NameEn = $"{tenant.Name} Super Admin",
             NameAr = $"مدير {tenant.Name} الأعلى",
             TenantId = tenant.Id,
@@ -197,7 +196,6 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         {
             Id = Guid.NewGuid(),
             Code = $"{tenant.Code}_DEFAULT",
-            Name = $"{tenant.Name} Default",
             NameEn = $"{tenant.Name} Default",
             NameAr = $"الافتراضي لـ {tenant.Name}",
             TenantId = tenant.Id,

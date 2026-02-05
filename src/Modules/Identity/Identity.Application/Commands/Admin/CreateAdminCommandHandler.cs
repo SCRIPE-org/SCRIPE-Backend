@@ -16,6 +16,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
@@ -25,6 +26,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     public CreateAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
+        ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
@@ -34,6 +36,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     {
         _adminRepository = adminRepository;
         _roleRepository = roleRepository;
+        _tenantRepository = tenantRepository;
         _passwordHasher = passwordHasher;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
@@ -85,8 +88,18 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         }
 
         // ===== VALIDATE USERNAME =====
+
+        // Build tenant code prefix
+        string prefix = "System";
+        if (request.TenantId.HasValue)
+        {
+            var tenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
+            if (tenant != null)
+                prefix = tenant.Code;
+        }
+        var username = $"{prefix}_{request.Username}";
         
-        if (await _adminRepository.UsernameExistsAsync(request.Username, null, ct))
+        if (await _adminRepository.UsernameExistsAsync(username, null, ct))
         {
             return Error.Conflict("Username already exists");
         }
@@ -96,7 +109,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         var admin = new Identity.Domain.Entities.Admin
         {
             Id = Guid.NewGuid(),
-            Username = request.Username,
+            Username = username, // Already prefixed with tenant code
             PasswordHash = _passwordHasher.Hash(request.Password),
             FirstName = request.FirstName,
             LastName = request.LastName,

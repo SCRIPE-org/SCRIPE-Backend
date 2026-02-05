@@ -23,7 +23,7 @@ public class AdminMappingProfile : Profile
                 (src, ctx) =>
                     new AdminRoleResponse(
                         ctx.Mapper.Map<string>(src.RoleId),
-                        src.Role?.Name ?? string.Empty,
+                        src.Role?.NameEn ?? string.Empty,
                         src.Role?.Code ?? string.Empty,
                         src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
                         src.Tenant?.Name,
@@ -84,7 +84,7 @@ public class AdminMappingProfile : Profile
                         // Get role names from AdminRoles navigation property
                         src.AdminRoles
                             .Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
-                            .Select(ar => ar.Role!.Name)
+                            .Select(ar => ar.Role!.NameEn)
                             .ToList()
                     )
             )

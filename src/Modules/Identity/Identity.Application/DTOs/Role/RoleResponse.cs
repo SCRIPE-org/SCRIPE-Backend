@@ -5,11 +5,9 @@ namespace Identity.Application.DTOs.Role;
 /// </summary>
 public sealed record RoleResponse(
     string Id,
-    string Name,
-    string? NameEn,
-    string? NameAr,
+    string NameEn,
+    string NameAr,
     string Code,
-    string? Description,
     string? DescriptionEn,
     string? DescriptionAr,
     string? TenantId,

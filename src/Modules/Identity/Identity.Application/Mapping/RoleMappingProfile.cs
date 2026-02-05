@@ -44,11 +44,9 @@ public class RoleMappingProfile : Profile
                 (src, ctx) =>
                     new RoleResponse(
                         ctx.Mapper.Map<string>(src.Id),
-                        src.Name,
                         src.NameEn,
                         src.NameAr,
                         src.Code,
-                        src.Description,
                         src.DescriptionEn,
                         src.DescriptionAr,
                         src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
@@ -69,7 +67,7 @@ public class RoleMappingProfile : Profile
                 (src, ctx) =>
                     new RoleListResponse(
                         ctx.Mapper.Map<string>(src.Id),
-                        src.Name,
+                        src.NameEn,
                         src.Code,
                         src.Tenant?.Name,
                         src.IsSystem,
@@ -84,11 +82,9 @@ public class RoleMappingProfile : Profile
                 (src, ctx) =>
                     new RoleListItemResponse(
                         ctx.Mapper.Map<string>(src.Id),
-                        src.Name,
                         src.NameEn,
                         src.NameAr,
                         src.Code,
-                        src.Description,
                         src.DescriptionEn,
                         src.DescriptionAr,
                         src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,

@@ -15,6 +15,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;
+    private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
@@ -23,6 +24,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
+        ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
@@ -31,6 +33,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
     {
         _roleRepository = roleRepository;
         _adminRepository = adminRepository;
+        _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -39,12 +42,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
 
     public async Task<Result<string>> Handle(CreateRoleCommand request, CancellationToken ct)
     {
-        var code = request.Code.ToUpperInvariant();
-
-        if (await _roleRepository.CodeExistsAsync(code, null, ct))
-        {
-            return Error.Conflict($"Role with code '{code}' already exists");
-        }
+        // NOTE: code prefix logic is applied AFTER tenantId validation below
 
         // Priority validation: user cannot create roles with higher priority (lower number) than their own
         if (_currentUser.Id.HasValue)
@@ -96,14 +94,28 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
            }
         }
 
+        // ===== BUILD TENANT CODE PREFIX =====
+        string prefix = "System";
+        if (tenantId.HasValue)
+        {
+            var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ct);
+            if (tenant != null)
+                prefix = tenant.Code;
+        }
+        var code = $"{prefix}_{request.Code}".ToUpperInvariant();
+
+        // Check for duplicate code AFTER prefix is applied
+        if (await _roleRepository.CodeExistsAsync(code, null, ct))
+        {
+            return Error.Conflict($"Role with code '{code}' already exists");
+        }
+
         var role = new Identity.Domain.Entities.Role
         {
             Id = Guid.NewGuid(),
-            Name = request.NameEn, // Primary name for backwards compatibility
             NameEn = request.NameEn,
             NameAr = request.NameAr,
             Code = code,
-            Description = request.DescriptionEn, // Primary description
             DescriptionEn = request.DescriptionEn,
             DescriptionAr = request.DescriptionAr,
             TenantId = tenantId,

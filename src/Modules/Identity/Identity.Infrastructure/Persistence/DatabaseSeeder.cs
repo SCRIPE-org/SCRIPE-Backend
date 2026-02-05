@@ -100,11 +100,11 @@ public class DatabaseSeeder : IHostedService
             var superAdminRole = new Role
             {
                 Id = Guid.NewGuid(),
-                Name = "System Super Administrator",
                 NameEn = "System Super Admin",
                 NameAr = "مدير النظام الأعلى",
                 Code = "SYSTEM_SUPER_ADMIN",
-                Description = "Full system access - highest privilege",
+                DescriptionEn = "Full system access - highest privilege",
+                DescriptionAr = "وصول كامل للنظام - الصلاحية الأعلى",
                 IsSystem = true,
                 IsDeletable = false,
                 IsActive = true,
@@ -134,11 +134,11 @@ public class DatabaseSeeder : IHostedService
             var defaultRole = new Role
             {
                 Id = Guid.NewGuid(),
-                Name = "System Default",
                 NameEn = "System Default",
                 NameAr = "الافتراضي للنظام",
                 Code = "SYSTEM_DEFAULT",
-                Description = "Default system role with no permissions",
+                DescriptionEn = "Default system role with no permissions",
+                DescriptionAr = "الصلاحية الافتراضية للنظام",
                 IsSystem = true,
                 IsDeletable = false,
                 IsActive = true,

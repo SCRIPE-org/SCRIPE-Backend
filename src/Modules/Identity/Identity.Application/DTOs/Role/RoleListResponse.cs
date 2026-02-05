@@ -5,7 +5,7 @@ namespace Identity.Application.DTOs.Role;
 /// </summary>
 public sealed record RoleListResponse(
     string Id,
-    string Name,
+    string NameEn,
     string Code,
     string? TenantName,
     bool IsSystem,

@@ -103,9 +103,9 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.ToTable("Roles");
         builder.HasKey(r => r.Id);
 
-        builder.Property(r => r.Name).IsRequired().HasMaxLength(100);
+        builder.Property(r => r.NameEn).IsRequired().HasMaxLength(100);
         builder.Property(r => r.Code).IsRequired().HasMaxLength(50);
-        builder.Property(r => r.Description).HasMaxLength(500);
+        builder.Property(r => r.DescriptionEn).HasMaxLength(500);
 
         // Code must be unique per Tenant (or global if TenantId is null)
         // Note: SQL unique constraint treats multiple NULLs as unique in some DBs, 

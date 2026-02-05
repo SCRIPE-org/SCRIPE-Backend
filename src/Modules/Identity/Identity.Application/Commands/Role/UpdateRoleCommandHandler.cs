@@ -92,10 +92,8 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
             }
         }
 
-        role.Name = request.NameEn; // Primary name for backwards compatibility
         role.NameEn = request.NameEn;
         role.NameAr = request.NameAr;
-        role.Description = request.DescriptionEn; // Primary description
         role.DescriptionEn = request.DescriptionEn;
         role.DescriptionAr = request.DescriptionAr;
         role.Priority = request.Priority;

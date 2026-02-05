@@ -85,9 +85,9 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         {
             var searchLower = search.ToLower();
             query = query.Where(r =>
-                r.Name.ToLower().Contains(searchLower)
+                r.NameEn.ToLower().Contains(searchLower) || r.NameAr.ToLower().Contains(searchLower)
                 || r.Code.ToLower().Contains(searchLower)
-                || (r.Description != null && r.Description.ToLower().Contains(searchLower))
+                || (r.DescriptionEn != null && r.DescriptionEn.ToLower().Contains(searchLower)) || (r.DescriptionAr != null && r.DescriptionAr.ToLower().Contains(searchLower))
             );
         }
 
@@ -95,7 +95,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
 
         var items = await query
             .OrderBy(r => r.Priority)
-            .ThenBy(r => r.Name)
+            .ThenBy(r => r.NameEn)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
