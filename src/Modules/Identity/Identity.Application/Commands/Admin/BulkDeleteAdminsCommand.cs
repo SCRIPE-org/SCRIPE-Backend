@@ -4,7 +4,8 @@ using Core.Application.Messaging;
 namespace Identity.Application.Commands.Admin;
 
 public sealed record BulkDeleteAdminsCommand(
-    IEnumerable<Guid>? Ids,
+    string? TenantId = null,
     string? Search = null,
-    bool? IsActive = null
+    bool? IsActive = null,
+    IEnumerable<Guid>? Ids = null
 ) : ICommand<int>;

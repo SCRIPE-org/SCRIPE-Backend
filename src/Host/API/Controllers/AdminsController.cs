@@ -411,7 +411,7 @@ public class AdminsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDelete([FromBody] IEnumerable<Guid> ids)
     {
-        var command = new BulkDeleteAdminsCommand(ids);
+        var command = new BulkDeleteAdminsCommand(Ids: ids);
         var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
@@ -452,7 +452,10 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkDeleteAdminsCommand(request.TenantId, request.Search, request.IsActive);
         var result = await _mediator.Send(command);
-        return result.Match(Ok, ApiError);
+        
+        return result.IsSuccess 
+            ? Ok(result.Value) 
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -464,7 +467,10 @@ public class AdminsController : ControllerBase
     {
         var command = new ImpersonateAdminCommand(id);
         var result = await _mediator.Send(command);
-        return result.Match(Ok, ApiError);
+        
+        return result.IsSuccess 
+            ? Ok(result.Value) 
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -476,6 +482,9 @@ public class AdminsController : ControllerBase
     {
         var command = new TransferAdminCommand(id, request.TargetTenantId);
         var result = await _mediator.Send(command);
-        return result.Match(Ok, ApiError);
+        
+        return result.IsSuccess 
+            ? Ok() 
+            : BadRequest(new { error = result.Error.Message });
     }
 }

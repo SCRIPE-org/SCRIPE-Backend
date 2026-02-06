@@ -1,6 +1,7 @@
 namespace Identity.Application.DTOs.Admin;
 
 public sealed record BulkAdminsFilterRequest(
-    string? Search = null,
+    string? TenantId = null,
+    string? Search = null, 
     bool? IsActive = null
 );
