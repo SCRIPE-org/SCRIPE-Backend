@@ -19,5 +19,8 @@ public sealed record AdminResponse(
     /// Flattened list of all effective permission codes (e.g., "admins.create", "reports.print").
     /// This is the union of all permissions from all active roles assigned to this admin.
     /// </summary>
-    IReadOnlyList<string> Permissions
+    IReadOnlyList<string> Permissions,
+    string? TenantId,
+    string? TenantName,
+    bool IsSuperAdmin
 );

@@ -60,7 +60,10 @@ public class AdminMappingProfile : Profile
                             .Select(rp => rp.Permission.PermissionCode)
                             .Distinct()
                             .OrderBy(p => p)
-                            .ToList()
+                            .ToList(),
+                        src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
+                        src.Tenant?.Name,
+                        src.IsSuperAdmin
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>());
