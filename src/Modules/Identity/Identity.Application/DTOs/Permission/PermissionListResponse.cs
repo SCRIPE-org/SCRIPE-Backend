@@ -6,6 +6,7 @@ namespace Identity.Application.DTOs.Permission;
 public sealed record PermissionListResponse(
     string Id,
     string PermissionCode,
-    string? Description,
+    string? DescriptionEn,
+    string? DescriptionAr,
     string? Category
 );

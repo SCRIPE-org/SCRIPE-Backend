@@ -14,5 +14,6 @@ public sealed record AdminListResponse(
     string? TenantId,
     string? TenantName,
     bool IsSuperAdmin,
-    IReadOnlyList<string> RoleNames
+    IReadOnlyList<string> RoleNamesEn,
+    IReadOnlyList<string> RoleNamesAr
 );

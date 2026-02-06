@@ -24,6 +24,7 @@ public class AdminMappingProfile : Profile
                     new AdminRoleResponse(
                         ctx.Mapper.Map<string>(src.RoleId),
                         src.Role?.NameEn ?? string.Empty,
+                        src.Role?.NameAr ?? string.Empty,
                         src.Role?.Code ?? string.Empty,
                         src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
                         src.Tenant?.Name,
@@ -88,6 +89,10 @@ public class AdminMappingProfile : Profile
                         src.AdminRoles
                             .Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                             .Select(ar => ar.Role!.NameEn)
+                            .ToList(),
+                        src.AdminRoles
+                            .Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                            .Select(ar => ar.Role!.NameAr)
                             .ToList()
                     )
             )

@@ -6,7 +6,8 @@ namespace Identity.Application.DTOs.Role;
 public sealed record RolePermissionResponse(
     string PermissionId,
     string PermissionCode,
-    string? Description,
+    string? DescriptionEn,
+    string? DescriptionAr,
     string Scope,
     IReadOnlyList<string> RestrictedFields
 );

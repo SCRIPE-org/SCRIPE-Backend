@@ -19,7 +19,10 @@ public class Permission : Entity<Guid>
     public string DefaultScope { get; set; } = "own_tenant";
 
     [MaxLength(500)]
-    public string? Description { get; set; }
+    public string? DescriptionEn { get; set; }
+
+    [MaxLength(500)]
+    public string? DescriptionAr { get; set; }
 
     /// <summary>
     /// English name for display

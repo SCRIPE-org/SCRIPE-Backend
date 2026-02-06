@@ -24,7 +24,8 @@ public class RoleMappingProfile : Profile
                     new RolePermissionResponse(
                         ctx.Mapper.Map<string>(src.PermissionId),
                         $"{src.Permission.Resource}.{src.Permission.Action}",
-                        src.Permission.Description,
+                        src.Permission.DescriptionEn,
+                        src.Permission.DescriptionAr,
                         src.ScopeOverride ?? src.Permission.DefaultScope,
                         src.RestrictedFieldsJson != null
                             ? src

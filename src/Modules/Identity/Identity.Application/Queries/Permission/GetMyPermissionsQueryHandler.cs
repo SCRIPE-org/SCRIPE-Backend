@@ -59,7 +59,10 @@ public sealed class GetMyPermissionsQueryHandler
                     p.Resource.Contains(search, StringComparison.OrdinalIgnoreCase)
                     || p.Action.Contains(search, StringComparison.OrdinalIgnoreCase)
                     || (
-                        p.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false
+                        p.DescriptionEn?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false
+                    )
+                    || (
+                        p.DescriptionAr?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false
                     )
                 )
                 .ToList();

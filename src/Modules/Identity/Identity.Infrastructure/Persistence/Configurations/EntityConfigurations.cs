@@ -86,7 +86,8 @@ public class PermissionConfiguration : IEntityTypeConfiguration<Permission>
         builder.Property(p => p.Resource).IsRequired().HasMaxLength(100);
         builder.Property(p => p.Action).IsRequired().HasMaxLength(50);
         builder.Property(p => p.DefaultScope).HasMaxLength(50);
-        builder.Property(p => p.Description).HasMaxLength(500);
+        builder.Property(p => p.DescriptionEn).HasMaxLength(500);
+        builder.Property(p => p.DescriptionAr).HasMaxLength(500);
         builder.Property(p => p.Category).HasMaxLength(100);
 
         builder.HasIndex(p => new { p.Resource, p.Action }).IsUnique();

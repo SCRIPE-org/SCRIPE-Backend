@@ -5,7 +5,8 @@ namespace Identity.Application.DTOs.Admin;
 /// </summary>
 public sealed record AdminRoleResponse(
     string RoleId,
-    string RoleName,
+    string RoleNameEn,
+    string RoleNameAr,
     string RoleCode,
     string? TenantId,
     string? TenantName,

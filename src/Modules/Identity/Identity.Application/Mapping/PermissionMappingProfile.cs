@@ -22,7 +22,8 @@ public class PermissionMappingProfile : Profile
                         src.Action,
                         $"{src.Resource}.{src.Action}",
                         src.DefaultScope,
-                        src.Description,
+                        src.DescriptionEn,
+                        src.DescriptionAr,
                         src.NameEn,
                         src.NameAr,
                         src.Category,
@@ -38,7 +39,8 @@ public class PermissionMappingProfile : Profile
                     new PermissionListResponse(
                         ctx.Mapper.Map<string>(src.Id),
                         $"{src.Resource}.{src.Action}",
-                        src.Description,
+                        src.DescriptionEn,
+                        src.DescriptionAr,
                         src.Category
                     )
             )

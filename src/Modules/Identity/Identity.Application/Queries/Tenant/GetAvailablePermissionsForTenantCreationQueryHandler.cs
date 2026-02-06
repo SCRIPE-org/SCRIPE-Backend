@@ -91,7 +91,8 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
                     p.PermissionCode.ToLower().Contains(search) || 
                     p.Resource.ToLower().Contains(search) ||
                     p.Action.ToLower().Contains(search) ||
-                    (p.Description != null && p.Description.ToLower().Contains(search))
+                    (p.DescriptionEn != null && p.DescriptionEn.ToLower().Contains(search)) ||
+                    (p.DescriptionAr != null && p.DescriptionAr.ToLower().Contains(search))
                 )
                 .ToList();
         }
