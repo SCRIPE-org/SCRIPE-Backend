@@ -40,10 +40,10 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
 
     public async Task<Result<List<PermissionResponse>>> Handle(
         GetAvailablePermissionsForTenantCreationQuery request,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         // Get all permissions
-        var allPermissions = await _permissionRepository.GetAllAsync(ct);
+        var allPermissions = await _permissionRepository.GetAllAsync(cancellationToken);
         
         List<Identity.Domain.Entities.Permission> availablePermissions;
 
@@ -52,14 +52,14 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         {
             // Creating child of specific parent - use parent's permissions
             var parentId = _idEncryption.Decrypt(request.ParentTenantId);
-            var parent = await _tenantRepository.GetByIdAsync(parentId, ct);
+            var parent = await _tenantRepository.GetByIdAsync(parentId, cancellationToken);
             if (parent == null)
             {
                 return Error.NotFound("Parent tenant not found");
             }
 
             // Get parent's available permission IDs
-            var parentPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(parentId, ct);
+            var parentPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(parentId, cancellationToken);
             var parentPermissionSet = parentPermissionIds.ToHashSet();
             
             availablePermissions = allPermissions
@@ -69,7 +69,7 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         else if (_currentUser.TenantId.HasValue)
         {
             // Tenant admin creating root child - use their tenant's permissions
-            var currentTenantPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(_currentUser.TenantId.Value, ct);
+            var currentTenantPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(_currentUser.TenantId.Value, cancellationToken);
             var tenantPermissionSet = currentTenantPermissionIds.ToHashSet();
             
             availablePermissions = allPermissions

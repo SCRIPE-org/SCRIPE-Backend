@@ -448,10 +448,34 @@ public class AdminsController : ControllerBase
     [HttpPost("bulk/delete-all")]
     [PermissionRequired("admins.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeleteAll([FromBody] BulkAdminsFilterRequest filter)
+    public async Task<ActionResult<int>> BulkDeleteAll([FromBody] BulkAdminsFilterRequest request)
     {
-        var command = new BulkDeleteAdminsCommand(null, filter.Search, filter.IsActive);
+        var command = new BulkDeleteAdminsCommand(request.TenantId, request.Search, request.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.Match(Ok, ApiError);
+    }
+
+    /// <summary>
+    /// Impersonate an admin
+    /// </summary>
+    [HttpPost("{id}/impersonate")]
+    [PermissionRequired("admins.impersonate")]
+    public async Task<ActionResult<ImpersonateAdminResponse>> Impersonate(string id)
+    {
+        var command = new ImpersonateAdminCommand(id);
+        var result = await _mediator.Send(command);
+        return result.Match(Ok, ApiError);
+    }
+
+    /// <summary>
+    /// Transfer admin to another tenant
+    /// </summary>
+    [HttpPost("{id}/transfer")]
+    [PermissionRequired("admins.transfer")]
+    public async Task<ActionResult> Transfer(string id, [FromBody] TransferAdminRequest request)
+    {
+        var command = new TransferAdminCommand(id, request.TargetTenantId);
+        var result = await _mediator.Send(command);
+        return result.Match(Ok, ApiError);
     }
 }
