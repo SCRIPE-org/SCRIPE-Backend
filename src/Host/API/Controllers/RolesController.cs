@@ -45,10 +45,11 @@ public class RolesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] string? tenantId = null
+        [FromQuery] string? tenantId = null,
+        [FromQuery] bool strict = false
     )
     {
-        var query = new GetRolesQuery(page, pageSize, search, tenantId);
+        var query = new GetRolesQuery(page, pageSize, search, tenantId, strict);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess

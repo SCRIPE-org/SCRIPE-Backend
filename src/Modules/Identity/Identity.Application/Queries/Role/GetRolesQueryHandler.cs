@@ -54,7 +54,8 @@ public sealed class GetRolesQueryHandler : IQueryHandler<GetRolesQuery, PagedRes
             tenantId,
             request.Search,
             accessibleTenantIds,
-            ct
+            ct,
+            request.Strict
         );
 
         var dtos = _mapper.Map<List<RoleResponse>>(items);

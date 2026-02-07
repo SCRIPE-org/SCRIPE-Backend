@@ -12,7 +12,8 @@ public sealed record GetRolesQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
-    string? TenantId = null
+    string? TenantId = null,
+    bool Strict = false
 ) : IQuery<PagedResult<RoleResponse>>;
 
 /// <summary>
