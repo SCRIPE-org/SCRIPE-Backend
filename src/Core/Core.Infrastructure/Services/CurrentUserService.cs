@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Services;
 
@@ -10,10 +11,17 @@ namespace Core.Infrastructure.Services;
 public class CurrentUserService : ICurrentUser
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly Microsoft.Extensions.Logging.ILogger<CurrentUserService> _logger;
+    private readonly IIdEncryptionService _idEncryptionService;
 
-    public CurrentUserService(IHttpContextAccessor httpContextAccessor)
+    public CurrentUserService(
+        IHttpContextAccessor httpContextAccessor, 
+        Microsoft.Extensions.Logging.ILogger<CurrentUserService> logger,
+        IIdEncryptionService idEncryptionService)
     {
         _httpContextAccessor = httpContextAccessor;
+        _logger = logger;
+        _idEncryptionService = idEncryptionService;
     }
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
@@ -72,22 +80,43 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
+    public bool IsSuperAdmin => HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN");
+
     public Guid? ContextTenantId
     {
         get
         {
             // Security: Only system admins (SUPER_ADMIN role or no TenantId) can use context tenant
             // We use _claimTenantId directly to avoid infinite recursion with the new TenantId getter
-            if (!HasRole("SUPER_ADMIN") && _claimTenantId.HasValue)
+            if (!IsSuperAdmin && _claimTenantId.HasValue)
+            {
+                _logger.LogWarning("ContextTenantId blocked: IsSuperAdmin={IsSuperAdmin}, ClaimTenantId={ClaimTenantId}", IsSuperAdmin, _claimTenantId);
                 return null;
+            }
                 
             var header = _httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Context"];
             var contextTenantStr = header?.ToString();
             
             if (string.IsNullOrEmpty(contextTenantStr))
                 return null;
-                
-            return Guid.TryParse(contextTenantStr, out var result) ? result : null;
+
+            // Try to decrypt the ID
+            var decryptedId = _idEncryptionService.Decrypt(contextTenantStr);
+            if (decryptedId != Guid.Empty)
+            {
+                _logger.LogInformation("ContextTenantId resolved (decrypted): {ContextTenantId}", decryptedId);
+                return decryptedId;
+            }
+
+            // Fallback: Try primitive parsing (in case it wasn't encrypted/was raw GUID)
+            if (Guid.TryParse(contextTenantStr, out var result))
+            {
+                _logger.LogInformation("ContextTenantId resolved (raw): {ContextTenantId}", result);
+                return result;
+            }
+
+            _logger.LogWarning("ContextTenantId failed to parse: {HeaderValue}", contextTenantStr);
+            return null;
         }
     }
 
@@ -105,7 +134,7 @@ public class CurrentUserService : ICurrentUser
             return false;
 
         // Super admins have access to all tenants
-        if (HasRole("SUPER_ADMIN"))
+        if (IsSuperAdmin)
             return true;
 
         // System-level resources (null tenant) - only super admins (handled above)
@@ -120,10 +149,10 @@ public class CurrentUserService : ICurrentUser
     {
         // Null target means system-level - only super admins
         if (!targetTenantId.HasValue)
-            return HasRole("SUPER_ADMIN");
+            return IsSuperAdmin;
 
         // If user has no tenant (and not super admin), deny access
-        if (!TenantId.HasValue && !HasRole("SUPER_ADMIN"))
+        if (!TenantId.HasValue && !IsSuperAdmin)
             return false;
 
         // If context tenant is set (system admin operating in a tenant), use that
@@ -132,7 +161,7 @@ public class CurrentUserService : ICurrentUser
         // Exact tenant match
         if (effectiveTenant == targetTenantId)
             return true;
-
+        
         // Hierarchy-based access: check if target is a child tenant
         // Target must start with user's hierarchy path
         if (IncludeChildTenants && !string.IsNullOrEmpty(TenantHierarchyPath))

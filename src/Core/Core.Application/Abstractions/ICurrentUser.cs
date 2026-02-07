@@ -24,6 +24,11 @@ public interface ICurrentUser
     /// Is the user an admin (vs a client user)
     /// </summary>
     bool IsAdmin { get; }
+    
+    /// <summary>
+    /// Is the user a super admin (SYSTEM_SUPER_ADMIN or SUPER_ADMIN)
+    /// </summary>
+    bool IsSuperAdmin { get; }
 
     /// <summary>
     /// Admin's primary tenant ID (null for global admins)

@@ -28,7 +28,7 @@ public class DataScopeService : IDataScopeService
         }
 
         // Super admin always has all_tenants scope
-        if (_currentUser.HasRole("SUPER_ADMIN"))
+        if (_currentUser.IsSuperAdmin)
         {
             return Task.FromResult(DataScope.AllTenants);
         }
@@ -52,7 +52,7 @@ public class DataScopeService : IDataScopeService
     public bool CanAccessScope(string requiredScope)
     {
         // Super admin can access any scope
-        if (_currentUser.HasRole("SUPER_ADMIN"))
+        if (_currentUser.IsSuperAdmin)
             return true;
 
         var userScope = GetCurrentUserScope();
@@ -83,7 +83,7 @@ public class DataScopeService : IDataScopeService
 
     private string GetCurrentUserScope()
     {
-        if (_currentUser.HasRole("SUPER_ADMIN"))
+        if (_currentUser.IsSuperAdmin)
             return DataScope.AllTenants;
 
         if (_currentUser.IncludeChildTenants && !string.IsNullOrEmpty(_currentUser.TenantHierarchyPath))
