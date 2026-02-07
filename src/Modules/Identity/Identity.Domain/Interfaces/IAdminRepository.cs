@@ -16,6 +16,7 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         CancellationToken ct = default
     );
     Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default);
+    Task<Admin?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
     /// Get paginated list of admins with server-side filtering.
@@ -84,4 +85,16 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Count admins belonging to a specific tenant.
     /// </summary>
     Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Hard delete all roles for an admin.
+    /// Used during transfer to cleanly remove old assignments.
+    /// </summary>
+    Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Directly updates TenantId and Username for an admin, bypassing change tracking.
+    /// Essential for cross-tenant transfers where global filters might block updates.
+    /// </summary>
+    Task<int> UpdateDirectAsync(Guid adminId, Guid? newTenantId, string newUsername, CancellationToken ct = default);
 }

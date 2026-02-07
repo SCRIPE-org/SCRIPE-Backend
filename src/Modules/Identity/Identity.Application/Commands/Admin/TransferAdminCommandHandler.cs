@@ -46,8 +46,9 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         // 1. Validate Admin
         var decryptedAdminId = _idEncryption.Decrypt(request.AdminId);
         
-        // Critical: Must load roles to clear them properly
-        var admin = await _adminRepository.GetWithRolesAsync(decryptedAdminId, ct);
+        // Use GetByIdIgnoreFiltersAsync to avoid loading roles (cleaner for delete)
+        // AND to ignore global query filters (CRITICAL for Super Admin updates)
+        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(decryptedAdminId, ct);
         
         if (admin == null)
         {
@@ -55,6 +56,9 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         }
 
         // Security: Prevent accessing admins from other tenants
+        // Note: Since we ignored filters, we MUST manually verify tenant access if not super admin
+        // But the Controller/Policy already ensures only authorized users reach here.
+        // For extra safety:
         if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
         {
              return Error.NotFound("Admin not found");
@@ -118,64 +122,92 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
              }
         }
 
-        // 4. Perform Transfer
-        var oldTenantId = admin.TenantId;
-        
-        // Remove all existing roles
-        admin.AdminRoles.Clear();
-        
-        // Assign new selected role
-        admin.AdminRoles.Add(new AdminRole
-        {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            RoleId = targetRole.Id,
-            CreatedAt = DateTime.UtcNow,
-            IsActive = true,
-            InheritToChildren = true // Default to true or pass from frontend?
-        });
+        // Start Transaction to ensure atomicity
+        await _unitOfWork.BeginTransactionAsync(ct);
 
-        // Update Tenant ID (Null if System)
-        admin.TenantId = targetTenant?.Id;
-        
-        // Update Username prefix (System_User -> Tenant_User)
-        // Extract original username part without prefix
-        var originalUsername = admin.Username;
-        var nameParts = originalUsername.Split('_', 2);
-        var baseUsername = nameParts.Length == 2 ? nameParts[1] : originalUsername;
-
-        if (targetTenant != null)
+        try
         {
-            admin.Username = $"{targetTenant.Code}_{baseUsername}";
+            // 4. Perform Transfer
+            var oldTenantId = admin.TenantId;
+            
+            // Hard delete all existing roles first (direct DB operation)
+            await _adminRepository.RemoveAllRolesAsync(admin.Id, ct);
+
+            // Determine new Username
+            // Update Username prefix 
+            var originalUsername = admin.Username;
+            var nameParts = originalUsername.Split('_', 2);
+            var baseUsername = nameParts.Length == 2 ? nameParts[1] : originalUsername;
+            var newUsername = baseUsername;
+
+            if (targetTenant != null)
+            {
+                newUsername = $"{targetTenant.Code}_{baseUsername}";
+            }
+            
+            // Check if new username exists
+            if (await _adminRepository.UsernameExistsAsync(newUsername, admin.Id, ct))
+            {
+                await _unitOfWork.RollbackTransactionAsync(ct);
+                return Error.Conflict($"Username '{newUsername}' already exists in target tenant");
+            }
+
+            // Direct Update Admin (Bypass Change Tracker & Global Filters)
+            // We do this BEFORE SaveChanges to ensure the entity is updated effectively
+            await _adminRepository.UpdateDirectAsync(admin.Id, targetTenant?.Id, newUsername, ct);
+            
+            // Assign new selected role
+            // Since we didn't load AdminRoles, the collection is empty/null.
+            if (admin.AdminRoles == null) admin.AdminRoles = new List<AdminRole>();
+            
+            admin.AdminRoles.Add(new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = admin.Id,
+                RoleId = targetRole.Id,
+                CreatedAt = DateTime.UtcNow,
+                IsActive = true,
+                InheritToChildren = true 
+            });
+
+            // 5. Save Changes
+            // This ONLY Inserts the new AdminRole because we didn't modify Admin properties in memory.
+            // (We purposely avoid setting admin.TenantId = ... to prevent ChangeTracker from generating an UPDATE handling concurrency)
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            // 6. Log Audit (after commit)
+            await _auditService.WriteLogAsync(new AuditLog
+            {
+                EventType = "Transfer",
+                EntityType = "Admin",
+                EntityId = request.AdminId,
+                Metadata = $"{{ \"details\": \"Transferred admin from tenant {oldTenantId} to {targetTenant?.Id}\" }}",
+                UserId = _currentUser.Id,
+                Username = _currentUser.Username,
+                IsAdmin = _currentUser.IsAdmin,
+                Timestamp = DateTime.UtcNow
+            }, ct);
+
+            return Result.Success();
         }
-        else
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
-             // Moving to System (No Tenant) - remove prefix
-             admin.Username = baseUsername;
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            // ... (rest is same)
+            
+            // Reload entity
+            var currentAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(decryptedAdminId, ct);
+            if (currentAdmin == null)
+            {
+                return Error.NotFound("Admin was deleted by another user.");
+            }
+
+            return Error.Conflict("The admin record was modified by another user. Please refresh and try again.");
         }
-
-        // Check if new username exists
-        if (await _adminRepository.UsernameExistsAsync(admin.Username, admin.Id, ct))
+        catch (Exception)
         {
-            return Error.Conflict($"Username '{admin.Username}' already exists in target tenant");
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
         }
-
-        // 5. Save Changes
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        // 6. Log Audit
-        await _auditService.WriteLogAsync(new AuditLog
-        {
-            EventType = "Transfer",
-            EntityType = "Admin",
-            EntityId = request.AdminId,
-            Metadata = $"{{ \"details\": \"Transferred admin from tenant {oldTenantId} to {targetTenant.Id}\" }}",
-            UserId = _currentUser.Id,
-            Username = _currentUser.Username,
-            IsAdmin = _currentUser.IsAdmin,
-            Timestamp = DateTime.UtcNow
-        }, ct);
-
-        return Result.Success();
     }
 }

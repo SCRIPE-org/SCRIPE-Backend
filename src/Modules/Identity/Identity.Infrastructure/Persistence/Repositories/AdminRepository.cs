@@ -32,6 +32,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public async Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default)
     {
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(a => a.AdminRoles)
             .ThenInclude(ar => ar.Role)
@@ -39,6 +40,14 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .ThenInclude(rp => rp.Permission)
             .Include(a => a.AdminRoles)
             .ThenInclude(ar => ar.Tenant)
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+    }
+
+    public async Task<Admin?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default)
+    {
+        // Don't include roles, just get the Admin entity for updates
+        return await AsQueryable()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
@@ -260,5 +269,29 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         return await AsNoTracking()
             .Where(a => a.TenantId == tenantId)
             .CountAsync(ct);
+    }
+
+    public async Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        
+        // Use ExecuteDeleteAsync for a direct database delete, bypassing change tracker.
+        // IgnoreQueryFilters ensures we delete roles even if they belong to a different tenant (for System Admins transfer).
+        return await context.AdminRoles
+            .IgnoreQueryFilters()
+            .Where(ar => ar.AdminId == adminId)
+            .ExecuteDeleteAsync(ct);
+    }
+
+    public async Task<int> UpdateDirectAsync(Guid adminId, Guid? newTenantId, string newUsername, CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Where(a => a.Id == adminId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.TenantId, newTenantId)
+                .SetProperty(a => a.Username, newUsername)
+                .SetProperty(a => a.ModifiedAt, DateTime.UtcNow), 
+                ct);
     }
 }

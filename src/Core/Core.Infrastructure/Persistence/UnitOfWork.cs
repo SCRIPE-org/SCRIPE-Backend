@@ -40,15 +40,13 @@ public class UnitOfWork : IUnitOfWork
             await _context.SaveChangesAsync(ct);
             await _transaction.CommitAsync(ct);
         }
-        catch
-        {
-            await RollbackTransactionAsync(ct);
-            throw;
-        }
         finally
         {
-            await _transaction.DisposeAsync();
-            _transaction = null;
+            if (_transaction != null)
+            {
+                await _transaction.DisposeAsync();
+                _transaction = null;
+            }
         }
     }
 
