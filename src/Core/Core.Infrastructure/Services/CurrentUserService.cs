@@ -90,7 +90,6 @@ public class CurrentUserService : ICurrentUser
             // We use _claimTenantId directly to avoid infinite recursion with the new TenantId getter
             if (!IsSuperAdmin && _claimTenantId.HasValue)
             {
-                _logger.LogWarning("ContextTenantId blocked: IsSuperAdmin={IsSuperAdmin}, ClaimTenantId={ClaimTenantId}", IsSuperAdmin, _claimTenantId);
                 return null;
             }
                 
@@ -104,18 +103,16 @@ public class CurrentUserService : ICurrentUser
             var decryptedId = _idEncryptionService.Decrypt(contextTenantStr);
             if (decryptedId != Guid.Empty)
             {
-                _logger.LogInformation("ContextTenantId resolved (decrypted): {ContextTenantId}", decryptedId);
                 return decryptedId;
             }
 
             // Fallback: Try primitive parsing (in case it wasn't encrypted/was raw GUID)
             if (Guid.TryParse(contextTenantStr, out var result))
             {
-                _logger.LogInformation("ContextTenantId resolved (raw): {ContextTenantId}", result);
                 return result;
             }
 
-            _logger.LogWarning("ContextTenantId failed to parse: {HeaderValue}", contextTenantStr);
+            _logger.LogWarning("ContextTenantId failed to parse or decrypt: {HeaderValue}", contextTenantStr);
             return null;
         }
     }
