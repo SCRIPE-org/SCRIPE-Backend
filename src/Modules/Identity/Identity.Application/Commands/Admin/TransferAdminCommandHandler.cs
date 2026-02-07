@@ -65,53 +65,57 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             return Error.Validation("Cannot transfer a Super Admin");
         }
 
-        // 2. Validate Target Tenant
-        var decryptedTenantId = _idEncryption.Decrypt(request.TargetTenantId);
-        var targetTenant = await _tenantRepository.GetByIdAsync(decryptedTenantId, ct);
-        
-        if (targetTenant == null)
+        // 2. Validate Target Tenant (Optional - could be null for System)
+        Identity.Domain.Entities.Tenant? targetTenant = null;
+        if (!string.IsNullOrEmpty(request.TargetTenantId))
         {
-            return Error.NotFound("Target tenant not found");
+            var decryptedTenantId = _idEncryption.Decrypt(request.TargetTenantId);
+            targetTenant = await _tenantRepository.GetByIdAsync(decryptedTenantId, ct);
+
+            if (targetTenant == null)
+            {
+                return Error.NotFound("Target tenant not found");
+            }
+
+            if (admin.TenantId == targetTenant.Id)
+            {
+                return Error.Validation("Admin is already in the target tenant");
+            }
+        }
+        else
+        {
+            // System Admin Transfer (No Tenant)
+             if (!_currentUser.IsSuperAdmin)
+             {
+                 return Error.Validation("Only Super Admins can promote to System Admins");
+             }
         }
 
-        if (admin.TenantId == targetTenant.Id)
+        // 3. Validate Target Role
+        var decryptedRoleId = _idEncryption.Decrypt(request.TargetRoleId);
+        var targetRole = await _roleRepository.GetByIdAsync(decryptedRoleId, ct);
+
+        if (targetRole == null)
         {
-            return Error.Validation("Admin is already in the target tenant");
+             return Error.NotFound("Target role not found");
         }
 
-        // 3. Find Default Role in Target Tenant (or System Default)
-        // We need to assign at least one role valid for the new tenant
-        // Strategy: 
-        // - Try to find a role with code "DEFAULT" in target tenant
-        // - If not found, look for "SYSTEM_DEFAULT"
-        // - If neither, error out (safety)
-
-        // Note: For now, we'll try to find a role named "Default" or similar in target tenant
-        // Ideally, we should have a reliable way to get default role for a tenant
-        // Let's assume there's a SYSTEM_DEFAULT role which is always valid, OR we assign the tenant's default role
-        
-        // BETTER: Search for a role in target tenant with IsSystem=true or just pick the first one?
-        // Let's use the standard "Member" or "Default" role if we can find it by code conventions
-        // Or cleaner: Fetch all roles for target tenant, pick the one with lowest priority/default flag
-        
-        // Simplified approach for now: Assign 'SYSTEM_DEFAULT' role which should be available to all
-        // BUT 'SYSTEM_DEFAULT' might be system-only?
-        // Let's look up the "Standard" role for the tenant.
-        
-        var targetRoles = await _roleRepository.GetByTenantAsync(targetTenant.Id, ct);
-        var defaultRole = targetRoles.FirstOrDefault(r => r.NameEn.Contains("Default") || r.NameEn.Contains("Member")) 
-                          ?? targetRoles.FirstOrDefault();
-                          
-        if (defaultRole == null)
+        // Validate Role belongs to Target Tenant (or is System/Global if System Admin)
+        if (targetTenant != null)
         {
-            // Fallback to searching system roles
-            // Use GetByCodeAsync for SYSTEM_DEFAULT
-            defaultRole = await _roleRepository.GetByCodeAsync("SYSTEM_DEFAULT", ct);
+             // Moving to a Tenant
+             if (targetRole.TenantId != targetTenant.Id && targetRole.TenantId != null) 
+             {
+                  return Error.Validation("Selected role does not belong to the target tenant");
+             }
         }
-
-        if (defaultRole == null)
+        else
         {
-            return Error.Validation("No valid role found in target tenant to assign");
+             // Moving to System
+             if (targetRole.TenantId != null)
+             {
+                  return Error.Validation("Cannot assign a tenant-scoped role to a System Admin");
+             }
         }
 
         // 4. Perform Transfer
@@ -120,37 +124,34 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         // Remove all existing roles
         admin.AdminRoles.Clear();
         
-        // Assign new default role
+        // Assign new selected role
         admin.AdminRoles.Add(new AdminRole
         {
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
-            RoleId = defaultRole.Id,
+            RoleId = targetRole.Id,
             CreatedAt = DateTime.UtcNow,
             IsActive = true,
-            InheritToChildren = true
+            InheritToChildren = true // Default to true or pass from frontend?
         });
 
-        // Update Tenant ID
-        admin.TenantId = targetTenant.Id;
+        // Update Tenant ID (Null if System)
+        admin.TenantId = targetTenant?.Id;
         
         // Update Username prefix (System_User -> Tenant_User)
         // Extract original username part without prefix
-        // Prefix format is usually "TenantCode_Username"
-        // We need to be careful here. 
-        // If we strictly follow conventions: CurrentPrefix_BaseName -> NewPrefix_BaseName
-        
         var originalUsername = admin.Username;
         var nameParts = originalUsername.Split('_', 2);
-        if (nameParts.Length == 2)
+        var baseUsername = nameParts.Length == 2 ? nameParts[1] : originalUsername;
+
+        if (targetTenant != null)
         {
-            admin.Username = $"{targetTenant.Code}_{nameParts[1]}";
+            admin.Username = $"{targetTenant.Code}_{baseUsername}";
         }
         else
         {
-            // Defensive: if no underscore, just prepend new prefix? 
-            // Or assume it was a system admin moving to tenant?
-            admin.Username = $"{targetTenant.Code}_{originalUsername}";
+             // Moving to System (No Tenant) - remove prefix
+             admin.Username = baseUsername;
         }
 
         // Check if new username exists

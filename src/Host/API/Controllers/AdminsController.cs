@@ -480,7 +480,7 @@ public class AdminsController : ControllerBase
     [PermissionRequired("admins.transfer")]
     public async Task<ActionResult> Transfer(string id, [FromBody] TransferAdminRequest request)
     {
-        var command = new TransferAdminCommand(id, request.TargetTenantId);
+        var command = new TransferAdminCommand(id, request.TargetTenantId, request.TargetRoleId);
         var result = await _mediator.Send(command);
         
         return result.IsSuccess 
