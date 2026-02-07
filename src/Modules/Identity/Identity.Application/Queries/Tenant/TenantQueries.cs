@@ -64,6 +64,14 @@ public sealed record GetTenantStatsQuery(string TenantId) : IQuery<TenantStatsRe
 public sealed record GetMyChildrenQuery(string? Search = null) : IQuery<List<TenantTreeNode>>;
 
 /// <summary>
+/// Get current user's tenant AND all children tenants
+/// For Admin Transfer dialog - user can transfer admins to their own tenant or any children
+/// System admins get a "System" pseudo-tenant with null ID (for promoting to super admin)
+/// Requires: admins.transfer permission
+/// </summary>
+public sealed record GetMyTenantAndChildrenQuery(string? Search = null) : IQuery<List<TenantTreeNode>>;
+
+/// <summary>
 /// Get direct children of a specific tenant
 /// For /tenants/{id}/children tab - shows only DIRECT children of specified parent
 /// Requires: tenants.view permission

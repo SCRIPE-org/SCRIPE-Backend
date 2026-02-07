@@ -88,6 +88,24 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
+    /// Get MY tenant AND all children tenants (for Admin Transfer dialog)
+    /// Returns current user's tenant + all descendants for transfer targets
+    /// System admins get a "System" pseudo-tenant option (null ID = Super Admin)
+    /// </summary>
+    [HttpGet("myTenantAndChildren")]
+    [PermissionRequired("admins.transfer")]
+    [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyTenantAndChildren([FromQuery] string? search = null)
+    {
+        var query = new GetMyTenantAndChildrenQuery(search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get available permissions for creating a child tenant
     /// - If parentId is null: returns current user's tenant permissions (or all for system admin)
     /// - If parentId is set: returns that parent tenant's permissions

@@ -58,24 +58,14 @@ public class TenantMappingProfile : Profile
 
         // Tenant -> TenantTreeNode
         CreateMap<Tenant, TenantTreeNode>()
-            .ConstructUsing(
-                (src, ctx) =>
-                    new TenantTreeNode(
-                        ctx.Mapper.Map<string>(src.Id),
-                        src.Name,
-                        src.Code,
-                        src.HierarchyLevel,
-                        src.IsActive,
-                        src.Description,
-                        src.ParentTenantId.HasValue
-                            ? ctx.Mapper.Map<string>(src.ParentTenantId)
-                            : null,
-                        ctx.Mapper.Map<IReadOnlyList<TenantTreeNode>>(
-                            src.ChildTenants ?? new List<Tenant>()
-                        )
-                    )
-            )
             .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>())
-            .ForMember(d => d.ParentId, opt => opt.MapFrom<TenantParentIdResolver>());
+            .ForMember(d => d.Name, opt => opt.MapFrom(src => src.Name))
+            .ForMember(d => d.Code, opt => opt.MapFrom(src => src.Code))
+            .ForMember(d => d.Level, opt => opt.MapFrom(src => src.HierarchyLevel))
+            .ForMember(d => d.IsActive, opt => opt.MapFrom(src => src.IsActive))
+            .ForMember(d => d.Description, opt => opt.MapFrom(src => src.Description))
+            .ForMember(d => d.ParentId, opt => opt.MapFrom<TenantParentIdResolver>())
+            .ForMember(d => d.Children, opt => opt.MapFrom(src => 
+                src.ChildTenants != null ? src.ChildTenants.ToList() : new List<Tenant>()));
     }
 }
