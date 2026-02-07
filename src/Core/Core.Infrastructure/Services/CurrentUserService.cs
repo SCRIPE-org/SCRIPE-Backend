@@ -33,12 +33,27 @@ public class CurrentUserService : ICurrentUser
 
     public bool IsAdmin => User?.FindFirst("admin")?.Value == "true";
 
-    public Guid? TenantId
+    private Guid? _claimTenantId
     {
         get
         {
             var tenantId = User?.FindFirst("tenantId")?.Value;
             return Guid.TryParse(tenantId, out var result) ? result : null;
+        }
+    }
+
+    public Guid? TenantId
+    {
+        get
+        {
+            // Auto-Scope: If we are in a "Context" (Drill Down), return that ID.
+            // This makes all repositories naturally filter by the context tenant.
+            if (ContextTenantId.HasValue)
+            {
+                return ContextTenantId.Value;
+            }
+
+            return _claimTenantId;
         }
     }
 
@@ -62,7 +77,8 @@ public class CurrentUserService : ICurrentUser
         get
         {
             // Security: Only system admins (SUPER_ADMIN role or no TenantId) can use context tenant
-            if (!HasRole("SUPER_ADMIN") && TenantId.HasValue)
+            // We use _claimTenantId directly to avoid infinite recursion with the new TenantId getter
+            if (!HasRole("SUPER_ADMIN") && _claimTenantId.HasValue)
                 return null;
                 
             var header = _httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Context"];
