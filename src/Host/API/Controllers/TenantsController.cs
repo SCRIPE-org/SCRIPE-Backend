@@ -199,7 +199,7 @@ public class TenantsController : ControllerBase
     /// Get tenant by ID
     /// </summary>
     [HttpGet("{id}")]
-    [PermissionRequired("tenants.view")]
+    [PermissionRequired("tenants.view_details")]
     [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenant(string id)
@@ -214,7 +214,7 @@ public class TenantsController : ControllerBase
     /// Get statistics for a specific tenant (dashboard)
     /// </summary>
     [HttpGet("{id}/stats")]
-    [PermissionRequired("tenants.view")]
+    [PermissionRequired("tenants.view_details")]
     [ProducesResponseType(typeof(TenantStatsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenantStats(string id)

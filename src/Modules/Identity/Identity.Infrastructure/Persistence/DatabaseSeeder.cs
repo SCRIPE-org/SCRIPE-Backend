@@ -143,6 +143,11 @@ public class DatabaseSeeder : IHostedService
                     "عرض التسلسل الهرمي وقائمة المستأجرين في النظام.", 
                     "Tenant Management", "View Tenants", "عرض المستأجرين"),
 
+                CreatePermission("tenants", "view_details",
+                    "View detailed information and statistics for a specific tenant.",
+                    "عرض المعلومات التفصيلية والإحصائيات الخاصة بمستأجر معين.",
+                    "Tenant Management", "View Tenant Details", "عرض تفاصيل المستأجر"),
+
                 CreatePermission("tenants", "view_admins", 
                     "View the list of administrators specific to a tenant.", 
                     "عرض قائمة المشرفين الخاصين بمستأجر معين.", 
