@@ -266,6 +266,7 @@ public class DatabaseSeeder : IHostedService
                         Id = Guid.NewGuid(),
                         RoleId = superAdminRole.Id,
                         PermissionId = permission.Id,
+                        RestrictedFieldsJson = "[]",
                         ScopeOverride = "all",
                         IsActive = true,
                     }

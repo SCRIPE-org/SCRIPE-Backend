@@ -144,4 +144,28 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .Where(r => r.TenantId == tenantId)
             .CountAsync(ct);
     }
+
+    public async Task<List<RolePermission>> GetRolePermissionsIncludingDeletedAsync(Guid roleId, CancellationToken ct = default)
+    {
+        // Access RolePermissions set directly to ignore soft delete filters
+        // Needed to resurrect soft-deleted permissions instead of inserting duplicates (which violates unique constraints)
+        // USE AS NO TRACKING: We only use this for Audit logs. We don't want these entities in the ChangeTracker
+        // because we are about to Nuke-and-Pave them.
+        var context = (IdentityDbContext)Context;
+        return await context.RolePermissions
+            .AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(rp => rp.RoleId == roleId)
+            .ToListAsync(ct);
+    }
+
+    public async Task RemoveAllPermissionsForRoleAsync(Guid roleId, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        // Hard Delete all permissions for this role
+        // Allows clean re-insertion without Unique Constraint or Concurrency issues
+        await context.RolePermissions
+            .Where(rp => rp.RoleId == roleId)
+            .ExecuteDeleteAsync(ct);
+    }
 }

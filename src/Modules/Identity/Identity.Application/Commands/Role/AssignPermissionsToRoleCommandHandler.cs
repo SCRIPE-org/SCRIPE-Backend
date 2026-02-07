@@ -16,25 +16,28 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IPermissionRepository _permissionRepository;
+    private readonly IRolePermissionRepository _rolePermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly IRoleAuditService _auditService;
+    private readonly ICurrentUser _currentUser;
+    private readonly IRoleAuditService _roleAuditService;
 
     public AssignPermissionsToRoleCommandHandler(
         IRoleRepository roleRepository,
         IPermissionRepository permissionRepository,
+        IRolePermissionRepository rolePermissionRepository, // Injected
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser,
         IUnitOfWork unitOfWork,
-        IRoleAuditService auditService)
+        ICurrentUser currentUser,
+        IRoleAuditService roleAuditService)
     {
         _roleRepository = roleRepository;
         _permissionRepository = permissionRepository;
+        _rolePermissionRepository = rolePermissionRepository;
         _idEncryption = idEncryption;
-        _currentUser = currentUser;
         _unitOfWork = unitOfWork;
-        _auditService = auditService;
+        _currentUser = currentUser;
+        _roleAuditService = roleAuditService;
     }
 
     public async Task<Result<bool>> Handle(AssignPermissionsToRoleCommand request, CancellationToken ct)
@@ -45,74 +48,117 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
             return Error.NotFound("Role not found");
         }
 
-        var role = await _roleRepository.GetWithPermissionsAsync(roleId.Value, ct);
+        // 1. Get Role (Validation only)
+        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
         if (role == null)
         {
             return Error.NotFound("Role not found");
         }
 
-        // Permission ownership validation: user can only assign permissions they have
+        // 2. Parse and validate new assignments
         var userPermissionCodes = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var requestedPermissionIds = new List<Guid>();
-        
+
+        var validAssignments = new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
         foreach (var assignment in request.Permissions)
         {
             var permissionId = _idEncryption.TryDecrypt(assignment.PermissionId);
             if (!permissionId.HasValue) continue;
 
+            // Verify permission exists and user has it
             var permission = await _permissionRepository.GetByIdAsync(permissionId.Value, ct);
             if (permission == null) continue;
-            
-            // Check if user has this permission - only applies if user is not a super admin
+
             var permissionCode = $"{permission.Resource}.{permission.Action}";
             if (!userPermissionCodes.Contains(permissionCode))
             {
                 return Error.Forbidden($"Cannot assign permission '{permissionCode}' that you do not have.");
             }
-            
-            requestedPermissionIds.Add(permissionId.Value);
+
+            validAssignments.Add((
+                permissionId.Value, 
+                assignment.ScopeOverride, 
+                assignment.RestrictedFields?.ToList()
+            ));
         }
 
-        // Track old permissions for audit
-        var oldPermissionIds = role.RolePermissions.Select(rp => rp.PermissionId).ToList();
+        // 3. Fetch ALL existing permissions via Repository (Active + Soft Deleted)
+        // We use the specific repository for link table management, decoupling from Role entity tracking.
+        var allExistingPermissions = await _rolePermissionRepository.GetByRoleIdAsync(role.Id, ct);
+        var existingMap = allExistingPermissions.ToDictionary(rp => rp.PermissionId);
+        
+        // Track for Audit
+        var oldPermissionIds = allExistingPermissions
+            .Where(rp => !rp.IsDeleted)
+            .Select(rp => rp.PermissionId)
+            .ToList();
 
-        role.RolePermissions.Clear();
+        var processedPermissionIds = new HashSet<Guid>();
 
-        var newPermissionIds = new List<Guid>();
-        foreach (var assignment in request.Permissions)
+        // 4. Process Assignments (Resurrect/Update or Add)
+        foreach (var (permId, scope, restrictions) in validAssignments)
         {
-            var permissionId = _idEncryption.TryDecrypt(assignment.PermissionId);
-            if (!permissionId.HasValue) continue;
-
-            var permission = await _permissionRepository.GetByIdAsync(permissionId.Value, ct);
-            if (permission == null) continue;
-
-            newPermissionIds.Add(permissionId.Value);
-
-            var rolePermission = new RolePermission
+            if (existingMap.TryGetValue(permId, out var existingRp))
             {
-                Id = Guid.NewGuid(),
-                RoleId = role.Id,
-                PermissionId = permissionId.Value,
-                ScopeOverride = assignment.ScopeOverride,
-                RestrictedFieldsJson = assignment.RestrictedFields != null 
-                    ? System.Text.Json.JsonSerializer.Serialize(assignment.RestrictedFields)
-                    : null,
-                IsActive = true
-            };
+                // UPDATE / RESURRECT
+                existingRp.ScopeOverride = scope;
+                existingRp.RestrictedFieldsJson = restrictions != null 
+                    ? System.Text.Json.JsonSerializer.Serialize(restrictions) 
+                    : null;
+                
+                // Resurrection Logic: Bring back from dead to avoid Unique Constraint violation
+                if (existingRp.IsDeleted)
+                {
+                    existingRp.IsDeleted = false;
+                    existingRp.DeletedAt = null;
+                }
+                existingRp.IsActive = true;
+                
+                // Note: EF Core tracks changes to 'existingRp' because it was loaded from context in the repo.
+            }
+            else
+            {
+                // ADD NEW
+                var newRp = new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    RoleId = role.Id,
+                    PermissionId = permId,
+                    ScopeOverride = scope,
+                    RestrictedFieldsJson = restrictions != null 
+                        ? System.Text.Json.JsonSerializer.Serialize(restrictions)
+                        : null,
+                    IsActive = true
+                };
+                
+                await _rolePermissionRepository.AddAsync(newRp, ct);
+            }
+            
+            processedPermissionIds.Add(permId);
+        }
 
-            role.RolePermissions.Add(rolePermission);
+        // 5. Process Removals (via Repository)
+        foreach (var rp in allExistingPermissions)
+        {
+            if (!processedPermissionIds.Contains(rp.PermissionId))
+            {
+                // Only delete if not already deleted (optimization)
+                if (!rp.IsDeleted)
+                {
+                    await _rolePermissionRepository.DeleteAsync(rp, ct);
+                }
+            }
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Audit log the permission changes
-        var addedPermissions = newPermissionIds.Except(oldPermissionIds).ToList();
-        var removedPermissions = oldPermissionIds.Except(newPermissionIds).ToList();
+        // Audit log 
+        var newActiveIds = validAssignments.Select(x => x.PermissionId).ToList();
+        var addedPermissions = newActiveIds.Except(oldPermissionIds).ToList();
+        var removedPermissions = oldPermissionIds.Except(newActiveIds).ToList();
         
         if (addedPermissions.Count > 0 || removedPermissions.Count > 0)
         {
-            await _auditService.LogPermissionsChangeAsync(new RolePermissionsAuditEvent(
+            await _roleAuditService.LogPermissionsChangeAsync(new RolePermissionsAuditEvent(
                 RoleId: roleId.Value,
                 AddedPermissionIds: addedPermissions,
                 RemovedPermissionIds: removedPermissions,

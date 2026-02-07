@@ -50,4 +50,16 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Count roles belonging to a specific tenant.
     /// </summary>
     Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get all role permissions, including soft-deleted ones.
+    /// Used for resurrection logic to avoid unique constraint violations.
+    /// </summary>
+    Task<List<RolePermission>> GetRolePermissionsIncludingDeletedAsync(Guid roleId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Hard delete all permissions for a role.
+    /// Used for clean re-assignment.
+    /// </summary>
+    Task RemoveAllPermissionsForRoleAsync(Guid roleId, CancellationToken ct = default);
 }
