@@ -186,6 +186,8 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 Id = Guid.NewGuid(),
                 RoleId = superAdminRole.Id,
                 PermissionId = permissionId,
+                ScopeOverride = "own_tenant",
+                RestrictedFieldsJson = "[]",
             });
         }
 
