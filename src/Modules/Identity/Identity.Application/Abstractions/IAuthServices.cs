@@ -6,9 +6,10 @@ namespace Identity.Application.Abstractions;
 public interface IJwtService
 {
     /// <summary>
-    /// Generate access token for admin with field-level security
+    /// Generate access token for admin with field-level security and permission scopes
     /// </summary>
     /// <param name="restrictedFields">Map of Resource -> Fields that should be hidden</param>
+    /// <param name="permissionScopes">Map of Permission Code -> Scope Override (e.g., "all_tenants")</param>
     string GenerateAdminToken(
         Guid adminId,
         string username,
@@ -16,7 +17,8 @@ public interface IJwtService
         IEnumerable<string> permissions,
         Guid? tenantId,
         string? hierarchyPath = null,
-        Dictionary<string, List<string>>? restrictedFields = null
+        Dictionary<string, List<string>>? restrictedFields = null,
+        Dictionary<string, string>? permissionScopes = null
     );
 
     /// <summary>

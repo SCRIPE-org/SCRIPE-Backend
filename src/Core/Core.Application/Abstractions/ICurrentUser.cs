@@ -101,4 +101,16 @@ public interface ICurrentUser
     /// Gets a specific claim value by type
     /// </summary>
     string? GetClaim(string claimType);
+
+    /// <summary>
+    /// Gets restricted fields for Field-Level Security (FLS).
+    /// Dictionary key is the resource name (e.g., "admins"), value is the list of restricted field names.
+    /// </summary>
+    IReadOnlyDictionary<string, List<string>> RestrictedFields { get; }
+
+    /// <summary>
+    /// Gets permission scope overrides for Permission-Level Scoping.
+    /// Dictionary key is the permission code (e.g., "products.view"), value is the scope override (e.g., "all_tenants").
+    /// </summary>
+    IReadOnlyDictionary<string, string> PermissionScopes { get; }
 }

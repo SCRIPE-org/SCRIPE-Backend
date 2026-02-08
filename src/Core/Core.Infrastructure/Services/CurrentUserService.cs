@@ -176,4 +176,54 @@ public class CurrentUserService : ICurrentUser
     public bool HasRole(string role) => Roles.Contains(role, StringComparer.OrdinalIgnoreCase);
 
     public string? GetClaim(string claimType) => User?.FindFirst(claimType)?.Value;
+
+    /// <summary>
+    /// Gets restricted fields for Field-Level Security (FLS).
+    /// Parsed from the 'restricted_fields' JWT claim.
+    /// </summary>
+    public IReadOnlyDictionary<string, List<string>> RestrictedFields
+    {
+        get
+        {
+            var claim = User?.FindFirst("restricted_fields")?.Value;
+            if (string.IsNullOrEmpty(claim))
+                return new Dictionary<string, List<string>>();
+
+            try
+            {
+                return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<string>>>(claim)
+                    ?? new Dictionary<string, List<string>>();
+            }
+            catch
+            {
+                _logger.LogWarning("Failed to parse restricted_fields claim: {ClaimValue}", claim);
+                return new Dictionary<string, List<string>>();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets permission scope overrides for Permission-Level Scoping.
+    /// Parsed from the 'permission_scopes' JWT claim.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> PermissionScopes
+    {
+        get
+        {
+            var claim = User?.FindFirst("permission_scopes")?.Value;
+            if (string.IsNullOrEmpty(claim))
+                return new Dictionary<string, string>();
+
+            try
+            {
+                return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(claim)
+                    ?? new Dictionary<string, string>();
+            }
+            catch
+            {
+                _logger.LogWarning("Failed to parse permission_scopes claim: {ClaimValue}", claim);
+                return new Dictionary<string, string>();
+            }
+        }
+    }
 }

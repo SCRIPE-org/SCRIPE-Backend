@@ -21,19 +21,25 @@ public class DataScopeService : IDataScopeService
 
     public Task<string> GetEffectiveScopeAsync(string permissionCode, CancellationToken ct = default)
     {
-        // If system admin is operating in a tenant context, scope to that tenant
+        // Priority 1: Check for permission-specific scope override from JWT claims
+        if (_currentUser.PermissionScopes.TryGetValue(permissionCode, out var scopeOverride))
+        {
+            return Task.FromResult(scopeOverride);
+        }
+
+        // Priority 2: If system admin is operating in a tenant context, scope to that tenant
         if (_currentUser.ContextTenantId.HasValue)
         {
             return Task.FromResult(DataScope.ContextTenant);
         }
 
-        // Super admin always has all_tenants scope
+        // Priority 3: Super admin always has all_tenants scope
         if (_currentUser.IsSuperAdmin)
         {
             return Task.FromResult(DataScope.AllTenants);
         }
 
-        // Check if user has hierarchy access via their claims
+        // Priority 4: Check if user has hierarchy access via their claims
         if (_currentUser.IncludeChildTenants && !string.IsNullOrEmpty(_currentUser.TenantHierarchyPath))
         {
             return Task.FromResult(DataScope.Hierarchy);

@@ -113,6 +113,21 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 g => g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson)).Distinct().ToList()
             ) ?? [];
 
+        // Extract permission scope overrides for permission-level scoping
+        // Key: permission code (resource.action), Value: scope override (e.g., "all_tenants", "own_tenant")
+        var permissionScopes = adminWithRoles
+            ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+            .SelectMany(ar => ar.Role.RolePermissions)
+            .Where(rp => !string.IsNullOrEmpty(rp.ScopeOverride))
+            .GroupBy(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
+            .ToDictionary(
+                g => g.Key,
+                // Use the "widest" scope if multiple roles grant different scopes
+                g => GetWidestScope(g.Select(rp => rp.ScopeOverride!).ToList())
+            ) ?? new Dictionary<string, string>();
+
+
         // Get primary role using Priority (higher = more important)
         // First, find the highest priority role with a tenant
         var primaryAdminRole = adminWithRoles
@@ -146,7 +161,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             permissions,
             tenantId,
             hierarchyPath,
-            restrictedFields
+            restrictedFields,
+            permissionScopes
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -196,5 +212,24 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return [];
         }
     }
-}
 
+    /// <summary>
+    /// Determines the "widest" scope when multiple scopes are assigned.
+    /// Scope hierarchy: all_tenants > hierarchy > own_tenant > own
+    /// </summary>
+    private static string GetWidestScope(List<string> scopes)
+    {
+        // Define scope priority (higher = wider access)
+        var scopePriority = new Dictionary<string, int>
+        {
+            ["own"] = 1,
+            ["own_tenant"] = 2,
+            ["hierarchy"] = 3,
+            ["all_tenants"] = 4
+        };
+
+        return scopes
+            .OrderByDescending(s => scopePriority.TryGetValue(s, out var p) ? p : 0)
+            .FirstOrDefault() ?? "own_tenant";
+    }
+}

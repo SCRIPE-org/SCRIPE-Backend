@@ -36,7 +36,8 @@ public sealed class JwtService : IJwtService
         IEnumerable<string> permissions,
         Guid? tenantId,
         string? hierarchyPath = null,
-        Dictionary<string, List<string>>? restrictedFields = null
+        Dictionary<string, List<string>>? restrictedFields = null,
+        Dictionary<string, string>? permissionScopes = null
     )
     {
         var claims = new List<Claim>
@@ -61,6 +62,13 @@ public sealed class JwtService : IJwtService
         {
             var json = System.Text.Json.JsonSerializer.Serialize(restrictedFields);
             claims.Add(new Claim("restricted_fields", json));
+        }
+
+        // Add permission scopes for permission-level scoping
+        if (permissionScopes != null && permissionScopes.Count > 0)
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(permissionScopes);
+            claims.Add(new Claim("permission_scopes", json));
         }
 
         foreach (var role in roles)

@@ -128,6 +128,18 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                     g => g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson)).Distinct().ToList()
                 );
 
+            // Extract permission scope overrides
+            var permissionScopes = admin
+                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+                .SelectMany(ar => ar.Role.RolePermissions)
+                .Where(rp => !string.IsNullOrEmpty(rp.ScopeOverride))
+                .GroupBy(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
+                .ToDictionary(
+                    g => g.Key,
+                    g => GetWidestScope(g.Select(rp => rp.ScopeOverride!).ToList())
+                );
+
             accessToken = _jwtService.GenerateAdminToken(
                 admin.Id,
                 admin.Username,
@@ -135,7 +147,8 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                 permissions,
                 tenantId,
                 hierarchyPath,
-                restrictedFields
+                restrictedFields,
+                permissionScopes
             );
         }
         else if (token.UserId.HasValue)
@@ -178,5 +191,19 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             return [];
         }
     }
-}
 
+    private static string GetWidestScope(List<string> scopes)
+    {
+        var scopePriority = new Dictionary<string, int>
+        {
+            ["own"] = 1,
+            ["own_tenant"] = 2,
+            ["hierarchy"] = 3,
+            ["all_tenants"] = 4
+        };
+
+        return scopes
+            .OrderByDescending(s => scopePriority.TryGetValue(s, out var p) ? p : 0)
+            .FirstOrDefault() ?? "own_tenant";
+    }
+}

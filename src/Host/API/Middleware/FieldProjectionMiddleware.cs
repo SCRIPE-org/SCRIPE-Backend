@@ -21,17 +21,42 @@ public class FieldProjectionMiddleware
 
     public async Task InvokeAsync(HttpContext context, ICurrentUser currentUser)
     {
-        // Skip if super admin or no restricted fields
-        if (currentUser.HasRole("SUPER_ADMIN"))
+        // Skip if super admin
+        if (currentUser.HasRole("SUPER_ADMIN") || currentUser.HasRole("SYSTEM_SUPER_ADMIN"))
         {
             await _next(context);
             return;
         }
 
-        // Get restricted fields from header (set by authorization layer)
-        var restrictedFieldsHeader = context.Items["RestrictedFields"] as HashSet<string>;
-        
-        if (restrictedFieldsHeader == null || restrictedFieldsHeader.Count == 0)
+        // Get resource name from route (e.g., /api/admins -> "admins")
+        var resource = GetResourceFromRoute(context);
+
+        // Merge restricted fields from:
+        // 1. HttpContext.Items["RestrictedFields"] (set by authorization layer)
+        // 2. ICurrentUser.RestrictedFields (from JWT claim, keyed by resource)
+        var restrictedFieldsSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Source 1: HttpContext.Items (legacy/authorization layer)
+        if (context.Items["RestrictedFields"] is HashSet<string> existingRestrictions)
+        {
+            foreach (var field in existingRestrictions)
+            {
+                restrictedFieldsSet.Add(field);
+            }
+        }
+
+        // Source 2: JWT Claim (ICurrentUser.RestrictedFields)
+        if (!string.IsNullOrEmpty(resource) && currentUser.RestrictedFields.TryGetValue(resource, out var jwtRestrictions))
+        {
+            foreach (var field in jwtRestrictions)
+            {
+                restrictedFieldsSet.Add(field);
+            }
+            _logger.LogDebug("FLS: Applying {Count} restricted fields for resource '{Resource}'", 
+                jwtRestrictions.Count, resource);
+        }
+
+        if (restrictedFieldsSet.Count == 0)
         {
             await _next(context);
             return;
@@ -58,7 +83,7 @@ public class FieldProjectionMiddleware
                 {
                     try
                     {
-                        var filteredBody = FilterRestrictedFields(responseBody, restrictedFieldsHeader);
+                        var filteredBody = FilterRestrictedFields(responseBody, restrictedFieldsSet);
                         
                         var bytes = System.Text.Encoding.UTF8.GetBytes(filteredBody);
                         context.Response.ContentLength = bytes.Length;
@@ -140,6 +165,32 @@ public class FieldProjectionMiddleware
                 FilterNode(item, restrictedFields, path);
             }
         }
+    }
+
+    /// <summary>
+    /// Extracts resource name from route path.
+    /// E.g., /api/admins -> "admins", /api/admins/123 -> "admins"
+    /// </summary>
+    private static string? GetResourceFromRoute(HttpContext context)
+    {
+        var path = context.Request.Path.Value;
+        if (string.IsNullOrEmpty(path))
+            return null;
+
+        // Split path and find the resource segment (typically after /api/)
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        
+        // Look for segment after "api" (or first segment if no "api" prefix)
+        for (int i = 0; i < segments.Length; i++)
+        {
+            if (segments[i].Equals("api", StringComparison.OrdinalIgnoreCase) && i + 1 < segments.Length)
+            {
+                return segments[i + 1].ToLowerInvariant();
+            }
+        }
+
+        // Fallback: return first segment
+        return segments.Length > 0 ? segments[0].ToLowerInvariant() : null;
     }
 }
 
