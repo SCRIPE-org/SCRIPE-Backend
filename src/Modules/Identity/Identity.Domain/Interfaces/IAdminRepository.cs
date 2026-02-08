@@ -93,8 +93,14 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default);
 
     /// <summary>
-    /// Directly updates TenantId and Username for an admin, bypassing change tracking.
+    /// Directly updates TenantId, IsSuperAdmin, and Username for an admin, bypassing change tracking.
     /// Essential for cross-tenant transfers where global filters might block updates.
     /// </summary>
-    Task<int> UpdateDirectAsync(Guid adminId, Guid? newTenantId, string newUsername, CancellationToken ct = default);
+    Task<int> UpdateDirectAsync(Guid adminId, Guid? newTenantId, bool isSuperAdmin, string newUsername, CancellationToken ct = default);
+
+    /// <summary>
+    /// Directly inserts an AdminRole without going through the Admin entity's navigation property.
+    /// Essential for cross-tenant operations to avoid ChangeTracker issues.
+    /// </summary>
+    Task AddRoleDirectAsync(Guid adminId, Guid roleId, Guid? tenantId, CancellationToken ct = default);
 }

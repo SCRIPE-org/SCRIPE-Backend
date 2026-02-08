@@ -45,9 +45,13 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
     public async Task<Admin?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default)
     {
-        // Don't include roles, just get the Admin entity for updates
+        // Don't include roles, just get the Admin entity for VALIDATION.
+        // Use AsNoTracking because we will update via ExecuteUpdateAsync, NOT via ChangeTracker.
+        // This is CRITICAL: without AsNoTracking, modifying any property or collection
+        // would cause SaveChanges to attempt an UPDATE, which fails due to Global Filters.
         return await AsQueryable()
             .IgnoreQueryFilters()
+            .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
@@ -283,15 +287,37 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .ExecuteDeleteAsync(ct);
     }
 
-    public async Task<int> UpdateDirectAsync(Guid adminId, Guid? newTenantId, string newUsername, CancellationToken ct = default)
+    public async Task<int> UpdateDirectAsync(Guid adminId, Guid? newTenantId, bool isSuperAdmin, string newUsername, CancellationToken ct = default)
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Where(a => a.Id == adminId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(a => a.TenantId, newTenantId)
+                .SetProperty(a => a.IsSuperAdmin, isSuperAdmin)
                 .SetProperty(a => a.Username, newUsername)
                 .SetProperty(a => a.ModifiedAt, DateTime.UtcNow), 
                 ct);
+    }
+
+    public async Task AddRoleDirectAsync(Guid adminId, Guid roleId, Guid? tenantId, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        
+        // Insert AdminRole directly to DbSet, NOT through Admin.AdminRoles navigation property.
+        // This avoids any ChangeTracker interaction with the Admin entity.
+        var adminRole = new AdminRole
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            RoleId = roleId,
+            TenantId = tenantId, // CRITICAL: Set the correct TenantId for the new role!
+            CreatedAt = DateTime.UtcNow,
+            IsActive = true,
+            InheritToChildren = true
+        };
+        
+        context.AdminRoles.Add(adminRole);
+        await context.SaveChangesAsync(ct);
     }
 }

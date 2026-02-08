@@ -130,49 +130,40 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             // 4. Perform Transfer
             var oldTenantId = admin.TenantId;
             
-            // Hard delete all existing roles first (direct DB operation)
+            // Step 1: Hard delete all existing roles (direct DB operation)
             await _adminRepository.RemoveAllRolesAsync(admin.Id, ct);
 
-            // Determine new Username
-            // Update Username prefix 
-            var originalUsername = admin.Username;
-            var nameParts = originalUsername.Split('_', 2);
-            var baseUsername = nameParts.Length == 2 ? nameParts[1] : originalUsername;
-            var newUsername = baseUsername;
-
-            if (targetTenant != null)
-            {
-                newUsername = $"{targetTenant.Code}_{baseUsername}";
-            }
+            // Step 2: Determine new Username (KEEP ORIGINAL AS REQUESTED)
+            // User requested: "username must still the same"
+            var newUsername = admin.Username;
             
-            // Check if new username exists
+            // Check if username exists (sanity check, though unlikely to change if keeping same)
+            // Only check if we are moving to a context where it might conflict (e.g. if we were un-prefixing)
+            // Since we are keeping it as-is, and it's already unique in the system, this check is less critical 
+            // but good for safety if the target tenant somehow has a conflict (e.g. manual DB insert).
+            // However, since we are NOT changing the username, checking if "admin.Username" exists 
+            // will return true (itself!). We must exclude self.
             if (await _adminRepository.UsernameExistsAsync(newUsername, admin.Id, ct))
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict($"Username '{newUsername}' already exists in target tenant");
+                return Error.Conflict($"Username '{newUsername}' already exists");
             }
 
-            // Direct Update Admin (Bypass Change Tracker & Global Filters)
-            // We do this BEFORE SaveChanges to ensure the entity is updated effectively
-            await _adminRepository.UpdateDirectAsync(admin.Id, targetTenant?.Id, newUsername, ct);
+            // Step 3: Direct Update Admin (TenantId + IsSuperAdmin + Username)
+            // Auto-set IsSuperAdmin = true if moving to System (TargetTenant is null)
+            var isSuperAdmin = targetTenant == null;
             
-            // Assign new selected role
-            // Since we didn't load AdminRoles, the collection is empty/null.
-            if (admin.AdminRoles == null) admin.AdminRoles = new List<AdminRole>();
+            await _adminRepository.UpdateDirectAsync(admin.Id, targetTenant?.Id, isSuperAdmin, newUsername, ct);
             
-            admin.AdminRoles.Add(new AdminRole
-            {
-                Id = Guid.NewGuid(),
-                AdminId = admin.Id,
-                RoleId = targetRole.Id,
-                CreatedAt = DateTime.UtcNow,
-                IsActive = true,
-                InheritToChildren = true 
-            });
+            // Step 4: Direct Insert new AdminRole via DbSet (NOT via navigation property!)
+            // This is the KEY fix: we insert directly to AdminRoles table, 
+            // avoiding any ChangeTracker interaction with the Admin entity.
+            // TenantId should be the NEW tenant (or null for System).
+            await _adminRepository.AddRoleDirectAsync(admin.Id, targetRole.Id, targetTenant?.Id, ct);
 
-            // 5. Save Changes
-            // This ONLY Inserts the new AdminRole because we didn't modify Admin properties in memory.
-            // (We purposely avoid setting admin.TenantId = ... to prevent ChangeTracker from generating an UPDATE handling concurrency)
+            // Step 5: Commit Transaction
+            // Note: AddRoleDirectAsync internally calls SaveChanges for the insert.
+            // But we still need to commit the outer transaction to finalize RemoveAllRolesAsync and UpdateDirectAsync.
             await _unitOfWork.CommitTransactionAsync(ct);
 
             // 6. Log Audit (after commit)
