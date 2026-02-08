@@ -392,8 +392,7 @@ public class AdminsController : ControllerBase
             .Select(a => new RoleAssignmentDto(a.RoleId, a.TenantId, a.InheritToChildren))
             .ToList();
 
-        var command = new SyncAdminRolesCommand(id, assignments);
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(new SyncAdminRolesCommand(id, assignments, request.ScopeTenantId));
 
         if (!result.IsSuccess)
         {

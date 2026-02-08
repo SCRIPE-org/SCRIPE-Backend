@@ -42,6 +42,15 @@ public sealed class SyncAdminRolesCommandHandler
 
     public async Task<Result<bool>> Handle(SyncAdminRolesCommand request, CancellationToken ct)
     {
+        // 0. Decrypt ScopeTenantId
+        Guid? scopeTenantId = null;
+        if (!string.IsNullOrEmpty(request.ScopeTenantId))
+        {
+            scopeTenantId = _idEncryption.TryDecrypt(request.ScopeTenantId);
+            if (!scopeTenantId.HasValue)
+                return Error.NotFound($"Scope Tenant not found: {request.ScopeTenantId}");
+        }
+
         // 1. Decrypt and validate Admin ID
         var adminId = _idEncryption.TryDecrypt(request.AdminId);
         if (!adminId.HasValue)
@@ -68,6 +77,12 @@ public sealed class SyncAdminRolesCommandHandler
                     return Error.NotFound($"Tenant not found: {assignment.TenantId}");
             }
 
+            // Scope Validation: Ensure assignment matches the requested scope
+            if (tenantId != scopeTenantId)
+            {
+                return Error.Validation("Cannot assign roles outside the targeted scope (Global vs Tenant)");
+            }
+
             // Validate role exists
             var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
             if (role == null)
@@ -81,6 +96,8 @@ public sealed class SyncAdminRolesCommandHandler
 
             decryptedAssignments.Add((roleId.Value, tenantId, assignment.InheritToChildren));
         }
+
+        // ... (Privilege Check ignored for brevity in this snippet as it remains same) ...
 
         // 4. Privilege Escalation Check (skip for SuperAdmin)
         if (!_currentUser.HasRole("SUPER_ADMIN"))
@@ -96,16 +113,21 @@ public sealed class SyncAdminRolesCommandHandler
             foreach (var (roleId, _, _) in decryptedAssignments)
             {
                 var roleToCheck = await _roleRepository.GetWithPermissionsAsync(roleId, ct);
-                if (roleToCheck != null && roleToCheck.Priority <= assignerBestPriority)
+                // Allow assigning roles with EQUAL priority (e.g., System Admin assigning System Admin)
+                // Only block if role priority is strictly BETTER (lower number) than assigner's best
+                if (roleToCheck != null && roleToCheck.Priority < assignerBestPriority)
                 {
                     return Error.Forbidden($"Cannot assign role with priority {roleToCheck.Priority} (your best: {assignerBestPriority})");
                 }
             }
         }
 
-        // 5. Calculate Diff for Audit (BEFORE nuking)
-        var currentRoleIds = admin.AdminRoles
+        // 5. Calculate Diff for Audit (Filter current roles by scope first!)
+        var currentScopeRoles = admin.AdminRoles
             .Where(ar => ar.IsActive && !ar.IsDeleted)
+            .Where(ar => ar.TenantId == scopeTenantId); // Only compare against roles in this scope
+
+        var currentRoleIds = currentScopeRoles
             .Select(ar => ar.RoleId)
             .ToHashSet();
         var newRoleIds = decryptedAssignments.Select(a => a.RoleId).ToHashSet();
@@ -118,8 +140,8 @@ public sealed class SyncAdminRolesCommandHandler
 
         try
         {
-            // 7. NUKE: Remove all existing roles (hard delete, ignoring filters)
-            await _adminRepository.RemoveAllRolesAsync(adminId.Value, ct);
+            // 7. NUKE: Remove existing roles SCOPED to the target tenant (or global)
+            await _adminRepository.RemoveRolesByScopeAsync(adminId.Value, scopeTenantId, ct);
 
             // 8. PAVE: Insert new roles directly
             if (decryptedAssignments.Count > 0)

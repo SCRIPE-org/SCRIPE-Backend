@@ -328,4 +328,28 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         await context.AdminRoles.AddRangeAsync(roles, ct);
         await context.SaveChangesAsync(ct);
     }
+
+    public async Task<int> RemoveRolesByScopeAsync(Guid adminId, Guid? scopeTenantId, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+
+        var query = context.AdminRoles
+            .IgnoreQueryFilters()
+            .Where(ar => ar.AdminId == adminId);
+
+        // Scope Logic:
+        // If scopeTenantId is provided (Guid), delete roles for that Tenant.
+        // If scopeTenantId is NULL (Global), delete roles where TenantId IS NULL.
+        // This ensures rigorous separation of concerns.
+        if (scopeTenantId.HasValue)
+        {
+            query = query.Where(ar => ar.TenantId == scopeTenantId.Value);
+        }
+        else
+        {
+            query = query.Where(ar => ar.TenantId == null);
+        }
+
+        return await query.ExecuteDeleteAsync(ct);
+    }
 }

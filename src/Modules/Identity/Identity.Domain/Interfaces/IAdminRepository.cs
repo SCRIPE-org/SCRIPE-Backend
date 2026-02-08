@@ -109,4 +109,12 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Used by SyncAdminRolesCommand for Nuke & Pave pattern.
     /// </summary>
     Task AddRolesDirectAsync(IEnumerable<AdminRole> roles, CancellationToken ct = default);
+
+    /// <summary>
+    /// Remove roles matching a specific scope (TenantId).
+    /// Used for scoped synchronization to avoid nuking cross-tenant roles.
+    /// </summary>
+    /// <param name="adminId">Admin ID</param>
+    /// <param name="scopeTenantId">The tenant ID to scope the delete to (null for Global/System only)</param>
+    Task<int> RemoveRolesByScopeAsync(Guid adminId, Guid? scopeTenantId, CancellationToken ct = default);
 }

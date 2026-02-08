@@ -11,11 +11,8 @@ public record RoleAssignmentDto(
     bool InheritToChildren = true
 );
 
-/// <summary>
-/// Command to sync (replace) all roles for an admin.
-/// Uses "Nuke & Pave" pattern for reliable updates.
-/// </summary>
 public record SyncAdminRolesCommand(
     string AdminId,
-    IReadOnlyList<RoleAssignmentDto> Assignments
+    IReadOnlyList<RoleAssignmentDto> Assignments,
+    string? ScopeTenantId = null
 ) : ICommand<bool>;
