@@ -64,10 +64,9 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
              return Error.NotFound("Admin not found");
         }
 
-        if (admin.IsSuperAdmin)
-        {
-            return Error.Validation("Cannot transfer a Super Admin");
-        }
+        // Note: SuperAdmin status is handled automatically by the isSuperAdmin calculation below.
+        // If transferring to a Tenant, isSuperAdmin becomes false.
+        // If transferring to System (null tenant), isSuperAdmin becomes true.
 
         // 2. Validate Target Tenant (Optional - could be null for System)
         Identity.Domain.Entities.Tenant? targetTenant = null;

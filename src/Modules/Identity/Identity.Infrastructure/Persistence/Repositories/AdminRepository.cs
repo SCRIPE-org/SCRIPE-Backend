@@ -320,4 +320,12 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         context.AdminRoles.Add(adminRole);
         await context.SaveChangesAsync(ct);
     }
+
+    public async Task AddRolesDirectAsync(IEnumerable<AdminRole> roles, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        // Bulk insert AdminRoles directly to DbSet, bypassing navigation properties.
+        await context.AdminRoles.AddRangeAsync(roles, ct);
+        await context.SaveChangesAsync(ct);
+    }
 }

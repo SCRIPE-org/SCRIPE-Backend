@@ -103,4 +103,10 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Essential for cross-tenant operations to avoid ChangeTracker issues.
     /// </summary>
     Task AddRoleDirectAsync(Guid adminId, Guid roleId, Guid? tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Bulk insert multiple AdminRoles directly without going through navigation properties.
+    /// Used by SyncAdminRolesCommand for Nuke & Pave pattern.
+    /// </summary>
+    Task AddRolesDirectAsync(IEnumerable<AdminRole> roles, CancellationToken ct = default);
 }

@@ -54,3 +54,16 @@ public sealed record RoleLifecycleAuditEvent(
     Guid? PerformedBy,
     DateTime OccurredAt
 );
+
+/// <summary>
+/// Audit event raised when an admin's roles are synced (Nuke & Pave pattern).
+/// Provides diff of added/removed roles for clean audit trails.
+/// </summary>
+public sealed record AdminRolesSyncAuditEvent(
+    Guid AdminId,
+    IReadOnlyList<Guid> AddedRoleIds,
+    IReadOnlyList<Guid> RemovedRoleIds,
+    Guid? PerformedBy,
+    DateTime OccurredAt
+);
+

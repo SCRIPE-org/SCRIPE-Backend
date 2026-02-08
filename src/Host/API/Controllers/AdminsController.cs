@@ -378,6 +378,37 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
+    /// Sync all roles for an admin (Nuke & Pave pattern).
+    /// Replaces ALL existing roles with the provided list.
+    /// </summary>
+    [HttpPost("{id}/roles/sync")]
+    [PermissionRequired("admins.assign_roles")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SyncRoles(string id, [FromBody] SyncRolesRequest request)
+    {
+        var assignments = request.Assignments
+            .Select(a => new RoleAssignmentDto(a.RoleId, a.TenantId, a.InheritToChildren))
+            .ToList();
+
+        var command = new SyncAdminRolesCommand(id, assignments);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
     /// Activate selected admins
     /// </summary>
     [HttpPost("bulk/activate")]

@@ -12,6 +12,7 @@ public interface IRoleAuditService
     Task LogRoleRemovalAsync(RoleRemovalAuditEvent evt, CancellationToken ct = default);
     Task LogPermissionsChangeAsync(RolePermissionsAuditEvent evt, CancellationToken ct = default);
     Task LogRoleLifecycleAsync(RoleLifecycleAuditEvent evt, CancellationToken ct = default);
+    Task LogAdminRolesSyncAsync(AdminRolesSyncAuditEvent evt, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -75,6 +76,18 @@ public class RoleAuditService : IRoleAuditService
             evt.PerformedBy,
             evt.TenantId,
             evt.Priority
+        );
+        return Task.CompletedTask;
+    }
+
+    public Task LogAdminRolesSyncAsync(AdminRolesSyncAuditEvent evt, CancellationToken ct = default)
+    {
+        _logger.LogInformation(
+            "[AUDIT] Admin {AdminId} roles synced by {PerformedBy}. Added: {AddedCount}, Removed: {RemovedCount}",
+            evt.AdminId,
+            evt.PerformedBy,
+            evt.AddedRoleIds.Count,
+            evt.RemovedRoleIds.Count
         );
         return Task.CompletedTask;
     }

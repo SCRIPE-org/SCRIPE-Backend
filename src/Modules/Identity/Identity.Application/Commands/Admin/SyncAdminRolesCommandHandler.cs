@@ -1,0 +1,162 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Application.Services;
+using Identity.Domain.Entities;
+using Identity.Domain.Events;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Admin;
+
+/// <summary>
+/// Handler for syncing admin roles using Nuke & Pave pattern.
+/// Replaces individual add/remove operations for reliability and clean audit trails.
+/// </summary>
+public sealed class SyncAdminRolesCommandHandler
+    : ICommandHandler<SyncAdminRolesCommand, bool>
+{
+    private readonly IAdminRepository _adminRepository;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IRoleAuditService _auditService;
+
+    public SyncAdminRolesCommandHandler(
+        IAdminRepository adminRepository,
+        IRoleRepository roleRepository,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
+        IUnitOfWork unitOfWork,
+        IRoleAuditService auditService
+    )
+    {
+        _adminRepository = adminRepository;
+        _roleRepository = roleRepository;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _unitOfWork = unitOfWork;
+        _auditService = auditService;
+    }
+
+    public async Task<Result<bool>> Handle(SyncAdminRolesCommand request, CancellationToken ct)
+    {
+        // 1. Decrypt and validate Admin ID
+        var adminId = _idEncryption.TryDecrypt(request.AdminId);
+        if (!adminId.HasValue)
+            return Error.NotFound("Admin not found");
+
+        // 2. Fetch admin with current roles (for audit diff)
+        var admin = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
+        if (admin == null)
+            return Error.NotFound("Admin not found");
+
+        // 3. Decrypt and validate all incoming RoleIds
+        var decryptedAssignments = new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
+        foreach (var assignment in request.Assignments)
+        {
+            var roleId = _idEncryption.TryDecrypt(assignment.RoleId);
+            if (!roleId.HasValue)
+                return Error.NotFound($"Role not found: {assignment.RoleId}");
+
+            Guid? tenantId = null;
+            if (!string.IsNullOrEmpty(assignment.TenantId))
+            {
+                tenantId = _idEncryption.TryDecrypt(assignment.TenantId);
+                if (!tenantId.HasValue)
+                    return Error.NotFound($"Tenant not found: {assignment.TenantId}");
+            }
+
+            // Validate role exists
+            var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
+            if (role == null)
+                return Error.NotFound($"Role not found");
+
+            // Validate role-tenant compatibility
+            if (role.TenantId.HasValue && role.TenantId != tenantId)
+            {
+                return Error.Validation($"Role '{role.Code}' is tenant-specific and can only be assigned within its tenant");
+            }
+
+            decryptedAssignments.Add((roleId.Value, tenantId, assignment.InheritToChildren));
+        }
+
+        // 4. Privilege Escalation Check (skip for SuperAdmin)
+        if (!_currentUser.HasRole("SUPER_ADMIN"))
+        {
+            var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(_currentUser.Id!.Value, ct);
+            var assignerBestPriority = currentAdminWithRoles
+                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+                .Select(ar => ar.Role.Priority)
+                .DefaultIfEmpty(int.MaxValue)
+                .Min() ?? int.MaxValue;
+
+            foreach (var (roleId, _, _) in decryptedAssignments)
+            {
+                var roleToCheck = await _roleRepository.GetWithPermissionsAsync(roleId, ct);
+                if (roleToCheck != null && roleToCheck.Priority <= assignerBestPriority)
+                {
+                    return Error.Forbidden($"Cannot assign role with priority {roleToCheck.Priority} (your best: {assignerBestPriority})");
+                }
+            }
+        }
+
+        // 5. Calculate Diff for Audit (BEFORE nuking)
+        var currentRoleIds = admin.AdminRoles
+            .Where(ar => ar.IsActive && !ar.IsDeleted)
+            .Select(ar => ar.RoleId)
+            .ToHashSet();
+        var newRoleIds = decryptedAssignments.Select(a => a.RoleId).ToHashSet();
+
+        var addedRoleIds = newRoleIds.Except(currentRoleIds).ToList();
+        var removedRoleIds = currentRoleIds.Except(newRoleIds).ToList();
+
+        // 6. Start Transaction
+        await _unitOfWork.BeginTransactionAsync(ct);
+
+        try
+        {
+            // 7. NUKE: Remove all existing roles (hard delete, ignoring filters)
+            await _adminRepository.RemoveAllRolesAsync(adminId.Value, ct);
+
+            // 8. PAVE: Insert new roles directly
+            if (decryptedAssignments.Count > 0)
+            {
+                var newAdminRoles = decryptedAssignments.Select(a => new AdminRole
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId.Value,
+                    RoleId = a.RoleId,
+                    TenantId = a.TenantId,
+                    InheritToChildren = a.InheritToChildren,
+                    AssignedBy = _currentUser.Id,
+                    CreatedAt = DateTime.UtcNow,
+                    IsActive = true
+                }).ToList();
+
+                await _adminRepository.AddRolesDirectAsync(newAdminRoles, ct);
+            }
+
+            // 9. Commit Transaction
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            // 10. Audit Log (after commit)
+            await _auditService.LogAdminRolesSyncAsync(new AdminRolesSyncAuditEvent(
+                AdminId: adminId.Value,
+                AddedRoleIds: addedRoleIds,
+                RemovedRoleIds: removedRoleIds,
+                PerformedBy: _currentUser.Id,
+                OccurredAt: DateTime.UtcNow
+            ), ct);
+
+            return true;
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
+    }
+}
