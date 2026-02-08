@@ -107,7 +107,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         // ===== VALIDATE USERNAME =====
 
         // Build tenant code prefix
-        string prefix = "System";
+        string prefix = "system";
         if (request.TenantId.HasValue)
         {
             var tenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);

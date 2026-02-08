@@ -17,13 +17,15 @@ public sealed class ImpersonateAdminCommandHandler : ICommandHandler<Impersonate
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
+    private readonly IAdminSecurityService _adminSecurityService;
 
     public ImpersonateAdminCommandHandler(
         IAdminRepository adminRepository,
         IJwtService jwtService,
         IIdEncryptionService idEncryption,
         IAuditService auditService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IAdminSecurityService adminSecurityService
     )
     {
         _adminRepository = adminRepository;
@@ -31,6 +33,7 @@ public sealed class ImpersonateAdminCommandHandler : ICommandHandler<Impersonate
         _idEncryption = idEncryption;
         _auditService = auditService;
         _currentUser = currentUser;
+        _adminSecurityService = adminSecurityService;
     }
 
     public async Task<Result<ImpersonateAdminResponse>> Handle(ImpersonateAdminCommand request, CancellationToken ct)
@@ -62,24 +65,19 @@ public sealed class ImpersonateAdminCommandHandler : ICommandHandler<Impersonate
         // Additional safeguard:
         // if (admin.IsSuperAdmin) ... might want to restrict this further
 
-        // 3. Generate Token for Target Admin
-        var roles = admin.AdminRoles.Select(ar => ar.Role.NameEn).Distinct().ToList();
-        
-        // Collect all permissions from all roles
-        var permissions = admin.AdminRoles
-            .SelectMany(ar => ar.Role.RolePermissions)
-            .Select(rp => rp.Permission.PermissionCode)
-            .Distinct()
-            .ToList();
+        // 3. Extract token data using the shared security service
+        // This ensures permission scopes, restricted fields, hierarchy are all included
+        var tokenData = _adminSecurityService.ExtractTokenData(admin);
 
         var token = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
-            roles,
-            permissions,
-            admin.TenantId,
-            null, // hierarchy path logic if needed
-            null  // restricted fields
+            tokenData.Roles,
+            tokenData.Permissions,
+            tokenData.TenantId,
+            tokenData.HierarchyPath,
+            tokenData.RestrictedFields,
+            tokenData.PermissionScopes
         );
 
         // 4. Log Audit Event

@@ -189,7 +189,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 Id = Guid.NewGuid(),
                 RoleId = superAdminRole.Id,
                 PermissionId = permissionId,
-                ScopeOverride = "own_tenant",
+                ScopeOverride = "hierarchy", // Tenant super admin sees all children
                 RestrictedFieldsJson = "[]",
             });
         }
@@ -237,7 +237,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             AdminId = superAdminUser.Id,
             RoleId = superAdminRole.Id,
             TenantId = tenant.Id,
-            InheritToChildren = false,
+            InheritToChildren = true, // Enable hierarchy access for children
             AssignedBy = _currentUser.Id,
         });
 
