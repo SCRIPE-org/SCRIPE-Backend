@@ -119,10 +119,17 @@ public class DataScopeService : IDataScopeService
     /// </summary>
     private static string NormalizeScope(string scope)
     {
-        return scope.ToLowerInvariant() switch
+        // ALWAYS normalize to lowercase and match against known scopes
+        return scope.Trim().ToLowerInvariant() switch
         {
             "all" => DataScope.AllTenants,
-            _ => scope
+            "global" => DataScope.AllTenants,
+            "all_tenants" => DataScope.AllTenants,  // Explicit match!
+            "own_tenant" => DataScope.OwnTenant,
+            "own" => DataScope.Own,
+            "hierarchy" => DataScope.Hierarchy,
+            "context_tenant" => DataScope.ContextTenant,
+            _ => DataScope.OwnTenant  // Safe default instead of returning unknown value
         };
     }
 }

@@ -228,8 +228,10 @@ public class CurrentUserService : ICurrentUser
 
         try
         {
-            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(claim)
-                ?? new Dictionary<string, string>();
+            var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(claim);
+            return dict != null 
+                ? new Dictionary<string, string>(dict, StringComparer.OrdinalIgnoreCase) 
+                : new Dictionary<string, string>();
         }
         catch
         {

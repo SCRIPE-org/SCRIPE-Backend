@@ -20,19 +20,19 @@ public sealed class GetMyChildrenQueryHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly ITenantHierarchyService _tenantHierarchyService;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
 
     public GetMyChildrenQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
-        ITenantHierarchyService tenantHierarchyService,
+        IDataScopeService dataScopeService,
         IMapper mapper
     )
     {
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
-        _tenantHierarchyService = tenantHierarchyService;
+        _dataScopeService = dataScopeService;
         _mapper = mapper;
     }
 
@@ -51,30 +51,28 @@ public sealed class GetMyChildrenQueryHandler
         // TenantId already returns ContextTenantId if set, otherwise ClaimTenantId
         var myTenantId = _currentUser.TenantId;
 
-        // SECURITY: Build accessible tenant set based on hierarchy
-        HashSet<Guid> accessibleTenantIds;
+        // SECURITY: Use DataScopeService for proper scope-aware filtering
+        // This respects permission scope overrides (e.g., all_tenants for custom roles)
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
         
-        if (_currentUser.IsSuperAdmin && !myTenantId.HasValue)
+        IEnumerable<Identity.Domain.Entities.Tenant> accessibleTenants;
+        
+        if (accessibleTenantIds == null)
         {
-            // Super Admin without context: sees EVERYTHING
-            accessibleTenantIds = activeTenants.Select(t => t.Id).ToHashSet();
+            // null = all tenants accessible (super admin or all_tenants scope)
+            accessibleTenants = activeTenants;
         }
-        else if (myTenantId.HasValue)
+        else if (accessibleTenantIds.Count == 0)
         {
-            // Tenant Admin (or Super Admin drilled into context): sees their subtree
-            var descendantIds = await _tenantHierarchyService.GetDescendantIdsAsync(myTenantId.Value, ct);
-            accessibleTenantIds = new HashSet<Guid>(descendantIds) { myTenantId.Value };
+            // Empty = no access
+            return new List<TenantTreeNode>();
         }
         else
         {
-            // Safety fallback: no access
-            return new List<TenantTreeNode>();
+            // Specific tenant IDs
+            var idSet = accessibleTenantIds.ToHashSet();
+            accessibleTenants = activeTenants.Where(t => idSet.Contains(t.Id));
         }
-
-        // Filter to only accessible tenants
-        var accessibleTenants = activeTenants
-            .Where(t => accessibleTenantIds.Contains(t.Id))
-            .ToList();
 
         // Get DIRECT children of the current context (or root tenants for Super Admin)
         var directChildren = accessibleTenants

@@ -54,7 +54,7 @@ public sealed class AdminSecurityService : IAdminSecurityService
         var restrictedFields = activeRoles
             .SelectMany(ar => ar.Role.RolePermissions)
             .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
-            .GroupBy(rp => rp.Permission.Resource)
+            .GroupBy(rp => rp.Permission.Resource.ToLowerInvariant())
             .ToDictionary(
                 g => g.Key,
                 g => g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
@@ -66,7 +66,7 @@ public sealed class AdminSecurityService : IAdminSecurityService
         var permissionScopes = activeRoles
             .SelectMany(ar => ar.Role.RolePermissions)
             .Where(rp => !string.IsNullOrEmpty(rp.ScopeOverride))
-            .GroupBy(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
+            .GroupBy(rp => $"{rp.Permission.Resource.ToLowerInvariant()}.{rp.Permission.Action.ToLowerInvariant()}")
             .ToDictionary(
                 g => g.Key,
                 g => GetWidestScope(g.Select(rp => rp.ScopeOverride!).ToList())
@@ -113,11 +113,14 @@ public sealed class AdminSecurityService : IAdminSecurityService
             ["own_tenant"] = 2,
             ["hierarchy"] = 3,
             ["all_tenants"] = 4,
-            ["all"] = 4  // Alias for backward compatibility
+            ["all"] = 4,  // Alias for backward compatibility
+            ["global"] = 4 // Alias for backward compatibility
         };
 
         return scopes
-            .OrderByDescending(s => scopePriority.TryGetValue(s.ToLowerInvariant(), out var p) ? p : 0)
+            .Select(s => s?.Trim())
+            .Where(s => !string.IsNullOrEmpty(s))
+            .OrderByDescending(s => scopePriority.TryGetValue(s!.ToLowerInvariant(), out var p) ? p : 0)
             .FirstOrDefault() ?? "own_tenant";
     }
 }
