@@ -123,6 +123,9 @@ public static class DependencyInjection
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
         services.AddScoped<ITenantQuotaService, TenantQuotaService>();
 
+        // Register admin security service for token generation
+        services.AddScoped<IAdminSecurityService, AdminSecurityService>();
+
         // Configure JWT Authentication
         var jwtSecret =
             configuration["Jwt:Secret"] ?? "change-this-to-a-secure-secret-key-min-32-chars";

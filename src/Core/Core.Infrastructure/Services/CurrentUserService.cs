@@ -24,6 +24,11 @@ public class CurrentUserService : ICurrentUser
         _idEncryptionService = idEncryptionService;
     }
 
+    // Cached parsed claims (per-request)
+    private IReadOnlyDictionary<string, List<string>>? _cachedRestrictedFields;
+    private IReadOnlyDictionary<string, string>? _cachedPermissionScopes;
+
+
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
     public Guid? Id
@@ -179,51 +184,51 @@ public class CurrentUserService : ICurrentUser
 
     /// <summary>
     /// Gets restricted fields for Field-Level Security (FLS).
-    /// Parsed from the 'restricted_fields' JWT claim.
+    /// Parsed from the 'restricted_fields' JWT claim. Cached per-request.
     /// </summary>
-    public IReadOnlyDictionary<string, List<string>> RestrictedFields
-    {
-        get
-        {
-            var claim = User?.FindFirst("restricted_fields")?.Value;
-            if (string.IsNullOrEmpty(claim))
-                return new Dictionary<string, List<string>>();
+    public IReadOnlyDictionary<string, List<string>> RestrictedFields =>
+        _cachedRestrictedFields ??= ParseRestrictedFieldsClaim();
 
-            try
-            {
-                return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<string>>>(claim)
-                    ?? new Dictionary<string, List<string>>();
-            }
-            catch
-            {
-                _logger.LogWarning("Failed to parse restricted_fields claim: {ClaimValue}", claim);
-                return new Dictionary<string, List<string>>();
-            }
+    private Dictionary<string, List<string>> ParseRestrictedFieldsClaim()
+    {
+        var claim = User?.FindFirst("restricted_fields")?.Value;
+        if (string.IsNullOrEmpty(claim))
+            return new Dictionary<string, List<string>>();
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<string>>>(claim)
+                ?? new Dictionary<string, List<string>>();
+        }
+        catch
+        {
+            _logger.LogWarning("Failed to parse restricted_fields claim: {ClaimValue}", claim);
+            return new Dictionary<string, List<string>>();
         }
     }
 
     /// <summary>
     /// Gets permission scope overrides for Permission-Level Scoping.
-    /// Parsed from the 'permission_scopes' JWT claim.
+    /// Parsed from the 'permission_scopes' JWT claim. Cached per-request.
     /// </summary>
-    public IReadOnlyDictionary<string, string> PermissionScopes
-    {
-        get
-        {
-            var claim = User?.FindFirst("permission_scopes")?.Value;
-            if (string.IsNullOrEmpty(claim))
-                return new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> PermissionScopes =>
+        _cachedPermissionScopes ??= ParsePermissionScopesClaim();
 
-            try
-            {
-                return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(claim)
-                    ?? new Dictionary<string, string>();
-            }
-            catch
-            {
-                _logger.LogWarning("Failed to parse permission_scopes claim: {ClaimValue}", claim);
-                return new Dictionary<string, string>();
-            }
+    private Dictionary<string, string> ParsePermissionScopesClaim()
+    {
+        var claim = User?.FindFirst("permission_scopes")?.Value;
+        if (string.IsNullOrEmpty(claim))
+            return new Dictionary<string, string>();
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(claim)
+                ?? new Dictionary<string, string>();
+        }
+        catch
+        {
+            _logger.LogWarning("Failed to parse permission_scopes claim: {ClaimValue}", claim);
+            return new Dictionary<string, string>();
         }
     }
 }
