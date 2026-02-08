@@ -66,6 +66,11 @@ public abstract class BaseDbContext : DbContext
     protected Guid? CurrentTenantId => _currentUser?.TenantId;
 
     /// <summary>
+    /// Check if current user is Super Admin
+    /// </summary>
+    protected bool IsSuperAdmin => _currentUser?.IsSuperAdmin ?? false;
+
+    /// <summary>
     /// Apply tenant isolation filters to all entities implementing ITenantAwareEntity.
     /// Call this from derived context's OnModelCreating if tenant isolation is required.
     /// Note: Entities with TenantId = null will be visible to all (system/global data).
@@ -97,9 +102,11 @@ public abstract class BaseDbContext : DbContext
     private void ApplyTenantFilterForEntity<TEntity>(ModelBuilder modelBuilder) 
         where TEntity : class, Core.Domain.Abstractions.ITenantAwareEntity
     {
-        // This lambda references 'this.CurrentTenantId' which EF Core evaluates per-query
+        // This lambda references 'this.CurrentTenantId' and 'this.IsSuperAdmin' 
+        // which EF Core evaluates per-query (client-side evaluation for the bool)
         modelBuilder.Entity<TEntity>().HasQueryFilter(e => 
-            e.TenantId == null ||  // Global data visible to all
+            IsSuperAdmin ||           // Super Admins see EVERYTHING
+            e.TenantId == null ||     // Global data visible to all
             e.TenantId == CurrentTenantId  // Tenant-specific data
         );
     }

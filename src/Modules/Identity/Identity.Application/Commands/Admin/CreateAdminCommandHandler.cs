@@ -22,6 +22,8 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITenantPasswordValidator _passwordValidator;
     private readonly ITenantQuotaService _quotaService;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
 
     public CreateAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -31,7 +33,9 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         ITenantPasswordValidator passwordValidator,
-        ITenantQuotaService quotaService
+        ITenantQuotaService quotaService,
+        IDataScopeService dataScopeService,
+        ICurrentUser currentUser
     )
     {
         _adminRepository = adminRepository;
@@ -42,6 +46,8 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         _unitOfWork = unitOfWork;
         _passwordValidator = passwordValidator;
         _quotaService = quotaService;
+        _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<string>> Handle(CreateAdminCommand request, CancellationToken ct)
@@ -63,9 +69,20 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             return Error.Validation(passwordResult.Error.Message);
         }
 
-        // 2. Check admin quota (only for tenant admins, not system)
+        // 🔒 SECURITY: ENFORCE SCOPE & QUOTA
         if (request.TenantId.HasValue)
         {
+            // 1. Verify Scope Access (Can I create in this tenant?)
+            // System admins (TenantId=null) can create anywhere, but we still check data scope if restricted
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.create", ct);
+            
+            // If accessibleTenantIds is null, it means ALL tenants (Super Admin with global scope)
+            if (accessibleTenantIds != null && !accessibleTenantIds.Contains(request.TenantId.Value))
+            {
+                return Error.Forbidden("You do not have permission to create admins in this tenant");
+            }
+
+            // 2. Check admin quota
             var quotaResult = await _quotaService.CanCreateAdminAsync(request.TenantId.Value, ct);
             if (quotaResult.IsFailure)
             {
