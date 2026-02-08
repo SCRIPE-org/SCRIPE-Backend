@@ -272,7 +272,7 @@ public class DatabaseSeeder : IHostedService
                         RoleId = superAdminRole.Id,
                         PermissionId = permission.Id,
                         RestrictedFieldsJson = "[]",
-                        ScopeOverride = "all",
+                        ScopeOverride = "all_tenants",  // Use constant for consistency
                         IsActive = true,
                     }
                 );

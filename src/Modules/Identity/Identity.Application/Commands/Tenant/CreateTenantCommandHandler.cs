@@ -77,7 +77,8 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
 
         // Determine the parent tenant:
         // 1. If explicitly specified in request, use that
-        // 2. If user is a tenant admin (has TenantId), default to their tenant
+        // 2. If user is a tenant admin (has ClaimTenantId), default to their HOME tenant
+        //    We use ClaimTenantId (not TenantId) to avoid parenting under drilled-down context
         // 3. Otherwise create as root (system admins only)
         Guid? resolvedParentId = null;
 
@@ -86,10 +87,11 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             // Explicit parent specified
             resolvedParentId = _idEncryption.Decrypt(request.ParentTenantId);
         }
-        else if (_currentUser.TenantId.HasValue)
+        else if (_currentUser.ClaimTenantId.HasValue)
         {
-            // Tenant admin creating without parent - default to their tenant
-            resolvedParentId = _currentUser.TenantId.Value;
+            // Tenant admin creating without parent - default to their HOME tenant
+            // NOT the drilled-down context tenant
+            resolvedParentId = _currentUser.ClaimTenantId.Value;
         }
 
         // Handle parent tenant relationship
@@ -138,8 +140,9 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                     return Error.NotFound($"Permission not found: {encryptedPermissionId}");
                 }
 
-                // System SuperAdmin (TenantId = null) can assign any permission
-                if (_currentUser.TenantId != null)
+                // System SuperAdmin (ClaimTenantId = null) can assign any permission
+                // We use ClaimTenantId (not TenantId) to preserve Super Admin capabilities when drilled down
+                if (_currentUser.ClaimTenantId != null)
                 {
                     if (!creatorPermissions.Contains(permission.PermissionCode))
                     {

@@ -24,7 +24,8 @@ public class DataScopeService : IDataScopeService
         // Priority 1: Check for permission-specific scope override from JWT claims
         if (_currentUser.PermissionScopes.TryGetValue(permissionCode, out var scopeOverride))
         {
-            return Task.FromResult(scopeOverride);
+            // Normalize scope alias for backward compatibility
+            return Task.FromResult(NormalizeScope(scopeOverride));
         }
 
         // Priority 2: If system admin is operating in a tenant context, scope to that tenant
@@ -110,5 +111,18 @@ public class DataScopeService : IDataScopeService
         var result = new List<Guid> { _currentUser.TenantId.Value };
         result.AddRange(descendantIds);
         return result;
+    }
+
+    /// <summary>
+    /// Normalizes scope aliases for backward compatibility.
+    /// Maps "all" to "all_tenants" as they were used interchangeably in some seeding code.
+    /// </summary>
+    private static string NormalizeScope(string scope)
+    {
+        return scope.ToLowerInvariant() switch
+        {
+            "all" => DataScope.AllTenants,
+            _ => scope
+        };
     }
 }

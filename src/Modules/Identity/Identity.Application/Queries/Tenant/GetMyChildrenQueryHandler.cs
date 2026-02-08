@@ -9,28 +9,30 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Handler for GetMyChildrenQuery - get direct children of current user's tenant
-/// For /tenants page - shows only MY direct children (not my own tenant)
-/// Requires: tenants.view permission
+/// Handler for GetMyChildrenQuery - get direct children of current user's tenant (with recursive tree).
+/// For /tenants page - shows MY direct children and their descendants.
+/// Super Admins see all root tenants with full tree.
+/// Tenant Admins see their subtree (direct children with full descendants).
+/// Requires: tenants.view permission.
 /// </summary>
 public sealed class GetMyChildrenQueryHandler
     : IQueryHandler<GetMyChildrenQuery, List<TenantTreeNode>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IDataScopeService _dataScopeService;
+    private readonly ITenantHierarchyService _tenantHierarchyService;
     private readonly IMapper _mapper;
 
     public GetMyChildrenQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
-        IDataScopeService dataScopeService,
+        ITenantHierarchyService tenantHierarchyService,
         IMapper mapper
     )
     {
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
-        _dataScopeService = dataScopeService;
+        _tenantHierarchyService = tenantHierarchyService;
         _mapper = mapper;
     }
 
@@ -39,32 +41,48 @@ public sealed class GetMyChildrenQueryHandler
         CancellationToken ct
     )
     {
-        // Get accessible tenant IDs based on user's scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
-        
-        // Get all tenants
+        // Get all active tenants from the database
         var allTenants = await _tenantRepository.GetAllAsync(ct);
         var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
 
-        // SECURITY: Filter to only accessible tenants
-        var accessibleTenants = activeTenants;
-        if (accessibleTenantIds != null)
+        // Determine the "root" for this query: 
+        // - Super Admin (no tenant): sees ROOT tenants (ParentTenantId = null)
+        // - Tenant Admin: sees children of their tenant (Context or Home)
+        // TenantId already returns ContextTenantId if set, otherwise ClaimTenantId
+        var myTenantId = _currentUser.TenantId;
+
+        // SECURITY: Build accessible tenant set based on hierarchy
+        HashSet<Guid> accessibleTenantIds;
+        
+        if (_currentUser.IsSuperAdmin && !myTenantId.HasValue)
         {
-            accessibleTenants = activeTenants
-                .Where(t => accessibleTenantIds.Contains(t.Id))
-                .ToList();
+            // Super Admin without context: sees EVERYTHING
+            accessibleTenantIds = activeTenants.Select(t => t.Id).ToHashSet();
+        }
+        else if (myTenantId.HasValue)
+        {
+            // Tenant Admin (or Super Admin drilled into context): sees their subtree
+            var descendantIds = await _tenantHierarchyService.GetDescendantIdsAsync(myTenantId.Value, ct);
+            accessibleTenantIds = new HashSet<Guid>(descendantIds) { myTenantId.Value };
+        }
+        else
+        {
+            // Safety fallback: no access
+            return new List<TenantTreeNode>();
         }
 
-        // Get ONLY direct children of current user's tenant
-        // System admins (TenantId = null) see root tenants (ParentTenantId = null)
-        var myTenantId = _currentUser.TenantId;
-        
+        // Filter to only accessible tenants
+        var accessibleTenants = activeTenants
+            .Where(t => accessibleTenantIds.Contains(t.Id))
+            .ToList();
+
+        // Get DIRECT children of the current context (or root tenants for Super Admin)
         var directChildren = accessibleTenants
             .Where(t => t.ParentTenantId == myTenantId)
             .OrderBy(t => t.Name)
             .ToList();
 
-        // Apply search filter if provided (only affects root level)
+        // Apply search filter if provided (only affects direct children level)
         if (!string.IsNullOrEmpty(request.Search))
         {
             var searchLower = request.Search.ToLower();
@@ -74,9 +92,6 @@ public sealed class GetMyChildrenQueryHandler
                 .ToList();
         }
 
-        // Build accessible tenant lookup for recursive building
-        var accessibleTenantSet = accessibleTenants.ToHashSet();
-        
         // Helper function to recursively build tree
         TenantTreeNode BuildTreeNode(Identity.Domain.Entities.Tenant tenant)
         {

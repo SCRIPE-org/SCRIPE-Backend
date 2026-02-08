@@ -70,6 +70,12 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
+    /// <summary>
+    /// Raw tenant ID from JWT claim (immutable "Home" tenant).
+    /// Use this for structural operations like creating tenants or viewing hierarchy.
+    /// </summary>
+    public Guid? ClaimTenantId => _claimTenantId;
+
     public string? TenantHierarchyPath => User?.FindFirst("hierarchy_path")?.Value;
 
     public bool IncludeChildTenants

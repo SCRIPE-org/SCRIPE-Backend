@@ -103,6 +103,7 @@ public sealed class AdminSecurityService : IAdminSecurityService
     /// <summary>
     /// Determines the "widest" scope when multiple scopes are assigned.
     /// Scope hierarchy: all_tenants > hierarchy > own_tenant > own
+    /// Supports alias: "all" maps to "all_tenants" for backward compatibility.
     /// </summary>
     private static string GetWidestScope(List<string> scopes)
     {
@@ -111,11 +112,12 @@ public sealed class AdminSecurityService : IAdminSecurityService
             ["own"] = 1,
             ["own_tenant"] = 2,
             ["hierarchy"] = 3,
-            ["all_tenants"] = 4
+            ["all_tenants"] = 4,
+            ["all"] = 4  // Alias for backward compatibility
         };
 
         return scopes
-            .OrderByDescending(s => scopePriority.TryGetValue(s, out var p) ? p : 0)
+            .OrderByDescending(s => scopePriority.TryGetValue(s.ToLowerInvariant(), out var p) ? p : 0)
             .FirstOrDefault() ?? "own_tenant";
     }
 }

@@ -32,8 +32,15 @@ public interface ICurrentUser
 
     /// <summary>
     /// Admin's primary tenant ID (null for global admins)
+    /// Context-aware: returns ContextTenantId if set, otherwise the JWT claim.
     /// </summary>
     Guid? TenantId { get; }
+
+    /// <summary>
+    /// Admin's raw tenant ID from JWT claim (immutable "Home" tenant).
+    /// Use this for structural operations like creating tenants or viewing hierarchy.
+    /// </summary>
+    Guid? ClaimTenantId { get; }
 
     /// <summary>
     /// Admin's tenant hierarchy path (e.g. /root-id/child-id/)

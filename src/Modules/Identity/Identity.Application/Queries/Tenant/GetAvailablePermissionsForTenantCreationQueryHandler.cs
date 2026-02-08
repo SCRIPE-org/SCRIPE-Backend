@@ -66,10 +66,11 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
                 .Where(p => parentPermissionSet.Contains(p.Id))
                 .ToList();
         }
-        else if (_currentUser.TenantId.HasValue)
+        else if (_currentUser.ClaimTenantId.HasValue)
         {
-            // Tenant admin creating root child - use their tenant's permissions
-            var currentTenantPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(_currentUser.TenantId.Value, cancellationToken);
+            // Tenant admin creating root child - use their HOME tenant's permissions
+            // (ClaimTenantId, not TenantId which could be drilled-down context)
+            var currentTenantPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(_currentUser.ClaimTenantId.Value, cancellationToken);
             var tenantPermissionSet = currentTenantPermissionIds.ToHashSet();
             
             availablePermissions = allPermissions
