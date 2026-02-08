@@ -58,8 +58,13 @@ public interface IRoleRepository : IRepository<Role, Guid>
     Task<List<RolePermission>> GetRolePermissionsIncludingDeletedAsync(Guid roleId, CancellationToken ct = default);
 
     /// <summary>
-    /// Hard delete all permissions for a role.
-    /// Used for clean re-assignment.
+    /// Hard delete all permissions for a role (ignoring filters).
+    /// Used for clean re-assignment/concurrency fix.
     /// </summary>
-    Task RemoveAllPermissionsForRoleAsync(Guid roleId, CancellationToken ct = default);
+    Task<int> RemoveAllPermissionsDirectAsync(Guid roleId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Bulk insert permissions directly to DbSet (bypassing navigation property).
+    /// </summary>
+    Task AddPermissionsDirectAsync(IEnumerable<RolePermission> permissions, CancellationToken ct = default);
 }

@@ -159,13 +159,22 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .ToListAsync(ct);
     }
 
-    public async Task RemoveAllPermissionsForRoleAsync(Guid roleId, CancellationToken ct = default)
+    public async Task<int> RemoveAllPermissionsDirectAsync(Guid roleId, CancellationToken ct = default)
     {
         var context = (IdentityDbContext)Context;
-        // Hard Delete all permissions for this role
-        // Allows clean re-insertion without Unique Constraint or Concurrency issues
-        await context.RolePermissions
+        // Hard Delete all permissions for this role (ignoring global query filters)
+        return await context.RolePermissions
+            .IgnoreQueryFilters()
             .Where(rp => rp.RoleId == roleId)
             .ExecuteDeleteAsync(ct);
+    }
+
+    public async Task AddPermissionsDirectAsync(IEnumerable<RolePermission> permissions, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+        // Explicitly use the DbSet to add range
+        await context.RolePermissions.AddRangeAsync(permissions, ct);
+        // We must save changes here as AddRange doesn't execute immediately
+        await context.SaveChangesAsync(ct);
     }
 }

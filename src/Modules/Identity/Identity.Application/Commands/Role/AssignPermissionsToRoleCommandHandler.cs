@@ -81,75 +81,41 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
             ));
         }
 
-        // 3. Fetch ALL existing permissions via Repository (Active + Soft Deleted)
-        // We use the specific repository for link table management, decoupling from Role entity tracking.
-        var allExistingPermissions = await _rolePermissionRepository.GetByRoleIdAsync(role.Id, ct);
-        var existingMap = allExistingPermissions.ToDictionary(rp => rp.PermissionId);
-        
-        // Track for Audit
-        var oldPermissionIds = allExistingPermissions
-            .Where(rp => !rp.IsDeleted)
+        // 3. Fetch existing permissions for Audit (AsNoTracking - purely for diffing)
+        var oldPermissionIds = (await _rolePermissionRepository.GetByRoleIdAsync(role.Id, ct))
             .Select(rp => rp.PermissionId)
             .ToList();
 
-        var processedPermissionIds = new HashSet<Guid>();
+        // 4. "Nuke and Pave" Strategy using Direct DB Operations
+        // This avoids Concurrency/GlobalFilter issues entirely.
+        
+        // Step 4a: Hard Delete ALL permissions for this role (ignoring filters)
+        await _roleRepository.RemoveAllPermissionsDirectAsync(role.Id, ct);
 
-        // 4. Process Assignments (Resurrect/Update or Add)
+        // Step 4b: Prepare new RolePermission entities
+        var newRolePermissions = new List<RolePermission>();
         foreach (var (permId, scope, restrictions) in validAssignments)
         {
-            if (existingMap.TryGetValue(permId, out var existingRp))
+            newRolePermissions.Add(new RolePermission
             {
-                // UPDATE / RESURRECT
-                existingRp.ScopeOverride = scope;
-                existingRp.RestrictedFieldsJson = restrictions != null 
-                    ? System.Text.Json.JsonSerializer.Serialize(restrictions) 
-                    : null;
-                
-                // Resurrection Logic: Bring back from dead to avoid Unique Constraint violation
-                if (existingRp.IsDeleted)
-                {
-                    existingRp.IsDeleted = false;
-                    existingRp.DeletedAt = null;
-                }
-                existingRp.IsActive = true;
-                
-                // Note: EF Core tracks changes to 'existingRp' because it was loaded from context in the repo.
-            }
-            else
-            {
-                // ADD NEW
-                var newRp = new RolePermission
-                {
-                    Id = Guid.NewGuid(),
-                    RoleId = role.Id,
-                    PermissionId = permId,
-                    ScopeOverride = scope,
-                    RestrictedFieldsJson = restrictions != null 
-                        ? System.Text.Json.JsonSerializer.Serialize(restrictions)
-                        : null,
-                    IsActive = true
-                };
-                
-                await _rolePermissionRepository.AddAsync(newRp, ct);
-            }
-            
-            processedPermissionIds.Add(permId);
+                Id = Guid.NewGuid(),
+                RoleId = role.Id,
+                PermissionId = permId,
+                ScopeOverride = scope,
+                RestrictedFieldsJson = restrictions != null 
+                    ? System.Text.Json.JsonSerializer.Serialize(restrictions)
+                    : null
+            });
         }
 
-        // 5. Process Removals (via Repository)
-        foreach (var rp in allExistingPermissions)
+        // Step 4c: Bulk Insert directly to DbSet
+        if (newRolePermissions.Count > 0)
         {
-            if (!processedPermissionIds.Contains(rp.PermissionId))
-            {
-                // Only delete if not already deleted (optimization)
-                if (!rp.IsDeleted)
-                {
-                    await _rolePermissionRepository.DeleteAsync(rp, ct);
-                }
-            }
+            await _roleRepository.AddPermissionsDirectAsync(newRolePermissions, ct);
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        // We don't need _unitOfWork.SaveChangesAsync() here because AddPermissionsDirectAsync does it internally.
+        // However, if we were in a transaction, we'd commit here. The repo method calls SaveChangesAsync.
 
         // Audit log 
         var newActiveIds = validAssignments.Select(x => x.PermissionId).ToList();
