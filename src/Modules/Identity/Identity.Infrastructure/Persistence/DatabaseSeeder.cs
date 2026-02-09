@@ -635,7 +635,7 @@ public class DatabaseSeeder : IHostedService
                     Slug = "dashboard",
                     NameEn = "Dashboard",
                     NameAr = "لوحة التحكم",
-                    Href = "/",
+                    Href = "/dashboard",
                     Icon = "LayoutDashboard",
                     Order = 1,
                     Resource = null, // No resource = visible to all
