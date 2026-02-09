@@ -97,6 +97,9 @@ app.UseMiddleware<CacheHeadersMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Validate tenant context switching permission (returns 403 if unauthorized)
+app.UseTenantContextValidation();
+
 // Filter sensitive fields from responses based on user role
 app.UseMiddleware<FieldProjectionMiddleware>();
 
