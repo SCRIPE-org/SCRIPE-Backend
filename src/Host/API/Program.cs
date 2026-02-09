@@ -4,7 +4,6 @@ using API.Health;
 using API.Middleware;
 using Core.Application;
 using Core.Infrastructure;
-using Core.Infrastructure.Hubs;
 using Core.Infrastructure.Settings;
 using Identity.Application;
 using Identity.Infrastructure;
@@ -37,7 +36,7 @@ builder.Services.AddHealthCheckConfiguration();
 builder.Services.AddBackgroundJobsConfiguration(builder.Configuration);
 
 // SignalR for real-time audit event broadcasting
-builder.Services.AddSignalR();
+builder.Services.AddSignalRConfiguration();
 
 var app = builder.Build();
 
@@ -125,6 +124,6 @@ app.UseMiddleware<ETagMiddleware>();
 app.MapControllers();
 
 // SignalR Hubs (after auth middleware so JWT tokens are validated)
-app.MapHub<AuditHub>("/hubs/audit");
+app.MapSignalRHubs();
 
 app.Run();

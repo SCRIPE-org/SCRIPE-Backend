@@ -19,14 +19,14 @@ public class AuditService : IAuditService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ICurrentUser _currentUser;
     private readonly IHttpContextInfo _httpContextInfo;
-    private readonly IHubContext<AuditHub> _hubContext;
+    private readonly IHubContext<AuditHub, IAuditHubClient> _hubContext;
     private readonly ILogger<AuditService> _logger;
 
     public AuditService(
         IServiceScopeFactory scopeFactory,
         ICurrentUser currentUser,
         IHttpContextInfo httpContextInfo,
-        IHubContext<AuditHub> hubContext,
+        IHubContext<AuditHub, IAuditHubClient> hubContext,
         ILogger<AuditService> logger
     )
     {
@@ -228,13 +228,11 @@ public class AuditService : IAuditService
             // Send to tenant-specific group
             if (log.TenantId.HasValue)
             {
-                await _hubContext
-                    .Clients.Group($"tenant:{log.TenantId.Value}")
-                    .SendAsync("AuditEvent", dto);
+                await _hubContext.Clients.Group($"tenant:{log.TenantId.Value}").AuditEvent(dto);
             }
 
             // Always send to global group (super admins)
-            await _hubContext.Clients.Group("global").SendAsync("AuditEvent", dto);
+            await _hubContext.Clients.Group("global").AuditEvent(dto);
         }
         catch (Exception ex)
         {

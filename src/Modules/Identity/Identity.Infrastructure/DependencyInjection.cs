@@ -158,15 +158,35 @@ public static class DependencyInjection
                 // This prevents old JWT tokens from working after user is deleted or DB is reset
                 options.Events = new JwtBearerEvents
                 {
+                    // SignalR JWT support: WebSockets cannot send HTTP headers,
+                    // so the token is passed via query string during negotiation.
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        var path = context.HttpContext.Request.Path;
+
+                        // Only extract from query string for hub endpoints
+                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    },
+
                     OnTokenValidated = async context =>
                     {
                         try
                         {
                             // Get the user/admin ID from the standard claim
-                            var idClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                            var idClaim = context
+                                .Principal?.FindFirst(ClaimTypes.NameIdentifier)
+                                ?.Value;
                             var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
 
-                            if (string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id))
+                            if (
+                                string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id)
+                            )
                             {
                                 context.Fail("Invalid token: missing or invalid ID claim");
                                 return;
@@ -177,8 +197,12 @@ public static class DependencyInjection
                             if (isAdmin)
                             {
                                 // Check if admin exists
-                                var adminRepo = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
-                                var admin = await adminRepo.GetByIdAsync(id, context.HttpContext.RequestAborted);
+                                var adminRepo =
+                                    scope.ServiceProvider.GetRequiredService<IAdminRepository>();
+                                var admin = await adminRepo.GetByIdAsync(
+                                    id,
+                                    context.HttpContext.RequestAborted
+                                );
                                 if (admin == null || admin.IsDeleted || !admin.IsActive)
                                 {
                                     context.Fail("Admin no longer exists or is inactive");
@@ -188,8 +212,12 @@ public static class DependencyInjection
                             else
                             {
                                 // Check if user exists
-                                var userRepo = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-                                var user = await userRepo.GetByIdAsync(id, context.HttpContext.RequestAborted);
+                                var userRepo =
+                                    scope.ServiceProvider.GetRequiredService<IUserRepository>();
+                                var user = await userRepo.GetByIdAsync(
+                                    id,
+                                    context.HttpContext.RequestAborted
+                                );
                                 if (user == null || user.IsDeleted || !user.IsActive)
                                 {
                                     context.Fail("User no longer exists or is inactive");
@@ -202,7 +230,7 @@ public static class DependencyInjection
                             // Request was cancelled (user navigated away) - this is normal, just mark as failed silently
                             context.Fail("Request cancelled");
                         }
-                    }
+                    },
                 };
             });
 

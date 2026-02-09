@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
@@ -6,11 +7,11 @@ namespace Core.Infrastructure.Hubs;
 
 /// <summary>
 /// SignalR hub for real-time audit event broadcasting.
+/// Uses strongly-typed client interface for compile-time safety.
 /// Clients join tenant-specific groups to receive scoped events.
-/// Super admins can join "all" group to receive every event.
 /// </summary>
 [Authorize]
-public sealed class AuditHub : Hub
+public sealed class AuditHub : Hub<IAuditHubClient>
 {
     private readonly ILogger<AuditHub> _logger;
 
