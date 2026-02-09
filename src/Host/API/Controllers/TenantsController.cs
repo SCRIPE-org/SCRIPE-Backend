@@ -200,7 +200,7 @@ public class TenantsController : ControllerBase
     /// Returns ONLY direct children of the specified parent tenant
     /// </summary>
     [HttpGet("{id}/children")]
-    [PermissionRequired("tenants.view")]
+    [PermissionRequired("tenants.view_details")]
     [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenantChildren(string id, [FromQuery] string? search = null)
@@ -217,7 +217,7 @@ public class TenantsController : ControllerBase
     /// Get tenant by ID
     /// </summary>
     [HttpGet("{id}")]
-    [PermissionRequired("tenants.view_details")]
+    [PermissionRequired("tenants.view")]
     [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenant(string id)
