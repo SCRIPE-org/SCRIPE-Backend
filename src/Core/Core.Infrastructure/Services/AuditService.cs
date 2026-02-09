@@ -1,6 +1,9 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.DTOs;
 using Core.Domain.Entities;
+using Core.Infrastructure.Hubs;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -16,18 +19,21 @@ public class AuditService : IAuditService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ICurrentUser _currentUser;
     private readonly IHttpContextInfo _httpContextInfo;
+    private readonly IHubContext<AuditHub> _hubContext;
     private readonly ILogger<AuditService> _logger;
 
     public AuditService(
         IServiceScopeFactory scopeFactory,
         ICurrentUser currentUser,
         IHttpContextInfo httpContextInfo,
+        IHubContext<AuditHub> hubContext,
         ILogger<AuditService> logger
     )
     {
         _scopeFactory = scopeFactory;
         _currentUser = currentUser;
         _httpContextInfo = httpContextInfo;
+        _hubContext = hubContext;
         _logger = logger;
     }
 
@@ -182,6 +188,9 @@ public class AuditService : IAuditService
 
             context.AuditLogs.Add(log);
             await context.SaveChangesAsync(ct);
+
+            // Broadcast via SignalR (fire-and-forget, never block audit writes)
+            _ = BroadcastAuditEventAsync(log);
         }
         catch (Exception ex)
         {
@@ -191,6 +200,49 @@ public class AuditService : IAuditService
                 "Failed to write audit log: {EventType} - {Message}",
                 log.EventType,
                 ex.Message
+            );
+        }
+    }
+
+    /// <summary>
+    /// Broadcast audit event to connected SignalR clients.
+    /// Sends to tenant-specific group and global group.
+    /// Fire-and-forget — errors are logged but never propagated.
+    /// </summary>
+    private async Task BroadcastAuditEventAsync(AuditLog log)
+    {
+        try
+        {
+            var dto = new AuditEventDto
+            {
+                Id = log.Id,
+                EventType = log.EventType,
+                EntityType = log.EntityType,
+                EntityId = log.EntityId,
+                Username = log.Username,
+                IsSuccess = log.IsSuccess,
+                Timestamp = log.Timestamp,
+                TenantId = log.TenantId,
+            };
+
+            // Send to tenant-specific group
+            if (log.TenantId.HasValue)
+            {
+                await _hubContext
+                    .Clients.Group($"tenant:{log.TenantId.Value}")
+                    .SendAsync("AuditEvent", dto);
+            }
+
+            // Always send to global group (super admins)
+            await _hubContext.Clients.Group("global").SendAsync("AuditEvent", dto);
+        }
+        catch (Exception ex)
+        {
+            // Never let SignalR errors affect audit logging
+            _logger.LogWarning(
+                ex,
+                "Failed to broadcast audit event via SignalR: {EventType}",
+                log.EventType
             );
         }
     }

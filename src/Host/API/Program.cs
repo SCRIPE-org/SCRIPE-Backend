@@ -4,6 +4,7 @@ using API.Health;
 using API.Middleware;
 using Core.Application;
 using Core.Infrastructure;
+using Core.Infrastructure.Hubs;
 using Core.Infrastructure.Settings;
 using Identity.Application;
 using Identity.Infrastructure;
@@ -35,6 +36,9 @@ builder.Services.AddHealthCheckConfiguration();
 // Background Jobs (Hangfire-ready, see comments in BackgroundJobsConfiguration.cs)
 builder.Services.AddBackgroundJobsConfiguration(builder.Configuration);
 
+// SignalR for real-time audit event broadcasting
+builder.Services.AddSignalR();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline
@@ -65,18 +69,25 @@ app.UseHttpsRedirection();
 var tenantLogoSettings = builder.Configuration.GetSection("TenantLogoSettings").Get<FileSettings>();
 if (tenantLogoSettings != null && !string.IsNullOrEmpty(tenantLogoSettings.StoragePath))
 {
-    var tenantLogosPath = Path.Combine(builder.Environment.ContentRootPath, tenantLogoSettings.StoragePath);
+    var tenantLogosPath = Path.Combine(
+        builder.Environment.ContentRootPath,
+        tenantLogoSettings.StoragePath
+    );
     if (!Directory.Exists(tenantLogosPath))
     {
         Directory.CreateDirectory(tenantLogosPath);
     }
 
-    app.UseStaticFiles(new StaticFileOptions
-    {
-        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(tenantLogosPath),
-        RequestPath = tenantLogoSettings.RequestPath,
-        ServeUnknownFileTypes = true
-    });
+    app.UseStaticFiles(
+        new StaticFileOptions
+        {
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
+                tenantLogosPath
+            ),
+            RequestPath = tenantLogoSettings.RequestPath,
+            ServeUnknownFileTypes = true,
+        }
+    );
 }
 
 // Use environment-aware CORS policy
@@ -112,5 +123,8 @@ app.MapHealthCheckEndpoints();
 app.UseMiddleware<ETagMiddleware>();
 
 app.MapControllers();
+
+// SignalR Hubs (after auth middleware so JWT tokens are validated)
+app.MapHub<AuditHub>("/hubs/audit");
 
 app.Run();

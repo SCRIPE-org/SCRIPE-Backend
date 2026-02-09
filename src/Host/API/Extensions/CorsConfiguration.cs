@@ -45,17 +45,19 @@ public static class CorsConfiguration
             // Development policy: Allow local development origins with credentials
             options.AddPolicy(
                 "Development",
-                builder => builder
-                    .WithOrigins(
-                        "http://localhost:3000",
-                        "https://localhost:3000",
-                        "http://localhost:3001",
-                        "https://localhost:3001",
-                        "http://192.168.1.10:3000"
-                    )
-                    .AllowAnyMethod()
-                    .AllowAnyHeader()
-                    .AllowCredentials()
+                builder =>
+                    builder
+                        .WithOrigins(
+                            "http://localhost:3000",
+                            "https://localhost:3000",
+                            "http://localhost:3001",
+                            "https://localhost:3001",
+                            "http://192.168.1.10:3000"
+                        )
+                        .AllowAnyMethod()
+                        .AllowAnyHeader()
+                        .AllowCredentials()
+                        .WithExposedHeaders("X-SignalR-User-Agent")
             );
 
             // Production policy: Restricted origins from configuration
