@@ -1,0 +1,140 @@
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Identity.Application.Queries.Dashboard;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers;
+
+/// <summary>
+/// Dashboard endpoints for system overview, login activity, and KPIs.
+/// All endpoints are tenant-scoped via IDataScopeService.
+/// </summary>
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class DashboardController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public DashboardController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get dashboard KPI summary (total admins, users, tenants, roles, login counts)
+    /// </summary>
+    [HttpGet("summary")]
+    [PermissionRequired("dashboard.view")]
+    [ProducesResponseType(typeof(DashboardSummaryResponse), StatusCodes.Status200OK)]
+    [ResponseCache(Duration = 30, VaryByHeader = "Authorization")]
+    public async Task<IActionResult> GetSummary(CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetDashboardSummaryQuery(), ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get login activity chart data (success/failed logins per day)
+    /// </summary>
+    [HttpGet("login-activity")]
+    [PermissionRequired("dashboard.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<LoginActivityPoint>), StatusCodes.Status200OK)]
+    [ResponseCache(Duration = 60, VaryByHeader = "Authorization", VaryByQueryKeys = ["days"])]
+    public async Task<IActionResult> GetLoginActivity(
+        [FromQuery] int days = 30,
+        CancellationToken ct = default
+    )
+    {
+        days = Math.Clamp(days, 1, 365);
+        var result = await _mediator.Send(new GetLoginActivityQuery(days), ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get recent entity changes (creates, updates, deletes)
+    /// </summary>
+    [HttpGet("recent-changes")]
+    [PermissionRequired("dashboard.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<AuditLogListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRecentChanges(
+        [FromQuery] int limit = 10,
+        CancellationToken ct = default
+    )
+    {
+        limit = Math.Clamp(limit, 1, 100);
+        var result = await _mediator.Send(new GetRecentChangesQuery(limit), ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get event type distribution for pie charts
+    /// </summary>
+    [HttpGet("event-distribution")]
+    [PermissionRequired("dashboard.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<EventTypeCount>), StatusCodes.Status200OK)]
+    [ResponseCache(Duration = 60, VaryByHeader = "Authorization", VaryByQueryKeys = ["days"])]
+    public async Task<IActionResult> GetEventDistribution(
+        [FromQuery] int days = 30,
+        CancellationToken ct = default
+    )
+    {
+        days = Math.Clamp(days, 1, 365);
+        var result = await _mediator.Send(new GetEventTypeDistributionQuery(days), ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get security events summary (failed logins, lockouts, access denied)
+    /// </summary>
+    [HttpGet("security-events")]
+    [PermissionRequired("security.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<SecurityEventSummary>), StatusCodes.Status200OK)]
+    [ResponseCache(Duration = 30, VaryByHeader = "Authorization", VaryByQueryKeys = ["days"])]
+    public async Task<IActionResult> GetSecurityEvents(
+        [FromQuery] int days = 7,
+        CancellationToken ct = default
+    )
+    {
+        days = Math.Clamp(days, 1, 90);
+        var result = await _mediator.Send(new GetSecurityEventsQuery(days), ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get top blocked IPs (most failed login attempts)
+    /// </summary>
+    [HttpGet("top-blocked-ips")]
+    [PermissionRequired("security.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<BlockedIPSummary>), StatusCodes.Status200OK)]
+    [ResponseCache(
+        Duration = 60,
+        VaryByHeader = "Authorization",
+        VaryByQueryKeys = ["days", "limit"]
+    )]
+    public async Task<IActionResult> GetTopBlockedIPs(
+        [FromQuery] int days = 30,
+        [FromQuery] int limit = 10,
+        CancellationToken ct = default
+    )
+    {
+        days = Math.Clamp(days, 1, 365);
+        limit = Math.Clamp(limit, 1, 50);
+        var result = await _mediator.Send(new GetTopBlockedIPsQuery(days, limit), ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+}

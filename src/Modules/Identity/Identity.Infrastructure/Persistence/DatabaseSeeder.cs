@@ -37,223 +37,474 @@ public class DatabaseSeeder : IHostedService
         // Seed System roles if not exists
         if (!await context.Roles.AnyAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", cancellationToken))
         {
-            _logger.LogInformation("Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and 33 permissions...");
+            _logger.LogInformation(
+                "Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and 33 permissions..."
+            );
 
             // Create system permissions with bilingual names (33 total)
             var permissions = new List<Permission>
             {
                 // === ADMIN MANAGEMENT (9 permissions) ===
-                CreatePermission("admins", "view", 
-                    "View the list of system administrators and their basic information.", 
-                    "عرض قائمة مشرفي النظام ومعلوماتهم الأساسية.", 
-                    "Admin Management", "View Admins", "عرض المشرفين"),
-
-                CreatePermission("admins", "view_details", 
-                    "View detailed profile, activity logs, and specific settings of an administrator.", 
-                    "عرض الملف الشخصي المفصل وسجلات النشاط والإعدادات الخاصة بالمشرف.", 
-                    "Admin Management", "View Admin Details", "عرض تفاصيل المشرف"),
-
-                CreatePermission("admins", "create", 
-                    "Create new administrator accounts and assign initial roles.", 
-                    "إنشاء حسابات مشرفين جديدة وتعيين الأدوار الأولية لهم.", 
-                    "Admin Management", "Create Admin", "إنشاء مشرف"),
-
-                CreatePermission("admins", "update", 
-                    "Modify existing administrator details, including contact info and status.", 
-                    "تعديل تفاصيل المشرفين الحاليين، بما في ذلك معلومات الاتصال والحالة.", 
-                    "Admin Management", "Update Admin", "تعديل المشرف"),
-
-                CreatePermission("admins", "delete", 
-                    "Permanently remove an administrator account from the system.", 
-                    "حذف حساب مشرف نهائياً من النظام.", 
-                    "Admin Management", "Delete Admin", "حذف المشرف"),
-
-                CreatePermission("admins", "assign_roles", 
-                    "Grant or revoke roles for an administrator, effectively changing their permissions.", 
-                    "منح أو سحب الأدوار من المشرف، مما يغير صلاحياته بشكل فعال.", 
-                    "Admin Management", "Assign Roles", "تعيين الأدوار"),
-
-                CreatePermission("admins", "reset_password", 
-                    "Force a password reset for an administrator's account.", 
-                    "فرض إعادة تعيين كلمة المرور لحساب المشرف.", 
-                    "Admin Management", "Reset Password", "إعادة تعيين كلمة المرور"),
-
-                CreatePermission("admins", "bulk_activate", 
-                    "Activate multiple administrator accounts simultaneously.", 
-                    "تفعيل حسابات مشرفين متعددة في وقت واحد.", 
-                    "Admin Management", "Bulk Activate", "تفعيل بالجملة"),
-
-                CreatePermission("admins", "bulk_deactivate", 
-                    "Deactivate multiple administrator accounts simultaneously (suspend access).", 
-                    "إلغاء تفعيل حسابات مشرفين متعددة في وقت واحد (تعليق الوصول).", 
-                    "Admin Management", "Bulk Deactivate", "إلغاء التفعيل بالجملة"),
-
-                CreatePermission("admins", "bulk_delete", 
-                    "Delete multiple administrator accounts simultaneously.", 
-                    "حذف حسابات مشرفين متعددة في وقت واحد.", 
-                    "Admin Management", "Bulk Delete", "حذف بالجملة"),
-
-                CreatePermission("admins", "impersonate", 
-                    "Log in as another administrator to perform actions on their behalf.", 
-                    "تسجيل الدخول كمشرف آخر للقيام بإجراءات نيابة عنه.", 
-                    "Admin Management", "Impersonate Admin", "انتحال صفة مشرف"),
-
-                CreatePermission("admins", "transfer", 
-                    "Move an administrator account from one tenant to another.", 
-                    "نقل حساب مشرف من مستأجر إلى آخر.", 
-                    "Admin Management", "Transfer Admin", "نقل مشرف"),
-                
+                CreatePermission(
+                    "admins",
+                    "view",
+                    "View the list of system administrators and their basic information.",
+                    "عرض قائمة مشرفي النظام ومعلوماتهم الأساسية.",
+                    "Admin Management",
+                    "View Admins",
+                    "عرض المشرفين"
+                ),
+                CreatePermission(
+                    "admins",
+                    "view_details",
+                    "View detailed profile, activity logs, and specific settings of an administrator.",
+                    "عرض الملف الشخصي المفصل وسجلات النشاط والإعدادات الخاصة بالمشرف.",
+                    "Admin Management",
+                    "View Admin Details",
+                    "عرض تفاصيل المشرف"
+                ),
+                CreatePermission(
+                    "admins",
+                    "create",
+                    "Create new administrator accounts and assign initial roles.",
+                    "إنشاء حسابات مشرفين جديدة وتعيين الأدوار الأولية لهم.",
+                    "Admin Management",
+                    "Create Admin",
+                    "إنشاء مشرف"
+                ),
+                CreatePermission(
+                    "admins",
+                    "update",
+                    "Modify existing administrator details, including contact info and status.",
+                    "تعديل تفاصيل المشرفين الحاليين، بما في ذلك معلومات الاتصال والحالة.",
+                    "Admin Management",
+                    "Update Admin",
+                    "تعديل المشرف"
+                ),
+                CreatePermission(
+                    "admins",
+                    "delete",
+                    "Permanently remove an administrator account from the system.",
+                    "حذف حساب مشرف نهائياً من النظام.",
+                    "Admin Management",
+                    "Delete Admin",
+                    "حذف المشرف"
+                ),
+                CreatePermission(
+                    "admins",
+                    "assign_roles",
+                    "Grant or revoke roles for an administrator, effectively changing their permissions.",
+                    "منح أو سحب الأدوار من المشرف، مما يغير صلاحياته بشكل فعال.",
+                    "Admin Management",
+                    "Assign Roles",
+                    "تعيين الأدوار"
+                ),
+                CreatePermission(
+                    "admins",
+                    "reset_password",
+                    "Force a password reset for an administrator's account.",
+                    "فرض إعادة تعيين كلمة المرور لحساب المشرف.",
+                    "Admin Management",
+                    "Reset Password",
+                    "إعادة تعيين كلمة المرور"
+                ),
+                CreatePermission(
+                    "admins",
+                    "bulk_activate",
+                    "Activate multiple administrator accounts simultaneously.",
+                    "تفعيل حسابات مشرفين متعددة في وقت واحد.",
+                    "Admin Management",
+                    "Bulk Activate",
+                    "تفعيل بالجملة"
+                ),
+                CreatePermission(
+                    "admins",
+                    "bulk_deactivate",
+                    "Deactivate multiple administrator accounts simultaneously (suspend access).",
+                    "إلغاء تفعيل حسابات مشرفين متعددة في وقت واحد (تعليق الوصول).",
+                    "Admin Management",
+                    "Bulk Deactivate",
+                    "إلغاء التفعيل بالجملة"
+                ),
+                CreatePermission(
+                    "admins",
+                    "bulk_delete",
+                    "Delete multiple administrator accounts simultaneously.",
+                    "حذف حسابات مشرفين متعددة في وقت واحد.",
+                    "Admin Management",
+                    "Bulk Delete",
+                    "حذف بالجملة"
+                ),
+                CreatePermission(
+                    "admins",
+                    "impersonate",
+                    "Log in as another administrator to perform actions on their behalf.",
+                    "تسجيل الدخول كمشرف آخر للقيام بإجراءات نيابة عنه.",
+                    "Admin Management",
+                    "Impersonate Admin",
+                    "انتحال صفة مشرف"
+                ),
+                CreatePermission(
+                    "admins",
+                    "transfer",
+                    "Move an administrator account from one tenant to another.",
+                    "نقل حساب مشرف من مستأجر إلى آخر.",
+                    "Admin Management",
+                    "Transfer Admin",
+                    "نقل مشرف"
+                ),
                 // === ROLE MANAGEMENT (6 permissions) ===
-                CreatePermission("roles", "view", 
-                    "View defined roles and their assigned permissions.", 
-                    "عرض الأدوار المعرفة والصلاحيات المخصصة لها.", 
-                    "Role Management", "View Roles", "عرض الأدوار"),
-
-                CreatePermission("roles", "create", 
-                    "Define new roles and select their initial permission set.", 
-                    "تعريف أدوار جديدة وتحديد مجموعة الصلاحيات الأولية لها.", 
-                    "Role Management", "Create Role", "إنشاء دور"),
-
-                CreatePermission("roles", "update", 
-                    "Modify existing roles, changing their name or description.", 
-                    "تعديل الأدوار الحالية، وتغيير أسمائها أو وصفها.", 
-                    "Role Management", "Update Role", "تعديل الدور"),
-
-                CreatePermission("roles", "delete", 
-                    "Remove a role definition provided it is not assigned to active users.", 
-                    "حذف تعريف الدور بشرط عدم تعيينه لمستخدمين نشطين.", 
-                    "Role Management", "Delete Role", "حذف الدور"),
-
-                CreatePermission("roles", "manage_permissions", 
-                    "Add or remove specific permissions from an existing role.", 
-                    "إضافة أو إزالة صلاحيات محددة من دور موجود.", 
-                    "Role Management", "Manage Permissions", "إدارة الصلاحيات"),
-
-                CreatePermission("roles", "clone", 
-                    "Create a copy of an existing role to use as a template.", 
-                    "إنشاء نسخة من دور موجود لاستخدامه كقالب.", 
-                    "Role Management", "Clone Role", "نسخ دور"),
-                
+                CreatePermission(
+                    "roles",
+                    "view",
+                    "View defined roles and their assigned permissions.",
+                    "عرض الأدوار المعرفة والصلاحيات المخصصة لها.",
+                    "Role Management",
+                    "View Roles",
+                    "عرض الأدوار"
+                ),
+                CreatePermission(
+                    "roles",
+                    "create",
+                    "Define new roles and select their initial permission set.",
+                    "تعريف أدوار جديدة وتحديد مجموعة الصلاحيات الأولية لها.",
+                    "Role Management",
+                    "Create Role",
+                    "إنشاء دور"
+                ),
+                CreatePermission(
+                    "roles",
+                    "update",
+                    "Modify existing roles, changing their name or description.",
+                    "تعديل الأدوار الحالية، وتغيير أسمائها أو وصفها.",
+                    "Role Management",
+                    "Update Role",
+                    "تعديل الدور"
+                ),
+                CreatePermission(
+                    "roles",
+                    "delete",
+                    "Remove a role definition provided it is not assigned to active users.",
+                    "حذف تعريف الدور بشرط عدم تعيينه لمستخدمين نشطين.",
+                    "Role Management",
+                    "Delete Role",
+                    "حذف الدور"
+                ),
+                CreatePermission(
+                    "roles",
+                    "manage_permissions",
+                    "Add or remove specific permissions from an existing role.",
+                    "إضافة أو إزالة صلاحيات محددة من دور موجود.",
+                    "Role Management",
+                    "Manage Permissions",
+                    "إدارة الصلاحيات"
+                ),
+                CreatePermission(
+                    "roles",
+                    "clone",
+                    "Create a copy of an existing role to use as a template.",
+                    "إنشاء نسخة من دور موجود لاستخدامه كقالب.",
+                    "Role Management",
+                    "Clone Role",
+                    "نسخ دور"
+                ),
                 // === PERMISSION MANAGEMENT (1 permission - read only) ===
-                CreatePermission("permissions", "view", 
-                    "View the master list of all available system permissions.", 
-                    "عرض القائمة الرئيسية لجميع صلاحيات النظام المتاحة.", 
-                    "Permission Management", "View Permissions", "عرض الصلاحيات"),
-                
+                CreatePermission(
+                    "permissions",
+                    "view",
+                    "View the master list of all available system permissions.",
+                    "عرض القائمة الرئيسية لجميع صلاحيات النظام المتاحة.",
+                    "Permission Management",
+                    "View Permissions",
+                    "عرض الصلاحيات"
+                ),
                 // === TENANT MANAGEMENT (10 permissions) ===
-                CreatePermission("tenants", "view", 
-                    "View the hierarchy and list of tenants in the system.", 
-                    "عرض التسلسل الهرمي وقائمة المستأجرين في النظام.", 
-                    "Tenant Management", "View Tenants", "عرض المستأجرين"),
-
-                CreatePermission("tenants", "view_details",
+                CreatePermission(
+                    "tenants",
+                    "view",
+                    "View the hierarchy and list of tenants in the system.",
+                    "عرض التسلسل الهرمي وقائمة المستأجرين في النظام.",
+                    "Tenant Management",
+                    "View Tenants",
+                    "عرض المستأجرين"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "view_details",
                     "View detailed information and statistics for a specific tenant.",
                     "عرض المعلومات التفصيلية والإحصائيات الخاصة بمستأجر معين.",
-                    "Tenant Management", "View Tenant Details", "عرض تفاصيل المستأجر"),
-
-                CreatePermission("tenants", "view_subTenants",
+                    "Tenant Management",
+                    "View Tenant Details",
+                    "عرض تفاصيل المستأجر"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "view_subTenants",
                     "View the list of child/sub-tenants for a specific tenant.",
                     "عرض قائمة المستأجرين الفرعيين لمستأجر معين.",
-                    "Tenant Management", "View Sub-Tenants", "عرض المستأجرين الفرعيين"),
-
-                CreatePermission("tenants", "drill_down",
+                    "Tenant Management",
+                    "View Sub-Tenants",
+                    "عرض المستأجرين الفرعيين"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "drill_down",
                     "Switch context to a child tenant (Enter Tenant World). Guard permission - no endpoint.",
                     "التبديل إلى سياق مستأجر فرعي (دخول عالم المستأجر). صلاحية حماية - بدون نقطة نهاية.",
-                    "Tenant Management", "Drill Down", "الدخول للمستأجر"),
-
-                CreatePermission("tenants", "view_admins", 
-                    "View the list of administrators specific to a tenant.", 
-                    "عرض قائمة المشرفين الخاصين بمستأجر معين.", 
-                    "Tenant Management", "View Tenant Admins", "عرض مشرفي المستأجر"),
-
-                CreatePermission("tenants", "view_roles", 
-                    "View the roles defined specifically within a tenant.", 
-                    "عرض الأدوار المعرفة بشكل خاص داخل المستأجر.", 
-                    "Tenant Management", "View Tenant Roles", "عرض أدوار المستأجر"),
-
-                CreatePermission("tenants", "create", 
-                    "Provision a new tenant space within the system.", 
-                    "توفير مساحة مستأجر جديدة داخل النظام.", 
-                    "Tenant Management", "Create Tenant", "إنشاء مستأجر"),
-
-                CreatePermission("tenants", "update", 
-                    "Update tenant details, branding, or contact information.", 
-                    "تحديث تفاصيل المستأجر، العلامة التجارية، أو معلومات الاتصال.", 
-                    "Tenant Management", "Update Tenant", "تعديل المستأجر"),
-
-                CreatePermission("tenants", "delete", 
-                    "Permanently delete a tenant and all associated data.", 
-                    "حذف مستأجر وجميع البيانات المرتبطة به نهائياً.", 
-                    "Tenant Management", "Delete Tenant", "حذف المستأجر"),
-
-                CreatePermission("tenants", "manage_quotas", 
-                    "Adjust limits on users, storage, or other resources for a tenant.", 
-                    "تعديل حدود المستخدمين، التخزين، أو الموارد الأخرى للمستأجر.", 
-                    "Tenant Management", "Manage Quotas", "إدارة الحصص"),
-
-                CreatePermission("tenants", "manage_settings", 
-                    "Configure tenant-specific system settings and preferences.", 
-                    "تكوين إعدادات وتفضيلات النظام الخاصة بالمستأجر.", 
-                    "Tenant Management", "Manage Settings", "إدارة الإعدادات"),
-                
+                    "Tenant Management",
+                    "Drill Down",
+                    "الدخول للمستأجر"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "view_admins",
+                    "View the list of administrators specific to a tenant.",
+                    "عرض قائمة المشرفين الخاصين بمستأجر معين.",
+                    "Tenant Management",
+                    "View Tenant Admins",
+                    "عرض مشرفي المستأجر"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "view_roles",
+                    "View the roles defined specifically within a tenant.",
+                    "عرض الأدوار المعرفة بشكل خاص داخل المستأجر.",
+                    "Tenant Management",
+                    "View Tenant Roles",
+                    "عرض أدوار المستأجر"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "create",
+                    "Provision a new tenant space within the system.",
+                    "توفير مساحة مستأجر جديدة داخل النظام.",
+                    "Tenant Management",
+                    "Create Tenant",
+                    "إنشاء مستأجر"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "update",
+                    "Update tenant details, branding, or contact information.",
+                    "تحديث تفاصيل المستأجر، العلامة التجارية، أو معلومات الاتصال.",
+                    "Tenant Management",
+                    "Update Tenant",
+                    "تعديل المستأجر"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "delete",
+                    "Permanently delete a tenant and all associated data.",
+                    "حذف مستأجر وجميع البيانات المرتبطة به نهائياً.",
+                    "Tenant Management",
+                    "Delete Tenant",
+                    "حذف المستأجر"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "manage_quotas",
+                    "Adjust limits on users, storage, or other resources for a tenant.",
+                    "تعديل حدود المستخدمين، التخزين، أو الموارد الأخرى للمستأجر.",
+                    "Tenant Management",
+                    "Manage Quotas",
+                    "إدارة الحصص"
+                ),
+                CreatePermission(
+                    "tenants",
+                    "manage_settings",
+                    "Configure tenant-specific system settings and preferences.",
+                    "تكوين إعدادات وتفضيلات النظام الخاصة بالمستأجر.",
+                    "Tenant Management",
+                    "Manage Settings",
+                    "إدارة الإعدادات"
+                ),
                 // === MENU MANAGEMENT (5 permissions) ===
-                CreatePermission("menus", "view", 
-                    "View the navigation menu structure configuration.", 
-                    "عرض تكوين هيكل قائمة التنقل.", 
-                    "Menu Management", "View Menus", "عرض القوائم"),
-
-                CreatePermission("menus", "create", 
-                    "Add new items to the system navigation menu.", 
-                    "إضافة عناصر جديدة إلى قائمة تنقل النظام.", 
-                    "Menu Management", "Create Menu", "إنشاء قائمة"),
-
-                CreatePermission("menus", "update", 
-                    "Modify existing menu items, including labels and links.", 
-                    "تعديل عناصر القائمة الحالية، بما في ذلك التسميات والروابط.", 
-                    "Menu Management", "Update Menu", "تعديل القائمة"),
-
-                CreatePermission("menus", "delete", 
-                    "Remove items from the system navigation menu.", 
-                    "إزالة عناصر من قائمة تنقل النظام.", 
-                    "Menu Management", "Delete Menu", "حذف القائمة"),
-
-                CreatePermission("menus", "manage_links", 
-                    "Configure internal/external links associated with menu items.", 
-                    "تكوين الروابط الداخلية/الخارجية المرتبطة بعناصر القائمة.", 
-                    "Menu Management", "Manage Link Pages", "إدارة صفحات الروابط"),
-                
+                CreatePermission(
+                    "menus",
+                    "view",
+                    "View the navigation menu structure configuration.",
+                    "عرض تكوين هيكل قائمة التنقل.",
+                    "Menu Management",
+                    "View Menus",
+                    "عرض القوائم"
+                ),
+                CreatePermission(
+                    "menus",
+                    "create",
+                    "Add new items to the system navigation menu.",
+                    "إضافة عناصر جديدة إلى قائمة تنقل النظام.",
+                    "Menu Management",
+                    "Create Menu",
+                    "إنشاء قائمة"
+                ),
+                CreatePermission(
+                    "menus",
+                    "update",
+                    "Modify existing menu items, including labels and links.",
+                    "تعديل عناصر القائمة الحالية، بما في ذلك التسميات والروابط.",
+                    "Menu Management",
+                    "Update Menu",
+                    "تعديل القائمة"
+                ),
+                CreatePermission(
+                    "menus",
+                    "delete",
+                    "Remove items from the system navigation menu.",
+                    "إزالة عناصر من قائمة تنقل النظام.",
+                    "Menu Management",
+                    "Delete Menu",
+                    "حذف القائمة"
+                ),
+                CreatePermission(
+                    "menus",
+                    "manage_links",
+                    "Configure internal/external links associated with menu items.",
+                    "تكوين الروابط الداخلية/الخارجية المرتبطة بعناصر القائمة.",
+                    "Menu Management",
+                    "Manage Link Pages",
+                    "إدارة صفحات الروابط"
+                ),
                 // === AUDIT MANAGEMENT (2 permissions) ===
-                CreatePermission("audit", "view", 
-                    "Access and search the system security and activity logs.", 
-                    "الوصول والبحث في سجلات أمان ونشاط النظام.", 
-                    "Audit Management", "View Audit Logs", "عرض سجلات التدقيق"),
-
-                CreatePermission("audit", "export", 
-                    "Download audit logs for external compliance review.", 
-                    "تنزيل سجلات التدقيق للمراجعة الخارجية والامتثال.", 
-                    "Audit Management", "Export Audit Logs", "تصدير سجلات التدقيق"),
-                
+                CreatePermission(
+                    "audit",
+                    "view",
+                    "Access and search the system security and activity logs.",
+                    "الوصول والبحث في سجلات أمان ونشاط النظام.",
+                    "Audit Management",
+                    "View Audit Logs",
+                    "عرض سجلات التدقيق"
+                ),
+                CreatePermission(
+                    "audit",
+                    "export",
+                    "Download audit logs for external compliance review.",
+                    "تنزيل سجلات التدقيق للمراجعة الخارجية والامتثال.",
+                    "Audit Management",
+                    "Export Audit Logs",
+                    "تصدير سجلات التدقيق"
+                ),
+                CreatePermission(
+                    "audit",
+                    "view_children",
+                    "View audit logs for descendant tenants in the hierarchy.",
+                    "عرض سجلات التدقيق للمستأجرين الفرعيين في التسلسل الهرمي.",
+                    "Audit Management",
+                    "View Children Audit",
+                    "عرض تدقيق الأبناء"
+                ),
+                CreatePermission(
+                    "audit",
+                    "export_pdf",
+                    "Export audit logs as formatted PDF reports.",
+                    "تصدير سجلات التدقيق كتقارير PDF منسقة.",
+                    "Audit Management",
+                    "Export Audit PDF",
+                    "تصدير تدقيق PDF"
+                ),
+                // === DASHBOARD (2 permissions) ===
+                CreatePermission(
+                    "dashboard",
+                    "view",
+                    "Access the system overview dashboard with KPI cards and charts.",
+                    "الوصول إلى لوحة نظرة عامة على النظام مع بطاقات المؤشرات والرسوم البيانية.",
+                    "Dashboard",
+                    "View Dashboard",
+                    "عرض لوحة التحكم"
+                ),
+                CreatePermission(
+                    "dashboard",
+                    "view_system",
+                    "Access system-wide dashboard metrics across all tenants.",
+                    "الوصول إلى مقاييس لوحة التحكم على مستوى النظام عبر جميع المستأجرين.",
+                    "Dashboard",
+                    "View System Dashboard",
+                    "عرض لوحة التحكم الشاملة"
+                ),
+                // === SECURITY MONITORING (2 permissions) ===
+                CreatePermission(
+                    "security",
+                    "view",
+                    "Access the security dashboard with failed login heatmaps, blocked IPs, and threat timelines.",
+                    "الوصول إلى لوحة الأمان مع خرائط حرارية لتسجيلات الدخول الفاشلة وعناوين IP المحظورة والجداول الزمنية للتهديدات.",
+                    "Security Monitoring",
+                    "View Security Dashboard",
+                    "عرض لوحة الأمان"
+                ),
+                CreatePermission(
+                    "security",
+                    "manage_settings",
+                    "Configure security settings such as lockout policies and IP blocking rules.",
+                    "تكوين إعدادات الأمان مثل سياسات القفل وقواعد حظر عناوين IP.",
+                    "Security Monitoring",
+                    "Manage Security Settings",
+                    "إدارة إعدادات الأمان"
+                ),
+                // === ANALYTICS (3 permissions) ===
+                CreatePermission(
+                    "analytics",
+                    "view",
+                    "Access tenant analytics dashboard with metrics and charts for your own tenant.",
+                    "الوصول إلى لوحة تحليلات المستأجر مع مقاييس ورسوم بيانية لمستأجرك.",
+                    "Analytics",
+                    "View Analytics",
+                    "عرض التحليلات"
+                ),
+                CreatePermission(
+                    "analytics",
+                    "view_children",
+                    "View analytics for descendant tenants in the hierarchy.",
+                    "عرض تحليلات المستأجرين الفرعيين في التسلسل الهرمي.",
+                    "Analytics",
+                    "View Children Analytics",
+                    "عرض تحليلات الأبناء"
+                ),
+                CreatePermission(
+                    "analytics",
+                    "export",
+                    "Export analytics data as CSV, Excel, or PDF reports.",
+                    "تصدير بيانات التحليلات كتقارير CSV أو Excel أو PDF.",
+                    "Analytics",
+                    "Export Analytics",
+                    "تصدير التحليلات"
+                ),
                 // === SYSTEM MANAGEMENT (2 permissions) ===
-                CreatePermission("system", "impersonate", 
-                    "Gain emergency access to the system as a super administrator.", 
-                    "الحصول على وصول طارئ للنظام بصفتك مدير النظام الاعلى.", 
-                    "System Management", "System Impersonation", "انتحال صفة النظام"),
-
-                CreatePermission("system", "manage_settings", 
-                    "Configure global system parameters (SMTP, Security, etc.).", 
-                    "تكوين معلمات النظام العالمية (SMTP، الأمان، وما إلى ذلك).", 
-                    "System Management", "System Settings", "إعدادات النظام"),
-                
+                CreatePermission(
+                    "system",
+                    "impersonate",
+                    "Gain emergency access to the system as a super administrator.",
+                    "الحصول على وصول طارئ للنظام بصفتك مدير النظام الاعلى.",
+                    "System Management",
+                    "System Impersonation",
+                    "انتحال صفة النظام"
+                ),
+                CreatePermission(
+                    "system",
+                    "manage_settings",
+                    "Configure global system parameters (SMTP, Security, etc.).",
+                    "تكوين معلمات النظام العالمية (SMTP، الأمان، وما إلى ذلك).",
+                    "System Management",
+                    "System Settings",
+                    "إعدادات النظام"
+                ),
                 // === TENANT SETTINGS (2 permissions) - For My Tenant Settings page ===
-                CreatePermission("tenant_settings", "view", 
-                    "View configuration settings for your own tenant.", 
-                    "عرض إعدادات التكوين الخاصة بمستأجرك.", 
-                    "Tenant Settings", "View Tenant Settings", "عرض إعدادات المستأجر"),
-
-                CreatePermission("tenant_settings", "update", 
-                    "Modify configuration settings for your own tenant.", 
-                    "تعديل إعدادات التكوين الخاصة بمستأجرك.", 
-                    "Tenant Settings", "Update Tenant Settings", "تعديل إعدادات المستأجر"),
+                CreatePermission(
+                    "tenant_settings",
+                    "view",
+                    "View configuration settings for your own tenant.",
+                    "عرض إعدادات التكوين الخاصة بمستأجرك.",
+                    "Tenant Settings",
+                    "View Tenant Settings",
+                    "عرض إعدادات المستأجر"
+                ),
+                CreatePermission(
+                    "tenant_settings",
+                    "update",
+                    "Modify configuration settings for your own tenant.",
+                    "تعديل إعدادات التكوين الخاصة بمستأجرك.",
+                    "Tenant Settings",
+                    "Update Tenant Settings",
+                    "تعديل إعدادات المستأجر"
+                ),
             };
 
             await context.Permissions.AddRangeAsync(permissions, cancellationToken);
@@ -286,7 +537,7 @@ public class DatabaseSeeder : IHostedService
                         RoleId = superAdminRole.Id,
                         PermissionId = permission.Id,
                         RestrictedFieldsJson = "[]",
-                        ScopeOverride = "all_tenants",  // Use constant for consistency
+                        ScopeOverride = "all_tenants", // Use constant for consistency
                         IsActive = true,
                     }
                 );
@@ -380,9 +631,8 @@ public class DatabaseSeeder : IHostedService
                     Order = 1,
                     Resource = null, // No resource = visible to all
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
-
                 // Users Management
                 new MenuItem
                 {
@@ -394,9 +644,8 @@ public class DatabaseSeeder : IHostedService
                     Order = 2,
                     Resource = "users",
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
-
                 // System (parent menu - no route)
                 new MenuItem
                 {
@@ -408,9 +657,8 @@ public class DatabaseSeeder : IHostedService
                     Order = 3,
                     Resource = null, // Visible if any child is visible
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
-
                 // Admins Management (child of System)
                 new MenuItem
                 {
@@ -423,9 +671,8 @@ public class DatabaseSeeder : IHostedService
                     ParentMenuItemId = systemId,
                     Resource = "admins",
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
-
                 // Roles Management (child of System)
                 new MenuItem
                 {
@@ -438,9 +685,8 @@ public class DatabaseSeeder : IHostedService
                     ParentMenuItemId = systemId,
                     Resource = "roles",
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
-
                 // Tenants Management (child of System)
                 new MenuItem
                 {
@@ -453,9 +699,8 @@ public class DatabaseSeeder : IHostedService
                     ParentMenuItemId = systemId,
                     Resource = "tenants",
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
-
                 // Settings (parent with children)
                 new MenuItem
                 {
@@ -467,7 +712,7 @@ public class DatabaseSeeder : IHostedService
                     Order = 4,
                     Resource = null,
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
                 new MenuItem
                 {
@@ -480,7 +725,7 @@ public class DatabaseSeeder : IHostedService
                     ParentMenuItemId = settingsId,
                     Resource = "permissions",
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
                 new MenuItem
                 {
@@ -493,7 +738,7 @@ public class DatabaseSeeder : IHostedService
                     ParentMenuItemId = settingsId,
                     Resource = "menus",
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 },
                 // My Tenant Settings (for tenant admins to configure their tenant)
                 new MenuItem
@@ -507,8 +752,8 @@ public class DatabaseSeeder : IHostedService
                     ParentMenuItemId = settingsId,
                     Resource = "tenant_settings",
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow
-                }
+                    CreatedAt = DateTime.UtcNow,
+                },
             };
 
             await context.MenuItems.AddRangeAsync(menuItems, cancellationToken);
@@ -538,7 +783,9 @@ public class DatabaseSeeder : IHostedService
             DescriptionEn = descriptionEn,
             DescriptionAr = descriptionAr,
             Category = category,
-            NameEn = nameEn ?? $"{char.ToUpper(resource[0])}{resource[1..]} - {char.ToUpper(action[0])}{action[1..]}",
+            NameEn =
+                nameEn
+                ?? $"{char.ToUpper(resource[0])}{resource[1..]} - {char.ToUpper(action[0])}{action[1..]}",
             NameAr = nameAr,
             DefaultScope = "own_tenant",
             IsSystem = true,
@@ -555,7 +802,8 @@ public class DatabaseSeeder : IHostedService
         _logger.LogDebug("Ensuring guardian triggers exist...");
 
         // Trigger 1: Prevent deletion of protected admins or last super admin
-        await context.Database.ExecuteSqlRawAsync(@"
+        await context.Database.ExecuteSqlRawAsync(
+            @"
 CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ADMIN_DELETE
 BEFORE DELETE ON CQRS.ADMINS
 FOR EACH ROW
@@ -569,10 +817,13 @@ BEGIN
     IF :OLD.ISLASTSUPERADMININTENANT = 1 THEN
         RAISE_APPLICATION_ERROR(-20002, 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant');
     END IF;
-END;", ct);
+END;",
+            ct
+        );
 
         // Trigger 2: Prevent deletion of protected roles (super admin, default)
-        await context.Database.ExecuteSqlRawAsync(@"
+        await context.Database.ExecuteSqlRawAsync(
+            @"
 CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLE_DELETE
 BEFORE DELETE ON CQRS.ROLES
 FOR EACH ROW
@@ -591,10 +842,13 @@ BEGIN
     IF :OLD.ISDEFAULTROLE = 1 THEN
         RAISE_APPLICATION_ERROR(-20005, 'GUARDIAN_ERROR: Cannot delete default role');
     END IF;
-END;", ct);
+END;",
+            ct
+        );
 
         // Trigger 3: Prevent permission changes on locked roles (INSERT)
-        await context.Database.ExecuteSqlRawAsync(@"
+        await context.Database.ExecuteSqlRawAsync(
+            @"
 CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLEPERM_INSERT
 BEFORE INSERT ON CQRS.ROLEPERMISSIONS
 FOR EACH ROW
@@ -607,10 +861,13 @@ BEGIN
     IF v_is_locked = 1 THEN
         RAISE_APPLICATION_ERROR(-20006, 'GUARDIAN_ERROR: Cannot add permissions to locked role');
     END IF;
-END;", ct);
+END;",
+            ct
+        );
 
         // Trigger 4: Prevent permission changes on locked roles (DELETE)
-        await context.Database.ExecuteSqlRawAsync(@"
+        await context.Database.ExecuteSqlRawAsync(
+            @"
 CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLEPERM_DELETE
 BEFORE DELETE ON CQRS.ROLEPERMISSIONS
 FOR EACH ROW
@@ -623,9 +880,10 @@ BEGIN
     IF v_is_locked = 1 THEN
         RAISE_APPLICATION_ERROR(-20007, 'GUARDIAN_ERROR: Cannot remove permissions from locked role');
     END IF;
-END;", ct);
+END;",
+            ct
+        );
 
         _logger.LogDebug("Guardian triggers ensured successfully");
     }
 }
-

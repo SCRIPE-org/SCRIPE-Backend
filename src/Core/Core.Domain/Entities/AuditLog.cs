@@ -67,6 +67,12 @@ public class AuditLog
     public Guid? UserId { get; set; }
 
     /// <summary>
+    /// Tenant context when the action was performed (null for system-level actions).
+    /// Used for scoping audit logs per tenant in dashboard and audit views.
+    /// </summary>
+    public Guid? TenantId { get; set; }
+
+    /// <summary>
     /// Username who performed the action
     /// </summary>
     [MaxLength(100)]

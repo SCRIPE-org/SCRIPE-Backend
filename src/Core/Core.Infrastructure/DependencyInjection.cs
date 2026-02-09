@@ -45,6 +45,9 @@ public static class DependencyInjection
         // Register Audit Service
         services.AddScoped<IAuditService, AuditService>();
 
+        // Register Audit Log Repository (for reading/querying audit logs)
+        services.AddScoped<IAuditLogRepository, Persistence.Repositories.AuditLogRepository>();
+
         // Register Permission Checker
         services.AddScoped<IPermissionChecker, PermissionChecker>();
 
@@ -84,10 +87,11 @@ public static class DependencyInjection
                     options.InstanceName =
                         configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
                 });
-                
+
                 // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)
-                services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp => 
-                    StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection));
+                services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp =>
+                    StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection)
+                );
 
                 services.AddSingleton<ICacheService, RedisCacheService>();
             }
@@ -108,7 +112,7 @@ public static class DependencyInjection
         // Register Background Job Service and Email Queue
         // Check if Hangfire is enabled (requires database connection)
         var useHangfire = configuration.GetValue<bool>("BackgroundJobs:UseHangfire", false);
-        
+
         if (useHangfire)
         {
             // Hangfire-backed queue (database persisted, survives restarts)

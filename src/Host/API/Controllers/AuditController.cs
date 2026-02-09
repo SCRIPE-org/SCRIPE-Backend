@@ -1,0 +1,91 @@
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Identity.Application.Queries.Audit;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers;
+
+/// <summary>
+/// Audit log endpoints for viewing, searching, and exporting audit trail.
+/// All endpoints are tenant-scoped via IDataScopeService.
+/// </summary>
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class AuditController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public AuditController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get paginated audit logs with filtering
+    /// </summary>
+    [HttpGet("logs")]
+    [PermissionRequired("audit.view")]
+    [ProducesResponseType(typeof(PagedResult<AuditLogListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetLogs(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? eventType = null,
+        [FromQuery] string? username = null,
+        [FromQuery] string? entityType = null,
+        [FromQuery] string? search = null,
+        [FromQuery] string? correlationId = null,
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] bool? isSuccess = null,
+        CancellationToken ct = default
+    )
+    {
+        // Input validation & sanitization
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        search = search?.Trim();
+        username = username?.Trim();
+        entityType = entityType?.Trim();
+        eventType = eventType?.Trim();
+
+        var query = new GetAuditLogsQuery(
+            page,
+            pageSize,
+            eventType,
+            username,
+            entityType,
+            search,
+            correlationId,
+            dateFrom,
+            dateTo,
+            isSuccess
+        );
+
+        var result = await _mediator.Send(query, ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get a single audit log entry with full detail (including old/new values diff)
+    /// </summary>
+    [HttpGet("logs/{id:guid}")]
+    [PermissionRequired("audit.view")]
+    [ProducesResponseType(typeof(AuditLogDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetLogDetail(Guid id, CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetAuditLogDetailQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value)
+            : result.Error.Code == "AuditLog.NotFound"
+                ? NotFound(new { error = result.Error.Message })
+            : result.Error.Code == "AuditLog.AccessDenied" ? Forbid()
+            : BadRequest(new { error = result.Error.Message });
+    }
+}
