@@ -97,9 +97,12 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            // Security: Only system admins (SUPER_ADMIN role or no TenantId) can use context tenant
-            // We use _claimTenantId directly to avoid infinite recursion with the new TenantId getter
-            if (!IsSuperAdmin && _claimTenantId.HasValue)
+            // Security: The tenants.drill_down permission is THE guard for tenant context switching.
+            // - SuperAdmins with drill_down permission → allowed
+            // - Tenant Admins with drill_down permission → allowed  
+            // - Anyone WITHOUT drill_down permission → blocked
+            // The permission should be granted via role assignment with appropriate scope.
+            if (!HasPermission("tenants.drill_down"))
             {
                 return null;
             }
