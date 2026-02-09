@@ -2,6 +2,7 @@ using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -21,6 +22,7 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IRoleAuditService _roleAuditService;
+    private readonly ITenantGuardianService _guardianService;
 
     public AssignPermissionsToRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -29,7 +31,8 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IRoleAuditService roleAuditService)
+        IRoleAuditService roleAuditService,
+        ITenantGuardianService guardianService)
     {
         _roleRepository = roleRepository;
         _permissionRepository = permissionRepository;
@@ -38,6 +41,7 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _roleAuditService = roleAuditService;
+        _guardianService = guardianService;
     }
 
     public async Task<Result<bool>> Handle(AssignPermissionsToRoleCommand request, CancellationToken ct)
@@ -53,6 +57,13 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         if (role == null)
         {
             return Error.NotFound("Role not found");
+        }
+
+        // Guardian validation: block permission changes on locked roles
+        var guardianResult = await _guardianService.ValidateRolePermissionChange(roleId.Value, ct);
+        if (guardianResult.IsFailure)
+        {
+            return Result.Failure<bool>(guardianResult.Error);
         }
 
         // 2. Parse and validate new assignments

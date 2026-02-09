@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -15,18 +16,21 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ITenantGuardianService _guardianService;
 
     public DeleteAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ITenantGuardianService guardianService
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
+        _guardianService = guardianService;
     }
 
     public async Task<Result> Handle(DeleteAdminCommand request, CancellationToken ct)
@@ -68,8 +72,21 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
              }
         }
 
+        // Guardian validation: block deletion of protected or last super admin
+        var guardianResult = await _guardianService.ValidateAdminDeletion(id, ct);
+        if (guardianResult.IsFailure)
+        {
+            return guardianResult;
+        }
+
+        // Store tenant ID before delete for flag recalculation
+        var tenantId = admin.TenantId;
+
         _adminRepository.Delete(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Recalculate cached flags after deletion
+        await _guardianService.RecalculateLastSuperAdminFlags(tenantId, ct);
 
         return Result.Success();
     }

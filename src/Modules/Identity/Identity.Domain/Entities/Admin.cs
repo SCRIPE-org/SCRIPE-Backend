@@ -37,6 +37,19 @@ public class Admin : AggregateRoot<Guid>
     /// </summary>
     public bool IsSuperAdmin { get; set; }
 
+    /// <summary>
+    /// Whether this admin is protected from deletion, demotion, or transfer.
+    /// Protected admins are critical for tenant operation.
+    /// </summary>
+    public bool IsProtected { get; set; }
+
+    /// <summary>
+    /// Cached flag indicating this is the last super admin in their tenant.
+    /// Used for fast validation without DB queries.
+    /// Recalculated on admin create/delete/transfer/role changes.
+    /// </summary>
+    public bool IsLastSuperAdminInTenant { get; set; }
+
     public DateTime? LastLoginAt { get; set; }
 
     public int FailedLoginAttempts { get; set; }

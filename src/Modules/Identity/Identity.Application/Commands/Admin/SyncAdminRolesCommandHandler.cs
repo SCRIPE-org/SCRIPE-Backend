@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -22,6 +23,7 @@ public sealed class SyncAdminRolesCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
+    private readonly ITenantGuardianService _guardianService;
 
     public SyncAdminRolesCommandHandler(
         IAdminRepository adminRepository,
@@ -29,7 +31,8 @@ public sealed class SyncAdminRolesCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IUnitOfWork unitOfWork,
-        IRoleAuditService auditService
+        IRoleAuditService auditService,
+        ITenantGuardianService guardianService
     )
     {
         _adminRepository = adminRepository;
@@ -38,6 +41,7 @@ public sealed class SyncAdminRolesCommandHandler
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _guardianService = guardianService;
     }
 
     public async Task<Result<bool>> Handle(SyncAdminRolesCommand request, CancellationToken ct)
@@ -135,6 +139,16 @@ public sealed class SyncAdminRolesCommandHandler
         var addedRoleIds = newRoleIds.Except(currentRoleIds).ToList();
         var removedRoleIds = currentRoleIds.Except(newRoleIds).ToList();
 
+        // Guardian validation: check if removing super admin role from last super admin
+        foreach (var removedRoleId in removedRoleIds)
+        {
+            var guardianResult = await _guardianService.ValidateAdminRoleRemoval(adminId.Value, removedRoleId, ct);
+            if (guardianResult.IsFailure)
+            {
+                return Result.Failure<bool>(guardianResult.Error);
+            }
+        }
+
         // 6. Start Transaction
         await _unitOfWork.BeginTransactionAsync(ct);
 
@@ -163,6 +177,9 @@ public sealed class SyncAdminRolesCommandHandler
 
             // 9. Commit Transaction
             await _unitOfWork.CommitTransactionAsync(ct);
+
+            // Recalculate cached flags after role changes
+            await _guardianService.RecalculateLastSuperAdminFlags(scopeTenantId, ct);
 
             // 10. Audit Log (after commit)
             await _auditService.LogAdminRolesSyncAsync(new AdminRolesSyncAuditEvent(

@@ -35,6 +35,24 @@ public class Role : AuditableEntity<Guid>
     public bool IsDeletable { get; set; } = true;
 
     /// <summary>
+    /// Whether this role's permissions can be modified.
+    /// Super admin roles have locked permissions.
+    /// </summary>
+    public bool IsPermissionLocked { get; set; }
+
+    /// <summary>
+    /// Whether this is the tenant's super admin role (has all tenant permissions).
+    /// Each tenant has exactly one super admin role.
+    /// </summary>
+    public bool IsTenantSuperAdmin { get; set; }
+
+    /// <summary>
+    /// Whether this is the tenant's default role (assigned to new users).
+    /// Each tenant has exactly one default role.
+    /// </summary>
+    public bool IsDefaultRole { get; set; }
+
+    /// <summary>
     /// Role priority. Lower number = higher priority. 0 = highest.
     /// </summary>
     public int Priority { get; set; }

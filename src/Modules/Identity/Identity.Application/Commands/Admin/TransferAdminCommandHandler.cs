@@ -21,6 +21,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantGuardianService _guardianService;
 
     public TransferAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -29,7 +30,8 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IAuditService auditService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ITenantGuardianService guardianService
     )
     {
         _adminRepository = adminRepository;
@@ -39,6 +41,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _currentUser = currentUser;
+        _guardianService = guardianService;
     }
 
     public async Task<Result> Handle(TransferAdminCommand request, CancellationToken ct)
@@ -121,6 +124,14 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
              }
         }
 
+        // Guardian validation: block transfer of protected or last super admin
+        var targetTenantId = targetTenant?.Id ?? Guid.Empty;
+        var guardianResult = await _guardianService.ValidateAdminTransfer(decryptedAdminId, targetTenantId, ct);
+        if (guardianResult.IsFailure)
+        {
+            return guardianResult;
+        }
+
         // Start Transaction to ensure atomicity
         await _unitOfWork.BeginTransactionAsync(ct);
 
@@ -164,6 +175,13 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             // Note: AddRoleDirectAsync internally calls SaveChanges for the insert.
             // But we still need to commit the outer transaction to finalize RemoveAllRolesAsync and UpdateDirectAsync.
             await _unitOfWork.CommitTransactionAsync(ct);
+
+            // Recalculate cached flags for both source and target tenants
+            await _guardianService.RecalculateLastSuperAdminFlags(oldTenantId, ct);
+            if (targetTenant != null)
+            {
+                await _guardianService.RecalculateLastSuperAdminFlags(targetTenant.Id, ct);
+            }
 
             // 6. Log Audit (after commit)
             await _auditService.WriteLogAsync(new AuditLog

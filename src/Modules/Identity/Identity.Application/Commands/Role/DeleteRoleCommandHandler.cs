@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -17,13 +18,15 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ITenantGuardianService _guardianService;
 
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ITenantGuardianService guardianService
     )
     {
         _roleRepository = roleRepository;
@@ -31,6 +34,7 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
+        _guardianService = guardianService;
     }
 
     public async Task<Result> Handle(DeleteRoleCommand request, CancellationToken ct)
@@ -52,9 +56,11 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
             return Error.Validation("Cannot delete system roles");
         }
 
-        if (!role.IsDeletable)
+        // Guardian validation: block deletion of protected roles (super admin, default)
+        var guardianResult = await _guardianService.ValidateRoleDeletion(id, ct);
+        if (guardianResult.IsFailure)
         {
-            return Error.Validation("This role cannot be deleted");
+            return guardianResult;
         }
 
         // Validate Data Scope

@@ -31,6 +31,9 @@ public class DatabaseSeeder : IHostedService
         // Apply pending migrations
         await context.Database.MigrateAsync(cancellationToken);
 
+        // Ensure guardian triggers exist (idempotent - uses CREATE OR REPLACE)
+        await EnsureGuardianTriggersAsync(context, cancellationToken);
+
         // Seed System roles if not exists
         if (!await context.Roles.AnyAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", cancellationToken))
         {
@@ -266,6 +269,7 @@ public class DatabaseSeeder : IHostedService
                 DescriptionAr = "وصول كامل للنظام - الصلاحية الأعلى",
                 IsSystem = true,
                 IsDeletable = false,
+                IsPermissionLocked = true, // Guardian: Cannot modify permissions
                 IsActive = true,
                 Priority = 0, // Highest priority
                 TenantId = null, // System-level
@@ -301,6 +305,7 @@ public class DatabaseSeeder : IHostedService
                 DescriptionAr = "الصلاحية الافتراضية للنظام",
                 IsSystem = true,
                 IsDeletable = false,
+                IsDefaultRole = true, // Guardian: System default role
                 IsActive = true,
                 Priority = 999, // Lowest priority
                 TenantId = null, // System-level
@@ -323,6 +328,7 @@ public class DatabaseSeeder : IHostedService
                 // System admin flags
                 TenantId = null, // No tenant = system level
                 IsSuperAdmin = true, // Mark as super admin
+                IsProtected = true, // Guardian: Cannot delete/demote/transfer
             };
 
             superAdmin.AdminRoles.Add(
@@ -539,4 +545,87 @@ public class DatabaseSeeder : IHostedService
             IsActive = true,
         };
     }
+
+    /// <summary>
+    /// Ensures Oracle triggers for guardian protection rules exist.
+    /// Uses CREATE OR REPLACE so it's idempotent and safe to run on every startup.
+    /// </summary>
+    private async Task EnsureGuardianTriggersAsync(IdentityDbContext context, CancellationToken ct)
+    {
+        _logger.LogDebug("Ensuring guardian triggers exist...");
+
+        // Trigger 1: Prevent deletion of protected admins or last super admin
+        await context.Database.ExecuteSqlRawAsync(@"
+CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ADMIN_DELETE
+BEFORE DELETE ON CQRS.ADMINS
+FOR EACH ROW
+BEGIN
+    -- Block protected admins
+    IF :OLD.ISPROTECTED = 1 THEN
+        RAISE_APPLICATION_ERROR(-20001, 'GUARDIAN_ERROR: Cannot delete protected super admin');
+    END IF;
+    
+    -- Block last super admin in tenant
+    IF :OLD.ISLASTSUPERADMININTENANT = 1 THEN
+        RAISE_APPLICATION_ERROR(-20002, 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant');
+    END IF;
+END;", ct);
+
+        // Trigger 2: Prevent deletion of protected roles (super admin, default)
+        await context.Database.ExecuteSqlRawAsync(@"
+CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLE_DELETE
+BEFORE DELETE ON CQRS.ROLES
+FOR EACH ROW
+BEGIN
+    -- Block non-deletable roles
+    IF :OLD.ISDELETABLE = 0 THEN
+        RAISE_APPLICATION_ERROR(-20003, 'GUARDIAN_ERROR: This role is marked as non-deletable');
+    END IF;
+    
+    -- Block tenant super admin roles
+    IF :OLD.ISTENANTSUPERADMIN = 1 THEN
+        RAISE_APPLICATION_ERROR(-20004, 'GUARDIAN_ERROR: Cannot delete tenant super admin role');
+    END IF;
+    
+    -- Block default roles
+    IF :OLD.ISDEFAULTROLE = 1 THEN
+        RAISE_APPLICATION_ERROR(-20005, 'GUARDIAN_ERROR: Cannot delete default role');
+    END IF;
+END;", ct);
+
+        // Trigger 3: Prevent permission changes on locked roles (INSERT)
+        await context.Database.ExecuteSqlRawAsync(@"
+CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLEPERM_INSERT
+BEFORE INSERT ON CQRS.ROLEPERMISSIONS
+FOR EACH ROW
+DECLARE
+    v_is_locked NUMBER(1);
+BEGIN
+    SELECT ISPERMISSIONLOCKED INTO v_is_locked 
+    FROM CQRS.ROLES WHERE ID = :NEW.ROLEID;
+    
+    IF v_is_locked = 1 THEN
+        RAISE_APPLICATION_ERROR(-20006, 'GUARDIAN_ERROR: Cannot add permissions to locked role');
+    END IF;
+END;", ct);
+
+        // Trigger 4: Prevent permission changes on locked roles (DELETE)
+        await context.Database.ExecuteSqlRawAsync(@"
+CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLEPERM_DELETE
+BEFORE DELETE ON CQRS.ROLEPERMISSIONS
+FOR EACH ROW
+DECLARE
+    v_is_locked NUMBER(1);
+BEGIN
+    SELECT ISPERMISSIONLOCKED INTO v_is_locked 
+    FROM CQRS.ROLES WHERE ID = :OLD.ROLEID;
+    
+    IF v_is_locked = 1 THEN
+        RAISE_APPLICATION_ERROR(-20007, 'GUARDIAN_ERROR: Cannot remove permissions from locked role');
+    END IF;
+END;", ct);
+
+        _logger.LogDebug("Guardian triggers ensured successfully");
+    }
 }
+
