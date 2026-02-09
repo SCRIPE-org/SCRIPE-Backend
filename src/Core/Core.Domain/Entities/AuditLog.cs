@@ -163,6 +163,11 @@ public static class AuditEventTypes
     public const string PrivilegeEscalationAttempt = "PrivilegeEscalationAttempt";
     public const string PasswordReset = "PasswordReset";
     public const string AdminImpersonation = "AdminImpersonation";
+    public const string PasswordChanged = "PasswordChanged";
+    public const string AdminStatusChanged = "AdminStatusChanged";
+    public const string TenantPermissionsUpdated = "TenantPermissionsUpdated";
+    public const string BulkAdminDelete = "BulkAdminDelete";
+    public const string BulkAdminStatusUpdate = "BulkAdminStatusUpdate";
 
     // Guardian Protection Events
     public const string GuardianAdminDeleteBlocked = "GuardianAdminDeleteBlocked";

@@ -1,6 +1,9 @@
+using System.Text.Json;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -15,15 +18,19 @@ public sealed class Confirm2FACommandHandler : ICommandHandler<Confirm2FACommand
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditService _auditService;
 
     public Confirm2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IAuditService auditService
+    )
     {
         _adminRepository = adminRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
+        _auditService = auditService;
     }
 
     public async Task<Result<bool>> Handle(Confirm2FACommand request, CancellationToken ct)
@@ -55,6 +62,19 @@ public sealed class Confirm2FACommandHandler : ICommandHandler<Confirm2FACommand
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        await _auditService.LogSecurityEventAsync(
+            AuditEventTypes.TwoFactorEnabled,
+            JsonSerializer.Serialize(
+                new
+                {
+                    AdminId = admin.Id,
+                    Username = admin.Username,
+                    Stage = "Confirmed",
+                }
+            ),
+            ct
+        );
 
         return true;
     }

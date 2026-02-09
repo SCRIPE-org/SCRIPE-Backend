@@ -1,6 +1,8 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
@@ -23,6 +25,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IAuditService _auditService;
     private readonly SecurityOptions _securityOptions;
 
     public Verify2FACommandHandler(
@@ -33,7 +36,9 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         ITfaService tfaService,
         IUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
-        IOptions<SecurityOptions> securityOptions)
+        IAuditService auditService,
+        IOptions<SecurityOptions> securityOptions
+    )
     {
         _adminRepository = adminRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -42,10 +47,14 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
+        _auditService = auditService;
         _securityOptions = securityOptions.Value;
     }
 
-    public async Task<Result<Verify2FAResult>> Handle(Verify2FACommand request, CancellationToken ct)
+    public async Task<Result<Verify2FAResult>> Handle(
+        Verify2FACommand request,
+        CancellationToken ct
+    )
     {
         // Find admin by username
         var admin = await _adminRepository.GetByUsernameAsync(request.Username, ct);
@@ -128,7 +137,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsActive = true
+            IsActive = true,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
@@ -139,6 +148,14 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         admin.LockoutEnd = null;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        await _auditService.LogLoginAttemptAsync(
+            admin.Username,
+            true,
+            true, // isAdmin
+            null, // no error
+            ct
+        );
 
         return new Verify2FAResult(
             AccessToken: accessToken,

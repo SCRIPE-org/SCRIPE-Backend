@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Tenant;
@@ -10,7 +11,8 @@ namespace Identity.Application.Commands.Tenant;
 /// Handler for UpdateTenantPermissionsCommand
 /// Implements permission inheritance rules - cannot assign permissions parent doesn't have
 /// </summary>
-public sealed class UpdateTenantPermissionsCommandHandler : ICommandHandler<UpdateTenantPermissionsCommand>
+public sealed class UpdateTenantPermissionsCommandHandler
+    : ICommandHandler<UpdateTenantPermissionsCommand>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IPermissionRepository _permissionRepository;
@@ -19,6 +21,7 @@ public sealed class UpdateTenantPermissionsCommandHandler : ICommandHandler<Upda
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
+    private readonly IAuditService _auditService;
 
     public UpdateTenantPermissionsCommandHandler(
         ITenantRepository tenantRepository,
@@ -27,7 +30,9 @@ public sealed class UpdateTenantPermissionsCommandHandler : ICommandHandler<Upda
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAuditService auditService
+    )
     {
         _tenantRepository = tenantRepository;
         _permissionRepository = permissionRepository;
@@ -36,6 +41,7 @@ public sealed class UpdateTenantPermissionsCommandHandler : ICommandHandler<Upda
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
+        _auditService = auditService;
     }
 
     public async Task<Result> Handle(UpdateTenantPermissionsCommand request, CancellationToken ct)
@@ -49,7 +55,10 @@ public sealed class UpdateTenantPermissionsCommandHandler : ICommandHandler<Upda
         }
 
         // Validate Data Scope - can user modify this tenant?
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.update", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.update",
+            ct
+        );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
         {
             return Error.Forbidden("You don't have permission to modify this tenant");
@@ -76,20 +85,29 @@ public sealed class UpdateTenantPermissionsCommandHandler : ICommandHandler<Upda
         // - Tenant admins can only assign permissions they have
         if (_currentUser.TenantId != null)
         {
-            var currentUserPermissionCodes = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var currentUserPermissionCodes = _currentUser.Permissions.ToHashSet(
+                StringComparer.OrdinalIgnoreCase
+            );
             foreach (var permId in requestedPermissionIds)
             {
                 var permission = permissionLookup[permId];
                 if (!currentUserPermissionCodes.Contains(permission.PermissionCode))
                 {
-                    return Error.Forbidden($"Cannot assign permission '{permission.PermissionCode}' that you don't have");
+                    return Error.Forbidden(
+                        $"Cannot assign permission '{permission.PermissionCode}' that you don't have"
+                    );
                 }
             }
         }
 
         // Get existing tenant permissions
-        var existingTenantPermissions = await _tenantPermissionRepository.GetByTenantIdAsync(tenantId, ct);
-        var existingPermissionIds = existingTenantPermissions.Select(tp => tp.PermissionId).ToHashSet();
+        var existingTenantPermissions = await _tenantPermissionRepository.GetByTenantIdAsync(
+            tenantId,
+            ct
+        );
+        var existingPermissionIds = existingTenantPermissions
+            .Select(tp => tp.PermissionId)
+            .ToHashSet();
 
         // Determine what to add and remove
         var toAdd = requestedPermissionIds.Except(existingPermissionIds).ToList();
@@ -115,6 +133,21 @@ public sealed class UpdateTenantPermissionsCommandHandler : ICommandHandler<Upda
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        await _auditService.LogSecurityEventAsync(
+            AuditEventTypes.TenantPermissionsUpdated,
+            System.Text.Json.JsonSerializer.Serialize(
+                new
+                {
+                    TenantId = tenantId,
+                    TenantName = tenant.Name,
+                    Added = toAdd.Count,
+                    Removed = toRemove.Count,
+                }
+            ),
+            ct
+        );
+
         return Result.Success();
     }
 }

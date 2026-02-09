@@ -1,6 +1,9 @@
+using System.Text.Json;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -14,15 +17,19 @@ public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand
     private readonly IAdminRepository _adminRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditService _auditService;
 
     public Disable2FACommandHandler(
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IAuditService auditService
+    )
     {
         _adminRepository = adminRepository;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
+        _auditService = auditService;
     }
 
     public async Task<Result<bool>> Handle(Disable2FACommand request, CancellationToken ct)
@@ -53,6 +60,12 @@ public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        await _auditService.LogSecurityEventAsync(
+            AuditEventTypes.TwoFactorDisabled,
+            JsonSerializer.Serialize(new { AdminId = admin.Id, Username = admin.Username }),
+            ct
+        );
 
         return true;
     }

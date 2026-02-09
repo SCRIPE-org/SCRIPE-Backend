@@ -1,7 +1,9 @@
 using System.Text.Json;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -16,18 +18,25 @@ public sealed class Enable2FACommandHandler : ICommandHandler<Enable2FACommand, 
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditService _auditService;
 
     public Enable2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IAuditService auditService
+    )
     {
         _adminRepository = adminRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
+        _auditService = auditService;
     }
 
-    public async Task<Result<Enable2FAResult>> Handle(Enable2FACommand request, CancellationToken ct)
+    public async Task<Result<Enable2FAResult>> Handle(
+        Enable2FACommand request,
+        CancellationToken ct
+    )
     {
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
@@ -55,6 +64,19 @@ public sealed class Enable2FACommandHandler : ICommandHandler<Enable2FACommand, 
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        await _auditService.LogSecurityEventAsync(
+            AuditEventTypes.TwoFactorEnabled,
+            JsonSerializer.Serialize(
+                new
+                {
+                    AdminId = admin.Id,
+                    Username = admin.Username,
+                    Stage = "Setup",
+                }
+            ),
+            ct
+        );
 
         return new Enable2FAResult(
             QrCodeDataUri: setupInfo.QrCodeDataUri,

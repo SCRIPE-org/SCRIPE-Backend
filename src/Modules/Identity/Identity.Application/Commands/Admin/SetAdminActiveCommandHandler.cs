@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -15,18 +16,21 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IAuditService _auditService;
 
     public SetAdminActiveCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        IAuditService auditService
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
+        _auditService = auditService;
     }
 
     public async Task<Result> Handle(SetAdminActiveCommand request, CancellationToken ct)
@@ -44,32 +48,64 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
         }
 
         // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.update", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.update",
+            ct
+        );
         if (accessibleTenantIds != null)
         {
-             var adminTenantIds = admin.AdminRoles
-                .Where(ar => ar.TenantId.HasValue)
+            var adminTenantIds = admin
+                .AdminRoles.Where(ar => ar.TenantId.HasValue)
                 .Select(ar => ar.TenantId.Value)
                 .ToList();
 
-             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-             {
-                  return Error.NotFound("Admin not found");
-             }
+            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+            {
+                return Error.NotFound("Admin not found");
+            }
 
-             if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
-             {
-                  return Error.NotFound("Admin not found"); 
-             }
+            if (
+                adminTenantIds.Count > 0
+                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
+            )
+            {
+                return Error.NotFound("Admin not found");
+            }
 
-             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-             {
-                 return Error.NotFound("Admin not found");
-             }
+            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+            {
+                return Error.NotFound("Admin not found");
+            }
+        }
+
+        // Guardian: Prevent deactivation of protected admins
+        if (!request.IsActive && (admin.IsProtected || admin.IsLastSuperAdminInTenant))
+        {
+            await _auditService.LogSecurityEventAsync(
+                AuditEventTypes.GuardianAdminDeactivateBlocked,
+                System.Text.Json.JsonSerializer.Serialize(
+                    new { AdminId = id, Username = admin.Username }
+                ),
+                ct
+            );
+            return Error.Forbidden("Cannot deactivate a protected admin");
         }
 
         admin.IsActive = request.IsActive;
         await _unitOfWork.SaveChangesAsync(ct);
+
+        await _auditService.LogSecurityEventAsync(
+            AuditEventTypes.AdminStatusChanged,
+            System.Text.Json.JsonSerializer.Serialize(
+                new
+                {
+                    AdminId = id,
+                    Username = admin.Username,
+                    IsActive = request.IsActive,
+                }
+            ),
+            ct
+        );
 
         return Result.Success();
     }
