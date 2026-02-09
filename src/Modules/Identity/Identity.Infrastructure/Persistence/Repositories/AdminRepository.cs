@@ -69,7 +69,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(a => a.Tenant)
             .Include(a => a.AdminRoles)
-            .ThenInclude(ar => ar.Role)  // Needed for RoleNames in AdminListResponse
+            .ThenInclude(ar => ar.Role) // Needed for RoleNames in AdminListResponse
             .Include(a => a.AdminRoles)
             .ThenInclude(ar => ar.Tenant)
             .AsQueryable();
@@ -88,10 +88,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 // No accessible tenants = return empty
                 return (Array.Empty<Admin>(), 0);
             }
-            
+
             // Filter admins by their direct TenantId
             // Include admins whose TenantId matches one of the accessible tenants
-            query = query.Where(a => 
+            query = query.Where(a =>
                 a.TenantId.HasValue && accessibleTenantIds.Contains(a.TenantId.Value)
             );
         }
@@ -208,58 +208,72 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     }
 
     public async Task<int> BulkSoftDeleteByTenantIdsAsync(
-        IEnumerable<Guid> tenantIds, 
-        CancellationToken ct = default)
+        IEnumerable<Guid> tenantIds,
+        Guid? deletedBy = null,
+        CancellationToken ct = default
+    )
     {
         var tenantIdList = tenantIds.ToList();
-        if (tenantIdList.Count == 0) return 0;
+        if (tenantIdList.Count == 0)
+            return 0;
 
         return await AsQueryable()
-            .Where(a => !a.IsDeleted && a.TenantId.HasValue && tenantIdList.Contains(a.TenantId.Value))
+            .Where(a =>
+                !a.IsDeleted && a.TenantId.HasValue && tenantIdList.Contains(a.TenantId.Value)
+            )
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(a => a.IsDeleted, true)
-                    .SetProperty(a => a.DeletedAt, DateTime.UtcNow),
+                setters =>
+                    setters
+                        .SetProperty(a => a.IsDeleted, true)
+                        .SetProperty(a => a.DeletedAt, DateTime.UtcNow)
+                        .SetProperty(a => a.DeletedBy, deletedBy),
                 ct
             );
     }
 
     public async Task<int> TransferAdminsFromRoleToRoleAsync(
-        Guid fromRoleId, 
-        Guid toRoleId, 
-        CancellationToken ct = default)
+        Guid fromRoleId,
+        Guid toRoleId,
+        CancellationToken ct = default
+    )
     {
         var context = (IdentityDbContext)Context;
-        
+
         // Get all admin role assignments for the source role
-        var adminRoles = await context.AdminRoles
-            .Where(ar => ar.RoleId == fromRoleId)
+        var adminRoles = await context
+            .AdminRoles.Where(ar => ar.RoleId == fromRoleId)
             .ToListAsync(ct);
 
-        if (adminRoles.Count == 0) return 0;
+        if (adminRoles.Count == 0)
+            return 0;
 
         var transferred = 0;
         foreach (var adminRole in adminRoles)
         {
             // Check if admin already has the target role in same tenant
-            var hasExisting = await context.AdminRoles
-                .AnyAsync(ar => ar.AdminId == adminRole.AdminId 
-                                && ar.RoleId == toRoleId 
-                                && ar.TenantId == adminRole.TenantId, ct);
-            
+            var hasExisting = await context.AdminRoles.AnyAsync(
+                ar =>
+                    ar.AdminId == adminRole.AdminId
+                    && ar.RoleId == toRoleId
+                    && ar.TenantId == adminRole.TenantId,
+                ct
+            );
+
             if (!hasExisting)
             {
                 // Create new role assignment
-                context.AdminRoles.Add(new AdminRole
-                {
-                    Id = Guid.NewGuid(),
-                    AdminId = adminRole.AdminId,
-                    RoleId = toRoleId,
-                    TenantId = adminRole.TenantId
-                });
+                context.AdminRoles.Add(
+                    new AdminRole
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = adminRole.AdminId,
+                        RoleId = toRoleId,
+                        TenantId = adminRole.TenantId,
+                    }
+                );
                 transferred++;
             }
-            
+
             // Remove old assignment
             context.AdminRoles.Remove(adminRole);
         }
@@ -270,40 +284,51 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .Where(a => a.TenantId == tenantId)
-            .CountAsync(ct);
+        return await AsNoTracking().Where(a => a.TenantId == tenantId).CountAsync(ct);
     }
 
     public async Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default)
     {
         var context = (IdentityDbContext)Context;
-        
+
         // Use ExecuteDeleteAsync for a direct database delete, bypassing change tracker.
         // IgnoreQueryFilters ensures we delete roles even if they belong to a different tenant (for System Admins transfer).
-        return await context.AdminRoles
-            .IgnoreQueryFilters()
+        return await context
+            .AdminRoles.IgnoreQueryFilters()
             .Where(ar => ar.AdminId == adminId)
             .ExecuteDeleteAsync(ct);
     }
 
-    public async Task<int> UpdateDirectAsync(Guid adminId, Guid? newTenantId, bool isSuperAdmin, string newUsername, CancellationToken ct = default)
+    public async Task<int> UpdateDirectAsync(
+        Guid adminId,
+        Guid? newTenantId,
+        bool isSuperAdmin,
+        string newUsername,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Where(a => a.Id == adminId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(a => a.TenantId, newTenantId)
-                .SetProperty(a => a.IsSuperAdmin, isSuperAdmin)
-                .SetProperty(a => a.Username, newUsername)
-                .SetProperty(a => a.ModifiedAt, DateTime.UtcNow), 
-                ct);
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(a => a.TenantId, newTenantId)
+                        .SetProperty(a => a.IsSuperAdmin, isSuperAdmin)
+                        .SetProperty(a => a.Username, newUsername)
+                        .SetProperty(a => a.ModifiedAt, DateTime.UtcNow),
+                ct
+            );
     }
 
-    public async Task AddRoleDirectAsync(Guid adminId, Guid roleId, Guid? tenantId, CancellationToken ct = default)
+    public async Task AddRoleDirectAsync(
+        Guid adminId,
+        Guid roleId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         var context = (IdentityDbContext)Context;
-        
+
         // Insert AdminRole directly to DbSet, NOT through Admin.AdminRoles navigation property.
         // This avoids any ChangeTracker interaction with the Admin entity.
         var adminRole = new AdminRole
@@ -314,14 +339,17 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             TenantId = tenantId, // CRITICAL: Set the correct TenantId for the new role!
             CreatedAt = DateTime.UtcNow,
             IsActive = true,
-            InheritToChildren = true
+            InheritToChildren = true,
         };
-        
+
         context.AdminRoles.Add(adminRole);
         await context.SaveChangesAsync(ct);
     }
 
-    public async Task AddRolesDirectAsync(IEnumerable<AdminRole> roles, CancellationToken ct = default)
+    public async Task AddRolesDirectAsync(
+        IEnumerable<AdminRole> roles,
+        CancellationToken ct = default
+    )
     {
         var context = (IdentityDbContext)Context;
         // Bulk insert AdminRoles directly to DbSet, bypassing navigation properties.
@@ -329,13 +357,15 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         await context.SaveChangesAsync(ct);
     }
 
-    public async Task<int> RemoveRolesByScopeAsync(Guid adminId, Guid? scopeTenantId, CancellationToken ct = default)
+    public async Task<int> RemoveRolesByScopeAsync(
+        Guid adminId,
+        Guid? scopeTenantId,
+        CancellationToken ct = default
+    )
     {
         var context = (IdentityDbContext)Context;
 
-        var query = context.AdminRoles
-            .IgnoreQueryFilters()
-            .Where(ar => ar.AdminId == adminId);
+        var query = context.AdminRoles.IgnoreQueryFilters().Where(ar => ar.AdminId == adminId);
 
         // Scope Logic:
         // If scopeTenantId is provided (Guid), delete roles for that Tenant.

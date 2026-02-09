@@ -1,4 +1,5 @@
 using Core.Infrastructure.BackgroundJobs;
+using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -38,6 +39,7 @@ public class HardDeleteCleanupOptions
 /// <summary>
 /// Background job that permanently deletes soft-deleted records older than retention period.
 /// Runs daily at 3:00 AM by default.
+/// Deletion order is FK-safe: junction tables → dependent records → main entities → tenants.
 /// </summary>
 public class HardDeleteCleanupJob : RecurringJobBase
 {
@@ -48,7 +50,8 @@ public class HardDeleteCleanupJob : RecurringJobBase
         Identity.Infrastructure.Persistence.IdentityDbContext context,
         IOptions<HardDeleteCleanupOptions> options,
         ILogger<HardDeleteCleanupJob> logger
-    ) : base(logger)
+    )
+        : base(logger)
     {
         _context = context;
         _options = options.Value;
@@ -63,43 +66,65 @@ public class HardDeleteCleanupJob : RecurringJobBase
 
         var totalDeleted = 0;
 
-        // Delete AdminRoles first (junction table)
+        // 1. Delete AdminRoles (junction table)
         var adminRolesDeleted = await CleanupAdminRolesAsync(cutoffDate, ct);
         totalDeleted += adminRolesDeleted;
 
-        // Delete RolePermissions (junction table)
+        // 2. Delete RolePermissions (junction table)
         var rolePermissionsDeleted = await CleanupRolePermissionsAsync(cutoffDate, ct);
         totalDeleted += rolePermissionsDeleted;
 
-        // Delete TenantPermissions (junction table)
+        // 3. Delete TenantPermissions (junction table)
         var tenantPermissionsDeleted = await CleanupTenantPermissionsAsync(cutoffDate, ct);
         totalDeleted += tenantPermissionsDeleted;
 
-        // Delete Admins
+        // 4. Delete RefreshTokens (dependent on Admin/User - must be before them)
+        var refreshTokensDeleted = await CleanupRefreshTokensAsync(cutoffDate, ct);
+        totalDeleted += refreshTokensDeleted;
+
+        // 5. Delete OtpCodes (dependent on Admin/User - must be before them)
+        var otpCodesDeleted = await CleanupOtpCodesAsync(cutoffDate, ct);
+        totalDeleted += otpCodesDeleted;
+
+        // 6. Delete Admins
         var adminsDeleted = await CleanupAdminsAsync(cutoffDate, ct);
         totalDeleted += adminsDeleted;
 
-        // Delete Roles
+        // 7. Delete Users
+        var usersDeleted = await CleanupUsersAsync(cutoffDate, ct);
+        totalDeleted += usersDeleted;
+
+        // 8. Delete Roles
         var rolesDeleted = await CleanupRolesAsync(cutoffDate, ct);
         totalDeleted += rolesDeleted;
 
-        // Delete Tenants (last due to FK constraints)
+        // 9. Delete Tenants (last due to FK constraints)
         var tenantsDeleted = await CleanupTenantsAsync(cutoffDate, ct);
         totalDeleted += tenantsDeleted;
 
         Logger.LogInformation(
-            "Cleanup complete. Total records deleted: {Total} (AdminRoles: {AR}, RolePermissions: {RP}, " +
-            "TenantPermissions: {TP}, Admins: {A}, Roles: {R}, Tenants: {T})",
-            totalDeleted, adminRolesDeleted, rolePermissionsDeleted, tenantPermissionsDeleted,
-            adminsDeleted, rolesDeleted, tenantsDeleted
+            "Cleanup complete. Total records deleted: {Total} (AdminRoles: {AR}, RolePermissions: {RP}, "
+                + "TenantPermissions: {TP}, RefreshTokens: {RT}, OtpCodes: {OC}, Admins: {A}, Users: {U}, Roles: {R}, Tenants: {T})",
+            totalDeleted,
+            adminRolesDeleted,
+            rolePermissionsDeleted,
+            tenantPermissionsDeleted,
+            refreshTokensDeleted,
+            otpCodesDeleted,
+            adminsDeleted,
+            usersDeleted,
+            rolesDeleted,
+            tenantsDeleted
         );
     }
 
     private async Task<int> CleanupAdminRolesAsync(DateTime cutoffDate, CancellationToken ct)
     {
         // Delete AdminRoles where the associated Admin is soft-deleted
-        return await _context.AdminRoles
-            .Where(ar => ar.Admin != null && ar.Admin.IsDeleted && ar.Admin.DeletedAt < cutoffDate)
+        return await _context
+            .AdminRoles.Where(ar =>
+                ar.Admin != null && ar.Admin.IsDeleted && ar.Admin.DeletedAt < cutoffDate
+            )
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -107,7 +132,8 @@ public class HardDeleteCleanupJob : RecurringJobBase
     private async Task<int> CleanupRolePermissionsAsync(DateTime cutoffDate, CancellationToken ct)
     {
         // Delete RolePermissions where the associated Role is soft-deleted
-        return await _context.Set<Identity.Domain.Entities.RolePermission>()
+        return await _context
+            .Set<RolePermission>()
             .Where(rp => rp.Role != null && rp.Role.IsDeleted && rp.Role.DeletedAt < cutoffDate)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
@@ -116,24 +142,59 @@ public class HardDeleteCleanupJob : RecurringJobBase
     private async Task<int> CleanupTenantPermissionsAsync(DateTime cutoffDate, CancellationToken ct)
     {
         // Delete TenantPermissions where the associated Tenant is soft-deleted
-        return await _context.Set<Identity.Domain.Entities.TenantPermission>()
-            .Where(tp => tp.Tenant != null && tp.Tenant.IsDeleted && tp.Tenant.DeletedAt < cutoffDate)
+        return await _context
+            .Set<TenantPermission>()
+            .Where(tp =>
+                tp.Tenant != null && tp.Tenant.IsDeleted && tp.Tenant.DeletedAt < cutoffDate
+            )
+            .Take(_options.BatchSize)
+            .ExecuteDeleteAsync(ct);
+    }
+
+    private async Task<int> CleanupRefreshTokensAsync(DateTime cutoffDate, CancellationToken ct)
+    {
+        // Delete RefreshTokens where the associated Admin or User is soft-deleted
+        return await _context
+            .RefreshTokens.Where(rt =>
+                (rt.Admin != null && rt.Admin.IsDeleted && rt.Admin.DeletedAt < cutoffDate)
+                || (rt.User != null && rt.User.IsDeleted && rt.User.DeletedAt < cutoffDate)
+            )
+            .Take(_options.BatchSize)
+            .ExecuteDeleteAsync(ct);
+    }
+
+    private async Task<int> CleanupOtpCodesAsync(DateTime cutoffDate, CancellationToken ct)
+    {
+        // Delete OtpCodes where the associated Admin or User is soft-deleted
+        return await _context
+            .OtpCodes.Where(o =>
+                (o.Admin != null && o.Admin.IsDeleted && o.Admin.DeletedAt < cutoffDate)
+                || (o.User != null && o.User.IsDeleted && o.User.DeletedAt < cutoffDate)
+            )
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
 
     private async Task<int> CleanupAdminsAsync(DateTime cutoffDate, CancellationToken ct)
     {
-        return await _context.Admins
-            .Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
+        return await _context
+            .Admins.Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
+            .Take(_options.BatchSize)
+            .ExecuteDeleteAsync(ct);
+    }
+
+    private async Task<int> CleanupUsersAsync(DateTime cutoffDate, CancellationToken ct)
+    {
+        return await _context
+            .Users.Where(u => u.IsDeleted && u.DeletedAt < cutoffDate)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
 
     private async Task<int> CleanupRolesAsync(DateTime cutoffDate, CancellationToken ct)
     {
-        return await _context.Roles
-            .Where(r => r.IsDeleted && r.DeletedAt < cutoffDate)
+        return await _context
+            .Roles.Where(r => r.IsDeleted && r.DeletedAt < cutoffDate)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -141,8 +202,8 @@ public class HardDeleteCleanupJob : RecurringJobBase
     private async Task<int> CleanupTenantsAsync(DateTime cutoffDate, CancellationToken ct)
     {
         // Clean up tenants with no children first (bottom-up)
-        return await _context.Tenants
-            .Where(t => t.IsDeleted && t.DeletedAt < cutoffDate)
+        return await _context
+            .Tenants.Where(t => t.IsDeleted && t.DeletedAt < cutoffDate)
             .Where(t => !t.ChildTenants.Any(c => !c.IsDeleted)) // No active children
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);

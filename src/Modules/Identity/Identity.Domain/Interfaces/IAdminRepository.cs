@@ -70,7 +70,11 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Bulk soft delete all admins belonging to the specified tenant IDs.
     /// Used for cascade tenant deletion.
     /// </summary>
-    Task<int> BulkSoftDeleteByTenantIdsAsync(IEnumerable<Guid> tenantIds, CancellationToken ct = default);
+    Task<int> BulkSoftDeleteByTenantIdsAsync(
+        IEnumerable<Guid> tenantIds,
+        Guid? deletedBy = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Transfer all admins from one role to another role.
@@ -79,7 +83,11 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// <param name="fromRoleId">Role ID to transfer admins FROM</param>
     /// <param name="toRoleId">Role ID to transfer admins TO</param>
     /// <returns>Number of admin assignments transferred</returns>
-    Task<int> TransferAdminsFromRoleToRoleAsync(Guid fromRoleId, Guid toRoleId, CancellationToken ct = default);
+    Task<int> TransferAdminsFromRoleToRoleAsync(
+        Guid fromRoleId,
+        Guid toRoleId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Count admins belonging to a specific tenant.
@@ -96,13 +104,24 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Directly updates TenantId, IsSuperAdmin, and Username for an admin, bypassing change tracking.
     /// Essential for cross-tenant transfers where global filters might block updates.
     /// </summary>
-    Task<int> UpdateDirectAsync(Guid adminId, Guid? newTenantId, bool isSuperAdmin, string newUsername, CancellationToken ct = default);
+    Task<int> UpdateDirectAsync(
+        Guid adminId,
+        Guid? newTenantId,
+        bool isSuperAdmin,
+        string newUsername,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Directly inserts an AdminRole without going through the Admin entity's navigation property.
     /// Essential for cross-tenant operations to avoid ChangeTracker issues.
     /// </summary>
-    Task AddRoleDirectAsync(Guid adminId, Guid roleId, Guid? tenantId, CancellationToken ct = default);
+    Task AddRoleDirectAsync(
+        Guid adminId,
+        Guid roleId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Bulk insert multiple AdminRoles directly without going through navigation properties.
@@ -116,5 +135,9 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// </summary>
     /// <param name="adminId">Admin ID</param>
     /// <param name="scopeTenantId">The tenant ID to scope the delete to (null for Global/System only)</param>
-    Task<int> RemoveRolesByScopeAsync(Guid adminId, Guid? scopeTenantId, CancellationToken ct = default);
+    Task<int> RemoveRolesByScopeAsync(
+        Guid adminId,
+        Guid? scopeTenantId,
+        CancellationToken ct = default
+    );
 }

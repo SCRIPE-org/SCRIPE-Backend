@@ -38,7 +38,11 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Bulk soft delete all roles belonging to the specified tenant IDs.
     /// Used for cascade tenant deletion.
     /// </summary>
-    Task<int> BulkSoftDeleteByTenantIdsAsync(IEnumerable<Guid> tenantIds, CancellationToken ct = default);
+    Task<int> BulkSoftDeleteByTenantIdsAsync(
+        IEnumerable<Guid> tenantIds,
+        Guid? deletedBy = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get all admin IDs that have this role assigned.
@@ -55,7 +59,10 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Get all role permissions, including soft-deleted ones.
     /// Used for resurrection logic to avoid unique constraint violations.
     /// </summary>
-    Task<List<RolePermission>> GetRolePermissionsIncludingDeletedAsync(Guid roleId, CancellationToken ct = default);
+    Task<List<RolePermission>> GetRolePermissionsIncludingDeletedAsync(
+        Guid roleId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Hard delete all permissions for a role (ignoring filters).
@@ -66,5 +73,8 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// <summary>
     /// Bulk insert permissions directly to DbSet (bypassing navigation property).
     /// </summary>
-    Task AddPermissionsDirectAsync(IEnumerable<RolePermission> permissions, CancellationToken ct = default);
+    Task AddPermissionsDirectAsync(
+        IEnumerable<RolePermission> permissions,
+        CancellationToken ct = default
+    );
 }

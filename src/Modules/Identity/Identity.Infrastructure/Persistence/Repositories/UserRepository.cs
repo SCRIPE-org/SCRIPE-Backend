@@ -77,9 +77,9 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
             {
                 return (Array.Empty<User>(), 0);
             }
-            
+
             // Filter users by TenantId (include null = global users if needed)
-            query = query.Where(u => 
+            query = query.Where(u =>
                 u.TenantId.HasValue && accessibleTenantIds.Contains(u.TenantId.Value)
             );
         }
@@ -214,5 +214,29 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
             setters => setters.SetProperty(u => u.IsDeleted, true),
             ct
         );
+    }
+
+    public async Task<int> BulkSoftDeleteByTenantIdsAsync(
+        IEnumerable<Guid> tenantIds,
+        Guid? deletedBy = null,
+        CancellationToken ct = default
+    )
+    {
+        var tenantIdList = tenantIds.ToList();
+        if (tenantIdList.Count == 0)
+            return 0;
+
+        return await AsQueryable()
+            .Where(u =>
+                !u.IsDeleted && u.TenantId.HasValue && tenantIdList.Contains(u.TenantId.Value)
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(u => u.IsDeleted, true)
+                        .SetProperty(u => u.DeletedAt, DateTime.UtcNow)
+                        .SetProperty(u => u.DeletedBy, deletedBy),
+                ct
+            );
     }
 }

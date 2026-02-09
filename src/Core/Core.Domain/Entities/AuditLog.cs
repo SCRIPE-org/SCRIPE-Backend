@@ -177,4 +177,7 @@ public static class AuditEventTypes
     public const string GuardianRoleDeleteBlocked = "GuardianRoleDeleteBlocked";
     public const string GuardianRolePermissionBlocked = "GuardianRolePermissionBlocked";
     public const string GuardianTenantCreated = "GuardianTenantCreated";
+
+    // Tenant Cascade Events
+    public const string BulkTenantCascadeDelete = "BulkTenantCascadeDelete";
 }

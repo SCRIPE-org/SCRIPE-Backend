@@ -71,4 +71,14 @@ public interface IUserRepository : IRepository<User, Guid>
         bool? isActive = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Bulk soft delete all users belonging to the specified tenant IDs.
+    /// Used for cascade tenant deletion.
+    /// </summary>
+    Task<int> BulkSoftDeleteByTenantIdsAsync(
+        IEnumerable<Guid> tenantIds,
+        Guid? deletedBy = null,
+        CancellationToken ct = default
+    );
 }

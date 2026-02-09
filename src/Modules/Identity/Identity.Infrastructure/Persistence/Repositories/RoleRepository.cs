@@ -69,8 +69,9 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             // Standard filtering with accessible tenants
             if (accessibleTenantIds != null)
             {
-                query = query.Where(r => 
-                    r.TenantId == null || // Global roles visible to all
+                query = query.Where(r =>
+                    r.TenantId == null
+                    || // Global roles visible to all
                     accessibleTenantIds.Contains(r.TenantId.Value)
                 );
             }
@@ -85,9 +86,11 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         {
             var searchLower = search.ToLower();
             query = query.Where(r =>
-                r.NameEn.ToLower().Contains(searchLower) || r.NameAr.ToLower().Contains(searchLower)
+                r.NameEn.ToLower().Contains(searchLower)
+                || r.NameAr.ToLower().Contains(searchLower)
                 || r.Code.ToLower().Contains(searchLower)
-                || (r.DescriptionEn != null && r.DescriptionEn.ToLower().Contains(searchLower)) || (r.DescriptionAr != null && r.DescriptionAr.ToLower().Contains(searchLower))
+                || (r.DescriptionEn != null && r.DescriptionEn.ToLower().Contains(searchLower))
+                || (r.DescriptionAr != null && r.DescriptionAr.ToLower().Contains(searchLower))
             );
         }
 
@@ -106,33 +109,41 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
     public async Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default)
     {
         var context = (IdentityDbContext)Context;
-        return await context.AdminRoles
-            .Where(ar => ar.RoleId == roleId)
-            .CountAsync(ct);
+        return await context.AdminRoles.Where(ar => ar.RoleId == roleId).CountAsync(ct);
     }
 
     public async Task<int> BulkSoftDeleteByTenantIdsAsync(
-        IEnumerable<Guid> tenantIds, 
-        CancellationToken ct = default)
+        IEnumerable<Guid> tenantIds,
+        Guid? deletedBy = null,
+        CancellationToken ct = default
+    )
     {
         var tenantIdList = tenantIds.ToList();
-        if (tenantIdList.Count == 0) return 0;
+        if (tenantIdList.Count == 0)
+            return 0;
 
         return await AsQueryable()
-            .Where(r => !r.IsDeleted && r.TenantId.HasValue && tenantIdList.Contains(r.TenantId.Value))
+            .Where(r =>
+                !r.IsDeleted && r.TenantId.HasValue && tenantIdList.Contains(r.TenantId.Value)
+            )
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(r => r.IsDeleted, true)
-                    .SetProperty(r => r.DeletedAt, DateTime.UtcNow),
+                setters =>
+                    setters
+                        .SetProperty(r => r.IsDeleted, true)
+                        .SetProperty(r => r.DeletedAt, DateTime.UtcNow)
+                        .SetProperty(r => r.DeletedBy, deletedBy),
                 ct
             );
     }
 
-    public async Task<IReadOnlyList<Guid>> GetAdminIdsByRoleIdAsync(Guid roleId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetAdminIdsByRoleIdAsync(
+        Guid roleId,
+        CancellationToken ct = default
+    )
     {
         var context = (IdentityDbContext)Context;
-        return await context.AdminRoles
-            .Where(ar => ar.RoleId == roleId)
+        return await context
+            .AdminRoles.Where(ar => ar.RoleId == roleId)
             .Select(ar => ar.AdminId)
             .Distinct()
             .ToListAsync(ct);
@@ -140,36 +151,43 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .Where(r => r.TenantId == tenantId)
-            .CountAsync(ct);
+        return await AsNoTracking().Where(r => r.TenantId == tenantId).CountAsync(ct);
     }
 
-    public async Task<List<RolePermission>> GetRolePermissionsIncludingDeletedAsync(Guid roleId, CancellationToken ct = default)
+    public async Task<List<RolePermission>> GetRolePermissionsIncludingDeletedAsync(
+        Guid roleId,
+        CancellationToken ct = default
+    )
     {
         // Access RolePermissions set directly to ignore soft delete filters
         // Needed to resurrect soft-deleted permissions instead of inserting duplicates (which violates unique constraints)
         // USE AS NO TRACKING: We only use this for Audit logs. We don't want these entities in the ChangeTracker
         // because we are about to Nuke-and-Pave them.
         var context = (IdentityDbContext)Context;
-        return await context.RolePermissions
-            .AsNoTracking()
+        return await context
+            .RolePermissions.AsNoTracking()
             .IgnoreQueryFilters()
             .Where(rp => rp.RoleId == roleId)
             .ToListAsync(ct);
     }
 
-    public async Task<int> RemoveAllPermissionsDirectAsync(Guid roleId, CancellationToken ct = default)
+    public async Task<int> RemoveAllPermissionsDirectAsync(
+        Guid roleId,
+        CancellationToken ct = default
+    )
     {
         var context = (IdentityDbContext)Context;
         // Hard Delete all permissions for this role (ignoring global query filters)
-        return await context.RolePermissions
-            .IgnoreQueryFilters()
+        return await context
+            .RolePermissions.IgnoreQueryFilters()
             .Where(rp => rp.RoleId == roleId)
             .ExecuteDeleteAsync(ct);
     }
 
-    public async Task AddPermissionsDirectAsync(IEnumerable<RolePermission> permissions, CancellationToken ct = default)
+    public async Task AddPermissionsDirectAsync(
+        IEnumerable<RolePermission> permissions,
+        CancellationToken ct = default
+    )
     {
         var context = (IdentityDbContext)Context;
         // Explicitly use the DbSet to add range
