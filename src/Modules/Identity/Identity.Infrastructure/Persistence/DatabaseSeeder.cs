@@ -137,7 +137,7 @@ public class DatabaseSeeder : IHostedService
                     "عرض القائمة الرئيسية لجميع صلاحيات النظام المتاحة.", 
                     "Permission Management", "View Permissions", "عرض الصلاحيات"),
                 
-                // === TENANT MANAGEMENT (8 permissions) ===
+                // === TENANT MANAGEMENT (10 permissions) ===
                 CreatePermission("tenants", "view", 
                     "View the hierarchy and list of tenants in the system.", 
                     "عرض التسلسل الهرمي وقائمة المستأجرين في النظام.", 
@@ -147,6 +147,16 @@ public class DatabaseSeeder : IHostedService
                     "View detailed information and statistics for a specific tenant.",
                     "عرض المعلومات التفصيلية والإحصائيات الخاصة بمستأجر معين.",
                     "Tenant Management", "View Tenant Details", "عرض تفاصيل المستأجر"),
+
+                CreatePermission("tenants", "view_subTenants",
+                    "View the list of child/sub-tenants for a specific tenant.",
+                    "عرض قائمة المستأجرين الفرعيين لمستأجر معين.",
+                    "Tenant Management", "View Sub-Tenants", "عرض المستأجرين الفرعيين"),
+
+                CreatePermission("tenants", "drill_down",
+                    "Switch context to a child tenant (Enter Tenant World). Guard permission - no endpoint.",
+                    "التبديل إلى سياق مستأجر فرعي (دخول عالم المستأجر). صلاحية حماية - بدون نقطة نهاية.",
+                    "Tenant Management", "Drill Down", "الدخول للمستأجر"),
 
                 CreatePermission("tenants", "view_admins", 
                     "View the list of administrators specific to a tenant.", 
