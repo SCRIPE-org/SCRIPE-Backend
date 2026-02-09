@@ -37,6 +37,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
     public DbSet<TenantPermission> TenantPermissions => Set<TenantPermission>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
+    public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
 
     // Audit Log
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -47,12 +48,13 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
 
         // Apply tenant isolation filters (runtime-evaluated per query)
         ApplyTenantFilters(modelBuilder);
-        
+
         // Configure indexes
         ConfigureIndexes(modelBuilder);
-        
+
         // Configure TenantSettings one-to-one relationship
-        modelBuilder.Entity<Tenant>()
+        modelBuilder
+            .Entity<Tenant>()
             .HasOne(t => t.Settings)
             .WithOne(s => s.Tenant)
             .HasForeignKey<TenantSettings>(s => s.TenantId)

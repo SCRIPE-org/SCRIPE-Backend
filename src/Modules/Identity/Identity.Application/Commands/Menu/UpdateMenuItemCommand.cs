@@ -8,7 +8,8 @@ namespace Identity.Application.Commands.Menu;
 public sealed record UpdateMenuItemCommand(
     Guid Id,
     string Slug,
-    string Name,
+    string NameEn,
+    string NameAr,
     string? Href,
     string? Icon,
     int Order,

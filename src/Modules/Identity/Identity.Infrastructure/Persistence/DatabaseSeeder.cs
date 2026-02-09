@@ -625,7 +625,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = dashboardId,
                     Slug = "dashboard",
-                    Name = "nav.dashboard",
+                    NameEn = "Dashboard",
+                    NameAr = "لوحة التحكم",
                     Href = "/",
                     Icon = "LayoutDashboard",
                     Order = 1,
@@ -638,7 +639,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = usersId,
                     Slug = "users",
-                    Name = "nav.users",
+                    NameEn = "Users",
+                    NameAr = "المستخدمون",
                     Href = "/users",
                     Icon = "Users",
                     Order = 2,
@@ -651,7 +653,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = systemId,
                     Slug = "system",
-                    Name = "nav.system",
+                    NameEn = "System",
+                    NameAr = "النظام",
                     Href = null, // No href = parent only
                     Icon = "Shield",
                     Order = 3,
@@ -664,7 +667,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = adminsId,
                     Slug = "admins",
-                    Name = "nav.admins",
+                    NameEn = "Admins",
+                    NameAr = "المشرفون",
                     Href = "/admins",
                     Icon = "UserCog",
                     Order = 1,
@@ -678,7 +682,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = rolesId,
                     Slug = "roles",
-                    Name = "nav.roles",
+                    NameEn = "Roles",
+                    NameAr = "الأدوار",
                     Href = "/roles",
                     Icon = "Shield",
                     Order = 2,
@@ -692,7 +697,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = tenantsId,
                     Slug = "tenants",
-                    Name = "nav.tenants",
+                    NameEn = "Tenants",
+                    NameAr = "المستأجرون",
                     Href = "/tenants",
                     Icon = "Building2",
                     Order = 3,
@@ -706,7 +712,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = settingsId,
                     Slug = "settings",
-                    Name = "nav.settings",
+                    NameEn = "Settings",
+                    NameAr = "الإعدادات",
                     Href = null, // No href = parent only
                     Icon = "Settings",
                     Order = 4,
@@ -718,7 +725,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = Guid.NewGuid(),
                     Slug = "settings-permissions",
-                    Name = "nav.permissions",
+                    NameEn = "Permissions",
+                    NameAr = "الصلاحيات",
                     Href = "/settings/permissions",
                     Icon = "Key",
                     Order = 1,
@@ -731,7 +739,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = Guid.NewGuid(),
                     Slug = "settings-menus",
-                    Name = "nav.menus",
+                    NameEn = "Menus",
+                    NameAr = "القوائم",
                     Href = "/settings/menus",
                     Icon = "Menu",
                     Order = 2,
@@ -745,7 +754,8 @@ public class DatabaseSeeder : IHostedService
                 {
                     Id = Guid.NewGuid(),
                     Slug = "settings-tenant",
-                    Name = "nav.tenant_settings",
+                    NameEn = "Tenant Settings",
+                    NameAr = "إعدادات المستأجر",
                     Href = "/settings/tenant",
                     Icon = "Building",
                     Order = 3,

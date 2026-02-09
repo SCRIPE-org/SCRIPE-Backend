@@ -1,0 +1,87 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Role;
+
+public sealed class CloneRoleCommandHandler : ICommandHandler<CloneRoleCommand, Guid>
+{
+    private readonly IRoleRepository _roleRepository;
+    private readonly ICurrentUser _currentUser;
+
+    public CloneRoleCommandHandler(IRoleRepository roleRepository, ICurrentUser currentUser)
+    {
+        _roleRepository = roleRepository;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<Guid>> Handle(CloneRoleCommand request, CancellationToken ct)
+    {
+        // 1. Load source role with permissions
+        var sourceRole = await _roleRepository.GetWithPermissionsAsync(request.SourceRoleId, ct);
+        if (sourceRole == null)
+            return Error.NotFound("Role", request.SourceRoleId);
+
+        // 2. Generate unique code
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+        var newCode = $"{sourceRole.Code}_CLONE_{timestamp}";
+
+        // Ensure uniqueness (extremely unlikely collision, but belt-and-suspenders)
+        if (await _roleRepository.CodeExistsAsync(newCode, ct: ct))
+            newCode = $"{sourceRole.Code}_CLONE_{timestamp}_{Guid.NewGuid().ToString("N")[..6]}";
+
+        // 3. Filter permissions — cloner only copies permissions they also have
+        var clonerPermissions = _currentUser.Permissions.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isSuperAdmin = _currentUser.IsSuperAdmin;
+
+        var sourcePermissionIds = sourceRole
+            .RolePermissions.Where(rp =>
+                isSuperAdmin
+                || clonerPermissions.Contains($"{rp.Permission?.Resource}.{rp.Permission?.Action}")
+            )
+            .Select(rp => rp.PermissionId)
+            .ToList();
+
+        // 4. Create new role
+        var newRole = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            NameEn = request.NameEn,
+            NameAr = request.NameAr,
+            Code = newCode,
+            DescriptionEn = request.DescriptionEn ?? sourceRole.DescriptionEn,
+            DescriptionAr = request.DescriptionAr ?? sourceRole.DescriptionAr,
+            TenantId = sourceRole.TenantId, // Same tenant scope
+            IsSystem = false,
+            IsDeletable = true,
+            IsPermissionLocked = false,
+            IsTenantSuperAdmin = false,
+            IsDefaultRole = false,
+            Priority = sourceRole.Priority + 1,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        await _roleRepository.AddAsync(newRole, ct);
+
+        // 5. Copy permissions
+        if (sourcePermissionIds.Count > 0)
+        {
+            var rolePermissions = sourcePermissionIds.Select(pid => new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = newRole.Id,
+                PermissionId = pid,
+                IsActive = true,
+            });
+
+            await _roleRepository.AddPermissionsDirectAsync(rolePermissions, ct);
+        }
+
+        return newRole.Id;
+    }
+}

@@ -133,7 +133,10 @@ public class RolesController : ControllerBase
             return NotFound(new { error = "Invalid role ID" });
         }
 
-        var count = await _roleRepository.CountAdminsWithRoleAsync(decryptedId, HttpContext.RequestAborted);
+        var count = await _roleRepository.CountAdminsWithRoleAsync(
+            decryptedId,
+            HttpContext.RequestAborted
+        );
         return Ok(count);
     }
 
@@ -195,12 +198,14 @@ public class RolesController : ControllerBase
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateRoleForMyTenant([FromBody] CreateRoleForMyTenantRequest request)
+    public async Task<IActionResult> CreateRoleForMyTenant(
+        [FromBody] CreateRoleForMyTenantRequest request
+    )
     {
         // Get tenant ID from current user's token
         var tenantId = _currentUser.TenantId;
         var encryptedTenantId = tenantId.HasValue ? _idEncryption.Encrypt(tenantId.Value) : null;
-        
+
         var command = new CreateRoleCommand(
             request.NameEn,
             request.NameAr,
@@ -313,5 +318,45 @@ public class RolesController : ControllerBase
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Clone a role with its permissions (filtered to cloner's own permissions).
+    /// Prevents privilege escalation — cloned role only gets permissions the cloner also has.
+    /// </summary>
+    [HttpPost("{id}/clone")]
+    [PermissionRequired("roles.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CloneRole(string id, [FromBody] CloneRoleRequest request)
+    {
+        var decryptedId = _idEncryption.Decrypt(id);
+        if (decryptedId == Guid.Empty)
+            return NotFound(new { error = "Invalid role ID" });
+
+        var command = new CloneRoleCommand(
+            decryptedId,
+            request.NameEn,
+            request.NameAr,
+            request.DescriptionEn,
+            request.DescriptionAr
+        );
+
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Created(
+            $"/api/roles/{result.Value}",
+            new { id = _idEncryption.Encrypt(result.Value) }
+        );
     }
 }

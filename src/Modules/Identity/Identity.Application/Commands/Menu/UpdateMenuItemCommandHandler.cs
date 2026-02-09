@@ -28,7 +28,8 @@ public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuIte
         }
 
         menuItem.Slug = request.Slug;
-        menuItem.Name = request.Name;
+        menuItem.NameEn = request.NameEn;
+        menuItem.NameAr = request.NameAr;
         menuItem.Href = request.Href;
         menuItem.Icon = request.Icon;
         menuItem.Order = request.Order;

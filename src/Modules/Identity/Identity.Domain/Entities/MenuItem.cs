@@ -4,7 +4,8 @@ namespace Identity.Domain.Entities;
 
 /// <summary>
 /// MenuItem entity for dynamic navigation menus.
-/// Supports hierarchical structure and permission-based filtering.
+/// Supports hierarchical structure, permission-based filtering,
+/// bilingual names, and role-level visibility control.
 /// </summary>
 public class MenuItem : AuditableEntity<Guid>
 {
@@ -12,9 +13,19 @@ public class MenuItem : AuditableEntity<Guid>
     [MaxLength(100)]
     public string Slug { get; set; } = null!;
 
+    /// <summary>
+    /// English display name.
+    /// </summary>
     [Required]
     [MaxLength(200)]
-    public string Name { get; set; } = null!;
+    public string NameEn { get; set; } = null!;
+
+    /// <summary>
+    /// Arabic display name.
+    /// </summary>
+    [Required]
+    [MaxLength(200)]
+    public string NameAr { get; set; } = null!;
 
     [MaxLength(500)]
     public string? Href { get; set; }
@@ -27,7 +38,7 @@ public class MenuItem : AuditableEntity<Guid>
     public Guid? ParentMenuItemId { get; set; }
 
     /// <summary>
-    /// Resource name for permission lookup (e.g., "products", "users").
+    /// Resource name for permission lookup (e.g., "admins", "roles").
     /// Used to resolve actions: {resource}.view, {resource}.create, etc.
     /// </summary>
     [MaxLength(100)]
@@ -50,4 +61,5 @@ public class MenuItem : AuditableEntity<Guid>
     // Navigation
     public virtual MenuItem? ParentMenuItem { get; set; }
     public virtual ICollection<MenuItem> Children { get; set; } = [];
+    public virtual ICollection<RoleMenuItem> RoleMenuItems { get; set; } = [];
 }

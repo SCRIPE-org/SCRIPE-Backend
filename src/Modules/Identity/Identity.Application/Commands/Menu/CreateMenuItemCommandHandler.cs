@@ -26,7 +26,8 @@ public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuIte
         {
             Id = Guid.NewGuid(),
             Slug = request.Slug,
-            Name = request.Name,
+            NameEn = request.NameEn,
+            NameAr = request.NameAr,
             Href = request.Href,
             Icon = request.Icon,
             Order = request.Order,
@@ -35,7 +36,7 @@ public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuIte
             TenantScopeJson = request.TenantScopeJson,
             FeatureFlag = request.FeatureFlag,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
         };
 
         await _menuItemRepository.AddAsync(menuItem, ct);

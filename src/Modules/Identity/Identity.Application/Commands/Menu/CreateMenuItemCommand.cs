@@ -8,7 +8,8 @@ namespace Identity.Application.Commands.Menu;
 /// </summary>
 public sealed record CreateMenuItemCommand(
     string Slug,
-    string Name,
+    string NameEn,
+    string NameAr,
     string? Href,
     string? Icon,
     int Order,

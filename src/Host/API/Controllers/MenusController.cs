@@ -36,13 +36,15 @@ public class MenusController : ControllerBase
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });
 
-        return Ok(new
-        {
-            statusCode = 200,
-            message = "Success",
-            data = result.Value,
-            errors = (object?)null
-        });
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
     }
 
     /// <summary>
@@ -56,7 +58,8 @@ public class MenusController : ControllerBase
     {
         var command = new CreateMenuItemCommand(
             request.Slug,
-            request.Name,
+            request.NameEn,
+            request.NameAr,
             request.Href,
             request.Icon,
             request.Order,
@@ -71,13 +74,17 @@ public class MenusController : ControllerBase
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });
 
-        return CreatedAtAction(nameof(GetMyMenu), new { id = result.Value }, new
-        {
-            statusCode = 201,
-            message = "Menu item created",
-            data = new { id = result.Value },
-            errors = (object?)null
-        });
+        return CreatedAtAction(
+            nameof(GetMyMenu),
+            new { id = result.Value },
+            new
+            {
+                statusCode = 201,
+                message = "Menu item created",
+                data = new { id = result.Value },
+                errors = (object?)null,
+            }
+        );
     }
 
     /// <summary>
@@ -92,7 +99,8 @@ public class MenusController : ControllerBase
         var command = new UpdateMenuItemCommand(
             id,
             request.Slug,
-            request.Name,
+            request.NameEn,
+            request.NameAr,
             request.Href,
             request.Icon,
             request.Order,
@@ -108,12 +116,14 @@ public class MenusController : ControllerBase
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });
 
-        return Ok(new
-        {
-            statusCode = 200,
-            message = "Menu item updated",
-            errors = (object?)null
-        });
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Menu item updated",
+                errors = (object?)null,
+            }
+        );
     }
 
     /// <summary>
@@ -130,11 +140,68 @@ public class MenusController : ControllerBase
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });
 
-        return Ok(new
-        {
-            statusCode = 200,
-            message = "Menu item deleted",
-            errors = (object?)null
-        });
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Menu item deleted",
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Reorder menu items (drag-drop). Bulk update order and parent.
+    /// </summary>
+    [HttpPut("reorder")]
+    [AdminOnly]
+    [PermissionRequired("menus.update")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Reorder([FromBody] ReorderMenuItemsRequest request)
+    {
+        var items = request
+            .Items.Select(i => new ReorderItem(i.Id, i.Order, i.ParentMenuItemId))
+            .ToList();
+        var result = await _mediator.Send(new ReorderMenuItemsCommand(items));
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Menu items reordered",
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Set role menu visibility for a specific menu item.
+    /// </summary>
+    [HttpPut("role-visibility")]
+    [AdminOnly]
+    [PermissionRequired("menus.update")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetRoleMenuVisibility(
+        [FromBody] SetRoleMenuVisibilityRequest request
+    )
+    {
+        var result = await _mediator.Send(
+            new SetRoleMenuVisibilityCommand(request.RoleId, request.MenuItemId, request.IsVisible)
+        );
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Role menu visibility updated",
+                errors = (object?)null,
+            }
+        );
     }
 }

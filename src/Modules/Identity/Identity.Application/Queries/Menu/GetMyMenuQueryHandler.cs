@@ -10,15 +10,22 @@ namespace Identity.Application.Queries.Menu;
 public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenuResponse>
 {
     private readonly IMenuItemRepository _menuItemRepository;
+    private readonly IRoleMenuItemRepository _roleMenuItemRepository;
+    private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureFlagService _featureFlagService;
 
     public GetMyMenuQueryHandler(
         IMenuItemRepository menuItemRepository,
+        IRoleMenuItemRepository roleMenuItemRepository,
+        IAdminRepository adminRepository,
         ICurrentUser currentUser,
-        IFeatureFlagService featureFlagService)
+        IFeatureFlagService featureFlagService
+    )
     {
         _menuItemRepository = menuItemRepository;
+        _roleMenuItemRepository = roleMenuItemRepository;
+        _adminRepository = adminRepository;
         _currentUser = currentUser;
         _featureFlagService = featureFlagService;
     }
@@ -33,18 +40,54 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         var adminTenantId = _currentUser.TenantId;
         var isSuperAdmin = _currentUser.HasRole("super_admin");
 
-        // 3. Filter by permissions and tenant scope
+        // 3. Get role-level menu visibility overrides
+        //    Resolve admin's role GUIDs from DB (JWT stores role codes, not IDs)
+        var roleIds = new List<Guid>();
+        if (_currentUser.Id.HasValue)
+        {
+            var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
+            if (admin != null)
+            {
+                roleIds = admin.AdminRoles.Select(ar => ar.RoleId).ToList();
+            }
+        }
+
+        var roleMenuItems =
+            roleIds.Count > 0 ? await _roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct) : [];
+
+        // Build lookup sets for explicitly visible/hidden items across all admin's roles
+        var explicitlyVisible = roleMenuItems
+            .Where(rm => rm.IsVisible)
+            .Select(rm => rm.MenuItemId)
+            .ToHashSet();
+        var explicitlyHidden = roleMenuItems
+            .Where(rm => !rm.IsVisible)
+            .Select(rm => rm.MenuItemId)
+            .ToHashSet();
+        // If any role explicitly shows it, the item is visible (most permissive wins)
+        explicitlyHidden.ExceptWith(explicitlyVisible);
+
+        // 4. Filter by permissions, tenant scope, and role visibility
         var visibleItems = allMenuItems
-            .Where(m => IsVisible(m, adminPermissions, adminTenantId, isSuperAdmin))
+            .Where(m =>
+                IsVisible(
+                    m,
+                    adminPermissions,
+                    adminTenantId,
+                    isSuperAdmin,
+                    explicitlyVisible,
+                    explicitlyHidden
+                )
+            )
             .ToList();
 
-        // 4. Build tree structure
+        // 5. Build tree structure
         var tree = BuildTree(visibleItems, null, adminPermissions, isSuperAdmin);
 
-        // 5. Prune empty parents (parents with no children and no href)
+        // 6. Prune empty parents (parents with no children and no href)
         var prunedTree = PruneEmptyParents(tree);
 
-        // 6. Extract all routes
+        // 7. Extract all routes
         var routes = ExtractRoutes(prunedTree);
 
         return new MyMenuResponse(prunedTree, routes);
@@ -54,10 +97,22 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         Identity.Domain.Entities.MenuItem item,
         HashSet<string> permissions,
         Guid? adminTenantId,
-        bool isSuperAdmin)
+        bool isSuperAdmin,
+        HashSet<Guid> explicitlyVisible,
+        HashSet<Guid> explicitlyHidden
+    )
     {
         // Super admin sees everything
-        if (isSuperAdmin) return true;
+        if (isSuperAdmin)
+            return true;
+
+        // Explicitly hidden by role override
+        if (explicitlyHidden.Contains(item.Id))
+            return false;
+
+        // Explicitly visible by role override (skip permission check)
+        if (explicitlyVisible.Contains(item.Id))
+            return true;
 
         // Check feature flag (if set, feature must be enabled)
         if (!string.IsNullOrEmpty(item.FeatureFlag))
@@ -104,7 +159,8 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         List<Identity.Domain.Entities.MenuItem> items,
         Guid? parentId,
         HashSet<string> permissions,
-        bool isSuperAdmin)
+        bool isSuperAdmin
+    )
     {
         return items
             .Where(m => m.ParentMenuItemId == parentId)
@@ -112,7 +168,8 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             .Select(m => new MenuItemResponse(
                 m.Id,
                 m.Slug,
-                m.Name,
+                m.NameEn,
+                m.NameAr,
                 m.Href,
                 m.Icon,
                 m.Order,
@@ -123,7 +180,11 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             .ToList();
     }
 
-    private ActionsDto? ResolveActions(string? resource, HashSet<string> permissions, bool isSuperAdmin)
+    private ActionsDto? ResolveActions(
+        string? resource,
+        HashSet<string> permissions,
+        bool isSuperAdmin
+    )
     {
         if (string.IsNullOrEmpty(resource))
             return null;

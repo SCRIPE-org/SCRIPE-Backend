@@ -61,4 +61,5 @@ public class Role : AuditableEntity<Guid>
     public virtual Tenant? Tenant { get; set; }
     public virtual ICollection<RolePermission> RolePermissions { get; set; } = [];
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
+    public virtual ICollection<RoleMenuItem> RoleMenuItems { get; set; } = [];
 }

@@ -46,7 +46,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.Username).IsRequired().HasMaxLength(100);
         builder.Property(u => u.PasswordHash).IsRequired().HasMaxLength(200);
-        
+
         builder
             .HasOne(u => u.Tenant)
             .WithMany()
@@ -109,7 +109,7 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(r => r.DescriptionEn).HasMaxLength(500);
 
         // Code must be unique per Tenant (or global if TenantId is null)
-        // Note: SQL unique constraint treats multiple NULLs as unique in some DBs, 
+        // Note: SQL unique constraint treats multiple NULLs as unique in some DBs,
         // but explicit index on {Code, TenantId} is safer for logical scoping.
         // For Oracle compat, we rely on the composite index.
         builder.HasIndex(r => new { r.Code, r.TenantId }).IsUnique();
@@ -274,7 +274,8 @@ public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder.HasKey(m => m.Id);
 
         builder.Property(m => m.Slug).IsRequired().HasMaxLength(100);
-        builder.Property(m => m.Name).IsRequired().HasMaxLength(200);
+        builder.Property(m => m.NameEn).IsRequired().HasMaxLength(200);
+        builder.Property(m => m.NameAr).IsRequired().HasMaxLength(200);
         builder.Property(m => m.Href).HasMaxLength(500);
         builder.Property(m => m.Icon).HasMaxLength(100);
         builder.Property(m => m.Resource).HasMaxLength(100);
@@ -300,7 +301,7 @@ public class TenantPermissionConfiguration : IEntityTypeConfiguration<TenantPerm
     public void Configure(EntityTypeBuilder<TenantPermission> builder)
     {
         builder.ToTable("TenantPermissions");
-        
+
         // Composite primary key
         builder.HasKey(tp => new { tp.TenantId, tp.PermissionId });
 
@@ -321,3 +322,28 @@ public class TenantPermissionConfiguration : IEntityTypeConfiguration<TenantPerm
     }
 }
 
+public class RoleMenuItemConfiguration : IEntityTypeConfiguration<RoleMenuItem>
+{
+    public void Configure(EntityTypeBuilder<RoleMenuItem> builder)
+    {
+        builder.ToTable("RoleMenuItems");
+
+        // Composite primary key
+        builder.HasKey(rm => new { rm.RoleId, rm.MenuItemId });
+
+        builder.HasIndex(rm => rm.RoleId);
+        builder.HasIndex(rm => rm.MenuItemId);
+
+        builder
+            .HasOne(rm => rm.Role)
+            .WithMany(r => r.RoleMenuItems)
+            .HasForeignKey(rm => rm.RoleId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(rm => rm.MenuItem)
+            .WithMany(m => m.RoleMenuItems)
+            .HasForeignKey(rm => rm.MenuItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

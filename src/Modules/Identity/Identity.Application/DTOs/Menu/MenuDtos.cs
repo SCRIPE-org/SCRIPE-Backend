@@ -6,7 +6,8 @@ namespace Identity.Application.DTOs.Menu;
 public sealed record MenuItemResponse(
     Guid Id,
     string Slug,
-    string Name,
+    string NameEn,
+    string NameAr,
     string? Href,
     string? Icon,
     int Order,
@@ -18,12 +19,7 @@ public sealed record MenuItemResponse(
 /// <summary>
 /// Granular action permissions for a resource.
 /// </summary>
-public sealed record ActionsDto(
-    bool CanView,
-    bool CanCreate,
-    bool CanUpdate,
-    bool CanDelete
-);
+public sealed record ActionsDto(bool CanView, bool CanCreate, bool CanUpdate, bool CanDelete);
 
 /// <summary>
 /// Full menu response with routes.
