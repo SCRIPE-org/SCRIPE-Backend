@@ -161,6 +161,8 @@ public static class AuditEventTypes
     public const string BackupCodeUsed = "BackupCodeUsed";
     public const string SessionRevoked = "SessionRevoked";
     public const string PrivilegeEscalationAttempt = "PrivilegeEscalationAttempt";
+    public const string PasswordReset = "PasswordReset";
+    public const string AdminImpersonation = "AdminImpersonation";
 
     // Guardian Protection Events
     public const string GuardianAdminDeleteBlocked = "GuardianAdminDeleteBlocked";

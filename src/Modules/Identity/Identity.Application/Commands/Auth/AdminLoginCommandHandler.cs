@@ -1,6 +1,8 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
@@ -22,6 +24,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly SecurityOptions _securityOptions;
+    private readonly IAuditService _auditService;
 
     public AdminLoginCommandHandler(
         IAdminRepository adminRepository,
@@ -30,7 +33,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         IPasswordHasher passwordHasher,
         IUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
-        IOptions<SecurityOptions> securityOptions
+        IOptions<SecurityOptions> securityOptions,
+        IAuditService auditService
     )
     {
         _adminRepository = adminRepository;
@@ -40,6 +44,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _securityOptions = securityOptions.Value;
+        _auditService = auditService;
     }
 
     public async Task<Result<TokenResponse>> Handle(AdminLoginCommand request, CancellationToken ct)
@@ -48,12 +53,26 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         var admin = await _adminRepository.GetByUsernameAsync(request.Username, ct);
         if (admin == null)
         {
+            await _auditService.LogLoginAttemptAsync(
+                request.Username,
+                false,
+                true,
+                "User not found",
+                ct
+            );
             return Error.Unauthorized("Invalid username or password");
         }
 
         // Check if locked out
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
+            await _auditService.LogLoginAttemptAsync(
+                request.Username,
+                false,
+                true,
+                $"Account locked until {admin.LockoutEnd:g}",
+                ct
+            );
             return Error.Unauthorized($"Account is locked until {admin.LockoutEnd:g}");
         }
 
@@ -62,11 +81,25 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         {
             // Record failed attempt
             admin.FailedLoginAttempts++;
+            var wasLocked = false;
             if (admin.FailedLoginAttempts >= _securityOptions.MaxFailedAttempts)
             {
                 admin.LockoutEnd = DateTime.UtcNow.AddMinutes(_securityOptions.LockoutMinutes);
+                wasLocked = true;
+                await _auditService.LogSecurityEventAsync(
+                    AuditEventTypes.AccountLocked,
+                    $"Admin '{request.Username}' locked after {admin.FailedLoginAttempts} failed attempts",
+                    ct
+                );
             }
             await _unitOfWork.SaveChangesAsync(ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Username,
+                false,
+                true,
+                wasLocked ? "Account locked" : "Invalid password",
+                ct
+            );
 
             return Error.Unauthorized("Invalid username or password");
         }
@@ -124,6 +157,9 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         admin.LockoutEnd = null;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Audit successful login
+        await _auditService.LogLoginAttemptAsync(request.Username, true, true, null, ct);
 
         return new TokenResponse(
             AccessToken: accessToken,
