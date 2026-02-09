@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.Constants;
 using Core.Application.DTOs;
 using Core.Domain.Entities;
 using Core.Infrastructure.Hubs;
@@ -228,11 +229,13 @@ public class AuditService : IAuditService
             // Send to tenant-specific group
             if (log.TenantId.HasValue)
             {
-                await _hubContext.Clients.Group($"tenant:{log.TenantId.Value}").AuditEvent(dto);
+                await _hubContext
+                    .Clients.Group(HubGroupNames.ForTenant(log.TenantId.Value))
+                    .AuditEvent(dto);
             }
 
             // Always send to global group (super admins)
-            await _hubContext.Clients.Group("global").AuditEvent(dto);
+            await _hubContext.Clients.Group(HubGroupNames.Global).AuditEvent(dto);
         }
         catch (Exception ex)
         {

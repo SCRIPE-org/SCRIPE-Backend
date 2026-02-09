@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
@@ -25,7 +26,7 @@ public sealed class AuditHub : Hub<IAuditHubClient>
     /// </summary>
     public async Task JoinTenantGroup(string tenantId)
     {
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"tenant:{tenantId}");
+        await Groups.AddToGroupAsync(Context.ConnectionId, HubGroupNames.ForTenant(tenantId));
         _logger.LogDebug(
             "Client {ConnectionId} joined tenant group {TenantId}",
             Context.ConnectionId,
@@ -38,7 +39,7 @@ public sealed class AuditHub : Hub<IAuditHubClient>
     /// </summary>
     public async Task LeaveTenantGroup(string tenantId)
     {
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"tenant:{tenantId}");
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, HubGroupNames.ForTenant(tenantId));
         _logger.LogDebug(
             "Client {ConnectionId} left tenant group {TenantId}",
             Context.ConnectionId,
@@ -51,7 +52,7 @@ public sealed class AuditHub : Hub<IAuditHubClient>
     /// </summary>
     public async Task JoinGlobalGroup()
     {
-        await Groups.AddToGroupAsync(Context.ConnectionId, "global");
+        await Groups.AddToGroupAsync(Context.ConnectionId, HubGroupNames.Global);
         _logger.LogDebug("Client {ConnectionId} joined global group", Context.ConnectionId);
     }
 
@@ -60,7 +61,7 @@ public sealed class AuditHub : Hub<IAuditHubClient>
     /// </summary>
     public async Task LeaveGlobalGroup()
     {
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, "global");
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, HubGroupNames.Global);
         _logger.LogDebug("Client {ConnectionId} left global group", Context.ConnectionId);
     }
 
