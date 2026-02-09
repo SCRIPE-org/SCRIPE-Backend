@@ -60,8 +60,9 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        var grouped = await query
-            .GroupBy(a => new { a.Timestamp.Date, a.EventType })
+        // Project to anonymous type first (Oracle EF can translate this)
+        var raw = await query
+            .GroupBy(a => new { Date = a.Timestamp.Date, a.EventType })
             .Select(g => new
             {
                 g.Key.Date,
@@ -70,9 +71,8 @@ public sealed class AuditLogRepository : IAuditLogRepository
             })
             .ToListAsync(ct);
 
-        // Merge into LoginActivityPoint per day
-        return grouped
-            .GroupBy(g => g.Date)
+        // Merge into LoginActivityPoint per day (in memory)
+        return raw.GroupBy(g => g.Date)
             .Select(day => new LoginActivityPoint(
                 day.Key,
                 day.Where(x => x.EventType == AuditEventTypes.Login).Sum(x => x.Count),
@@ -106,11 +106,20 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        return await query
+        // Project to anonymous type first, then materialize (Oracle can't translate record constructors)
+        var raw = await query
             .GroupBy(a => a.EventType)
-            .Select(g => new SecurityEventSummary(g.Key, g.Count(), g.Max(a => a.Timestamp)))
+            .Select(g => new
+            {
+                EventType = g.Key,
+                Count = g.Count(),
+                LatestOccurrence = g.Max(a => a.Timestamp),
+            })
             .OrderByDescending(s => s.Count)
             .ToListAsync(ct);
+
+        return raw.Select(r => new SecurityEventSummary(r.EventType, r.Count, r.LatestOccurrence))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<AuditLog>> GetRecentChangesAsync(
@@ -155,17 +164,27 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        return await query
+        // Project to anonymous type first, then materialize (Oracle can't translate record constructors or subqueries in GroupBy)
+        var raw = await query
             .GroupBy(a => a.IpAddress!)
-            .Select(g => new BlockedIPSummary(
-                g.Key,
-                g.Count(),
-                g.Max(a => a.Timestamp),
-                g.OrderByDescending(a => a.Timestamp).Select(a => a.Username).FirstOrDefault()
-            ))
+            .Select(g => new
+            {
+                IpAddress = g.Key,
+                FailedCount = g.Count(),
+                LatestAttempt = g.Max(a => a.Timestamp),
+            })
             .OrderByDescending(b => b.FailedCount)
             .Take(limit)
             .ToListAsync(ct);
+
+        // Map to domain records (LastUsername fetched separately if needed, or null for now)
+        return raw.Select(r => new BlockedIPSummary(
+                r.IpAddress,
+                r.FailedCount,
+                r.LatestAttempt,
+                null
+            ))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<EventTypeCount>> GetEventTypeDistributionAsync(
@@ -179,11 +198,14 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        return await query
+        // Project to anonymous type first, then materialize
+        var raw = await query
             .GroupBy(a => a.EventType)
-            .Select(g => new EventTypeCount(g.Key, g.Count()))
+            .Select(g => new { EventType = g.Key, Count = g.Count() })
             .OrderByDescending(e => e.Count)
             .ToListAsync(ct);
+
+        return raw.Select(r => new EventTypeCount(r.EventType, r.Count)).ToList();
     }
 
     // --- Private Helpers ---

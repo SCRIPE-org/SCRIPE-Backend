@@ -148,3 +148,88 @@ public sealed class GetAuditLogDetailQueryHandler
         );
     }
 }
+
+/// <summary>
+/// Handler for ExportAuditLogsQuery - returns CSV bytes for file download.
+/// </summary>
+public sealed class ExportAuditLogsQueryHandler : IQueryHandler<ExportAuditLogsQuery, byte[]>
+{
+    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IDataScopeService _dataScopeService;
+
+    private const int MaxExportRows = 10_000;
+
+    public ExportAuditLogsQueryHandler(
+        IAuditLogRepository auditLogRepository,
+        IDataScopeService dataScopeService
+    )
+    {
+        _auditLogRepository = auditLogRepository;
+        _dataScopeService = dataScopeService;
+    }
+
+    public async Task<Result<byte[]>> Handle(ExportAuditLogsQuery request, CancellationToken ct)
+    {
+        var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("audit.export", ct);
+
+        var filter = new AuditLogFilter
+        {
+            TenantIds = tenantIds,
+            EventType = request.EventType,
+            Username = request.Username,
+            EntityType = request.EntityType,
+            Search = request.Search,
+            CorrelationId = request.CorrelationId,
+            DateFrom = request.DateFrom,
+            DateTo = request.DateTo,
+            IsSuccess = request.IsSuccess,
+        };
+
+        var result = await _auditLogRepository.GetPagedAsync(filter, 1, MaxExportRows, ct);
+
+        // Build CSV
+        using var ms = new MemoryStream();
+        using var writer = new StreamWriter(ms, new System.Text.UTF8Encoding(true)); // BOM for Excel
+
+        // Header row
+        await writer.WriteLineAsync(
+            "Id,EventType,HttpMethod,Endpoint,EntityType,EntityId,Username,IsAdmin,IpAddress,IsSuccess,ErrorMessage,Timestamp,TenantId"
+        );
+
+        // Data rows
+        foreach (var a in result.Items)
+        {
+            await writer.WriteLineAsync(
+                string.Join(
+                    ",",
+                    a.Id,
+                    Escape(a.EventType),
+                    Escape(a.HttpMethod),
+                    Escape(a.Endpoint),
+                    Escape(a.EntityType),
+                    Escape(a.EntityId),
+                    Escape(a.Username),
+                    a.IsAdmin,
+                    Escape(a.IpAddress),
+                    a.IsSuccess,
+                    Escape(a.ErrorMessage),
+                    a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"),
+                    a.TenantId?.ToString() ?? ""
+                )
+            );
+        }
+
+        await writer.FlushAsync();
+        return ms.ToArray();
+    }
+
+    private static string Escape(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return "";
+        // CSV escape: wrap in quotes if contains comma, quote, or newline
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n'))
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        return value;
+    }
+}

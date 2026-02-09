@@ -510,6 +510,8 @@ public class DatabaseSeeder : IHostedService
             await context.Permissions.AddRangeAsync(permissions, cancellationToken);
 
             // Create SYSTEM_SUPER_ADMIN role (all permissions, priority 0)
+            // 🔑 IMPORTANT: Created UNLOCKED first, so Guardian trigger doesn't block
+            //    permission inserts. Locked AFTER permissions are saved (Phase 2).
             var superAdminRole = new Role
             {
                 Id = Guid.NewGuid(),
@@ -520,7 +522,7 @@ public class DatabaseSeeder : IHostedService
                 DescriptionAr = "وصول كامل للنظام - الصلاحية الأعلى",
                 IsSystem = true,
                 IsDeletable = false,
-                IsPermissionLocked = true, // Guardian: Cannot modify permissions
+                IsPermissionLocked = false, // Phase 1: UNLOCKED so permissions can be added
                 IsActive = true,
                 Priority = 0, // Highest priority
                 TenantId = null, // System-level
@@ -595,6 +597,12 @@ public class DatabaseSeeder : IHostedService
             );
 
             await context.Admins.AddAsync(superAdmin, cancellationToken);
+
+            // ── Phase 1: Save with permissions UNLOCKED ──
+            await context.SaveChangesAsync(cancellationToken);
+
+            // ── Phase 2: Now LOCK the SuperAdmin role permissions ──
+            superAdminRole.IsPermissionLocked = true;
             await context.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation(

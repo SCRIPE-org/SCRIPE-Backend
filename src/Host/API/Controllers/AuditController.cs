@@ -88,4 +88,48 @@ public class AuditController : ControllerBase
             : result.Error.Code == "AuditLog.AccessDenied" ? Forbid()
             : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Export audit logs as CSV file download.
+    /// Supports the same filters as GetLogs. Max 10,000 rows.
+    /// </summary>
+    [HttpGet("export")]
+    [PermissionRequired("audit.export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportLogs(
+        [FromQuery] string? eventType = null,
+        [FromQuery] string? username = null,
+        [FromQuery] string? entityType = null,
+        [FromQuery] string? search = null,
+        [FromQuery] string? correlationId = null,
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] bool? isSuccess = null,
+        CancellationToken ct = default
+    )
+    {
+        // Input sanitization
+        search = search?.Trim();
+        username = username?.Trim();
+        entityType = entityType?.Trim();
+        eventType = eventType?.Trim();
+
+        var query = new ExportAuditLogsQuery(
+            eventType,
+            username,
+            entityType,
+            search,
+            correlationId,
+            dateFrom,
+            dateTo,
+            isSuccess
+        );
+
+        var result = await _mediator.Send(query, ct);
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        var fileName = $"audit-logs-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
+        return File(result.Value, "text/csv", fileName);
+    }
 }
