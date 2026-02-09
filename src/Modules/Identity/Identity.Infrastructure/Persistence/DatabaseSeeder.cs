@@ -615,130 +615,138 @@ public class DatabaseSeeder : IHostedService
         {
             _logger.LogInformation("Seeding menu items...");
 
-            // Menu permissions are now part of the main 33 permissions seed above
-
-            // Create menu items
-            var dashboardId = Guid.NewGuid();
-            var usersId = Guid.NewGuid();
-            var systemId = Guid.NewGuid(); // System parent
-            var adminsId = Guid.NewGuid();
-            var rolesId = Guid.NewGuid();
-            var tenantsId = Guid.NewGuid();
-            var settingsId = Guid.NewGuid();
+            // ── Parent group IDs ──
+            var dashboardGroupId = Guid.NewGuid();
+            var systemGroupId = Guid.NewGuid();
 
             var menuItems = new List<MenuItem>
             {
-                // Dashboard (no permission required - visible to all authenticated)
+                // ═══════════════════════════════════════════════════
+                //  DASHBOARD GROUP (monitoring & analytics)
+                // ═══════════════════════════════════════════════════
                 new MenuItem
                 {
-                    Id = dashboardId,
-                    Slug = "dashboard",
+                    Id = dashboardGroupId,
+                    Slug = "dashboard-group",
                     NameEn = "Dashboard",
                     NameAr = "لوحة التحكم",
-                    Href = "/dashboard",
+                    Href = null, // Parent group — no direct route
                     Icon = "LayoutDashboard",
                     Order = 1,
-                    Resource = null, // No resource = visible to all
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
-                },
-                // Users Management
-                new MenuItem
-                {
-                    Id = usersId,
-                    Slug = "users",
-                    NameEn = "Users",
-                    NameAr = "المستخدمون",
-                    Href = "/users",
-                    Icon = "Users",
-                    Order = 2,
-                    Resource = "users",
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
-                },
-                // System (parent menu - no route)
-                new MenuItem
-                {
-                    Id = systemId,
-                    Slug = "system",
-                    NameEn = "System",
-                    NameAr = "النظام",
-                    Href = null, // No href = parent only
-                    Icon = "Shield",
-                    Order = 3,
                     Resource = null, // Visible if any child is visible
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
-                },
-                // Admins Management (child of System)
-                new MenuItem
-                {
-                    Id = adminsId,
-                    Slug = "admins",
-                    NameEn = "Admins",
-                    NameAr = "المشرفون",
-                    Href = "/admins",
-                    Icon = "UserCog",
-                    Order = 1,
-                    ParentMenuItemId = systemId,
-                    Resource = "admins",
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
-                },
-                // Roles Management (child of System)
-                new MenuItem
-                {
-                    Id = rolesId,
-                    Slug = "roles",
-                    NameEn = "Roles",
-                    NameAr = "الأدوار",
-                    Href = "/roles",
-                    Icon = "Shield",
-                    Order = 2,
-                    ParentMenuItemId = systemId,
-                    Resource = "roles",
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
-                },
-                // Tenants Management (child of System)
-                new MenuItem
-                {
-                    Id = tenantsId,
-                    Slug = "tenants",
-                    NameEn = "Tenants",
-                    NameAr = "المستأجرون",
-                    Href = "/tenants",
-                    Icon = "Building2",
-                    Order = 3,
-                    ParentMenuItemId = systemId,
-                    Resource = "tenants",
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
-                },
-                // Settings (parent with children)
-                new MenuItem
-                {
-                    Id = settingsId,
-                    Slug = "settings",
-                    NameEn = "Settings",
-                    NameAr = "الإعدادات",
-                    Href = null, // No href = parent only
-                    Icon = "Settings",
-                    Order = 4,
-                    Resource = null,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
                 },
                 new MenuItem
                 {
                     Id = Guid.NewGuid(),
-                    Slug = "settings-permissions",
+                    Slug = "dashboard",
+                    NameEn = "Overview",
+                    NameAr = "نظرة عامة",
+                    Href = "/dashboard",
+                    Icon = "BarChart3",
+                    Order = 1,
+                    ParentMenuItemId = dashboardGroupId,
+                    Resource = null, // Visible to all authenticated
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "analytics",
+                    NameEn = "Analytics",
+                    NameAr = "التحليلات",
+                    Href = "/analytics",
+                    Icon = "TrendingUp",
+                    Order = 2,
+                    ParentMenuItemId = dashboardGroupId,
+                    Resource = "analytics",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "audit",
+                    NameEn = "Audit Log",
+                    NameAr = "سجل التدقيق",
+                    Href = "/audit",
+                    Icon = "ScrollText",
+                    Order = 3,
+                    ParentMenuItemId = dashboardGroupId,
+                    Resource = "audit",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "security",
+                    NameEn = "Security",
+                    NameAr = "الأمان",
+                    Href = "/security",
+                    Icon = "ShieldCheck",
+                    Order = 4,
+                    ParentMenuItemId = dashboardGroupId,
+                    Resource = "security",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                // ═══════════════════════════════════════════════════
+                //  SYSTEM GROUP (administration & configuration)
+                // ═══════════════════════════════════════════════════
+                new MenuItem
+                {
+                    Id = systemGroupId,
+                    Slug = "system-group",
+                    NameEn = "System",
+                    NameAr = "النظام",
+                    Href = null, // Parent group — no direct route
+                    Icon = "Settings",
+                    Order = 2,
+                    Resource = null, // Visible if any child is visible
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "admins",
+                    NameEn = "Admins",
+                    NameAr = "المشرفون",
+                    Href = "/admins",
+                    Icon = "UserCog",
+                    Order = 1,
+                    ParentMenuItemId = systemGroupId,
+                    Resource = "admins",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "roles",
+                    NameEn = "Roles",
+                    NameAr = "الأدوار",
+                    Href = "/roles",
+                    Icon = "Shield",
+                    Order = 2,
+                    ParentMenuItemId = systemGroupId,
+                    Resource = "roles",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "permissions",
                     NameEn = "Permissions",
                     NameAr = "الصلاحيات",
                     Href = "/settings/permissions",
                     Icon = "Key",
-                    Order = 1,
-                    ParentMenuItemId = settingsId,
+                    Order = 3,
+                    ParentMenuItemId = systemGroupId,
                     Resource = "permissions",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
@@ -746,28 +754,41 @@ public class DatabaseSeeder : IHostedService
                 new MenuItem
                 {
                     Id = Guid.NewGuid(),
-                    Slug = "settings-menus",
+                    Slug = "menus",
                     NameEn = "Menus",
                     NameAr = "القوائم",
                     Href = "/settings/menus",
                     Icon = "Menu",
-                    Order = 2,
-                    ParentMenuItemId = settingsId,
+                    Order = 4,
+                    ParentMenuItemId = systemGroupId,
                     Resource = "menus",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
                 },
-                // My Tenant Settings (for tenant admins to configure their tenant)
                 new MenuItem
                 {
                     Id = Guid.NewGuid(),
-                    Slug = "settings-tenant",
+                    Slug = "tenants",
+                    NameEn = "Tenants",
+                    NameAr = "المستأجرون",
+                    Href = "/tenants",
+                    Icon = "Building2",
+                    Order = 5,
+                    ParentMenuItemId = systemGroupId,
+                    Resource = "tenants",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "tenant-settings",
                     NameEn = "Tenant Settings",
                     NameAr = "إعدادات المستأجر",
                     Href = "/settings/tenant",
                     Icon = "Building",
-                    Order = 3,
-                    ParentMenuItemId = settingsId,
+                    Order = 6,
+                    ParentMenuItemId = systemGroupId,
                     Resource = "tenant_settings",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
@@ -777,7 +798,10 @@ public class DatabaseSeeder : IHostedService
             await context.MenuItems.AddRangeAsync(menuItems, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
 
-            _logger.LogInformation("Menu items seeded successfully.");
+            _logger.LogInformation(
+                "Menu items seeded successfully ({Count} items).",
+                menuItems.Count
+            );
         }
     }
 
