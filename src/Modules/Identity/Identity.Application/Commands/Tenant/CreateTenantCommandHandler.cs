@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Tenant;
 /// Handler for CreateTenantCommand
 /// Implements:
 /// - Permission validation (creator can only assign permissions they have)
-/// - Store TenantPermissions 
+/// - Store TenantPermissions
 /// - Auto-create {CODE}_SUPER_ADMIN role with all selected permissions
 /// - Auto-create {CODE}_DEFAULT role with 0 permissions
 /// - Auto-create a super admin user with the SUPER_ADMIN role
@@ -104,7 +104,10 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             }
 
             // Validate Data Scope for Parent Tenant
-            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.create", ct);
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "tenants.create",
+                ct
+            );
             if (accessibleTenantIds != null)
             {
                 if (!accessibleTenantIds.Contains(parent.Id))
@@ -118,7 +121,6 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             tenant.HierarchyPath = $"{parent.HierarchyPath}{parent.Id}/";
         }
 
-
         await _tenantRepository.AddAsync(tenant, ct);
 
         // === PERMISSION ASSIGNMENT ===
@@ -127,10 +129,16 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         if (request.AvailablePermissionIds != null && request.AvailablePermissionIds.Count > 0)
         {
             // 🔒 SECURITY: Validate permissions are subset of creator's permissions
-            var creatorPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var creatorPermissions = _currentUser.Permissions.ToHashSet(
+                StringComparer.OrdinalIgnoreCase
+            );
             var allPermissions = await _permissionRepository.GetAllAsync(ct);
             var permissionLookup = allPermissions.ToDictionary(p => p.Id, p => p);
-            var permissionCodeLookup = allPermissions.ToDictionary(p => p.PermissionCode, p => p, StringComparer.OrdinalIgnoreCase);
+            var permissionCodeLookup = allPermissions.ToDictionary(
+                p => p.PermissionCode,
+                p => p,
+                StringComparer.OrdinalIgnoreCase
+            );
 
             foreach (var encryptedPermissionId in request.AvailablePermissionIds)
             {
@@ -146,7 +154,9 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 {
                     if (!creatorPermissions.Contains(permission.PermissionCode))
                     {
-                        return Error.Forbidden($"Cannot assign permission '{permission.PermissionCode}' that you don't have");
+                        return Error.Forbidden(
+                            $"Cannot assign permission '{permission.PermissionCode}' that you don't have"
+                        );
                     }
                 }
 
@@ -166,7 +176,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         }
 
         // === AUTO-CREATE ROLES ===
-        
+
         // 1. Create {CODE}_SUPER_ADMIN role with ALL selected permissions
         var superAdminRole = new Identity.Domain.Entities.Role
         {
@@ -179,19 +189,24 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             IsSystem = true,
             IsDeletable = false,
             IsActive = true,
+            // Guardian protection flags
+            IsTenantSuperAdmin = true, // Mark as tenant's super admin role
+            IsPermissionLocked = true, // Lock permissions from modification
         };
 
         // Assign all selected permissions to SuperAdmin role
         foreach (var permissionId in assignedPermissionIds)
         {
-            superAdminRole.RolePermissions.Add(new Identity.Domain.Entities.RolePermission
-            {
-                Id = Guid.NewGuid(),
-                RoleId = superAdminRole.Id,
-                PermissionId = permissionId,
-                ScopeOverride = "hierarchy", // Tenant super admin sees all children
-                RestrictedFieldsJson = "[]",
-            });
+            superAdminRole.RolePermissions.Add(
+                new Identity.Domain.Entities.RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    RoleId = superAdminRole.Id,
+                    PermissionId = permissionId,
+                    ScopeOverride = "hierarchy", // Tenant super admin sees all children
+                    RestrictedFieldsJson = "[]",
+                }
+            );
         }
 
         await _roleRepository.AddAsync(superAdminRole, ct);
@@ -208,6 +223,8 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             IsSystem = true,
             IsDeletable = false,
             IsActive = true,
+            // Guardian protection flag
+            IsDefaultRole = true, // Mark as tenant's default role
         };
 
         await _roleRepository.AddAsync(defaultRole, ct);
@@ -217,7 +234,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         // Username: {tenant_code}_admin, Password: P@ssw0rd (should be changed on first login)
         var superAdminUsername = $"{tenant.Code.ToLowerInvariant()}_admin";
         const string defaultPassword = "P@ssw0rd"; // Default password - user should change on first login
-        
+
         var superAdminUser = new Identity.Domain.Entities.Admin
         {
             Id = Guid.NewGuid(),
@@ -228,18 +245,23 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             TenantId = tenant.Id,
             IsSuperAdmin = false, // Not a system super admin, just tenant super admin
             IsActive = true,
+            // Guardian protection flags
+            IsProtected = true, // First admin is protected from deletion
+            IsLastSuperAdminInTenant = true, // Initially the only super admin
         };
 
         // Assign the SuperAdmin role to this user
-        superAdminUser.AdminRoles.Add(new Identity.Domain.Entities.AdminRole
-        {
-            Id = Guid.NewGuid(),
-            AdminId = superAdminUser.Id,
-            RoleId = superAdminRole.Id,
-            TenantId = tenant.Id,
-            InheritToChildren = true, // Enable hierarchy access for children
-            AssignedBy = _currentUser.Id,
-        });
+        superAdminUser.AdminRoles.Add(
+            new Identity.Domain.Entities.AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = superAdminUser.Id,
+                RoleId = superAdminRole.Id,
+                TenantId = tenant.Id,
+                InheritToChildren = true, // Enable hierarchy access for children
+                AssignedBy = _currentUser.Id,
+            }
+        );
 
         await _adminRepository.AddAsync(superAdminUser, ct);
 
