@@ -647,7 +647,7 @@ public class DatabaseSeeder : IHostedService
                     Icon = "BarChart3",
                     Order = 1,
                     ParentMenuItemId = dashboardGroupId,
-                    Resource = null, // Visible to all authenticated
+                    Resource = "dashboard", // Requires dashboard.view permission
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
                 },

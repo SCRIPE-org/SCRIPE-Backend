@@ -191,7 +191,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             IsActive = true,
             // Guardian protection flags
             IsTenantSuperAdmin = true, // Mark as tenant's super admin role
-            IsPermissionLocked = true, // Lock permissions from modification
+            IsPermissionLocked = false, // Phase 1: UNLOCKED so Guardian trigger allows permission inserts
         };
 
         // Assign all selected permissions to SuperAdmin role
@@ -265,7 +265,23 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
 
         await _adminRepository.AddAsync(superAdminUser, ct);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        // ── Phase 1: Save with permissions UNLOCKED ──
+        await _unitOfWork.BeginTransactionAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            // ── Phase 2: Now LOCK the SuperAdmin role permissions ──
+            superAdminRole.IsPermissionLocked = true;
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            await _unitOfWork.CommitTransactionAsync(ct);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
 
         return _idEncryption.Encrypt(tenant.Id);
     }
