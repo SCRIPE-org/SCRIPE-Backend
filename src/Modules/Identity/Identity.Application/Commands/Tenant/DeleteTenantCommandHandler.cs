@@ -75,7 +75,10 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
 
         var deletedBy = _currentUser.UserIdOrDefault;
 
-        // Check if tenant has children
+        // Always cascade-delete the target tenant's own entities (admins, roles, users)
+        var targetTenantIds = new List<Guid> { tenant.Id };
+
+        // Check if tenant has children — require explicit CascadeChildren
         if (tenant.ChildTenants?.Count > 0)
         {
             if (!request.CascadeChildren)
@@ -88,29 +91,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
 
             // CASCADE DELETE: Get all descendant tenant IDs using HierarchyPath
             var descendantIds = await _tenantRepository.GetDescendantIdsAsync(tenant.Id, ct);
-            var allTenantIds = new List<Guid> { tenant.Id };
-            allTenantIds.AddRange(descendantIds);
-
-            // Soft delete all users in these tenants
-            var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync(
-                allTenantIds,
-                deletedBy,
-                ct
-            );
-
-            // Soft delete all admins in these tenants
-            var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(
-                allTenantIds,
-                deletedBy,
-                ct
-            );
-
-            // Soft delete all roles in these tenants
-            var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync(
-                allTenantIds,
-                deletedBy,
-                ct
-            );
+            targetTenantIds.AddRange(descendantIds);
 
             // Soft delete all descendant tenants (bottom-up for integrity)
             foreach (var descendantId in descendantIds.Reverse())
@@ -121,18 +102,46 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
                     _tenantRepository.Delete(descendant);
                 }
             }
-
-            // Log aggregate audit entries for bulk operations
-            await _auditService.LogEntityChangeAsync(
-                AuditEventTypes.BulkTenantCascadeDelete,
-                "Tenant",
-                tenant.Id.ToString(),
-                $"Cascade deleted tenant '{tenant.Name}' hierarchy: {descendantIds.Count} child tenants, {usersDeleted} users, {adminsDeleted} admins, {rolesDeleted} roles",
-                null,
-                null,
-                ct
-            );
         }
+
+        // Soft delete all users in the target tenant(s)
+        var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync(
+            targetTenantIds,
+            deletedBy,
+            ct
+        );
+
+        // Soft delete all admins in the target tenant(s)
+        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(
+            targetTenantIds,
+            deletedBy,
+            ct
+        );
+
+        // Soft delete all roles in the target tenant(s)
+        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync(
+            targetTenantIds,
+            deletedBy,
+            ct
+        );
+
+        // Log audit entry
+        var auditDetails =
+            targetTenantIds.Count > 1
+                ? $"Cascade deleted tenant '{tenant.Name}' hierarchy: {targetTenantIds.Count - 1} child tenants, {usersDeleted} users, {adminsDeleted} admins, {rolesDeleted} roles"
+                : $"Deleted tenant '{tenant.Name}': {usersDeleted} users, {adminsDeleted} admins, {rolesDeleted} roles";
+
+        await _auditService.LogEntityChangeAsync(
+            targetTenantIds.Count > 1
+                ? AuditEventTypes.BulkTenantCascadeDelete
+                : AuditEventTypes.Delete,
+            "Tenant",
+            tenant.Id.ToString(),
+            auditDetails,
+            null,
+            null,
+            ct
+        );
 
         // Finally delete the target tenant
         _tenantRepository.Delete(tenant);
