@@ -18,15 +18,31 @@ public class MenuItemRepository : Repository<MenuItem, Guid>, IMenuItemRepositor
             .ToListAsync(ct);
     }
 
-    public async Task<MenuItem?> GetBySlugAsync(string slug, CancellationToken ct = default)
+    public async Task<IReadOnlyList<MenuItem>> GetAllIncludingInactiveAsync(
+        CancellationToken ct = default
+    )
     {
-        return await AsNoTracking()
-            .FirstOrDefaultAsync(m => m.Slug == slug && !m.IsDeleted, ct);
+        return await AsNoTracking().Where(m => !m.IsDeleted).OrderBy(m => m.Order).ToListAsync(ct);
     }
 
-    public async Task<bool> SlugExistsAsync(string slug, Guid? excludeId = null, CancellationToken ct = default)
+    public async Task<MenuItem?> GetBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        return await AsNoTracking().FirstOrDefaultAsync(m => m.Slug == slug && !m.IsDeleted, ct);
+    }
+
+    public async Task<bool> SlugExistsAsync(
+        string slug,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
-            .AnyAsync(m => m.Slug == slug && !m.IsDeleted && (!excludeId.HasValue || m.Id != excludeId.Value), ct);
+            .AnyAsync(
+                m =>
+                    m.Slug == slug
+                    && !m.IsDeleted
+                    && (!excludeId.HasValue || m.Id != excludeId.Value),
+                ct
+            );
     }
 }

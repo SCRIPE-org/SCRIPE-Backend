@@ -18,7 +18,8 @@ public class GlobalExceptionMiddleware
     public GlobalExceptionMiddleware(
         RequestDelegate next,
         ILogger<GlobalExceptionMiddleware> logger,
-        IHostEnvironment env)
+        IHostEnvironment env
+    )
     {
         _next = next;
         _logger = logger;
@@ -32,6 +33,14 @@ public class GlobalExceptionMiddleware
             await _next(context);
         }
         catch (Exception ex)
+            when (ex is OperationCanceledException || context.RequestAborted.IsCancellationRequested
+            )
+        {
+            // Client disconnected / request cancelled — not an error
+            _logger.LogDebug("Request cancelled: {Path}", context.Request.Path);
+            context.Response.StatusCode = 499; // nginx-style "Client Closed Request"
+        }
+        catch (Exception ex)
         {
             _logger.LogError(ex, "Unhandled exception occurred: {Message}", ex.Message);
             await HandleExceptionAsync(context, ex);
@@ -41,7 +50,7 @@ public class GlobalExceptionMiddleware
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         context.Response.ContentType = "application/json";
-        
+
         // Type inference works now because all arms return ErrorResponse
         var response = exception switch
         {
@@ -62,7 +71,7 @@ public class GlobalExceptionMiddleware
                 (int)HttpStatusCode.InternalServerError,
                 _env.IsDevelopment() ? exception.Message : "An internal error occurred.",
                 _env.IsDevelopment() ? new[] { exception.StackTrace ?? "" } : null
-            )
+            ),
         };
 
         context.Response.StatusCode = response.StatusCode;

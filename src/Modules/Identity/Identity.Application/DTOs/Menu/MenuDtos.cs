@@ -13,7 +13,8 @@ public sealed record MenuItemResponse(
     int Order,
     string? Resource,
     ActionsDto? Actions,
-    IReadOnlyList<MenuItemResponse> Children
+    IReadOnlyList<MenuItemResponse> Children,
+    bool IsActive = true
 );
 
 /// <summary>

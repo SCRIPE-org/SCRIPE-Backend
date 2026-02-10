@@ -23,6 +23,32 @@ public class MenusController : ControllerBase
     }
 
     /// <summary>
+    /// Get all menu items as a tree for admin management.
+    /// Includes inactive items. Requires menus.view permission.
+    /// </summary>
+    [HttpGet]
+    [AdminOnly]
+    [PermissionRequired("menus.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<MenuItemResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll()
+    {
+        var result = await _mediator.Send(new GetAllMenuItemsQuery());
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
     /// Get menu items for the current authenticated admin.
     /// Returns filtered menu tree based on permissions and tenant scope.
     /// </summary>

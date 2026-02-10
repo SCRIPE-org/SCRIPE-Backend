@@ -190,8 +190,12 @@ public class AuditService : IAuditService
             context.AuditLogs.Add(log);
             await context.SaveChangesAsync(ct);
 
-            // Broadcast via SignalR (fire-and-forget, never block audit writes)
-            _ = BroadcastAuditEventAsync(log);
+            // Broadcast via SignalR — skip routine request logs to avoid
+            // infinite loop (dashboard GET → audit → SignalR → invalidate → refetch → ∞)
+            if (log.EventType != AuditEventTypes.Request)
+            {
+                _ = BroadcastAuditEventAsync(log);
+            }
         }
         catch (Exception ex)
         {
