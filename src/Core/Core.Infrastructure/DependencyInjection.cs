@@ -3,6 +3,7 @@ using Core.Application.Authorization;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Services;
+using Core.Infrastructure.Services.Export;
 using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
@@ -44,6 +45,9 @@ public static class DependencyInjection
 
         // Register Audit Service
         services.AddScoped<IAuditService, AuditService>();
+
+        // Register Export Service (Excel, PDF, CSV)
+        services.AddSingleton<IExportService, AuditExportService>();
 
         // Register Audit Log Repository (for reading/querying audit logs)
         services.AddScoped<IAuditLogRepository, Persistence.Repositories.AuditLogRepository>();

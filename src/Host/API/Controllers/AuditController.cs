@@ -90,13 +90,15 @@ public class AuditController : ControllerBase
     }
 
     /// <summary>
-    /// Export audit logs as CSV file download.
+    /// Export audit logs as CSV, Excel, or PDF file download.
     /// Supports the same filters as GetLogs. Max 10,000 rows.
+    /// Format: csv (default), excel (.xlsx), pdf (.pdf)
     /// </summary>
     [HttpGet("export")]
     [PermissionRequired("audit.export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> ExportLogs(
+        [FromQuery] string format = "csv",
         [FromQuery] string? eventType = null,
         [FromQuery] string? username = null,
         [FromQuery] string? entityType = null,
@@ -113,8 +115,10 @@ public class AuditController : ControllerBase
         username = username?.Trim();
         entityType = entityType?.Trim();
         eventType = eventType?.Trim();
+        format = format?.Trim().ToLowerInvariant() ?? "csv";
 
         var query = new ExportAuditLogsQuery(
+            format,
             eventType,
             username,
             entityType,
@@ -129,7 +133,6 @@ public class AuditController : ControllerBase
         if (!result.IsSuccess)
             return BadRequest(new { error = result.Error.Message });
 
-        var fileName = $"audit-logs-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
-        return File(result.Value, "text/csv", fileName);
+        return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 }

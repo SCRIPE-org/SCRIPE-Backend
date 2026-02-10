@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.DTOs;
 using Core.Application.Messaging;
 using Core.Domain.Entities;
 
@@ -27,10 +28,12 @@ public sealed record GetAuditLogsQuery(
 public sealed record GetAuditLogDetailQuery(Guid Id) : IQuery<AuditLogDetailResponse>;
 
 /// <summary>
-/// Export audit logs to CSV with the same filters as GetAuditLogsQuery.
-/// Returns raw CSV bytes for file download. Max 10,000 rows.
+/// Export audit logs in multiple formats (csv, excel, pdf) with analytics.
+/// Returns ExportResult with byte data, content type, and filename.
+/// Max 10,000 rows for data, includes computed analytics for charts.
 /// </summary>
 public sealed record ExportAuditLogsQuery(
+    string Format = "csv",
     string? EventType = null,
     string? Username = null,
     string? EntityType = null,
@@ -39,4 +42,4 @@ public sealed record ExportAuditLogsQuery(
     DateTime? DateFrom = null,
     DateTime? DateTo = null,
     bool? IsSuccess = null
-) : IQuery<byte[]>;
+) : IQuery<ExportResult>;
