@@ -13,25 +13,31 @@ public class DataScopeService : IDataScopeService
 
     public DataScopeService(
         ICurrentUser currentUser,
-        ITenantHierarchyService? tenantHierarchyService = null)
+        ITenantHierarchyService? tenantHierarchyService = null
+    )
     {
         _currentUser = currentUser;
         _tenantHierarchyService = tenantHierarchyService;
     }
 
-    public Task<string> GetEffectiveScopeAsync(string permissionCode, CancellationToken ct = default)
+    public Task<string> GetEffectiveScopeAsync(
+        string permissionCode,
+        CancellationToken ct = default
+    )
     {
-        // Priority 1: Check for permission-specific scope override from JWT claims
+        // Priority 1: Drill-down context ALWAYS wins.
+        // When an admin drills down into a tenant, they see that tenant's data + children,
+        // regardless of their own scope overrides or super admin status.
+        if (_currentUser.ContextTenantId.HasValue)
+        {
+            return Task.FromResult(DataScope.ContextTenant);
+        }
+
+        // Priority 2: Check for permission-specific scope override from JWT claims
         if (_currentUser.PermissionScopes.TryGetValue(permissionCode, out var scopeOverride))
         {
             // Normalize scope alias for backward compatibility
             return Task.FromResult(NormalizeScope(scopeOverride));
-        }
-
-        // Priority 2: If system admin is operating in a tenant context, scope to that tenant
-        if (_currentUser.ContextTenantId.HasValue)
-        {
-            return Task.FromResult(DataScope.ContextTenant);
         }
 
         // Priority 3: Super admin always has all_tenants scope
@@ -41,7 +47,10 @@ public class DataScopeService : IDataScopeService
         }
 
         // Priority 4: Check if user has hierarchy access via their claims
-        if (_currentUser.IncludeChildTenants && !string.IsNullOrEmpty(_currentUser.TenantHierarchyPath))
+        if (
+            _currentUser.IncludeChildTenants
+            && !string.IsNullOrEmpty(_currentUser.TenantHierarchyPath)
+        )
         {
             return Task.FromResult(DataScope.Hierarchy);
         }
@@ -67,24 +76,34 @@ public class DataScopeService : IDataScopeService
         return requiredScope switch
         {
             DataScope.Own => true, // Everyone can access own data
-            DataScope.OwnTenant => userScope is DataScope.OwnTenant or DataScope.Hierarchy or DataScope.AllTenants,
+            DataScope.OwnTenant => userScope
+                is DataScope.OwnTenant
+                    or DataScope.Hierarchy
+                    or DataScope.AllTenants,
             DataScope.Hierarchy => userScope is DataScope.Hierarchy or DataScope.AllTenants,
             DataScope.AllTenants => userScope == DataScope.AllTenants,
-            _ => false
+            _ => false,
         };
     }
 
-    public async Task<IReadOnlyList<Guid>?> GetAccessibleTenantIdsAsync(string permissionCode, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>?> GetAccessibleTenantIdsAsync(
+        string permissionCode,
+        CancellationToken ct = default
+    )
     {
         var scope = await GetEffectiveScopeAsync(permissionCode, ct);
 
         return scope switch
         {
-            DataScope.AllTenants => null, // null means no restriction
-            DataScope.ContextTenant when _currentUser.ContextTenantId.HasValue => new[] { _currentUser.ContextTenantId.Value },
+            DataScope.AllTenants => await ResolveAllTenantsAsync(ct),
+            DataScope.ContextTenant when _currentUser.ContextTenantId.HasValue =>
+                await GetContextTenantWithChildrenAsync(ct),
             DataScope.Hierarchy => await GetHierarchyTenantIdsAsync(ct),
-            DataScope.OwnTenant when _currentUser.TenantId.HasValue => new[] { _currentUser.TenantId.Value },
-            _ => Array.Empty<Guid>()
+            DataScope.OwnTenant when _currentUser.TenantId.HasValue => new[]
+            {
+                _currentUser.TenantId.Value,
+            },
+            _ => Array.Empty<Guid>(),
         };
     }
 
@@ -93,7 +112,10 @@ public class DataScopeService : IDataScopeService
         if (_currentUser.IsSuperAdmin)
             return DataScope.AllTenants;
 
-        if (_currentUser.IncludeChildTenants && !string.IsNullOrEmpty(_currentUser.TenantHierarchyPath))
+        if (
+            _currentUser.IncludeChildTenants
+            && !string.IsNullOrEmpty(_currentUser.TenantHierarchyPath)
+        )
             return DataScope.Hierarchy;
 
         if (_currentUser.TenantId.HasValue)
@@ -105,11 +127,57 @@ public class DataScopeService : IDataScopeService
     private async Task<IReadOnlyList<Guid>> GetHierarchyTenantIdsAsync(CancellationToken ct)
     {
         if (_tenantHierarchyService == null || !_currentUser.TenantId.HasValue)
-            return _currentUser.TenantId.HasValue ? new[] { _currentUser.TenantId.Value } : Array.Empty<Guid>();
+            return _currentUser.TenantId.HasValue
+                ? new[] { _currentUser.TenantId.Value }
+                : Array.Empty<Guid>();
 
-        var descendantIds = await _tenantHierarchyService.GetDescendantIdsAsync(_currentUser.TenantId.Value, ct);
+        var descendantIds = await _tenantHierarchyService.GetDescendantIdsAsync(
+            _currentUser.TenantId.Value,
+            ct
+        );
         var result = new List<Guid> { _currentUser.TenantId.Value };
         result.AddRange(descendantIds);
+        return result;
+    }
+
+    /// <summary>
+    /// Resolves ContextTenant scope: the drilled-into tenant + all its descendants.
+    /// </summary>
+    private async Task<IReadOnlyList<Guid>> GetContextTenantWithChildrenAsync(CancellationToken ct)
+    {
+        var contextId = _currentUser.ContextTenantId!.Value;
+
+        if (_tenantHierarchyService == null)
+            return new[] { contextId };
+
+        var descendants = await _tenantHierarchyService.GetDescendantIdsAsync(contextId, ct);
+        var result = new List<Guid> { contextId };
+        result.AddRange(descendants);
+        return result;
+    }
+
+    /// <summary>
+    /// Resolves AllTenants scope with safety cap:
+    /// - System admins (no home tenant) → null (unrestricted)
+    /// - Tenant admins → capped to their own hierarchy (can NEVER see upward)
+    /// </summary>
+    private async Task<IReadOnlyList<Guid>?> ResolveAllTenantsAsync(CancellationToken ct)
+    {
+        // True system admin (no home tenant) → unrestricted
+        if (!_currentUser.ClaimTenantId.HasValue)
+            return null;
+
+        // Tenant admin with "all_tenants" → cap to own hierarchy
+        // This prevents a tenant admin from EVER seeing parent/sibling tenant data
+        if (_tenantHierarchyService == null)
+            return new[] { _currentUser.ClaimTenantId.Value };
+
+        var descendants = await _tenantHierarchyService.GetDescendantIdsAsync(
+            _currentUser.ClaimTenantId.Value,
+            ct
+        );
+        var result = new List<Guid> { _currentUser.ClaimTenantId.Value };
+        result.AddRange(descendants);
         return result;
     }
 
@@ -124,12 +192,12 @@ public class DataScopeService : IDataScopeService
         {
             "all" => DataScope.AllTenants,
             "global" => DataScope.AllTenants,
-            "all_tenants" => DataScope.AllTenants,  // Explicit match!
+            "all_tenants" => DataScope.AllTenants, // Explicit match!
             "own_tenant" => DataScope.OwnTenant,
             "own" => DataScope.Own,
             "hierarchy" => DataScope.Hierarchy,
             "context_tenant" => DataScope.ContextTenant,
-            _ => DataScope.OwnTenant  // Safe default instead of returning unknown value
+            _ => DataScope.OwnTenant, // Safe default instead of returning unknown value
         };
     }
 }
