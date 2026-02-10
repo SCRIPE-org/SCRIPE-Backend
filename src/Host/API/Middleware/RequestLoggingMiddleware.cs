@@ -76,9 +76,10 @@ public class RequestLoggingMiddleware
             var log = new AuditLog
             {
                 Id = Guid.NewGuid(),
-                EventType = AuditEventTypes.Request,
+                EventType = DeriveEventType(method, statusCode),
                 HttpMethod = method,
                 Endpoint = path,
+                EntityType = ExtractEntityType(path),
                 StatusCode = statusCode,
                 DurationMs = elapsedMs,
                 IsSuccess = statusCode < 400,
@@ -121,6 +122,78 @@ public class RequestLoggingMiddleware
         return skippedPaths.Any(p =>
             path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase)
         );
+    }
+
+    /// <summary>
+    /// Derives the audit event type from HTTP method and response status code.
+    /// </summary>
+    private static string DeriveEventType(string method, int statusCode)
+    {
+        // Error status codes take priority
+        if (statusCode == 401 || statusCode == 403)
+            return AuditEventTypes.AccessDenied;
+
+        if (statusCode >= 500)
+            return AuditEventTypes.Error;
+
+        // Successful mutations
+        if (statusCode < 400)
+        {
+            return method.ToUpperInvariant() switch
+            {
+                "POST" => AuditEventTypes.Create,
+                "PUT" or "PATCH" => AuditEventTypes.Update,
+                "DELETE" => AuditEventTypes.Delete,
+                _ => AuditEventTypes.Request,
+            };
+        }
+
+        // 4xx errors (other than 401/403)
+        return AuditEventTypes.Request;
+    }
+
+    /// <summary>
+    /// Extracts a human-readable entity type from the API path.
+    /// e.g., "/api/admins/123" → "Admin", "/api/roles" → "Role"
+    /// </summary>
+    private static string? ExtractEntityType(string path)
+    {
+        // Skip non-API paths
+        if (!path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        // segments[0] = "api", segments[1] = resource name
+        if (segments.Length < 2)
+            return null;
+
+        var resource = segments[1].ToLowerInvariant();
+
+        // Map plural API resource names to singular entity type names
+        return resource switch
+        {
+            "admins" => "Admin",
+            "roles" => "Role",
+            "tenants" => "Tenant",
+            "users" => "User",
+            "menus" or "menu-items" => "Menu",
+            "permissions" => "Permission",
+            "auth" => "Auth",
+            "dashboard" => "Dashboard",
+            "audit" or "audit-logs" => "AuditLog",
+            _ => Singularize(resource),
+        };
+    }
+
+    /// <summary>
+    /// Simple singularization: removes trailing 's' and capitalizes.
+    /// </summary>
+    private static string Singularize(string plural)
+    {
+        var name = plural.TrimEnd('s');
+        if (name.Length == 0)
+            return plural;
+        return char.ToUpperInvariant(name[0]) + name[1..];
     }
 }
 

@@ -1,4 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
+using Core.Domain.Entities;
 
 namespace Identity.Application.Commands.Role;
 
@@ -15,4 +17,8 @@ public sealed record CloneRoleCommand(
     /// <summary>Optional description override.</summary>
     string? DescriptionEn,
     string? DescriptionAr
-) : ICommand<Guid>;
+) : ICommand<Guid>, IAuditedCommand
+{
+    public string AuditEventType => AuditEventTypes.Create;
+    public string AuditEntityType => "Role";
+}
