@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IRoleMenuItemRepository, RoleMenuItemRepository>();
         services.AddScoped<ITenantPermissionRepository, TenantPermissionRepository>();
         services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();
+        services.AddScoped<IRecycleBinRepository, RecycleBinRepository>();
 
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());

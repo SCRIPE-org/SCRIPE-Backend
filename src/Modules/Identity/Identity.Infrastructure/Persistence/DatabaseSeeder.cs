@@ -37,8 +37,6 @@ public class DatabaseSeeder : IHostedService
         // Seed System roles if not exists
         if (!await context.Roles.AnyAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", cancellationToken))
         {
-            
-
             // Create system permissions with bilingual names (33 total)
             var permissions = new List<Permission>
             {
@@ -512,6 +510,25 @@ public class DatabaseSeeder : IHostedService
                     "Update Tenant Settings",
                     "تعديل إعدادات المستأجر"
                 ),
+                // === RECYCLE BIN (2 permissions) ===
+                CreatePermission(
+                    "recycle_bin",
+                    "view",
+                    "View soft-deleted items (tenants, admins, users, roles) in the recycle bin.",
+                    "عرض العناصر المحذوفة مؤقتاً (المستأجرين، المسؤولين، المستخدمين، الأدوار) في سلة المحذوفات.",
+                    "Recycle Bin",
+                    "View Recycle Bin",
+                    "عرض سلة المحذوفات"
+                ),
+                CreatePermission(
+                    "recycle_bin",
+                    "restore",
+                    "Restore soft-deleted items from the recycle bin back to active state.",
+                    "استعادة العناصر المحذوفة مؤقتاً من سلة المحذوفات إلى الحالة النشطة.",
+                    "Recycle Bin",
+                    "Restore Deleted Items",
+                    "استعادة العناصر المحذوفة"
+                ),
             };
             _logger.LogInformation(
                 "Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and {permissionsCount} permissions...",
@@ -800,6 +817,20 @@ public class DatabaseSeeder : IHostedService
                     Order = 6,
                     ParentMenuItemId = systemGroupId,
                     Resource = "tenant_settings",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "recycle-bin",
+                    NameEn = "Recycle Bin",
+                    NameAr = "سلة المحذوفات",
+                    Href = "/recycle-bin",
+                    Icon = "Trash2",
+                    Order = 7,
+                    ParentMenuItemId = systemGroupId,
+                    Resource = "recycle_bin",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
                 },

@@ -1,0 +1,121 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Application.DTOs.RecycleBin;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
+
+namespace Identity.Application.Queries.RecycleBin;
+
+/// <summary>
+/// Query to get all soft-deleted items in the recycle bin
+/// </summary>
+public sealed record GetDeletedItemsQuery : IQuery<DeletedItemsResponse>;
+
+/// <summary>
+/// Handler for GetDeletedItemsQuery
+/// Returns all soft-deleted Tenants, Admins, Users, and Roles
+/// </summary>
+public sealed class GetDeletedItemsQueryHandler
+    : IQueryHandler<GetDeletedItemsQuery, DeletedItemsResponse>
+{
+    private readonly IRecycleBinRepository _recycleBinRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly int _retentionDays;
+
+    public GetDeletedItemsQueryHandler(
+        IRecycleBinRepository recycleBinRepository,
+        IIdEncryptionService idEncryption,
+        IConfiguration configuration
+    )
+    {
+        _recycleBinRepository = recycleBinRepository;
+        _idEncryption = idEncryption;
+        _retentionDays = configuration.GetValue(
+            "BackgroundJobs:HardDeleteCleanup:RetentionDays",
+            30
+        );
+    }
+
+    public async Task<Result<DeletedItemsResponse>> Handle(
+        GetDeletedItemsQuery request,
+        CancellationToken ct
+    )
+    {
+        // Fetch all deleted items sequentially (DbContext is not thread-safe)
+        var deletedTenants = await _recycleBinRepository.GetDeletedTenantsAsync(ct);
+        var deletedAdmins = await _recycleBinRepository.GetDeletedAdminsAsync(ct);
+        var deletedUsers = await _recycleBinRepository.GetDeletedUsersAsync(ct);
+        var deletedRoles = await _recycleBinRepository.GetDeletedRolesAsync(ct);
+
+        var now = DateTime.UtcNow;
+
+        var tenants = deletedTenants
+            .Select(t => new DeletedItemDto(
+                Id: _idEncryption.Encrypt(t.Id),
+                EntityType: "Tenant",
+                Name: $"{t.Name} ({t.Code})",
+                Email: null,
+                TenantName: t.ParentTenant?.Name,
+                DeletedAt: t.DeletedAt,
+                DeletedByName: null, // Could be resolved via admin lookup, but keeping it simple
+                DaysUntilPermanent: CalculateDaysRemaining(t.DeletedAt, now)
+            ))
+            .ToList();
+
+        var admins = deletedAdmins
+            .Select(a => new DeletedItemDto(
+                Id: _idEncryption.Encrypt(a.Id),
+                EntityType: "Admin",
+                Name: $"{a.FirstName} {a.LastName}".Trim(),
+                Email: a.Username,
+                TenantName: a.Tenant?.Name,
+                DeletedAt: a.DeletedAt,
+                DeletedByName: null,
+                DaysUntilPermanent: CalculateDaysRemaining(a.DeletedAt, now)
+            ))
+            .ToList();
+
+        var users = deletedUsers
+            .Select(u => new DeletedItemDto(
+                Id: _idEncryption.Encrypt(u.Id),
+                EntityType: "User",
+                Name: $"{u.FirstName} {u.LastName}".Trim(),
+                Email: u.Email ?? u.Username,
+                TenantName: u.Tenant?.Name,
+                DeletedAt: u.DeletedAt,
+                DeletedByName: null,
+                DaysUntilPermanent: CalculateDaysRemaining(u.DeletedAt, now)
+            ))
+            .ToList();
+
+        var roles = deletedRoles
+            .Select(r => new DeletedItemDto(
+                Id: _idEncryption.Encrypt(r.Id),
+                EntityType: "Role",
+                Name: $"{r.NameEn} ({r.Code})",
+                Email: null,
+                TenantName: r.Tenant?.Name,
+                DeletedAt: r.DeletedAt,
+                DeletedByName: null,
+                DaysUntilPermanent: CalculateDaysRemaining(r.DeletedAt, now)
+            ))
+            .ToList();
+
+        return new DeletedItemsResponse(
+            Tenants: tenants,
+            Admins: admins,
+            Users: users,
+            Roles: roles,
+            TotalCount: tenants.Count + admins.Count + users.Count + roles.Count
+        );
+    }
+
+    private int CalculateDaysRemaining(DateTime? deletedAt, DateTime now)
+    {
+        if (deletedAt == null)
+            return _retentionDays;
+        var daysSinceDeletion = (int)(now - deletedAt.Value).TotalDays;
+        return Math.Max(0, _retentionDays - daysSinceDeletion);
+    }
+}
