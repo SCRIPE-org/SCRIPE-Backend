@@ -38,6 +38,9 @@ builder.Services.AddBackgroundJobsConfiguration(builder.Configuration);
 // SignalR for real-time audit event broadcasting
 builder.Services.AddSignalRConfiguration();
 
+// Response caching (required by [ResponseCache(VaryByQueryKeys = ...)] on controllers)
+builder.Services.AddResponseCaching();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline
@@ -100,6 +103,9 @@ app.RegisterRecurringJobs(builder.Configuration);
 
 // Rate Limiting middleware
 app.UseRateLimitingConfiguration(builder.Configuration);
+
+// Response caching (supports VaryByQueryKeys in [ResponseCache] attributes)
+app.UseResponseCaching();
 
 // Cache Headers
 app.UseMiddleware<CacheHeadersMiddleware>();
