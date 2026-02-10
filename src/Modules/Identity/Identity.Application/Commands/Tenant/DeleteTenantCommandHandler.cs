@@ -89,6 +89,14 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
                 );
             }
 
+            // Permission gate: cascade delete requires separate permission
+            if (!_currentUser.HasPermission("tenants.cascade_delete"))
+            {
+                return Error.Forbidden(
+                    "You do not have permission to cascade delete tenant hierarchies. Required: tenants.cascade_delete"
+                );
+            }
+
             // CASCADE DELETE: Get all descendant tenant IDs using HierarchyPath
             var descendantIds = await _tenantRepository.GetDescendantIdsAsync(tenant.Id, ct);
             targetTenantIds.AddRange(descendantIds);

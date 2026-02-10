@@ -25,7 +25,8 @@ public class TenantsController : ControllerBase
     public TenantsController(
         IMediator mediator,
         ITenantRepository tenantRepository,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _mediator = mediator;
         _tenantRepository = tenantRepository;
@@ -113,14 +114,18 @@ public class TenantsController : ControllerBase
     [HttpGet("creation-permissions")]
     [PermissionRequired("tenants.create")]
     [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCreationPermissions([FromQuery] string? parentId = null, [FromQuery] string? search = null)
+    public async Task<IActionResult> GetCreationPermissions(
+        [FromQuery] string? parentId = null,
+        [FromQuery] string? search = null
+    )
     {
-        var query = new GetAvailablePermissionsForTenantCreationQuery(ParentTenantId: parentId, Search: search);
+        var query = new GetAvailablePermissionsForTenantCreationQuery(
+            ParentTenantId: parentId,
+            Search: search
+        );
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -130,14 +135,15 @@ public class TenantsController : ControllerBase
     [HttpGet("{id}/permissions")]
     [PermissionRequired("tenants.view")]
     [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetTenantPermissions(string id, [FromQuery] string? search = null)
+    public async Task<IActionResult> GetTenantPermissions(
+        string id,
+        [FromQuery] string? search = null
+    )
     {
         var query = new GetTenantPermissionsQuery(TenantId: id, Search: search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -145,7 +151,6 @@ public class TenantsController : ControllerBase
     /// For the /settings/tenant page
     /// </summary>
     [HttpGet("my/settings")]
-
     [PermissionRequired("tenant_settings.view")]
     [ProducesResponseType(typeof(TenantSettingsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -167,7 +172,9 @@ public class TenantsController : ControllerBase
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> UpdateMyTenantSettings([FromBody] UpdateTenantSettingsRequest request)
+    public async Task<IActionResult> UpdateMyTenantSettings(
+        [FromBody] UpdateTenantSettingsRequest request
+    )
     {
         var command = new UpdateMyTenantSettingsCommand(
             request.MaxAdmins,
@@ -190,9 +197,7 @@ public class TenantsController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -208,9 +213,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantChildrenQuery(id, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -265,7 +268,10 @@ public class TenantsController : ControllerBase
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateTenantSettings(string id, [FromBody] UpdateTenantSettingsRequest request)
+    public async Task<IActionResult> UpdateTenantSettings(
+        string id,
+        [FromBody] UpdateTenantSettingsRequest request
+    )
     {
         var command = new UpdateTenantSettingsCommand(
             id,
@@ -286,7 +292,7 @@ public class TenantsController : ControllerBase
             request.PrimaryColor,
             request.CompanyName
         );
-        
+
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
@@ -308,7 +314,10 @@ public class TenantsController : ControllerBase
             return NotFound(new { error = "Invalid tenant ID" });
         }
 
-        var count = await _tenantRepository.GetDescendantCountAsync(decryptedId, HttpContext.RequestAborted);
+        var count = await _tenantRepository.GetDescendantCountAsync(
+            decryptedId,
+            HttpContext.RequestAborted
+        );
         return Ok(count);
     }
 
@@ -329,9 +338,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantAdminsQuery(id, page, pageSize, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -351,9 +358,7 @@ public class TenantsController : ControllerBase
         var query = new GetTenantRolesQuery(id, page, pageSize, search);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -415,15 +420,20 @@ public class TenantsController : ControllerBase
 
     /// <summary>
     /// Delete a tenant (soft delete)
+    /// Supports cascade deletion of descendant tenants (requires tenants.cascade_delete permission)
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("tenants.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> DeleteTenant(string id)
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DeleteTenant(
+        string id,
+        [FromQuery] bool cascadeChildren = false
+    )
     {
-        var command = new DeleteTenantCommand(id);
+        var command = new DeleteTenantCommand(id, cascadeChildren);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -431,6 +441,7 @@ public class TenantsController : ControllerBase
             return result.Error.Type switch
             {
                 ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -446,7 +457,10 @@ public class TenantsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> UpdateTenantPermissions(string id, [FromBody] UpdateTenantPermissionsRequest request)
+    public async Task<IActionResult> UpdateTenantPermissions(
+        string id,
+        [FromBody] UpdateTenantPermissionsRequest request
+    )
     {
         var command = new UpdateTenantPermissionsCommand(id, request.PermissionIds);
         var result = await _mediator.Send(command);
@@ -463,6 +477,7 @@ public class TenantsController : ControllerBase
 
         return NoContent();
     }
+
     /// <summary>
     /// Upload tenant logo
     /// </summary>
@@ -480,12 +495,7 @@ public class TenantsController : ControllerBase
         }
 
         using var stream = file.OpenReadStream();
-        var command = new UploadTenantLogoCommand(
-            id,
-            stream,
-            file.FileName,
-            file.Length
-        );
+        var command = new UploadTenantLogoCommand(id, stream, file.FileName, file.Length);
 
         var result = await _mediator.Send(command);
 
@@ -494,4 +504,3 @@ public class TenantsController : ControllerBase
             : BadRequest(new { error = result.Error.Message });
     }
 }
-

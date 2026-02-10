@@ -37,9 +37,7 @@ public class DatabaseSeeder : IHostedService
         // Seed System roles if not exists
         if (!await context.Roles.AnyAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", cancellationToken))
         {
-            _logger.LogInformation(
-                "Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and 33 permissions..."
-            );
+            
 
             // Create system permissions with bilingual names (33 total)
             var permissions = new List<Permission>
@@ -302,6 +300,15 @@ public class DatabaseSeeder : IHostedService
                 ),
                 CreatePermission(
                     "tenants",
+                    "cascade_delete",
+                    "Delete a tenant along with all its descendant tenants, admins, roles, and users.",
+                    "حذف مستأجر مع جميع المستأجرين الفرعيين والمسؤولين والأدوار والمستخدمين.",
+                    "Tenant Management",
+                    "Cascade Delete Tenant",
+                    "حذف متتالي للمستأجر"
+                ),
+                CreatePermission(
+                    "tenants",
                     "manage_quotas",
                     "Adjust limits on users, storage, or other resources for a tenant.",
                     "تعديل حدود المستخدمين، التخزين، أو الموارد الأخرى للمستأجر.",
@@ -506,7 +513,10 @@ public class DatabaseSeeder : IHostedService
                     "تعديل إعدادات المستأجر"
                 ),
             };
-
+            _logger.LogInformation(
+                "Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and {permissionsCount} permissions...",
+                permissions.Count
+            );
             await context.Permissions.AddRangeAsync(permissions, cancellationToken);
 
             // Create SYSTEM_SUPER_ADMIN role (all permissions, priority 0)
