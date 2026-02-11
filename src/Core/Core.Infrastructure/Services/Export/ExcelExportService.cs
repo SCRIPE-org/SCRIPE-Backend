@@ -321,4 +321,54 @@ public sealed class ExcelExportService
 
         ws.Columns().AdjustToContents();
     }
+
+    // ════════════════════════════════════════════════════════════════
+    // Page-Specific Overview Export (KPI Summary only)
+    // ════════════════════════════════════════════════════════════════
+    public Task<byte[]> GenerateOverviewExcelAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    )
+    {
+        using var workbook = new XLWorkbook();
+        BuildSummarySheet(workbook, data);
+
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return Task.FromResult(ms.ToArray());
+    }
+
+    // ════════════════════════════════════════════════════════════════
+    // Page-Specific Analytics Export (Summary + Audit Data)
+    // ════════════════════════════════════════════════════════════════
+    public Task<byte[]> GenerateAnalyticsExcelAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    )
+    {
+        using var workbook = new XLWorkbook();
+        BuildSummarySheet(workbook, data);
+        BuildDataSheet(workbook, data, ct);
+
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return Task.FromResult(ms.ToArray());
+    }
+
+    // ════════════════════════════════════════════════════════════════
+    // Page-Specific Security Export (Summary + Security Analysis)
+    // ════════════════════════════════════════════════════════════════
+    public Task<byte[]> GenerateSecurityExcelAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    )
+    {
+        using var workbook = new XLWorkbook();
+        BuildSummarySheet(workbook, data);
+        BuildSecuritySheet(workbook, data);
+
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return Task.FromResult(ms.ToArray());
+    }
 }

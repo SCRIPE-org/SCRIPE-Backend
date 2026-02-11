@@ -762,6 +762,101 @@ public sealed class PdfExportService
     }
 
     // ────────────────────────────────────────────────────────────────
+    //  Page-Specific Overview PDF (Cover + KPI Dashboard only)
+    // ────────────────────────────────────────────────────────────────
+
+    public Task<byte[]> GenerateOverviewPdfAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    )
+    {
+        var document = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                ConfigurePage(page);
+                page.Content().Column(col => BuildCoverPage(col, data));
+            });
+
+            container.Page(page =>
+            {
+                ConfigurePage(page);
+                page.Header().Element(e => BuildHeader(e, "Overview Dashboard"));
+                page.Content().Column(col => BuildDashboardPage(col, data));
+                page.Footer().Element(BuildFooter);
+            });
+        });
+
+        return Task.FromResult(document.GeneratePdf());
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    //  Page-Specific Analytics PDF (Cover + Dashboard + Data Table)
+    // ────────────────────────────────────────────────────────────────
+
+    public Task<byte[]> GenerateAnalyticsPdfAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    )
+    {
+        var document = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                ConfigurePage(page);
+                page.Content().Column(col => BuildCoverPage(col, data));
+            });
+
+            container.Page(page =>
+            {
+                ConfigurePage(page);
+                page.Header().Element(e => BuildHeader(e, "Analytics Dashboard"));
+                page.Content().Column(col => BuildDashboardPage(col, data));
+                page.Footer().Element(BuildFooter);
+            });
+
+            container.Page(page =>
+            {
+                ConfigurePage(page);
+                page.Header().Element(e => BuildHeader(e, "Audit Log Data"));
+                page.Content().Column(col => BuildDataTable(col, data));
+                page.Footer().Element(BuildFooter);
+            });
+        });
+
+        return Task.FromResult(document.GeneratePdf());
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    //  Page-Specific Security PDF (Cover + Security Analysis)
+    // ────────────────────────────────────────────────────────────────
+
+    public Task<byte[]> GenerateSecurityPdfAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    )
+    {
+        var document = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                ConfigurePage(page);
+                page.Content().Column(col => BuildCoverPage(col, data));
+            });
+
+            container.Page(page =>
+            {
+                ConfigurePage(page);
+                page.Header().Element(e => BuildHeader(e, "Security Analysis"));
+                page.Content().Column(col => BuildSecurityPage(col, data));
+                page.Footer().Element(BuildFooter);
+            });
+        });
+
+        return Task.FromResult(document.GeneratePdf());
+    }
+
+    // ────────────────────────────────────────────────────────────────
     //  Helpers
     // ────────────────────────────────────────────────────────────────
 

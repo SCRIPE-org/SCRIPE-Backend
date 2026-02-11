@@ -180,12 +180,12 @@ public sealed class ExportDashboardOverviewQueryHandler
         return format switch
         {
             "excel" => new ExportResult(
-                await _exportService.GenerateExcelReportAsync(data, ct),
+                await _exportService.GenerateOverviewExcelAsync(data, ct),
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 $"{filePrefix}-{timestamp}.xlsx"
             ),
             "pdf" => new ExportResult(
-                await _exportService.GeneratePdfReportAsync(data, ct),
+                await _exportService.GenerateOverviewPdfAsync(data, ct),
                 "application/pdf",
                 $"{filePrefix}-{timestamp}.pdf"
             ),
@@ -353,12 +353,12 @@ public sealed class ExportDashboardAnalyticsQueryHandler
         return format switch
         {
             "excel" => new ExportResult(
-                await _exportService.GenerateExcelReportAsync(exportData, ct),
+                await _exportService.GenerateAnalyticsExcelAsync(exportData, ct),
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 $"analytics-report-{timestamp}.xlsx"
             ),
             "pdf" => new ExportResult(
-                await _exportService.GeneratePdfReportAsync(exportData, ct),
+                await _exportService.GenerateAnalyticsPdfAsync(exportData, ct),
                 "application/pdf",
                 $"analytics-report-{timestamp}.pdf"
             ),
@@ -553,12 +553,12 @@ public sealed class ExportDashboardSecurityQueryHandler
         return format switch
         {
             "excel" => new ExportResult(
-                await _exportService.GenerateExcelReportAsync(exportData, ct),
+                await _exportService.GenerateSecurityExcelAsync(exportData, ct),
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 $"security-report-{timestamp}.xlsx"
             ),
             "pdf" => new ExportResult(
-                await _exportService.GeneratePdfReportAsync(exportData, ct),
+                await _exportService.GenerateSecurityPdfAsync(exportData, ct),
                 "application/pdf",
                 $"security-report-{timestamp}.pdf"
             ),

@@ -233,7 +233,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
             query = query.Where(a => a.Timestamp >= filter.DateFrom.Value);
 
         if (filter.DateTo.HasValue)
-            query = query.Where(a => a.Timestamp <= filter.DateTo.Value);
+            query = query.Where(a => a.Timestamp < filter.DateTo.Value.Date.AddDays(1));
 
         if (filter.IsSuccess.HasValue)
             query = query.Where(a => a.IsSuccess == filter.IsSuccess.Value);

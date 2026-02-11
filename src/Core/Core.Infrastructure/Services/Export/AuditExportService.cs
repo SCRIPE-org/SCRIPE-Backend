@@ -13,6 +13,8 @@ public sealed class AuditExportService : IExportService
     private readonly PdfExportService _pdfService = new();
     private readonly CsvExportService _csvService = new();
 
+    // ── Full Audit Report ──────────────────────────────────────────
+
     public Task<byte[]> GenerateExcelReportAsync(
         AuditExportData data,
         CancellationToken ct = default
@@ -25,4 +27,40 @@ public sealed class AuditExportService : IExportService
 
     public Task<byte[]> GenerateCsvAsync(AuditExportData data, CancellationToken ct = default) =>
         _csvService.GenerateCsvAsync(data, ct);
+
+    // ── Overview Report ────────────────────────────────────────────
+
+    public Task<byte[]> GenerateOverviewExcelAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    ) => _excelService.GenerateOverviewExcelAsync(data, ct);
+
+    public Task<byte[]> GenerateOverviewPdfAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    ) => _pdfService.GenerateOverviewPdfAsync(data, ct);
+
+    // ── Analytics Report ───────────────────────────────────────────
+
+    public Task<byte[]> GenerateAnalyticsExcelAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    ) => _excelService.GenerateAnalyticsExcelAsync(data, ct);
+
+    public Task<byte[]> GenerateAnalyticsPdfAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    ) => _pdfService.GenerateAnalyticsPdfAsync(data, ct);
+
+    // ── Security Report ────────────────────────────────────────────
+
+    public Task<byte[]> GenerateSecurityExcelAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    ) => _excelService.GenerateSecurityExcelAsync(data, ct);
+
+    public Task<byte[]> GenerateSecurityPdfAsync(
+        AuditExportData data,
+        CancellationToken ct = default
+    ) => _pdfService.GenerateSecurityPdfAsync(data, ct);
 }
