@@ -137,4 +137,77 @@ public class DashboardController : ControllerBase
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
     }
+
+    // ──────────────────────────────────────────────────────────
+    //  Export Endpoints
+    // ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Export overview dashboard data (KPIs + recent changes) as CSV/Excel/PDF.
+    /// </summary>
+    [HttpGet("export/overview")]
+    [PermissionRequired("dashboard.view")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportOverview(
+        [FromQuery] string format = "csv",
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new ExportDashboardOverviewQuery(format, dateFrom, dateTo),
+            ct
+        );
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
+    }
+
+    /// <summary>
+    /// Export analytics data (tenant metrics, login trends, distributions) as CSV/Excel/PDF.
+    /// </summary>
+    [HttpGet("export/analytics")]
+    [PermissionRequired("dashboard.view")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportAnalytics(
+        [FromQuery] string format = "csv",
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new ExportDashboardAnalyticsQuery(format, dateFrom, dateTo),
+            ct
+        );
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
+    }
+
+    /// <summary>
+    /// Export security data (threats, failed logins, blocked IPs) as CSV/Excel/PDF.
+    /// </summary>
+    [HttpGet("export/security")]
+    [PermissionRequired("security.view")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportSecurity(
+        [FromQuery] string format = "csv",
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new ExportDashboardSecurityQuery(format, dateFrom, dateTo),
+            ct
+        );
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
+    }
 }
