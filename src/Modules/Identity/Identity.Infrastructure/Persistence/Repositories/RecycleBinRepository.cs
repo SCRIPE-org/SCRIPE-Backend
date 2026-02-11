@@ -134,6 +134,7 @@ public class RecycleBinRepository : IRecycleBinRepository
         var totalRestored = 0;
 
         // 1. Restore all soft-deleted admins belonging to this tenant
+        // Guardian flags (IsProtected, IsLastSuperAdminInTenant) are preserved from before deletion
         var adminsRestored = await _context
             .Admins.IgnoreQueryFilters()
             .Where(a => a.IsDeleted && a.TenantId == tenantId)
@@ -148,6 +149,7 @@ public class RecycleBinRepository : IRecycleBinRepository
         totalRestored += adminsRestored;
 
         // 2. Restore all soft-deleted roles belonging to this tenant
+        // Guardian flags (IsPermissionLocked, IsTenantSuperAdmin, etc.) are preserved from before deletion
         var rolesRestored = await _context
             .Roles.IgnoreQueryFilters()
             .Where(r => r.IsDeleted && r.TenantId == tenantId)
@@ -174,35 +176,6 @@ public class RecycleBinRepository : IRecycleBinRepository
                 ct
             );
         totalRestored += usersRestored;
-
-        // 4. Re-apply guardian protection flags on restored roles
-        // Restore super admin role flags (identified by Code pattern "TENANT_SUPER_ADMIN" or IsTenantSuperAdmin was cleared)
-        // Since we can't know original values, look for roles with specific codes
-        await _context
-            .Roles.IgnoreQueryFilters()
-            .Where(r => !r.IsDeleted && r.TenantId == tenantId)
-            .Where(r => r.Code.Contains("SUPER_ADMIN") || r.Code.Contains("super_admin"))
-            .ExecuteUpdateAsync(
-                setters =>
-                    setters
-                        .SetProperty(r => r.IsPermissionLocked, true)
-                        .SetProperty(r => r.IsTenantSuperAdmin, true)
-                        .SetProperty(r => r.IsDeletable, false),
-                ct
-            );
-
-        // Re-apply default role flags
-        await _context
-            .Roles.IgnoreQueryFilters()
-            .Where(r => !r.IsDeleted && r.TenantId == tenantId)
-            .Where(r => r.Code.Contains("DEFAULT") || r.Code.Contains("default"))
-            .ExecuteUpdateAsync(
-                setters =>
-                    setters
-                        .SetProperty(r => r.IsDefaultRole, true)
-                        .SetProperty(r => r.IsDeletable, false),
-                ct
-            );
 
         return totalRestored;
     }

@@ -217,8 +217,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         if (tenantIdList.Count == 0)
             return 0;
 
-        // Clear guardian protection flags AND soft-delete in one operation.
-        // This ensures Oracle triggers won't block the hard-delete cleanup job later.
+        // Only set soft-delete flags. Guardian protection flags (IsProtected, etc.)
+        // are preserved so they can be restored if the tenant is un-deleted.
+        // The HardDeleteCleanupJob.UnlockDeletedEntitiesAsync() clears them
+        // right before permanent deletion.
         return await AsQueryable()
             .Where(a =>
                 !a.IsDeleted && a.TenantId.HasValue && tenantIdList.Contains(a.TenantId.Value)
@@ -228,10 +230,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                     setters
                         .SetProperty(a => a.IsDeleted, true)
                         .SetProperty(a => a.DeletedAt, DateTime.UtcNow)
-                        .SetProperty(a => a.DeletedBy, deletedBy)
-                        // Suspend guardian flags so hard-delete can proceed
-                        .SetProperty(a => a.IsProtected, false)
-                        .SetProperty(a => a.IsLastSuperAdminInTenant, false),
+                        .SetProperty(a => a.DeletedBy, deletedBy),
                 ct
             );
     }
