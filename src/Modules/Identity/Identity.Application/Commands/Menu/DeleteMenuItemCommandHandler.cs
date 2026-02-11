@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
@@ -7,10 +8,15 @@ namespace Identity.Application.Commands.Menu;
 public sealed class DeleteMenuItemCommandHandler : ICommandHandler<DeleteMenuItemCommand>
 {
     private readonly IMenuItemRepository _menuItemRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public DeleteMenuItemCommandHandler(IMenuItemRepository menuItemRepository)
+    public DeleteMenuItemCommandHandler(
+        IMenuItemRepository menuItemRepository,
+        IUnitOfWork unitOfWork
+    )
     {
         _menuItemRepository = menuItemRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result> Handle(DeleteMenuItemCommand request, CancellationToken ct)
@@ -22,6 +28,7 @@ public sealed class DeleteMenuItemCommandHandler : ICommandHandler<DeleteMenuIte
         }
 
         _menuItemRepository.Delete(menuItem);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();
     }

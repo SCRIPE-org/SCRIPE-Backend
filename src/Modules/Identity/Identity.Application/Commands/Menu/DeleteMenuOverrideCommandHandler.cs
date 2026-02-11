@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -10,14 +11,17 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly IUnitOfWork _unitOfWork;
 
     public DeleteMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IUnitOfWork unitOfWork
     )
     {
         _overrideRepository = overrideRepository;
         _currentUser = currentUser;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result> Handle(DeleteMenuOverrideCommand request, CancellationToken ct)
@@ -55,6 +59,7 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
         }
 
         _overrideRepository.Delete(existing);
+        await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
     }
 }

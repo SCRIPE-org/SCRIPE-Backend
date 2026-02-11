@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -8,10 +9,15 @@ namespace Identity.Application.Commands.Menu;
 public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuItemCommand, Guid>
 {
     private readonly IMenuItemRepository _menuItemRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public CreateMenuItemCommandHandler(IMenuItemRepository menuItemRepository)
+    public CreateMenuItemCommandHandler(
+        IMenuItemRepository menuItemRepository,
+        IUnitOfWork unitOfWork
+    )
     {
         _menuItemRepository = menuItemRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result<Guid>> Handle(CreateMenuItemCommand request, CancellationToken ct)
@@ -40,6 +46,7 @@ public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuIte
         };
 
         await _menuItemRepository.AddAsync(menuItem, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return menuItem.Id;
     }

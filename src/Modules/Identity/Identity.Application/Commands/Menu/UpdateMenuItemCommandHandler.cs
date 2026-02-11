@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
@@ -7,10 +8,15 @@ namespace Identity.Application.Commands.Menu;
 public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuItemCommand>
 {
     private readonly IMenuItemRepository _menuItemRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public UpdateMenuItemCommandHandler(IMenuItemRepository menuItemRepository)
+    public UpdateMenuItemCommandHandler(
+        IMenuItemRepository menuItemRepository,
+        IUnitOfWork unitOfWork
+    )
     {
         _menuItemRepository = menuItemRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result> Handle(UpdateMenuItemCommand request, CancellationToken ct)
@@ -41,6 +47,7 @@ public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuIte
         menuItem.ModifiedAt = DateTime.UtcNow;
 
         _menuItemRepository.Update(menuItem);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();
     }

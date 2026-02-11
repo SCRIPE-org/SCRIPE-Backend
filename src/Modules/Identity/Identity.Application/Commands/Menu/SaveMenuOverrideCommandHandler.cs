@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -11,16 +12,19 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly IUnitOfWork _unitOfWork;
 
     public SaveMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
         IMenuItemRepository menuItemRepository,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IUnitOfWork unitOfWork
     )
     {
         _overrideRepository = overrideRepository;
         _menuItemRepository = menuItemRepository;
         _currentUser = currentUser;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result<Guid>> Handle(SaveMenuOverrideCommand request, CancellationToken ct)
@@ -88,6 +92,7 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
             existing.ModifiedAt = DateTime.UtcNow;
 
             _overrideRepository.Update(existing);
+            await _unitOfWork.SaveChangesAsync(ct);
             return existing.Id;
         }
 
@@ -108,6 +113,7 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
         };
 
         await _overrideRepository.AddAsync(newOverride, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
         return newOverride.Id;
     }
 }
