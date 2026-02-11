@@ -29,3 +29,18 @@ public sealed record MyMenuResponse(
     IReadOnlyList<MenuItemResponse> MenuItems,
     IReadOnlyList<string> Routes
 );
+
+/// <summary>
+/// Response DTO for menu overrides (used in admin tree to show override indicators).
+/// </summary>
+public sealed record MenuOverrideDto(
+    Guid Id,
+    Guid MenuItemId,
+    string Scope,
+    string? NameEnOverride,
+    string? NameArOverride,
+    int? OrderOverride,
+    Guid? ParentMenuItemIdOverride,
+    bool IsHidden,
+    DateTime CreatedAt
+);

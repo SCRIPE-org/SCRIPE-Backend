@@ -75,6 +75,31 @@ public class MenusController : ControllerBase
     }
 
     /// <summary>
+    /// Get all menu overrides for the current authenticated admin.
+    /// Returns overrides across all applicable scopes (User, Tenant, TenantAndChildren).
+    /// </summary>
+    [HttpGet("overrides/my")]
+    [Authorize]
+    [ProducesResponseType(typeof(IReadOnlyList<MenuOverrideDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyOverrides()
+    {
+        var result = await _mediator.Send(new GetMyMenuOverridesQuery());
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
     /// Create a new menu item (Admin only).
     /// </summary>
     [HttpPost]

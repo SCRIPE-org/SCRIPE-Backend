@@ -1,0 +1,10 @@
+using Core.Application.Messaging;
+using Identity.Application.DTOs.Menu;
+
+namespace Identity.Application.Queries.Menu;
+
+/// <summary>
+/// Query to get all menu overrides for the current authenticated admin.
+/// Returns overrides across all scopes (User, Tenant, TenantAndChildren).
+/// </summary>
+public sealed record GetMyMenuOverridesQuery() : IQuery<IReadOnlyList<MenuOverrideDto>>;
