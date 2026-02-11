@@ -1,11 +1,14 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Primitives;
 
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// RolePermission junction entity - PURE DATA CLASS.
+/// RolePermission junction entity — tracks permission assignments to roles.
+/// Extends AuditableEntity so the AuditableEntityInterceptor captures
+/// who assigned/unassigned each permission and when, with property-level diffs.
 /// </summary>
-public class RolePermission : Entity<Guid>
+public class RolePermission : AuditableEntity<Guid>
 {
     public Guid RoleId { get; set; }
     public Guid PermissionId { get; set; }

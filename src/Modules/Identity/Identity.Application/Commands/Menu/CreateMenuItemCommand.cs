@@ -1,7 +1,4 @@
-using Core.Application.Abstractions;
 using Core.Application.Messaging;
-using Core.Domain.Entities;
-using Identity.Application.DTOs.Menu;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -19,8 +16,4 @@ public sealed record CreateMenuItemCommand(
     string? Resource,
     string? TenantScopeJson,
     string? FeatureFlag
-) : ICommand<Guid>, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.Create;
-    public string AuditEntityType => "Menu";
-}
+) : ICommand<Guid>;

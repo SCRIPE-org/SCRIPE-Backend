@@ -1,6 +1,4 @@
-using Core.Application.Abstractions;
 using Core.Application.Messaging;
-using Core.Domain.Entities;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -17,8 +15,4 @@ public sealed record CreateAdminCommand(
     string? Notes,
     List<string> RoleIds, // Required - at least one role
     Guid? TenantId = null
-) : ICommand<string>, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.Create;
-    public string AuditEntityType => "Admin";
-}
+) : ICommand<string>;

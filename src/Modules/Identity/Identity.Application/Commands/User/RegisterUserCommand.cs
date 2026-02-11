@@ -1,6 +1,4 @@
-using Core.Application.Abstractions;
 using Core.Application.Messaging;
-using Core.Domain.Entities;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.User;
@@ -14,8 +12,4 @@ public sealed record RegisterUserCommand(
     string? Email,
     string? PhoneNumber,
     Guid? TenantId
-) : ICommand<TokenResponse>, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.Create;
-    public string AuditEntityType => "User";
-}
+) : ICommand<TokenResponse>;

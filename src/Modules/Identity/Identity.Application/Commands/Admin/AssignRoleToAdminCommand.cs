@@ -1,6 +1,4 @@
-using Core.Application.Abstractions;
 using Core.Application.Messaging;
-using Core.Domain.Entities;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -13,9 +11,4 @@ public sealed record AssignRoleToAdminCommand(
     string? TenantId, // Encrypted, null = global
     bool InheritToChildren = false,
     DateTime? ExpiresAt = null
-) : ICommand<bool>, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.RoleAssigned;
-    public string AuditEntityType => "Admin";
-    public string? AuditEntityId => AdminId;
-}
+) : ICommand<bool>;

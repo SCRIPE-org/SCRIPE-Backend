@@ -1,13 +1,18 @@
 using System.Diagnostics;
 using System.Security.Claims;
 using Core.Application.Abstractions;
+using Core.Application.Options;
 using Core.Domain.Entities;
+using Microsoft.Extensions.Options;
 
 namespace API.Middleware;
 
 /// <summary>
-/// Middleware that logs all API requests for auditing and analytics.
+/// Middleware that logs API requests for auditing and analytics.
 /// Captures: endpoint, method, status code, duration, user, IP, etc.
+///
+/// Skips logging successful GET requests by default (configurable via AuditOptions).
+/// Always logs mutations (POST/PUT/PATCH/DELETE) and errors (4xx/5xx).
 ///
 /// IMPORTANT: All user/context info is captured on the request thread
 /// BEFORE dispatching to background. HttpContext is NOT safe to access
@@ -17,11 +22,17 @@ public class RequestLoggingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<RequestLoggingMiddleware> _logger;
+    private readonly AuditOptions _auditOptions;
 
-    public RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggingMiddleware> logger)
+    public RequestLoggingMiddleware(
+        RequestDelegate next,
+        ILogger<RequestLoggingMiddleware> logger,
+        IOptions<AuditOptions> auditOptions
+    )
     {
         _next = next;
         _logger = logger;
+        _auditOptions = auditOptions.Value;
     }
 
     public async Task InvokeAsync(HttpContext context, IAuditService auditService)
@@ -72,39 +83,47 @@ public class RequestLoggingMiddleware
             var statusCode = context.Response.StatusCode;
             var elapsedMs = stopwatch.ElapsedMilliseconds;
 
-            // Build the audit log on the request thread with all captured values
-            var log = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                EventType = DeriveEventType(method, statusCode),
-                HttpMethod = method,
-                Endpoint = path,
-                EntityType = ExtractEntityType(path),
-                StatusCode = statusCode,
-                DurationMs = elapsedMs,
-                IsSuccess = statusCode < 400,
-                CorrelationId = correlationId,
-                UserId = userId,
-                TenantId = tenantId,
-                Username = username,
-                IsAdmin = isAdmin,
-                IpAddress = ipAddress,
-                UserAgent = userAgent,
-                Timestamp = DateTime.UtcNow,
-            };
+            // Only log if: (a) not a successful GET, or (b) GET logging is enabled
+            var isSuccessfulGet =
+                method.Equals("GET", StringComparison.OrdinalIgnoreCase) && statusCode < 400;
+            var shouldLog = !isSuccessfulGet || _auditOptions.LogGetRequests;
 
-            // Fire and forget — all values are already captured, no HttpContext access needed
-            _ = Task.Run(async () =>
+            if (shouldLog)
             {
-                try
+                // Build the audit log on the request thread with all captured values
+                var log = new AuditLog
                 {
-                    await auditService.WriteLogAsync(log);
-                }
-                catch (Exception ex)
+                    Id = Guid.NewGuid(),
+                    EventType = DeriveEventType(method, statusCode),
+                    HttpMethod = method,
+                    Endpoint = path,
+                    EntityType = ExtractEntityType(path),
+                    StatusCode = statusCode,
+                    DurationMs = elapsedMs,
+                    IsSuccess = statusCode < 400,
+                    CorrelationId = correlationId,
+                    UserId = userId,
+                    TenantId = tenantId,
+                    Username = username,
+                    IsAdmin = isAdmin,
+                    IpAddress = ipAddress,
+                    UserAgent = userAgent,
+                    Timestamp = DateTime.UtcNow,
+                };
+
+                // Fire and forget — all values are already captured, no HttpContext access needed
+                _ = Task.Run(async () =>
                 {
-                    _logger.LogError(ex, "Failed to log request audit for {Path}", path);
-                }
-            });
+                    try
+                    {
+                        await auditService.WriteLogAsync(log);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to log request audit for {Path}", path);
+                    }
+                });
+            }
         }
     }
 

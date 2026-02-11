@@ -1,14 +1,17 @@
-using System.ComponentModel.DataAnnotations;
+using Core.Domain.Primitives;
 
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// RoleMenuItem entity - controls per-role menu visibility.
+/// RoleMenuItem entity — controls per-role menu visibility.
+/// Extends AuditableEntity so the AuditableEntityInterceptor captures
+/// who changed menu visibility for which role and when.
+///
 /// When IsVisible is true, the menu item is explicitly shown for this role.
 /// When IsVisible is false, it is explicitly hidden (overrides auto-inherit).
 /// If no RoleMenuItem exists for a menu item, auto-inherit by permission applies.
 /// </summary>
-public class RoleMenuItem
+public class RoleMenuItem : AuditableEntity<Guid>
 {
     public Guid RoleId { get; set; }
     public Guid MenuItemId { get; set; }

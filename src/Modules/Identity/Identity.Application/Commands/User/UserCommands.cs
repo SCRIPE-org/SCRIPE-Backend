@@ -1,6 +1,4 @@
-using Core.Application.Abstractions;
 using Core.Application.Messaging;
-using Core.Domain.Entities;
 
 namespace Identity.Application.Commands.User;
 
@@ -18,39 +16,19 @@ public record UpdateUserCommand(
     string? Government,
     string? City,
     string? Notes
-) : ICommand, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.Update;
-    public string AuditEntityType => "User";
-    public string? AuditEntityId => Id;
-}
+) : ICommand;
 
 /// <summary>
 /// Command to delete user (soft delete)
 /// </summary>
-public record DeleteUserCommand(string Id) : ICommand, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.Delete;
-    public string AuditEntityType => "User";
-    public string? AuditEntityId => Id;
-}
+public record DeleteUserCommand(string Id) : ICommand;
 
 /// <summary>
 /// Command to activate/deactivate user
 /// </summary>
-public record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.Update;
-    public string AuditEntityType => "User";
-    public string? AuditEntityId => Id;
-}
+public record SetUserActiveCommand(string Id, bool IsActive) : ICommand;
 
 /// <summary>
 /// Command to unlock a locked user account
 /// </summary>
-public record UnlockUserCommand(string Id) : ICommand, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.AccountUnlocked;
-    public string AuditEntityType => "User";
-    public string? AuditEntityId => Id;
-}
+public record UnlockUserCommand(string Id) : ICommand;

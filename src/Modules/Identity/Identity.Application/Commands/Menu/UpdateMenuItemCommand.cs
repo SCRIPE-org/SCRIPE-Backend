@@ -1,6 +1,4 @@
-using Core.Application.Abstractions;
 using Core.Application.Messaging;
-using Core.Domain.Entities;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -20,8 +18,4 @@ public sealed record UpdateMenuItemCommand(
     string? TenantScopeJson,
     string? FeatureFlag,
     bool IsActive
-) : ICommand, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.Update;
-    public string AuditEntityType => "Menu";
-}
+) : ICommand;

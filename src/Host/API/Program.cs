@@ -41,6 +41,11 @@ builder.Services.AddSignalRConfiguration();
 // Response caching (required by [ResponseCache(VaryByQueryKeys = ...)] on controllers)
 builder.Services.AddResponseCaching();
 
+// Audit options (controls GET request logging per environment)
+builder.Services.Configure<Core.Application.Options.AuditOptions>(
+    builder.Configuration.GetSection("AuditOptions")
+);
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline

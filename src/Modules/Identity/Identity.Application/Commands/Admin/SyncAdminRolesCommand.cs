@@ -1,6 +1,4 @@
-using Core.Application.Abstractions;
 using Core.Application.Messaging;
-using Core.Domain.Entities;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -17,9 +15,4 @@ public record SyncAdminRolesCommand(
     string AdminId,
     IReadOnlyList<RoleAssignmentDto> Assignments,
     string? ScopeTenantId = null
-) : ICommand<bool>, IAuditedCommand
-{
-    public string AuditEventType => AuditEventTypes.Update;
-    public string AuditEntityType => "AdminRole";
-    public string? AuditEntityId => AdminId;
-}
+) : ICommand<bool>;

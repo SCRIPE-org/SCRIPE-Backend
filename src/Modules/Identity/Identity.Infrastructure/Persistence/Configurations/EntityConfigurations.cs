@@ -302,8 +302,11 @@ public class TenantPermissionConfiguration : IEntityTypeConfiguration<TenantPerm
     {
         builder.ToTable("TenantPermissions");
 
-        // Composite primary key
-        builder.HasKey(tp => new { tp.TenantId, tp.PermissionId });
+        // Guid PK from AuditableEntity<Guid>
+        builder.HasKey(tp => tp.Id);
+
+        // Preserve original composite uniqueness
+        builder.HasIndex(tp => new { tp.TenantId, tp.PermissionId }).IsUnique();
 
         builder.HasIndex(tp => tp.TenantId);
         builder.HasIndex(tp => tp.PermissionId);
@@ -328,8 +331,11 @@ public class RoleMenuItemConfiguration : IEntityTypeConfiguration<RoleMenuItem>
     {
         builder.ToTable("RoleMenuItems");
 
-        // Composite primary key
-        builder.HasKey(rm => new { rm.RoleId, rm.MenuItemId });
+        // Guid PK from AuditableEntity<Guid>
+        builder.HasKey(rm => rm.Id);
+
+        // Preserve original composite uniqueness
+        builder.HasIndex(rm => new { rm.RoleId, rm.MenuItemId }).IsUnique();
 
         builder.HasIndex(rm => rm.RoleId);
         builder.HasIndex(rm => rm.MenuItemId);
