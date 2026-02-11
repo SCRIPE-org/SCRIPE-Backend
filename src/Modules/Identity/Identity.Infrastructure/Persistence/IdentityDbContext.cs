@@ -38,6 +38,8 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
     public DbSet<TenantPermission> TenantPermissions => Set<TenantPermission>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
+    public DbSet<TenantMenuOverride> TenantMenuOverrides => Set<TenantMenuOverride>();
+    public DbSet<PageDefinition> PageDefinitions => Set<PageDefinition>();
 
     // Audit Log
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -122,5 +124,29 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.EventType);
         modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.Endpoint, a.Timestamp });
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.CorrelationId);
+
+        // TenantMenuOverride composite unique index
+        modelBuilder
+            .Entity<TenantMenuOverride>()
+            .HasIndex(o => new
+            {
+                o.MenuItemId,
+                o.TenantId,
+                o.AdminId,
+            })
+            .IsUnique();
+
+        // TenantMenuOverride scope index for efficient override resolution
+        modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.Scope);
+
+        // PageDefinition unique href
+        modelBuilder.Entity<PageDefinition>().HasIndex(p => p.Href).IsUnique();
+
+        // MenuOverrideScope stored as string for readability
+        modelBuilder
+            .Entity<TenantMenuOverride>()
+            .Property(o => o.Scope)
+            .HasConversion<string>()
+            .HasMaxLength(50);
     }
 }

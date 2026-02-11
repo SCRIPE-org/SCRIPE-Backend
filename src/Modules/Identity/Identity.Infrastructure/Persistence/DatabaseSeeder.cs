@@ -369,6 +369,33 @@ public class DatabaseSeeder : IHostedService
                     "Manage Link Pages",
                     "إدارة صفحات الروابط"
                 ),
+                CreatePermission(
+                    "menus",
+                    "customize",
+                    "Customize personal menu layout, names, and visibility.",
+                    "تخصيص تخطيط وأسماء ورؤية القائمة الشخصية.",
+                    "Menu Management",
+                    "Customize Own Menu",
+                    "تخصيص القائمة الخاصة"
+                ),
+                CreatePermission(
+                    "menus",
+                    "customize_tenant",
+                    "Customize menu layout for all users in the tenant.",
+                    "تخصيص تخطيط القائمة لجميع مستخدمي المستأجر.",
+                    "Menu Management",
+                    "Customize Tenant Menu",
+                    "تخصيص قائمة المستأجر"
+                ),
+                CreatePermission(
+                    "menus",
+                    "customize_global",
+                    "Customize menu layout for the tenant and all child tenants.",
+                    "تخصيص تخطيط القائمة للمستأجر وجميع المستأجرين الفرعيين.",
+                    "Menu Management",
+                    "Customize Global Menu",
+                    "تخصيص القائمة العامة"
+                ),
                 // === AUDIT MANAGEMENT (2 permissions) ===
                 CreatePermission(
                     "audit",

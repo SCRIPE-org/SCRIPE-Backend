@@ -11,6 +11,8 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
+    private readonly ITenantMenuOverrideRepository _overrideRepository;
+    private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureFlagService _featureFlagService;
@@ -18,6 +20,8 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
     public GetMyMenuQueryHandler(
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
+        ITenantMenuOverrideRepository overrideRepository,
+        ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         IFeatureFlagService featureFlagService
@@ -25,6 +29,8 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
     {
         _menuItemRepository = menuItemRepository;
         _roleMenuItemRepository = roleMenuItemRepository;
+        _overrideRepository = overrideRepository;
+        _tenantRepository = tenantRepository;
         _adminRepository = adminRepository;
         _currentUser = currentUser;
         _featureFlagService = featureFlagService;
@@ -81,13 +87,35 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             )
             .ToList();
 
-        // 5. Build tree structure
+        // 5. Resolve tenant/user overrides
+        var ancestorTenantIds = new List<Guid>();
+        if (adminTenantId.HasValue)
+        {
+            var ancestors = await _tenantRepository.GetHierarchyAsync(adminTenantId.Value, ct);
+            ancestorTenantIds = ancestors
+                .Select(t => t.Id)
+                .Where(id => id != adminTenantId.Value)
+                .ToList();
+        }
+
+        var overrides = await _overrideRepository.GetResolvedOverridesAsync(
+            _currentUser.Id,
+            adminTenantId,
+            ancestorTenantIds,
+            ct
+        );
+
+        // Apply overrides: resolve per menu item (highest priority wins)
+        var resolvedOverrides = ResolveOverrides(overrides);
+        visibleItems = ApplyOverrides(visibleItems, resolvedOverrides);
+
+        // 6. Build tree structure
         var tree = BuildTree(visibleItems, null, adminPermissions, isSuperAdmin);
 
-        // 6. Prune empty parents (parents with no children and no href)
+        // 7. Prune empty parents (parents with no children and no href)
         var prunedTree = PruneEmptyParents(tree);
 
-        // 7. Extract all routes
+        // 8. Extract all routes
         var routes = ExtractRoutes(prunedTree);
 
         return new MyMenuResponse(prunedTree, routes);
@@ -219,5 +247,68 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             routes.AddRange(ExtractRoutes(item.Children));
         }
         return routes;
+    }
+
+    /// <summary>
+    /// Resolve overrides per menu item. Priority: User > Tenant > TenantAndChildren.
+    /// Returns a dictionary keyed by MenuItemId with the winning override.
+    /// </summary>
+    private static Dictionary<Guid, Identity.Domain.Entities.TenantMenuOverride> ResolveOverrides(
+        IReadOnlyList<Identity.Domain.Entities.TenantMenuOverride> overrides
+    )
+    {
+        var result = new Dictionary<Guid, Identity.Domain.Entities.TenantMenuOverride>();
+
+        // Group by menu item
+        var grouped = overrides.GroupBy(o => o.MenuItemId);
+
+        foreach (var group in grouped)
+        {
+            // Pick highest priority: User (0) < Tenant (1) < TenantAndChildren (2)
+            // Lower enum value = higher priority
+            var winner = group.OrderBy(o => o.Scope).First();
+            result[group.Key] = winner;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Apply resolved overrides to menu items.
+    /// Modifies NameEn, NameAr, Order, ParentMenuItemId and removes hidden items.
+    /// </summary>
+    private static List<Identity.Domain.Entities.MenuItem> ApplyOverrides(
+        List<Identity.Domain.Entities.MenuItem> items,
+        Dictionary<Guid, Identity.Domain.Entities.TenantMenuOverride> overrides
+    )
+    {
+        var result = new List<Identity.Domain.Entities.MenuItem>();
+
+        foreach (var item in items)
+        {
+            if (!overrides.TryGetValue(item.Id, out var ov))
+            {
+                result.Add(item);
+                continue;
+            }
+
+            // Skip hidden items
+            if (ov.IsHidden)
+                continue;
+
+            // Apply field overrides (mutate in place, these are already in-memory copies)
+            if (!string.IsNullOrEmpty(ov.NameEnOverride))
+                item.NameEn = ov.NameEnOverride;
+            if (!string.IsNullOrEmpty(ov.NameArOverride))
+                item.NameAr = ov.NameArOverride;
+            if (ov.OrderOverride.HasValue)
+                item.Order = ov.OrderOverride.Value;
+            if (ov.ParentMenuItemIdOverride.HasValue)
+                item.ParentMenuItemId = ov.ParentMenuItemIdOverride.Value;
+
+            result.Add(item);
+        }
+
+        return result;
     }
 }

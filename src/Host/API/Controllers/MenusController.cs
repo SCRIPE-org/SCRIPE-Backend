@@ -230,4 +230,106 @@ public class MenusController : ControllerBase
             }
         );
     }
+
+    // ── Page Definitions ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Get all page definitions for the menu form page picker.
+    /// </summary>
+    [HttpGet("page-definitions")]
+    [AdminOnly]
+    [PermissionRequired("menus.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<PageDefinitionResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPageDefinitions()
+    {
+        var result = await _mediator.Send(new GetPageDefinitionsQuery());
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Page definitions retrieved",
+                data = result.Value,
+            }
+        );
+    }
+
+    // ── Menu Overrides ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// Save (upsert) a menu override for a specific scope.
+    /// </summary>
+    [HttpPost("overrides")]
+    [AdminOnly]
+    [PermissionRequired("menus.customize")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
+    {
+        var result = await _mediator.Send(
+            new SaveMenuOverrideCommand(
+                request.MenuItemId,
+                request.TenantId,
+                request.AdminId,
+                request.Scope,
+                request.NameEnOverride,
+                request.NameArOverride,
+                request.OrderOverride,
+                request.ParentMenuItemIdOverride,
+                request.IsHidden
+            )
+        );
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Menu override saved",
+                data = new { id = result.Value },
+            }
+        );
+    }
+
+    /// <summary>
+    /// Delete a menu override by ID.
+    /// </summary>
+    [HttpDelete("overrides/{id:guid}")]
+    [AdminOnly]
+    [PermissionRequired("menus.customize")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DeleteOverride(Guid id)
+    {
+        var result = await _mediator.Send(new DeleteMenuOverrideCommand(id));
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Menu override deleted",
+                errors = (object?)null,
+            }
+        );
+    }
 }
+
+// ── Request DTOs ─────────────────────────────────────────────────────
+
+public sealed record SaveMenuOverrideRequest(
+    Guid MenuItemId,
+    Guid? TenantId,
+    Guid? AdminId,
+    Identity.Domain.Entities.MenuOverrideScope Scope,
+    string? NameEnOverride,
+    string? NameArOverride,
+    int? OrderOverride,
+    Guid? ParentMenuItemIdOverride,
+    bool IsHidden
+);
