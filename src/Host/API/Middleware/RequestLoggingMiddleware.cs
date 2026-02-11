@@ -136,6 +136,7 @@ public class RequestLoggingMiddleware
             "/favicon.ico",
             "/_framework",
             "/_blazor",
+            "/hubs", // SignalR negotiate/connect — infrastructure, not audit-worthy
         };
 
         return skippedPaths.Any(p =>
