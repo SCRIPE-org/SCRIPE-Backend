@@ -51,9 +51,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
             var entityType = item.EntityType.ToLowerInvariant();
             var result = entityType switch
             {
-                "tenant" => await RestoreAsync(() =>
-                    _recycleBinRepository.RestoreTenantAsync(id, ct)
-                ),
+                "tenant" => await RestoreTenantWithCascadeAsync(id, ct),
                 "admin" => await RestoreAsync(() =>
                     _recycleBinRepository.RestoreAdminAsync(id, ct)
                 ),
@@ -73,5 +71,16 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
     {
         var entity = await restoreFunc();
         return entity != null;
+    }
+
+    private async Task<bool> RestoreTenantWithCascadeAsync(Guid id, CancellationToken ct)
+    {
+        var tenant = await _recycleBinRepository.RestoreTenantAsync(id, ct);
+        if (tenant == null)
+            return false;
+
+        // Cascade-restore all child entities and re-apply guardian flags
+        await _recycleBinRepository.CascadeRestoreTenantChildrenAsync(id, ct);
+        return true;
     }
 }

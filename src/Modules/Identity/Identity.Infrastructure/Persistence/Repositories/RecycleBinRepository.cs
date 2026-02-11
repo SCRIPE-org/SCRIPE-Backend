@@ -124,4 +124,86 @@ public class RecycleBinRepository : IRecycleBinRepository
 
         return entity;
     }
+
+    /// <inheritdoc />
+    public async Task<int> CascadeRestoreTenantChildrenAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var totalRestored = 0;
+
+        // 1. Restore all soft-deleted admins belonging to this tenant
+        var adminsRestored = await _context
+            .Admins.IgnoreQueryFilters()
+            .Where(a => a.IsDeleted && a.TenantId == tenantId)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(a => a.IsDeleted, false)
+                        .SetProperty(a => a.DeletedAt, (DateTime?)null)
+                        .SetProperty(a => a.DeletedBy, (Guid?)null),
+                ct
+            );
+        totalRestored += adminsRestored;
+
+        // 2. Restore all soft-deleted roles belonging to this tenant
+        var rolesRestored = await _context
+            .Roles.IgnoreQueryFilters()
+            .Where(r => r.IsDeleted && r.TenantId == tenantId)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(r => r.IsDeleted, false)
+                        .SetProperty(r => r.DeletedAt, (DateTime?)null)
+                        .SetProperty(r => r.DeletedBy, (Guid?)null),
+                ct
+            );
+        totalRestored += rolesRestored;
+
+        // 3. Restore all soft-deleted users belonging to this tenant
+        var usersRestored = await _context
+            .Users.IgnoreQueryFilters()
+            .Where(u => u.IsDeleted && u.TenantId == tenantId)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(u => u.IsDeleted, false)
+                        .SetProperty(u => u.DeletedAt, (DateTime?)null)
+                        .SetProperty(u => u.DeletedBy, (Guid?)null),
+                ct
+            );
+        totalRestored += usersRestored;
+
+        // 4. Re-apply guardian protection flags on restored roles
+        // Restore super admin role flags (identified by Code pattern "TENANT_SUPER_ADMIN" or IsTenantSuperAdmin was cleared)
+        // Since we can't know original values, look for roles with specific codes
+        await _context
+            .Roles.IgnoreQueryFilters()
+            .Where(r => !r.IsDeleted && r.TenantId == tenantId)
+            .Where(r => r.Code.Contains("SUPER_ADMIN") || r.Code.Contains("super_admin"))
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(r => r.IsPermissionLocked, true)
+                        .SetProperty(r => r.IsTenantSuperAdmin, true)
+                        .SetProperty(r => r.IsDeletable, false),
+                ct
+            );
+
+        // Re-apply default role flags
+        await _context
+            .Roles.IgnoreQueryFilters()
+            .Where(r => !r.IsDeleted && r.TenantId == tenantId)
+            .Where(r => r.Code.Contains("DEFAULT") || r.Code.Contains("default"))
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(r => r.IsDefaultRole, true)
+                        .SetProperty(r => r.IsDeletable, false),
+                ct
+            );
+
+        return totalRestored;
+    }
 }

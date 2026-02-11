@@ -51,7 +51,13 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
     private async Task<Result> RestoreTenantAsync(Guid id, CancellationToken ct)
     {
         var entity = await _recycleBinRepository.RestoreTenantAsync(id, ct);
-        return entity != null ? Result.Success() : Error.NotFound("Deleted tenant not found");
+        if (entity == null)
+            return Error.NotFound("Deleted tenant not found");
+
+        // Cascade-restore all child entities (admins, roles, users) and re-apply guardian flags
+        await _recycleBinRepository.CascadeRestoreTenantChildrenAsync(id, ct);
+
+        return Result.Success();
     }
 
     private async Task<Result> RestoreAdminAsync(Guid id, CancellationToken ct)

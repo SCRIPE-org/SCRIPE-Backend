@@ -47,4 +47,10 @@ public interface IRecycleBinRepository
     /// Restore a soft-deleted role by ID
     /// </summary>
     Task<Role?> RestoreRoleAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Cascade-restore all child entities (admins, roles, users) belonging to a tenant.
+    /// Also re-applies guardian protection flags on restored roles/admins.
+    /// </summary>
+    Task<int> CascadeRestoreTenantChildrenAsync(Guid tenantId, CancellationToken ct = default);
 }

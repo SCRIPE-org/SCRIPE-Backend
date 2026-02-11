@@ -66,6 +66,9 @@ public class HardDeleteCleanupJob : RecurringJobBase
 
         var totalDeleted = 0;
 
+        // Step 0: Unlock all soft-deleted roles & admins past cutoff so Oracle guardian triggers don't block
+        await UnlockDeletedEntitiesAsync(cutoffDate, ct);
+
         // 1. Delete AdminRoles (junction table)
         var adminRolesDeleted = await CleanupAdminRolesAsync(cutoffDate, ct);
         totalDeleted += adminRolesDeleted;
@@ -207,5 +210,50 @@ public class HardDeleteCleanupJob : RecurringJobBase
             .Where(t => !t.ChildTenants.Any(c => !c.IsDeleted)) // No active children
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>
+    /// Clears guardian protection flags on soft-deleted roles and admins past the cutoff date.
+    /// This ensures Oracle triggers won't block the subsequent hard-delete operations.
+    /// Acts as a safety net for entities soft-deleted before protection flag clearing was implemented.
+    /// </summary>
+    private async Task UnlockDeletedEntitiesAsync(DateTime cutoffDate, CancellationToken ct)
+    {
+        // Unlock soft-deleted roles: clear IsPermissionLocked, IsDeletable, IsTenantSuperAdmin, IsDefaultRole
+        var rolesUnlocked = await _context
+            .Roles.Where(r => r.IsDeleted && r.DeletedAt < cutoffDate)
+            .Where(r =>
+                r.IsPermissionLocked || !r.IsDeletable || r.IsTenantSuperAdmin || r.IsDefaultRole
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(r => r.IsPermissionLocked, false)
+                        .SetProperty(r => r.IsDeletable, true)
+                        .SetProperty(r => r.IsTenantSuperAdmin, false)
+                        .SetProperty(r => r.IsDefaultRole, false),
+                ct
+            );
+
+        // Unlock soft-deleted admins: clear IsProtected, IsLastSuperAdminInTenant
+        var adminsUnlocked = await _context
+            .Admins.Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
+            .Where(a => a.IsProtected || a.IsLastSuperAdminInTenant)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(a => a.IsProtected, false)
+                        .SetProperty(a => a.IsLastSuperAdminInTenant, false),
+                ct
+            );
+
+        if (rolesUnlocked > 0 || adminsUnlocked > 0)
+        {
+            Logger.LogInformation(
+                "Unlocked guardian flags on {Roles} roles and {Admins} admins for hard-delete",
+                rolesUnlocked,
+                adminsUnlocked
+            );
+        }
     }
 }

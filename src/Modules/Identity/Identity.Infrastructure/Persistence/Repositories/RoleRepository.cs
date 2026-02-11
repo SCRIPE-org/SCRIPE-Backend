@@ -122,6 +122,8 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         if (tenantIdList.Count == 0)
             return 0;
 
+        // Clear guardian protection flags AND soft-delete in one operation.
+        // This ensures Oracle triggers won't block the hard-delete cleanup job later.
         return await AsQueryable()
             .Where(r =>
                 !r.IsDeleted && r.TenantId.HasValue && tenantIdList.Contains(r.TenantId.Value)
@@ -131,7 +133,12 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
                     setters
                         .SetProperty(r => r.IsDeleted, true)
                         .SetProperty(r => r.DeletedAt, DateTime.UtcNow)
-                        .SetProperty(r => r.DeletedBy, deletedBy),
+                        .SetProperty(r => r.DeletedBy, deletedBy)
+                        // Suspend guardian flags so hard-delete can proceed
+                        .SetProperty(r => r.IsPermissionLocked, false)
+                        .SetProperty(r => r.IsDeletable, true)
+                        .SetProperty(r => r.IsTenantSuperAdmin, false)
+                        .SetProperty(r => r.IsDefaultRole, false),
                 ct
             );
     }
