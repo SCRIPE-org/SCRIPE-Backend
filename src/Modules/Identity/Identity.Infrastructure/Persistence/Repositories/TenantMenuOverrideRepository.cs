@@ -74,8 +74,9 @@ public class TenantMenuOverrideRepository
         return await DbSet.FirstOrDefaultAsync(
             o =>
                 o.MenuItemId == menuItemId
-                && o.TenantId == tenantId
-                && o.AdminId == adminId
+                // Null-safe comparison: Oracle treats NULL = NULL as false
+                && ((!o.TenantId.HasValue && !tenantId.HasValue) || o.TenantId == tenantId)
+                && ((!o.AdminId.HasValue && !adminId.HasValue) || o.AdminId == adminId)
                 && !o.IsDeleted,
             ct
         );
@@ -108,6 +109,13 @@ public class TenantMenuOverrideRepository
                         && (o.TenantId == tenantId || ancestorIds.Contains(o.TenantId.Value))
                         && o.Scope == MenuOverrideScope.TenantAndChildren
                         && o.AdminId == null
+                    )
+                    // Global overrides: both IDs null, TenantAndChildren scope
+                    // (created by super admins — applies to everyone)
+                    || (
+                        !o.TenantId.HasValue
+                        && !o.AdminId.HasValue
+                        && o.Scope == MenuOverrideScope.TenantAndChildren
                     )
                 )
             )
