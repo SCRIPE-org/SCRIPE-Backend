@@ -556,6 +556,79 @@ public class DatabaseSeeder : IHostedService
                     "Restore Deleted Items",
                     "استعادة العناصر المحذوفة"
                 ),
+                // === MENU MANAGEMENT (8 permissions) ===
+                CreatePermission(
+                    "menus",
+                    "view",
+                    "View the menu management settings page.",
+                    "عرض صفحة إعدادات إدارة القوائم.",
+                    "Menu Management",
+                    "View Menus",
+                    "عرض القوائم"
+                ),
+                CreatePermission(
+                    "menus",
+                    "create",
+                    "Create new menu items in the navigation tree.",
+                    "إنشاء عناصر قائمة جديدة في شجرة التنقل.",
+                    "Menu Management",
+                    "Create Menu Items",
+                    "إنشاء عناصر القائمة"
+                ),
+                CreatePermission(
+                    "menus",
+                    "update",
+                    "Edit existing menu items (name, icon, href, order).",
+                    "تعديل عناصر القائمة الحالية (الاسم، الأيقونة، الرابط، الترتيب).",
+                    "Menu Management",
+                    "Update Menu Items",
+                    "تعديل عناصر القائمة"
+                ),
+                CreatePermission(
+                    "menus",
+                    "delete",
+                    "Delete menu items from the navigation tree.",
+                    "حذف عناصر القائمة من شجرة التنقل.",
+                    "Menu Management",
+                    "Delete Menu Items",
+                    "حذف عناصر القائمة"
+                ),
+                CreatePermission(
+                    "menus",
+                    "manage_links",
+                    "Manage menu item links and page associations.",
+                    "إدارة روابط عناصر القائمة وارتباطات الصفحات.",
+                    "Menu Management",
+                    "Manage Menu Links",
+                    "إدارة روابط القائمة"
+                ),
+                CreatePermission(
+                    "menus",
+                    "customize",
+                    "Customize menu item appearance (rename, hide) for yourself only.",
+                    "تخصيص مظهر عناصر القائمة (إعادة التسمية، الإخفاء) لنفسك فقط.",
+                    "Menu Management",
+                    "Customize My Menu",
+                    "تخصيص قائمتي"
+                ),
+                CreatePermission(
+                    "menus",
+                    "customize_tenant",
+                    "Customize menu item appearance for all admins in your tenant.",
+                    "تخصيص مظهر عناصر القائمة لجميع المشرفين في مستأجرك.",
+                    "Menu Management",
+                    "Customize Tenant Menu",
+                    "تخصيص قائمة المستأجر"
+                ),
+                CreatePermission(
+                    "menus",
+                    "customize_global",
+                    "Customize menu item appearance for your tenant and all child tenants.",
+                    "تخصيص مظهر عناصر القائمة لمستأجرك وجميع المستأجرين الفرعيين.",
+                    "Menu Management",
+                    "Customize Global Menu",
+                    "تخصيص القائمة العامة"
+                ),
             };
             _logger.LogInformation(
                 "Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and {permissionsCount} permissions...",

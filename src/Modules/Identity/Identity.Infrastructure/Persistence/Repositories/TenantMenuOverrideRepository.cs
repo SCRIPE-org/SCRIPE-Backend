@@ -102,10 +102,10 @@ public class TenantMenuOverrideRepository
                         && o.Scope == MenuOverrideScope.Tenant
                         && o.AdminId == null
                     )
-                    // TenantAndChildren scope: ancestor match
+                    // TenantAndChildren scope: own tenant OR ancestor match
                     || (
                         o.TenantId.HasValue
-                        && ancestorIds.Contains(o.TenantId.Value)
+                        && (o.TenantId == tenantId || ancestorIds.Contains(o.TenantId.Value))
                         && o.Scope == MenuOverrideScope.TenantAndChildren
                         && o.AdminId == null
                     )

@@ -30,7 +30,24 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
         if (menuItem == null)
             return Error.NotFound("MenuItem", request.MenuItemId);
 
-        // 2. Auto-populate identity from current user based on scope
+        // 2. Per-scope permission check (super admins bypass)
+        if (!_currentUser.IsSuperAdmin)
+        {
+            var requiredPermission = request.Scope switch
+            {
+                MenuOverrideScope.User => "menus.customize",
+                MenuOverrideScope.Tenant => "menus.customize_tenant",
+                MenuOverrideScope.TenantAndChildren => "menus.customize_global",
+                _ => "menus.customize",
+            };
+
+            if (!_currentUser.HasPermission(requiredPermission))
+                return Error.Forbidden(
+                    $"Permission '{requiredPermission}' is required for {request.Scope} scope"
+                );
+        }
+
+        // 3. Auto-populate identity from current user based on scope
         Guid? adminId = null;
         Guid? tenantId = null;
 
