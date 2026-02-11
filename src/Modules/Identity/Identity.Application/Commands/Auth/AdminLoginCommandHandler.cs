@@ -67,6 +67,19 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return Error.Unauthorized("Invalid username or password");
         }
 
+        // Block deactivated admins from logging in
+        if (!admin.IsActive)
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Username,
+                false,
+                true,
+                "Account deactivated",
+                ct
+            );
+            return Error.Unauthorized("Account is deactivated");
+        }
+
         // Check if locked out
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {

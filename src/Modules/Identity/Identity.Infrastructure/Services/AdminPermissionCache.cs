@@ -254,6 +254,18 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
                 return;
             }
 
+            // Guard: do not grant permissions to deactivated or soft-deleted admins
+            if (!admin.IsActive || admin.IsDeleted)
+            {
+                _logger.LogWarning(
+                    "Cache miss for admin {AdminId} — admin is {Status}, caching empty permissions",
+                    adminId,
+                    admin.IsDeleted ? "deleted" : "deactivated"
+                );
+                PrimeCache(adminId, [], []);
+                return;
+            }
+
             var tokenData = securityService.ExtractTokenData(admin);
             PrimeCache(
                 adminId,

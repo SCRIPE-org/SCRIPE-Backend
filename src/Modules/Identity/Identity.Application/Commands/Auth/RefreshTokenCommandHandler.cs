@@ -85,6 +85,10 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             if (admin == null)
                 return Error.Unauthorized("Admin not found");
 
+            // Block deactivated or soft-deleted admins from refreshing tokens
+            if (!admin.IsActive || admin.IsDeleted)
+                return Error.Unauthorized("Account is deactivated");
+
             // Extract security data and refresh the cache
             var tokenData = _adminSecurityService.ExtractTokenData(admin);
 

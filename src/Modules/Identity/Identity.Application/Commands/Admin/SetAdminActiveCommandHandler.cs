@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -17,13 +18,15 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public SetAdminActiveCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IAuditService auditService
+        IAuditService auditService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
@@ -31,6 +34,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _auditService = auditService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result> Handle(SetAdminActiveCommand request, CancellationToken ct)
@@ -93,6 +97,12 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
 
         admin.IsActive = request.IsActive;
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Invalidate cache on deactivation so permissions are immediately revoked
+        if (!request.IsActive)
+        {
+            _permissionCache.InvalidateAdmin(id);
+        }
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.AdminStatusChanged,

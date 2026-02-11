@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.RecycleBin;
@@ -22,14 +23,17 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public BulkRestoreDeletedItemsCommandHandler(
         IRecycleBinRepository recycleBinRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IAdminPermissionCache permissionCache
     )
     {
         _recycleBinRepository = recycleBinRepository;
         _idEncryption = idEncryption;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result<int>> Handle(
@@ -62,6 +66,12 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
 
             if (result)
                 restoredCount++;
+        }
+
+        // Invalidate all caches — bulk restore can affect admins and roles
+        if (restoredCount > 0)
+        {
+            _permissionCache.InvalidateAll();
         }
 
         return restoredCount;

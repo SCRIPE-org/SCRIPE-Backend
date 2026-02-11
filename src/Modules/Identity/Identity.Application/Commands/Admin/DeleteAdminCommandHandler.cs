@@ -17,13 +17,15 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public DeleteAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        ITenantGuardianService guardianService
+        ITenantGuardianService guardianService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
@@ -31,6 +33,7 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _guardianService = guardianService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result> Handle(DeleteAdminCommand request, CancellationToken ct)
@@ -48,28 +51,34 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
         }
 
         // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.delete", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.delete",
+            ct
+        );
         if (accessibleTenantIds != null)
         {
-             var adminTenantIds = admin.AdminRoles
-                .Where(ar => ar.TenantId.HasValue)
+            var adminTenantIds = admin
+                .AdminRoles.Where(ar => ar.TenantId.HasValue)
                 .Select(ar => ar.TenantId.Value)
                 .ToList();
 
-             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-             {
-                  return Error.NotFound("Admin not found");
-             }
+            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+            {
+                return Error.NotFound("Admin not found");
+            }
 
-             if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
-             {
-                  return Error.NotFound("Admin not found"); 
-             }
+            if (
+                adminTenantIds.Count > 0
+                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
+            )
+            {
+                return Error.NotFound("Admin not found");
+            }
 
-             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-             {
-                 return Error.NotFound("Admin not found");
-             }
+            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+            {
+                return Error.NotFound("Admin not found");
+            }
         }
 
         // Guardian validation: block deletion of protected or last super admin
@@ -84,6 +93,9 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
 
         _adminRepository.Delete(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Immediately revoke cached permissions for the deleted admin
+        _permissionCache.InvalidateAdmin(id);
 
         // Recalculate cached flags after deletion
         await _guardianService.RecalculateLastSuperAdminFlags(tenantId, ct);

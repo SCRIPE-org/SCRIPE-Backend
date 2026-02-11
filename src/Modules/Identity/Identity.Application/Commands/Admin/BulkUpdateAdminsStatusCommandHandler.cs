@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Entities;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -11,14 +12,17 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IAuditService _auditService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public BulkUpdateAdminsStatusCommandHandler(
         IAdminRepository adminRepository,
-        IAuditService auditService
+        IAuditService auditService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
         _auditService = auditService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result<int>> Handle(
@@ -33,6 +37,12 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
             request.CurrentStatus,
             ct
         );
+
+        // Invalidate all caches on bulk deactivation (individual IDs not available)
+        if (!request.IsActive && count > 0)
+        {
+            _permissionCache.InvalidateAll();
+        }
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.BulkAdminStatusUpdate,

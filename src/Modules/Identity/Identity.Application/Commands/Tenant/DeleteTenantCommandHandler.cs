@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Tenant;
@@ -22,6 +23,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public DeleteTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -32,7 +34,8 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IAdminPermissionCache permissionCache
     )
     {
         _tenantRepository = tenantRepository;
@@ -44,6 +47,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         _dataScopeService = dataScopeService;
         _auditService = auditService;
         _currentUser = currentUser;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result> Handle(DeleteTenantCommand request, CancellationToken ct)
@@ -154,6 +158,9 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         // Finally delete the target tenant
         _tenantRepository.Delete(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Invalidate all cached permissions — tenant deletion affects multiple admins
+        _permissionCache.InvalidateAll();
 
         return Result.Success();
     }

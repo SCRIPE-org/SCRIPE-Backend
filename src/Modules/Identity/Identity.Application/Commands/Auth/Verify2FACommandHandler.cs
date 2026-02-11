@@ -67,6 +67,12 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             return Error.Unauthorized("Invalid credentials");
         }
 
+        // Block deactivated admins
+        if (!admin.IsActive)
+        {
+            return Error.Unauthorized("Account is deactivated");
+        }
+
         // Check if locked out
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {

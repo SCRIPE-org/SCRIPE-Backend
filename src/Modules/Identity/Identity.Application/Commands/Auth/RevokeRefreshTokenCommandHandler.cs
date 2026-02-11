@@ -1,6 +1,8 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
@@ -12,14 +14,17 @@ public sealed class RevokeRefreshTokenCommandHandler : ICommandHandler<RevokeRef
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public RevokeRefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IAdminPermissionCache permissionCache
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
         _unitOfWork = unitOfWork;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result> Handle(RevokeRefreshTokenCommand request, CancellationToken ct)
@@ -37,6 +42,13 @@ public sealed class RevokeRefreshTokenCommandHandler : ICommandHandler<RevokeRef
             token.RevokedReason = "User logged out";
             token.IsActive = false;
             await _unitOfWork.SaveChangesAsync(ct);
+
+            // Defense-in-depth: clear cached permissions on logout
+            // If access token is stolen, attacker gets empty permissions
+            if (token.AdminId.HasValue)
+            {
+                _permissionCache.InvalidateAdmin(token.AdminId.Value);
+            }
         }
 
         return Result.Success();
