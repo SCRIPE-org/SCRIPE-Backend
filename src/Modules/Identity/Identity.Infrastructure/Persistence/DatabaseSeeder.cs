@@ -387,15 +387,6 @@ public class DatabaseSeeder : IHostedService
                     "Customize Tenant Menu",
                     "تخصيص قائمة المستأجر"
                 ),
-                CreatePermission(
-                    "menus",
-                    "customize_global",
-                    "Customize menu layout for the tenant and all child tenants.",
-                    "تخصيص تخطيط القائمة للمستأجر وجميع المستأجرين الفرعيين.",
-                    "Menu Management",
-                    "Customize Global Menu",
-                    "تخصيص القائمة العامة"
-                ),
                 // === AUDIT MANAGEMENT (2 permissions) ===
                 CreatePermission(
                     "audit",

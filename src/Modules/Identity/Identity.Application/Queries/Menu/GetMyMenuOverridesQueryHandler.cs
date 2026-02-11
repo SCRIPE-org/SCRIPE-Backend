@@ -10,17 +10,14 @@ public sealed class GetMyMenuOverridesQueryHandler
     : IQueryHandler<GetMyMenuOverridesQuery, IReadOnlyList<MenuOverrideDto>>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
-    private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
 
     public GetMyMenuOverridesQueryHandler(
         ITenantMenuOverrideRepository overrideRepository,
-        ITenantRepository tenantRepository,
         ICurrentUser currentUser
     )
     {
         _overrideRepository = overrideRepository;
-        _tenantRepository = tenantRepository;
         _currentUser = currentUser;
     }
 
@@ -31,21 +28,10 @@ public sealed class GetMyMenuOverridesQueryHandler
     {
         var adminTenantId = _currentUser.TenantId;
 
-        // Get ancestor tenant IDs for TenantAndChildren scope resolution
-        var ancestorTenantIds = new List<Guid>();
-        if (adminTenantId.HasValue)
-        {
-            var ancestors = await _tenantRepository.GetHierarchyAsync(adminTenantId.Value, ct);
-            ancestorTenantIds = ancestors
-                .Select(t => t.Id)
-                .Where(id => id != adminTenantId.Value)
-                .ToList();
-        }
-
+        // Simple 2-level query: personal (User) + organization (Tenant)
         var overrides = await _overrideRepository.GetResolvedOverridesAsync(
             _currentUser.Id,
             adminTenantId,
-            ancestorTenantIds,
             ct
         );
 
@@ -53,6 +39,8 @@ public sealed class GetMyMenuOverridesQueryHandler
             .Select(o => new MenuOverrideDto(
                 o.Id,
                 o.MenuItemId,
+                o.TenantId,
+                o.AdminId,
                 o.Scope.ToString(),
                 o.NameEnOverride,
                 o.NameArOverride,

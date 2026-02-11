@@ -37,7 +37,6 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
             {
                 MenuOverrideScope.User => "menus.customize",
                 MenuOverrideScope.Tenant => "menus.customize_tenant",
-                MenuOverrideScope.TenantAndChildren => "menus.customize_global",
                 _ => "menus.customize",
             };
 
@@ -50,9 +49,9 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
             if (existing.Scope == MenuOverrideScope.User && existing.AdminId != _currentUser.Id)
                 return Error.Forbidden("You can only delete your own user-scope overrides");
 
-            // Tenant/T&C overrides: must belong to the admin's own tenant
+            // Tenant overrides: must belong to the admin's own tenant
             if (
-                existing.Scope is MenuOverrideScope.Tenant or MenuOverrideScope.TenantAndChildren
+                existing.Scope == MenuOverrideScope.Tenant
                 && existing.TenantId != _currentUser.TenantId
             )
                 return Error.Forbidden("You can only delete overrides for your own tenant");

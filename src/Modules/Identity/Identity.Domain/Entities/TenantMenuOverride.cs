@@ -6,13 +6,12 @@ namespace Identity.Domain.Entities;
 /// <summary>
 /// Per-tenant/per-user override for menu items.
 /// Allows customization of menu names, order, parent, and visibility
-/// at three scope levels: User, Tenant, TenantAndChildren.
+/// at two scope levels: User (personal) and Tenant (organization).
 ///
 /// Resolution order (highest priority wins):
 ///   1. User override (AdminId = current user)
-///   2. Tenant override (TenantId = my tenant, Scope = Tenant)
-///   3. TenantAndChildren override (walk parent chain)
-///   4. Base MenuItem definition (fallback)
+///   2. Tenant override (TenantId = my tenant)
+///   3. Base MenuItem definition (fallback)
 /// </summary>
 public class TenantMenuOverride : AuditableEntity<Guid>
 {
@@ -23,15 +22,14 @@ public class TenantMenuOverride : AuditableEntity<Guid>
 
     /// <summary>
     /// Tenant that owns this override.
-    /// Required for Tenant and TenantAndChildren scopes.
-    /// Also set for User scope (to identify which tenant's admin).
+    /// Required for Tenant scope. Null for User scope.
     /// </summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>
     /// Admin who created this override.
     /// Only set when Scope = User (personal customization).
-    /// Null for Tenant and TenantAndChildren scopes.
+    /// Null for Tenant scope.
     /// </summary>
     public Guid? AdminId { get; set; }
 

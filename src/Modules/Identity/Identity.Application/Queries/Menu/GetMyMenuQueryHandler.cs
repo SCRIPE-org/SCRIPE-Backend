@@ -12,7 +12,6 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
     private readonly ITenantMenuOverrideRepository _overrideRepository;
-    private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureFlagService _featureFlagService;
@@ -21,7 +20,6 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
         ITenantMenuOverrideRepository overrideRepository,
-        ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         IFeatureFlagService featureFlagService
@@ -30,7 +28,6 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         _menuItemRepository = menuItemRepository;
         _roleMenuItemRepository = roleMenuItemRepository;
         _overrideRepository = overrideRepository;
-        _tenantRepository = tenantRepository;
         _adminRepository = adminRepository;
         _currentUser = currentUser;
         _featureFlagService = featureFlagService;
@@ -87,21 +84,10 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             )
             .ToList();
 
-        // 5. Resolve tenant/user overrides
-        var ancestorTenantIds = new List<Guid>();
-        if (adminTenantId.HasValue)
-        {
-            var ancestors = await _tenantRepository.GetHierarchyAsync(adminTenantId.Value, ct);
-            ancestorTenantIds = ancestors
-                .Select(t => t.Id)
-                .Where(id => id != adminTenantId.Value)
-                .ToList();
-        }
-
+        // 5. Resolve tenant/user overrides (simple 2-level: User > Tenant)
         var overrides = await _overrideRepository.GetResolvedOverridesAsync(
             _currentUser.Id,
             adminTenantId,
-            ancestorTenantIds,
             ct
         );
 
@@ -250,7 +236,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
     }
 
     /// <summary>
-    /// Resolve overrides per menu item. Priority: User > Tenant > TenantAndChildren.
+    /// Resolve overrides per menu item. Priority: User > Tenant.
     /// Returns a dictionary keyed by MenuItemId with the winning override.
     /// </summary>
     private static Dictionary<Guid, Identity.Domain.Entities.TenantMenuOverride> ResolveOverrides(
@@ -264,7 +250,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
 
         foreach (var group in grouped)
         {
-            // Pick highest priority: User (0) < Tenant (1) < TenantAndChildren (2)
+            // Pick highest priority: User (0) beats Tenant (1)
             // Lower enum value = higher priority
             var winner = group.OrderBy(o => o.Scope).First();
             result[group.Key] = winner;

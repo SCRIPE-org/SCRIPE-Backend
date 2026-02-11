@@ -47,23 +47,11 @@ public class TenantMenuOverrideRepository
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<TenantMenuOverride>> GetAncestorOverridesAsync(
-        IEnumerable<Guid> ancestorTenantIds,
-        CancellationToken ct = default
-    )
-    {
-        var ids = ancestorTenantIds.ToList();
-        return await AsNoTracking()
-            .Where(o =>
-                o.TenantId.HasValue
-                && ids.Contains(o.TenantId.Value)
-                && o.Scope == MenuOverrideScope.TenantAndChildren
-                && o.AdminId == null
-                && !o.IsDeleted
-            )
-            .ToListAsync(ct);
-    }
-
+    /// <summary>
+    /// Find an override by its composite key (MenuItemId + TenantId + AdminId).
+    /// Includes soft-deleted records so the upsert logic can resurrect them
+    /// instead of hitting a unique constraint violation.
+    /// </summary>
     public async Task<TenantMenuOverride?> FindByKeyAsync(
         Guid menuItemId,
         Guid? tenantId,
@@ -76,46 +64,32 @@ public class TenantMenuOverrideRepository
                 o.MenuItemId == menuItemId
                 // Null-safe comparison: Oracle treats NULL = NULL as false
                 && ((!o.TenantId.HasValue && !tenantId.HasValue) || o.TenantId == tenantId)
-                && ((!o.AdminId.HasValue && !adminId.HasValue) || o.AdminId == adminId)
-                && !o.IsDeleted,
+                && ((!o.AdminId.HasValue && !adminId.HasValue) || o.AdminId == adminId),
             ct
         );
     }
 
+    /// <summary>
+    /// Get all overrides relevant for a specific admin's menu.
+    /// Simple 2-clause query: personal (User) + organization (Tenant).
+    /// </summary>
     public async Task<IReadOnlyList<TenantMenuOverride>> GetResolvedOverridesAsync(
         Guid? adminId,
         Guid? tenantId,
-        IEnumerable<Guid> ancestorTenantIds,
         CancellationToken ct = default
     )
     {
-        var ancestorIds = ancestorTenantIds.ToList();
-
         return await AsNoTracking()
             .Where(o =>
                 !o.IsDeleted
                 && (
-                    // User scope: exact admin match
+                    // Personal: exact admin match
                     (o.AdminId == adminId && o.Scope == MenuOverrideScope.User)
-                    // Tenant scope: exact tenant match
+                    // Organization: exact tenant match (adminId is null for tenant-scope)
                     || (
                         o.TenantId == tenantId
                         && o.Scope == MenuOverrideScope.Tenant
-                        && o.AdminId == null
-                    )
-                    // TenantAndChildren scope: own tenant OR ancestor match
-                    || (
-                        o.TenantId.HasValue
-                        && (o.TenantId == tenantId || ancestorIds.Contains(o.TenantId.Value))
-                        && o.Scope == MenuOverrideScope.TenantAndChildren
-                        && o.AdminId == null
-                    )
-                    // Global overrides: both IDs null, TenantAndChildren scope
-                    // (created by super admins — applies to everyone)
-                    || (
-                        !o.TenantId.HasValue
                         && !o.AdminId.HasValue
-                        && o.Scope == MenuOverrideScope.TenantAndChildren
                     )
                 )
             )

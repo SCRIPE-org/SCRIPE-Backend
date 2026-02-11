@@ -76,7 +76,7 @@ public class MenusController : ControllerBase
 
     /// <summary>
     /// Get all menu overrides for the current authenticated admin.
-    /// Returns overrides across all applicable scopes (User, Tenant, TenantAndChildren).
+    /// Returns overrides across applicable scopes (User, Tenant).
     /// </summary>
     [HttpGet("overrides/my")]
     [Authorize]
@@ -271,8 +271,6 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(
             new SaveMenuOverrideCommand(
                 request.MenuItemId,
-                request.TenantId,
-                request.AdminId,
                 request.Scope,
                 request.NameEnOverride,
                 request.NameArOverride,
@@ -334,8 +332,6 @@ public class MenusController : ControllerBase
 
 public sealed record SaveMenuOverrideRequest(
     Guid MenuItemId,
-    Guid? TenantId,
-    Guid? AdminId,
     Identity.Domain.Entities.MenuOverrideScope Scope,
     string? NameEnOverride,
     string? NameArOverride,

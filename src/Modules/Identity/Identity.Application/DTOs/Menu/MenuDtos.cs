@@ -32,10 +32,13 @@ public sealed record MyMenuResponse(
 
 /// <summary>
 /// Response DTO for menu overrides (used in admin tree to show override indicators).
+/// Includes TenantId/AdminId so frontend can identify override ownership.
 /// </summary>
 public sealed record MenuOverrideDto(
     Guid Id,
     Guid MenuItemId,
+    Guid? TenantId,
+    Guid? AdminId,
     string Scope,
     string? NameEnOverride,
     string? NameArOverride,

@@ -5,6 +5,7 @@ namespace Identity.Domain.Interfaces;
 
 /// <summary>
 /// Repository interface for TenantMenuOverride entity.
+/// Simplified for 2-scope model (User + Tenant).
 /// </summary>
 public interface ITenantMenuOverrideRepository : IRepository<TenantMenuOverride, Guid>
 {
@@ -25,20 +26,10 @@ public interface ITenantMenuOverrideRepository : IRepository<TenantMenuOverride,
     );
 
     /// <summary>
-    /// Get overrides visible to a specific tenant (Tenant + TenantAndChildren scopes).
-    /// Includes overrides from parent tenants with TenantAndChildren scope.
+    /// Get overrides for a specific tenant (Tenant scope only).
     /// </summary>
     Task<IReadOnlyList<TenantMenuOverride>> GetByTenantIdAsync(
         Guid tenantId,
-        CancellationToken ct = default
-    );
-
-    /// <summary>
-    /// Get overrides from ancestor tenants with TenantAndChildren scope.
-    /// Used during override resolution to walk the parent chain.
-    /// </summary>
-    Task<IReadOnlyList<TenantMenuOverride>> GetAncestorOverridesAsync(
-        IEnumerable<Guid> ancestorTenantIds,
         CancellationToken ct = default
     );
 
@@ -55,12 +46,12 @@ public interface ITenantMenuOverrideRepository : IRepository<TenantMenuOverride,
 
     /// <summary>
     /// Get ALL overrides relevant for resolving a specific admin's menu.
-    /// Combines: User overrides (AdminId match) + Tenant overrides + Ancestor TenantAndChildren.
+    /// Combines: User overrides (AdminId match) + Tenant overrides (TenantId match).
+    /// Simple 2-level resolution — no ancestor walking.
     /// </summary>
     Task<IReadOnlyList<TenantMenuOverride>> GetResolvedOverridesAsync(
         Guid? adminId,
         Guid? tenantId,
-        IEnumerable<Guid> ancestorTenantIds,
         CancellationToken ct = default
     );
 }

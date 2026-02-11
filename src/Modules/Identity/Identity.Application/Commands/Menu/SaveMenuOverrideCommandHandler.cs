@@ -41,7 +41,6 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
             {
                 MenuOverrideScope.User => "menus.customize",
                 MenuOverrideScope.Tenant => "menus.customize_tenant",
-                MenuOverrideScope.TenantAndChildren => "menus.customize_global",
                 _ => "menus.customize",
             };
 
@@ -51,45 +50,41 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
                 );
         }
 
-        // 3. Auto-populate identity from current user based on scope
-        //    Super admins have no TenantId, so:
-        //    - Tenant scope → falls back to User scope (personal override)
-        //    - TenantAndChildren scope → stored as global (both IDs null = applies to everyone)
+        // 3. Determine identity based on scope (auto from JWT)
         Guid? adminId = null;
         Guid? tenantId = null;
-        var effectiveScope = request.Scope;
 
         switch (request.Scope)
         {
             case MenuOverrideScope.User:
-                adminId = request.AdminId ?? _currentUser.Id;
+                adminId = _currentUser.Id;
                 if (!adminId.HasValue)
                     return Error.Validation("Cannot determine AdminId for User scope");
                 break;
 
             case MenuOverrideScope.Tenant:
-                tenantId = request.TenantId ?? _currentUser.TenantId;
+                tenantId = _currentUser.TenantId;
                 if (!tenantId.HasValue)
-                {
-                    // Super admin (no tenant) — fall back to personal override
-                    adminId = _currentUser.Id;
-                    if (!adminId.HasValue)
-                        return Error.Validation("Cannot determine AdminId for fallback User scope");
-                    effectiveScope = MenuOverrideScope.User;
-                }
+                    return Error.Validation(
+                        "Organization scope requires a tenant. "
+                            + "Super admins should edit the base menu directly."
+                    );
                 break;
 
-            case MenuOverrideScope.TenantAndChildren:
-                tenantId = request.TenantId ?? _currentUser.TenantId;
-                if (!tenantId.HasValue)
-                {
-                    // Super admin (no tenant) — global override (both IDs null = applies to all)
-                    // adminId and tenantId remain null → this is a system-wide override
-                }
-                break;
+            default:
+                return Error.Validation($"Invalid scope: {request.Scope}");
         }
 
-        // 4. Try to find existing override (upsert)
+        // 4. Enforce: User scope cannot set order/parent overrides
+        var orderOverride = request.OrderOverride;
+        var parentOverride = request.ParentMenuItemIdOverride;
+        if (request.Scope == MenuOverrideScope.User)
+        {
+            orderOverride = null;
+            parentOverride = null;
+        }
+
+        // 5. Try to find existing override (upsert)
         var existing = await _overrideRepository.FindByKeyAsync(
             request.MenuItemId,
             tenantId,
@@ -99,12 +94,13 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
 
         if (existing != null)
         {
-            // Update existing override
-            existing.Scope = effectiveScope;
+            // Update existing override (or resurrect if soft-deleted)
+            existing.IsDeleted = false; // Resurrect if soft-deleted
+            existing.Scope = request.Scope;
             existing.NameEnOverride = request.NameEnOverride;
             existing.NameArOverride = request.NameArOverride;
-            existing.OrderOverride = request.OrderOverride;
-            existing.ParentMenuItemIdOverride = request.ParentMenuItemIdOverride;
+            existing.OrderOverride = orderOverride;
+            existing.ParentMenuItemIdOverride = parentOverride;
             existing.IsHidden = request.IsHidden;
             existing.ModifiedAt = DateTime.UtcNow;
 
@@ -113,18 +109,18 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
             return existing.Id;
         }
 
-        // 5. Create new override
+        // 6. Create new override
         var newOverride = new TenantMenuOverride
         {
             Id = Guid.NewGuid(),
             MenuItemId = request.MenuItemId,
             TenantId = tenantId,
             AdminId = adminId,
-            Scope = effectiveScope,
+            Scope = request.Scope,
             NameEnOverride = request.NameEnOverride,
             NameArOverride = request.NameArOverride,
-            OrderOverride = request.OrderOverride,
-            ParentMenuItemIdOverride = request.ParentMenuItemIdOverride,
+            OrderOverride = orderOverride,
+            ParentMenuItemIdOverride = parentOverride,
             IsHidden = request.IsHidden,
             CreatedAt = DateTime.UtcNow,
         };
