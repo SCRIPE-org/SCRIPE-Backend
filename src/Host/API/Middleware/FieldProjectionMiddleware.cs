@@ -13,7 +13,10 @@ public class FieldProjectionMiddleware
     private readonly RequestDelegate _next;
     private readonly ILogger<FieldProjectionMiddleware> _logger;
 
-    public FieldProjectionMiddleware(RequestDelegate next, ILogger<FieldProjectionMiddleware> logger)
+    public FieldProjectionMiddleware(
+        RequestDelegate next,
+        ILogger<FieldProjectionMiddleware> logger
+    )
     {
         _next = next;
         _logger = logger;
@@ -33,7 +36,7 @@ public class FieldProjectionMiddleware
 
         // Merge restricted fields from:
         // 1. HttpContext.Items["RestrictedFields"] (set by authorization layer)
-        // 2. ICurrentUser.RestrictedFields (from JWT claim, keyed by resource)
+        // 2. ICurrentUser.RestrictedFields (from server-side cache, keyed by resource)
         var restrictedFieldsSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // Source 1: HttpContext.Items (legacy/authorization layer)
@@ -45,15 +48,21 @@ public class FieldProjectionMiddleware
             }
         }
 
-        // Source 2: JWT Claim (ICurrentUser.RestrictedFields)
-        if (!string.IsNullOrEmpty(resource) && currentUser.RestrictedFields.TryGetValue(resource, out var jwtRestrictions))
+        // Source 2: Server-side cache (ICurrentUser.RestrictedFields)
+        if (
+            !string.IsNullOrEmpty(resource)
+            && currentUser.RestrictedFields.TryGetValue(resource, out var jwtRestrictions)
+        )
         {
             foreach (var field in jwtRestrictions)
             {
                 restrictedFieldsSet.Add(field);
             }
-            _logger.LogDebug("FLS: Applying {Count} restricted fields for resource '{Resource}'", 
-                jwtRestrictions.Count, resource);
+            _logger.LogDebug(
+                "FLS: Applying {Count} restricted fields for resource '{Resource}'",
+                jwtRestrictions.Count,
+                resource
+            );
         }
 
         if (restrictedFieldsSet.Count == 0)
@@ -72,9 +81,11 @@ public class FieldProjectionMiddleware
             await _next(context);
 
             // Only process JSON responses
-            if (context.Response.ContentType?.Contains("application/json") == true && 
-                context.Response.StatusCode >= 200 && 
-                context.Response.StatusCode < 300)
+            if (
+                context.Response.ContentType?.Contains("application/json") == true
+                && context.Response.StatusCode >= 200
+                && context.Response.StatusCode < 300
+            )
             {
                 newBodyStream.Seek(0, SeekOrigin.Begin);
                 var responseBody = await new StreamReader(newBodyStream).ReadToEndAsync();
@@ -83,11 +94,14 @@ public class FieldProjectionMiddleware
                 {
                     try
                     {
-                        var filteredBody = FilterRestrictedFields(responseBody, restrictedFieldsSet);
-                        
+                        var filteredBody = FilterRestrictedFields(
+                            responseBody,
+                            restrictedFieldsSet
+                        );
+
                         var bytes = System.Text.Encoding.UTF8.GetBytes(filteredBody);
                         context.Response.ContentLength = bytes.Length;
-                        
+
                         await originalBodyStream.WriteAsync(bytes);
                     }
                     catch (JsonException ex)
@@ -118,32 +132,38 @@ public class FieldProjectionMiddleware
     private string FilterRestrictedFields(string json, HashSet<string> restrictedFields)
     {
         var node = JsonNode.Parse(json);
-        if (node == null) return json;
+        if (node == null)
+            return json;
 
         FilterNode(node, restrictedFields, "");
-        
-        return node.ToJsonString(new JsonSerializerOptions 
-        { 
-            WriteIndented = false,
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        });
+
+        return node.ToJsonString(
+            new JsonSerializerOptions
+            {
+                WriteIndented = false,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            }
+        );
     }
 
     private void FilterNode(JsonNode? node, HashSet<string> restrictedFields, string path)
     {
-        if (node == null) return;
+        if (node == null)
+            return;
 
         if (node is JsonObject obj)
         {
             var keysToRemove = new List<string>();
-            
+
             foreach (var prop in obj)
             {
                 var fieldPath = string.IsNullOrEmpty(path) ? prop.Key : $"{path}.{prop.Key}";
-                
+
                 // Check if this field should be restricted
-                if (restrictedFields.Contains(prop.Key, StringComparer.OrdinalIgnoreCase) ||
-                    restrictedFields.Contains(fieldPath, StringComparer.OrdinalIgnoreCase))
+                if (
+                    restrictedFields.Contains(prop.Key, StringComparer.OrdinalIgnoreCase)
+                    || restrictedFields.Contains(fieldPath, StringComparer.OrdinalIgnoreCase)
+                )
                 {
                     keysToRemove.Add(prop.Key);
                 }
@@ -179,11 +199,14 @@ public class FieldProjectionMiddleware
 
         // Split path and find the resource segment (typically after /api/)
         var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        
+
         // Look for segment after "api" (or first segment if no "api" prefix)
         for (int i = 0; i < segments.Length; i++)
         {
-            if (segments[i].Equals("api", StringComparison.OrdinalIgnoreCase) && i + 1 < segments.Length)
+            if (
+                segments[i].Equals("api", StringComparison.OrdinalIgnoreCase)
+                && i + 1 < segments.Length
+            )
             {
                 return segments[i + 1].ToLowerInvariant();
             }

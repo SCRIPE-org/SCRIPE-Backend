@@ -1,13 +1,12 @@
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
-using System.Text.Json;
 
 namespace API.Filters;
 
 /// <summary>
 /// Authorization filter that extracts RestrictedFieldsJson from user permissions
 /// and populates HttpContext.Items for use by FieldProjectionMiddleware.
-/// 
+///
 /// This filter should run after authentication and before action execution.
 /// </summary>
 public class RestrictedFieldsAuthorizationFilter : IAsyncAuthorizationFilter
@@ -22,11 +21,13 @@ public class RestrictedFieldsAuthorizationFilter : IAsyncAuthorizationFilter
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var httpContext = context.HttpContext;
-        
+
         // Get the endpoint's resource (from route or attribute)
-        var resource = httpContext.GetEndpoint()?.Metadata
-            .OfType<ResourceAttribute>()
-            .FirstOrDefault()?.ResourceName;
+        var resource = httpContext
+            .GetEndpoint()
+            ?.Metadata.OfType<ResourceAttribute>()
+            .FirstOrDefault()
+            ?.ResourceName;
 
         if (string.IsNullOrEmpty(resource))
         {
@@ -36,7 +37,9 @@ public class RestrictedFieldsAuthorizationFilter : IAsyncAuthorizationFilter
 
         if (!string.IsNullOrEmpty(resource))
         {
-            var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(resource);
+            var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                resource
+            );
             if (restrictedFields.Count > 0)
             {
                 httpContext.Items["RestrictedFields"] = restrictedFields;
@@ -68,7 +71,7 @@ public interface IRestrictedFieldsResolver
 }
 
 /// <summary>
-/// Implementation that extracts restricted fields from current user's claims.
+/// Implementation that extracts restricted fields from current user's cached permission data.
 /// </summary>
 public class RestrictedFieldsResolver : IRestrictedFieldsResolver
 {
@@ -79,7 +82,10 @@ public class RestrictedFieldsResolver : IRestrictedFieldsResolver
         _currentUser = currentUser;
     }
 
-    public Task<HashSet<string>> GetRestrictedFieldsAsync(string resource, CancellationToken ct = default)
+    public Task<HashSet<string>> GetRestrictedFieldsAsync(
+        string resource,
+        CancellationToken ct = default
+    )
     {
         var restrictedFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -89,24 +95,13 @@ public class RestrictedFieldsResolver : IRestrictedFieldsResolver
             return Task.FromResult(restrictedFields);
         }
 
-        // Get restricted fields from claims (populated at login from RolePermission.RestrictedFieldsJson)
-        var restrictedFieldsClaim = _currentUser.GetClaim("restricted_fields");
-        if (!string.IsNullOrEmpty(restrictedFieldsClaim))
+        // Get restricted fields from server-side cache (ICurrentUser.RestrictedFields)
+        // This was previously read from JWT claims, which no longer contain this data.
+        if (_currentUser.RestrictedFields.TryGetValue(resource, out var fields))
         {
-            try
+            foreach (var field in fields)
             {
-                var allRestrictions = JsonSerializer.Deserialize<Dictionary<string, List<string>>>(restrictedFieldsClaim);
-                if (allRestrictions != null && allRestrictions.TryGetValue(resource, out var fields))
-                {
-                    foreach (var field in fields)
-                    {
-                        restrictedFields.Add(field);
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                // Invalid JSON, ignore
+                restrictedFields.Add(field);
             }
         }
 

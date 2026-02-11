@@ -33,7 +33,7 @@ public class DataScopeService : IDataScopeService
             return Task.FromResult(DataScope.ContextTenant);
         }
 
-        // Priority 2: Check for permission-specific scope override from JWT claims
+        // Priority 2: Check for permission-specific scope override from server-side cache
         if (_currentUser.PermissionScopes.TryGetValue(permissionCode, out var scopeOverride))
         {
             // Normalize scope alias for backward compatibility
