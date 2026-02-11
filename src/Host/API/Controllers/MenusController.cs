@@ -231,32 +231,6 @@ public class MenusController : ControllerBase
         );
     }
 
-    // ── Page Definitions ────────────────────────────────────────────────
-
-    /// <summary>
-    /// Get all page definitions for the menu form page picker.
-    /// </summary>
-    [HttpGet("page-definitions")]
-    [AdminOnly]
-    [PermissionRequired("menus.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<PageDefinitionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetPageDefinitions()
-    {
-        var result = await _mediator.Send(new GetPageDefinitionsQuery());
-
-        if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Page definitions retrieved",
-                data = result.Value,
-            }
-        );
-    }
-
     // ── Menu Overrides ──────────────────────────────────────────────────
 
     /// <summary>

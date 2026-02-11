@@ -39,7 +39,6 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
     public DbSet<TenantMenuOverride> TenantMenuOverrides => Set<TenantMenuOverride>();
-    public DbSet<PageDefinition> PageDefinitions => Set<PageDefinition>();
 
     // Audit Log
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -138,9 +137,6 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
 
         // TenantMenuOverride scope index for efficient override resolution
         modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.Scope);
-
-        // PageDefinition unique href
-        modelBuilder.Entity<PageDefinition>().HasIndex(p => p.Href).IsUnique();
 
         // MenuOverrideScope stored as string for readability
         modelBuilder
