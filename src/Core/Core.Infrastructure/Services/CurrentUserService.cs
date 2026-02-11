@@ -6,28 +6,35 @@ using Microsoft.Extensions.Logging;
 namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// Implementation of ICurrentUser using HttpContext
+/// Implementation of ICurrentUser using HttpContext.
+/// Identity claims (id, username, admin, tenantId, hierarchy_path) come from JWT.
+/// Authorization data (roles, permissions, restricted fields, scopes) come from server-side cache.
 /// </summary>
 public class CurrentUserService : ICurrentUser
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly Microsoft.Extensions.Logging.ILogger<CurrentUserService> _logger;
+    private readonly ILogger<CurrentUserService> _logger;
     private readonly IIdEncryptionService _idEncryptionService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public CurrentUserService(
-        IHttpContextAccessor httpContextAccessor, 
-        Microsoft.Extensions.Logging.ILogger<CurrentUserService> logger,
-        IIdEncryptionService idEncryptionService)
+        IHttpContextAccessor httpContextAccessor,
+        ILogger<CurrentUserService> logger,
+        IIdEncryptionService idEncryptionService,
+        IAdminPermissionCache permissionCache
+    )
     {
         _httpContextAccessor = httpContextAccessor;
         _logger = logger;
         _idEncryptionService = idEncryptionService;
+        _permissionCache = permissionCache;
     }
 
-    // Cached parsed claims (per-request)
+    // Per-request lazy-loaded cache
+    private IReadOnlyList<string>? _cachedRoles;
+    private HashSet<string>? _cachedPermissions;
     private IReadOnlyDictionary<string, List<string>>? _cachedRestrictedFields;
     private IReadOnlyDictionary<string, string>? _cachedPermissionScopes;
-
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
@@ -85,9 +92,10 @@ public class CurrentUserService : ICurrentUser
             // Security: Only allow hierarchy mode if user HAS a hierarchy path (from InheritToChildren role)
             if (string.IsNullOrEmpty(TenantHierarchyPath))
                 return false;
-                
+
             var header = _httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Scope"];
-            return header?.ToString().Equals("Hierarchy", StringComparison.OrdinalIgnoreCase) ?? false;
+            return header?.ToString().Equals("Hierarchy", StringComparison.OrdinalIgnoreCase)
+                ?? false;
         }
     }
 
@@ -98,18 +106,14 @@ public class CurrentUserService : ICurrentUser
         get
         {
             // Security: The tenants.drill_down permission is THE guard for tenant context switching.
-            // - SuperAdmins with drill_down permission → allowed
-            // - Tenant Admins with drill_down permission → allowed  
-            // - Anyone WITHOUT drill_down permission → blocked
-            // The permission should be granted via role assignment with appropriate scope.
             if (!HasPermission("tenants.drill_down"))
             {
                 return null;
             }
-                
+
             var header = _httpContextAccessor.HttpContext?.Request.Headers["X-Tenant-Context"];
             var contextTenantStr = header?.ToString();
-            
+
             if (string.IsNullOrEmpty(contextTenantStr))
                 return null;
 
@@ -126,17 +130,51 @@ public class CurrentUserService : ICurrentUser
                 return result;
             }
 
-            _logger.LogWarning("ContextTenantId failed to parse or decrypt: {HeaderValue}", contextTenantStr);
+            _logger.LogWarning(
+                "ContextTenantId failed to parse or decrypt: {HeaderValue}",
+                contextTenantStr
+            );
             return null;
         }
     }
 
-    public IEnumerable<string> Roles => User?.FindAll(ClaimTypes.Role).Select(c => c.Value) ?? [];
+    // ======= Authorization data — from server-side cache =======
 
-    public IEnumerable<string> Permissions =>
-        User?.FindAll("permission").Select(c => c.Value) ?? [];
+    public IEnumerable<string> Roles
+    {
+        get
+        {
+            if (!Id.HasValue)
+                return [];
+            _cachedRoles ??= _permissionCache.GetRolesAsync(Id.Value).GetAwaiter().GetResult();
+            return _cachedRoles;
+        }
+    }
 
-    public bool HasPermission(string permission) => Permissions.Contains(permission);
+    public IEnumerable<string> Permissions
+    {
+        get
+        {
+            if (!Id.HasValue)
+                return [];
+            _cachedPermissions ??= _permissionCache
+                .GetPermissionsAsync(Id.Value)
+                .GetAwaiter()
+                .GetResult();
+            return _cachedPermissions;
+        }
+    }
+
+    public bool HasPermission(string permission)
+    {
+        if (!Id.HasValue)
+            return false;
+        _cachedPermissions ??= _permissionCache
+            .GetPermissionsAsync(Id.Value)
+            .GetAwaiter()
+            .GetResult();
+        return _cachedPermissions.Contains(permission);
+    }
 
     public bool HasPermissionForTenant(string permission, Guid? targetTenantId)
     {
@@ -168,19 +206,14 @@ public class CurrentUserService : ICurrentUser
 
         // If context tenant is set (system admin operating in a tenant), use that
         var effectiveTenant = ContextTenantId ?? TenantId;
-        
+
         // Exact tenant match
         if (effectiveTenant == targetTenantId)
             return true;
-        
+
         // Hierarchy-based access: check if target is a child tenant
-        // Target must start with user's hierarchy path
         if (IncludeChildTenants && !string.IsNullOrEmpty(TenantHierarchyPath))
         {
-            // The target tenant's path would need to start with user's hierarchy path
-            // This requires knowing the target's hierarchy path, which we'd need to lookup
-            // For now, return true since hierarchy mode is enabled and path exists
-            // A full implementation would cache or lookup target tenant hierarchy
             return true;
         }
 
@@ -193,53 +226,37 @@ public class CurrentUserService : ICurrentUser
 
     /// <summary>
     /// Gets restricted fields for Field-Level Security (FLS).
-    /// Parsed from the 'restricted_fields' JWT claim. Cached per-request.
+    /// Loaded from server-side cache (not from JWT claims).
     /// </summary>
-    public IReadOnlyDictionary<string, List<string>> RestrictedFields =>
-        _cachedRestrictedFields ??= ParseRestrictedFieldsClaim();
-
-    private Dictionary<string, List<string>> ParseRestrictedFieldsClaim()
+    public IReadOnlyDictionary<string, List<string>> RestrictedFields
     {
-        var claim = User?.FindFirst("restricted_fields")?.Value;
-        if (string.IsNullOrEmpty(claim))
-            return new Dictionary<string, List<string>>();
-
-        try
+        get
         {
-            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<string>>>(claim)
-                ?? new Dictionary<string, List<string>>();
-        }
-        catch
-        {
-            _logger.LogWarning("Failed to parse restricted_fields claim: {ClaimValue}", claim);
-            return new Dictionary<string, List<string>>();
+            if (!Id.HasValue)
+                return new Dictionary<string, List<string>>();
+            _cachedRestrictedFields ??= _permissionCache
+                .GetRestrictedFieldsAsync(Id.Value)
+                .GetAwaiter()
+                .GetResult();
+            return _cachedRestrictedFields;
         }
     }
 
     /// <summary>
-    /// Gets permission scope overrides for Permission-Level Scoping.
-    /// Parsed from the 'permission_scopes' JWT claim. Cached per-request.
+    /// Gets permission scope overrides.
+    /// Loaded from server-side cache (not from JWT claims).
     /// </summary>
-    public IReadOnlyDictionary<string, string> PermissionScopes =>
-        _cachedPermissionScopes ??= ParsePermissionScopesClaim();
-
-    private Dictionary<string, string> ParsePermissionScopesClaim()
+    public IReadOnlyDictionary<string, string> PermissionScopes
     {
-        var claim = User?.FindFirst("permission_scopes")?.Value;
-        if (string.IsNullOrEmpty(claim))
-            return new Dictionary<string, string>();
-
-        try
+        get
         {
-            var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(claim);
-            return dict != null 
-                ? new Dictionary<string, string>(dict, StringComparer.OrdinalIgnoreCase) 
-                : new Dictionary<string, string>();
-        }
-        catch
-        {
-            _logger.LogWarning("Failed to parse permission_scopes claim: {ClaimValue}", claim);
-            return new Dictionary<string, string>();
+            if (!Id.HasValue)
+                return new Dictionary<string, string>();
+            _cachedPermissionScopes ??= _permissionCache
+                .GetPermissionScopesAsync(Id.Value)
+                .GetAwaiter()
+                .GetResult();
+            return _cachedPermissionScopes;
         }
     }
 }

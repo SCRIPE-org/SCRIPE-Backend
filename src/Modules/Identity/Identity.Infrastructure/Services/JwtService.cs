@@ -29,15 +29,16 @@ public sealed class JwtService : IJwtService
         _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
     }
 
+    /// <summary>
+    /// Generate a lean admin token with only identity + scoping claims.
+    /// Authorization data (permissions, roles, FLS, scopes) lives in the server-side cache.
+    /// Token size: ~300-400 bytes (vs ~4000+ bytes before).
+    /// </summary>
     public string GenerateAdminToken(
         Guid adminId,
         string username,
-        IEnumerable<string> roles,
-        IEnumerable<string> permissions,
         Guid? tenantId,
-        string? hierarchyPath = null,
-        Dictionary<string, List<string>>? restrictedFields = null,
-        Dictionary<string, string>? permissionScopes = null
+        string? hierarchyPath = null
     )
     {
         var claims = new List<Claim>
@@ -57,29 +58,10 @@ public sealed class JwtService : IJwtService
             claims.Add(new Claim("hierarchy_path", hierarchyPath));
         }
 
-        // Add restricted fields for field-level security
-        if (restrictedFields != null && restrictedFields.Count > 0)
-        {
-            var json = System.Text.Json.JsonSerializer.Serialize(restrictedFields);
-            claims.Add(new Claim("restricted_fields", json));
-        }
-
-        // Add permission scopes for permission-level scoping
-        if (permissionScopes != null && permissionScopes.Count > 0)
-        {
-            var json = System.Text.Json.JsonSerializer.Serialize(permissionScopes);
-            claims.Add(new Claim("permission_scopes", json));
-        }
-
-        foreach (var role in roles)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, role));
-        }
-
-        foreach (var permission in permissions)
-        {
-            claims.Add(new Claim("permission", permission));
-        }
+        // NOTE: Roles, permissions, restricted_fields, and permission_scopes
+        // are NO LONGER in the JWT token. They are resolved from the
+        // IAdminPermissionCache on each request. This keeps the token lean
+        // and allows instant permission changes without re-login.
 
         return GenerateToken(claims);
     }

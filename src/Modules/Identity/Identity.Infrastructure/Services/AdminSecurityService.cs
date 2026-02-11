@@ -12,20 +12,19 @@ public sealed class AdminSecurityService : IAdminSecurityService
 {
     public TokenGenerationModel ExtractTokenData(Admin admin)
     {
-        var activeRoles = admin.AdminRoles
-            .Where(ar => ar.IsActive && !ar.IsDeleted)
+        var activeRoles = admin
+            .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
             .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
             .ToList();
 
         // Extract role codes
-        var roles = activeRoles
-            .Select(ar => ar.Role.Code)
-            .Distinct()
-            .ToList();
+        var roles = activeRoles.Select(ar => ar.Role.Code).Distinct().ToList();
 
         // Extract permissions
+        // NOTE: Must filter RolePermissions by !IsDeleted because GetWithRolesAsync
+        // uses IgnoreQueryFilters() which disables the soft-delete filter on ALL entities
         var permissions = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions)
+            .SelectMany(ar => ar.Role.RolePermissions.Where(rp => !rp.IsDeleted))
             .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
             .Distinct()
             .ToList();
@@ -51,22 +50,27 @@ public sealed class AdminSecurityService : IAdminSecurityService
         }
 
         // Extract restricted fields for field-level security
+        // Same IsDeleted filter needed here
         var restrictedFields = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions)
+            .SelectMany(ar => ar.Role.RolePermissions.Where(rp => !rp.IsDeleted))
             .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
             .GroupBy(rp => rp.Permission.Resource.ToLowerInvariant())
             .ToDictionary(
                 g => g.Key,
-                g => g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
-                      .Distinct()
-                      .ToList()
+                g =>
+                    g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
+                        .Distinct()
+                        .ToList()
             );
 
         // Extract permission scope overrides
+        // Same IsDeleted filter needed here
         var permissionScopes = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions)
+            .SelectMany(ar => ar.Role.RolePermissions.Where(rp => !rp.IsDeleted))
             .Where(rp => !string.IsNullOrEmpty(rp.ScopeOverride))
-            .GroupBy(rp => $"{rp.Permission.Resource.ToLowerInvariant()}.{rp.Permission.Action.ToLowerInvariant()}")
+            .GroupBy(rp =>
+                $"{rp.Permission.Resource.ToLowerInvariant()}.{rp.Permission.Action.ToLowerInvariant()}"
+            )
             .ToDictionary(
                 g => g.Key,
                 g => GetWidestScope(g.Select(rp => rp.ScopeOverride!).ToList())
@@ -113,14 +117,17 @@ public sealed class AdminSecurityService : IAdminSecurityService
             ["own_tenant"] = 2,
             ["hierarchy"] = 3,
             ["all_tenants"] = 4,
-            ["all"] = 4,  // Alias for backward compatibility
-            ["global"] = 4 // Alias for backward compatibility
+            ["all"] = 4, // Alias for backward compatibility
+            ["global"] = 4, // Alias for backward compatibility
         };
 
         return scopes
-            .Select(s => s?.Trim())
-            .Where(s => !string.IsNullOrEmpty(s))
-            .OrderByDescending(s => scopePriority.TryGetValue(s!.ToLowerInvariant(), out var p) ? p : 0)
-            .FirstOrDefault() ?? "own_tenant";
+                .Select(s => s?.Trim())
+                .Where(s => !string.IsNullOrEmpty(s))
+                .OrderByDescending(s =>
+                    scopePriority.TryGetValue(s!.ToLowerInvariant(), out var p) ? p : 0
+                )
+                .FirstOrDefault()
+            ?? "own_tenant";
     }
 }

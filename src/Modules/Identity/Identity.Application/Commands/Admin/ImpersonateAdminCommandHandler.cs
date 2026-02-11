@@ -8,9 +8,11 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Handler for admin impersonation
+/// Handler for admin impersonation.
+/// Generates lean JWT for the target admin and primes their permission cache.
 /// </summary>
-public sealed class ImpersonateAdminCommandHandler : ICommandHandler<ImpersonateAdminCommand, ImpersonateAdminResponse>
+public sealed class ImpersonateAdminCommandHandler
+    : ICommandHandler<ImpersonateAdminCommand, ImpersonateAdminResponse>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IJwtService _jwtService;
@@ -18,6 +20,7 @@ public sealed class ImpersonateAdminCommandHandler : ICommandHandler<Impersonate
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
     private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public ImpersonateAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -25,7 +28,8 @@ public sealed class ImpersonateAdminCommandHandler : ICommandHandler<Impersonate
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ICurrentUser currentUser,
-        IAdminSecurityService adminSecurityService
+        IAdminSecurityService adminSecurityService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
@@ -34,16 +38,20 @@ public sealed class ImpersonateAdminCommandHandler : ICommandHandler<Impersonate
         _auditService = auditService;
         _currentUser = currentUser;
         _adminSecurityService = adminSecurityService;
+        _permissionCache = permissionCache;
     }
 
-    public async Task<Result<ImpersonateAdminResponse>> Handle(ImpersonateAdminCommand request, CancellationToken ct)
+    public async Task<Result<ImpersonateAdminResponse>> Handle(
+        ImpersonateAdminCommand request,
+        CancellationToken ct
+    )
     {
         // 1. Validate Target Admin
         var decryptedId = _idEncryption.Decrypt(request.AdminId);
-        
+
         // Use GetWithRolesAsync to ensure permissions can be generated
         var admin = await _adminRepository.GetWithRolesAsync(decryptedId, ct);
-        
+
         if (admin == null)
         {
             return Error.NotFound("Target admin not found");
@@ -60,51 +68,50 @@ public sealed class ImpersonateAdminCommandHandler : ICommandHandler<Impersonate
             return Error.Validation("Cannot impersonate an inactive admin");
         }
 
-        // 2. Prevent impersonating Super Admin (unless already Super Admin)
-        // Note: This logic assumes current user permissions are checked by [PermissionRequired] attribute
-        // Additional safeguard:
-        // if (admin.IsSuperAdmin) ... might want to restrict this further
-
-        // 3. Extract token data using the shared security service
-        // This ensures permission scopes, restricted fields, hierarchy are all included
+        // 2. Extract token data using the shared security service
         var tokenData = _adminSecurityService.ExtractTokenData(admin);
 
-        var token = _jwtService.GenerateAdminToken(
+        // 3. Prime the permission cache for the impersonated admin
+        _permissionCache.PrimeCache(
             admin.Id,
-            admin.Username,
             tokenData.Roles,
             tokenData.Permissions,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes
         );
 
-        // 4. Log Audit Event
+        // 4. Generate lean JWT (identity claims only)
+        var token = _jwtService.GenerateAdminToken(
+            admin.Id,
+            admin.Username,
+            tokenData.TenantId,
+            tokenData.HierarchyPath
+        );
+
+        // 5. Log Audit Event
         var impersonatorId = _currentUser.Id;
         var impersonatorName = _currentUser.Username;
-        
-        await _auditService.WriteLogAsync(new AuditLog
-        {
-            EventType = "Impersonate",
-            EntityType = "Admin",
-            EntityId = request.AdminId,
-            Metadata = $"{{ \"details\": \"Admin '{impersonatorName}' impersonated '{admin.Username}'\" }}",
-            UserId = impersonatorId,
-            Username = impersonatorName,
-            IsAdmin = _currentUser.IsAdmin,
-            Timestamp = DateTime.UtcNow,
-            // IpAddress and UserAgent handled by AuditService context if available, or fill if accessible
-        }, ct);
 
-        // 5. Return Response
-        // Token expiry is set in JwtOptions (default 60 mins)
-        // We can approximate expiry or parse the token if exact time needed, 
-        // but for now simple return is sufficient.
-        
+        await _auditService.WriteLogAsync(
+            new AuditLog
+            {
+                EventType = "Impersonate",
+                EntityType = "Admin",
+                EntityId = request.AdminId,
+                Metadata =
+                    $"{{ \"details\": \"Admin '{impersonatorName}' impersonated '{admin.Username}'\" }}",
+                UserId = impersonatorId,
+                Username = impersonatorName,
+                IsAdmin = _currentUser.IsAdmin,
+                Timestamp = DateTime.UtcNow,
+            },
+            ct
+        );
+
+        // 6. Return Response
         return new ImpersonateAdminResponse(
-            token, 
-            DateTime.UtcNow.AddMinutes(60).ToString("O"), // Approximate, matching default config
+            token,
+            DateTime.UtcNow.AddMinutes(60).ToString("O"),
             request.AdminId
         );
     }

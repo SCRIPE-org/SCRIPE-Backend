@@ -15,6 +15,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Handler for verifying 2FA code during login.
 /// Completes the login flow for accounts with 2FA enabled.
+/// Generates lean JWT and primes permission cache.
 /// </summary>
 public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, Verify2FAResult>
 {
@@ -25,6 +26,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IAdminPermissionCache _permissionCache;
     private readonly IAuditService _auditService;
     private readonly SecurityOptions _securityOptions;
 
@@ -36,6 +38,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         ITfaService tfaService,
         IUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
+        IAdminPermissionCache permissionCache,
         IAuditService auditService,
         IOptions<SecurityOptions> securityOptions
     )
@@ -47,6 +50,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
+        _permissionCache = permissionCache;
         _auditService = auditService;
         _securityOptions = securityOptions.Value;
     }
@@ -116,16 +120,21 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         // Extract security data using the shared service
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
 
-        // Generate tokens
+        // Prime the server-side permission cache
+        _permissionCache.PrimeCache(
+            admin.Id,
+            tokenData.Roles,
+            tokenData.Permissions,
+            tokenData.RestrictedFields,
+            tokenData.PermissionScopes
+        );
+
+        // Generate lean JWT (identity claims only)
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
-            tokenData.Roles,
-            tokenData.Permissions,
             tokenData.TenantId,
-            tokenData.HierarchyPath,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes
+            tokenData.HierarchyPath
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 

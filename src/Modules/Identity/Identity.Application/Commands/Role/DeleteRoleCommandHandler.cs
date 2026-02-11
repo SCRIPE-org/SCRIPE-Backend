@@ -19,6 +19,7 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -26,7 +27,8 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        ITenantGuardianService guardianService
+        ITenantGuardianService guardianService,
+        IAdminPermissionCache permissionCache
     )
     {
         _roleRepository = roleRepository;
@@ -35,6 +37,7 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _guardianService = guardianService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result> Handle(DeleteRoleCommand request, CancellationToken ct)
@@ -115,6 +118,9 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
 
         _roleRepository.Delete(role);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Invalidate cache for all admins who had this role
+        _permissionCache.InvalidateByRole(id);
 
         return Result.Success();
     }

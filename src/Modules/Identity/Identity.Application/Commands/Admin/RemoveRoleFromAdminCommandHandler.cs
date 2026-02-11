@@ -20,6 +20,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public RemoveRoleFromAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -27,7 +28,8 @@ public sealed class RemoveRoleFromAdminCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IUnitOfWork unitOfWork,
-        IRoleAuditService auditService
+        IRoleAuditService auditService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
@@ -36,6 +38,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result<bool>> Handle(RemoveRoleFromAdminCommand request, CancellationToken ct)
@@ -65,11 +68,13 @@ public sealed class RemoveRoleFromAdminCommandHandler
         {
             // Count other admins with this role (excluding current admin being modified)
             var roleAdminCount = await _roleRepository.CountAdminsWithRoleAsync(roleId.Value, ct);
-            
+
             // If only 1 admin has this role and we're removing it, block
             if (roleAdminCount <= 1)
             {
-                return Error.Validation($"Cannot remove last admin from '{role.Code}' role. At least one admin must have this role.");
+                return Error.Validation(
+                    $"Cannot remove last admin from '{role.Code}' role. At least one admin must have this role."
+                );
             }
         }
 
@@ -77,16 +82,20 @@ public sealed class RemoveRoleFromAdminCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit log the role removal
-        await _auditService.LogRoleRemovalAsync(new RoleRemovalAuditEvent(
-            AdminId: adminId.Value,
-            RoleId: roleId.Value,
-            TenantId: tenantId,
-            RemovedBy: _currentUser.Id,
-            OccurredAt: DateTime.UtcNow
-        ), ct);
+        await _auditService.LogRoleRemovalAsync(
+            new RoleRemovalAuditEvent(
+                AdminId: adminId.Value,
+                RoleId: roleId.Value,
+                TenantId: tenantId,
+                RemovedBy: _currentUser.Id,
+                OccurredAt: DateTime.UtcNow
+            ),
+            ct
+        );
+
+        // Invalidate the admin's permission cache — they no longer have this role's permissions
+        _permissionCache.InvalidateAdmin(adminId.Value);
 
         return true;
     }
 }
-
-

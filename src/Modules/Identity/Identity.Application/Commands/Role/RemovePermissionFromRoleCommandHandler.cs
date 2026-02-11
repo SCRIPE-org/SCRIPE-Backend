@@ -16,18 +16,21 @@ public sealed class RemovePermissionFromRoleCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public RemovePermissionFromRoleCommandHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        IAdminPermissionCache permissionCache
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result> Handle(RemovePermissionFromRoleCommand request, CancellationToken ct)
@@ -72,6 +75,9 @@ public sealed class RemovePermissionFromRoleCommandHandler
 
         role.RolePermissions.Remove(rolePermission);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Invalidate cache for all admins with this role
+        _permissionCache.InvalidateByRole(roleId);
 
         return Result.Success();
     }

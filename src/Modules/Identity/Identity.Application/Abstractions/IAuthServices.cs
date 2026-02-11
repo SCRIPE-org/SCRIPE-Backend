@@ -6,19 +6,15 @@ namespace Identity.Application.Abstractions;
 public interface IJwtService
 {
     /// <summary>
-    /// Generate access token for admin with field-level security and permission scopes
+    /// Generate a lean access token for admin.
+    /// Contains only identity claims: adminId, username, admin flag, tenantId, hierarchyPath.
+    /// Authorization data (permissions, roles, FLS, scopes) is in the server-side cache.
     /// </summary>
-    /// <param name="restrictedFields">Map of Resource -> Fields that should be hidden</param>
-    /// <param name="permissionScopes">Map of Permission Code -> Scope Override (e.g., "all_tenants")</param>
     string GenerateAdminToken(
         Guid adminId,
         string username,
-        IEnumerable<string> roles,
-        IEnumerable<string> permissions,
         Guid? tenantId,
-        string? hierarchyPath = null,
-        Dictionary<string, List<string>>? restrictedFields = null,
-        Dictionary<string, string>? permissionScopes = null
+        string? hierarchyPath = null
     );
 
     /// <summary>

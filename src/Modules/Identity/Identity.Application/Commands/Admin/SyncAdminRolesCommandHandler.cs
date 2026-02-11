@@ -14,8 +14,7 @@ namespace Identity.Application.Commands.Admin;
 /// Handler for syncing admin roles using Nuke & Pave pattern.
 /// Replaces individual add/remove operations for reliability and clean audit trails.
 /// </summary>
-public sealed class SyncAdminRolesCommandHandler
-    : ICommandHandler<SyncAdminRolesCommand, bool>
+public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRolesCommand, bool>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
@@ -24,6 +23,7 @@ public sealed class SyncAdminRolesCommandHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly ITenantGuardianService _guardianService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public SyncAdminRolesCommandHandler(
         IAdminRepository adminRepository,
@@ -32,7 +32,8 @@ public sealed class SyncAdminRolesCommandHandler
         ICurrentUser currentUser,
         IUnitOfWork unitOfWork,
         IRoleAuditService auditService,
-        ITenantGuardianService guardianService
+        ITenantGuardianService guardianService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
@@ -42,6 +43,7 @@ public sealed class SyncAdminRolesCommandHandler
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _guardianService = guardianService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result<bool>> Handle(SyncAdminRolesCommand request, CancellationToken ct)
@@ -66,7 +68,8 @@ public sealed class SyncAdminRolesCommandHandler
             return Error.NotFound("Admin not found");
 
         // 3. Decrypt and validate all incoming RoleIds
-        var decryptedAssignments = new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
+        var decryptedAssignments =
+            new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
         foreach (var assignment in request.Assignments)
         {
             var roleId = _idEncryption.TryDecrypt(assignment.RoleId);
@@ -84,7 +87,9 @@ public sealed class SyncAdminRolesCommandHandler
             // Scope Validation: Ensure assignment matches the requested scope
             if (tenantId != scopeTenantId)
             {
-                return Error.Validation("Cannot assign roles outside the targeted scope (Global vs Tenant)");
+                return Error.Validation(
+                    "Cannot assign roles outside the targeted scope (Global vs Tenant)"
+                );
             }
 
             // Validate role exists
@@ -95,7 +100,9 @@ public sealed class SyncAdminRolesCommandHandler
             // Validate role-tenant compatibility
             if (role.TenantId.HasValue && role.TenantId != tenantId)
             {
-                return Error.Validation($"Role '{role.Code}' is tenant-specific and can only be assigned within its tenant");
+                return Error.Validation(
+                    $"Role '{role.Code}' is tenant-specific and can only be assigned within its tenant"
+                );
             }
 
             decryptedAssignments.Add((roleId.Value, tenantId, assignment.InheritToChildren));
@@ -106,13 +113,17 @@ public sealed class SyncAdminRolesCommandHandler
         // 4. Privilege Escalation Check (skip for SuperAdmin)
         if (!_currentUser.HasRole("SUPER_ADMIN"))
         {
-            var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(_currentUser.Id!.Value, ct);
-            var assignerBestPriority = currentAdminWithRoles
-                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-                .Select(ar => ar.Role.Priority)
-                .DefaultIfEmpty(int.MaxValue)
-                .Min() ?? int.MaxValue;
+            var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
+                _currentUser.Id!.Value,
+                ct
+            );
+            var assignerBestPriority =
+                currentAdminWithRoles
+                    ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                    .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+                    .Select(ar => ar.Role.Priority)
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min() ?? int.MaxValue;
 
             foreach (var (roleId, _, _) in decryptedAssignments)
             {
@@ -121,19 +132,19 @@ public sealed class SyncAdminRolesCommandHandler
                 // Only block if role priority is strictly BETTER (lower number) than assigner's best
                 if (roleToCheck != null && roleToCheck.Priority < assignerBestPriority)
                 {
-                    return Error.Forbidden($"Cannot assign role with priority {roleToCheck.Priority} (your best: {assignerBestPriority})");
+                    return Error.Forbidden(
+                        $"Cannot assign role with priority {roleToCheck.Priority} (your best: {assignerBestPriority})"
+                    );
                 }
             }
         }
 
         // 5. Calculate Diff for Audit (Filter current roles by scope first!)
-        var currentScopeRoles = admin.AdminRoles
-            .Where(ar => ar.IsActive && !ar.IsDeleted)
+        var currentScopeRoles = admin
+            .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
             .Where(ar => ar.TenantId == scopeTenantId); // Only compare against roles in this scope
 
-        var currentRoleIds = currentScopeRoles
-            .Select(ar => ar.RoleId)
-            .ToHashSet();
+        var currentRoleIds = currentScopeRoles.Select(ar => ar.RoleId).ToHashSet();
         var newRoleIds = decryptedAssignments.Select(a => a.RoleId).ToHashSet();
 
         var addedRoleIds = newRoleIds.Except(currentRoleIds).ToList();
@@ -142,7 +153,11 @@ public sealed class SyncAdminRolesCommandHandler
         // Guardian validation: check if removing super admin role from last super admin
         foreach (var removedRoleId in removedRoleIds)
         {
-            var guardianResult = await _guardianService.ValidateAdminRoleRemoval(adminId.Value, removedRoleId, ct);
+            var guardianResult = await _guardianService.ValidateAdminRoleRemoval(
+                adminId.Value,
+                removedRoleId,
+                ct
+            );
             if (guardianResult.IsFailure)
             {
                 return Result.Failure<bool>(guardianResult.Error);
@@ -160,17 +175,19 @@ public sealed class SyncAdminRolesCommandHandler
             // 8. PAVE: Insert new roles directly
             if (decryptedAssignments.Count > 0)
             {
-                var newAdminRoles = decryptedAssignments.Select(a => new AdminRole
-                {
-                    Id = Guid.NewGuid(),
-                    AdminId = adminId.Value,
-                    RoleId = a.RoleId,
-                    TenantId = a.TenantId,
-                    InheritToChildren = a.InheritToChildren,
-                    AssignedBy = _currentUser.Id,
-                    CreatedAt = DateTime.UtcNow,
-                    IsActive = true
-                }).ToList();
+                var newAdminRoles = decryptedAssignments
+                    .Select(a => new AdminRole
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = adminId.Value,
+                        RoleId = a.RoleId,
+                        TenantId = a.TenantId,
+                        InheritToChildren = a.InheritToChildren,
+                        AssignedBy = _currentUser.Id,
+                        CreatedAt = DateTime.UtcNow,
+                        IsActive = true,
+                    })
+                    .ToList();
 
                 await _adminRepository.AddRolesDirectAsync(newAdminRoles, ct);
             }
@@ -182,13 +199,19 @@ public sealed class SyncAdminRolesCommandHandler
             await _guardianService.RecalculateLastSuperAdminFlags(scopeTenantId, ct);
 
             // 10. Audit Log (after commit)
-            await _auditService.LogAdminRolesSyncAsync(new AdminRolesSyncAuditEvent(
-                AdminId: adminId.Value,
-                AddedRoleIds: addedRoleIds,
-                RemovedRoleIds: removedRoleIds,
-                PerformedBy: _currentUser.Id,
-                OccurredAt: DateTime.UtcNow
-            ), ct);
+            await _auditService.LogAdminRolesSyncAsync(
+                new AdminRolesSyncAuditEvent(
+                    AdminId: adminId.Value,
+                    AddedRoleIds: addedRoleIds,
+                    RemovedRoleIds: removedRoleIds,
+                    PerformedBy: _currentUser.Id,
+                    OccurredAt: DateTime.UtcNow
+                ),
+                ct
+            );
+
+            // Invalidate the admin's permission cache — their roles have been completely replaced
+            _permissionCache.InvalidateAdmin(adminId.Value);
 
             return true;
         }

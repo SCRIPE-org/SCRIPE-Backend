@@ -22,6 +22,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantGuardianService _guardianService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public TransferAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -31,7 +32,8 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         IUnitOfWork unitOfWork,
         IAuditService auditService,
         ICurrentUser currentUser,
-        ITenantGuardianService guardianService
+        ITenantGuardianService guardianService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
@@ -42,17 +44,18 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         _auditService = auditService;
         _currentUser = currentUser;
         _guardianService = guardianService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result> Handle(TransferAdminCommand request, CancellationToken ct)
     {
         // 1. Validate Admin
         var decryptedAdminId = _idEncryption.Decrypt(request.AdminId);
-        
+
         // Use GetByIdIgnoreFiltersAsync to avoid loading roles (cleaner for delete)
         // AND to ignore global query filters (CRITICAL for Super Admin updates)
         var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(decryptedAdminId, ct);
-        
+
         if (admin == null)
         {
             return Error.NotFound("Admin not found");
@@ -64,7 +67,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         // For extra safety:
         if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
         {
-             return Error.NotFound("Admin not found");
+            return Error.NotFound("Admin not found");
         }
 
         // Note: SuperAdmin status is handled automatically by the isSuperAdmin calculation below.
@@ -91,10 +94,10 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         else
         {
             // System Admin Transfer (No Tenant)
-             if (!_currentUser.IsSuperAdmin)
-             {
-                 return Error.Validation("Only Super Admins can promote to System Admins");
-             }
+            if (!_currentUser.IsSuperAdmin)
+            {
+                return Error.Validation("Only Super Admins can promote to System Admins");
+            }
         }
 
         // 3. Validate Target Role
@@ -103,30 +106,34 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
 
         if (targetRole == null)
         {
-             return Error.NotFound("Target role not found");
+            return Error.NotFound("Target role not found");
         }
 
         // Validate Role belongs to Target Tenant (or is System/Global if System Admin)
         if (targetTenant != null)
         {
-             // Moving to a Tenant
-             if (targetRole.TenantId != targetTenant.Id && targetRole.TenantId != null) 
-             {
-                  return Error.Validation("Selected role does not belong to the target tenant");
-             }
+            // Moving to a Tenant
+            if (targetRole.TenantId != targetTenant.Id && targetRole.TenantId != null)
+            {
+                return Error.Validation("Selected role does not belong to the target tenant");
+            }
         }
         else
         {
-             // Moving to System
-             if (targetRole.TenantId != null)
-             {
-                  return Error.Validation("Cannot assign a tenant-scoped role to a System Admin");
-             }
+            // Moving to System
+            if (targetRole.TenantId != null)
+            {
+                return Error.Validation("Cannot assign a tenant-scoped role to a System Admin");
+            }
         }
 
         // Guardian validation: block transfer of protected or last super admin
         var targetTenantId = targetTenant?.Id ?? Guid.Empty;
-        var guardianResult = await _guardianService.ValidateAdminTransfer(decryptedAdminId, targetTenantId, ct);
+        var guardianResult = await _guardianService.ValidateAdminTransfer(
+            decryptedAdminId,
+            targetTenantId,
+            ct
+        );
         if (guardianResult.IsFailure)
         {
             return guardianResult;
@@ -139,19 +146,19 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         {
             // 4. Perform Transfer
             var oldTenantId = admin.TenantId;
-            
+
             // Step 1: Hard delete all existing roles (direct DB operation)
             await _adminRepository.RemoveAllRolesAsync(admin.Id, ct);
 
             // Step 2: Determine new Username (KEEP ORIGINAL AS REQUESTED)
             // User requested: "username must still the same"
             var newUsername = admin.Username;
-            
+
             // Check if username exists (sanity check, though unlikely to change if keeping same)
             // Only check if we are moving to a context where it might conflict (e.g. if we were un-prefixing)
-            // Since we are keeping it as-is, and it's already unique in the system, this check is less critical 
+            // Since we are keeping it as-is, and it's already unique in the system, this check is less critical
             // but good for safety if the target tenant somehow has a conflict (e.g. manual DB insert).
-            // However, since we are NOT changing the username, checking if "admin.Username" exists 
+            // However, since we are NOT changing the username, checking if "admin.Username" exists
             // will return true (itself!). We must exclude self.
             if (await _adminRepository.UsernameExistsAsync(newUsername, admin.Id, ct))
             {
@@ -162,14 +169,25 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             // Step 3: Direct Update Admin (TenantId + IsSuperAdmin + Username)
             // Auto-set IsSuperAdmin = true if moving to System (TargetTenant is null)
             var isSuperAdmin = targetTenant == null;
-            
-            await _adminRepository.UpdateDirectAsync(admin.Id, targetTenant?.Id, isSuperAdmin, newUsername, ct);
-            
+
+            await _adminRepository.UpdateDirectAsync(
+                admin.Id,
+                targetTenant?.Id,
+                isSuperAdmin,
+                newUsername,
+                ct
+            );
+
             // Step 4: Direct Insert new AdminRole via DbSet (NOT via navigation property!)
-            // This is the KEY fix: we insert directly to AdminRoles table, 
+            // This is the KEY fix: we insert directly to AdminRoles table,
             // avoiding any ChangeTracker interaction with the Admin entity.
             // TenantId should be the NEW tenant (or null for System).
-            await _adminRepository.AddRoleDirectAsync(admin.Id, targetRole.Id, targetTenant?.Id, ct);
+            await _adminRepository.AddRoleDirectAsync(
+                admin.Id,
+                targetRole.Id,
+                targetTenant?.Id,
+                ct
+            );
 
             // Step 5: Commit Transaction
             // Note: AddRoleDirectAsync internally calls SaveChanges for the insert.
@@ -184,17 +202,24 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             }
 
             // 6. Log Audit (after commit)
-            await _auditService.WriteLogAsync(new AuditLog
-            {
-                EventType = "Transfer",
-                EntityType = "Admin",
-                EntityId = request.AdminId,
-                Metadata = $"{{ \"details\": \"Transferred admin from tenant {oldTenantId} to {targetTenant?.Id}\" }}",
-                UserId = _currentUser.Id,
-                Username = _currentUser.Username,
-                IsAdmin = _currentUser.IsAdmin,
-                Timestamp = DateTime.UtcNow
-            }, ct);
+            await _auditService.WriteLogAsync(
+                new AuditLog
+                {
+                    EventType = "Transfer",
+                    EntityType = "Admin",
+                    EntityId = request.AdminId,
+                    Metadata =
+                        $"{{ \"details\": \"Transferred admin from tenant {oldTenantId} to {targetTenant?.Id}\" }}",
+                    UserId = _currentUser.Id,
+                    Username = _currentUser.Username,
+                    IsAdmin = _currentUser.IsAdmin,
+                    Timestamp = DateTime.UtcNow,
+                },
+                ct
+            );
+
+            // Invalidate the admin's permission cache — their entire role set has changed
+            _permissionCache.InvalidateAdmin(decryptedAdminId);
 
             return Result.Success();
         }
@@ -202,15 +227,20 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         {
             await _unitOfWork.RollbackTransactionAsync(ct);
             // ... (rest is same)
-            
+
             // Reload entity
-            var currentAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(decryptedAdminId, ct);
+            var currentAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(
+                decryptedAdminId,
+                ct
+            );
             if (currentAdmin == null)
             {
                 return Error.NotFound("Admin was deleted by another user.");
             }
 
-            return Error.Conflict("The admin record was modified by another user. Please refresh and try again.");
+            return Error.Conflict(
+                "The admin record was modified by another user. Please refresh and try again."
+            );
         }
         catch (Exception)
         {

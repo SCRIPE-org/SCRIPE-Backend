@@ -22,6 +22,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditService _auditService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public UpdateTenantPermissionsCommandHandler(
         ITenantRepository tenantRepository,
@@ -31,7 +32,8 @@ public sealed class UpdateTenantPermissionsCommandHandler
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
-        IAuditService auditService
+        IAuditService auditService,
+        IAdminPermissionCache permissionCache
     )
     {
         _tenantRepository = tenantRepository;
@@ -42,6 +44,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _auditService = auditService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result> Handle(UpdateTenantPermissionsCommand request, CancellationToken ct)
@@ -147,6 +150,10 @@ public sealed class UpdateTenantPermissionsCommandHandler
             ),
             ct
         );
+
+        // Invalidate all admin permission caches — tenant permission changes
+        // affect what permissions are available to all admins in this tenant
+        _permissionCache.InvalidateAll();
 
         return Result.Success();
     }

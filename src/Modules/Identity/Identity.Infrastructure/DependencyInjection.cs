@@ -127,6 +127,11 @@ public static class DependencyInjection
         // Register admin security service for token generation
         services.AddScoped<IAdminSecurityService, AdminSecurityService>();
 
+        // Register server-side permission cache (singleton — persists across scoped requests)
+        // IMemoryCache is registered by AddMemoryCache() in the host
+        services.AddMemoryCache();
+        services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
+
         // Register tenant guardian service for protection rules
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
 

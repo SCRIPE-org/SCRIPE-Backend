@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
@@ -9,7 +10,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for refresh token command
+/// Handler for refresh token command.
+/// Generates a lean JWT and primes the server-side permission cache.
 /// </summary>
 public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, TokenResponse>
 {
@@ -19,6 +21,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
     private readonly IJwtService _jwtService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
@@ -26,7 +29,8 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         IUserRepository userRepository,
         IJwtService jwtService,
         IUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService
+        IAdminSecurityService adminSecurityService,
+        IAdminPermissionCache permissionCache
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -35,6 +39,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result<TokenResponse>> Handle(
@@ -80,18 +85,24 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             if (admin == null)
                 return Error.Unauthorized("Admin not found");
 
-            // Extract security data using the shared service
+            // Extract security data and refresh the cache
             var tokenData = _adminSecurityService.ExtractTokenData(admin);
 
+            // Re-prime the cache with fresh data from DB
+            _permissionCache.PrimeCache(
+                admin.Id,
+                tokenData.Roles,
+                tokenData.Permissions,
+                tokenData.RestrictedFields,
+                tokenData.PermissionScopes
+            );
+
+            // Generate lean JWT (identity claims only)
             accessToken = _jwtService.GenerateAdminToken(
                 admin.Id,
                 admin.Username,
-                tokenData.Roles,
-                tokenData.Permissions,
                 tokenData.TenantId,
-                tokenData.HierarchyPath,
-                tokenData.RestrictedFields,
-                tokenData.PermissionScopes
+                tokenData.HierarchyPath
             );
         }
         else if (token.UserId.HasValue)

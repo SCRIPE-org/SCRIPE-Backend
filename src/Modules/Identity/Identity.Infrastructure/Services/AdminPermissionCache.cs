@@ -1,0 +1,278 @@
+using Core.Application.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Primitives;
+
+namespace Identity.Infrastructure.Services;
+
+/// <summary>
+/// In-memory cache for admin permissions.
+/// Replaces storing permissions/roles/restricted_fields/permission_scopes in JWT claims.
+///
+/// Cache lifecycle:
+/// - PRIMED on login, token refresh, impersonation (via PrimeCache)
+/// - INVALIDATED on role/permission changes (via InvalidateAdmin/InvalidateByRole)
+/// - AUTO-EXPIRES after 10 minutes (configurable via SlidingExpiration)
+/// - CACHE MISS loads from DB via IAdminRepository + IAdminSecurityService
+/// </summary>
+public sealed class AdminPermissionCache : IAdminPermissionCache
+{
+    private readonly IMemoryCache _cache;
+    private readonly IServiceProvider _serviceProvider;
+    private readonly ILogger<AdminPermissionCache> _logger;
+
+    // Global eviction token — cancelling this evicts ALL cache entries
+    private CancellationTokenSource _globalEvictionSource = new();
+    private readonly object _evictionLock = new();
+
+    // Cache keys
+    private static string PermissionsKey(Guid adminId) => $"admin:{adminId}:permissions";
+
+    private static string RolesKey(Guid adminId) => $"admin:{adminId}:roles";
+
+    private static string RestrictedFieldsKey(Guid adminId) => $"admin:{adminId}:restricted_fields";
+
+    private static string PermissionScopesKey(Guid adminId) => $"admin:{adminId}:permission_scopes";
+
+    private MemoryCacheEntryOptions CreateCacheOptions()
+    {
+        var options = new MemoryCacheEntryOptions
+        {
+            SlidingExpiration = TimeSpan.FromMinutes(10),
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
+        };
+
+        // Attach the global eviction token so InvalidateAll() can evict all entries
+        lock (_evictionLock)
+        {
+            options.AddExpirationToken(new CancellationChangeToken(_globalEvictionSource.Token));
+        }
+
+        return options;
+    }
+
+    public AdminPermissionCache(
+        IMemoryCache cache,
+        IServiceProvider serviceProvider,
+        ILogger<AdminPermissionCache> logger
+    )
+    {
+        _cache = cache;
+        _serviceProvider = serviceProvider;
+        _logger = logger;
+    }
+
+    public async Task<HashSet<string>> GetPermissionsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        if (
+            _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? cached)
+            && cached != null
+        )
+            return cached;
+
+        // Cache miss — load from DB
+        await LoadAndCacheAsync(adminId, ct);
+
+        return
+            _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? loaded)
+            && loaded != null
+            ? loaded
+            : [];
+    }
+
+    public async Task<IReadOnlyList<string>> GetRolesAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        if (
+            _cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? cached)
+            && cached != null
+        )
+            return cached;
+
+        await LoadAndCacheAsync(adminId, ct);
+
+        return
+            _cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? loaded)
+            && loaded != null
+            ? loaded
+            : [];
+    }
+
+    public async Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        if (
+            _cache.TryGetValue(
+                RestrictedFieldsKey(adminId),
+                out IReadOnlyDictionary<string, List<string>>? cached
+            )
+            && cached != null
+        )
+            return cached;
+
+        await LoadAndCacheAsync(adminId, ct);
+
+        return
+            _cache.TryGetValue(
+                RestrictedFieldsKey(adminId),
+                out IReadOnlyDictionary<string, List<string>>? loaded
+            )
+            && loaded != null
+            ? loaded
+            : new Dictionary<string, List<string>>();
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        if (
+            _cache.TryGetValue(
+                PermissionScopesKey(adminId),
+                out IReadOnlyDictionary<string, string>? cached
+            )
+            && cached != null
+        )
+            return cached;
+
+        await LoadAndCacheAsync(adminId, ct);
+
+        return
+            _cache.TryGetValue(
+                PermissionScopesKey(adminId),
+                out IReadOnlyDictionary<string, string>? loaded
+            )
+            && loaded != null
+            ? loaded
+            : new Dictionary<string, string>();
+    }
+
+    public void PrimeCache(
+        Guid adminId,
+        IReadOnlyList<string> roles,
+        IReadOnlyList<string> permissions,
+        IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
+        IReadOnlyDictionary<string, string>? permissionScopes = null
+    )
+    {
+        var cacheOptions = CreateCacheOptions();
+
+        _cache.Set(
+            PermissionsKey(adminId),
+            new HashSet<string>(permissions, StringComparer.OrdinalIgnoreCase),
+            cacheOptions
+        );
+        _cache.Set(RolesKey(adminId), roles, cacheOptions);
+        _cache.Set(
+            RestrictedFieldsKey(adminId),
+            restrictedFields
+                ?? (IReadOnlyDictionary<string, List<string>>)
+                    new Dictionary<string, List<string>>(),
+            cacheOptions
+        );
+        _cache.Set(
+            PermissionScopesKey(adminId),
+            permissionScopes
+                ?? (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(),
+            cacheOptions
+        );
+
+        _logger.LogDebug(
+            "Primed permission cache for admin {AdminId} with {Count} permissions",
+            adminId,
+            permissions.Count
+        );
+    }
+
+    public void InvalidateAdmin(Guid adminId)
+    {
+        _cache.Remove(PermissionsKey(adminId));
+        _cache.Remove(RolesKey(adminId));
+        _cache.Remove(RestrictedFieldsKey(adminId));
+        _cache.Remove(PermissionScopesKey(adminId));
+
+        _logger.LogDebug("Invalidated permission cache for admin {AdminId}", adminId);
+    }
+
+    public void InvalidateByRole(Guid roleId)
+    {
+        // When a role's permissions change, we can't know which admins have this role
+        // without a DB query. So we invalidate ALL cached entries.
+        // This is safe because cache misses auto-reload from DB.
+        // This operation is rare (only when an admin edits role permissions).
+        InvalidateAll();
+        _logger.LogDebug("Invalidated all permission caches due to role {RoleId} change", roleId);
+    }
+
+    public void InvalidateAll()
+    {
+        lock (_evictionLock)
+        {
+            // Cancel the old token — this evicts ALL entries that were created with it
+            _globalEvictionSource.Cancel();
+            _globalEvictionSource.Dispose();
+            // Create a fresh token for new entries going forward
+            _globalEvictionSource = new CancellationTokenSource();
+        }
+
+        _logger.LogInformation("Invalidated ALL admin permission cache entries");
+    }
+
+    /// <summary>
+    /// Cache miss handler — loads admin data from DB and caches it.
+    /// Uses IServiceProvider to resolve scoped services within a new scope.
+    /// </summary>
+    private async Task LoadAndCacheAsync(Guid adminId, CancellationToken ct)
+    {
+        try
+        {
+            // Create a scope since this service is singleton but repositories are scoped
+            using var scope = _serviceProvider.CreateScope();
+            var adminRepository = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
+            var securityService = scope.ServiceProvider.GetRequiredService<IAdminSecurityService>();
+
+            var admin = await adminRepository.GetWithRolesAsync(adminId, ct);
+            if (admin == null)
+            {
+                _logger.LogWarning(
+                    "Cache miss for admin {AdminId} — admin not found in DB",
+                    adminId
+                );
+                // Cache empty sets to prevent repeated DB lookups for non-existent admins
+                PrimeCache(adminId, [], []);
+                return;
+            }
+
+            var tokenData = securityService.ExtractTokenData(admin);
+            PrimeCache(
+                adminId,
+                tokenData.Roles,
+                tokenData.Permissions,
+                tokenData.RestrictedFields,
+                tokenData.PermissionScopes
+            );
+
+            _logger.LogDebug(
+                "Cache miss resolved for admin {AdminId} — loaded {Count} permissions from DB",
+                adminId,
+                tokenData.Permissions.Count
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load permissions from DB for admin {AdminId}", adminId);
+            // Don't cache on error — let it retry next request
+        }
+    }
+}

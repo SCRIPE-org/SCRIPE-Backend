@@ -22,6 +22,7 @@ public sealed class AssignRoleToAdminCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public AssignRoleToAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -30,7 +31,8 @@ public sealed class AssignRoleToAdminCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IUnitOfWork unitOfWork,
-        IRoleAuditService auditService
+        IRoleAuditService auditService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
@@ -40,6 +42,7 @@ public sealed class AssignRoleToAdminCommandHandler
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result<bool>> Handle(AssignRoleToAdminCommand request, CancellationToken ct)
@@ -105,12 +108,13 @@ public sealed class AssignRoleToAdminCommandHandler
 
             // Priority-based check: Can't assign roles with equal or higher priority
             // Lower Priority number = higher privilege (0 is highest)
-            var assignerBestPriority = currentAdminWithRoles
-                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-                .Select(ar => ar.Role.Priority)
-                .DefaultIfEmpty(int.MaxValue)
-                .Min() ?? int.MaxValue;
+            var assignerBestPriority =
+                currentAdminWithRoles
+                    ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                    .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
+                    .Select(ar => ar.Role.Priority)
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min() ?? int.MaxValue;
 
             if (role.Priority <= assignerBestPriority)
             {
@@ -170,15 +174,21 @@ public sealed class AssignRoleToAdminCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit log the role assignment
-        await _auditService.LogRoleAssignmentAsync(new RoleAssignmentAuditEvent(
-            AdminId: adminId.Value,
-            RoleId: roleId.Value,
-            TenantId: tenantId,
-            InheritToChildren: request.InheritToChildren,
-            ExpiresAt: request.ExpiresAt,
-            AssignedBy: _currentUser.Id,
-            OccurredAt: DateTime.UtcNow
-        ), ct);
+        await _auditService.LogRoleAssignmentAsync(
+            new RoleAssignmentAuditEvent(
+                AdminId: adminId.Value,
+                RoleId: roleId.Value,
+                TenantId: tenantId,
+                InheritToChildren: request.InheritToChildren,
+                ExpiresAt: request.ExpiresAt,
+                AssignedBy: _currentUser.Id,
+                OccurredAt: DateTime.UtcNow
+            ),
+            ct
+        );
+
+        // Invalidate the admin's permission cache — they now have new permissions from this role
+        _permissionCache.InvalidateAdmin(adminId.Value);
 
         return true;
     }

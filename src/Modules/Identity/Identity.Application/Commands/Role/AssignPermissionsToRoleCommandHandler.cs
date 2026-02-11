@@ -8,6 +8,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 
+
 namespace Identity.Application.Commands.Role;
 
 /// <summary>
@@ -23,6 +24,7 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
     private readonly ICurrentUser _currentUser;
     private readonly IRoleAuditService _roleAuditService;
     private readonly ITenantGuardianService _guardianService;
+    private readonly IAdminPermissionCache _permissionCache;
 
     public AssignPermissionsToRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -32,7 +34,8 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IRoleAuditService roleAuditService,
-        ITenantGuardianService guardianService)
+        ITenantGuardianService guardianService,
+        IAdminPermissionCache permissionCache)
     {
         _roleRepository = roleRepository;
         _permissionRepository = permissionRepository;
@@ -42,6 +45,7 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         _currentUser = currentUser;
         _roleAuditService = roleAuditService;
         _guardianService = guardianService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result<bool>> Handle(AssignPermissionsToRoleCommand request, CancellationToken ct)
@@ -143,6 +147,10 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
                 OccurredAt: DateTime.UtcNow
             ), ct);
         }
+
+        // Invalidate permission cache for all admins with this role
+        // They'll get fresh permissions on their next request
+        _permissionCache.InvalidateByRole(roleId.Value);
 
         return true;
     }

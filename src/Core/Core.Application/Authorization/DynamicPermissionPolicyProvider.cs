@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -6,6 +8,9 @@ namespace Core.Application.Authorization;
 /// <summary>
 /// Dynamic policy provider that creates policies for any permission on-the-fly.
 /// This allows admins to create permissions dynamically and they automatically work.
+///
+/// NOTE: Since permissions are no longer in JWT claims, the assertion resolves them
+/// from the server-side IAdminPermissionCache via ICurrentUser.
 /// </summary>
 public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 {
@@ -29,11 +34,7 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
             var policy = new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireClaim("admin", "true")
-                .RequireAssertion(context =>
-                {
-                    var permissions = context.User.FindAll("permission").Select(c => c.Value);
-                    return permissions.Contains(permission);
-                })
+                .AddRequirements(new PermissionRequiredAttribute(permission))
                 .Build();
 
             return policy;

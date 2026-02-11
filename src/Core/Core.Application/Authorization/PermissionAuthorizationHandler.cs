@@ -1,45 +1,49 @@
+using System.Security.Claims;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
 
 namespace Core.Application.Authorization;
 
 /// <summary>
-/// Handler for permission-based authorization with site scope support.
+/// Handler for permission-based authorization.
+/// Resolves permissions from server-side cache instead of JWT claims.
 /// </summary>
 public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequiredAttribute>
 {
-    private readonly ICurrentUser _currentUser;
+    private readonly IAdminPermissionCache _permissionCache;
 
-    public PermissionAuthorizationHandler(ICurrentUser currentUser)
+    public PermissionAuthorizationHandler(IAdminPermissionCache permissionCache)
     {
-        _currentUser = currentUser;
+        _permissionCache = permissionCache;
     }
 
-    protected override Task HandleRequirementAsync(
+    protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
-        PermissionRequiredAttribute requirement)
+        PermissionRequiredAttribute requirement
+    )
     {
         if (!context.User.Identity?.IsAuthenticated ?? true)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var isAdmin = context.User.FindFirst("admin")?.Value == "true";
         if (!isAdmin)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        var permissions = context.User.FindAll("permission")
-            .Select(c => c.Value)
-            .ToHashSet();
+        var adminIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(adminIdClaim, out var adminId))
+        {
+            return;
+        }
+
+        var permissions = await _permissionCache.GetPermissionsAsync(adminId);
 
         if (permissions.Contains(requirement.Permission))
         {
             context.Succeed(requirement);
         }
-
-        return Task.CompletedTask;
     }
 }
