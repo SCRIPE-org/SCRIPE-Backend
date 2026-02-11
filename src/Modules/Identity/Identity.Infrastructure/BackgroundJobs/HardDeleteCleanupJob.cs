@@ -128,6 +128,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
             .AdminRoles.Where(ar =>
                 ar.Admin != null && ar.Admin.IsDeleted && ar.Admin.DeletedAt < cutoffDate
             )
+            .OrderBy(ar => ar.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -138,6 +139,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
         return await _context
             .Set<RolePermission>()
             .Where(rp => rp.Role != null && rp.Role.IsDeleted && rp.Role.DeletedAt < cutoffDate)
+            .OrderBy(rp => rp.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -150,6 +152,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
             .Where(tp =>
                 tp.Tenant != null && tp.Tenant.IsDeleted && tp.Tenant.DeletedAt < cutoffDate
             )
+            .OrderBy(tp => tp.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -162,6 +165,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
                 (rt.Admin != null && rt.Admin.IsDeleted && rt.Admin.DeletedAt < cutoffDate)
                 || (rt.User != null && rt.User.IsDeleted && rt.User.DeletedAt < cutoffDate)
             )
+            .OrderBy(rt => rt.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -174,6 +178,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
                 (o.Admin != null && o.Admin.IsDeleted && o.Admin.DeletedAt < cutoffDate)
                 || (o.User != null && o.User.IsDeleted && o.User.DeletedAt < cutoffDate)
             )
+            .OrderBy(o => o.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -182,6 +187,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
     {
         return await _context
             .Admins.Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
+            .OrderBy(a => a.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -190,6 +196,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
     {
         return await _context
             .Users.Where(u => u.IsDeleted && u.DeletedAt < cutoffDate)
+            .OrderBy(u => u.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -198,6 +205,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
     {
         return await _context
             .Roles.Where(r => r.IsDeleted && r.DeletedAt < cutoffDate)
+            .OrderBy(r => r.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
@@ -208,6 +216,7 @@ public class HardDeleteCleanupJob : RecurringJobBase
         return await _context
             .Tenants.Where(t => t.IsDeleted && t.DeletedAt < cutoffDate)
             .Where(t => !t.ChildTenants.Any(c => !c.IsDeleted)) // No active children
+            .OrderBy(t => t.Id)
             .Take(_options.BatchSize)
             .ExecuteDeleteAsync(ct);
     }
