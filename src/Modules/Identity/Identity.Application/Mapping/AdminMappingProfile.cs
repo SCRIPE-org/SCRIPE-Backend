@@ -6,11 +6,11 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for Admin entity mappings.
-/// 
+///
 /// MAPPING STRATEGY:
 /// - Entity → Response DTO: Used by Query Handlers (AutoMapper)
 /// - Request DTO → Entity: NOT used (Command Handlers use manual mapping for business logic)
-/// 
+///
 /// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class AdminMappingProfile : Profile
@@ -54,8 +54,7 @@ public class AdminMappingProfile : Profile
                             src.AdminRoles.Where(ar => !ar.IsDeleted).ToList()
                         ),
                         // Calculate effective permissions: flatten all permissions from active roles
-                        src.AdminRoles
-                            .Where(ar => ar.IsActive && !ar.IsDeleted)
+                        src.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
                             .SelectMany(ar => ar.Role?.RolePermissions ?? [])
                             .Where(rp => rp.Permission != null)
                             .Select(rp => rp.Permission.PermissionCode)
@@ -64,11 +63,11 @@ public class AdminMappingProfile : Profile
                             .ToList(),
                         src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
                         src.Tenant?.Name,
-                        src.IsSuperAdmin
+                        src.IsSuperAdmin,
+                        src.IsProtected
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>());
-
 
         // Admin -> AdminListResponse
         CreateMap<Admin, AdminListResponse>()
@@ -86,12 +85,10 @@ public class AdminMappingProfile : Profile
                         src.Tenant?.Name,
                         src.IsSuperAdmin,
                         // Get role names from AdminRoles navigation property
-                        src.AdminRoles
-                            .Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                        src.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                             .Select(ar => ar.Role!.NameEn)
                             .ToList(),
-                        src.AdminRoles
-                            .Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                        src.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                             .Select(ar => ar.Role!.NameAr)
                             .ToList()
                     )

@@ -202,7 +202,7 @@ public class AdminsController : ControllerBase
             request.PhoneNumber,
             request.Notes,
             request.RoleIds,
-            currentTenantId  // Uses current user's tenant (null for system admins)
+            currentTenantId // Uses current user's tenant (null for system admins)
         );
 
         var result = await _mediator.Send(command);
@@ -388,18 +388,27 @@ public class AdminsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SyncRoles(string id, [FromBody] SyncRolesRequest request)
     {
-        var assignments = request.Assignments
-            .Select(a => new RoleAssignmentDto(a.RoleId, a.TenantId, a.InheritToChildren))
+        var assignments = request
+            .Assignments.Select(a => new RoleAssignmentDto(
+                a.RoleId,
+                a.TenantId,
+                a.InheritToChildren
+            ))
             .ToList();
 
-        var result = await _mediator.Send(new SyncAdminRolesCommand(id, assignments, request.ScopeTenantId));
+        var result = await _mediator.Send(
+            new SyncAdminRolesCommand(id, assignments, request.ScopeTenantId)
+        );
 
         if (!result.IsSuccess)
         {
             return result.Error.Type switch
             {
                 ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(
+                    StatusCodes.Status403Forbidden,
+                    new { error = result.Error.Message }
+                ),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -417,7 +426,9 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkUpdateAdminsStatusCommand(ids, true);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -430,7 +441,9 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkUpdateAdminsStatusCommand(ids, false);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -443,7 +456,9 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkDeleteAdminsCommand(Ids: ids);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -456,7 +471,9 @@ public class AdminsController : ControllerBase
     {
         var command = new BulkUpdateAdminsStatusCommand(null, true, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -467,9 +484,16 @@ public class AdminsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeactivateAll([FromBody] BulkAdminsFilterRequest filter)
     {
-        var command = new BulkUpdateAdminsStatusCommand(null, false, filter.Search, filter.IsActive);
+        var command = new BulkUpdateAdminsStatusCommand(
+            null,
+            false,
+            filter.Search,
+            filter.IsActive
+        );
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -480,11 +504,15 @@ public class AdminsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<ActionResult<int>> BulkDeleteAll([FromBody] BulkAdminsFilterRequest request)
     {
-        var command = new BulkDeleteAdminsCommand(request.TenantId, request.Search, request.IsActive);
+        var command = new BulkDeleteAdminsCommand(
+            request.TenantId,
+            request.Search,
+            request.IsActive
+        );
         var result = await _mediator.Send(command);
-        
-        return result.IsSuccess 
-            ? Ok(result.Value) 
+
+        return result.IsSuccess
+            ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
     }
 
@@ -497,9 +525,9 @@ public class AdminsController : ControllerBase
     {
         var command = new ImpersonateAdminCommand(id);
         var result = await _mediator.Send(command);
-        
-        return result.IsSuccess 
-            ? Ok(result.Value) 
+
+        return result.IsSuccess
+            ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
     }
 
@@ -512,9 +540,35 @@ public class AdminsController : ControllerBase
     {
         var command = new TransferAdminCommand(id, request.TargetTenantId, request.TargetRoleId);
         var result = await _mediator.Send(command);
-        
-        return result.IsSuccess 
-            ? Ok() 
-            : BadRequest(new { error = result.Error.Message });
+
+        return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Transfer protection flag from one admin to another within the same tenant
+    /// </summary>
+    [HttpPost("{id}/transfer-protection")]
+    [PermissionRequired("admins.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> TransferProtection(
+        string id,
+        [FromBody] TransferProtectionRequest request
+    )
+    {
+        var command = new TransferProtectionCommand(id, request.TargetAdminId);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
     }
 }

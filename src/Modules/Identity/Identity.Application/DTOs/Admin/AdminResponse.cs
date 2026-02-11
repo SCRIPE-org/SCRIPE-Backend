@@ -22,5 +22,6 @@ public sealed record AdminResponse(
     IReadOnlyList<string> Permissions,
     string? TenantId,
     string? TenantName,
-    bool IsSuperAdmin
+    bool IsSuperAdmin,
+    bool IsProtected
 );
