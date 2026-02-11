@@ -20,7 +20,8 @@ public sealed class GetAdminsQueryHandler
     public GetAdminsQueryHandler(
         IAdminRepository adminRepository,
         IDataScopeService dataScopeService,
-        IMapper mapper)
+        IMapper mapper
+    )
     {
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
@@ -33,7 +34,10 @@ public sealed class GetAdminsQueryHandler
     )
     {
         // Get accessible tenant IDs based on user's data scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.view", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.view",
+            ct
+        );
 
         var result = await _adminRepository.GetPagedAsync(
             request.Page,
@@ -46,7 +50,64 @@ public sealed class GetAdminsQueryHandler
         );
 
         var dtos = _mapper.Map<List<AdminListResponse>>(result.Items);
-        return new PagedResult<AdminListResponse>(dtos, result.TotalCount, request.Page, request.PageSize);
+
+        // Compute CanModify for each admin
+        await ComputeCanModify(dtos, result.Items, ct);
+
+        return new PagedResult<AdminListResponse>(
+            dtos,
+            result.TotalCount,
+            request.Page,
+            request.PageSize
+        );
+    }
+
+    private async Task ComputeCanModify(
+        List<AdminListResponse> dtos,
+        IReadOnlyList<Identity.Domain.Entities.Admin> entities,
+        CancellationToken ct
+    )
+    {
+        // Pre-fetch counts by tenant to avoid N+1 queries
+        var tenantCounts = new Dictionary<Guid, int>();
+        int? systemAdminCount = null;
+
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var entity = entities[i];
+
+            // Protected admins cannot be modified
+            if (entity.IsProtected)
+            {
+                dtos[i] = dtos[i] with { CanModify = false };
+                continue;
+            }
+
+            // Check if this is the last admin in their scope
+            bool isLastInScope;
+
+            if (entity.TenantId == null)
+            {
+                // System admin — check system admin count
+                systemAdminCount ??= await _adminRepository.CountSystemAdminsAsync(ct);
+                isLastInScope = systemAdminCount <= 1;
+            }
+            else
+            {
+                // Tenant admin — check tenant admin count
+                if (!tenantCounts.TryGetValue(entity.TenantId.Value, out var count))
+                {
+                    count = await _adminRepository.CountByTenantIdAsync(entity.TenantId.Value, ct);
+                    tenantCounts[entity.TenantId.Value] = count;
+                }
+                isLastInScope = count <= 1;
+            }
+
+            if (isLastInScope)
+            {
+                dtos[i] = dtos[i] with { CanModify = false };
+            }
+        }
     }
 }
 
@@ -65,7 +126,8 @@ public sealed class GetAdminsByTenantIdQueryHandler
         IAdminRepository adminRepository,
         IDataScopeService dataScopeService,
         IIdEncryptionService idEncryption,
-        IMapper mapper)
+        IMapper mapper
+    )
     {
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
@@ -86,7 +148,10 @@ public sealed class GetAdminsByTenantIdQueryHandler
         }
 
         // Verify the user has access to view admins for this tenant
-        var userAccessibleTenants = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.view", ct);
+        var userAccessibleTenants = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.view",
+            ct
+        );
         if (userAccessibleTenants != null && !userAccessibleTenants.Contains(tenantId))
         {
             return Error.Forbidden("You don't have access to view admins for this tenant");
@@ -104,7 +169,24 @@ public sealed class GetAdminsByTenantIdQueryHandler
         );
 
         var dtos = _mapper.Map<List<AdminListResponse>>(result.Items);
-        return new PagedResult<AdminListResponse>(dtos, result.TotalCount, request.Page, request.PageSize);
+
+        // Compute CanModify — all admins are in the same tenant
+        var tenantAdminCount = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var entity = result.Items[i];
+            if (entity.IsProtected || tenantAdminCount <= 1)
+            {
+                dtos[i] = dtos[i] with { CanModify = false };
+            }
+        }
+
+        return new PagedResult<AdminListResponse>(
+            dtos,
+            result.TotalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 }
 
@@ -122,7 +204,8 @@ public sealed class GetMyTenantAdminsQueryHandler
     public GetMyTenantAdminsQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
-        IMapper mapper)
+        IMapper mapper
+    )
     {
         _adminRepository = adminRepository;
         _currentUser = currentUser;
@@ -136,9 +219,9 @@ public sealed class GetMyTenantAdminsQueryHandler
     {
         // Get current user's tenant ID
         var tenantId = _currentUser.TenantId;
-        
+
         (IReadOnlyList<Identity.Domain.Entities.Admin> Items, int TotalCount) result;
-        
+
         if (tenantId == null)
         {
             // System admin (no tenant) - return only super admins
@@ -167,6 +250,34 @@ public sealed class GetMyTenantAdminsQueryHandler
         }
 
         var dtos = _mapper.Map<List<AdminListResponse>>(result.Items);
-        return new PagedResult<AdminListResponse>(dtos, result.TotalCount, request.Page, request.PageSize);
+
+        // Compute CanModify for each admin
+        int scopeCount;
+        if (tenantId == null)
+        {
+            // System scope — count system admins
+            scopeCount = await _adminRepository.CountSystemAdminsAsync(ct);
+        }
+        else
+        {
+            // Tenant scope — count tenant admins
+            scopeCount = await _adminRepository.CountByTenantIdAsync(tenantId.Value, ct);
+        }
+
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var entity = result.Items[i];
+            if (entity.IsProtected || scopeCount <= 1)
+            {
+                dtos[i] = dtos[i] with { CanModify = false };
+            }
+        }
+
+        return new PagedResult<AdminListResponse>(
+            dtos,
+            result.TotalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 }

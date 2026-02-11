@@ -287,6 +287,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         return await AsNoTracking().Where(a => a.TenantId == tenantId).CountAsync(ct);
     }
 
+    public async Task<int> CountSystemAdminsAsync(CancellationToken ct = default)
+    {
+        return await AsNoTracking().Where(a => a.IsSuperAdmin && a.TenantId == null).CountAsync(ct);
+    }
+
     public async Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default)
     {
         var context = (IdentityDbContext)Context;

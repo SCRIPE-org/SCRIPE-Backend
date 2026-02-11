@@ -95,6 +95,12 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
+    /// Count system-level admins (IsSuperAdmin=true AND TenantId=null).
+    /// Global query filters auto-exclude soft-deleted admins.
+    /// </summary>
+    Task<int> CountSystemAdminsAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Hard delete all roles for an admin.
     /// Used during transfer to cleanly remove old assignments.
     /// </summary>
