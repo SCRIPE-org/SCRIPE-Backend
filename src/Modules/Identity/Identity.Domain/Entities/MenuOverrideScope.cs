@@ -1,9 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace Identity.Domain.Entities;
 
 /// <summary>
 /// Scope level for tenant menu overrides.
 /// Determines who sees the override.
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum MenuOverrideScope
 {
     /// <summary>
