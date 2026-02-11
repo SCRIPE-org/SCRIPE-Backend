@@ -40,24 +40,6 @@ public class TenantGuardianService : ITenantGuardianService
         if (admin == null)
             return new Error("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
-        // Rule A-006: System super admin cannot be touched
-        if (admin.IsSuperAdmin)
-        {
-            await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminDeleteBlocked,
-                "Admin",
-                adminId,
-                "System super admin",
-                admin.TenantId,
-                ct
-            );
-            return new Error(
-                "GUARDIAN_SYSTEM_SUPERADMIN",
-                "Cannot delete the system super admin",
-                ErrorType.Forbidden
-            );
-        }
-
         // Rule A-001: Protected admin cannot be deleted
         if (admin.IsProtected)
         {
@@ -110,24 +92,6 @@ public class TenantGuardianService : ITenantGuardianService
 
         if (admin == null)
             return new Error("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
-
-        // Rule A-006: System super admin cannot be touched
-        if (admin.IsSuperAdmin)
-        {
-            await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminTransferBlocked,
-                "Admin",
-                adminId,
-                "System super admin",
-                admin.TenantId,
-                ct
-            );
-            return new Error(
-                "GUARDIAN_SYSTEM_SUPERADMIN",
-                "Cannot transfer the system super admin",
-                ErrorType.Forbidden
-            );
-        }
 
         // Rule A-001: Protected admin cannot be transferred
         if (admin.IsProtected)
@@ -222,24 +186,6 @@ public class TenantGuardianService : ITenantGuardianService
 
         if (admin == null)
             return new Error("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
-
-        // Rule A-006: System super admin cannot be deactivated
-        if (admin.IsSuperAdmin)
-        {
-            await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminDeactivateBlocked,
-                "Admin",
-                adminId,
-                "System super admin",
-                admin.TenantId,
-                ct
-            );
-            return new Error(
-                "GUARDIAN_SYSTEM_SUPERADMIN",
-                "Cannot deactivate the system super admin",
-                ErrorType.Forbidden
-            );
-        }
 
         // Rule A-005: Last active super admin cannot be deactivated
         if (admin.IsLastSuperAdminInTenant)

@@ -258,7 +258,16 @@ public class AdminsController : ControllerBase
         var command = new DeleteAdminCommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        if (result.IsSuccess)
+            return NoContent();
+        return result.Error.Type switch
+        {
+            Core.Application.Common.ErrorType.Forbidden => StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { error = result.Error.Message }
+            ),
+            _ => NotFound(new { error = result.Error.Message }),
+        };
     }
 
     /// <summary>
@@ -268,12 +277,22 @@ public class AdminsController : ControllerBase
     [PermissionRequired("admins.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> SetAdminActive(string id, [FromBody] bool isActive)
     {
         var command = new SetAdminActiveCommand(id, isActive);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        if (result.IsSuccess)
+            return NoContent();
+        return result.Error.Type switch
+        {
+            Core.Application.Common.ErrorType.Forbidden => StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { error = result.Error.Message }
+            ),
+            _ => NotFound(new { error = result.Error.Message }),
+        };
     }
 
     /// <summary>
