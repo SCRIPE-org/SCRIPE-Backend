@@ -1,0 +1,77 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.RecycleBin;
+
+/// <summary>
+/// Command to bulk-restore soft-deleted items from the recycle bin.
+/// Each item is identified by its entity type and encrypted ID.
+/// </summary>
+public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items) : ICommand<int>;
+
+public sealed record BulkRestoreItem(string EntityType, string Id);
+
+/// <summary>
+/// Handler for BulkRestoreDeletedItemsCommand.
+/// Restores multiple soft-deleted entities, returns the count of items successfully restored.
+/// </summary>
+public sealed class BulkRestoreDeletedItemsCommandHandler
+    : ICommandHandler<BulkRestoreDeletedItemsCommand, int>
+{
+    private readonly IRecycleBinRepository _recycleBinRepository;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public BulkRestoreDeletedItemsCommandHandler(
+        IRecycleBinRepository recycleBinRepository,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _recycleBinRepository = recycleBinRepository;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result<int>> Handle(
+        BulkRestoreDeletedItemsCommand request,
+        CancellationToken ct
+    )
+    {
+        if (request.Items == null || request.Items.Count == 0)
+            return Error.Validation("No items provided for bulk restore");
+
+        int restoredCount = 0;
+
+        foreach (var item in request.Items)
+        {
+            var id = _idEncryption.Decrypt(item.Id);
+            if (id == Guid.Empty)
+                continue; // Skip invalid IDs
+
+            var entityType = item.EntityType.ToLowerInvariant();
+            var result = entityType switch
+            {
+                "tenant" => await RestoreAsync(() =>
+                    _recycleBinRepository.RestoreTenantAsync(id, ct)
+                ),
+                "admin" => await RestoreAsync(() =>
+                    _recycleBinRepository.RestoreAdminAsync(id, ct)
+                ),
+                "user" => await RestoreAsync(() => _recycleBinRepository.RestoreUserAsync(id, ct)),
+                "role" => await RestoreAsync(() => _recycleBinRepository.RestoreRoleAsync(id, ct)),
+                _ => false,
+            };
+
+            if (result)
+                restoredCount++;
+        }
+
+        return restoredCount;
+    }
+
+    private static async Task<bool> RestoreAsync<T>(Func<Task<T?>> restoreFunc)
+    {
+        var entity = await restoreFunc();
+        return entity != null;
+    }
+}

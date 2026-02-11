@@ -46,4 +46,25 @@ public class RecycleBinController : ControllerBase
         var result = await _mediator.Send(new RestoreDeletedItemCommand(entityType, id), ct);
         return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Bulk restore soft-deleted items
+    /// </summary>
+    [HttpPost("bulk-restore")]
+    [PermissionRequired("recycle_bin.restore")]
+    public async Task<IActionResult> BulkRestoreItems(
+        [FromBody] List<BulkRestoreItemRequest> items,
+        CancellationToken ct
+    )
+    {
+        var command = new BulkRestoreDeletedItemsCommand(
+            items.Select(i => new BulkRestoreItem(i.EntityType, i.Id)).ToList()
+        );
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess
+            ? Ok(new { restoredCount = result.Value })
+            : BadRequest(new { error = result.Error.Message });
+    }
 }
+
+public record BulkRestoreItemRequest(string EntityType, string Id);
