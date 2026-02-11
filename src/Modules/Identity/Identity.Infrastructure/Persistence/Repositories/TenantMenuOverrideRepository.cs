@@ -71,7 +71,7 @@ public class TenantMenuOverrideRepository
         CancellationToken ct = default
     )
     {
-        return await Set.FirstOrDefaultAsync(
+        return await DbSet.FirstOrDefaultAsync(
             o =>
                 o.MenuItemId == menuItemId
                 && o.TenantId == tenantId

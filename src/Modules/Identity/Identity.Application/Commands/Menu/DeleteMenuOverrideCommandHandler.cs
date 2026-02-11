@@ -19,7 +19,7 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
         if (existing == null)
             return Error.NotFound("TenantMenuOverride", request.Id);
 
-        _overrideRepository.Remove(existing);
+        _overrideRepository.Delete(existing);
         return Result.Success();
     }
 }
