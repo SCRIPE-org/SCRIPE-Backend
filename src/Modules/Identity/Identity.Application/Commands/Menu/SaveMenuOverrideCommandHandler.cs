@@ -68,7 +68,7 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
                 break;
         }
 
-        // 3. Try to find existing override (upsert)
+        // 4. Try to find existing override (upsert)
         var existing = await _overrideRepository.FindByKeyAsync(
             request.MenuItemId,
             tenantId,
@@ -91,7 +91,7 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
             return existing.Id;
         }
 
-        // 4. Create new override
+        // 5. Create new override
         var newOverride = new TenantMenuOverride
         {
             Id = Guid.NewGuid(),

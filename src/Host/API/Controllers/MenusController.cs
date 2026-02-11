@@ -1,4 +1,5 @@
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Identity.Application.Commands.Menu;
 using Identity.Application.DTOs.Menu;
 using Identity.Application.Queries.Menu;
@@ -257,7 +258,12 @@ public class MenusController : ControllerBase
         );
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
 
         return Ok(
             new
@@ -281,7 +287,12 @@ public class MenusController : ControllerBase
         var result = await _mediator.Send(new DeleteMenuOverrideCommand(id));
 
         if (result.IsFailure)
-            return BadRequest(new { message = result.Error.Message });
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Forbidden => StatusCode(403, new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
 
         return Ok(
             new
