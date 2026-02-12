@@ -88,6 +88,8 @@ public sealed class GetAllMenuItemsQueryHandler
                         _idEncryption.Encrypt(uov.Id),
                         uov.NameEnOverride,
                         uov.NameArOverride,
+                        uov.OrderOverride,
+                        EncryptParentOverride(uov.ParentMenuItemIdOverride),
                         uov.IsHidden
                     );
                 }
@@ -98,6 +100,8 @@ public sealed class GetAllMenuItemsQueryHandler
                         _idEncryption.Encrypt(tov.Id),
                         tov.NameEnOverride,
                         tov.NameArOverride,
+                        tov.OrderOverride,
+                        EncryptParentOverride(tov.ParentMenuItemIdOverride),
                         tov.IsHidden
                     );
                 }
@@ -119,5 +123,19 @@ public sealed class GetAllMenuItemsQueryHandler
                 );
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// Encrypts a parent menu item ID override for the response.
+    /// Handles the Guid.Empty sentinel (meaning "move to root") by returning empty string.
+    /// null = no override, Guid.Empty = root, valid Guid = encrypted ID.
+    /// </summary>
+    private string? EncryptParentOverride(Guid? parentOverride)
+    {
+        if (parentOverride == null)
+            return null;
+        if (parentOverride == Guid.Empty)
+            return ""; // Root sentinel
+        return _idEncryption.Encrypt(parentOverride.Value);
     }
 }

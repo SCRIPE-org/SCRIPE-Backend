@@ -296,10 +296,24 @@ public class MenusController : ControllerBase
     public async Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
     {
         var decryptedMenuItemId = _idEncryption.Decrypt(request.MenuItemId);
-        Guid? decryptedParentId =
-            request.ParentMenuItemIdOverride != null
-                ? _idEncryption.Decrypt(request.ParentMenuItemIdOverride)
-                : null;
+
+        // Handle ParentMenuItemIdOverride:
+        // - null/absent = don't override parent (keep base)
+        // - empty string "" = move to root (no parent) → use Guid.Empty as sentinel
+        // - valid ID = reparent to that item
+        Guid? decryptedParentId;
+        if (request.ParentMenuItemIdOverride == null)
+        {
+            decryptedParentId = null; // Don't override parent
+        }
+        else if (string.IsNullOrWhiteSpace(request.ParentMenuItemIdOverride))
+        {
+            decryptedParentId = Guid.Empty; // Sentinel: move to root
+        }
+        else
+        {
+            decryptedParentId = _idEncryption.Decrypt(request.ParentMenuItemIdOverride);
+        }
 
         var result = await _mediator.Send(
             new SaveMenuOverrideCommand(

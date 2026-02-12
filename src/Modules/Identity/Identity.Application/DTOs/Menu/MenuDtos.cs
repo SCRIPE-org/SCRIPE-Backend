@@ -40,6 +40,8 @@ public sealed record MenuItemOverrideInfo(
     string Id,
     string? NameEnOverride,
     string? NameArOverride,
+    int? OrderOverride,
+    string? ParentMenuItemIdOverride,
     bool IsHidden
 );
 

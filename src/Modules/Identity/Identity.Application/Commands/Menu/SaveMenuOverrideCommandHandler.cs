@@ -75,14 +75,15 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
                 return Error.Validation($"Invalid scope: {request.Scope}");
         }
 
-        // 4. Enforce: User scope cannot set order/parent overrides
+        // 4. Handle parent override sentinel:
+        // Guid.Empty = "move to root" (clear parent) — store null in DB
+        // null = "don't override parent" (keep current/base value)
+        // valid Guid = reparent to that ID
         var orderOverride = request.OrderOverride;
-        var parentOverride = request.ParentMenuItemIdOverride;
-        if (request.Scope == MenuOverrideScope.User)
-        {
-            orderOverride = null;
-            parentOverride = null;
-        }
+        Guid? parentOverride = request.ParentMenuItemIdOverride;
+
+        // Note: User scope CAN set order/parent overrides (personal DnD)
+        // The scope only affects who the override applies to, not which fields.
 
         // 5. Try to find existing override (upsert)
         var existing = await _overrideRepository.FindByKeyAsync(
@@ -102,6 +103,7 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
             existing.NameEnOverride = request.NameEnOverride;
             existing.NameArOverride = request.NameArOverride;
             existing.OrderOverride = orderOverride;
+            // Guid.Empty sentinel → store Guid.Empty in DB (signals "override parent to root")
             existing.ParentMenuItemIdOverride = parentOverride;
             existing.IsHidden = request.IsHidden;
             existing.ModifiedAt = DateTime.UtcNow;
