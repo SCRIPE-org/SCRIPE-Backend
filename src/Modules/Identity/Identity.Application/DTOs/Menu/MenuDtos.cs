@@ -4,7 +4,7 @@ namespace Identity.Application.DTOs.Menu;
 /// Response DTO for menu items.
 /// </summary>
 public sealed record MenuItemResponse(
-    Guid Id,
+    string Id,
     string Slug,
     string NameEn,
     string NameAr,
@@ -35,15 +35,15 @@ public sealed record MyMenuResponse(
 /// Includes TenantId/AdminId so frontend can identify override ownership.
 /// </summary>
 public sealed record MenuOverrideDto(
-    Guid Id,
-    Guid MenuItemId,
-    Guid? TenantId,
-    Guid? AdminId,
+    string Id,
+    string MenuItemId,
+    string? TenantId,
+    string? AdminId,
     string Scope,
     string? NameEnOverride,
     string? NameArOverride,
     int? OrderOverride,
-    Guid? ParentMenuItemIdOverride,
+    string? ParentMenuItemIdOverride,
     bool IsHidden,
     DateTime CreatedAt
 );

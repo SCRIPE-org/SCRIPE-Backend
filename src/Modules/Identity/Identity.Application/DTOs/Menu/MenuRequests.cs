@@ -12,7 +12,7 @@ public sealed record CreateMenuItemRequest(
     [MaxLength(500)] string? Href,
     [MaxLength(100)] string? Icon,
     int Order,
-    Guid? ParentMenuItemId,
+    string? ParentMenuItemId,
     [MaxLength(100)] string? Resource,
     [MaxLength(2000)] string? TenantScopeJson,
     [MaxLength(100)] string? FeatureFlag
@@ -28,7 +28,7 @@ public sealed record UpdateMenuItemRequest(
     [MaxLength(500)] string? Href,
     [MaxLength(100)] string? Icon,
     int Order,
-    Guid? ParentMenuItemId,
+    string? ParentMenuItemId,
     [MaxLength(100)] string? Resource,
     [MaxLength(2000)] string? TenantScopeJson,
     [MaxLength(100)] string? FeatureFlag,
@@ -43,9 +43,9 @@ public sealed record ReorderMenuItemsRequest(IReadOnlyList<ReorderItemDto> Items
 /// <summary>
 /// Single menu item's new position in drag-drop reorder.
 /// </summary>
-public sealed record ReorderItemDto(Guid Id, int Order, Guid? ParentMenuItemId);
+public sealed record ReorderItemDto(string Id, int Order, string? ParentMenuItemId);
 
 /// <summary>
 /// Request DTO for setting role-menu visibility.
 /// </summary>
-public sealed record SetRoleMenuVisibilityRequest(Guid RoleId, Guid MenuItemId, bool IsVisible);
+public sealed record SetRoleMenuVisibilityRequest(string RoleId, string MenuItemId, bool IsVisible);

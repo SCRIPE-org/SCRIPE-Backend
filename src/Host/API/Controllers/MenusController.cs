@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Commands.Menu;
@@ -11,16 +12,19 @@ namespace API.Controllers;
 
 /// <summary>
 /// Menu management endpoints.
+/// All IDs are encrypted in transit — decrypted on input, encrypted on output.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
 public class MenusController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public MenusController(IMediator mediator)
+    public MenusController(IMediator mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -105,9 +109,14 @@ public class MenusController : ControllerBase
     [HttpPost]
     [AdminOnly]
     [PermissionRequired("menus.create")]
-    [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     public async Task<IActionResult> Create([FromBody] CreateMenuItemRequest request)
     {
+        Guid? parentId =
+            request.ParentMenuItemId != null
+                ? _idEncryption.Decrypt(request.ParentMenuItemId)
+                : null;
+
         var command = new CreateMenuItemCommand(
             request.Slug,
             request.NameEn,
@@ -115,7 +124,7 @@ public class MenusController : ControllerBase
             request.Href,
             request.Icon,
             request.Order,
-            request.ParentMenuItemId,
+            parentId,
             request.Resource,
             request.TenantScopeJson,
             request.FeatureFlag
@@ -128,12 +137,12 @@ public class MenusController : ControllerBase
 
         return CreatedAtAction(
             nameof(GetMyMenu),
-            new { id = result.Value },
+            new { id = _idEncryption.Encrypt(result.Value) },
             new
             {
                 statusCode = 201,
                 message = "Menu item created",
-                data = new { id = result.Value },
+                data = new { id = _idEncryption.Encrypt(result.Value) },
                 errors = (object?)null,
             }
         );
@@ -142,21 +151,27 @@ public class MenusController : ControllerBase
     /// <summary>
     /// Update an existing menu item (Admin only).
     /// </summary>
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     [AdminOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateMenuItemRequest request)
+    public async Task<IActionResult> Update(string id, [FromBody] UpdateMenuItemRequest request)
     {
+        var decryptedId = _idEncryption.Decrypt(id);
+        Guid? parentId =
+            request.ParentMenuItemId != null
+                ? _idEncryption.Decrypt(request.ParentMenuItemId)
+                : null;
+
         var command = new UpdateMenuItemCommand(
-            id,
+            decryptedId,
             request.Slug,
             request.NameEn,
             request.NameAr,
             request.Href,
             request.Icon,
             request.Order,
-            request.ParentMenuItemId,
+            parentId,
             request.Resource,
             request.TenantScopeJson,
             request.FeatureFlag,
@@ -181,13 +196,14 @@ public class MenusController : ControllerBase
     /// <summary>
     /// Delete a menu item (Admin only). Soft-delete.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     [AdminOnly]
     [PermissionRequired("menus.delete")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Delete(string id)
     {
-        var result = await _mediator.Send(new DeleteMenuItemCommand(id));
+        var decryptedId = _idEncryption.Decrypt(id);
+        var result = await _mediator.Send(new DeleteMenuItemCommand(decryptedId));
 
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });
@@ -212,7 +228,11 @@ public class MenusController : ControllerBase
     public async Task<IActionResult> Reorder([FromBody] ReorderMenuItemsRequest request)
     {
         var items = request
-            .Items.Select(i => new ReorderItem(i.Id, i.Order, i.ParentMenuItemId))
+            .Items.Select(i => new ReorderItem(
+                _idEncryption.Decrypt(i.Id),
+                i.Order,
+                i.ParentMenuItemId != null ? _idEncryption.Decrypt(i.ParentMenuItemId) : null
+            ))
             .ToList();
         var result = await _mediator.Send(new ReorderMenuItemsCommand(items));
 
@@ -240,8 +260,15 @@ public class MenusController : ControllerBase
         [FromBody] SetRoleMenuVisibilityRequest request
     )
     {
+        var decryptedRoleId = _idEncryption.Decrypt(request.RoleId);
+        var decryptedMenuItemId = _idEncryption.Decrypt(request.MenuItemId);
+
         var result = await _mediator.Send(
-            new SetRoleMenuVisibilityCommand(request.RoleId, request.MenuItemId, request.IsVisible)
+            new SetRoleMenuVisibilityCommand(
+                decryptedRoleId,
+                decryptedMenuItemId,
+                request.IsVisible
+            )
         );
 
         if (result.IsFailure)
@@ -268,14 +295,20 @@ public class MenusController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
     {
+        var decryptedMenuItemId = _idEncryption.Decrypt(request.MenuItemId);
+        Guid? decryptedParentId =
+            request.ParentMenuItemIdOverride != null
+                ? _idEncryption.Decrypt(request.ParentMenuItemIdOverride)
+                : null;
+
         var result = await _mediator.Send(
             new SaveMenuOverrideCommand(
-                request.MenuItemId,
+                decryptedMenuItemId,
                 request.Scope,
                 request.NameEnOverride,
                 request.NameArOverride,
                 request.OrderOverride,
-                request.ParentMenuItemIdOverride,
+                decryptedParentId,
                 request.IsHidden
             )
         );
@@ -293,7 +326,7 @@ public class MenusController : ControllerBase
             {
                 statusCode = 200,
                 message = "Menu override saved",
-                data = new { id = result.Value },
+                data = new { id = _idEncryption.Encrypt(result.Value) },
             }
         );
     }
@@ -301,13 +334,14 @@ public class MenusController : ControllerBase
     /// <summary>
     /// Delete a menu override by ID.
     /// </summary>
-    [HttpDelete("overrides/{id:guid}")]
+    [HttpDelete("overrides/{id}")]
     [AdminOnly]
     [PermissionRequired("menus.customize")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> DeleteOverride(Guid id)
+    public async Task<IActionResult> DeleteOverride(string id)
     {
-        var result = await _mediator.Send(new DeleteMenuOverrideCommand(id));
+        var decryptedId = _idEncryption.Decrypt(id);
+        var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId));
 
         if (result.IsFailure)
             return result.Error.Type switch
@@ -331,11 +365,11 @@ public class MenusController : ControllerBase
 // ── Request DTOs ─────────────────────────────────────────────────────
 
 public sealed record SaveMenuOverrideRequest(
-    Guid MenuItemId,
+    string MenuItemId,
     Identity.Domain.Entities.MenuOverrideScope Scope,
     string? NameEnOverride,
     string? NameArOverride,
     int? OrderOverride,
-    Guid? ParentMenuItemIdOverride,
+    string? ParentMenuItemIdOverride,
     bool IsHidden
 );

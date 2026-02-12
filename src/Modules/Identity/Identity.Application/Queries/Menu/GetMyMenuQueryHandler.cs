@@ -15,6 +15,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureFlagService _featureFlagService;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetMyMenuQueryHandler(
         IMenuItemRepository menuItemRepository,
@@ -22,7 +23,8 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         ITenantMenuOverrideRepository overrideRepository,
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
-        IFeatureFlagService featureFlagService
+        IFeatureFlagService featureFlagService,
+        IIdEncryptionService idEncryption
     )
     {
         _menuItemRepository = menuItemRepository;
@@ -31,6 +33,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         _adminRepository = adminRepository;
         _currentUser = currentUser;
         _featureFlagService = featureFlagService;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<MyMenuResponse>> Handle(GetMyMenuQuery request, CancellationToken ct)
@@ -180,7 +183,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             .Where(m => m.ParentMenuItemId == parentId)
             .OrderBy(m => m.Order)
             .Select(m => new MenuItemResponse(
-                m.Id,
+                _idEncryption.Encrypt(m.Id),
                 m.Slug,
                 m.NameEn,
                 m.NameAr,

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Menu;
@@ -14,10 +15,15 @@ public sealed class GetAllMenuItemsQueryHandler
     : IQueryHandler<GetAllMenuItemsQuery, IReadOnlyList<MenuItemResponse>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetAllMenuItemsQueryHandler(IMenuItemRepository menuItemRepository)
+    public GetAllMenuItemsQueryHandler(
+        IMenuItemRepository menuItemRepository,
+        IIdEncryptionService idEncryption
+    )
     {
         _menuItemRepository = menuItemRepository;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<IReadOnlyList<MenuItemResponse>>> Handle(
@@ -41,7 +47,7 @@ public sealed class GetAllMenuItemsQueryHandler
             .Where(m => m.ParentMenuItemId == parentId)
             .OrderBy(m => m.Order)
             .Select(m => new MenuItemResponse(
-                m.Id,
+                _idEncryption.Encrypt(m.Id),
                 m.Slug,
                 m.NameEn,
                 m.NameAr,

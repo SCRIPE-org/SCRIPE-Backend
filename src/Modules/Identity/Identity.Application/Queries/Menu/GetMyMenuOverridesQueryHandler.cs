@@ -11,14 +11,17 @@ public sealed class GetMyMenuOverridesQueryHandler
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetMyMenuOverridesQueryHandler(
         ITenantMenuOverrideRepository overrideRepository,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption
     )
     {
         _overrideRepository = overrideRepository;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<IReadOnlyList<MenuOverrideDto>>> Handle(
@@ -37,15 +40,17 @@ public sealed class GetMyMenuOverridesQueryHandler
 
         var dtos = overrides
             .Select(o => new MenuOverrideDto(
-                o.Id,
-                o.MenuItemId,
-                o.TenantId,
-                o.AdminId,
+                _idEncryption.Encrypt(o.Id),
+                _idEncryption.Encrypt(o.MenuItemId),
+                o.TenantId.HasValue ? _idEncryption.Encrypt(o.TenantId.Value) : null,
+                o.AdminId.HasValue ? _idEncryption.Encrypt(o.AdminId.Value) : null,
                 o.Scope.ToString(),
                 o.NameEnOverride,
                 o.NameArOverride,
                 o.OrderOverride,
-                o.ParentMenuItemIdOverride,
+                o.ParentMenuItemIdOverride.HasValue
+                    ? _idEncryption.Encrypt(o.ParentMenuItemIdOverride.Value)
+                    : null,
                 o.IsHidden,
                 o.CreatedAt
             ))
