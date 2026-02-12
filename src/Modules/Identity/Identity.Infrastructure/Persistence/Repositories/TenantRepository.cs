@@ -17,9 +17,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
     public async Task<Tenant?> GetByIdWithSettingsAsync(Guid id, CancellationToken ct = default)
     {
-        return await DbSet
-            .Include(t => t.Settings)
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+        return await DbSet.Include(t => t.Settings).FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
     public async Task<bool> CodeExistsAsync(
@@ -72,7 +70,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         // Or if simple slash separated: search for path containing rootId
         // Assuming typical path: "root/" or "parent/child/"
         // We know HasIndex(t => t.HierarchyPath) exists.
-        
+
         return await AsNoTracking()
             .Where(t => t.HierarchyPath.Contains(rootTenantId.ToString()))
             .ToListAsync(ct);
@@ -98,7 +96,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             {
                 return (Array.Empty<Tenant>(), 0);
             }
-            
+
             query = query.Where(t => accessibleTenantIds.Contains(t.Id));
         }
 
@@ -128,19 +126,25 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
     }
 
     public async Task<IReadOnlyList<Tenant>> GetDescendantsAsync(
-        string hierarchyPath, 
-        CancellationToken ct = default)
+        string hierarchyPath,
+        CancellationToken ct = default
+    )
     {
         // Get all tenants whose HierarchyPath starts with the given path (excluding the parent itself)
         return await AsNoTracking()
-            .Where(t => !t.IsDeleted && t.HierarchyPath.StartsWith(hierarchyPath) && t.HierarchyPath != hierarchyPath)
+            .Where(t =>
+                !t.IsDeleted
+                && t.HierarchyPath.StartsWith(hierarchyPath)
+                && t.HierarchyPath != hierarchyPath
+            )
             .ToListAsync(ct);
     }
 
     public async Task<int> GetDescendantCountAsync(Guid tenantId, CancellationToken ct = default)
     {
         var tenant = await GetByIdAsync(tenantId, ct);
-        if (tenant == null) return 0;
+        if (tenant == null)
+            return 0;
 
         var pathPrefix = $"{tenant.HierarchyPath}{tenantId}/";
         return await AsNoTracking()
@@ -148,10 +152,14 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             .CountAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         var tenant = await GetByIdAsync(tenantId, ct);
-        if (tenant == null) return [];
+        if (tenant == null)
+            return [];
 
         var pathPrefix = $"{tenant.HierarchyPath}{tenantId}/";
         return await AsNoTracking()
@@ -163,16 +171,35 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
     public async Task<int> CountChildrenAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .Where(t => t.ParentTenantId == tenantId)
-            .CountAsync(ct);
+        return await AsNoTracking().Where(t => t.ParentTenantId == tenantId).CountAsync(ct);
     }
 
-    public async Task<int> CountAvailablePermissionsAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<int> CountAvailablePermissionsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         var context = (IdentityDbContext)Context;
-        return await context.TenantPermissions
-            .Where(tp => tp.TenantId == tenantId)
-            .CountAsync(ct);
+        return await context.TenantPermissions.Where(tp => tp.TenantId == tenantId).CountAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> GetDirectChildIdsAsync(
+        IEnumerable<Guid> parentIds,
+        CancellationToken ct = default
+    )
+    {
+        var parentIdList = parentIds.ToList();
+        if (parentIdList.Count == 0)
+            return [];
+
+        return await AsNoTracking()
+            .Where(t =>
+                !t.IsDeleted
+                && t.ParentTenantId != null
+                && parentIdList.Contains(t.ParentTenantId.Value)
+            )
+            .Select(t => t.Id)
+            .ToListAsync(ct);
     }
 }

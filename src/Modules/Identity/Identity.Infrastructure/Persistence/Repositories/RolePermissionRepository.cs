@@ -106,10 +106,40 @@ public class RolePermissionRepository : IRolePermissionRepository
         if (roleIds.Count == 0)
             return 0;
 
-        // Hard-delete via ExecuteDeleteAsync — bypasses interceptor + guardian locks
-        return await _context
+        // Find locked roles among them (DB trigger blocks delete on locked roles)
+        var lockedRoleIds = await _context
+            .Set<Role>()
+            .IgnoreQueryFilters()
+            .Where(r => roleIds.Contains(r.Id) && r.IsPermissionLocked)
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+
+        // Temporarily unlock locked roles
+        if (lockedRoleIds.Count > 0)
+        {
+            await _context
+                .Set<Role>()
+                .IgnoreQueryFilters()
+                .Where(r => lockedRoleIds.Contains(r.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, false), ct);
+        }
+
+        // Hard-delete role permissions via ExecuteDeleteAsync
+        var deleted = await _context
             .RolePermissions.IgnoreQueryFilters()
             .Where(rp => roleIds.Contains(rp.RoleId) && permIdList.Contains(rp.PermissionId))
             .ExecuteDeleteAsync(ct);
+
+        // Re-lock the roles that were locked before
+        if (lockedRoleIds.Count > 0)
+        {
+            await _context
+                .Set<Role>()
+                .IgnoreQueryFilters()
+                .Where(r => lockedRoleIds.Contains(r.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, true), ct);
+        }
+
+        return deleted;
     }
 }

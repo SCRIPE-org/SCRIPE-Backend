@@ -59,4 +59,14 @@ public interface ITenantPermissionRepository
         IEnumerable<Guid> permissionIds,
         CancellationToken ct
     );
+
+    /// <summary>
+    /// Returns the subset of tenantIds that have at least one of the given permissions.
+    /// Used for BFS early termination — skip levels where no tenant has the removed perms.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> FilterTenantIdsHavingAnyPermissionsAsync(
+        IEnumerable<Guid> tenantIds,
+        IEnumerable<Guid> permissionIds,
+        CancellationToken ct
+    );
 }

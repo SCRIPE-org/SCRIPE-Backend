@@ -36,7 +36,10 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     /// <summary>
     /// Gets all descendant tenants whose HierarchyPath starts with the given path.
     /// </summary>
-    Task<IReadOnlyList<Tenant>> GetDescendantsAsync(string hierarchyPath, CancellationToken ct = default);
+    Task<IReadOnlyList<Tenant>> GetDescendantsAsync(
+        string hierarchyPath,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets the count of all descendant tenants.
@@ -57,4 +60,13 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     /// Count available permissions for a tenant.
     /// </summary>
     Task<int> CountAvailablePermissionsAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get direct child tenant IDs for multiple parents in a single query.
+    /// Used for BFS-level cascade operations.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetDirectChildIdsAsync(
+        IEnumerable<Guid> parentIds,
+        CancellationToken ct = default
+    );
 }

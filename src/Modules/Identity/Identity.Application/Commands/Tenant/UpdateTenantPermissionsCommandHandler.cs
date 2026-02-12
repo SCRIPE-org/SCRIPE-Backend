@@ -119,12 +119,12 @@ public sealed class UpdateTenantPermissionsCommandHandler
         var addedCount = requestedPermissionIds.Except(existingPermissionIds).Count();
         var removedPermissionIds = existingPermissionIds.Except(requestedPermissionIds).ToList();
 
-        // ── CASCADE: Remove revoked permissions from roles + descendant tenants ──
+        // ── CASCADE: Remove revoked permissions from roles + descendant tenants (BFS) ──
         var cascadedFromRoles = 0;
         var cascadedFromDescendants = 0;
         if (removedPermissionIds.Count > 0)
         {
-            // 1. Hard-delete from THIS tenant's roles (bypasses locks via ExecuteDeleteAsync)
+            // 1. Remove from THIS tenant's roles (unlock → delete → relock inside)
             cascadedFromRoles =
                 await _rolePermissionRepository.HardDeletePermissionsFromTenantRolesAsync(
                     new[] { tenantId },
@@ -132,25 +132,46 @@ public sealed class UpdateTenantPermissionsCommandHandler
                     ct
                 );
 
-            // 2. Cascade to ALL descendant tenants
-            var descendantIds = await _tenantRepository.GetDescendantIdsAsync(tenantId, ct);
-            if (descendantIds.Count > 0)
+            // 2. BFS: cascade level-by-level through child tenants
+            var currentLevelParentIds = new List<Guid> { tenantId };
+            while (true)
             {
-                // 3. Hard-delete from descendant roles (bypasses locks)
+                // Get direct children of current level parents
+                var childIds = await _tenantRepository.GetDirectChildIdsAsync(
+                    currentLevelParentIds,
+                    ct
+                );
+                if (childIds.Count == 0)
+                    break;
+
+                // Filter: which children actually have any of the removed perms?
+                var affectedIds =
+                    await _tenantPermissionRepository.FilterTenantIdsHavingAnyPermissionsAsync(
+                        childIds,
+                        removedPermissionIds,
+                        ct
+                    );
+                if (affectedIds.Count == 0)
+                    break; // EARLY TERMINATION
+
+                // Remove from affected children's roles (unlock → delete → relock)
                 cascadedFromRoles +=
                     await _rolePermissionRepository.HardDeletePermissionsFromTenantRolesAsync(
-                        descendantIds,
+                        affectedIds,
                         removedPermissionIds,
                         ct
                     );
 
-                // 4. Hard-delete from descendant tenant permissions
-                cascadedFromDescendants =
+                // Remove from affected children's tenant permissions
+                cascadedFromDescendants +=
                     await _tenantPermissionRepository.HardDeletePermissionsFromTenantsAsync(
-                        descendantIds,
+                        affectedIds,
                         removedPermissionIds,
                         ct
                     );
+
+                // Next level: only go deeper from affected tenants
+                currentLevelParentIds = affectedIds.ToList();
             }
         }
 
