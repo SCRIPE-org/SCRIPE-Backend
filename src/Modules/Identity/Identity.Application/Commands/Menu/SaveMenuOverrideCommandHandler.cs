@@ -96,6 +96,8 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
         {
             // Update existing override (or resurrect if soft-deleted)
             existing.IsDeleted = false; // Resurrect if soft-deleted
+            existing.DeletedAt = null; // Clear stale deletion metadata
+            existing.DeletedBy = null;
             existing.Scope = request.Scope;
             existing.NameEnOverride = request.NameEnOverride;
             existing.NameArOverride = request.NameArOverride;
