@@ -8,4 +8,14 @@ public interface IRolePermissionRepository
     Task AddAsync(RolePermission rolePermission, CancellationToken ct = default);
     Task DeleteAsync(RolePermission rolePermission, CancellationToken ct = default);
     Task<RolePermission?> GetAsync(Guid roleId, Guid permissionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Remove specified permissions from ALL roles belonging to a tenant.
+    /// Used when tenant-level permissions are revoked — cascades to role permissions.
+    /// </summary>
+    Task<int> RemovePermissionsFromTenantRolesAsync(
+        Guid tenantId,
+        IEnumerable<Guid> permissionIds,
+        CancellationToken ct = default
+    );
 }

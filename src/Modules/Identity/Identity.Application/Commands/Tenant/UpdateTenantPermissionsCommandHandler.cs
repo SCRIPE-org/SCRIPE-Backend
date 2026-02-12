@@ -17,6 +17,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IPermissionRepository _permissionRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
+    private readonly IRolePermissionRepository _rolePermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
@@ -28,6 +29,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
         ITenantRepository tenantRepository,
         IPermissionRepository permissionRepository,
         ITenantPermissionRepository tenantPermissionRepository,
+        IRolePermissionRepository rolePermissionRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
@@ -39,6 +41,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
         _tenantRepository = tenantRepository;
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
+        _rolePermissionRepository = rolePermissionRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -103,7 +106,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
             }
         }
 
-        // Get existing tenant permissions
+        // Get existing ACTIVE tenant permissions (for diff calculation)
         var existingTenantPermissions = await _tenantPermissionRepository.GetByTenantIdAsync(
             tenantId,
             ct
@@ -112,18 +115,28 @@ public sealed class UpdateTenantPermissionsCommandHandler
             .Select(tp => tp.PermissionId)
             .ToHashSet();
 
-        // Determine what to add and remove
-        var toAdd = requestedPermissionIds.Except(existingPermissionIds).ToList();
-        var toRemove = existingPermissionIds.Except(requestedPermissionIds).ToList();
+        // Calculate diff for audit log and cascade
+        var addedCount = requestedPermissionIds.Except(existingPermissionIds).Count();
+        var removedPermissionIds = existingPermissionIds.Except(requestedPermissionIds).ToList();
 
-        // Remove permissions no longer assigned
-        foreach (var permId in toRemove)
+        // CASCADE: Remove revoked permissions from all roles of this tenant FIRST
+        var cascadedCount = 0;
+        if (removedPermissionIds.Count > 0)
         {
-            await _tenantPermissionRepository.DeleteAsync(tenantId, permId, ct);
+            cascadedCount = await _rolePermissionRepository.RemovePermissionsFromTenantRolesAsync(
+                tenantId,
+                removedPermissionIds,
+                ct
+            );
         }
 
-        // Add new permissions
-        foreach (var permId in toAdd)
+        // NUKE AND RE-INSERT pattern:
+        // Hard-delete ALL existing tenant permissions (including soft-deleted ghosts)
+        // to avoid unique constraint violations, then insert the desired set fresh.
+        await _tenantPermissionRepository.RemoveAllDirectAsync(tenantId, ct);
+
+        // Insert all requested permissions as fresh records
+        foreach (var permId in requestedPermissionIds)
         {
             var newTenantPerm = new Identity.Domain.Entities.TenantPermission
             {
@@ -144,8 +157,9 @@ public sealed class UpdateTenantPermissionsCommandHandler
                 {
                     TenantId = tenantId,
                     TenantName = tenant.Name,
-                    Added = toAdd.Count,
-                    Removed = toRemove.Count,
+                    Added = addedCount,
+                    Removed = removedPermissionIds.Count,
+                    CascadedRolePermissionsRemoved = cascadedCount,
                 }
             ),
             ct

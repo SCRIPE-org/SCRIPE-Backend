@@ -8,14 +8,20 @@ namespace Identity.Domain.Interfaces;
 public interface ITenantPermissionRepository
 {
     /// <summary>
-    /// Get all permissions assigned to a tenant
+    /// Get all permissions assigned to a tenant (excludes soft-deleted)
     /// </summary>
     Task<List<TenantPermission>> GetByTenantIdAsync(Guid tenantId, CancellationToken ct);
 
     /// <summary>
-    /// Get permission IDs available to a tenant
+    /// Get permission IDs available to a tenant (excludes soft-deleted)
     /// </summary>
     Task<List<Guid>> GetPermissionIdsForTenantAsync(Guid tenantId, CancellationToken ct);
+
+    /// <summary>
+    /// Get ALL tenant permissions INCLUDING soft-deleted ones.
+    /// Required for resurrection logic to avoid unique constraint violations.
+    /// </summary>
+    Task<List<TenantPermission>> GetAllIncludingDeletedAsync(Guid tenantId, CancellationToken ct);
 
     /// <summary>
     /// Add a range of tenant permissions
@@ -36,5 +42,10 @@ public interface ITenantPermissionRepository
     /// Check if tenant has a specific permission
     /// </summary>
     Task<bool> TenantHasPermissionAsync(Guid tenantId, Guid permissionId, CancellationToken ct);
-}
 
+    /// <summary>
+    /// Hard delete ALL permissions for a tenant (ignoring soft-delete filters).
+    /// Used for clean re-assignment to avoid unique constraint violations.
+    /// </summary>
+    Task<int> RemoveAllDirectAsync(Guid tenantId, CancellationToken ct);
+}

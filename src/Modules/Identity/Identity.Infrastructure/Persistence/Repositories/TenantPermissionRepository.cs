@@ -14,25 +14,49 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         _context = context;
     }
 
-    public async Task<List<TenantPermission>> GetByTenantIdAsync(Guid tenantId, CancellationToken ct)
+    public async Task<List<TenantPermission>> GetByTenantIdAsync(
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
-        return await _context.TenantPermissions
-            .AsNoTracking()
+        return await _context
+            .TenantPermissions.AsNoTracking()
             .Include(tp => tp.Permission)
             .Where(tp => tp.TenantId == tenantId)
             .ToListAsync(ct);
     }
 
-    public async Task<List<Guid>> GetPermissionIdsForTenantAsync(Guid tenantId, CancellationToken ct)
+    public async Task<List<Guid>> GetPermissionIdsForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
-        return await _context.TenantPermissions
-            .AsNoTracking()
+        return await _context
+            .TenantPermissions.AsNoTracking()
             .Where(tp => tp.TenantId == tenantId)
             .Select(tp => tp.PermissionId)
             .ToListAsync(ct);
     }
 
-    public async Task AddRangeAsync(IEnumerable<TenantPermission> tenantPermissions, CancellationToken ct)
+    /// <summary>
+    /// Get ALL tenant permissions INCLUDING soft-deleted ones.
+    /// Required for resurrection logic to avoid unique constraint violations.
+    /// </summary>
+    public async Task<List<TenantPermission>> GetAllIncludingDeletedAsync(
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        return await _context
+            .TenantPermissions.IgnoreQueryFilters()
+            .Where(tp => tp.TenantId == tenantId)
+            .ToListAsync(ct);
+    }
+
+    public async Task AddRangeAsync(
+        IEnumerable<TenantPermission> tenantPermissions,
+        CancellationToken ct
+    )
     {
         await _context.TenantPermissions.AddRangeAsync(tenantPermissions, ct);
     }
@@ -44,19 +68,37 @@ public class TenantPermissionRepository : ITenantPermissionRepository
 
     public async Task DeleteAsync(Guid tenantId, Guid permissionId, CancellationToken ct)
     {
-        var entity = await _context.TenantPermissions
-            .FirstOrDefaultAsync(tp => tp.TenantId == tenantId && tp.PermissionId == permissionId, ct);
+        var entity = await _context.TenantPermissions.FirstOrDefaultAsync(
+            tp => tp.TenantId == tenantId && tp.PermissionId == permissionId,
+            ct
+        );
         if (entity != null)
         {
             _context.TenantPermissions.Remove(entity);
         }
     }
 
-    public async Task<bool> TenantHasPermissionAsync(Guid tenantId, Guid permissionId, CancellationToken ct)
+    public async Task<bool> TenantHasPermissionAsync(
+        Guid tenantId,
+        Guid permissionId,
+        CancellationToken ct
+    )
     {
-        return await _context.TenantPermissions
-            .AsNoTracking()
+        return await _context
+            .TenantPermissions.AsNoTracking()
             .AnyAsync(tp => tp.TenantId == tenantId && tp.PermissionId == permissionId, ct);
     }
-}
 
+    /// <summary>
+    /// Hard delete ALL permissions for a tenant (ignoring soft-delete filters).
+    /// Uses ExecuteDeleteAsync to bypass the AuditableEntityInterceptor
+    /// which would otherwise convert this to a soft-delete.
+    /// </summary>
+    public async Task<int> RemoveAllDirectAsync(Guid tenantId, CancellationToken ct)
+    {
+        return await _context
+            .TenantPermissions.IgnoreQueryFilters()
+            .Where(tp => tp.TenantId == tenantId)
+            .ExecuteDeleteAsync(ct);
+    }
+}

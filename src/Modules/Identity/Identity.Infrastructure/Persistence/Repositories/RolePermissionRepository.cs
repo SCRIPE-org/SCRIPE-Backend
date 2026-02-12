@@ -14,18 +14,25 @@ public class RolePermissionRepository : IRolePermissionRepository
         _context = context;
     }
 
-    public async Task<List<RolePermission>> GetByRoleIdAsync(Guid roleId, CancellationToken ct = default)
+    public async Task<List<RolePermission>> GetByRoleIdAsync(
+        Guid roleId,
+        CancellationToken ct = default
+    )
     {
-        return await _context.RolePermissions
-            .IgnoreQueryFilters() // Get ALL (Active + Deleted) to manage state correctly
+        return await _context
+            .RolePermissions.IgnoreQueryFilters() // Get ALL (Active + Deleted) to manage state correctly
             .Where(rp => rp.RoleId == roleId)
             .ToListAsync(ct);
     }
 
-    public async Task<RolePermission?> GetAsync(Guid roleId, Guid permissionId, CancellationToken ct = default)
+    public async Task<RolePermission?> GetAsync(
+        Guid roleId,
+        Guid permissionId,
+        CancellationToken ct = default
+    )
     {
-        return await _context.RolePermissions
-            .IgnoreQueryFilters()
+        return await _context
+            .RolePermissions.IgnoreQueryFilters()
             .FirstOrDefaultAsync(rp => rp.RoleId == roleId && rp.PermissionId == permissionId, ct);
     }
 
@@ -39,5 +46,40 @@ public class RolePermissionRepository : IRolePermissionRepository
         // Entity<T> handles Soft Delete automatically when State = Deleted
         _context.RolePermissions.Remove(rolePermission);
         await Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public async Task<int> RemovePermissionsFromTenantRolesAsync(
+        Guid tenantId,
+        IEnumerable<Guid> permissionIds,
+        CancellationToken ct = default
+    )
+    {
+        var permIdSet = permissionIds.ToList();
+        if (permIdSet.Count == 0)
+            return 0;
+
+        // Get all role IDs belonging to this tenant
+        var tenantRoleIds = await _context
+            .Set<Role>()
+            .Where(r => r.TenantId == tenantId)
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+
+        if (tenantRoleIds.Count == 0)
+            return 0;
+
+        // Find all role-permission records to remove
+        var toRemove = await _context
+            .RolePermissions.Where(rp =>
+                tenantRoleIds.Contains(rp.RoleId) && permIdSet.Contains(rp.PermissionId)
+            )
+            .ToListAsync(ct);
+
+        if (toRemove.Count == 0)
+            return 0;
+
+        _context.RolePermissions.RemoveRange(toRemove);
+        return toRemove.Count;
     }
 }
