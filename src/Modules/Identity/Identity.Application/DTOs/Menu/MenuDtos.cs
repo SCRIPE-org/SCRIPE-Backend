@@ -14,7 +14,9 @@ public sealed record MenuItemResponse(
     string? Resource,
     ActionsDto? Actions,
     IReadOnlyList<MenuItemResponse> Children,
-    bool IsActive = true
+    bool IsActive = true,
+    MenuItemOverrideInfo? UserOverride = null,
+    MenuItemOverrideInfo? TenantOverride = null
 );
 
 /// <summary>
@@ -28,6 +30,17 @@ public sealed record ActionsDto(bool CanView, bool CanCreate, bool CanUpdate, bo
 public sealed record MyMenuResponse(
     IReadOnlyList<MenuItemResponse> MenuItems,
     IReadOnlyList<string> Routes
+);
+
+/// <summary>
+/// Light override info attached to each menu item (admin view only).
+/// Contains just enough data for the customize dialog and remove-override button.
+/// </summary>
+public sealed record MenuItemOverrideInfo(
+    string Id,
+    string? NameEnOverride,
+    string? NameArOverride,
+    bool IsHidden
 );
 
 /// <summary>
