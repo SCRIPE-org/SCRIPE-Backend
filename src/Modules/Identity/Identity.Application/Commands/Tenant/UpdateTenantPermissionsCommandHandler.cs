@@ -119,15 +119,39 @@ public sealed class UpdateTenantPermissionsCommandHandler
         var addedCount = requestedPermissionIds.Except(existingPermissionIds).Count();
         var removedPermissionIds = existingPermissionIds.Except(requestedPermissionIds).ToList();
 
-        // CASCADE: Remove revoked permissions from all roles of this tenant FIRST
-        var cascadedCount = 0;
+        // ── CASCADE: Remove revoked permissions from roles + descendant tenants ──
+        var cascadedFromRoles = 0;
+        var cascadedFromDescendants = 0;
         if (removedPermissionIds.Count > 0)
         {
-            cascadedCount = await _rolePermissionRepository.RemovePermissionsFromTenantRolesAsync(
-                tenantId,
-                removedPermissionIds,
-                ct
-            );
+            // 1. Hard-delete from THIS tenant's roles (bypasses locks via ExecuteDeleteAsync)
+            cascadedFromRoles =
+                await _rolePermissionRepository.HardDeletePermissionsFromTenantRolesAsync(
+                    new[] { tenantId },
+                    removedPermissionIds,
+                    ct
+                );
+
+            // 2. Cascade to ALL descendant tenants
+            var descendantIds = await _tenantRepository.GetDescendantIdsAsync(tenantId, ct);
+            if (descendantIds.Count > 0)
+            {
+                // 3. Hard-delete from descendant roles (bypasses locks)
+                cascadedFromRoles +=
+                    await _rolePermissionRepository.HardDeletePermissionsFromTenantRolesAsync(
+                        descendantIds,
+                        removedPermissionIds,
+                        ct
+                    );
+
+                // 4. Hard-delete from descendant tenant permissions
+                cascadedFromDescendants =
+                    await _tenantPermissionRepository.HardDeletePermissionsFromTenantsAsync(
+                        descendantIds,
+                        removedPermissionIds,
+                        ct
+                    );
+            }
         }
 
         // NUKE AND RE-INSERT pattern:
@@ -159,7 +183,8 @@ public sealed class UpdateTenantPermissionsCommandHandler
                     TenantName = tenant.Name,
                     Added = addedCount,
                     Removed = removedPermissionIds.Count,
-                    CascadedRolePermissionsRemoved = cascadedCount,
+                    CascadedRolePermissionsRemoved = cascadedFromRoles,
+                    CascadedDescendantPermissionsRemoved = cascadedFromDescendants,
                 }
             ),
             ct

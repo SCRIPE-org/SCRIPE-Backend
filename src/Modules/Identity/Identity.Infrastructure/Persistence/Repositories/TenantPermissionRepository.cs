@@ -101,4 +101,22 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             .Where(tp => tp.TenantId == tenantId)
             .ExecuteDeleteAsync(ct);
     }
+
+    /// <inheritdoc />
+    public async Task<int> HardDeletePermissionsFromTenantsAsync(
+        IEnumerable<Guid> tenantIds,
+        IEnumerable<Guid> permissionIds,
+        CancellationToken ct
+    )
+    {
+        var tenantIdList = tenantIds.ToList();
+        var permIdList = permissionIds.ToList();
+        if (tenantIdList.Count == 0 || permIdList.Count == 0)
+            return 0;
+
+        return await _context
+            .TenantPermissions.IgnoreQueryFilters()
+            .Where(tp => tenantIdList.Contains(tp.TenantId) && permIdList.Contains(tp.PermissionId))
+            .ExecuteDeleteAsync(ct);
+    }
 }

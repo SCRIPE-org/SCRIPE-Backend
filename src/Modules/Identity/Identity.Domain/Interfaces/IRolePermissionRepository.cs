@@ -18,4 +18,15 @@ public interface IRolePermissionRepository
         IEnumerable<Guid> permissionIds,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Hard-delete specific permissions from ALL roles in the given tenants.
+    /// Uses ExecuteDeleteAsync to bypass soft-delete interceptor and role permission locks.
+    /// Used for cascading tenant permission removal through the hierarchy.
+    /// </summary>
+    Task<int> HardDeletePermissionsFromTenantRolesAsync(
+        IEnumerable<Guid> tenantIds,
+        IEnumerable<Guid> permissionIds,
+        CancellationToken ct = default
+    );
 }

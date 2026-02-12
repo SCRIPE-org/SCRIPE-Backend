@@ -48,4 +48,15 @@ public interface ITenantPermissionRepository
     /// Used for clean re-assignment to avoid unique constraint violations.
     /// </summary>
     Task<int> RemoveAllDirectAsync(Guid tenantId, CancellationToken ct);
+
+    /// <summary>
+    /// Hard-delete specific permissions from multiple tenants.
+    /// Uses ExecuteDeleteAsync to bypass soft-delete interceptor.
+    /// Used for cascading permission removal through the tenant hierarchy.
+    /// </summary>
+    Task<int> HardDeletePermissionsFromTenantsAsync(
+        IEnumerable<Guid> tenantIds,
+        IEnumerable<Guid> permissionIds,
+        CancellationToken ct
+    );
 }

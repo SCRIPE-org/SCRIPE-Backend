@@ -82,4 +82,34 @@ public class RolePermissionRepository : IRolePermissionRepository
         _context.RolePermissions.RemoveRange(toRemove);
         return toRemove.Count;
     }
+
+    /// <inheritdoc />
+    public async Task<int> HardDeletePermissionsFromTenantRolesAsync(
+        IEnumerable<Guid> tenantIds,
+        IEnumerable<Guid> permissionIds,
+        CancellationToken ct = default
+    )
+    {
+        var tenantIdList = tenantIds.ToList();
+        var permIdList = permissionIds.ToList();
+        if (tenantIdList.Count == 0 || permIdList.Count == 0)
+            return 0;
+
+        // Get all role IDs belonging to these tenants (including soft-deleted roles)
+        var roleIds = await _context
+            .Set<Role>()
+            .IgnoreQueryFilters()
+            .Where(r => r.TenantId != null && tenantIdList.Contains(r.TenantId.Value))
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+
+        if (roleIds.Count == 0)
+            return 0;
+
+        // Hard-delete via ExecuteDeleteAsync — bypasses interceptor + guardian locks
+        return await _context
+            .RolePermissions.IgnoreQueryFilters()
+            .Where(rp => roleIds.Contains(rp.RoleId) && permIdList.Contains(rp.PermissionId))
+            .ExecuteDeleteAsync(ct);
+    }
 }
