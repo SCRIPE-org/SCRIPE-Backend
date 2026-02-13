@@ -1,6 +1,6 @@
 # Template.CQRS
 
-> **.NET 8 Modular Monolith** — CQRS, DDD, Dynamic RBAC, Multi-Database Support
+> **.NET 10 Modular Monolith** — CQRS, DDD, Dynamic RBAC, Multi-Database Support
 
 ## 🚀 Quick Start
 
@@ -8,7 +8,7 @@
 dotnet run --project src/Host/API/API.csproj
 ```
 
-**Default login**: `superadmin` / `Admin@123`
+**Default login**: `superadmin` / `P@ssw0rd`
 
 📚 **[Technical Reference & Architecture](docs/TECHNICAL_REFERENCE.md)** | [Full Documentation](docs/README.md)
 
