@@ -1,14 +1,57 @@
 # Authorization System
 
+> Dynamic RBAC with server-side permission caching, tenant hierarchy, field-level security, and data scoping.
+
+---
+
 ## Overview
 
-Template.CQRS uses **Dynamic Role-Based Access Control (RBAC)** with tenant hierarchy support.
+Template.CQRS uses **Dynamic Role-Based Access Control (RBAC)** with tenant hierarchy support. Permissions are **NOT stored in JWT claims** — instead, they are cached server-side in Redis/memory at login time and resolved per-request.
 
 ```
 Admin ──→ AdminRole ──→ Role ──→ RolePermission ──→ Permission
-            │
-         TenantId (optional scope)
+                                      │
+                                 RestrictedFields
+                                      │
+                                   Scope (Own/All)
 ```
+
+---
+
+## Permission Architecture
+
+### Server-Side Permission Cache
+
+At login time, the admin's full permission set is computed and cached:
+
+```csharp
+IAdminPermissionCache.PrimeCache(
+    adminId,
+    roles: ["Admin", "Manager"],
+    permissions: ["admins.view", "admins.create", ...],
+    restrictedFields: { "admins": ["salary", "ssn"] },
+    permissionScopes: { "admins.view": "Own" }
+);
+```
+
+On each request, `PermissionAuthorizationHandler` checks the cache — **not the JWT**.
+
+### JWT Claims (Lean Token)
+
+The JWT is intentionally lean — only identity information:
+
+```json
+{
+  "sub": "{adminId}",
+  "username": "{username}",
+  "tenantId": "{tenantId}",
+  "hierarchyPath": "/root/tenant-a/",
+  "iat": 1234567890,
+  "exp": 1234571490
+}
+```
+
+> **Why not permissions in JWT?** Permissions can change (role updated, permission revoked) and the change takes effect immediately via cache invalidation — no need to wait for token expiry.
 
 ---
 
@@ -20,30 +63,32 @@ Admin ──→ AdminRole ──→ Role ──→ RolePermission ──→ Perm
 resource.action
 ```
 
-### Examples
+### Complete Permission Categories
 
-| Permission          | Description            |
-| ------------------- | ---------------------- |
-| `admins.view`       | View admin list        |
-| `admins.create`     | Create new admins      |
-| `admins.update`     | Update admins          |
-| `roles.assign`      | Assign roles to admins |
-| `menus.view`        | View menu items        |
+| Category | Permissions |
+|----------|------------|
+| `admins` | `view`, `create`, `update`, `delete`, `assign_role`, `remove_role`, `impersonate`, `transfer` |
+| `roles` | `view`, `create`, `update`, `delete`, `assign_permissions` |
+| `permissions` | `view` |
+| `tenants` | `view`, `create`, `update`, `delete`, `manage_permissions`, `cascade_delete` |
+| `users` | `view`, `create`, `update`, `delete` |
+| `menus` | `view`, `create`, `update`, `delete` |
+| `audit` | `view`, `export` |
+| `recycle_bin` | `view`, `restore` |
+| `dashboard` | `view`, `export` |
 
-### Creating Permissions
+### Seeding Permissions
 
-**Via Seeder (DatabaseSeeder.cs)**:
+Permissions are **seeded at startup** via `DatabaseSeeder.cs`:
 
 ```csharp
-("admins", "create", "Create new administrators")
+("admins", "create", "Create new administrators"),
+("admins", "delete", "Delete administrators"),
+("audit", "view", "View audit logs"),
+("audit", "export", "Export audit logs"),
 ```
 
-**Via API**:
-
-```http
-POST /api/permissions
-{ "resource": "contracts", "action": "approve" }
-```
+Permissions **cannot** be created via API — they are code-defined.
 
 ---
 
@@ -56,9 +101,11 @@ POST /api/roles
 {
   "name": "Branch Manager",
   "code": "BRANCH_MANAGER",
-  "tenantId": null  // null = global results
+  "tenantId": "encrypted-tenant-id"
 }
 ```
+
+Roles are **always scoped to a tenant**. System admins (no tenant) can create system-wide roles.
 
 ### Assigning Permissions to Role
 
@@ -66,10 +113,18 @@ POST /api/roles
 POST /api/roles/{id}/permissions
 {
   "permissions": [
-    { "permissionId": "encrypted-id" }
+    {
+      "permissionId": "encrypted-id",
+      "restrictedFields": ["salary", "bankAccount"],
+      "scope": "Own"
+    }
   ]
 }
 ```
+
+Each permission assignment includes:
+- **RestrictedFields**: Which entity fields this role CANNOT see (field-level security)
+- **Scope**: `Own` (only own records) or `All` (all records within tenant)
 
 ---
 
@@ -78,23 +133,22 @@ POST /api/roles/{id}/permissions
 ```http
 POST /api/admins/{id}/roles
 {
-  "roleId": "encrypted-id",
-  "tenantId": "encrypted-tenant-id",  // null = global
-  "inheritToChildren": true
+  "roleId": "encrypted-role-id"
 }
 ```
 
-### Scopes
+### Sync Roles (Replace All)
 
-| Scope          | Access                |
-| -------------- | --------------------- |
-| No tenant      | Global (all tenants)  |
-| Specific tenant| Only that tenant      |
-| Tenant+inherit | Tenant and all children|
+```http
+PUT /api/admins/{id}/roles/sync
+{
+  "roleIds": ["role-1-encrypted", "role-2-encrypted"]
+}
+```
 
 ---
 
-## Using in Controllers
+## Authorization Attributes
 
 ### Require Specific Permission
 
@@ -130,6 +184,31 @@ public async Task<IActionResult> SharedEndpoint() { }
 
 ---
 
+## Authorization Flow
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Middleware
+    participant AuthHandler as PermissionAuthorizationHandler
+    participant Cache as IAdminPermissionCache
+    participant Controller
+
+    Client->>Middleware: Request + JWT
+    Middleware->>Middleware: Validate JWT signature
+    Middleware->>AuthHandler: [PermissionRequired("admins.create")]
+    AuthHandler->>AuthHandler: Extract adminId from JWT
+    AuthHandler->>Cache: HasPermission(adminId, "admins.create")
+    Cache-->>AuthHandler: true/false
+    alt Has Permission
+        AuthHandler-->>Controller: Execute handler
+    else Missing Permission
+        AuthHandler-->>Client: 403 Forbidden
+    end
+```
+
+---
+
 ## Programmatic Permission Checking
 
 ```csharp
@@ -154,26 +233,30 @@ public class MyService
 
 ---
 
-## How It Works
+## Field-Level Security
 
-1. **Login**: Admin/User gets JWT with permissions as claims
-2. **Request**: `PermissionAuthorizationHandler` checks claims
-3. **Granted**: If permission exists in claims
-
-### JWT Claims
+When a role has restricted fields for a permission:
 
 ```json
 {
-  "sub": "admin-id",
-  "admin": "true",
-  "tenant": "tenant-id",
-  "permission": ["admins.view", "admins.create", ...]
+  "restrictedFields": ["salary", "ssn", "bankAccount"]
 }
 ```
 
+The `FieldProjectionMiddleware` automatically strips these fields from API responses before they reach the client.
+
 ---
 
-## Tenant Hierarchy
+## Data Scope
+
+| Scope | Access |
+|-------|--------|
+| `All` | All records within the admin's tenant hierarchy |
+| `Own` | Only records created by or assigned to the admin |
+
+---
+
+## Tenant Hierarchy Scoping
 
 ```
 HQ (level 0)
@@ -183,21 +266,17 @@ HQ (level 0)
 └── Region B (level 1)
 ```
 
-Admin assigned to "Region A" with `inheritToChildren: true` can access:
+Admin assigned to "Region A" can access:
+- Region A data
+- Branch 1 data
+- Branch 2 data
 
-- Region A
-- Branch 1
-- Branch 2
+Scoping uses the `HierarchyPath` materialized path pattern for efficient queries.
 
 ---
 
-## Default Seeded Permissions
+## Related Docs
 
-| Category    | Permissions                  |
-| ----------- | ---------------------------- |
-| Admins      | view, create, update, delete |
-| Roles       | view, create, update, delete |
-| Permissions | view, create                 |
-| Tenants     | view, create, update, delete |
-| Users       | view, create, update, delete |
-| Menus       | view, create, update, delete |
+- [Permission System](features/permission-system.md) — Full permission reference
+- [Role Management](features/role-management.md) — Role CRUD and assignment
+- [Tenant Management](features/tenant-management.md) — Tenant hierarchy

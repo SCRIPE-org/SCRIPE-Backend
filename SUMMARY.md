@@ -1,6 +1,6 @@
-# Template.CQRS - Complete Summary
+# Template.CQRS — Complete Summary
 
-> .NET 8 | CQRS | DDD | Dynamic RBAC | Multi-Database | Modular Monolith
+> .NET 10 · CQRS · DDD · Dynamic RBAC · Multi-Tenant Hierarchy · Multi-Database
 
 ---
 
@@ -11,21 +11,7 @@ dotnet run --project src/Host/API/API.csproj
 ```
 
 **Default Admin**: `superadmin` / `Admin@123`  
-**Swagger**: `https://localhost:5001`
-
----
-
-## 🗄️ Database Configuration
-
-Change `appsettings.json` only - no code changes:
-
-| Provider   | Config                     |
-| ---------- | -------------------------- |
-| SQL Server | `"Provider": "SqlServer"`  |
-| Oracle     | `"Provider": "Oracle"`     |
-| PostgreSQL | `"Provider": "PostgreSql"` |
-
-All type conversions (bool, Guid, DateTime) handled automatically.
+**Swagger UI**: `https://localhost:5001`
 
 ---
 
@@ -33,36 +19,54 @@ All type conversions (bool, Guid, DateTime) handled automatically.
 
 ```
 src/
-├── Core/                     # Shared kernel
-│   ├── Core.Domain/         # Entities, interfaces
-│   ├── Core.Application/    # CQRS, behaviors, auth
-│   └── Core.Infrastructure/ # Database, services
+├── Core/                          # Shared Kernel
+│   ├── Core.Domain/              # Base entities, value objects, interfaces
+│   ├── Core.Application/        # CQRS pipeline, behaviors, authorization
+│   └── Core.Infrastructure/     # Database providers, services, middleware
 ├── Modules/
-│   └── Identity/            # Auth module
-│       ├── Domain/
-│       ├── Application/
-│       └── Infrastructure/
-└── Host/API/                # Entry point
+│   └── Identity/                 # Identity & Access Management Module
+│       ├── Identity.Domain/     # 15 domain entities
+│       ├── Identity.Application/# 54+ Commands, 33+ Queries, 87 Handlers
+│       └── Identity.Infrastructure/
+└── Host/
+    └── API/                      # 13 Controllers, middleware pipeline
 ```
 
 ---
 
 ## ⚡ Key Features
 
-| Feature             | Description                                   |
-| ------------------- | --------------------------------------------- |
-| **CQRS**            | Commands (write) / Queries (read) via MediatR |
-| **Dynamic RBAC**    | Create permissions at runtime                 |
-| **Tenant Scoping**  | Multi-tenant hierarchy support                |
-| **Menu System**     | Dynamic, permission-based navigation          |
-| **ID Encryption**   | AES encryption for API security               |
-| **Two-Factor Auth** | TOTP 2FA for Admins & Users                   |
-| **File Storage**    | Chunked uploads, local/cloud                  |
-| **Caching**         | Redis with Memory fallback                    |
-| **Background Jobs** | Hangfire Dashboard, Async Workers             |
-| **SOLID**           | One class per file                            |
-| **Soft Delete**     | Never hard delete                             |
-| **Audit Trail**     | CreatedBy, ModifiedBy tracking                |
+| Category | Features |
+|----------|----------|
+| **CQRS** | Commands (write) / Queries (read) via MediatR pipeline |
+| **Dynamic RBAC** | Runtime permissions, categories, field-level security |
+| **Multi-Tenant** | Hierarchical tenants with settings, permission pools, cascade delete |
+| **Two-Factor Auth** | TOTP, QR code, backup codes, replay prevention |
+| **Menu System** | Dynamic, permission-based navigation with drag-drop reorder & overrides |
+| **Session Management** | Active sessions list, revoke individual or all sessions |
+| **ID Encryption** | AES encryption for all entity IDs in API transit |
+| **Audit Trail** | Full change tracking with old/new value diffs, export (CSV/Excel/PDF) |
+| **Dashboard** | KPIs, login activity charts, security events, top blocked IPs |
+| **File Storage** | Chunked uploads, resumable downloads, ETag caching |
+| **Multi-Database** | SQL Server, Oracle, PostgreSQL — config-only switch |
+| **Caching** | Redis with in-memory fallback |
+| **Background Jobs** | Hangfire dashboard & async workers |
+| **Soft Delete** | All entities soft-deleted, restorable via Recycle Bin |
+| **User Auth** | Registration, email/phone OTP verify, external providers, password reset |
+
+---
+
+## 🗄️ Database Configuration
+
+Change `appsettings.json` only — no code changes:
+
+| Provider | Config |
+|----------|--------|
+| SQL Server | `"Provider": "SqlServer"` |
+| Oracle | `"Provider": "Oracle"` |
+| PostgreSQL | `"Provider": "PostgreSql"` |
+
+All type conversions (bool, Guid, DateTime, naming) handled automatically per provider.
 
 ---
 
@@ -71,38 +75,43 @@ src/
 ```csharp
 [AdminOnly]                           // Admin JWT required
 [UserOnly]                            // User (client) JWT
-[PermissionRequired("admins.create")] // Dynamic permission
+[PermissionRequired("admins.create")] // Dynamic permission check
 ```
 
-**Seeded Permissions**: `admins.*`, `roles.*`, `permissions.*`, `tenants.*`, `users.*`, `menus.*`
+**Permission Categories**: `admins.*` · `roles.*` · `permissions.*` · `tenants.*` · `users.*` · `menus.*` · `audit.*` · `recycle_bin.*` · `dashboard.*`
 
 ---
 
-## 📡 API Endpoints
+## 📡 API Controllers
 
-| Endpoint                       | Description       |
-| ------------------------------ | ----------------- |
-| `POST /api/auth/admin/login`   | Admin login       |
-| `POST /api/auth/mfa/verify`    | 2FA Verification  |
-| `POST /api/auth/user/register` | User registration |
-| `GET /api/menus/my`            | Dynamic Menu      |
-| `GET/POST /api/admins`         | Admin CRUD        |
-| `GET/POST /api/roles`          | Role management   |
-| `GET/POST /api/tenants`        | Tenant hierarchy  |
-| `/hangfire`                    | Jobs Dashboard    |
-| `/health`                      | Health check      |
+| Controller | Endpoints | Description |
+|-----------|-----------|-------------|
+| `AdminAuthController` | 17 | Login, refresh, logout, profile, avatar, sessions, 2FA, security log |
+| `AdminsController` | 19 | CRUD, bulk ops, roles, impersonation, transfer, protection |
+| `RolesController` | 12 | CRUD, permissions, clone, tenant-scoped |
+| `TenantsController` | 18 | CRUD, hierarchy, settings, permissions, logo, stats |
+| `MenusController` | 10 | CRUD, reorder, visibility, overrides |
+| `PermissionsController` | 4 | List, my permissions, categories (read-only) |
+| `DashboardController` | 9 | KPIs, charts, security events, exports |
+| `AuditController` | 3 | Logs, detail, export |
+| `RecycleBinController` | 3 | List, restore, bulk restore |
+| `UserAuthController` | 15 | Login, register, verify, 2FA, password reset |
+| `UsersController` | 5 | CRUD, bulk ops |
+| `DownloadsController` | 3 | Download, sessions, resumable |
+| `UploadsController` | 1 | Chunked upload |
 
 ---
 
 ## 📚 Documentation
 
-| Doc                                                | Content                           |
-| -------------------------------------------------- | --------------------------------- |
-| [Getting Started](docs/getting-started.md)         | Quick setup guide                 |
-| [Database Config](docs/database-configuration.md)  | Multi-DB support                  |
-| [Architecture](docs/architecture.md)               | CQRS, DDD patterns                |
-| [Technical Reference](docs/TECHNICAL_REFERENCE.md) | **Deep Dive: Security & Tenancy** |
-| [Authorization](docs/authorization.md)             | RBAC system                       |
+| Doc | Content |
+|-----|---------|
+| [Getting Started](docs/getting-started.md) | Quick setup guide |
+| [Database Config](docs/database-configuration.md) | Multi-DB support |
+| [Architecture](docs/architecture.md) | CQRS, DDD patterns |
+| [Technical Reference](docs/TECHNICAL_REFERENCE.md) | Deep dive: security, tenancy, pipeline |
+| [Authorization](docs/authorization.md) | RBAC system |
+| [Feature Docs](docs/features/) | Per-feature deep dives (14 docs) |
 
 ### Tutorials
 
@@ -120,8 +129,8 @@ src/
 1. Clone template
 2. Update `appsettings.json`:
    - `Database.Provider` + `ConnectionString`
-   - `Jwt.Secret` (change!)
-   - `IdEncryption.Key` (change!)
+   - `Jwt.Secret` (**change!**)
+   - `IdEncryption.Key` (**change!**)
 3. Run: `dotnet run --project src/Host/API`
 4. Add your modules in `src/Modules/`
 
@@ -129,7 +138,13 @@ src/
 
 ## 📊 Project Stats
 
-- **Entities**: Admin, User, Role, Permission, Site, RefreshToken, OtpCode
-- **CQRS Handlers**: 15+ Commands, 10+ Queries
-- **Principles**: SOLID, DRY, YAGNI
-- **Patterns**: Repository, UnitOfWork, CQRS, MediatR Behaviors
+| Metric | Count |
+|--------|-------|
+| **Domain Entities** | 15 (Admin, User, Role, Permission, Tenant, MenuItem, TenantSettings, RefreshToken, OtpCode, AdminRole, RolePermission, TenantPermission, RoleMenuItem, MenuOverrideScope, TenantMenuOverride) |
+| **Command Handlers** | 54+ |
+| **Query Handlers** | 33+ |
+| **API Controllers** | 13 |
+| **Total Endpoints** | 119+ |
+| **Permission Categories** | 9 |
+| **Supported Databases** | 3 |
+| **Architecture Patterns** | CQRS, DDD, Repository, UnitOfWork, Result Pattern, MediatR Pipeline Behaviors |
