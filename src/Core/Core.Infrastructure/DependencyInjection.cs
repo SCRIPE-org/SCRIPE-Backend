@@ -69,7 +69,7 @@ public static class DependencyInjection
         services.AddScoped<IFileService, FileService>();
         services.AddScoped<IUploadService, UploadService>();
         services.AddScoped<IDownloadService, DownloadService>();
-        services.AddSingleton<IImageService, ImageService>();
+        services.AddScoped<IImageService, ImageService>();
 
         // Register Localization Service
         services.AddLocalization();

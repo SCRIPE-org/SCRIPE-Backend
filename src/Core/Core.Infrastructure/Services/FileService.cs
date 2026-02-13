@@ -37,13 +37,24 @@ public sealed class FileService : IFileService
                 AllowedExtensions = ["jpg", "jpeg", "png", "gif", "webp"],
                 MaxFileSizeMb = 10,
             },
-            ["tenant-logo"] = configuration.GetSection("TenantLogoSettings").Get<FileSettings>() ?? new FileSettings
-            {
-                StoragePath = "FileHost/TenantLogos",
-                RequestPath = "api/files/tenant-logos",
-                AllowedExtensions = null,
-                MaxFileSizeMb = 10,
-            },
+            ["tenant-logo"] =
+                configuration.GetSection("TenantLogoSettings").Get<FileSettings>()
+                ?? new FileSettings
+                {
+                    StoragePath = "FileHost/TenantLogos",
+                    RequestPath = "api/files/tenant-logos",
+                    AllowedExtensions = null,
+                    MaxFileSizeMb = 10,
+                },
+            ["admin-image"] =
+                configuration.GetSection("AdminImageSettings").Get<FileSettings>()
+                ?? new FileSettings
+                {
+                    StoragePath = "FileHost/admins-images",
+                    RequestPath = "/api/files/admin-images",
+                    AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif"],
+                    MaxFileSizeMb = 3,
+                },
             ["video"] = new FileSettings
             {
                 StoragePath = "uploads/videos",
@@ -97,10 +108,10 @@ public sealed class FileService : IFileService
 
         // Generate filename
         // If preferredFileName is provided, use it. Otherwise generate unique ID.
-        var uniqueFileName = !string.IsNullOrEmpty(preferredFileName) 
-            ? preferredFileName 
+        var uniqueFileName = !string.IsNullOrEmpty(preferredFileName)
+            ? preferredFileName
             : $"{Guid.NewGuid():N}.{extension}";
-            
+
         var relativePath = Path.Combine(settings.StoragePath!, uniqueFileName);
         var absolutePath = GetAbsolutePath(relativePath);
 
@@ -163,6 +174,8 @@ public sealed class FileService : IFileService
         }
 
         // Secure-by-default: Do not allow unknown schemes
-        throw new InvalidOperationException($"Unknown file scheme '{scheme}'. Allowed schemes: {string.Join(", ", _schemeSettings.Keys)}");
+        throw new InvalidOperationException(
+            $"Unknown file scheme '{scheme}'. Allowed schemes: {string.Join(", ", _schemeSettings.Keys)}"
+        );
     }
 }

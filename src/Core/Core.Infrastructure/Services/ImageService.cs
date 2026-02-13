@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
-using Microsoft.Extensions.Hosting;
+using Core.Infrastructure.Settings;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
@@ -7,12 +8,14 @@ namespace Core.Infrastructure.Services;
 
 /// <summary>
 /// Image processing service using SkiaSharp.
-/// Validates, resizes, converts to WebP, and stores images on disk.
+/// Validates, resizes, converts to WebP, and stores images via FileHost.
+/// No wwwroot dependency — uses FileSettings-based storage paths.
 /// </summary>
 public sealed class ImageService : IImageService
 {
-    private readonly IHostEnvironment _env;
     private readonly ILogger<ImageService> _logger;
+    private readonly IFileService _fileService;
+    private readonly Dictionary<string, FileSettings> _schemeSettings;
 
     private static readonly HashSet<string> AllowedExtensions = new(
         StringComparer.OrdinalIgnoreCase
@@ -25,17 +28,35 @@ public sealed class ImageService : IImageService
         ".gif",
     };
 
-    public ImageService(IHostEnvironment env, ILogger<ImageService> logger)
+    public ImageService(
+        ILogger<ImageService> logger,
+        IFileService fileService,
+        IConfiguration configuration
+    )
     {
-        _env = env;
         _logger = logger;
+        _fileService = fileService;
+
+        // Load scheme settings from configuration
+        _schemeSettings = new Dictionary<string, FileSettings>
+        {
+            ["admin-image"] =
+                configuration.GetSection("AdminImageSettings").Get<FileSettings>()
+                ?? new FileSettings
+                {
+                    StoragePath = "FileHost/admins-images",
+                    RequestPath = "/api/files/admin-images",
+                    AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif"],
+                    MaxFileSizeMb = 3,
+                },
+        };
     }
 
     public async Task<string> ProcessAndSaveAsync(
         Stream imageStream,
         string fileName,
-        Guid entityId,
-        string folder = "avatars",
+        string preferredName,
+        string scheme = "admin-image",
         int maxDimension = 256,
         long maxSizeBytes = 2 * 1024 * 1024,
         CancellationToken ct = default
@@ -89,15 +110,19 @@ public sealed class ImageService : IImageService
         using var image = SKImage.FromBitmap(cropped);
         using var data = image.Encode(SKEncodedImageFormat.Webp, 85);
 
-        // Determine path
-        var uploadsDir = Path.Combine(_env.ContentRootPath, "wwwroot", "uploads", folder);
-        Directory.CreateDirectory(uploadsDir);
+        // Get settings for the scheme
+        var settings = GetSettings(scheme);
 
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var outputFileName = $"{entityId}.webp";
-        var fullPath = Path.Combine(uploadsDir, outputFileName);
+        // Output filename: {preferredName}.webp
+        var outputFileName = $"{preferredName}.webp";
 
-        // Delete existing file if present
+        // Build absolute path using FileHost storage path
+        var absoluteDir = _fileService.GetAbsolutePath(settings.StoragePath!);
+        Directory.CreateDirectory(absoluteDir);
+
+        var fullPath = Path.Combine(absoluteDir, outputFileName);
+
+        // Delete existing file if present (replace on re-upload)
         if (File.Exists(fullPath))
         {
             File.Delete(fullPath);
@@ -107,11 +132,12 @@ public sealed class ImageService : IImageService
         await using var fileStream = File.Create(fullPath);
         data.SaveTo(fileStream);
 
-        var relativeUrl = $"/uploads/{folder}/{outputFileName}?v={timestamp}";
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var relativeUrl = $"{settings.RequestPath}/{outputFileName}?v={timestamp}";
 
         _logger.LogInformation(
-            "Processed and saved image for entity {EntityId}: {Path} ({Width}x{Height} → {MaxDim}x{MaxDim})",
-            entityId,
+            "Processed and saved image for {PreferredName}: {Path} ({Width}x{Height} → {MaxDim}x{MaxDim})",
+            preferredName,
             relativeUrl,
             original.Width,
             original.Height,
@@ -121,17 +147,26 @@ public sealed class ImageService : IImageService
         return relativeUrl;
     }
 
-    public Task DeleteAsync(string relativeUrl, CancellationToken ct = default)
+    public Task DeleteAsync(
+        string relativeUrl,
+        string scheme = "admin-image",
+        CancellationToken ct = default
+    )
     {
         if (string.IsNullOrEmpty(relativeUrl))
         {
             return Task.CompletedTask;
         }
 
+        var settings = GetSettings(scheme);
+
         // Strip query string (cache buster)
         var urlPath = relativeUrl.Split('?')[0];
 
-        var fullPath = Path.Combine(_env.ContentRootPath, "wwwroot", urlPath.TrimStart('/'));
+        // Extract filename from URL path (e.g. "/api/files/admin-images/username.webp" → "username.webp")
+        var fileName = Path.GetFileName(urlPath);
+        var absoluteDir = _fileService.GetAbsolutePath(settings.StoragePath!);
+        var fullPath = Path.Combine(absoluteDir, fileName);
 
         if (File.Exists(fullPath))
         {
@@ -140,5 +175,17 @@ public sealed class ImageService : IImageService
         }
 
         return Task.CompletedTask;
+    }
+
+    private FileSettings GetSettings(string scheme)
+    {
+        if (_schemeSettings.TryGetValue(scheme.ToLowerInvariant(), out var settings))
+        {
+            return settings;
+        }
+
+        throw new InvalidOperationException(
+            $"Unknown image scheme '{scheme}'. Allowed: {string.Join(", ", _schemeSettings.Keys)}"
+        );
     }
 }

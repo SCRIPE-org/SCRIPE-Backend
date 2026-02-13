@@ -97,6 +97,31 @@ if (tenantLogoSettings != null && !string.IsNullOrEmpty(tenantLogoSettings.Stora
     );
 }
 
+// Serve Admin Images
+var adminImageSettings = builder.Configuration.GetSection("AdminImageSettings").Get<FileSettings>();
+if (adminImageSettings != null && !string.IsNullOrEmpty(adminImageSettings.StoragePath))
+{
+    var adminImagesPath = Path.Combine(
+        builder.Environment.ContentRootPath,
+        adminImageSettings.StoragePath
+    );
+    if (!Directory.Exists(adminImagesPath))
+    {
+        Directory.CreateDirectory(adminImagesPath);
+    }
+
+    app.UseStaticFiles(
+        new StaticFileOptions
+        {
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
+                adminImagesPath
+            ),
+            RequestPath = adminImageSettings.RequestPath,
+            ServeUnknownFileTypes = true,
+        }
+    );
+}
+
 // Use environment-aware CORS policy
 app.UseCorsConfiguration(app.Environment);
 

@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Handler for UpdateAdminAvatarCommand.
-/// Processes image via IImageService, updates admin entity.
+/// Processes image via IImageService, saves as {username}.webp in FileHost/admins-images/.
 /// </summary>
 public sealed class UpdateAdminAvatarCommandHandler
     : ICommandHandler<UpdateAdminAvatarCommand, string>
@@ -43,17 +43,17 @@ public sealed class UpdateAdminAvatarCommandHandler
         // Delete old avatar if exists
         if (!string.IsNullOrEmpty(admin.ProfileImageUrl))
         {
-            await _imageService.DeleteAsync(admin.ProfileImageUrl, ct);
+            await _imageService.DeleteAsync(admin.ProfileImageUrl, "admin-image", ct);
         }
 
         try
         {
-            // Process and save new image
+            // Process and save new image — named by username, stored in FileHost/admins-images/
             var imageUrl = await _imageService.ProcessAndSaveAsync(
                 request.ImageStream,
                 request.FileName,
-                request.AdminId,
-                "avatars",
+                admin.Username, // File named by username
+                "admin-image", // FileHost scheme
                 256,
                 2 * 1024 * 1024,
                 ct
@@ -121,7 +121,7 @@ public sealed class RemoveAdminAvatarCommandHandler : ICommandHandler<RemoveAdmi
             return Result.Success(); // No avatar to remove
         }
 
-        await _imageService.DeleteAsync(admin.ProfileImageUrl, ct);
+        await _imageService.DeleteAsync(admin.ProfileImageUrl, "admin-image", ct);
 
         admin.ProfileImageUrl = null;
         await _unitOfWork.SaveChangesAsync(ct);
