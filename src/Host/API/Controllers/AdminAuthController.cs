@@ -316,7 +316,7 @@ public class AdminAuthController : ControllerBase
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
-        var command = new Disable2FACommand(id, request.Password);
+        var command = new Disable2FACommand(id, request.Password, request.TwoFactorCode);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
