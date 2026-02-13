@@ -45,6 +45,7 @@ public class AdminMappingProfile : Profile
                         src.FirstName,
                         src.LastName,
                         src.PhoneNumber,
+                        src.ProfileImageUrl,
                         src.IsActive,
                         src.LastLoginAt,
                         src.CreatedAt,
@@ -64,7 +65,32 @@ public class AdminMappingProfile : Profile
                         src.TenantId.HasValue ? ctx.Mapper.Map<string>(src.TenantId) : null,
                         src.Tenant?.Name,
                         src.IsSuperAdmin,
-                        src.IsProtected
+                        src.IsProtected,
+                        src.IsTwoFactorEnabled,
+                        // Count remaining backup codes from JSON
+                        string.IsNullOrEmpty(src.BackupCodesJson)
+                            ? null
+                            : (int?)
+                                System
+                                    .Text.Json.JsonSerializer.Deserialize<List<string?>>(
+                                        src.BackupCodesJson
+                                    )
+                                    ?.Count(c => c != null),
+                        // Password expiry (90-day policy)
+                        src.PasswordLastChanged.HasValue
+                            && (DateTime.UtcNow - src.PasswordLastChanged.Value).TotalDays > 90,
+                        src.PasswordLastChanged.HasValue
+                            ? (int?)
+                                Math.Max(
+                                    0,
+                                    90
+                                        - (int)
+                                            (
+                                                DateTime.UtcNow - src.PasswordLastChanged.Value
+                                            ).TotalDays
+                                )
+                            : null,
+                        src.PasswordLastChanged
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>());
@@ -78,6 +104,7 @@ public class AdminMappingProfile : Profile
                         src.Username,
                         src.FirstName,
                         src.LastName,
+                        src.ProfileImageUrl,
                         src.IsActive,
                         src.LastLoginAt,
                         src.CreatedAt,

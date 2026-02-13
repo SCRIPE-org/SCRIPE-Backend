@@ -9,6 +9,7 @@ public sealed record AdminResponse(
     string? FirstName,
     string? LastName,
     string? PhoneNumber,
+    string? ProfileImageUrl,
     bool IsActive,
     DateTime? LastLoginAt,
     DateTime CreatedAt,
@@ -23,5 +24,10 @@ public sealed record AdminResponse(
     string? TenantId,
     string? TenantName,
     bool IsSuperAdmin,
-    bool IsProtected
+    bool IsProtected,
+    bool IsTwoFactorEnabled = false,
+    int? BackupCodesRemaining = null,
+    bool IsPasswordExpired = false,
+    int? DaysUntilPasswordExpiry = null,
+    DateTime? PasswordLastChanged = null
 );

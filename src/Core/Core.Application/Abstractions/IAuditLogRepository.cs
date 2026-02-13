@@ -70,6 +70,17 @@ public interface IAuditLogRepository
         int days = 30,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Get security-relevant audit log entries for a specific user/admin.
+    /// Used for the self-service security activity log.
+    /// </summary>
+    Task<IReadOnlyList<AuditLog>> GetSecurityEventsForUserAsync(
+        Guid userId,
+        int page = 1,
+        int pageSize = 50,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>

@@ -62,6 +62,17 @@ public class Admin : AggregateRoot<Guid>
     /// </summary>
     public DateTime? PasswordLastChanged { get; set; }
 
+    /// <summary>
+    /// URL to the admin's profile image (avatar)
+    /// </summary>
+    [MaxLength(500)]
+    public string? ProfileImageUrl { get; set; }
+
+    /// <summary>
+    /// When the username was last changed, used for cooldown enforcement (e.g., 30-day cooldown).
+    /// </summary>
+    public DateTime? UsernameLastChanged { get; set; }
+
     // 2FA/MFA Fields
     public bool IsTwoFactorEnabled { get; set; }
 

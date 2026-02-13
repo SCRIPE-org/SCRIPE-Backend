@@ -310,7 +310,8 @@ public class AdminsController : ControllerBase
         var command = new ChangeAdminPasswordCommand(
             id,
             request.CurrentPassword,
-            request.NewPassword
+            request.NewPassword,
+            request.TwoFactorCode
         );
         var result = await _mediator.Send(command);
 

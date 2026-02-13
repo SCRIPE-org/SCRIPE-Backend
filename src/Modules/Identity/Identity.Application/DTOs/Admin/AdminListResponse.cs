@@ -8,6 +8,7 @@ public sealed record AdminListResponse(
     string Username,
     string? FirstName,
     string? LastName,
+    string? ProfileImageUrl,
     bool IsActive,
     DateTime? LastLoginAt,
     DateTime CreatedAt,

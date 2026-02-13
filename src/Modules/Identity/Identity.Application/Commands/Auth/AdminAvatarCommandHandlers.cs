@@ -1,0 +1,139 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Handler for UpdateAdminAvatarCommand.
+/// Processes image via IImageService, updates admin entity.
+/// </summary>
+public sealed class UpdateAdminAvatarCommandHandler
+    : ICommandHandler<UpdateAdminAvatarCommand, string>
+{
+    private readonly IAdminRepository _adminRepository;
+    private readonly IImageService _imageService;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditService _auditService;
+
+    public UpdateAdminAvatarCommandHandler(
+        IAdminRepository adminRepository,
+        IImageService imageService,
+        IUnitOfWork unitOfWork,
+        IAuditService auditService
+    )
+    {
+        _adminRepository = adminRepository;
+        _imageService = imageService;
+        _unitOfWork = unitOfWork;
+        _auditService = auditService;
+    }
+
+    public async Task<Result<string>> Handle(UpdateAdminAvatarCommand request, CancellationToken ct)
+    {
+        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        if (admin == null)
+        {
+            return Error.NotFound("Admin not found");
+        }
+
+        // Delete old avatar if exists
+        if (!string.IsNullOrEmpty(admin.ProfileImageUrl))
+        {
+            await _imageService.DeleteAsync(admin.ProfileImageUrl, ct);
+        }
+
+        try
+        {
+            // Process and save new image
+            var imageUrl = await _imageService.ProcessAndSaveAsync(
+                request.ImageStream,
+                request.FileName,
+                request.AdminId,
+                "avatars",
+                256,
+                2 * 1024 * 1024,
+                ct
+            );
+
+            admin.ProfileImageUrl = imageUrl;
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            await _auditService.LogSecurityEventAsync(
+                AuditEventTypes.ProfileUpdated,
+                System.Text.Json.JsonSerializer.Serialize(
+                    new
+                    {
+                        AdminId = request.AdminId,
+                        Action = "AvatarUploaded",
+                        ImageUrl = imageUrl,
+                    }
+                ),
+                ct
+            );
+
+            return imageUrl;
+        }
+        catch (ArgumentException ex)
+        {
+            return Error.Validation(ex.Message);
+        }
+    }
+}
+
+/// <summary>
+/// Handler for RemoveAdminAvatarCommand.
+/// Deletes the image file and clears the entity field.
+/// </summary>
+public sealed class RemoveAdminAvatarCommandHandler : ICommandHandler<RemoveAdminAvatarCommand>
+{
+    private readonly IAdminRepository _adminRepository;
+    private readonly IImageService _imageService;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditService _auditService;
+
+    public RemoveAdminAvatarCommandHandler(
+        IAdminRepository adminRepository,
+        IImageService imageService,
+        IUnitOfWork unitOfWork,
+        IAuditService auditService
+    )
+    {
+        _adminRepository = adminRepository;
+        _imageService = imageService;
+        _unitOfWork = unitOfWork;
+        _auditService = auditService;
+    }
+
+    public async Task<Result> Handle(RemoveAdminAvatarCommand request, CancellationToken ct)
+    {
+        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        if (admin == null)
+        {
+            return Error.NotFound("Admin not found");
+        }
+
+        if (string.IsNullOrEmpty(admin.ProfileImageUrl))
+        {
+            return Result.Success(); // No avatar to remove
+        }
+
+        await _imageService.DeleteAsync(admin.ProfileImageUrl, ct);
+
+        admin.ProfileImageUrl = null;
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        await _auditService.LogSecurityEventAsync(
+            AuditEventTypes.ProfileUpdated,
+            System.Text.Json.JsonSerializer.Serialize(
+                new { AdminId = request.AdminId, Action = "AvatarRemoved" }
+            ),
+            ct
+        );
+
+        return Result.Success();
+    }
+}

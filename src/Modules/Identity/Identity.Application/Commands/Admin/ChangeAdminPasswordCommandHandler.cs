@@ -16,6 +16,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
@@ -24,6 +25,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
+        ITfaService tfaService,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService
@@ -32,6 +34,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _passwordHasher = passwordHasher;
+        _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _auditService = auditService;
@@ -88,7 +91,25 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
             return Error.Validation("Current password is incorrect");
         }
 
+        // If 2FA is enabled, require a valid code
+        if (admin.IsTwoFactorEnabled)
+        {
+            if (string.IsNullOrEmpty(request.TwoFactorCode))
+            {
+                return Error.Validation("Two-factor authentication code is required");
+            }
+
+            if (
+                string.IsNullOrEmpty(admin.TwoFactorSecret)
+                || !_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode)
+            )
+            {
+                return Error.Validation("Invalid two-factor authentication code");
+            }
+        }
+
         admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+        admin.PasswordLastChanged = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(

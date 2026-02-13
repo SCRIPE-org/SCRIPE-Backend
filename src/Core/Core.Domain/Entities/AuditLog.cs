@@ -174,6 +174,9 @@ public static class AuditEventTypes
     public const string TenantPermissionsUpdated = "TenantPermissionsUpdated";
     public const string BulkAdminDelete = "BulkAdminDelete";
     public const string BulkAdminStatusUpdate = "BulkAdminStatusUpdate";
+    public const string ProfileUpdated = "ProfileUpdated";
+    public const string BackupCodesRegenerated = "BackupCodesRegenerated";
+    public const string AllSessionsRevoked = "AllSessionsRevoked";
 
     // Guardian Protection Events
     public const string GuardianAdminDeleteBlocked = "GuardianAdminDeleteBlocked";

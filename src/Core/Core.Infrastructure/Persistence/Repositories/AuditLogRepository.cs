@@ -208,6 +208,40 @@ public sealed class AuditLogRepository : IAuditLogRepository
         return raw.Select(r => new EventTypeCount(r.EventType, r.Count)).ToList();
     }
 
+    public async Task<IReadOnlyList<AuditLog>> GetSecurityEventsForUserAsync(
+        Guid userId,
+        int page = 1,
+        int pageSize = 50,
+        CancellationToken ct = default
+    )
+    {
+        var securityEventTypes = new[]
+        {
+            AuditEventTypes.Login,
+            AuditEventTypes.LoginFailed,
+            AuditEventTypes.Logout,
+            AuditEventTypes.PasswordChanged,
+            AuditEventTypes.PasswordReset,
+            AuditEventTypes.TwoFactorEnabled,
+            AuditEventTypes.TwoFactorDisabled,
+            AuditEventTypes.TwoFactorVerified,
+            AuditEventTypes.BackupCodeUsed,
+            AuditEventTypes.SessionRevoked,
+            AuditEventTypes.AllSessionsRevoked,
+            AuditEventTypes.ProfileUpdated,
+            AuditEventTypes.BackupCodesRegenerated,
+            AuditEventTypes.AccountLocked,
+        };
+
+        return await _context
+            .AuditLogs.AsNoTracking()
+            .Where(a => a.UserId == userId && securityEventTypes.Contains(a.EventType))
+            .OrderByDescending(a => a.Timestamp)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+    }
+
     // --- Private Helpers ---
 
     private IQueryable<AuditLog> BuildFilteredQuery(AuditLogFilter filter)

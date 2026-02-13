@@ -30,7 +30,8 @@ public sealed record SetAdminActiveCommand(string Id, bool IsActive) : ICommand;
 public sealed record ChangeAdminPasswordCommand(
     string AdminId,
     string CurrentPassword,
-    string NewPassword
+    string NewPassword,
+    string? TwoFactorCode = null
 ) : ICommand;
 
 /// <summary>

@@ -1,0 +1,15 @@
+using Core.Application.Messaging;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Command for admin to update their own profile (self-service).
+/// Unlike UpdateAdminCommand, this uses Guid AdminId from JWT (not encrypted string)
+/// and only allows updating personal info — NOT IsActive, Notes, or Roles.
+/// </summary>
+public sealed record UpdateMyProfileCommand(
+    Guid AdminId,
+    string? FirstName,
+    string? LastName,
+    string? PhoneNumber
+) : ICommand;

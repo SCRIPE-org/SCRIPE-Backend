@@ -10,6 +10,25 @@ public interface IRefreshTokenRepository : IRepository<RefreshToken, Guid>
 {
     Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken ct = default);
     Task RevokeAllForUserAsync(Guid userId, string? reason = null, CancellationToken ct = default);
-    Task RevokeAllForAdminAsync(Guid adminId, string? reason = null, CancellationToken ct = default);
+    Task RevokeAllForAdminAsync(
+        Guid adminId,
+        string? reason = null,
+        CancellationToken ct = default
+    );
     Task CleanupExpiredAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get all active (non-revoked, non-expired) refresh tokens for an admin
+    /// </summary>
+    Task<List<RefreshToken>> GetActiveByAdminIdAsync(Guid adminId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Revoke all tokens for an admin except the specified one
+    /// </summary>
+    Task RevokeAllExceptAsync(
+        Guid adminId,
+        string exceptToken,
+        string reason,
+        CancellationToken ct = default
+    );
 }
