@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -18,6 +19,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
     private readonly IJwtService _jwtService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly SecurityOptions _securityOptions;
+    private readonly ILocalizer _l;
 
     public UserLoginCommandHandler(
         IUserRepository userRepository,
@@ -25,7 +27,9 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
         IUnitOfWork unitOfWork,
-        IOptions<SecurityOptions> securityOptions)
+        IOptions<SecurityOptions> securityOptions,
+        ILocalizer localizer
+    )
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -33,6 +37,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
         _securityOptions = securityOptions.Value;
+        _l = localizer;
     }
 
     public async Task<Result<TokenResponse>> Handle(UserLoginCommand request, CancellationToken ct)
@@ -40,18 +45,24 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
         var user = await _userRepository.GetByUsernameAsync(request.Username, ct);
         if (user == null)
         {
-            return Error.Unauthorized("Invalid username or password");
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // Check if locked out
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
-            return Error.Unauthorized($"Account is locked until {user.LockoutEnd:g}");
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                _l[
+                    "auth.accountLocked",
+                    new { minutes = (int)(user.LockoutEnd.Value - DateTime.UtcNow).TotalMinutes }
+                ]
+            );
         }
 
         if (!user.IsActive)
         {
-            return Error.Unauthorized("Account is deactivated");
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         // Verify password
@@ -65,7 +76,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             }
             await _unitOfWork.SaveChangesAsync(ct);
 
-            return Error.Unauthorized("Invalid username or password");
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // 2FA Challenge
@@ -92,7 +103,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
-            IsActive = true
+            IsActive = true,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
@@ -110,4 +121,3 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
         );
     }
 }
-

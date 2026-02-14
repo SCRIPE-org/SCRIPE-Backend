@@ -1,51 +1,63 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
 
-public sealed class BulkUpdateUsersStatusCommandHandler : ICommandHandler<BulkUpdateUsersStatusCommand, int>
+public sealed class BulkUpdateUsersStatusCommandHandler
+    : ICommandHandler<BulkUpdateUsersStatusCommand, int>
 {
     private readonly IUserRepository _userRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
 
     public BulkUpdateUsersStatusCommandHandler(
         IUserRepository userRepository,
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer localizer
     )
     {
         _userRepository = userRepository;
         _adminRepository = adminRepository;
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
-    public async Task<Result<int>> Handle(BulkUpdateUsersStatusCommand request, CancellationToken ct)
+    public async Task<Result<int>> Handle(
+        BulkUpdateUsersStatusCommand request,
+        CancellationToken ct
+    )
     {
         // 1. Get Current Admin ID
         if (_currentUser.Id == null)
-            return Result.Failure<int>(Error.Unauthorized("Not authenticated"));
+            return Result.Failure<int>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"])
+            );
 
         var adminId = _currentUser.Id.Value;
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
 
         if (admin == null)
-            return Result.Failure<int>(Error.Unauthorized("Admin not found"));
+            return Result.Failure<int>(
+                Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"))
+            );
 
         // 2. Check Permissions / Scoping
         IEnumerable<Guid>? allowedTenantIds = null;
 
         var isGlobal = admin.AdminRoles.Any(ar => ar.TenantId == null);
-        
+
         if (!isGlobal)
         {
-            var explicitlyAssignedTenantIds = admin.AdminRoles
-                .Where(ar => ar.TenantId.HasValue)
+            var explicitlyAssignedTenantIds = admin
+                .AdminRoles.Where(ar => ar.TenantId.HasValue)
                 .Select(ar => ar.TenantId!.Value)
                 .Distinct()
                 .ToList();

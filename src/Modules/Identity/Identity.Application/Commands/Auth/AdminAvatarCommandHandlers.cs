@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -18,18 +19,21 @@ public sealed class UpdateAdminAvatarCommandHandler
     private readonly IImageService _imageService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public UpdateAdminAvatarCommandHandler(
         IAdminRepository adminRepository,
         IImageService imageService,
         IUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _imageService = imageService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result<string>> Handle(UpdateAdminAvatarCommand request, CancellationToken ct)
@@ -37,7 +41,7 @@ public sealed class UpdateAdminAvatarCommandHandler
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Delete old avatar if exists
@@ -94,18 +98,21 @@ public sealed class RemoveAdminAvatarCommandHandler : ICommandHandler<RemoveAdmi
     private readonly IImageService _imageService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public RemoveAdminAvatarCommandHandler(
         IAdminRepository adminRepository,
         IImageService imageService,
         IUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _imageService = imageService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(RemoveAdminAvatarCommand request, CancellationToken ct)
@@ -113,7 +120,7 @@ public sealed class RemoveAdminAvatarCommandHandler : ICommandHandler<RemoveAdmi
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         if (string.IsNullOrEmpty(admin.ProfileImageUrl))

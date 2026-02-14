@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -27,13 +28,15 @@ public sealed class RegenerateBackupCodesCommandHandler
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public RegenerateBackupCodesCommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
         IPasswordHasher passwordHasher,
         IUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -41,6 +44,7 @@ public sealed class RegenerateBackupCodesCommandHandler
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result<IReadOnlyList<string>>> Handle(
@@ -51,18 +55,18 @@ public sealed class RegenerateBackupCodesCommandHandler
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         if (!admin.IsTwoFactorEnabled || string.IsNullOrEmpty(admin.TwoFactorSecret))
         {
-            return Error.Validation("Two-factor authentication is not enabled");
+            return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
         }
 
         // Verify identity with current 2FA code
         if (!_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode))
         {
-            return Error.Validation("Invalid two-factor authentication code");
+            return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
         // Generate new backup codes

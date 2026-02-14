@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -27,18 +28,21 @@ public sealed class RevokeSessionCommandHandler : ICommandHandler<RevokeSessionC
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public RevokeSessionCommandHandler(
         IRefreshTokenRepository tokenRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _tokenRepository = tokenRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(RevokeSessionCommand request, CancellationToken ct)
@@ -46,18 +50,21 @@ public sealed class RevokeSessionCommandHandler : ICommandHandler<RevokeSessionC
         var tokenId = _idEncryption.Decrypt(request.TokenId);
         if (tokenId == Guid.Empty)
         {
-            return Error.NotFound("Invalid session ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("session") }]
+            );
         }
 
         var token = await _tokenRepository.GetByIdAsync(tokenId, ct);
         if (token == null || token.AdminId != request.AdminId)
         {
-            return Error.NotFound("Session not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("session"));
         }
 
         if (token.RevokedAt != null)
         {
-            return Error.Validation("Session already revoked");
+            return Error.Validation(ErrorCodes.SessionAlreadyRevoked, _l["session.alreadyRevoked"]);
         }
 
         token.Revoke("manual_revocation");

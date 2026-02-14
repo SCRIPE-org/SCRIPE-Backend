@@ -123,6 +123,7 @@
             "role": "Role",
             "tenant": "Tenant",
             "subTenant": "Sub-tenant",
+            "session": "Session",
             "user": "User",
             "permission": "Permission",
             "menu": "Menu",

@@ -53,7 +53,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
         var role = await _roleRepository.GetWithPermissionsAsync(roleId, ct);
         if (role == null)
         {
-            return Error.NotFound("Role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
         // Validate Data Scope
