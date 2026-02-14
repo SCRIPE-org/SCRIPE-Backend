@@ -33,8 +33,9 @@ public static class DependencyInjection
         IConfiguration configuration
     )
     {
-        // Add Core infrastructure
-        services.AddCoreInfrastructure(configuration);
+        // NOTE: Core infrastructure (ICurrentUser, Audit, Cache, etc.) is registered
+        // independently in Program.cs via AddCoreInfrastructure() — not here.
+        // This ensures all containers (not just Identity) get core services.
 
         // Register Identity Application services (resolvers, AutoMapper profiles)
         services.AddIdentityApplication();
@@ -63,9 +64,15 @@ public static class DependencyInjection
         services.AddScoped<IRecycleBinRepository, RecycleBinRepository>();
         services.AddScoped<ITenantMenuOverrideRepository, TenantMenuOverrideRepository>();
 
-
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
+
+        // Register AuditLogRepository (depends on IAuditDbContext above)
+        // This is registered here (not in Core DI) because IAuditDbContext is Identity-specific
+        services.AddScoped<
+            IAuditLogRepository,
+            Core.Infrastructure.Persistence.Repositories.AuditLogRepository
+        >();
 
         // Register core services
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));

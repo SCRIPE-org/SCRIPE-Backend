@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Core.Infrastructure.Database;
 
@@ -28,14 +29,16 @@ public abstract class BaseDbContext : DbContext
     }
 
     /// <summary>
-    /// Get the current database provider
+    /// Get the current database provider.
+    /// Detects from the actual EF Core provider to support per-module provider overrides.
     /// </summary>
-    protected DatabaseProvider Provider => _databaseOptions.GetProvider();
+    protected DatabaseProvider Provider => DetectProvider();
 
     /// <summary>
-    /// Get the schema (if configured)
+    /// Get the schema (if configured).
+    /// Override in module DbContext if using per-module schema.
     /// </summary>
-    protected string? Schema => _databaseOptions.Schema;
+    protected virtual string? Schema => DetectSchema();
 
     /// <summary>
     /// Get current user ID for auditing
@@ -50,6 +53,7 @@ public abstract class BaseDbContext : DbContext
         ApplyConfigurations(modelBuilder);
 
         // Apply database-specific conventions (handles Guid/DateTime/String naming)
+        // Uses DetectProvider() which reads the ACTUAL EF provider, not shared config
         DatabaseConventions.ApplyConventions(modelBuilder, Provider, Schema);
 
         // NOTE: Global query filters for IsDeleted are intentionally NOT applied here.
@@ -58,6 +62,37 @@ public abstract class BaseDbContext : DbContext
 
         // Apply tenant isolation filters (optional - call from derived context if needed)
         // This is safe for Oracle because it uses Guid comparison, not boolean.
+    }
+
+    /// <summary>
+    /// Detect the actual database provider from EF Core's configured provider.
+    /// This ensures per-module provider overrides (e.g. Orders on SqlServer, Identity on Oracle)
+    /// get the correct conventions applied.
+    /// </summary>
+    private DatabaseProvider DetectProvider()
+    {
+        var providerName = Database.ProviderName;
+        return providerName switch
+        {
+            not null when providerName.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) =>
+                DatabaseProvider.SqlServer,
+            not null when providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase) =>
+                DatabaseProvider.Oracle,
+            not null when providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) =>
+                DatabaseProvider.PostgreSql,
+            not null when providerName.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase) =>
+                DatabaseProvider.PostgreSql,
+            _ => _databaseOptions.GetProvider(), // Fallback to config
+        };
+    }
+
+    /// <summary>
+    /// Detect the schema. Module DbContexts should override this property
+    /// if they need a different schema than the shared one.
+    /// </summary>
+    private string? DetectSchema()
+    {
+        return _databaseOptions.Schema;
     }
 
     /// <summary>
@@ -74,7 +109,7 @@ public abstract class BaseDbContext : DbContext
     /// Apply tenant isolation filters to all entities implementing ITenantAwareEntity.
     /// Call this from derived context's OnModelCreating if tenant isolation is required.
     /// Note: Entities with TenantId = null will be visible to all (system/global data).
-    /// 
+    ///
     /// IMPORTANT: This uses the correct EF Core pattern where the DbContext property
     /// is referenced inside the lambda, allowing runtime evaluation per-query.
     /// </summary>
@@ -83,13 +118,20 @@ public abstract class BaseDbContext : DbContext
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             // Handle entities that implement ITenantAwareEntity
-            if (typeof(Core.Domain.Abstractions.ITenantAwareEntity).IsAssignableFrom(entityType.ClrType))
+            if (
+                typeof(Core.Domain.Abstractions.ITenantAwareEntity).IsAssignableFrom(
+                    entityType.ClrType
+                )
+            )
             {
                 var method = typeof(BaseDbContext)
-                    .GetMethod(nameof(ApplyTenantFilterForEntity), 
-                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                    .GetMethod(
+                        nameof(ApplyTenantFilterForEntity),
+                        System.Reflection.BindingFlags.NonPublic
+                            | System.Reflection.BindingFlags.Instance
+                    )!
                     .MakeGenericMethod(entityType.ClrType);
-                
+
                 method.Invoke(this, new object[] { modelBuilder });
             }
         }
@@ -99,16 +141,20 @@ public abstract class BaseDbContext : DbContext
     /// Apply tenant filter for a specific entity type.
     /// Uses expression that references DbContext properties for runtime evaluation.
     /// </summary>
-    private void ApplyTenantFilterForEntity<TEntity>(ModelBuilder modelBuilder) 
+    private void ApplyTenantFilterForEntity<TEntity>(ModelBuilder modelBuilder)
         where TEntity : class, Core.Domain.Abstractions.ITenantAwareEntity
     {
-        // This lambda references 'this.CurrentTenantId' and 'this.IsSuperAdmin' 
+        // This lambda references 'this.CurrentTenantId' and 'this.IsSuperAdmin'
         // which EF Core evaluates per-query (client-side evaluation for the bool)
-        modelBuilder.Entity<TEntity>().HasQueryFilter(e => 
-            IsSuperAdmin ||           // Super Admins see EVERYTHING
-            e.TenantId == null ||     // Global data visible to all
-            e.TenantId == CurrentTenantId  // Tenant-specific data
-        );
+        modelBuilder
+            .Entity<TEntity>()
+            .HasQueryFilter(e =>
+                IsSuperAdmin
+                || // Super Admins see EVERYTHING
+                e.TenantId == null
+                || // Global data visible to all
+                e.TenantId == CurrentTenantId // Tenant-specific data
+            );
     }
 
     /// <summary>

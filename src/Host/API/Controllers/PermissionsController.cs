@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.Queries.Permission;
 using MediatR;
@@ -16,6 +17,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
+[BelongsToModule("Identity")]
 public class PermissionsController : ControllerBase
 {
     private readonly IMediator _mediator;

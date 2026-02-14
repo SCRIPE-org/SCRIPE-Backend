@@ -48,7 +48,7 @@ public static class ApplicationServiceExtensions
         // Register Domain Event Publisher
         services.AddScoped<Events.IDomainEventPublisher, Events.MediatRDomainEventPublisher>();
 
-        // Register Memory Cache for CachingBehavior
+        // Register Memory Cache (used by MemoryCacheService fallback)
         services.AddMemoryCache();
 
         return services;

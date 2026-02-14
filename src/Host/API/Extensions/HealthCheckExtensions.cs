@@ -1,5 +1,6 @@
 using System.Text.Json;
 using API.Health;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 namespace API.Extensions;
@@ -11,7 +12,8 @@ public static class HealthCheckExtensions
         services
             .AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database", tags: new[] { "db", "sql" })
-            .AddCheck<ReadinessHealthCheck>("readiness", tags: new[] { "ready" });
+            .AddCheck<ReadinessHealthCheck>("readiness", tags: new[] { "ready" })
+            .AddCheck<ModuleHealthCheck>("modules", tags: new[] { "modules" });
 
         return services;
     }

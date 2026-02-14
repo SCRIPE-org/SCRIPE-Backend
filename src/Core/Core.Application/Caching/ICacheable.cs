@@ -2,13 +2,13 @@ namespace Core.Application.Caching;
 
 /// <summary>
 /// Marker interface for queries that should be cached.
-/// The response will be stored in memory cache using the generated CacheKey.
+/// Implement on any IRequest to enable automatic caching via CachingBehavior.
 /// </summary>
 public interface ICacheable
 {
     /// <summary>
     /// Unique cache key for this request.
-    /// Example: "Site:1" or "Roles:all"
+    /// Example: "Roles:all:tenant-id" or "Permissions:categories"
     /// </summary>
     string CacheKey { get; }
 
@@ -20,13 +20,21 @@ public interface ICacheable
 
 /// <summary>
 /// Marker interface for commands that should invalidate cache entries.
-/// After the command executes, the specified cache key(s) will be removed.
+/// After the command executes successfully, the specified cache keys/prefixes will be removed.
 /// </summary>
 public interface IInvalidatesCache
 {
     /// <summary>
-    /// Cache key(s) to invalidate after this command succeeds.
-    /// Example: "Site:1" or ["Site:1", "Sites:all"]
+    /// Exact cache keys to invalidate after this command succeeds.
+    /// Example: ["Roles:abc-123"]
+    /// Default: empty (no exact key invalidation).
     /// </summary>
-    string[] CacheKeysToInvalidate { get; }
+    string[] CacheKeysToInvalidate => [];
+
+    /// <summary>
+    /// Cache prefixes to invalidate (removes ALL keys starting with this prefix).
+    /// Example: ["Roles:", "MyMenu:"] → removes Roles:all, Roles:abc, MyMenu:user1, etc.
+    /// This is the recommended approach for most cache invalidation.
+    /// </summary>
+    string[] CachePrefixesToInvalidate { get; }
 }

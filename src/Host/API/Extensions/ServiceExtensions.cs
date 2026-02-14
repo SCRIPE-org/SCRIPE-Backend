@@ -16,7 +16,13 @@ public static class ServiceExtensions
         );
 
         // Add basic API services
-        services.AddControllers();
+        var mvcBuilder = services.AddControllers();
+
+        // Module isolation: filter controllers by MODULE_NAME env var
+        // - Monolith (no env var): all controllers load
+        // - Gateway: no controllers (YARP proxy only)
+        // - Identity/Inventory/Orders: only that module's controllers
+        mvcBuilder.PartManager.FeatureProviders.Add(new ModuleControllerFeatureProvider());
         services.AddEndpointsApiExplorer();
 
         // API Versioning

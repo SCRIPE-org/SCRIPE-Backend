@@ -1,7 +1,7 @@
 using Hangfire;
 using Hangfire.Dashboard;
-using Hangfire.SqlServer;
 using Hangfire.MemoryStorage;
+using Hangfire.SqlServer;
 
 namespace API.Extensions;
 
@@ -43,9 +43,11 @@ public static class BackgroundJobsConfiguration
         IConfiguration configuration
     )
     {
-        var settings = configuration
-            .GetSection(BackgroundJobsSettings.SectionName)
-            .Get<BackgroundJobsSettings>() ?? new BackgroundJobsSettings();
+        var settings =
+            configuration
+                .GetSection(BackgroundJobsSettings.SectionName)
+                .Get<BackgroundJobsSettings>()
+            ?? new BackgroundJobsSettings();
 
         services.AddSingleton(settings);
 
@@ -65,48 +67,65 @@ public static class BackgroundJobsConfiguration
                 return services;
             }
 
-        // Configure Hangfire Storage
-        if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddHangfire(config => config
-                .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-                .UseSimpleAssemblyNameTypeSerializer()
-                .UseRecommendedSerializerSettings()
-                .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
-                {
-                    CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
-                    SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
-                    QueuePollInterval = TimeSpan.Zero,
-                    UseRecommendedIsolationLevel = true,
-                    DisableGlobalLocks = true,
-                    SchemaName = "HangFire"
-                }));
-        }
-        else
-        {
-            // Fallback for Oracle/Other providers without specific adapter installed
-            // Prevents crash by ensuring IBackgroundJobClient is registered
-            services.AddHangfire(config => config
-                .UseSimpleAssemblyNameTypeSerializer()
-                .UseRecommendedSerializerSettings()
-                .UseMemoryStorage());
-        }
+            // Configure Hangfire Storage
+            if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
+            {
+                services.AddHangfire(config =>
+                    config
+                        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                        .UseSimpleAssemblyNameTypeSerializer()
+                        .UseRecommendedSerializerSettings()
+                        .UseSqlServerStorage(
+                            connectionString,
+                            new SqlServerStorageOptions
+                            {
+                                CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+                                SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+                                QueuePollInterval = TimeSpan.Zero,
+                                UseRecommendedIsolationLevel = true,
+                                DisableGlobalLocks = true,
+                                SchemaName = "HangFire",
+                            }
+                        )
+                );
+            }
+            else
+            {
+                // Fallback for Oracle/Other providers without specific adapter installed
+                // Prevents crash by ensuring IBackgroundJobClient is registered
+                services.AddHangfire(config =>
+                    config
+                        .UseSimpleAssemblyNameTypeSerializer()
+                        .UseRecommendedSerializerSettings()
+                        .UseMemoryStorage()
+                );
+            }
 
-        // Add Hangfire server to process background jobs
-        // Add Hangfire server to process background jobs
-        services.AddHangfireServer(options =>
-        {
-            options.WorkerCount = Environment.ProcessorCount * 2;
-            options.Queues = ["default", "emails", "critical"];
-        });
+            // Add Hangfire server to process background jobs
+            // Add Hangfire server to process background jobs
+            services.AddHangfireServer(options =>
+            {
+                options.WorkerCount = Environment.ProcessorCount * 2;
+                options.Queues = ["default", "emails", "critical"];
+            });
 
-        // Register job options from configuration
-        services.Configure<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions>(
-            configuration.GetSection(Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions.SectionName));
+            // Register HardDeleteCleanupJob only when Identity module is loaded
+            // (it depends on IdentityDbContext which is only available in Identity containers)
+            var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+            var identityLoaded =
+                string.IsNullOrEmpty(moduleName)
+                || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
 
-        // Register job classes for DI
-        services.AddScoped<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupJob>();
+            if (identityLoaded)
+            {
+                services.Configure<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions>(
+                    configuration.GetSection(
+                        Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions.SectionName
+                    )
+                );
 
+                services.AddScoped<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupJob>();
+            }
         } // Close if (settings.UseHangfire)
 
         return services;
@@ -116,33 +135,51 @@ public static class BackgroundJobsConfiguration
     /// Register all recurring jobs with Hangfire.
     /// Call this after app is built, typically in Program.cs.
     /// </summary>
-    public static void RegisterRecurringJobs(this IApplicationBuilder app, IConfiguration configuration)
+    public static void RegisterRecurringJobs(
+        this IApplicationBuilder app,
+        IConfiguration configuration
+    )
     {
-        var settings = configuration
-            .GetSection(BackgroundJobsSettings.SectionName)
-            .Get<BackgroundJobsSettings>() ?? new BackgroundJobsSettings();
+        var settings =
+            configuration
+                .GetSection(BackgroundJobsSettings.SectionName)
+                .Get<BackgroundJobsSettings>()
+            ?? new BackgroundJobsSettings();
 
         if (!settings.Enabled || !settings.UseHangfire)
         {
             return;
         }
 
-        var cleanupOptions = configuration
-            .GetSection(Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions.SectionName)
-            .Get<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions>() 
-            ?? new Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions();
+        // Only register Identity-specific recurring jobs when Identity module is loaded
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+        var identityLoaded =
+            string.IsNullOrEmpty(moduleName)
+            || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
 
-        if (cleanupOptions.Enabled)
+        if (identityLoaded)
         {
-            RecurringJob.AddOrUpdate<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupJob>(
-                "hard-delete-cleanup",
-                job => job.ExecuteAsync(CancellationToken.None),
-                cleanupOptions.CronExpression,
-                new RecurringJobOptions
-                {
-                    TimeZone = TimeZoneInfo.Local,
-                    MisfireHandling = MisfireHandlingMode.Relaxed
-                });
+            var cleanupOptions =
+                configuration
+                    .GetSection(
+                        Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions.SectionName
+                    )
+                    .Get<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions>()
+                ?? new Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions();
+
+            if (cleanupOptions.Enabled)
+            {
+                RecurringJob.AddOrUpdate<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupJob>(
+                    "hard-delete-cleanup",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    cleanupOptions.CronExpression,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Local,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
         }
     }
 
@@ -154,9 +191,11 @@ public static class BackgroundJobsConfiguration
         IConfiguration configuration
     )
     {
-        var settings = configuration
-            .GetSection(BackgroundJobsSettings.SectionName)
-            .Get<BackgroundJobsSettings>() ?? new BackgroundJobsSettings();
+        var settings =
+            configuration
+                .GetSection(BackgroundJobsSettings.SectionName)
+                .Get<BackgroundJobsSettings>()
+            ?? new BackgroundJobsSettings();
 
         if (!settings.Enabled || !settings.UseHangfire)
         {
@@ -164,12 +203,15 @@ public static class BackgroundJobsConfiguration
         }
 
         // Hangfire Dashboard - accessible at /hangfire
-        app.UseHangfireDashboard("/hangfire", new DashboardOptions
-        {
-            Authorization = [new HangfireDashboardAuthorizationFilter()],
-            DashboardTitle = "Background Jobs",
-            DisplayStorageConnectionString = false // Security: hide connection string
-        });
+        app.UseHangfireDashboard(
+            "/hangfire",
+            new DashboardOptions
+            {
+                Authorization = [new HangfireDashboardAuthorizationFilter()],
+                DashboardTitle = "Background Jobs",
+                DisplayStorageConnectionString = false, // Security: hide connection string
+            }
+        );
 
         return app;
     }
@@ -184,7 +226,7 @@ public class HangfireDashboardAuthorizationFilter : IDashboardAuthorizationFilte
     public bool Authorize(DashboardContext context)
     {
         var httpContext = context.GetHttpContext();
-        
+
         // In development, allow all access for easier debugging
         if (httpContext.RequestServices.GetService<IWebHostEnvironment>()?.IsDevelopment() == true)
         {
@@ -192,8 +234,7 @@ public class HangfireDashboardAuthorizationFilter : IDashboardAuthorizationFilte
         }
 
         // In production, require authenticated admin
-         return httpContext.User.Identity?.IsAuthenticated == true
-             && httpContext.User.IsInRole("SuperAdmin");
+        return httpContext.User.Identity?.IsAuthenticated == true
+            && httpContext.User.IsInRole("SuperAdmin");
     }
 }
-

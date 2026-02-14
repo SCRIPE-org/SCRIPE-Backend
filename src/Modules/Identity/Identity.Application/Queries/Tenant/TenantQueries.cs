@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Admin;
@@ -69,21 +70,28 @@ public sealed record GetMyChildrenQuery(string? Search = null) : IQuery<List<Ten
 /// System admins get a "System" pseudo-tenant with null ID (for promoting to super admin)
 /// Requires: admins.transfer permission
 /// </summary>
-public sealed record GetMyTenantAndChildrenQuery(string? Search = null) : IQuery<List<TenantTreeNode>>;
+public sealed record GetMyTenantAndChildrenQuery(string? Search = null)
+    : IQuery<List<TenantTreeNode>>;
 
 /// <summary>
 /// Get direct children of a specific tenant
 /// For /tenants/{id}/children tab - shows only DIRECT children of specified parent
 /// Requires: tenants.view permission
 /// </summary>
-public sealed record GetTenantChildrenQuery(string ParentTenantId, string? Search = null) 
+public sealed record GetTenantChildrenQuery(string ParentTenantId, string? Search = null)
     : IQuery<List<TenantTreeNode>>;
 
 /// <summary>
 /// Get settings for a specific tenant
 /// Requires: tenants.view permission
 /// </summary>
-public sealed record GetTenantSettingsQuery(string TenantId) : IQuery<TenantSettingsResponse>;
+public sealed record GetTenantSettingsQuery(string TenantId)
+    : IQuery<TenantSettingsResponse>,
+        ICacheable
+{
+    public string CacheKey => $"TenantSettings:{TenantId}";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+}
 
 /// <summary>
 /// Update settings for a specific tenant
@@ -107,14 +115,21 @@ public sealed record UpdateTenantSettingsCommand(
     string? LogoUrl,
     string? PrimaryColor,
     string? CompanyName
-) : Core.Application.Messaging.ICommand;
+) : Core.Application.Messaging.ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
+}
 
 /// <summary>
 /// Get MY tenant settings (current user's tenant)
 /// Requires: tenant_settings.view permission
 /// Uses ICurrentUser.TenantId to determine which tenant
 /// </summary>
-public sealed record GetMyTenantSettingsQuery() : IQuery<TenantSettingsResponse>;
+public sealed record GetMyTenantSettingsQuery() : IQuery<TenantSettingsResponse>, ICacheable
+{
+    public string CacheKey => "TenantSettings:my";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+}
 
 /// <summary>
 /// Update MY tenant settings (current user's tenant)
@@ -138,7 +153,10 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? LogoUrl,
     string? PrimaryColor,
     string? CompanyName
-) : Core.Application.Messaging.ICommand;
+) : Core.Application.Messaging.ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
+}
 
 /// <summary>
 /// Get available permissions for creating a child tenant
@@ -147,14 +165,15 @@ public sealed record UpdateMyTenantSettingsCommand(
 /// - If parentId is set → that parent tenant's permissions
 /// Requires: tenants.create permission
 /// </summary>
-public sealed record GetAvailablePermissionsForTenantCreationQuery(string? ParentTenantId = null, string? Search = null) 
-    : IQuery<List<PermissionResponse>>;
+public sealed record GetAvailablePermissionsForTenantCreationQuery(
+    string? ParentTenantId = null,
+    string? Search = null
+) : IQuery<List<PermissionResponse>>;
 
 /// <summary>
 /// Get permissions available to a specific tenant by ID
 /// Used by RolePermissionsDialog when assigning permissions to roles
 /// Requires: tenants.view permission
 /// </summary>
-public sealed record GetTenantPermissionsQuery(string TenantId, string? Search = null) 
+public sealed record GetTenantPermissionsQuery(string TenantId, string? Search = null)
     : IQuery<List<PermissionResponse>>;
-

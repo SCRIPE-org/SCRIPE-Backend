@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.DTOs.Admin;
@@ -19,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
+[BelongsToModule("Identity")]
 public class AdminsController : ControllerBase
 {
     private readonly IMediator _mediator;

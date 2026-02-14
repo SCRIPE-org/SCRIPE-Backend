@@ -1,9 +1,10 @@
+using Core.Application.Caching;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to update an existing menu item.
+/// Command to update an existing menu item — invalidates menu cache
 /// </summary>
 public sealed record UpdateMenuItemCommand(
     Guid Id,
@@ -18,4 +19,7 @@ public sealed record UpdateMenuItemCommand(
     string? TenantScopeJson,
     string? FeatureFlag,
     bool IsActive
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
+}

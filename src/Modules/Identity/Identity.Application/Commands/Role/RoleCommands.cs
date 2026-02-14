@@ -1,9 +1,10 @@
+using Core.Application.Caching;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Role;
 
 /// <summary>
-/// Update role command
+/// Update role command — invalidates role cache
 /// </summary>
 public sealed record UpdateRoleCommand(
     string Id,
@@ -12,16 +13,29 @@ public sealed record UpdateRoleCommand(
     string? DescriptionEn,
     string? DescriptionAr,
     int Priority
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Roles:"];
+}
 
 /// <summary>
-/// Delete role command
+/// Delete role command — invalidates role cache
 /// </summary>
 /// <param name="Id">Encrypted role ID to delete</param>
 /// <param name="FallbackRoleId">Optional encrypted role ID to transfer admins to before deletion</param>
-public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null) : ICommand;
+public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Roles:"];
+}
 
 /// <summary>
-/// Remove permission from role command
+/// Remove permission from role command — invalidates role cache
 /// </summary>
-public sealed record RemovePermissionFromRoleCommand(string RoleId, string PermissionId) : ICommand;
+public sealed record RemovePermissionFromRoleCommand(string RoleId, string PermissionId)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Roles:"];
+}

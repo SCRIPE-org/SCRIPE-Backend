@@ -1,9 +1,10 @@
+using Core.Application.Caching;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to create a new menu item.
+/// Command to create a new menu item — invalidates menu cache
 /// </summary>
 public sealed record CreateMenuItemCommand(
     string Slug,
@@ -16,4 +17,7 @@ public sealed record CreateMenuItemCommand(
     string? Resource,
     string? TenantScopeJson,
     string? FeatureFlag
-) : ICommand<Guid>;
+) : ICommand<Guid>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
+}

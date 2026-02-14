@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Menu;
 using Identity.Application.DTOs.Menu;
 using Identity.Application.Queries.Menu;
@@ -18,6 +19,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
+[BelongsToModule("Identity")]
 public class MenusController : ControllerBase
 {
     private readonly IMediator _mediator;

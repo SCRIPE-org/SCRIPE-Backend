@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Identity.Application.Queries.Audit;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -17,6 +18,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [Authorize]
+[BelongsToModule("Identity")]
 public class AuditController : ControllerBase
 {
     private readonly IMediator _mediator;

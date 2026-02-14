@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
@@ -18,6 +19,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/user")]
+[BelongsToModule("Identity")]
 public class UserAuthController : ControllerBase
 {
     private readonly IMediator _mediator;

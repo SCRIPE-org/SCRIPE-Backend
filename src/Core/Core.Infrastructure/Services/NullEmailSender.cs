@@ -1,0 +1,50 @@
+using Core.Application.Abstractions;
+using Microsoft.Extensions.Logging;
+
+namespace Core.Infrastructure.Services;
+
+/// <summary>
+/// No-op email sender for containers that don't load the Identity module.
+/// The Identity module overrides this with SmtpEmailSender or DevEmailSender.
+/// </summary>
+public sealed class NullEmailSender : IEmailSender
+{
+    private readonly ILogger<NullEmailSender> _logger;
+
+    public NullEmailSender(ILogger<NullEmailSender> logger)
+    {
+        _logger = logger;
+    }
+
+    public Task SendEmailAsync(
+        string to,
+        string subject,
+        string body,
+        CancellationToken cancellationToken = default
+    )
+    {
+        _logger.LogWarning(
+            "NullEmailSender: Email to {To} with subject '{Subject}' was discarded. "
+                + "No email provider is configured in this container.",
+            to,
+            subject
+        );
+        return Task.CompletedTask;
+    }
+
+    public Task SendTemplatedEmailAsync(
+        string to,
+        string templateName,
+        IDictionary<string, string> templateData,
+        CancellationToken cancellationToken = default
+    )
+    {
+        _logger.LogWarning(
+            "NullEmailSender: Templated email '{Template}' to {To} was discarded. "
+                + "No email provider is configured in this container.",
+            templateName,
+            to
+        );
+        return Task.CompletedTask;
+    }
+}

@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Core.Application.Abstractions;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -10,6 +11,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
+[BelongsToModule("Identity")]
 public class DownloadsController : ControllerBase
 {
     private readonly IDownloadService _downloadService;

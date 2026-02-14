@@ -39,7 +39,7 @@ public static class DatabaseExtensions
                 dbOptions,
                 options,
                 provider,
-                migrationAssembly ?? typeof(TContext).Assembly.FullName
+                migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
             );
         });
 
@@ -47,6 +47,76 @@ public static class DatabaseExtensions
         services.AddSingleton(options);
 
         // Register DbContext alias for repositories/UoW that depend on base DbContext
+        services.AddScoped<DbContext>(sp => sp.GetRequiredService<TContext>());
+
+        return services;
+    }
+
+    /// <summary>
+    /// Add a module-specific DbContext with optional per-module connection string/schema override.
+    /// If no module-specific config exists in Database:Modules:{moduleName}, falls back to shared config.
+    /// </summary>
+    public static IServiceCollection AddModuleDatabase<TContext>(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        string moduleName,
+        string? migrationAssembly = null
+    )
+        where TContext : DbContext
+    {
+        var options = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
+
+        // Fallback to ConnectionStrings:DefaultConnection if Database section not found
+        if (string.IsNullOrEmpty(options.ConnectionString))
+        {
+            options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+        }
+
+        // Resolve module-specific connection string and schema
+        var connectionString = options.GetConnectionString(moduleName);
+        var schema = options.GetSchema(moduleName);
+        var provider = options.GetProvider();
+
+        // Check if module has its own provider override
+        if (
+            options.Modules.TryGetValue(moduleName, out var moduleOpts)
+            && !string.IsNullOrEmpty(moduleOpts.Provider)
+            && Enum.TryParse<DatabaseProvider>(moduleOpts.Provider, true, out var moduleProvider)
+        )
+        {
+            provider = moduleProvider;
+        }
+
+        // Create module-specific options with resolved values
+        var resolvedOptions = new DatabaseOptions
+        {
+            Provider = provider.ToString(),
+            ConnectionString = connectionString,
+            Schema = schema,
+            EnableRetryOnFailure = options.EnableRetryOnFailure,
+            MaxRetryCount = options.MaxRetryCount,
+            CommandTimeout = options.CommandTimeout,
+        };
+
+        // Register the module-specific DatabaseOptions so BaseDbContext gets the correct
+        // schema/provider when THIS context is being resolved
+        services.AddDbContext<TContext>(
+            (sp, dbOptions) =>
+            {
+                ConfigureProvider(
+                    dbOptions,
+                    resolvedOptions,
+                    provider,
+                    migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
+                );
+            }
+        );
+
+        // Register resolved options keyed by module name
+        services.AddKeyedSingleton(moduleName, resolvedOptions);
+
+        // Register DbContext alias
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<TContext>());
 
         return services;

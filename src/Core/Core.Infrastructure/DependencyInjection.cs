@@ -2,6 +2,8 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Database;
 using Core.Infrastructure.Events;
 using Core.Infrastructure.Localization;
 using Core.Infrastructure.Locking;
@@ -31,8 +33,9 @@ public static class DependencyInjection
         IConfiguration configuration
     )
     {
-        // Register UnitOfWork
-        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        // NOTE: IUnitOfWork is NOT registered here.
+        // Each module registers its own IUnitOfWork with its specific DbContext
+        // (e.g., Inventory, Orders, Identity). Gateway has no DbContext at all.
 
         // Register AuditableEntityInterceptor
         services.AddScoped<AuditableEntityInterceptor>();
@@ -56,11 +59,26 @@ public static class DependencyInjection
         // Register Export Service (Excel, PDF, CSV)
         services.AddSingleton<IExportService, AuditExportService>();
 
-        // Register Audit Log Repository (for reading/querying audit logs)
-        services.AddScoped<IAuditLogRepository, Persistence.Repositories.AuditLogRepository>();
+        // NOTE: IAuditLogRepository is NOT registered here.
+        // It depends on IAuditDbContext (only available in Identity module).
+        // Registered in Identity.Infrastructure.DependencyInjection instead.
 
         // Register Permission Checker
         services.AddScoped<IPermissionChecker, PermissionChecker>();
+
+        // Register default (no-op) AdminPermissionCache.
+        // The Identity module overrides this with the real implementation.
+        services.AddSingleton<IAdminPermissionCache, NullAdminPermissionCache>();
+
+        // Register default (no-op) EmailSender.
+        // The Identity module overrides this with SmtpEmailSender or DevEmailSender.
+        services.AddScoped<IEmailSender, NullEmailSender>();
+
+        // Register default DatabaseOptions from configuration.
+        // Module-specific AddModuleDatabase<T> registers keyed overrides.
+        var defaultDbOptions = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(defaultDbOptions);
+        services.AddSingleton(defaultDbOptions);
 
         // Register Data Scope Service (for permission-based data access control)
         services.AddScoped<IDataScopeService, DataScopeService>();
@@ -193,6 +211,24 @@ public static class DependencyInjection
 
         // ── Saga Orchestrator ──
         services.AddScoped<SagaOrchestrator>();
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Phase 4: Architecture Mode Toggle (Mono ↔ Micro)
+        // ═══════════════════════════════════════════════════════════════
+
+        // ── Architecture Options ──
+        services.Configure<ArchitectureOptions>(
+            configuration.GetSection(ArchitectureOptions.SectionName)
+        );
+
+        // ── Service Discovery ──
+        services.Configure<ServiceDiscoveryOptions>(
+            configuration.GetSection(ServiceDiscoveryOptions.SectionName)
+        );
+        services.AddSingleton<IServiceDiscovery, ConfigServiceDiscovery>();
+
+        // ── Module Registry ──
+        services.AddSingleton<ModuleRegistry>();
 
         return services;
     }

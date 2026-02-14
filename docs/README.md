@@ -40,6 +40,7 @@ Detailed per-feature deep dives explaining how each feature works end-to-end:
 | 📁 File Management | [file-management.md](features/file-management.md) | Upload, download, resumable, sessions |
 | 👤 User Auth | [user-authentication.md](features/user-authentication.md) | Register, verify, external providers, 2FA |
 | 🔗 Distributed Systems | [distributed-systems.md](features/distributed-systems.md) | Event bus, outbox, locking, sagas, resilience |
+| 🔀 Mono ↔ Micro Toggle | [mono-micro-toggle.md](features/mono-micro-toggle.md) | Architecture mode, per-module DB, YARP gateway, Docker |
 
 ---
 

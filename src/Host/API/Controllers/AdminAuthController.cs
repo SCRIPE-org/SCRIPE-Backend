@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
@@ -16,6 +17,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/admin")]
+[BelongsToModule("Identity")]
 public class AdminAuthController : ControllerBase
 {
     private readonly IMediator _mediator;

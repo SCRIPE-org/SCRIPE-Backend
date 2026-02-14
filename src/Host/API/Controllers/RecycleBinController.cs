@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.RecycleBin;
 using Identity.Application.Queries.RecycleBin;
 using MediatR;
@@ -14,6 +15,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/recycle-bin")]
 [AdminOnly]
+[BelongsToModule("Identity")]
 public class RecycleBinController : ControllerBase
 {
     private readonly IMediator _mediator;

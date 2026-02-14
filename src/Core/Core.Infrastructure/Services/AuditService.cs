@@ -185,7 +185,16 @@ public class AuditService : IAuditService
         {
             // Use a new scope to get a fresh DbContext (avoid concurrency issues)
             using var scope = _scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<IAuditDbContext>();
+            var context = scope.ServiceProvider.GetService<IAuditDbContext>();
+
+            if (context is null)
+            {
+                // IAuditDbContext is not registered (non-Identity container) — skip audit write
+                _logger.LogDebug(
+                    "Audit write skipped: no IAuditDbContext registered in this container."
+                );
+                return;
+            }
 
             context.AuditLogs.Add(log);
             await context.SaveChangesAsync(ct);

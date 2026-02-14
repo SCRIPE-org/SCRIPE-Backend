@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,6 +14,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/uploads")]
 [Authorize]
+[BelongsToModule("Identity")]
 public class UploadsController : ControllerBase
 {
     private readonly IUploadService _uploadService;

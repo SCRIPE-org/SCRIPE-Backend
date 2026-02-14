@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Permission;
@@ -20,6 +21,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
+[BelongsToModule("Identity")]
 [AdminOnly]
 public class TenantsController : ControllerBase
 {

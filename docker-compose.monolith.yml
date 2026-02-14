@@ -1,0 +1,81 @@
+# ==============================================================================
+# NEXORA Monolith Docker Compose (Single Container)
+# ==============================================================================
+# Usage:
+#   docker compose -f docker-compose.monolith.yml up -d
+#
+# Architecture.Mode = "Monolith" (default, no config change needed).
+# ==============================================================================
+
+services:
+  # ── NEXORA API (All Modules in One Process) ──
+  api:
+    build:
+      context: .
+      dockerfile: src/Host/API/Dockerfile
+    ports:
+      - "5000:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Architecture__Mode=Monolith
+      - Database__ConnectionString=Server=database;Database=NEXORA;User Id=sa;Password=${DB_PASSWORD:-YourStrong!Passw0rd};TrustServerCertificate=true
+      - Database__Provider=SqlServer
+      - Cache__Mode=Redis
+      - Cache__RedisConnectionString=redis:6379
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/health/live" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - nexora-network
+
+  # ── Database (SQL Server) ──
+  database:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=${DB_PASSWORD:-YourStrong!Passw0rd}
+      - MSSQL_PID=Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - nexora-db-data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$${SA_PASSWORD}" -Q "SELECT 1" -C -b -o /dev/null
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - nexora-network
+
+  # ── Redis (Cache + Distributed Locking) ──
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - nexora-redis-data:/data
+    command: redis-server --save 60 1 --loglevel warning
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - nexora-network
+
+volumes:
+  nexora-db-data:
+  nexora-redis-data:
+
+
+networks:
+  nexora-network:
+    driver: bridge

@@ -25,11 +25,34 @@ builder.Services.AddRateLimitingConfiguration(builder.Configuration);
 // Swagger Configuration
 builder.Services.AddSwaggerConfiguration();
 
-// Register Core Application (MediatR, Behaviors, Domain Events, Caching)
-builder.Services.AddCoreApplication(typeof(Identity.Application.DependencyInjection));
+// ═══════════════════════════════════════════════════════════
+// Module Registration (conditional in microservice mode)
+// MODULE_NAME env var controls which module loads:
+//   - Not set / empty → Monolith: all modules load
+//   - "Gateway"       → No modules (YARP proxy only)
+//   - "Identity"      → Identity module only
+//   - "Inventory"     → Inventory module only
+//   - "Orders"        → Orders module only
+// ═══════════════════════════════════════════════════════════
+var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+var isMonolith = string.IsNullOrEmpty(moduleName);
+var isGateway = moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase);
 
-// Register Identity Module (DbContext, Repositories, Services, JWT Auth)
-builder.Services.AddIdentityModule(builder.Configuration);
+// Core Infrastructure: always register (ICurrentUser, Audit, Cache, etc.)
+// This was previously called inside AddIdentityModule — now independent
+builder.Services.AddCoreInfrastructure(builder.Configuration);
+
+// Collect MediatR assembly markers for active modules
+var mediatRAssemblies = new List<Type>();
+
+if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
+{
+    mediatRAssemblies.Add(typeof(Identity.Application.DependencyInjection));
+    builder.Services.AddIdentityModule(builder.Configuration);
+}
+
+// Register Core Application (MediatR, Behaviors, Domain Events, Caching)
+builder.Services.AddCoreApplication(mediatRAssemblies.ToArray());
 
 // Health Checks
 builder.Services.AddHealthCheckConfiguration();
@@ -40,6 +63,9 @@ builder.Services.AddBackgroundJobsConfiguration(builder.Configuration);
 // SignalR for real-time audit event broadcasting
 builder.Services.AddSignalRConfiguration();
 
+// YARP Reverse Proxy Gateway (only active in Microservice mode)
+builder.Services.AddGatewayConfiguration(builder.Configuration);
+
 // Response caching (required by [ResponseCache(VaryByQueryKeys = ...)] on controllers)
 builder.Services.AddResponseCaching();
 
@@ -49,6 +75,16 @@ builder.Services.Configure<Core.Application.Options.AuditOptions>(
 );
 
 var app = builder.Build();
+
+// Auto-register all modules in the ModuleRegistry
+var moduleRegistry =
+    app.Services.GetRequiredService<Core.Infrastructure.Architecture.ModuleRegistry>();
+foreach (
+    var registration in app.Services.GetServices<Core.Infrastructure.Architecture.IModuleRegistration>()
+)
+{
+    registration.Register(moduleRegistry);
+}
 
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
@@ -175,5 +211,8 @@ app.MapControllers();
 
 // SignalR Hubs (after auth middleware so JWT tokens are validated)
 app.MapSignalRHubs();
+
+// YARP Reverse Proxy (only maps routes in Microservice mode)
+app.UseGatewayConfiguration(builder.Configuration);
 
 app.Run();

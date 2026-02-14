@@ -7,7 +7,7 @@ public enum DatabaseProvider
 {
     SqlServer,
     Oracle,
-    PostgreSql
+    PostgreSql,
 }
 
 /// <summary>
@@ -49,6 +49,55 @@ public class DatabaseOptions
     public string? Schema { get; set; }
 
     /// <summary>
+    /// Per-module database overrides.
+    /// When a module has its own entry here, it uses a separate connection string/schema.
+    /// <example>
+    /// "Modules": {
+    ///   "Identity": { "ConnectionString": "...", "Schema": "IDENTITY" },
+    ///   "Inventory": { "ConnectionString": "...", "Schema": "INVENTORY" }
+    /// }
+    /// </example>
+    /// </summary>
+    public Dictionary<string, ModuleDatabaseOptions> Modules { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Get the connection string for a specific module.
+    /// Falls back to the shared connection string if no module-specific override exists.
+    /// </summary>
+    public string GetConnectionString(string? moduleName = null)
+    {
+        if (
+            !string.IsNullOrEmpty(moduleName)
+            && Modules.TryGetValue(moduleName, out var moduleOpts)
+            && !string.IsNullOrEmpty(moduleOpts.ConnectionString)
+        )
+        {
+            return moduleOpts.ConnectionString;
+        }
+
+        return ConnectionString;
+    }
+
+    /// <summary>
+    /// Get the schema for a specific module.
+    /// Falls back to the shared schema if no module-specific override exists.
+    /// </summary>
+    public string? GetSchema(string? moduleName = null)
+    {
+        if (
+            !string.IsNullOrEmpty(moduleName)
+            && Modules.TryGetValue(moduleName, out var moduleOpts)
+            && !string.IsNullOrEmpty(moduleOpts.Schema)
+        )
+        {
+            return moduleOpts.Schema;
+        }
+
+        return Schema;
+    }
+
+    /// <summary>
     /// Get the resolved database provider
     /// </summary>
     public DatabaseProvider GetProvider()
@@ -72,7 +121,11 @@ public class DatabaseOptions
 
         var lower = connectionString.ToLowerInvariant();
 
-        if (lower.Contains("data source=") && lower.Contains("user id=") && !lower.Contains("server="))
+        if (
+            lower.Contains("data source=")
+            && lower.Contains("user id=")
+            && !lower.Contains("server=")
+        )
             return DatabaseProvider.Oracle;
 
         if (lower.Contains("host=") || lower.Contains("port=5432"))
