@@ -81,9 +81,6 @@ public static class DependencyInjection
             options.MissingKeyBehavior = MissingKeyBehavior.ReturnKey;
         });
 
-        // Backward-compatible wrapper (uses the new JSON localizer under the hood)
-        services.AddScoped<ILocalizationService, LocalizationService>();
-
         // Register Cache Service (Memory by default, Redis optional)
         services.Configure<CacheSettings>(configuration.GetSection(CacheSettings.SectionName));
         var cacheMode = configuration[$"{CacheSettings.SectionName}:Mode"] ?? "Memory";
