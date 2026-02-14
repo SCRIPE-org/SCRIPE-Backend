@@ -39,6 +39,7 @@ Detailed per-feature deep dives explaining how each feature works end-to-end:
 | 🗑️ Recycle Bin | [recycle-bin.md](features/recycle-bin.md) | Soft delete, restore, bulk restore |
 | 📁 File Management | [file-management.md](features/file-management.md) | Upload, download, resumable, sessions |
 | 👤 User Auth | [user-authentication.md](features/user-authentication.md) | Register, verify, external providers, 2FA |
+| 🔗 Distributed Systems | [distributed-systems.md](features/distributed-systems.md) | Event bus, outbox, locking, sagas, resilience |
 
 ---
 

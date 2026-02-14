@@ -1,12 +1,18 @@
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Events;
 using Core.Domain.Abstractions;
+using Core.Infrastructure.Events;
 using Core.Infrastructure.Localization;
+using Core.Infrastructure.Locking;
+using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Sagas;
 using Core.Infrastructure.Services;
 using Core.Infrastructure.Services.Export;
 using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -138,6 +144,55 @@ public static class DependencyInjection
             services.AddSingleton<IEmailQueue, EmailQueue>();
             services.AddHostedService<EmailQueueWorker>();
         }
+
+        // ═══════════════════════════════════════════════════════════════
+        // Phase 3: Distributed Systems Infrastructure
+        // ═══════════════════════════════════════════════════════════════
+
+        // ── Event Bus (config-driven: InProcess | RabbitMQ) ──
+        services.Configure<EventBusOptions>(configuration.GetSection(EventBusOptions.SectionName));
+        var eventBusProvider =
+            configuration[$"{EventBusOptions.SectionName}:Provider"] ?? "InProcess";
+
+        services.AddSingleton<InProcessEventBus>(); // Always register (used as fallback)
+        if (eventBusProvider.Equals("RabbitMQ", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IEventBus, RabbitMqEventBus>();
+        }
+        else
+        {
+            services.AddSingleton<IEventBus, InProcessEventBus>();
+        }
+
+        // ── Outbox Pattern ──
+        services.AddScoped<OutboxInterceptor>();
+        services.AddSingleton<OutboxProcessor>();
+        services.AddSingleton<OutboxCleanupJob>();
+
+        // Register OutboxDbContext (uses same connection string as main DB)
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (!string.IsNullOrEmpty(connectionString))
+        {
+            services.AddDbContext<OutboxDbContext>(options =>
+                options.UseSqlServer(connectionString)
+            );
+        }
+
+        // ── Distributed Locking (config-driven: InMemory | Redis) ──
+        var lockProvider =
+            configuration[$"{DistributedLockOptions.SectionName}:Provider"] ?? "InMemory";
+
+        if (lockProvider.Equals("Redis", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IDistributedLock, RedisDistributedLock>();
+        }
+        else
+        {
+            services.AddSingleton<IDistributedLock, InMemoryDistributedLock>();
+        }
+
+        // ── Saga Orchestrator ──
+        services.AddScoped<SagaOrchestrator>();
 
         return services;
     }
