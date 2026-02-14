@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Identity.Application.Queries.Dashboard;
@@ -12,7 +13,8 @@ namespace API.Controllers;
 /// All endpoints are tenant-scoped via IDataScopeService.
 /// </summary>
 [ApiController]
-[Route("api/[controller]")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
 [Authorize]
 public class DashboardController : ControllerBase
 {

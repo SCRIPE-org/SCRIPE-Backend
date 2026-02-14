@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
 using Microsoft.AspNetCore.Authorization;
@@ -5,8 +6,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
+/// <summary>
+/// Chunked file upload endpoints with session-based tracking.
+/// </summary>
 [ApiController]
-[Route("api/uploads")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/uploads")]
 [Authorize]
 public class UploadsController : ControllerBase
 {
@@ -26,7 +31,7 @@ public class UploadsController : ControllerBase
         // Scheme determines file category (image, video, document, etc.)
         // If not provided, default to "document"
         var category = string.IsNullOrEmpty(request.Scheme) ? "document" : request.Scheme;
-        
+
         var uploadId = await _uploadService.InitializeUploadAsync(
             request.FileName,
             request.FileSize,
@@ -70,4 +75,5 @@ public class UploadsController : ControllerBase
 }
 
 public record InitUploadRequest(string FileName, long FileSize, string? Scheme = "document");
+
 public record UploadChunkRequest(IFormFile Chunk, long Offset);

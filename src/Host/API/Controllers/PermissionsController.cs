@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Authorization;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.Queries.Permission;
@@ -12,7 +13,8 @@ namespace API.Controllers;
 /// Per RBAC design, admins can only view permissions (not create/update/delete).
 /// </summary>
 [ApiController]
-[Route("api/[controller]")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 public class PermissionsController : ControllerBase
 {

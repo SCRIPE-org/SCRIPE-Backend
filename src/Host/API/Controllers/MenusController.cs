@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -15,7 +16,8 @@ namespace API.Controllers;
 /// All IDs are encrypted in transit — decrypted on input, encrypted on output.
 /// </summary>
 [ApiController]
-[Route("api/[controller]")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
 public class MenusController : ControllerBase
 {
     private readonly IMediator _mediator;

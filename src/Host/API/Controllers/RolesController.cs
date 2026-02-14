@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -12,8 +13,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
+/// <summary>
+/// Role management endpoints for CRUD, permission assignment, cloning, and tenant-scoped roles.
+/// </summary>
 [ApiController]
-[Route("api/[controller]")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 public class RolesController : ControllerBase
 {

@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Authorization;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Admin;
@@ -13,7 +14,8 @@ namespace API.Controllers;
 /// Authentication endpoints for Admin users
 /// </summary>
 [ApiController]
-[Route("api/auth/admin")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/auth/admin")]
 public class AdminAuthController : ControllerBase
 {
     private readonly IMediator _mediator;

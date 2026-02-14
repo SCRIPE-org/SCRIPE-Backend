@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -13,8 +14,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
+/// <summary>
+/// Tenant management endpoints for hierarchy, settings, permissions, roles, admins, and logo uploads.
+/// </summary>
 [ApiController]
-[Route("api/[controller]")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 public class TenantsController : ControllerBase
 {

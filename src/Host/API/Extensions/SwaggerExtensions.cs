@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.OpenApi.Models;
 
 namespace API.Extensions;
@@ -12,13 +13,14 @@ public static class SwaggerExtensions
                 "v1",
                 new OpenApiInfo
                 {
-                    Title = "Template CQRS API",
+                    Title = "NEXORA API",
                     Version = "v1",
-                    Description = "Modular Monolith API with CQRS, DDD, and Dynamic RBAC",
+                    Description =
+                        "Modular Monolith API with CQRS, DDD, Dynamic RBAC, and Multi-Tenancy",
                     Contact = new OpenApiContact
                     {
-                        Name = "Template CQRS",
-                        Url = new Uri("https://github.com/template-cqrs"),
+                        Name = "NEXORA",
+                        Url = new Uri("https://github.com/nexora"),
                     },
                 }
             );
@@ -52,6 +54,14 @@ public static class SwaggerExtensions
                     },
                 }
             );
+
+            // Include XML comments from controllers for Swagger UI
+            var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+            var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFilename);
+            if (File.Exists(xmlPath))
+            {
+                c.IncludeXmlComments(xmlPath);
+            }
         });
 
         return services;

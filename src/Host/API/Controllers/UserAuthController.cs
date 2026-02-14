@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Commands.Auth;
@@ -15,7 +16,8 @@ namespace API.Controllers;
 /// Authentication endpoints for regular Users (clients)
 /// </summary>
 [ApiController]
-[Route("api/auth/user")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/auth/user")]
 public class UserAuthController : ControllerBase
 {
     private readonly IMediator _mediator;

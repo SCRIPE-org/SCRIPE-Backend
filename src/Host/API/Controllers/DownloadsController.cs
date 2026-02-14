@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,7 +8,8 @@ namespace API.Controllers;
 /// File download endpoints with resumable download support.
 /// </summary>
 [ApiController]
-[Route("api/[controller]")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
 public class DownloadsController : ControllerBase
 {
     private readonly IDownloadService _downloadService;

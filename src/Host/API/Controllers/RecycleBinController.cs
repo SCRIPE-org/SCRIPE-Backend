@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Core.Application.Authorization;
 using Identity.Application.Commands.RecycleBin;
 using Identity.Application.Queries.RecycleBin;
@@ -10,7 +11,8 @@ namespace API.Controllers;
 /// Recycle Bin - View and restore soft-deleted entities
 /// </summary>
 [ApiController]
-[Route("api/recycle-bin")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/recycle-bin")]
 [AdminOnly]
 public class RecycleBinController : ControllerBase
 {
