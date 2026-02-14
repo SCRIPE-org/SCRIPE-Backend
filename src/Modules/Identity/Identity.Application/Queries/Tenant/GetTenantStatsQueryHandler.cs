@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -18,13 +19,15 @@ public sealed class GetTenantStatsQueryHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ILocalizer _l;
 
     public GetTenantStatsQueryHandler(
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
@@ -32,6 +35,7 @@ public sealed class GetTenantStatsQueryHandler
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _l = localizer;
     }
 
     public async Task<Result<TenantStatsResponse>> Handle(
@@ -42,21 +46,27 @@ public sealed class GetTenantStatsQueryHandler
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
         {
-            return Error.NotFound("Invalid tenant ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Validate Data Scope - must have access to this tenant
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view",
+            ct
+        );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
         {
-            return Error.NotFound("Tenant not found"); // Don't reveal existence
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant")); // Don't reveal existence
         }
 
         // Fetch counts sequentially (DbContext is not thread-safe, cannot use Task.WhenAll)
@@ -70,7 +80,7 @@ public sealed class GetTenantStatsQueryHandler
             AdminsCount = adminsCount,
             RolesCount = rolesCount,
             SubTenantsCount = subTenantsCount,
-            PermissionsCount = permissionsCount
+            PermissionsCount = permissionsCount,
         };
     }
 }

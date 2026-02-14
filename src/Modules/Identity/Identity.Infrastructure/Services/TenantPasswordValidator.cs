@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -12,6 +13,7 @@ namespace Identity.Infrastructure.Services;
 public class TenantPasswordValidator : ITenantPasswordValidator
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly ILocalizer _l;
 
     // Default values when no settings exist
     private const int DefaultMinLength = 8;
@@ -19,12 +21,17 @@ public class TenantPasswordValidator : ITenantPasswordValidator
     private const bool DefaultRequireNumber = true;
     private const bool DefaultRequireSpecial = false;
 
-    public TenantPasswordValidator(ITenantRepository tenantRepository)
+    public TenantPasswordValidator(ITenantRepository tenantRepository, ILocalizer localizer)
     {
         _tenantRepository = tenantRepository;
+        _l = localizer;
     }
 
-    public async Task<Result> ValidateAsync(string password, Guid? tenantId, CancellationToken ct = default)
+    public async Task<Result> ValidateAsync(
+        string password,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         // Get settings with inheritance
         var settings = await GetEffectiveSettingsAsync(tenantId, ct);
@@ -39,25 +46,25 @@ public class TenantPasswordValidator : ITenantPasswordValidator
         // Validate minimum length
         if (password.Length < minLength)
         {
-            errors.Add($"Password must be at least {minLength} characters long");
+            errors.Add(_l["password.minLength", new { min = minLength }]);
         }
 
         // Validate uppercase requirement
         if (requireUppercase && !password.Any(char.IsUpper))
         {
-            errors.Add("Password must contain at least one uppercase letter");
+            errors.Add(_l["password.uppercase"]);
         }
 
-        // Validate number requirement  
+        // Validate number requirement
         if (requireNumber && !password.Any(char.IsDigit))
         {
-            errors.Add("Password must contain at least one number");
+            errors.Add(_l["password.digit"]);
         }
 
         // Validate special character requirement
         if (requireSpecial && !password.Any(c => !char.IsLetterOrDigit(c)))
         {
-            errors.Add("Password must contain at least one special character");
+            errors.Add(_l["password.special"]);
         }
 
         if (errors.Count > 0)
@@ -68,7 +75,11 @@ public class TenantPasswordValidator : ITenantPasswordValidator
         return Result.Success();
     }
 
-    public async Task<bool> IsPasswordExpiredAsync(DateTime? passwordLastChanged, Guid? tenantId, CancellationToken ct = default)
+    public async Task<bool> IsPasswordExpiredAsync(
+        DateTime? passwordLastChanged,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         if (!passwordLastChanged.HasValue)
         {
@@ -92,7 +103,10 @@ public class TenantPasswordValidator : ITenantPasswordValidator
     /// <summary>
     /// Gets effective settings for a tenant, with inheritance from parent if not set.
     /// </summary>
-    private async Task<TenantSettings?> GetEffectiveSettingsAsync(Guid? tenantId, CancellationToken ct)
+    private async Task<TenantSettings?> GetEffectiveSettingsAsync(
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (!tenantId.HasValue)
         {
@@ -100,7 +114,11 @@ public class TenantPasswordValidator : ITenantPasswordValidator
             return null;
         }
 
-        var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings", "ParentTenant.Settings"], ct);
+        var tenant = await _tenantRepository.GetByIdAsync(
+            tenantId.Value,
+            ["Settings", "ParentTenant.Settings"],
+            ct
+        );
         if (tenant == null)
         {
             return null;

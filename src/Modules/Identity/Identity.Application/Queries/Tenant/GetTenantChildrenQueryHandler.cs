@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -19,18 +20,21 @@ public sealed class GetTenantChildrenQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetTenantChildrenQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<List<TenantTreeNode>>> Handle(
@@ -42,23 +46,29 @@ public sealed class GetTenantChildrenQueryHandler
         var parentId = _idEncryption.Decrypt(request.ParentTenantId);
         if (parentId == Guid.Empty)
         {
-            return Error.NotFound("Invalid parent tenant ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         // Verify parent tenant exists
         var parentTenant = await _tenantRepository.GetByIdAsync(parentId, ct);
         if (parentTenant == null || parentTenant.IsDeleted)
         {
-            return Error.NotFound("Parent tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Get accessible tenant IDs based on user's scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
-        
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view",
+            ct
+        );
+
         // Verify user has access to parent tenant
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(parentId))
         {
-            return Error.NotFound("Parent tenant not found"); // Don't reveal existence
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant")); // Don't reveal existence
         }
 
         // Get all tenants
@@ -68,9 +78,7 @@ public sealed class GetTenantChildrenQueryHandler
         // SECURITY: Filter to only accessible tenants
         if (accessibleTenantIds != null)
         {
-            activeTenants = activeTenants
-                .Where(t => accessibleTenantIds.Contains(t.Id))
-                .ToList();
+            activeTenants = activeTenants.Where(t => accessibleTenantIds.Contains(t.Id)).ToList();
         }
 
         // Get ONLY direct children of the specified parent
@@ -84,16 +92,21 @@ public sealed class GetTenantChildrenQueryHandler
         {
             var searchLower = request.Search.ToLower();
             children = children
-                .Where(t => t.Name.ToLower().Contains(searchLower) || 
-                            t.Code.ToLower().Contains(searchLower))
+                .Where(t =>
+                    t.Name.ToLower().Contains(searchLower) || t.Code.ToLower().Contains(searchLower)
+                )
                 .ToList();
         }
 
         // Map to tree nodes (without recursive children for performance)
-        var result = children.Select(t => _mapper.Map<TenantTreeNode>(t) with
-        {
-            Children = [] // Return flat list, frontend can expand as needed
-        }).ToList();
+        var result = children
+            .Select(t =>
+                _mapper.Map<TenantTreeNode>(t) with
+                {
+                    Children = [], // Return flat list, frontend can expand as needed
+                }
+            )
+            .ToList();
 
         return result;
     }

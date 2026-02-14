@@ -13,7 +13,14 @@
             "notEqual": "{field} يجب ألا يكون مطابقًا لـ {other}",
             "mustMatch": "{field} يجب أن يتطابق مع {other}",
             "invalidValue": "قيمة غير صالحة لـ {field}",
-            "listEmpty": "يجب توفير {field} واحد على الأقل"
+            "listEmpty": "يجب توفير {field} واحد على الأقل",
+            "alphanumericUnderscore": "{field} يمكن أن يحتوي فقط على أحرف وأرقام وشرطات سفلية",
+            "alphanumericDashUnderscore": "{field} يمكن أن يحتوي فقط على أحرف وأرقام وشرطات سفلية وشرطات",
+            "lettersAndUnderscoresOnly": "{field} يجب أن يحتوي على أحرف وشرطات سفلية فقط",
+            "requireUppercase": "يجب أن يحتوي على حرف كبير واحد على الأقل",
+            "requireLowercase": "يجب أن يحتوي على حرف صغير واحد على الأقل",
+            "requireNumber": "يجب أن يحتوي على رقم واحد على الأقل",
+            "atLeastOneRole": "يجب تعيين دور واحد على الأقل"
       },
       "entity": {
             "notFound": "{entity} غير موجود",
@@ -65,6 +72,7 @@
             "updated": "تم تحديث إعدادات المستأجر بنجاح",
             "suspended": "تم تعليق هذا المستأجر. اتصل بالمسؤول",
             "noSettingsForSystem": "مديرو النظام ليس لديهم إعدادات مستأجر",
+            "noTenantSettingsForSysAdmin": "مديرو النظام ليس لديهم إعدادات مستأجر. يرجى اختيار مستأجر محدد",
             "noSettingsForSystemUseManagement": "مديرو النظام ليس لديهم إعدادات مستأجر. استخدم صفحة إدارة المستأجرين لتكوين إعدادات مستأجر محدد",
             "cannotDeleteWithChildren": "لا يمكن حذف مستأجر لديه مستأجرين فرعيين. احذف الفرعيين أولاً",
             "permissionModifyDenied": "ليس لديك صلاحية لتعديل هذا المستأجر",
@@ -114,6 +122,7 @@
             "admin": "المشرف",
             "role": "الدور",
             "tenant": "المستأجر",
+            "subTenant": "المستأجر الفرعي",
             "user": "المستخدم",
             "permission": "الصلاحية",
             "menu": "القائمة",
@@ -133,6 +142,8 @@
             "phone": "رقم الهاتف",
             "address": "العنوان",
             "name": "الاسم",
+            "nameEn": "الاسم بالإنجليزية",
+            "nameAr": "الاسم بالعربية",
             "displayName": "الاسم المعروض",
             "description": "الوصف",
             "title": "العنوان",
@@ -148,7 +159,9 @@
             "order": "الترتيب",
             "parentId": "العنصر الأصل",
             "isActive": "نشط",
-            "isBlocked": "محظور"
+            "isBlocked": "محظور",
+            "tenantName": "اسم المستأجر",
+            "tenantCode": "رمز المستأجر"
       },
       "plural": {
             "items": {

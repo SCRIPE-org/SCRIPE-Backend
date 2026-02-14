@@ -1,17 +1,21 @@
+using Core.Application.Localization;
 using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 
 public sealed class AdminLoginCommandValidator : AbstractValidator<AdminLoginCommand>
 {
-    public AdminLoginCommandValidator()
+    public AdminLoginCommandValidator(ILocalizer l)
     {
         RuleFor(x => x.Username)
-            .NotEmpty().WithMessage("Username is required")
+            .NotEmpty()
+            .WithMessage(l["validation.required", new { field = l["fields.username"] }])
             .MaximumLength(100);
 
         RuleFor(x => x.Password)
-            .NotEmpty().WithMessage("Password is required")
-            .MinimumLength(6).WithMessage("Password must be at least 6 characters");
+            .NotEmpty()
+            .WithMessage(l["validation.required", new { field = l["fields.password"] }])
+            .MinimumLength(6)
+            .WithMessage(l["validation.minLength", new { field = l["fields.password"], min = 6 }]);
     }
 }

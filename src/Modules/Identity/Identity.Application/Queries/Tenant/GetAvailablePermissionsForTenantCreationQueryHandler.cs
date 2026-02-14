@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Permission;
@@ -21,6 +22,7 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetAvailablePermissionsForTenantCreationQueryHandler(
         IPermissionRepository permissionRepository,
@@ -28,7 +30,9 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IMapper mapper)
+        IMapper mapper,
+        ILocalizer localizer
+    )
     {
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
@@ -36,15 +40,17 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<List<PermissionResponse>>> Handle(
         GetAvailablePermissionsForTenantCreationQuery request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Get all permissions
         var allPermissions = await _permissionRepository.GetAllAsync(cancellationToken);
-        
+
         List<Identity.Domain.Entities.Permission> availablePermissions;
 
         // Determine available permissions based on context
@@ -55,13 +61,17 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
             var parent = await _tenantRepository.GetByIdAsync(parentId, cancellationToken);
             if (parent == null)
             {
-                return Error.NotFound("Parent tenant not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
 
             // Get parent's available permission IDs
-            var parentPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(parentId, cancellationToken);
+            var parentPermissionIds =
+                await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
+                    parentId,
+                    cancellationToken
+                );
             var parentPermissionSet = parentPermissionIds.ToHashSet();
-            
+
             availablePermissions = allPermissions
                 .Where(p => parentPermissionSet.Contains(p.Id))
                 .ToList();
@@ -70,9 +80,13 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         {
             // Tenant admin creating root child - use their HOME tenant's permissions
             // (ClaimTenantId, not TenantId which could be drilled-down context)
-            var currentTenantPermissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(_currentUser.ClaimTenantId.Value, cancellationToken);
+            var currentTenantPermissionIds =
+                await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
+                    _currentUser.ClaimTenantId.Value,
+                    cancellationToken
+                );
             var tenantPermissionSet = currentTenantPermissionIds.ToHashSet();
-            
+
             availablePermissions = allPermissions
                 .Where(p => tenantPermissionSet.Contains(p.Id))
                 .ToList();
@@ -88,12 +102,12 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         {
             var search = request.Search.ToLower();
             availablePermissions = availablePermissions
-                .Where(p => 
-                    p.PermissionCode.ToLower().Contains(search) || 
-                    p.Resource.ToLower().Contains(search) ||
-                    p.Action.ToLower().Contains(search) ||
-                    (p.DescriptionEn != null && p.DescriptionEn.ToLower().Contains(search)) ||
-                    (p.DescriptionAr != null && p.DescriptionAr.ToLower().Contains(search))
+                .Where(p =>
+                    p.PermissionCode.ToLower().Contains(search)
+                    || p.Resource.ToLower().Contains(search)
+                    || p.Action.ToLower().Contains(search)
+                    || (p.DescriptionEn != null && p.DescriptionEn.ToLower().Contains(search))
+                    || (p.DescriptionAr != null && p.DescriptionAr.ToLower().Contains(search))
                 )
                 .ToList();
         }

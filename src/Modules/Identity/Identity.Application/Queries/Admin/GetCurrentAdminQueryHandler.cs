@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -15,16 +16,19 @@ public sealed class GetCurrentAdminQueryHandler : IQueryHandler<GetCurrentAdminQ
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetCurrentAdminQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _currentUser = currentUser;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<AdminResponse>> Handle(
@@ -34,13 +38,13 @@ public sealed class GetCurrentAdminQueryHandler : IQueryHandler<GetCurrentAdminQ
     {
         if (_currentUser.Id == null)
         {
-            return Error.Unauthorized("Not authenticated");
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
         var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         return _mapper.Map<AdminResponse>(admin);

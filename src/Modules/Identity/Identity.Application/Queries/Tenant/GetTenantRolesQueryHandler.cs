@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
@@ -19,13 +20,15 @@ public sealed class GetTenantRolesQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetTenantRolesQueryHandler(
         IRoleRepository roleRepository,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _roleRepository = roleRepository;
@@ -33,6 +36,7 @@ public sealed class GetTenantRolesQueryHandler
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<PagedResult<RoleListResponse>>> Handle(
@@ -43,39 +47,40 @@ public sealed class GetTenantRolesQueryHandler
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
         {
-            return Error.NotFound("Invalid tenant ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Validate Data Scope - must have access to this tenant
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view_roles", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view_roles",
+            ct
+        );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
         {
-            return Error.NotFound("Tenant not found"); // Don't reveal existence
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant")); // Don't reveal existence
         }
 
         // Get roles for this specific tenant
         var (items, totalCount) = await _roleRepository.GetPagedAsync(
             request.Page,
             request.PageSize,
-            tenantId,       // Filter to this specific tenant
+            tenantId, // Filter to this specific tenant
             request.Search,
-            [tenantId],     // Also pass as accessible tenant to satisfy data scope validation
+            [tenantId], // Also pass as accessible tenant to satisfy data scope validation
             ct
         );
 
         var dtos = _mapper.Map<List<RoleListResponse>>(items);
-        return new PagedResult<RoleListResponse>(
-            dtos,
-            totalCount,
-            request.Page,
-            request.PageSize
-        );
+        return new PagedResult<RoleListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }

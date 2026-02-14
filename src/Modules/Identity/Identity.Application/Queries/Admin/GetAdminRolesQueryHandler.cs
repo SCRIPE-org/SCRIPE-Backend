@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -16,16 +17,19 @@ public sealed class GetAdminRolesQueryHandler
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetAdminRolesQueryHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<List<AdminRoleResponse>>> Handle(
@@ -36,13 +40,16 @@ public sealed class GetAdminRolesQueryHandler
         var id = _idEncryption.Decrypt(request.AdminId);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid admin ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         var activeRoles = admin.AdminRoles.Where(ar => !ar.IsDeleted).ToList();

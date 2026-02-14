@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
@@ -15,16 +16,19 @@ public sealed class GetRoleByIdQueryHandler : IQueryHandler<GetRoleByIdQuery, Ro
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetRoleByIdQueryHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<RoleResponse>> Handle(GetRoleByIdQuery request, CancellationToken ct)
@@ -32,13 +36,16 @@ public sealed class GetRoleByIdQueryHandler : IQueryHandler<GetRoleByIdQuery, Ro
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid role ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("role") }]
+            );
         }
 
         var role = await _roleRepository.GetWithPermissionsAsync(id, ct);
         if (role == null)
         {
-            return Error.NotFound("Role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
         return _mapper.Map<RoleResponse>(role);

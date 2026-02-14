@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
@@ -19,13 +20,15 @@ public sealed class GetTenantHierarchyQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetTenantHierarchyQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
@@ -33,6 +36,7 @@ public sealed class GetTenantHierarchyQueryHandler
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<List<TenantTreeNode>>> Handle(
@@ -41,28 +45,29 @@ public sealed class GetTenantHierarchyQueryHandler
     )
     {
         // Get accessible tenant IDs based on user's scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
-        
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view",
+            ct
+        );
+
         var allTenants = await _tenantRepository.GetAllAsync(ct);
         var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
 
         // SECURITY: Filter to only accessible tenants
         if (accessibleTenantIds != null)
         {
-            activeTenants = activeTenants
-                .Where(t => accessibleTenantIds.Contains(t.Id))
-                .ToList();
+            activeTenants = activeTenants.Where(t => accessibleTenantIds.Contains(t.Id)).ToList();
         }
 
         Guid? rootId = null;
         if (!string.IsNullOrEmpty(request.RootTenantId))
         {
             rootId = _idEncryption.Decrypt(request.RootTenantId);
-            
+
             // Verify user has access to the requested root
             if (accessibleTenantIds != null && !accessibleTenantIds.Contains(rootId.Value))
             {
-                return Error.Forbidden("You don't have access to this tenant hierarchy");
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
         }
         else if (_currentUser.TenantId.HasValue && !_currentUser.HasRole("SUPER_ADMIN"))

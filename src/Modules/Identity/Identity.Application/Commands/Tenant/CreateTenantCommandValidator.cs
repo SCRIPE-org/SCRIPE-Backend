@@ -1,18 +1,30 @@
+using Core.Application.Localization;
 using FluentValidation;
 
 namespace Identity.Application.Commands.Tenant;
 
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
 {
-    public CreateTenantCommandValidator()
+    public CreateTenantCommandValidator(ILocalizer l)
     {
         RuleFor(v => v.Name)
-            .NotEmpty().WithMessage("Tenant Name is required")
-            .MaximumLength(200).WithMessage("Tenant Name must not exceed 200 characters");
+            .NotEmpty()
+            .WithMessage(l["validation.required", new { field = l["fields.tenantName"] }])
+            .MaximumLength(200)
+            .WithMessage(
+                l["validation.maxLength", new { field = l["fields.tenantName"], max = 200 }]
+            );
 
         RuleFor(v => v.Code)
-            .NotEmpty().WithMessage("Tenant Code is required")
-            .MaximumLength(50).WithMessage("Tenant Code must not exceed 50 characters")
-            .Matches("^[a-zA-Z0-9_-]+$").WithMessage("Tenant Code can only contain letters, numbers, underscores, and dashes");
+            .NotEmpty()
+            .WithMessage(l["validation.required", new { field = l["fields.tenantCode"] }])
+            .MaximumLength(50)
+            .WithMessage(
+                l["validation.maxLength", new { field = l["fields.tenantCode"], max = 50 }]
+            )
+            .Matches("^[a-zA-Z0-9_-]+$")
+            .WithMessage(
+                l["validation.alphanumericDashUnderscore", new { field = l["fields.tenantCode"] }]
+            );
     }
 }

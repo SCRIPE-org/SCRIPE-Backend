@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.User;
 using Identity.Domain.Interfaces;
@@ -15,16 +16,19 @@ public sealed class GetCurrentUserQueryHandler : IQueryHandler<GetCurrentUserQue
     private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetCurrentUserQueryHandler(
         IUserRepository userRepository,
         ICurrentUser currentUser,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _userRepository = userRepository;
         _currentUser = currentUser;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<UserResponse>> Handle(
@@ -34,13 +38,13 @@ public sealed class GetCurrentUserQueryHandler : IQueryHandler<GetCurrentUserQue
     {
         if (_currentUser.Id == null)
         {
-            return Error.Unauthorized("Not authenticated");
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
         var user = await _userRepository.GetByIdAsync(_currentUser.Id.Value, ct);
         if (user == null || user.IsDeleted)
         {
-            return Error.NotFound("User not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         return _mapper.Map<UserResponse>(user);

@@ -13,7 +13,14 @@
             "notEqual": "{field} must not be the same as {other}",
             "mustMatch": "{field} must match {other}",
             "invalidValue": "Invalid value for {field}",
-            "listEmpty": "At least one {field} must be provided"
+            "listEmpty": "At least one {field} must be provided",
+            "alphanumericUnderscore": "{field} can only contain letters, numbers, and underscores",
+            "alphanumericDashUnderscore": "{field} can only contain letters, numbers, underscores, and dashes",
+            "lettersAndUnderscoresOnly": "{field} must be letters and underscores only",
+            "requireUppercase": "Must contain at least one uppercase letter",
+            "requireLowercase": "Must contain at least one lowercase letter",
+            "requireNumber": "Must contain at least one number",
+            "atLeastOneRole": "At least one role must be assigned"
       },
       "entity": {
             "notFound": "{entity} not found",
@@ -65,6 +72,7 @@
             "updated": "Tenant settings updated successfully",
             "suspended": "This tenant has been suspended. Contact your administrator",
             "noSettingsForSystem": "System administrators do not have tenant settings",
+            "noTenantSettingsForSysAdmin": "System administrators do not have tenant settings. Please select a specific tenant",
             "noSettingsForSystemUseManagement": "System administrators do not have tenant settings. Use the tenant management page to configure specific tenant settings",
             "cannotDeleteWithChildren": "Cannot delete a tenant that has child tenants. Delete children first",
             "permissionModifyDenied": "You don't have permission to modify this tenant",
@@ -114,6 +122,7 @@
             "admin": "Admin",
             "role": "Role",
             "tenant": "Tenant",
+            "subTenant": "Sub-tenant",
             "user": "User",
             "permission": "Permission",
             "menu": "Menu",
@@ -133,6 +142,8 @@
             "phone": "Phone Number",
             "address": "Address",
             "name": "Name",
+            "nameEn": "English Name",
+            "nameAr": "Arabic Name",
             "displayName": "Display Name",
             "description": "Description",
             "title": "Title",
@@ -148,7 +159,9 @@
             "order": "Order",
             "parentId": "Parent",
             "isActive": "Active",
-            "isBlocked": "Blocked"
+            "isBlocked": "Blocked",
+            "tenantName": "Tenant Name",
+            "tenantCode": "Tenant Code"
       },
       "plural": {
             "items": {

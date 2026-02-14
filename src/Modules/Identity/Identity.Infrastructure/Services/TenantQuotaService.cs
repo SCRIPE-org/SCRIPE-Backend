@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -13,15 +14,19 @@ public class TenantQuotaService : ITenantQuotaService
     private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly ILocalizer _l;
 
     public TenantQuotaService(
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
-        IRoleRepository roleRepository)
+        IRoleRepository roleRepository,
+        ILocalizer localizer
+    )
     {
         _tenantRepository = tenantRepository;
         _adminRepository = adminRepository;
         _roleRepository = roleRepository;
+        _l = localizer;
     }
 
     public async Task<Result> CanCreateAdminAsync(Guid tenantId, CancellationToken ct = default)
@@ -37,7 +42,18 @@ public class TenantQuotaService : ITenantQuotaService
         var currentCount = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
         if (currentCount >= maxAdmins)
         {
-            return Error.Validation($"Admin quota limit reached ({currentCount}/{maxAdmins}). Contact your administrator to increase the limit.");
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                _l[
+                    "quota.exceeded",
+                    new
+                    {
+                        resource = _l.Entity("admin"),
+                        current = currentCount,
+                        max = maxAdmins,
+                    }
+                ]
+            );
         }
 
         return Result.Success();
@@ -56,13 +72,27 @@ public class TenantQuotaService : ITenantQuotaService
         var currentCount = await _roleRepository.CountByTenantIdAsync(tenantId, ct);
         if (currentCount >= maxRoles)
         {
-            return Error.Validation($"Role quota limit reached ({currentCount}/{maxRoles}). Contact your administrator to increase the limit.");
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                _l[
+                    "quota.exceeded",
+                    new
+                    {
+                        resource = _l.Entity("role"),
+                        current = currentCount,
+                        max = maxRoles,
+                    }
+                ]
+            );
         }
 
         return Result.Success();
     }
 
-    public async Task<Result> CanCreateSubTenantAsync(Guid parentTenantId, CancellationToken ct = default)
+    public async Task<Result> CanCreateSubTenantAsync(
+        Guid parentTenantId,
+        CancellationToken ct = default
+    )
     {
         var settings = await GetEffectiveSettingsAsync(parentTenantId, ct);
         var maxSubTenants = settings?.MaxSubTenants ?? -1;
@@ -75,13 +105,27 @@ public class TenantQuotaService : ITenantQuotaService
         var currentCount = await _tenantRepository.CountChildrenAsync(parentTenantId, ct);
         if (currentCount >= maxSubTenants)
         {
-            return Error.Validation($"Sub-tenant quota limit reached ({currentCount}/{maxSubTenants}). Contact your administrator to increase the limit.");
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                _l[
+                    "quota.exceeded",
+                    new
+                    {
+                        resource = _l.Entity("subTenant"),
+                        current = currentCount,
+                        max = maxSubTenants,
+                    }
+                ]
+            );
         }
 
         return Result.Success();
     }
 
-    public async Task<TenantQuotaStatus> GetQuotaStatusAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<TenantQuotaStatus> GetQuotaStatusAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         var settings = await GetEffectiveSettingsAsync(tenantId, ct);
 
@@ -102,9 +146,16 @@ public class TenantQuotaService : ITenantQuotaService
     /// <summary>
     /// Gets effective settings for a tenant, with inheritance from parent if not set.
     /// </summary>
-    private async Task<TenantSettings?> GetEffectiveSettingsAsync(Guid tenantId, CancellationToken ct)
+    private async Task<TenantSettings?> GetEffectiveSettingsAsync(
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
-        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings", "ParentTenant.Settings"], ct);
+        var tenant = await _tenantRepository.GetByIdAsync(
+            tenantId,
+            ["Settings", "ParentTenant.Settings"],
+            ct
+        );
         if (tenant == null)
         {
             return null;

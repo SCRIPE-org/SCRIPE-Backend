@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -16,16 +17,19 @@ public sealed class GetTenantSettingsQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ILocalizer _l;
 
     public GetTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _l = localizer;
     }
 
     public async Task<Result<TenantSettingsResponse>> Handle(
@@ -36,21 +40,27 @@ public sealed class GetTenantSettingsQueryHandler
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
         {
-            return Error.NotFound("Invalid tenant ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
         if (tenant == null || tenant.IsDeleted)
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view",
+            ct
+        );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Return settings (or defaults if none exist)
@@ -72,7 +82,7 @@ public sealed class GetTenantSettingsQueryHandler
             AuditEnabled = settings?.AuditEnabled ?? true,
             LogoUrl = settings?.LogoUrl,
             PrimaryColor = settings?.PrimaryColor,
-            CompanyName = settings?.CompanyName
+            CompanyName = settings?.CompanyName,
         };
     }
 }

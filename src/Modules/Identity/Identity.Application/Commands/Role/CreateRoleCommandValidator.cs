@@ -1,3 +1,4 @@
+using Core.Application.Localization;
 using FluentValidation;
 
 namespace Identity.Application.Commands.Role;
@@ -7,19 +8,25 @@ namespace Identity.Application.Commands.Role;
 /// </summary>
 public sealed class CreateRoleCommandValidator : AbstractValidator<CreateRoleCommand>
 {
-    public CreateRoleCommandValidator()
+    public CreateRoleCommandValidator(ILocalizer l)
     {
         RuleFor(x => x.NameEn)
-            .NotEmpty().WithMessage("English Name is required")
+            .NotEmpty()
+            .WithMessage(l["validation.required", new { field = l["fields.nameEn"] }])
             .MaximumLength(100);
-            
+
         RuleFor(x => x.NameAr)
-            .NotEmpty().WithMessage("Arabic Name is required")
+            .NotEmpty()
+            .WithMessage(l["validation.required", new { field = l["fields.nameAr"] }])
             .MaximumLength(100);
 
         RuleFor(x => x.Code)
-            .NotEmpty().WithMessage("Code is required")
+            .NotEmpty()
+            .WithMessage(l["validation.required", new { field = l["fields.code"] }])
             .MaximumLength(50)
-            .Matches("^[A-Za-z_]+$").WithMessage("Code must be letters and underscores only");
+            .Matches("^[A-Za-z_]+$")
+            .WithMessage(
+                l["validation.lettersAndUnderscoresOnly", new { field = l["fields.code"] }]
+            );
     }
 }

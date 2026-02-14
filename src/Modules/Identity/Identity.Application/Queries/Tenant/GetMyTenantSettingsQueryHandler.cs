@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -15,14 +16,17 @@ public sealed class GetMyTenantSettingsQueryHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
 
     public GetMyTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     public async Task<Result<TenantSettingsResponse>> Handle(
@@ -33,19 +37,26 @@ public sealed class GetMyTenantSettingsQueryHandler
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Validation("System administrators do not have tenant settings. Please select a specific tenant.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["tenant.noTenantSettingsForSysAdmin"]
+            );
         }
 
         // Fetch tenant with settings and parent settings (for inheritance)
-        var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings", "ParentTenant.Settings"], ct);
+        var tenant = await _tenantRepository.GetByIdAsync(
+            tenantId.Value,
+            ["Settings", "ParentTenant.Settings"],
+            ct
+        );
         if (tenant == null || tenant.IsDeleted)
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Get effective settings (with inheritance)
         var settings = GetEffectiveSettings(tenant);
-        
+
         return new TenantSettingsResponse
         {
             MaxAdmins = settings?.MaxAdmins ?? -1,
@@ -63,20 +74,22 @@ public sealed class GetMyTenantSettingsQueryHandler
             AuditEnabled = settings?.AuditEnabled ?? true,
             LogoUrl = settings?.LogoUrl,
             PrimaryColor = settings?.PrimaryColor,
-            CompanyName = settings?.CompanyName
+            CompanyName = settings?.CompanyName,
         };
     }
 
-    private static Identity.Domain.Entities.TenantSettings? GetEffectiveSettings(Identity.Domain.Entities.Tenant tenant)
+    private static Identity.Domain.Entities.TenantSettings? GetEffectiveSettings(
+        Identity.Domain.Entities.Tenant tenant
+    )
     {
         // If tenant has own settings, use them
         if (tenant.Settings != null)
             return tenant.Settings;
-            
+
         // Otherwise inherit from parent
         if (tenant.ParentTenant?.Settings != null)
             return tenant.ParentTenant.Settings;
-            
+
         return null;
     }
 }

@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -121,18 +122,21 @@ public sealed class GetAdminsByTenantIdQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetAdminsByTenantIdQueryHandler(
         IAdminRepository adminRepository,
         IDataScopeService dataScopeService,
         IIdEncryptionService idEncryption,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
         _idEncryption = idEncryption;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<PagedResult<AdminListResponse>>> Handle(
@@ -144,7 +148,10 @@ public sealed class GetAdminsByTenantIdQueryHandler
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
         {
-            return Error.Validation("Invalid tenant ID");
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         // Verify the user has access to view admins for this tenant
@@ -154,7 +161,7 @@ public sealed class GetAdminsByTenantIdQueryHandler
         );
         if (userAccessibleTenants != null && !userAccessibleTenants.Contains(tenantId))
         {
-            return Error.Forbidden("You don't have access to view admins for this tenant");
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
         // Filter by the specific tenant only

@@ -1,3 +1,4 @@
+using Core.Application.Localization;
 using FluentValidation;
 
 namespace Identity.Application.Commands.Admin;
@@ -7,32 +8,34 @@ namespace Identity.Application.Commands.Admin;
 /// </summary>
 public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminCommand>
 {
-    public CreateAdminCommandValidator()
+    public CreateAdminCommandValidator(ILocalizer l)
     {
         RuleFor(x => x.Username)
             .NotEmpty()
-            .WithMessage("Username is required")
+            .WithMessage(l["validation.required", new { field = l["fields.username"] }])
             .MaximumLength(100)
             .Matches("^[a-zA-Z0-9_]+$")
-            .WithMessage("Username can only contain letters, numbers, and underscores");
+            .WithMessage(
+                l["validation.alphanumericUnderscore", new { field = l["fields.username"] }]
+            );
 
         RuleFor(x => x.Password)
             .NotEmpty()
-            .WithMessage("Password is required")
+            .WithMessage(l["validation.required", new { field = l["fields.password"] }])
             .MinimumLength(6)
-            .WithMessage("Password must be at least 6 characters")
+            .WithMessage(l["validation.minLength", new { field = l["fields.password"], min = 6 }])
             .Matches("[A-Z]")
-            .WithMessage("Password must contain at least one uppercase letter")
+            .WithMessage(l["validation.requireUppercase"])
             .Matches("[a-z]")
-            .WithMessage("Password must contain at least one lowercase letter")
+            .WithMessage(l["validation.requireLowercase"])
             .Matches("[0-9]")
-            .WithMessage("Password must contain at least one number");
+            .WithMessage(l["validation.requireNumber"]);
 
         RuleFor(x => x.RoleIds)
             .NotEmpty()
-            .WithMessage("At least one role must be assigned")
+            .WithMessage(l["validation.atLeastOneRole"])
             .Must(x => x != null && x.Count > 0)
-            .WithMessage("At least one role is required");
+            .WithMessage(l["validation.atLeastOneRole"]);
 
         RuleFor(x => x.FirstName).MaximumLength(100);
         RuleFor(x => x.LastName).MaximumLength(100);

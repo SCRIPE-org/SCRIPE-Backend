@@ -1,6 +1,7 @@
 using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
@@ -20,6 +21,7 @@ public sealed class GetTenantPermissionsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
 
     public GetTenantPermissionsQueryHandler(
         ITenantRepository tenantRepository,
@@ -27,7 +29,8 @@ public sealed class GetTenantPermissionsQueryHandler
         IPermissionRepository permissionRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IMapper mapper
+        IMapper mapper,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
@@ -36,51 +39,57 @@ public sealed class GetTenantPermissionsQueryHandler
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
         _mapper = mapper;
+        _l = localizer;
     }
 
     public async Task<Result<List<PermissionResponse>>> Handle(
         GetTenantPermissionsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Decrypt tenant ID
         var tenantId = _idEncryption.Decrypt(request.TenantId);
-        
+
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
         if (tenant == null)
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Check data scope access
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view",
+            ct
+        );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Get permissions assigned to this tenant
-        var permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(tenantId, ct);
+        var permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
+            tenantId,
+            ct
+        );
         var permissionIdSet = permissionIds.ToHashSet();
-        
+
         // Get all permissions and filter to this tenant's
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
-        var tenantPermissions = allPermissions
-            .Where(p => permissionIdSet.Contains(p.Id))
-            .ToList();
+        var tenantPermissions = allPermissions.Where(p => permissionIdSet.Contains(p.Id)).ToList();
 
         // Apply search filter if provided
         if (!string.IsNullOrEmpty(request.Search))
         {
             var search = request.Search.ToLower();
             tenantPermissions = tenantPermissions
-                .Where(p => 
-                    p.PermissionCode.ToLower().Contains(search) || 
-                    p.Resource.ToLower().Contains(search) ||
-                    p.Action.ToLower().Contains(search) ||
-                    p.Action.ToLower().Contains(search) ||
-                    (p.DescriptionEn != null && p.DescriptionEn.ToLower().Contains(search)) ||
-                    (p.DescriptionAr != null && p.DescriptionAr.ToLower().Contains(search))
+                .Where(p =>
+                    p.PermissionCode.ToLower().Contains(search)
+                    || p.Resource.ToLower().Contains(search)
+                    || p.Action.ToLower().Contains(search)
+                    || p.Action.ToLower().Contains(search)
+                    || (p.DescriptionEn != null && p.DescriptionEn.ToLower().Contains(search))
+                    || (p.DescriptionAr != null && p.DescriptionAr.ToLower().Contains(search))
                 )
                 .ToList();
         }
