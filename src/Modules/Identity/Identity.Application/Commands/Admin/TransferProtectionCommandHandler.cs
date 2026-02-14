@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -18,18 +19,21 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
 
     public TransferProtectionCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(TransferProtectionCommand request, CancellationToken ct)
@@ -39,31 +43,46 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
         var toId = _idEncryption.Decrypt(request.ToAdminId);
 
         if (fromId == Guid.Empty || toId == Guid.Empty)
-            return Error.Validation("Invalid admin ID(s)");
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
 
         if (fromId == toId)
-            return Error.Validation("Cannot transfer protection to the same admin");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = _l.Entity("admin") }]
+            );
 
         // Load both admins
         var fromAdmin = await _adminRepository.GetByIdAsync(fromId, ct);
         var toAdmin = await _adminRepository.GetByIdAsync(toId, ct);
 
         if (fromAdmin == null)
-            return Error.NotFound("Source admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         if (toAdmin == null)
-            return Error.NotFound("Target admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         // Source must be protected
         if (!fromAdmin.IsProtected)
-            return Error.Validation("Source admin is not protected — nothing to transfer");
+            return Error.Validation(
+                ErrorCodes.AdminProtected,
+                _l["admin.cannotDeactivateProtected"]
+            );
 
         // Target must not already be protected
         if (toAdmin.IsProtected)
-            return Error.Validation("Target admin is already protected");
+            return Error.Validation(
+                ErrorCodes.AlreadyExists,
+                _l["entity.alreadyExists", new { entity = _l.Entity("admin") }]
+            );
 
         // Both must be in the same scope (same tenant or both system-level)
         if (fromAdmin.TenantId != toAdmin.TenantId)
-            return Error.Validation("Both admins must belong to the same tenant");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["role.fallbackMustBeSameTenant"]
+            );
 
         // Perform the transfer
         fromAdmin.IsProtected = false;

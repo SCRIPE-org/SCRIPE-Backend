@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Domain.Abstractions;
+using Core.Infrastructure.Localization;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Services;
 using Core.Infrastructure.Services.Export;
@@ -71,8 +72,16 @@ public static class DependencyInjection
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IImageService, ImageService>();
 
-        // Register Localization Service
-        services.AddLocalization();
+        // Register NEXORA Localization Engine (JSON-based, replaces .resx)
+        services.AddNexoraLocalization(options =>
+        {
+            options.DefaultCulture = "en";
+            options.SupportedCultures = ["en", "ar"];
+            options.EnableHotReload = true;
+            options.MissingKeyBehavior = MissingKeyBehavior.ReturnKey;
+        });
+
+        // Backward-compatible wrapper (uses the new JSON localizer under the hood)
         services.AddScoped<ILocalizationService, LocalizationService>();
 
         // Register Cache Service (Memory by default, Redis optional)

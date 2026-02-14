@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -24,6 +25,7 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
     private readonly IRoleAuditService _auditService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public SyncAdminRolesCommandHandler(
         IAdminRepository adminRepository,
@@ -33,7 +35,8 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
         IUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         ITenantGuardianService guardianService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -44,6 +47,7 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
         _auditService = auditService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result<bool>> Handle(SyncAdminRolesCommand request, CancellationToken ct)
@@ -54,18 +58,18 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
         {
             scopeTenantId = _idEncryption.TryDecrypt(request.ScopeTenantId);
             if (!scopeTenantId.HasValue)
-                return Error.NotFound($"Scope Tenant not found: {request.ScopeTenantId}");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // 1. Decrypt and validate Admin ID
         var adminId = _idEncryption.TryDecrypt(request.AdminId);
         if (!adminId.HasValue)
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         // 2. Fetch admin with current roles (for audit diff)
         var admin = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
         if (admin == null)
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         // 3. Decrypt and validate all incoming RoleIds
         var decryptedAssignments =
@@ -74,34 +78,36 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
         {
             var roleId = _idEncryption.TryDecrypt(assignment.RoleId);
             if (!roleId.HasValue)
-                return Error.NotFound($"Role not found: {assignment.RoleId}");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
             Guid? tenantId = null;
             if (!string.IsNullOrEmpty(assignment.TenantId))
             {
                 tenantId = _idEncryption.TryDecrypt(assignment.TenantId);
                 if (!tenantId.HasValue)
-                    return Error.NotFound($"Tenant not found: {assignment.TenantId}");
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
 
             // Scope Validation: Ensure assignment matches the requested scope
             if (tenantId != scopeTenantId)
             {
                 return Error.Validation(
-                    "Cannot assign roles outside the targeted scope (Global vs Tenant)"
+                    ErrorCodes.ValidationFailed,
+                    _l["role.fallbackMustBeSameTenant"]
                 );
             }
 
             // Validate role exists
             var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
             if (role == null)
-                return Error.NotFound($"Role not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
             // Validate role-tenant compatibility
             if (role.TenantId.HasValue && role.TenantId != tenantId)
             {
                 return Error.Validation(
-                    $"Role '{role.Code}' is tenant-specific and can only be assigned within its tenant"
+                    ErrorCodes.ValidationFailed,
+                    _l["role.fallbackMustBeSameTenant"]
                 );
             }
 
@@ -133,7 +139,15 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
                 if (roleToCheck != null && roleToCheck.Priority < assignerBestPriority)
                 {
                     return Error.Forbidden(
-                        $"Cannot assign role with priority {roleToCheck.Priority} (your best: {assignerBestPriority})"
+                        ErrorCodes.RoleInsufficientPriority,
+                        _l[
+                            "role.insufficientPriority",
+                            new
+                            {
+                                priority = roleToCheck.Priority,
+                                minPriority = assignerBestPriority,
+                            }
+                        ]
                     );
                 }
             }

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -22,6 +23,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
@@ -30,7 +32,8 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         IJwtService jwtService,
         IUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -40,6 +43,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result<TokenResponse>> Handle(
@@ -50,13 +54,13 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         var token = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
 
         if (token == null)
-            return Error.Unauthorized("Invalid refresh token");
+            return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
 
         if (token.RevokedAt.HasValue)
-            return Error.Unauthorized("Token has been revoked");
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
 
         if (token.ExpiresAt < DateTime.UtcNow)
-            return Error.Unauthorized("Token has expired");
+            return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
 
         token.RevokedAt = DateTime.UtcNow;
         token.RevokedReason = "Replaced by new token";
@@ -83,11 +87,14 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         {
             var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
             if (admin == null)
-                return Error.Unauthorized("Admin not found");
+                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
             // Block deactivated or soft-deleted admins from refreshing tokens
             if (!admin.IsActive || admin.IsDeleted)
-                return Error.Unauthorized("Account is deactivated");
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.accountDeactivated"]
+                );
 
             // Extract security data and refresh the cache
             var tokenData = _adminSecurityService.ExtractTokenData(admin);
@@ -113,13 +120,13 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         {
             var user = await _userRepository.GetByIdAsync(token.UserId.Value, ct);
             if (user == null)
-                return Error.Unauthorized("User not found");
+                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
             accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
         }
         else
         {
-            return Error.Unauthorized("Invalid token");
+            return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
         }
 
         await _refreshTokenRepository.AddAsync(newRefreshToken, ct);

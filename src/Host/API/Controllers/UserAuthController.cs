@@ -1,3 +1,5 @@
+using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
@@ -6,7 +8,6 @@ using Identity.Application.Queries.User;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Core.Application.Common;
 
 namespace API.Controllers;
 
@@ -44,7 +45,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, result.Error.Message));
+            : Unauthorized(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -70,7 +71,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new { error = result.Error.Message });
+            : Unauthorized(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -97,10 +98,8 @@ public class UserAuthController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Conflict => Conflict(
-                    new ErrorResponse(StatusCodes.Status409Conflict, result.Error.Message)
-                ),
-                _ => BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message)),
+                ErrorType.Conflict => Conflict(ErrorResponse.FromError(result.Error)),
+                _ => BadRequest(ErrorResponse.FromError(result.Error)),
             };
         }
 
@@ -121,7 +120,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "Email verified successfully" })
-            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -138,7 +137,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "Phone verified successfully" })
-            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -159,15 +158,21 @@ public class UserAuthController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+            return BadRequest(ErrorResponse.FromError(result.Error));
         }
 
         var response = result.Value;
         if (!response.Sent)
         {
             Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(StatusCodes.Status429TooManyRequests, 
-                new ErrorResponse(StatusCodes.Status429TooManyRequests, $"Too many requests. Retry after {response.RetryAfterSeconds}s"));
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new ErrorResponse(
+                    StatusCodes.Status429TooManyRequests,
+                    ErrorCodes.RateLimitExceeded,
+                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
+                )
+            );
         }
 
         return Accepted(response);
@@ -191,15 +196,21 @@ public class UserAuthController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+            return BadRequest(ErrorResponse.FromError(result.Error));
         }
 
         var response = result.Value;
         if (!response.Sent)
         {
             Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(StatusCodes.Status429TooManyRequests,
-                new ErrorResponse(StatusCodes.Status429TooManyRequests, $"Too many requests. Retry after {response.RetryAfterSeconds}s"));
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new ErrorResponse(
+                    StatusCodes.Status429TooManyRequests,
+                    ErrorCodes.RateLimitExceeded,
+                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
+                )
+            );
         }
 
         return Accepted(response);
@@ -222,15 +233,21 @@ public class UserAuthController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+            return BadRequest(ErrorResponse.FromError(result.Error));
         }
 
         var response = result.Value;
         if (!response.Sent)
         {
             Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(StatusCodes.Status429TooManyRequests,
-                new ErrorResponse(StatusCodes.Status429TooManyRequests, $"Too many requests. Retry after {response.RetryAfterSeconds}s"));
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new ErrorResponse(
+                    StatusCodes.Status429TooManyRequests,
+                    ErrorCodes.RateLimitExceeded,
+                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
+                )
+            );
         }
 
         return Accepted(response);
@@ -252,9 +269,7 @@ public class UserAuthController : ControllerBase
         );
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess 
-            ? NoContent() 
-            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -276,7 +291,7 @@ public class UserAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, result.Error.Message));
+            : Unauthorized(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -296,10 +311,8 @@ public class UserAuthController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(
-                    new ErrorResponse(StatusCodes.Status401Unauthorized, result.Error.Message)
-                ),
-                _ => NotFound(new ErrorResponse(StatusCodes.Status404NotFound, result.Error.Message)),
+                ErrorType.Unauthorized => Unauthorized(ErrorResponse.FromError(result.Error)),
+                _ => NotFound(ErrorResponse.FromError(result.Error)),
             };
         }
 
@@ -333,14 +346,20 @@ public class UserAuthController : ControllerBase
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, "Unauthorized"));
+            return Unauthorized(
+                new ErrorResponse(
+                    StatusCodes.Status401Unauthorized,
+                    ErrorCodes.NotAuthenticated,
+                    "Unauthorized"
+                )
+            );
 
         var command = new EnableUser2FACommand(id);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -355,14 +374,20 @@ public class UserAuthController : ControllerBase
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, "Unauthorized"));
+            return Unauthorized(
+                new ErrorResponse(
+                    StatusCodes.Status401Unauthorized,
+                    ErrorCodes.NotAuthenticated,
+                    "Unauthorized"
+                )
+            );
 
         var command = new ConfirmUser2FACommand(id, request.Code);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
             ? Ok(new { message = "2FA enabled successfully" })
-            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -374,17 +399,13 @@ public class UserAuthController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
-        var command = new VerifyUser2FACommand(
-            request.Username,
-            request.Password,
-            request.Code
-        );
+        var command = new VerifyUser2FACommand(request.Username, request.Password, request.Code);
 
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, result.Error.Message));
+            : Unauthorized(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -399,14 +420,20 @@ public class UserAuthController : ControllerBase
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, "Unauthorized"));
+            return Unauthorized(
+                new ErrorResponse(
+                    StatusCodes.Status401Unauthorized,
+                    ErrorCodes.NotAuthenticated,
+                    "Unauthorized"
+                )
+            );
 
         var command = new DisableUser2FACommand(id, request.Password);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
             ? Ok(new { message = "2FA disabled successfully" })
-            : BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, result.Error.Message));
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     #endregion

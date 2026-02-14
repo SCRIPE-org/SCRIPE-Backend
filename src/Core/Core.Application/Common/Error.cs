@@ -19,12 +19,39 @@ public sealed record Error(string Code, string Message, ErrorType Type = ErrorTy
         ErrorType.Validation
     );
 
-    // Common error factories
+    // ──────────────────────────────────────────────
+    //  Localized error factories (ErrorCode + localized message)
+    //  Usage: Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"))
+    // ──────────────────────────────────────────────
+
+    public static Error NotFound(string code, string message) =>
+        new(code, message, ErrorType.NotFound);
+
+    public static Error Conflict(string code, string message) =>
+        new(code, message, ErrorType.Conflict);
+
+    public static Error Validation(string code, string message) =>
+        new(code, message, ErrorType.Validation);
+
+    public static Error Unauthorized(string code, string message) =>
+        new(code, message, ErrorType.Unauthorized);
+
+    public static Error Forbidden(string code, string message) =>
+        new(code, message, ErrorType.Forbidden);
+
+    public static Error Problem(string code, string message) =>
+        new(code, message, ErrorType.Failure);
+
+    // ──────────────────────────────────────────────
+    //  Legacy factories (message-only, auto-generated codes)
+    //  Kept for backward compatibility during migration.
+    // ──────────────────────────────────────────────
+
+    public static Error NotFound(string message) =>
+        new("Error.NotFound", message, ErrorType.NotFound);
+
     public static Error NotFound(string entity, object id) =>
         new($"{entity}.NotFound", $"{entity} with ID '{id}' was not found", ErrorType.NotFound);
-
-    public static Error NotFound(string entity) =>
-        new($"{entity}.NotFound", $"{entity} was not found", ErrorType.NotFound);
 
     public static Error Conflict(string message) =>
         new("Error.Conflict", message, ErrorType.Conflict);

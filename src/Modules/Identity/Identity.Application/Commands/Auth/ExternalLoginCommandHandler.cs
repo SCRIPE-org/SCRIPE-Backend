@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -20,13 +21,15 @@ public sealed class ExternalLoginCommandHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public ExternalLoginCommandHandler(
         IExternalAuthService externalAuthService,
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
     )
     {
         _externalAuthService = externalAuthService;
@@ -34,6 +37,7 @@ public sealed class ExternalLoginCommandHandler
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
     public async Task<Result<TokenResponse>> Handle(
@@ -51,14 +55,14 @@ public sealed class ExternalLoginCommandHandler
         if (externalUser is null)
         {
             return Result.Failure<TokenResponse>(
-                Error.Unauthorized("Invalid or expired external provider token")
+                Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
             );
         }
 
         if (string.IsNullOrEmpty(externalUser.Email))
         {
             return Result.Failure<TokenResponse>(
-                Error.Validation("Email is required from external provider")
+                Error.Validation(ErrorCodes.Required, _l.Required("email"))
             );
         }
 

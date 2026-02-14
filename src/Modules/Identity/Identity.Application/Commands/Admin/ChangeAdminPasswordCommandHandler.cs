@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -20,6 +21,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public ChangeAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
@@ -28,7 +30,8 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
         ITfaService tfaService,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -38,6 +41,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(ChangeAdminPasswordCommand request, CancellationToken ct)
@@ -45,13 +49,16 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
         var id = _idEncryption.Decrypt(request.AdminId);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid admin ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Validate Data Scope
@@ -68,7 +75,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
 
             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
             if (
@@ -76,19 +83,19 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
                 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
             )
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
         }
 
         // Verify current password
         if (!_passwordHasher.Verify(request.CurrentPassword, admin.PasswordHash))
         {
-            return Error.Validation("Current password is incorrect");
+            return Error.Validation(ErrorCodes.PasswordIncorrect, _l["password.incorrect"]);
         }
 
         // If 2FA is enabled, require a valid code
@@ -96,7 +103,10 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
         {
             if (string.IsNullOrEmpty(request.TwoFactorCode))
             {
-                return Error.Validation("Two-factor authentication code is required");
+                return Error.Validation(
+                    ErrorCodes.TwoFactorCodeRequired,
+                    _l["twoFactor.codeRequired"]
+                );
             }
 
             if (
@@ -104,7 +114,10 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
                 || !_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode)
             )
             {
-                return Error.Validation("Invalid two-factor authentication code");
+                return Error.Validation(
+                    ErrorCodes.TwoFactorInvalidCode,
+                    _l["twoFactor.invalidCode"]
+                );
             }
         }
 

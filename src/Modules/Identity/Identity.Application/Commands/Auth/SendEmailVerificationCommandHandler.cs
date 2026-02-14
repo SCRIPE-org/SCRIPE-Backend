@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -17,16 +18,19 @@ public sealed class SendEmailVerificationCommandHandler
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly IUserRepository _userRepository;
+    private readonly ILocalizer _l;
 
     public SendEmailVerificationCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
-        IUserRepository userRepository
+        IUserRepository userRepository,
+        ILocalizer localizer
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _userRepository = userRepository;
+        _l = localizer;
     }
 
     public async Task<Result<OtpSendResponse>> Handle(
@@ -45,7 +49,7 @@ public sealed class SendEmailVerificationCommandHandler
         // Check if already verified
         if (user.IsEmailVerified)
         {
-            return new OtpSendResponse(false, "Email is already verified", null);
+            return new OtpSendResponse(false, _l["verification.emailAlreadyVerified"], null);
         }
 
         // Check rate limiting

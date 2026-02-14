@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Services;
@@ -21,6 +22,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public RemoveRoleFromAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -29,7 +31,8 @@ public sealed class RemoveRoleFromAdminCommandHandler
         ICurrentUser currentUser,
         IUnitOfWork unitOfWork,
         IRoleAuditService auditService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -39,6 +42,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result<bool>> Handle(RemoveRoleFromAdminCommand request, CancellationToken ct)
@@ -50,17 +54,20 @@ public sealed class RemoveRoleFromAdminCommandHandler
             : _idEncryption.TryDecrypt(request.TenantId);
 
         if (!adminId.HasValue || !roleId.HasValue)
-            return Error.NotFound("Invalid IDs");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
 
         var admin = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
         if (admin == null)
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var assignment = admin.AdminRoles.FirstOrDefault(ar =>
             ar.RoleId == roleId.Value && ar.TenantId == tenantId
         );
         if (assignment == null)
-            return Error.NotFound("Role assignment not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
 
         // Last SuperAdmin protection: check if removing a *_SUPER_ADMIN role would leave none
         var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
@@ -73,7 +80,8 @@ public sealed class RemoveRoleFromAdminCommandHandler
             if (roleAdminCount <= 1)
             {
                 return Error.Validation(
-                    $"Cannot remove last admin from '{role.Code}' role. At least one admin must have this role."
+                    ErrorCodes.RoleSystemProtected,
+                    _l["role.cannotDeleteSystem"]
                 );
             }
         }

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -17,16 +18,19 @@ public sealed class SendPhoneVerificationCommandHandler
     private readonly IOtpService _otpService;
     private readonly ISmsSender _smsSender;
     private readonly IUserRepository _userRepository;
+    private readonly ILocalizer _l;
 
     public SendPhoneVerificationCommandHandler(
         IOtpService otpService,
         ISmsSender smsSender,
-        IUserRepository userRepository
+        IUserRepository userRepository,
+        ILocalizer localizer
     )
     {
         _otpService = otpService;
         _smsSender = smsSender;
         _userRepository = userRepository;
+        _l = localizer;
     }
 
     public async Task<Result<OtpSendResponse>> Handle(
@@ -45,7 +49,7 @@ public sealed class SendPhoneVerificationCommandHandler
         // Check if already verified
         if (user.IsPhoneVerified)
         {
-            return new OtpSendResponse(false, "Phone is already verified", null);
+            return new OtpSendResponse(false, _l["verification.phoneAlreadyVerified"], null);
         }
 
         // Check rate limiting

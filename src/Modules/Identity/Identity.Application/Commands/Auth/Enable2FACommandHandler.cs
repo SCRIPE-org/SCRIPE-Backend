@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -19,18 +20,21 @@ public sealed class Enable2FACommandHandler : ICommandHandler<Enable2FACommand, 
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public Enable2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
         IUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result<Enable2FAResult>> Handle(
@@ -41,12 +45,15 @@ public sealed class Enable2FACommandHandler : ICommandHandler<Enable2FACommand, 
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         if (admin.IsTwoFactorEnabled)
         {
-            return Error.Conflict("2FA is already enabled for this account");
+            return Error.Conflict(
+                ErrorCodes.TwoFactorAlreadyEnabled,
+                _l["twoFactor.alreadyEnabled"]
+            );
         }
 
         // Generate 2FA setup info

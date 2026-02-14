@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -24,6 +25,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
 
     public CreateAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -35,7 +37,8 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         ITenantPasswordValidator passwordValidator,
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -48,22 +51,30 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     public async Task<Result<string>> Handle(CreateAdminCommand request, CancellationToken ct)
     {
         // ===== VALIDATE ROLES =====
-        
+
         // Must have at least one role
         if (request.RoleIds == null || request.RoleIds.Count == 0)
         {
-            return Error.Validation("At least one role must be assigned to the admin");
+            return Error.Validation(
+                ErrorCodes.Required,
+                _l["validation.listEmpty", new { field = _l.Entity("role") }]
+            );
         }
 
         // ===== ENFORCE TENANT SETTINGS =====
-        
+
         // 1. Validate password against tenant security policies
-        var passwordResult = await _passwordValidator.ValidateAsync(request.Password, request.TenantId, ct);
+        var passwordResult = await _passwordValidator.ValidateAsync(
+            request.Password,
+            request.TenantId,
+            ct
+        );
         if (passwordResult.IsFailure)
         {
             return Error.Validation(passwordResult.Error.Message);
@@ -74,12 +85,18 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         {
             // 1. Verify Scope Access (Can I create in this tenant?)
             // System admins (TenantId=null) can create anywhere, but we still check data scope if restricted
-            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.create", ct);
-            
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "admins.create",
+                ct
+            );
+
             // If accessibleTenantIds is null, it means ALL tenants (Super Admin with global scope)
-            if (accessibleTenantIds != null && !accessibleTenantIds.Contains(request.TenantId.Value))
+            if (
+                accessibleTenantIds != null
+                && !accessibleTenantIds.Contains(request.TenantId.Value)
+            )
             {
-                return Error.Forbidden("You do not have permission to create admins in this tenant");
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
 
             // 2. Check admin quota
@@ -91,7 +108,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         }
 
         // ===== VALIDATE ALL ROLES EXIST =====
-        
+
         var roleIds = new List<Guid>();
         foreach (var encryptedRoleId in request.RoleIds)
         {
@@ -99,7 +116,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             var role = await _roleRepository.GetByIdAsync(roleId, ct);
             if (role == null)
             {
-                return Error.NotFound($"Role with ID '{encryptedRoleId}' not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
             roleIds.Add(roleId);
         }
@@ -115,14 +132,17 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
                 prefix = tenant.Code;
         }
         var username = $"{prefix}_{request.Username}";
-        
+
         if (await _adminRepository.UsernameExistsAsync(username, null, ct))
         {
-            return Error.Conflict("Username already exists");
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = _l["fields.username"] }]
+            );
         }
 
         // ===== CREATE ADMIN =====
-        
+
         var admin = new Identity.Domain.Entities.Admin
         {
             Id = Guid.NewGuid(),
@@ -140,18 +160,20 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         };
 
         // ===== ASSIGN ALL ROLES =====
-        
+
         foreach (var roleId in roleIds)
         {
-            admin.AdminRoles.Add(new AdminRole
-            {
-                Id = Guid.NewGuid(),
-                AdminId = admin.Id,
-                RoleId = roleId,
-                InheritToChildren = true,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            });
+            admin.AdminRoles.Add(
+                new AdminRole
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = admin.Id,
+                    RoleId = roleId,
+                    InheritToChildren = true,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                }
+            );
         }
 
         await _adminRepository.AddAsync(admin, ct);
@@ -160,4 +182,3 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         return _idEncryption.Encrypt(admin.Id);
     }
 }
-

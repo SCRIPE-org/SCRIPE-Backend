@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -11,15 +12,19 @@ public class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FAComman
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public ConfirmUser2FACommandHandler(
         IUserRepository userRepository,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
+    )
     {
         _userRepository = userRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
     public async Task<Result<bool>> Handle(ConfirmUser2FACommand request, CancellationToken ct)
@@ -27,13 +32,17 @@ public class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FAComman
         var user = await _userRepository.GetByIdAsync(request.UserId, ct);
         if (user == null || string.IsNullOrEmpty(user.TwoFactorSecret))
         {
-            return Result.Failure<bool>(new Error("2FA.NotSetup", "2FA setup not initiated"));
+            return Result.Failure<bool>(
+                Error.Validation(ErrorCodes.TwoFactorNotInitiated, _l["twoFactor.notInitiated"])
+            );
         }
 
         // Verify the code
         if (!_tfaService.VerifyCode(user.TwoFactorSecret, request.Code))
         {
-            return Result.Failure<bool>(new Error("2FA.InvalidCode", "Invalid 2FA code"));
+            return Result.Failure<bool>(
+                Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"])
+            );
         }
 
         // Enable 2FA

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -29,6 +30,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IAuditService _auditService;
     private readonly SecurityOptions _securityOptions;
+    private readonly ILocalizer _l;
 
     public Verify2FACommandHandler(
         IAdminRepository adminRepository,
@@ -40,7 +42,8 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IAuditService auditService,
-        IOptions<SecurityOptions> securityOptions
+        IOptions<SecurityOptions> securityOptions,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -53,6 +56,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         _permissionCache = permissionCache;
         _auditService = auditService;
         _securityOptions = securityOptions.Value;
+        _l = localizer;
     }
 
     public async Task<Result<Verify2FAResult>> Handle(
@@ -64,19 +68,19 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         var admin = await _adminRepository.GetByUsernameAsync(request.Username, ct);
         if (admin == null)
         {
-            return Error.Unauthorized("Invalid credentials");
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // Block deactivated admins
         if (!admin.IsActive)
         {
-            return Error.Unauthorized("Account is deactivated");
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         // Check if locked out
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
-            return Error.Unauthorized($"Account is locked until {admin.LockoutEnd:g}");
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
         }
 
         // Verify password again for security
@@ -88,19 +92,19 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
                 admin.LockoutEnd = DateTime.UtcNow.AddMinutes(_securityOptions.LockoutMinutes);
             }
             await _unitOfWork.SaveChangesAsync(ct);
-            return Error.Unauthorized("Invalid credentials");
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // Check if 2FA is enabled
         if (!admin.IsTwoFactorEnabled || string.IsNullOrEmpty(admin.TwoFactorSecret))
         {
-            return Error.Validation("2FA is not enabled for this account");
+            return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
         }
 
         // Verify TOTP code
         if (!_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode))
         {
-            return Error.Validation("Invalid 2FA code");
+            return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
         // Prevent code reuse within 60 seconds
@@ -110,7 +114,10 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             var timeSinceLastUse = DateTime.UtcNow - admin.LastTwoFactorCodeUsedAt.Value;
             if (timeSinceLastUse.TotalSeconds < 60 && admin.LastTwoFactorCodeUsed == hashedCode)
             {
-                return Error.Validation("2FA code already used. Please wait for a new code.");
+                return Error.Validation(
+                    ErrorCodes.TwoFactorCodeAlreadyUsed,
+                    _l["twoFactor.codeAlreadyUsed"]
+                );
             }
         }
 
@@ -121,7 +128,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         // Get admin with roles for token generation
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles == null)
-            return Error.Unauthorized("Admin not found");
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         // Extract security data using the shared service
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);

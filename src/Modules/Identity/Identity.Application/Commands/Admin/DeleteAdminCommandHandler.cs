@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -18,6 +19,7 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
     private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public DeleteAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -25,7 +27,8 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -34,6 +37,7 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
         _dataScopeService = dataScopeService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(DeleteAdminCommand request, CancellationToken ct)
@@ -41,13 +45,16 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid admin ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Validate Data Scope
@@ -64,7 +71,7 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
 
             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
             if (
@@ -72,12 +79,12 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
                 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
             )
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
         }
 

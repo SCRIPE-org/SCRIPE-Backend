@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -21,6 +22,7 @@ public sealed class ImpersonateAdminCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public ImpersonateAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -29,7 +31,8 @@ public sealed class ImpersonateAdminCommandHandler
         IAuditService auditService,
         ICurrentUser currentUser,
         IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -39,6 +42,7 @@ public sealed class ImpersonateAdminCommandHandler
         _currentUser = currentUser;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result<ImpersonateAdminResponse>> Handle(
@@ -54,18 +58,21 @@ public sealed class ImpersonateAdminCommandHandler
 
         if (admin == null)
         {
-            return Error.NotFound("Target admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Security: Prevent accessing admins from other tenants (IDOR protection)
         if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
         {
-            return Error.NotFound("Target admin not found"); // Mask existence
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")); // Mask existence
         }
 
         if (!admin.IsActive)
         {
-            return Error.Validation("Cannot impersonate an inactive admin");
+            return Error.Validation(
+                ErrorCodes.AdminCannotImpersonate,
+                _l["admin.cannotImpersonateInactive"]
+            );
         }
 
         // 2. Extract token data using the shared security service

@@ -1,0 +1,208 @@
+{
+      "validation": {
+            "required": "{field} مطلوب",
+            "maxLength": "{field} يجب ألا يتجاوز {max} حرفًا",
+            "minLength": "{field} يجب أن يكون {min} أحرف على الأقل",
+            "range": "{field} يجب أن يكون بين {min} و {max}",
+            "email": "صيغة البريد الإلكتروني غير صحيحة",
+            "unique": "{field} موجود بالفعل",
+            "invalidFormat": "صيغة {field} غير صحيحة",
+            "greaterThan": "{field} يجب أن يكون أكبر من {value}",
+            "lessThan": "{field} يجب أن يكون أقل من {value}",
+            "exactLength": "{field} يجب أن يكون بالضبط {length} أحرف",
+            "notEqual": "{field} يجب ألا يكون مطابقًا لـ {other}",
+            "mustMatch": "{field} يجب أن يتطابق مع {other}",
+            "invalidValue": "قيمة غير صالحة لـ {field}",
+            "listEmpty": "يجب توفير {field} واحد على الأقل"
+      },
+      "entity": {
+            "notFound": "{entity} غير موجود",
+            "invalidId": "معرّف {entity} غير صالح",
+            "alreadyExists": "{entity} موجود بالفعل",
+            "deleteFailed": "فشل حذف {entity}",
+            "createSuccess": "تم إنشاء {entity} بنجاح",
+            "updateSuccess": "تم تحديث {entity} بنجاح",
+            "deleteSuccess": "تم حذف {entity} بنجاح",
+            "cannotDelete": "لا يمكن حذف {entity} لأنه قيد الاستخدام",
+            "accessDenied": "ليس لديك صلاحية للوصول إلى {entity}",
+            "unknownType": "نوع الكيان غير معروف: {type}"
+      },
+      "auth": {
+            "invalidCredentials": "اسم المستخدم أو كلمة المرور غير صحيحة",
+            "accountLocked": "الحساب مقفل بسبب تجاوز عدد محاولات الدخول الخاطئة. يرجى المحاولة بعد {minutes} دقائق",
+            "accountDeactivated": "الحساب معطل",
+            "unauthorized": "ليس لديك صلاحية للوصول إلى هذا المورد",
+            "notAuthenticated": "المصادقة مطلوبة للوصول إلى هذا المورد",
+            "tokenExpired": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى",
+            "invalidRefreshToken": "رمز التحديث غير صالح أو منتهي الصلاحية. يرجى تسجيل الدخول مرة أخرى",
+            "forbidden": "الوصول إلى هذا المورد محظور",
+            "loginSuccess": "تم تسجيل الدخول بنجاح",
+            "logoutSuccess": "تم تسجيل الخروج بنجاح",
+            "tokenRefreshed": "تم تحديث الرمز بنجاح"
+      },
+      "password": {
+            "minLength": "كلمة المرور يجب أن تكون {min} أحرف على الأقل",
+            "maxLength": "كلمة المرور يجب ألا تتجاوز {max} حرفًا",
+            "uppercase": "كلمة المرور يجب أن تحتوي على حرف كبير واحد على الأقل",
+            "lowercase": "كلمة المرور يجب أن تحتوي على حرف صغير واحد على الأقل",
+            "digit": "كلمة المرور يجب أن تحتوي على رقم واحد على الأقل",
+            "special": "كلمة المرور يجب أن تحتوي على رمز خاص واحد على الأقل",
+            "incorrect": "كلمة المرور الحالية غير صحيحة",
+            "changed": "تم تغيير كلمة المرور بنجاح",
+            "tooCommon": "كلمة المرور شائعة جدًا. يرجى اختيار كلمة مرور أقوى",
+            "sameAsCurrent": "كلمة المرور الجديدة يجب أن تختلف عن كلمة المرور الحالية"
+      },
+      "quota": {
+            "exceeded": "تم الوصول إلى الحد الأقصى لـ {resource} ({current}/{max}). اتصل بالمسؤول لزيادة الحد",
+            "nearLimit": "{resource} يقترب من الحد الأقصى ({current}/{max})",
+            "unlimited": "{resource} ليس له حد أقصى"
+      },
+      "tenant": {
+            "accessDenied": "ليس لديك صلاحية للوصول إلى هذا المستأجر",
+            "noSettings": "إعدادات المستأجر غير موجودة. يرجى تكوين المستأجر",
+            "invalidContext": "لا يمكن التبديل إلى سياق المستأجر المحدد",
+            "created": "تم إنشاء المستأجر بنجاح",
+            "updated": "تم تحديث إعدادات المستأجر بنجاح",
+            "suspended": "تم تعليق هذا المستأجر. اتصل بالمسؤول",
+            "noSettingsForSystem": "مديرو النظام ليس لديهم إعدادات مستأجر",
+            "noSettingsForSystemUseManagement": "مديرو النظام ليس لديهم إعدادات مستأجر. استخدم صفحة إدارة المستأجرين لتكوين إعدادات مستأجر محدد",
+            "cannotDeleteWithChildren": "لا يمكن حذف مستأجر لديه مستأجرين فرعيين. احذف الفرعيين أولاً",
+            "permissionModifyDenied": "ليس لديك صلاحية لتعديل هذا المستأجر"
+      },
+      "file": {
+            "typeNotAllowed": "نوع الملف '{extension}' غير مسموح به. الأنواع المسموحة: {allowed}",
+            "tooLarge": "حجم الملف ({size}) يتجاوز الحد الأقصى المسموح ({max})",
+            "uploadFailed": "فشل رفع الملف. يرجى المحاولة مرة أخرى",
+            "uploadSuccess": "تم رفع الملف بنجاح",
+            "notFound": "الملف غير موجود",
+            "deleted": "تم حذف الملف بنجاح"
+      },
+      "common": {
+            "operationSuccess": "تمت العملية بنجاح",
+            "internalError": "حدث خطأ داخلي. يرجى المحاولة مرة أخرى لاحقًا",
+            "loading": "جارٍ التحميل...",
+            "save": "حفظ",
+            "cancel": "إلغاء",
+            "delete": "حذف",
+            "edit": "تعديل",
+            "create": "إنشاء",
+            "search": "بحث",
+            "noResults": "لا توجد نتائج",
+            "confirmDelete": "هل أنت متأكد من حذف {entity}؟",
+            "yes": "نعم",
+            "no": "لا",
+            "back": "رجوع",
+            "next": "التالي",
+            "submit": "إرسال",
+            "reset": "إعادة تعيين",
+            "close": "إغلاق",
+            "actions": "إجراءات",
+            "status": "الحالة",
+            "details": "التفاصيل",
+            "all": "الكل",
+            "active": "نشط",
+            "inactive": "غير نشط",
+            "enabled": "مُفعّل",
+            "disabled": "معطّل",
+            "blocked": "محظور",
+            "unblocked": "غير محظور"
+      },
+      "entities": {
+            "admin": "المشرف",
+            "role": "الدور",
+            "tenant": "المستأجر",
+            "user": "المستخدم",
+            "permission": "الصلاحية",
+            "menu": "القائمة",
+            "menuItem": "عنصر القائمة",
+            "auditLog": "سجل المراقبة",
+            "setting": "الإعداد",
+            "notification": "الإشعار"
+      },
+      "fields": {
+            "username": "اسم المستخدم",
+            "password": "كلمة المرور",
+            "email": "البريد الإلكتروني",
+            "firstName": "الاسم الأول",
+            "lastName": "اسم العائلة",
+            "fullName": "الاسم الكامل",
+            "phone": "رقم الهاتف",
+            "address": "العنوان",
+            "name": "الاسم",
+            "displayName": "الاسم المعروض",
+            "description": "الوصف",
+            "title": "العنوان",
+            "code": "الرمز",
+            "type": "النوع",
+            "status": "الحالة",
+            "createdAt": "تاريخ الإنشاء",
+            "updatedAt": "تاريخ التحديث",
+            "image": "الصورة",
+            "logo": "الشعار",
+            "icon": "الأيقونة",
+            "url": "الرابط",
+            "order": "الترتيب",
+            "parentId": "العنصر الأصل",
+            "isActive": "نشط",
+            "isBlocked": "محظور"
+      },
+      "plural": {
+            "items": {
+                  "one": "عنصر واحد",
+                  "other": "{count} عناصر"
+            },
+            "results": {
+                  "one": "نتيجة واحدة",
+                  "other": "{count} نتائج"
+            },
+            "records": {
+                  "one": "سجل واحد",
+                  "other": "{count} سجلات"
+            },
+            "users": {
+                  "one": "مستخدم واحد",
+                  "other": "{count} مستخدمين"
+            }
+      },
+      "system": {
+            "internalError": "حدث خطأ غير متوقع. يرجى الاتصال بالدعم إذا استمرت المشكلة",
+            "serviceUnavailable": "الخدمة غير متاحة مؤقتًا. يرجى المحاولة مرة أخرى لاحقًا",
+            "maintenanceMode": "النظام تحت الصيانة. يرجى المراجعة لاحقًا",
+            "rateLimitExceeded": "طلبات كثيرة جدًا. يرجى الانتظار قبل المحاولة مرة أخرى"
+      },
+      "twoFactor": {
+            "notEnabled": "المصادقة الثنائية غير مفعلة",
+            "alreadyEnabled": "المصادقة الثنائية مفعلة بالفعل لهذا الحساب",
+            "invalidCode": "رمز المصادقة الثنائية غير صحيح. يرجى المحاولة مرة أخرى",
+            "setupRequired": "لم يتم بدء إعداد المصادقة الثنائية. اتصل بـ Enable2FA أولاً",
+            "notInitiated": "لم يتم بدء إعداد المصادقة الثنائية",
+            "codeRequired": "رمز المصادقة الثنائية مطلوب",
+            "codeAlreadyUsed": "رمز المصادقة الثنائية تم استخدامه. يرجى انتظار رمز جديد"
+      },
+      "session": {
+            "alreadyRevoked": "الجلسة ملغاة بالفعل",
+            "invalidToken": "رمز التحديث غير صالح أو منتهي الصلاحية",
+            "revoked": "تم إلغاء الرمز",
+            "expired": "انتهت صلاحية الرمز"
+      },
+      "otp": {
+            "invalidOrExpired": "رمز التحقق غير صالح أو منتهي الصلاحية"
+      },
+      "verification": {
+            "emailAlreadyVerified": "البريد الإلكتروني متحقق منه بالفعل",
+            "phoneAlreadyVerified": "رقم الهاتف متحقق منه بالفعل"
+      },
+      "role": {
+            "cannotDeleteSystem": "لا يمكن حذف أدوار النظام",
+            "cannotModifySystem": "لا يمكن تعديل أدوار النظام",
+            "alreadyAssigned": "الدور مقرر بالفعل لهذا المشرف في هذا المستأجر",
+            "insufficientPriority": "لا يمكن إنشاء دور بأولوية {priority}. أقل أولوية لديك هي {minPriority}",
+            "insufficientPermissions": "صلاحيات غير كافية لإنشاء أدوار عامة",
+            "permissionEscalation": "لا يمكن تعيين الصلاحية '{permission}' التي لا تملكها",
+            "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر"
+      },
+      "admin": {
+            "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
+            "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي"
+      }
+}

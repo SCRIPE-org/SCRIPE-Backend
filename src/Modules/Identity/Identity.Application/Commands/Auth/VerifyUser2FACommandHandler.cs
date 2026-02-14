@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -8,7 +9,8 @@ using MediatR;
 
 namespace Identity.Application.Commands.Auth;
 
-public class VerifyUser2FACommandHandler : IRequestHandler<VerifyUser2FACommand, Result<TokenResponse>>
+public class VerifyUser2FACommandHandler
+    : IRequestHandler<VerifyUser2FACommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -16,6 +18,7 @@ public class VerifyUser2FACommandHandler : IRequestHandler<VerifyUser2FACommand,
     private readonly IJwtService _jwtService;
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public VerifyUser2FACommandHandler(
         IUserRepository userRepository,
@@ -23,7 +26,9 @@ public class VerifyUser2FACommandHandler : IRequestHandler<VerifyUser2FACommand,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
+    )
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -31,22 +36,30 @@ public class VerifyUser2FACommandHandler : IRequestHandler<VerifyUser2FACommand,
         _jwtService = jwtService;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
-    public async Task<Result<TokenResponse>> Handle(VerifyUser2FACommand request, CancellationToken ct)
+    public async Task<Result<TokenResponse>> Handle(
+        VerifyUser2FACommand request,
+        CancellationToken ct
+    )
     {
         // 1. Validate Credentials First (Prevent probing)
         var user = await _userRepository.GetByUsernameAsync(request.Username, ct);
         if (user == null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
-            return Result.Failure<TokenResponse>(new Error("Auth.Invalid", "Invalid credentials"));
+            return Result.Failure<TokenResponse>(
+                Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
+            );
         }
 
         if (!user.IsTwoFactorEnabled || string.IsNullOrEmpty(user.TwoFactorSecret))
         {
             // Fallback to normal login if 2FA disabled unexpectedly (should come via Login command)
             // But strict 2FA verify endpoint should probably expect it enabled.
-             return Result.Failure<TokenResponse>(new Error("2FA.NotEnabled", "2FA is not enabled for this user"));
+            return Result.Failure<TokenResponse>(
+                Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"])
+            );
         }
 
         // 2. Verify Code (TOTP or Backup Code)
@@ -57,8 +70,10 @@ public class VerifyUser2FACommandHandler : IRequestHandler<VerifyUser2FACommand,
         if (!isValid && !string.IsNullOrEmpty(user.BackupCodesJson))
         {
             var hashedCode = _tfaService.HashBackupCode(request.Code);
-            var backupCodes = System.Text.Json.JsonSerializer.Deserialize<List<string>>(user.BackupCodesJson);
-            
+            var backupCodes = System.Text.Json.JsonSerializer.Deserialize<List<string>>(
+                user.BackupCodesJson
+            );
+
             if (backupCodes != null && backupCodes.Contains(hashedCode))
             {
                 isValid = true;
@@ -71,20 +86,29 @@ public class VerifyUser2FACommandHandler : IRequestHandler<VerifyUser2FACommand,
 
         if (!isValid)
         {
-            return Result.Failure<TokenResponse>(new Error("2FA.InvalidCode", "Invalid authentication code"));
+            return Result.Failure<TokenResponse>(
+                Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"])
+            );
         }
 
         // 3. Prevent Replay Attacks (Code Reuse) - Only for TOTP (Backup codes are already removed)
         if (!isBackupCode)
         {
             // Simple prevention: Store last valid code and time
-            if (user.LastTwoFactorCodeUsed == request.Code && 
-                user.LastTwoFactorCodeUsedAt.HasValue && 
-                user.LastTwoFactorCodeUsedAt.Value > DateTime.UtcNow.AddSeconds(-60))
+            if (
+                user.LastTwoFactorCodeUsed == request.Code
+                && user.LastTwoFactorCodeUsedAt.HasValue
+                && user.LastTwoFactorCodeUsedAt.Value > DateTime.UtcNow.AddSeconds(-60)
+            )
             {
-                return Result.Failure<TokenResponse>(new Error("2FA.Replay", "Code already used"));
+                return Result.Failure<TokenResponse>(
+                    Error.Validation(
+                        ErrorCodes.TwoFactorCodeAlreadyUsed,
+                        _l["twoFactor.codeAlreadyUsed"]
+                    )
+                );
             }
-            
+
             user.LastTwoFactorCodeUsed = request.Code;
             user.LastTwoFactorCodeUsedAt = DateTime.UtcNow;
         }
@@ -102,11 +126,11 @@ public class VerifyUser2FACommandHandler : IRequestHandler<VerifyUser2FACommand,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = "2FA Verified Device",
             IpAddress = "0.0.0.0", // In real app, pass from request
-            IsActive = true
+            IsActive = true,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
-        
+
         user.LastLoginAt = DateTime.UtcNow;
         _userRepository.Update(user);
         await _unitOfWork.SaveChangesAsync(ct);

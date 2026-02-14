@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Services;
@@ -23,6 +24,7 @@ public sealed class AssignRoleToAdminCommandHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public AssignRoleToAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -32,7 +34,8 @@ public sealed class AssignRoleToAdminCommandHandler
         ICurrentUser currentUser,
         IUnitOfWork unitOfWork,
         IRoleAuditService auditService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -43,39 +46,40 @@ public sealed class AssignRoleToAdminCommandHandler
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result<bool>> Handle(AssignRoleToAdminCommand request, CancellationToken ct)
     {
         var adminId = _idEncryption.TryDecrypt(request.AdminId);
         if (!adminId.HasValue)
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var roleId = _idEncryption.TryDecrypt(request.RoleId);
         if (!roleId.HasValue)
-            return Error.NotFound("Role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
             if (!tenantId.HasValue)
-                return Error.NotFound("Tenant not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         var admin = await _adminRepository.GetByIdAsync(adminId.Value, ct);
         if (admin == null)
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
         if (role == null)
-            return Error.NotFound("Role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         if (tenantId.HasValue)
         {
             var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ct);
             if (tenant == null)
-                return Error.NotFound("Tenant not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // SECURITY: Role-Tenant compatibility validation
@@ -84,7 +88,8 @@ public sealed class AssignRoleToAdminCommandHandler
         if (role.TenantId.HasValue && role.TenantId != tenantId)
         {
             return Error.Validation(
-                $"Role '{role.Code}' is tenant-specific and can only be assigned within tenant '{role.TenantId}'"
+                ErrorCodes.ValidationFailed,
+                _l["role.fallbackMustBeSameTenant"]
             );
         }
 
@@ -92,7 +97,8 @@ public sealed class AssignRoleToAdminCommandHandler
         if (role.TenantId.HasValue && !tenantId.HasValue)
         {
             return Error.Validation(
-                $"Role '{role.Code}' is tenant-specific and requires a tenant assignment"
+                ErrorCodes.ValidationFailed,
+                _l["role.fallbackMustBeSameTenant"]
             );
         }
 
@@ -119,7 +125,11 @@ public sealed class AssignRoleToAdminCommandHandler
             if (role.Priority <= assignerBestPriority)
             {
                 return Error.Forbidden(
-                    $"Cannot assign role '{role.Code}' (priority {role.Priority}) as it has equal or higher priority than your best role (priority {assignerBestPriority})"
+                    ErrorCodes.RoleInsufficientPriority,
+                    _l[
+                        "role.insufficientPriority",
+                        new { priority = role.Priority, minPriority = assignerBestPriority }
+                    ]
                 );
             }
 
@@ -141,7 +151,8 @@ public sealed class AssignRoleToAdminCommandHandler
                 if (!currentPermissions.Contains(permission))
                 {
                     return Error.Forbidden(
-                        $"Cannot assign role with permission '{permission}' that you don't possess"
+                        ErrorCodes.PermissionEscalation,
+                        _l["role.permissionEscalation", new { permission }]
                     );
                 }
             }
@@ -154,7 +165,7 @@ public sealed class AssignRoleToAdminCommandHandler
             ) == true
         )
         {
-            return Error.Conflict("Role already assigned to this admin for this tenant");
+            return Error.Conflict(ErrorCodes.RoleAlreadyAssigned, _l["role.alreadyAssigned"]);
         }
 
         var adminRole = new AdminRole

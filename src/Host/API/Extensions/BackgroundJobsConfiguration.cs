@@ -192,8 +192,8 @@ public class HangfireDashboardAuthorizationFilter : IDashboardAuthorizationFilte
         }
 
         // In production, require authenticated admin
-        return httpContext.User.Identity?.IsAuthenticated == true
-            && httpContext.User.IsInRole("SuperAdmin");
+         return httpContext.User.Identity?.IsAuthenticated == true
+             && httpContext.User.IsInRole("SuperAdmin");
     }
 }
 

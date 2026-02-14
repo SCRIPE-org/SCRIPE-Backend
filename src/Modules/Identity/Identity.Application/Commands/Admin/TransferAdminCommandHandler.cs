@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -23,6 +24,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
     private readonly ICurrentUser _currentUser;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public TransferAdminCommandHandler(
         IAdminRepository adminRepository,
@@ -33,7 +35,8 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         IAuditService auditService,
         ICurrentUser currentUser,
         ITenantGuardianService guardianService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -45,6 +48,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         _currentUser = currentUser;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(TransferAdminCommand request, CancellationToken ct)
@@ -58,7 +62,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
 
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Security: Prevent accessing admins from other tenants
@@ -67,7 +71,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         // For extra safety:
         if (_currentUser.TenantId.HasValue && admin.TenantId != _currentUser.TenantId)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Note: SuperAdmin status is handled automatically by the isSuperAdmin calculation below.
@@ -83,12 +87,15 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
 
             if (targetTenant == null)
             {
-                return Error.NotFound("Target tenant not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
 
             if (admin.TenantId == targetTenant.Id)
             {
-                return Error.Validation("Admin is already in the target tenant");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["validation.invalidValue", new { field = _l.Entity("tenant") }]
+                );
             }
         }
         else
@@ -96,7 +103,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             // System Admin Transfer (No Tenant)
             if (!_currentUser.IsSuperAdmin)
             {
-                return Error.Validation("Only Super Admins can promote to System Admins");
+                return Error.Validation(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
         }
 
@@ -106,7 +113,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
 
         if (targetRole == null)
         {
-            return Error.NotFound("Target role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
         // Validate Role belongs to Target Tenant (or is System/Global if System Admin)
@@ -115,7 +122,10 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             // Moving to a Tenant
             if (targetRole.TenantId != targetTenant.Id && targetRole.TenantId != null)
             {
-                return Error.Validation("Selected role does not belong to the target tenant");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["role.fallbackMustBeSameTenant"]
+                );
             }
         }
         else
@@ -123,7 +133,10 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             // Moving to System
             if (targetRole.TenantId != null)
             {
-                return Error.Validation("Cannot assign a tenant-scoped role to a System Admin");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["role.fallbackMustBeSameTenant"]
+                );
             }
         }
 
@@ -163,7 +176,10 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             if (await _adminRepository.UsernameExistsAsync(newUsername, admin.Id, ct))
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict($"Username '{newUsername}' already exists");
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    _l["validation.unique", new { field = _l["fields.username"] }]
+                );
             }
 
             // Step 3: Direct Update Admin (TenantId + IsSuperAdmin + Username)
@@ -235,12 +251,10 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             );
             if (currentAdmin == null)
             {
-                return Error.NotFound("Admin was deleted by another user.");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
-            return Error.Conflict(
-                "The admin record was modified by another user. Please refresh and try again."
-            );
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["system.internalError"]);
         }
         catch (Exception)
         {

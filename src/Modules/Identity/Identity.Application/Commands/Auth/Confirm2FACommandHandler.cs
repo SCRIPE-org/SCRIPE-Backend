@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -19,18 +20,21 @@ public sealed class Confirm2FACommandHandler : ICommandHandler<Confirm2FACommand
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public Confirm2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
         IUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result<bool>> Handle(Confirm2FACommand request, CancellationToken ct)
@@ -38,23 +42,26 @@ public sealed class Confirm2FACommandHandler : ICommandHandler<Confirm2FACommand
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         if (admin.IsTwoFactorEnabled)
         {
-            return Error.Conflict("2FA is already enabled");
+            return Error.Conflict(
+                ErrorCodes.TwoFactorAlreadyEnabled,
+                _l["twoFactor.alreadyEnabled"]
+            );
         }
 
         if (string.IsNullOrEmpty(admin.TwoFactorSecret))
         {
-            return Error.Validation("2FA setup has not been initiated. Call Enable2FA first.");
+            return Error.Validation(ErrorCodes.TwoFactorNotInitiated, _l["twoFactor.notInitiated"]);
         }
 
         // Verify the code
         if (!_tfaService.VerifyCode(admin.TwoFactorSecret, request.Code))
         {
-            return Error.Validation("Invalid 2FA code. Please try again.");
+            return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
         // Enable 2FA

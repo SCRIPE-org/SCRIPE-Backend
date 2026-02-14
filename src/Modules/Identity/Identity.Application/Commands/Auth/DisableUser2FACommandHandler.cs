@@ -1,5 +1,6 @@
-using Core.Application.Common;
 using Core.Application.Abstractions; // Added missing import
+using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -14,19 +15,23 @@ public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FAComman
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ILocalizer _l;
 
     public DisableUser2FACommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IDataScopeService dataScopeService)
+        IDataScopeService dataScopeService,
+        ILocalizer localizer
+    )
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _l = localizer;
     }
 
     public async Task<Result<bool>> Handle(DisableUser2FACommand request, CancellationToken ct)
@@ -34,19 +39,24 @@ public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FAComman
         var user = await _userRepository.GetByIdAsync(request.UserId, ct);
         if (user == null)
         {
-            return Result.Failure<bool>(new Error("User.NotFound", "User not found"));
+            return Result.Failure<bool>(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
         }
 
         // Validate Access: Self or Admin
         if (user.Id != _currentUser.Id)
         {
             // If acting on another user, must have permission and scope access
-            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("users.update", ct);
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "users.update",
+                ct
+            );
             if (accessibleTenantIds != null)
             {
                 if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
                 {
-                    return Result.Failure<bool>(new Error("User.NotFound", "User not found"));
+                    return Result.Failure<bool>(
+                        Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"))
+                    );
                 }
             }
         }
@@ -54,7 +64,9 @@ public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FAComman
         // Verify password before disabling security feature
         if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
-            return Result.Failure<bool>(new Error("Auth.Invalid", "Invalid password"));
+            return Result.Failure<bool>(
+                Error.Unauthorized(ErrorCodes.PasswordIncorrect, _l["password.incorrect"])
+            );
         }
 
         // Disable 2FA

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -19,6 +20,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public SetAdminActiveCommandHandler(
         IAdminRepository adminRepository,
@@ -26,7 +28,8 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -35,6 +38,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
         _dataScopeService = dataScopeService;
         _auditService = auditService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(SetAdminActiveCommand request, CancellationToken ct)
@@ -42,13 +46,16 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid admin ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
 
         var admin = await _adminRepository.GetWithRolesAsync(id, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Validate Data Scope
@@ -65,7 +72,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
 
             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
             if (
@@ -73,12 +80,12 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
                 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
             )
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
             if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
             {
-                return Error.NotFound("Admin not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
         }
 
@@ -92,7 +99,10 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
                 ),
                 ct
             );
-            return Error.Forbidden("Cannot deactivate a protected admin");
+            return Error.Forbidden(
+                ErrorCodes.AdminProtected,
+                _l["admin.cannotDeactivateProtected"]
+            );
         }
 
         admin.IsActive = request.IsActive;

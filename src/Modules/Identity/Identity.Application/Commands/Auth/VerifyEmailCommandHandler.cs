@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -15,16 +16,19 @@ public sealed class VerifyEmailCommandHandler : ICommandHandler<VerifyEmailComma
     private readonly IOtpService _otpService;
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public VerifyEmailCommandHandler(
         IOtpService otpService,
         IUserRepository userRepository,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
     )
     {
         _otpService = otpService;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(VerifyEmailCommand request, CancellationToken ct)
@@ -40,7 +44,7 @@ public sealed class VerifyEmailCommandHandler : ICommandHandler<VerifyEmailComma
         if (!result.IsValid)
         {
             return Result.Failure(
-                Error.Validation(result.ErrorMessage ?? "Invalid or expired verification code")
+                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
             );
         }
 
@@ -48,7 +52,7 @@ public sealed class VerifyEmailCommandHandler : ICommandHandler<VerifyEmailComma
         var user = await _userRepository.GetByEmailAsync(request.Email, ct);
         if (user is null)
         {
-            return Result.Failure(Error.NotFound("User"));
+            return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
         }
 
         // Mark email as verified

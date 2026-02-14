@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -17,16 +18,19 @@ public sealed class UpdateMyProfileCommandHandler : ICommandHandler<UpdateMyProf
     private readonly IAdminRepository _adminRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public UpdateMyProfileCommandHandler(
         IAdminRepository adminRepository,
         IUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(UpdateMyProfileCommand request, CancellationToken ct)
@@ -34,7 +38,7 @@ public sealed class UpdateMyProfileCommandHandler : ICommandHandler<UpdateMyProf
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Track changes for audit

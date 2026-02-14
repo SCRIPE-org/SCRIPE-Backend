@@ -56,19 +56,23 @@ public class GlobalExceptionMiddleware
         {
             ValidationException validationEx => new ErrorResponse(
                 (int)HttpStatusCode.BadRequest,
+                Core.Application.Localization.ErrorCodes.ValidationFailed,
                 "Validation failed",
                 validationEx.Errors.Select(e => e.ErrorMessage)
             ),
             UnauthorizedAccessException => new ErrorResponse(
                 (int)HttpStatusCode.Unauthorized,
+                Core.Application.Localization.ErrorCodes.Unauthorized,
                 "Unauthorized"
             ),
             KeyNotFoundException => new ErrorResponse(
                 (int)HttpStatusCode.NotFound,
+                Core.Application.Localization.ErrorCodes.NotFound,
                 "Resource not found"
             ),
             _ => new ErrorResponse(
                 (int)HttpStatusCode.InternalServerError,
+                Core.Application.Localization.ErrorCodes.InternalError,
                 _env.IsDevelopment() ? exception.Message : "An internal error occurred.",
                 _env.IsDevelopment() ? new[] { exception.StackTrace ?? "" } : null
             ),

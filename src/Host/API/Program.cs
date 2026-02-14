@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using API.Extensions;
 using API.Health;
@@ -7,6 +8,7 @@ using Core.Infrastructure;
 using Core.Infrastructure.Settings;
 using Identity.Application;
 using Identity.Infrastructure;
+using Microsoft.AspNetCore.Localization;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -71,6 +73,18 @@ app.UseSecurityConfiguration(builder.Configuration);
 app.UseCorrelationId();
 
 app.UseHttpsRedirection();
+
+// Request Localization (reads Accept-Language header to set culture)
+var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("ar") };
+app.UseRequestLocalization(
+    new RequestLocalizationOptions
+    {
+        DefaultRequestCulture = new RequestCulture("en"),
+        SupportedCultures = supportedCultures,
+        SupportedUICultures = supportedCultures,
+        RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()],
+    }
+);
 
 // Serve Tenant Logos
 var tenantLogoSettings = builder.Configuration.GetSection("TenantLogoSettings").Get<FileSettings>();

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -20,13 +21,15 @@ public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public Disable2FACommandHandler(
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
         ITfaService tfaService,
         IUnitOfWork unitOfWork,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -34,6 +37,7 @@ public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result<bool>> Handle(Disable2FACommand request, CancellationToken ct)
@@ -41,24 +45,24 @@ public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
-            return Error.NotFound("Admin not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Verify password for security
         if (!_passwordHasher.Verify(request.Password, admin.PasswordHash))
         {
-            return Error.Unauthorized("Invalid password");
+            return Error.Unauthorized(ErrorCodes.PasswordIncorrect, _l["password.incorrect"]);
         }
 
         if (!admin.IsTwoFactorEnabled)
         {
-            return Error.Validation("2FA is not enabled");
+            return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
         }
 
         // ── Verify TOTP code or backup code ──────────────────
         if (string.IsNullOrWhiteSpace(request.TwoFactorCode))
         {
-            return Error.Validation("2FA verification code is required");
+            return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
         }
 
         bool codeVerified = false;
@@ -88,7 +92,7 @@ public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand
 
         if (!codeVerified)
         {
-            return Error.Unauthorized("Invalid 2FA code");
+            return Error.Unauthorized(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
         // Clear 2FA data

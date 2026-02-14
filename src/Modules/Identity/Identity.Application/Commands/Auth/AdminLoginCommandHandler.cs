@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -27,6 +28,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     private readonly IAdminPermissionCache _permissionCache;
     private readonly SecurityOptions _securityOptions;
     private readonly IAuditService _auditService;
+    private readonly ILocalizer _l;
 
     public AdminLoginCommandHandler(
         IAdminRepository adminRepository,
@@ -37,7 +39,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IOptions<SecurityOptions> securityOptions,
-        IAuditService auditService
+        IAuditService auditService,
+        ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
@@ -49,6 +52,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         _permissionCache = permissionCache;
         _securityOptions = securityOptions.Value;
         _auditService = auditService;
+        _l = localizer;
     }
 
     public async Task<Result<TokenResponse>> Handle(AdminLoginCommand request, CancellationToken ct)
@@ -64,7 +68,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 "User not found",
                 ct
             );
-            return Error.Unauthorized("Invalid username or password");
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // Block deactivated admins from logging in
@@ -77,7 +81,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 "Account deactivated",
                 ct
             );
-            return Error.Unauthorized("Account is deactivated");
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         // Check if locked out
@@ -90,7 +94,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 $"Account locked until {admin.LockoutEnd:g}",
                 ct
             );
-            return Error.Unauthorized($"Account is locked until {admin.LockoutEnd:g}");
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
         }
 
         // Verify password
@@ -118,7 +122,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 ct
             );
 
-            return Error.Unauthorized("Invalid username or password");
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // Check if 2FA is enabled - return challenge instead of tokens
@@ -135,7 +139,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         // Get admin with roles for token generation
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles == null)
-            return Error.Unauthorized("Admin not found");
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         // Extract security data using the shared service
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
