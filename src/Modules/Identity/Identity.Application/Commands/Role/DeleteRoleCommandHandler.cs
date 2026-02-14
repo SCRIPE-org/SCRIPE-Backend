@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -20,6 +21,7 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -28,7 +30,8 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _roleRepository = roleRepository;
@@ -38,6 +41,7 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         _dataScopeService = dataScopeService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(DeleteRoleCommand request, CancellationToken ct)
@@ -45,18 +49,21 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid role ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("role") }]
+            );
         }
 
         var role = await _roleRepository.GetByIdAsync(id, ct);
         if (role == null)
         {
-            return Error.NotFound("Role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
         if (role.IsSystem)
         {
-            return Error.Validation("Cannot delete system roles");
+            return Error.Validation(ErrorCodes.RoleSystemProtected, _l["role.cannotDeleteSystem"]);
         }
 
         // Guardian validation: block deletion of protected roles (super admin, default)
@@ -67,17 +74,20 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         }
 
         // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.delete", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "roles.delete",
+            ct
+        );
         if (accessibleTenantIds != null)
         {
             if (!role.TenantId.HasValue)
             {
-                return Error.NotFound("Role not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
 
             if (!accessibleTenantIds.Contains(role.TenantId.Value))
             {
-                return Error.NotFound("Role not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
         }
 
@@ -89,7 +99,8 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
             {
                 // Return warning with admin count
                 return Error.Validation(
-                    $"Cannot delete role with {adminCount} assigned admin(s). Provide a FallbackRoleId to transfer admins before deletion."
+                    ErrorCodes.ValidationFailed,
+                    _l["role.cannotDeleteWithAdmins", new { count = adminCount }]
                 );
             }
 
@@ -97,19 +108,25 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
             var fallbackId = _idEncryption.Decrypt(request.FallbackRoleId);
             if (fallbackId == Guid.Empty)
             {
-                return Error.NotFound("Invalid fallback role ID");
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("role") }]
+                );
             }
 
             var fallbackRole = await _roleRepository.GetByIdAsync(fallbackId, ct);
             if (fallbackRole == null)
             {
-                return Error.NotFound("Fallback role not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
 
             // Ensure fallback role is in same tenant
             if (role.TenantId != fallbackRole.TenantId)
             {
-                return Error.Validation("Fallback role must be in the same tenant");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["role.fallbackMustBeSameTenant"]
+                );
             }
 
             // Transfer admins to fallback role via repository

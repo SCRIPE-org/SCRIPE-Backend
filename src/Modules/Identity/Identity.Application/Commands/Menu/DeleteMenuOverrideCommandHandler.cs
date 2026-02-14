@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
@@ -12,23 +13,26 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public DeleteMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
         ICurrentUser currentUser,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
     )
     {
         _overrideRepository = overrideRepository;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(DeleteMenuOverrideCommand request, CancellationToken ct)
     {
         var existing = await _overrideRepository.GetByIdAsync(request.Id, ct);
         if (existing == null)
-            return Error.NotFound("TenantMenuOverride", request.Id);
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuOverride"));
 
         // Per-scope permission + ownership check (super admins bypass)
         if (!_currentUser.IsSuperAdmin)
@@ -42,19 +46,23 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
 
             if (!_currentUser.HasPermission(requiredPermission))
                 return Error.Forbidden(
-                    $"Permission '{requiredPermission}' is required to delete {existing.Scope} scope overrides"
+                    ErrorCodes.Forbidden,
+                    _l[
+                        "menu.permissionRequired",
+                        new { permission = requiredPermission, scope = existing.Scope }
+                    ]
                 );
 
             // Ownership check: User-scope overrides can only be deleted by the admin who created them
             if (existing.Scope == MenuOverrideScope.User && existing.AdminId != _currentUser.Id)
-                return Error.Forbidden("You can only delete your own user-scope overrides");
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["menu.deleteOwnOverrides"]);
 
             // Tenant overrides: must belong to the admin's own tenant
             if (
                 existing.Scope == MenuOverrideScope.Tenant
                 && existing.TenantId != _currentUser.TenantId
             )
-                return Error.Forbidden("You can only delete overrides for your own tenant");
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["menu.deleteOwnTenantOverrides"]);
         }
 
         _overrideRepository.Delete(existing);

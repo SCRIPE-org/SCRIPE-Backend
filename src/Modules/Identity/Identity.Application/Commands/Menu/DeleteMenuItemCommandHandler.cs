@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
@@ -9,14 +10,17 @@ public sealed class DeleteMenuItemCommandHandler : ICommandHandler<DeleteMenuIte
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public DeleteMenuItemCommandHandler(
         IMenuItemRepository menuItemRepository,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
     )
     {
         _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(DeleteMenuItemCommand request, CancellationToken ct)
@@ -24,7 +28,7 @@ public sealed class DeleteMenuItemCommandHandler : ICommandHandler<DeleteMenuIte
         var menuItem = await _menuItemRepository.GetByIdAsync(request.Id, ct);
         if (menuItem == null)
         {
-            return Error.NotFound("MenuItem", request.Id);
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuItem"));
         }
 
         _menuItemRepository.Delete(menuItem);

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -24,6 +25,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public DeleteTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -35,7 +37,8 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         IDataScopeService dataScopeService,
         IAuditService auditService,
         ICurrentUser currentUser,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
@@ -48,6 +51,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         _auditService = auditService;
         _currentUser = currentUser;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(DeleteTenantCommand request, CancellationToken ct)
@@ -55,13 +59,16 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid tenant ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         var tenant = await _tenantRepository.GetByIdAsync(id, ["ChildTenants"], ct);
         if (tenant == null || tenant.IsDeleted)
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Validate Data Scope
@@ -73,7 +80,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         {
             if (!accessibleTenantIds.Contains(tenant.Id))
             {
-                return Error.NotFound("Tenant not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
         }
 
@@ -89,7 +96,8 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
             {
                 var childCount = await _tenantRepository.GetDescendantCountAsync(tenant.Id, ct);
                 return Error.Validation(
-                    $"Cannot delete tenant with {childCount} descendant(s). Set CascadeChildren=true to delete the entire hierarchy."
+                    ErrorCodes.ValidationFailed,
+                    _l["tenant.cannotDeleteWithDescendants", new { count = childCount }]
                 );
             }
 
@@ -97,7 +105,8 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
             if (!_currentUser.HasPermission("tenants.cascade_delete"))
             {
                 return Error.Forbidden(
-                    "You do not have permission to cascade delete tenant hierarchies. Required: tenants.cascade_delete"
+                    ErrorCodes.Forbidden,
+                    _l["tenant.cascadeDeletePermissionRequired"]
                 );
             }
 

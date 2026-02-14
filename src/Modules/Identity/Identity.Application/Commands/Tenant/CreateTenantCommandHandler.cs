@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -29,6 +30,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -40,7 +42,8 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         IPasswordHasher passwordHasher,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
@@ -53,6 +56,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     public async Task<Result<string>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -60,7 +64,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         // Check code uniqueness
         if (await _tenantRepository.CodeExistsAsync(request.Code, null, ct))
         {
-            return Error.Conflict($"Tenant with code '{request.Code}' already exists");
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("tenant"));
         }
 
         var tenant = new Identity.Domain.Entities.Tenant
@@ -100,7 +104,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             var parent = await _tenantRepository.GetByIdAsync(resolvedParentId.Value, ct);
             if (parent == null)
             {
-                return Error.NotFound("Parent tenant not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
 
             // Validate Data Scope for Parent Tenant
@@ -112,7 +116,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             {
                 if (!accessibleTenantIds.Contains(parent.Id))
                 {
-                    return Error.NotFound("Parent tenant not found");
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
                 }
             }
 
@@ -145,7 +149,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 var permissionId = _idEncryption.Decrypt(encryptedPermissionId);
                 if (!permissionLookup.TryGetValue(permissionId, out var permission))
                 {
-                    return Error.NotFound($"Permission not found: {encryptedPermissionId}");
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
                 }
 
                 // System SuperAdmin (ClaimTenantId = null) can assign any permission
@@ -155,7 +159,11 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                     if (!creatorPermissions.Contains(permission.PermissionCode))
                     {
                         return Error.Forbidden(
-                            $"Cannot assign permission '{permission.PermissionCode}' that you don't have"
+                            ErrorCodes.PermissionEscalation,
+                            _l[
+                                "role.permissionEscalation",
+                                new { permission = permission.PermissionCode }
+                            ]
                         );
                     }
                 }

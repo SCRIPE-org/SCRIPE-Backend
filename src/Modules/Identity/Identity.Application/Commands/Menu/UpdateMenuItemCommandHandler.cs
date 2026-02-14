@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
@@ -9,14 +10,17 @@ public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuIte
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public UpdateMenuItemCommandHandler(
         IMenuItemRepository menuItemRepository,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
     )
     {
         _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(UpdateMenuItemCommand request, CancellationToken ct)
@@ -24,13 +28,16 @@ public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuIte
         var menuItem = await _menuItemRepository.GetByIdAsync(request.Id, ct);
         if (menuItem == null)
         {
-            return Error.NotFound("MenuItem", request.Id);
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuItem"));
         }
 
         // Check slug uniqueness (excluding current)
         if (await _menuItemRepository.SlugExistsAsync(request.Slug, request.Id, ct))
         {
-            return Error.Conflict($"Menu item with slug '{request.Slug}' already exists");
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["menu.slugAlreadyExists", new { slug = request.Slug }]
+            );
         }
 
         menuItem.Slug = request.Slug;

@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
@@ -10,14 +11,17 @@ public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuIte
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public CreateMenuItemCommandHandler(
         IMenuItemRepository menuItemRepository,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
     )
     {
         _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
     public async Task<Result<Guid>> Handle(CreateMenuItemCommand request, CancellationToken ct)
@@ -25,7 +29,10 @@ public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuIte
         // Check slug uniqueness
         if (await _menuItemRepository.SlugExistsAsync(request.Slug, null, ct))
         {
-            return Error.Conflict($"Menu item with slug '{request.Slug}' already exists");
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["menu.slugAlreadyExists", new { slug = request.Slug }]
+            );
         }
 
         var menuItem = new MenuItem

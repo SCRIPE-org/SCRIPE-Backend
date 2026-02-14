@@ -67,7 +67,10 @@
             "noSettingsForSystem": "System administrators do not have tenant settings",
             "noSettingsForSystemUseManagement": "System administrators do not have tenant settings. Use the tenant management page to configure specific tenant settings",
             "cannotDeleteWithChildren": "Cannot delete a tenant that has child tenants. Delete children first",
-            "permissionModifyDenied": "You don't have permission to modify this tenant"
+            "permissionModifyDenied": "You don't have permission to modify this tenant",
+            "cannotDeleteWithDescendants": "Cannot delete tenant with {count} descendant(s). Set CascadeChildren=true to delete the entire hierarchy",
+            "cascadeDeletePermissionRequired": "You do not have permission to cascade delete tenant hierarchies",
+            "logoUploadFailed": "Failed to upload tenant logo"
       },
       "file": {
             "typeNotAllowed": "File type '{extension}' is not allowed. Allowed types: {allowed}",
@@ -115,6 +118,7 @@
             "permission": "Permission",
             "menu": "Menu",
             "menuItem": "Menu Item",
+            "menuOverride": "Menu Override",
             "auditLog": "Audit Log",
             "setting": "Setting",
             "notification": "Notification"
@@ -199,10 +203,25 @@
             "insufficientPriority": "Cannot create a role with priority {priority}. Your minimum priority is {minPriority}",
             "insufficientPermissions": "Insufficient permissions to create global roles",
             "permissionEscalation": "Cannot assign permission '{permission}' that you do not have",
-            "fallbackMustBeSameTenant": "Fallback role must be in the same tenant"
+            "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
+            "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion"
       },
       "admin": {
             "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
             "cannotDeactivateProtected": "Cannot deactivate a protected admin"
+      },
+      "menu": {
+            "slugAlreadyExists": "Menu item with slug '{slug}' already exists",
+            "permissionRequired": "Permission '{permission}' is required for {scope} scope",
+            "cannotDetermineAdminId": "Cannot determine admin identity for user scope",
+            "tenantRequired": "Organization scope requires a tenant. Super admins should edit the base menu directly",
+            "invalidScope": "Invalid scope: {scope}",
+            "deleteOwnOverrides": "You can only delete your own user-scope overrides",
+            "deleteOwnTenantOverrides": "You can only delete overrides for your own tenant"
+      },
+      "recycleBin": {
+            "unknownEntityType": "Unknown entity type: {type}",
+            "notFound": "Deleted {entity} not found",
+            "noItems": "No items provided for bulk restore"
       }
 }

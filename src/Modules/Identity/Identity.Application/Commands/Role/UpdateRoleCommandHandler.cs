@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
@@ -17,6 +18,7 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
 
     public UpdateRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -24,7 +26,8 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer localizer
     )
     {
         _roleRepository = roleRepository;
@@ -33,6 +36,7 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(UpdateRoleCommand request, CancellationToken ct)
@@ -40,18 +44,21 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid role ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("role") }]
+            );
         }
 
         var role = await _roleRepository.GetByIdAsync(id, ct);
         if (role == null)
         {
-            return Error.NotFound("Role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
         if (role.IsSystem)
         {
-            return Error.Validation("Cannot modify system roles");
+            return Error.Validation(ErrorCodes.RoleSystemProtected, _l["role.cannotModifySystem"]);
         }
 
         // Priority validation: user cannot set higher priority (lower number) than their own
@@ -60,21 +67,30 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
             var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
             if (admin != null && admin.AdminRoles.Any())
             {
-                var userMinPriority = admin.AdminRoles
-                    .Where(ar => ar.Role != null)
+                var userMinPriority = admin
+                    .AdminRoles.Where(ar => ar.Role != null)
                     .Select(ar => ar.Role!.Priority)
                     .DefaultIfEmpty(int.MaxValue)
                     .Min();
-                
+
                 if (request.Priority < userMinPriority)
                 {
-                    return Error.Validation($"Cannot set role priority to {request.Priority}. Your minimum priority is {userMinPriority}.");
+                    return Error.Validation(
+                        ErrorCodes.RoleInsufficientPriority,
+                        _l[
+                            "role.insufficientPriority",
+                            new { priority = request.Priority, minPriority = userMinPriority }
+                        ]
+                    );
                 }
             }
         }
 
         // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.update", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "roles.update",
+            ct
+        );
         if (accessibleTenantIds != null)
         {
             // If role is global (TenantId is null), typically only super admins (accessibleTenantIds == null) can edit.
@@ -83,12 +99,12 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
             {
                 // I am restricted, but role is global. Can I edit global roles?
                 // Usually NO, unless I am Super Admin.
-                return Error.NotFound("Role not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
 
             if (!accessibleTenantIds.Contains(role.TenantId.Value))
             {
-                return Error.NotFound("Role not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
         }
 

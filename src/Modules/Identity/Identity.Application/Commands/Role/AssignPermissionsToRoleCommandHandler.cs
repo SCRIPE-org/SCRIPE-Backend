@@ -1,6 +1,7 @@
-using Core.Application.Common;
-using Core.Application.Messaging;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
@@ -8,13 +9,13 @@ using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 
-
 namespace Identity.Application.Commands.Role;
 
 /// <summary>
 /// Handler for assign permissions command
 /// </summary>
-public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<AssignPermissionsToRoleCommand, bool>
+public sealed class AssignPermissionsToRoleCommandHandler
+    : ICommandHandler<AssignPermissionsToRoleCommand, bool>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IPermissionRepository _permissionRepository;
@@ -25,17 +26,20 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
     private readonly IRoleAuditService _roleAuditService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public AssignPermissionsToRoleCommandHandler(
         IRoleRepository roleRepository,
         IPermissionRepository permissionRepository,
-        IRolePermissionRepository rolePermissionRepository, // Injected
+        IRolePermissionRepository rolePermissionRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IRoleAuditService roleAuditService,
         ITenantGuardianService guardianService,
-        IAdminPermissionCache permissionCache)
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
+    )
     {
         _roleRepository = roleRepository;
         _permissionRepository = permissionRepository;
@@ -46,21 +50,25 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         _roleAuditService = roleAuditService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
-    public async Task<Result<bool>> Handle(AssignPermissionsToRoleCommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(
+        AssignPermissionsToRoleCommand request,
+        CancellationToken ct
+    )
     {
         var roleId = _idEncryption.TryDecrypt(request.RoleId);
         if (!roleId.HasValue)
         {
-            return Error.NotFound("Role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
         // 1. Get Role (Validation only)
         var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
         if (role == null)
         {
-            return Error.NotFound("Role not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
         // Guardian validation: block permission changes on locked roles
@@ -71,29 +79,39 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         }
 
         // 2. Parse and validate new assignments
-        var userPermissionCodes = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var userPermissionCodes = _currentUser.Permissions.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        );
 
-        var validAssignments = new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
+        var validAssignments =
+            new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
         foreach (var assignment in request.Permissions)
         {
             var permissionId = _idEncryption.TryDecrypt(assignment.PermissionId);
-            if (!permissionId.HasValue) continue;
+            if (!permissionId.HasValue)
+                continue;
 
             // Verify permission exists and user has it
             var permission = await _permissionRepository.GetByIdAsync(permissionId.Value, ct);
-            if (permission == null) continue;
+            if (permission == null)
+                continue;
 
             var permissionCode = $"{permission.Resource}.{permission.Action}";
             if (!userPermissionCodes.Contains(permissionCode))
             {
-                return Error.Forbidden($"Cannot assign permission '{permissionCode}' that you do not have.");
+                return Error.Forbidden(
+                    ErrorCodes.PermissionEscalation,
+                    _l["role.permissionEscalation", new { permission = permissionCode }]
+                );
             }
 
-            validAssignments.Add((
-                permissionId.Value, 
-                assignment.ScopeOverride, 
-                assignment.RestrictedFields?.ToList()
-            ));
+            validAssignments.Add(
+                (
+                    permissionId.Value,
+                    assignment.ScopeOverride,
+                    assignment.RestrictedFields?.ToList()
+                )
+            );
         }
 
         // 3. Fetch existing permissions for Audit (AsNoTracking - purely for diffing)
@@ -103,7 +121,7 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
 
         // 4. "Nuke and Pave" Strategy using Direct DB Operations
         // This avoids Concurrency/GlobalFilter issues entirely.
-        
+
         // Step 4a: Hard Delete ALL permissions for this role (ignoring filters)
         await _roleRepository.RemoveAllPermissionsDirectAsync(role.Id, ct);
 
@@ -111,16 +129,19 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         var newRolePermissions = new List<RolePermission>();
         foreach (var (permId, scope, restrictions) in validAssignments)
         {
-            newRolePermissions.Add(new RolePermission
-            {
-                Id = Guid.NewGuid(),
-                RoleId = role.Id,
-                PermissionId = permId,
-                ScopeOverride = scope,
-                RestrictedFieldsJson = restrictions != null 
-                    ? System.Text.Json.JsonSerializer.Serialize(restrictions)
-                    : null
-            });
+            newRolePermissions.Add(
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    RoleId = role.Id,
+                    PermissionId = permId,
+                    ScopeOverride = scope,
+                    RestrictedFieldsJson =
+                        restrictions != null
+                            ? System.Text.Json.JsonSerializer.Serialize(restrictions)
+                            : null,
+                }
+            );
         }
 
         // Step 4c: Bulk Insert directly to DbSet
@@ -132,20 +153,23 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         // We don't need _unitOfWork.SaveChangesAsync() here because AddPermissionsDirectAsync does it internally.
         // However, if we were in a transaction, we'd commit here. The repo method calls SaveChangesAsync.
 
-        // Audit log 
+        // Audit log
         var newActiveIds = validAssignments.Select(x => x.PermissionId).ToList();
         var addedPermissions = newActiveIds.Except(oldPermissionIds).ToList();
         var removedPermissions = oldPermissionIds.Except(newActiveIds).ToList();
-        
+
         if (addedPermissions.Count > 0 || removedPermissions.Count > 0)
         {
-            await _roleAuditService.LogPermissionsChangeAsync(new RolePermissionsAuditEvent(
-                RoleId: roleId.Value,
-                AddedPermissionIds: addedPermissions,
-                RemovedPermissionIds: removedPermissions,
-                ModifiedBy: _currentUser.Id,
-                OccurredAt: DateTime.UtcNow
-            ), ct);
+            await _roleAuditService.LogPermissionsChangeAsync(
+                new RolePermissionsAuditEvent(
+                    RoleId: roleId.Value,
+                    AddedPermissionIds: addedPermissions,
+                    RemovedPermissionIds: removedPermissions,
+                    ModifiedBy: _currentUser.Id,
+                    OccurredAt: DateTime.UtcNow
+                ),
+                ct
+            );
         }
 
         // Invalidate permission cache for all admins with this role
@@ -155,4 +179,3 @@ public sealed class AssignPermissionsToRoleCommandHandler : ICommandHandler<Assi
         return true;
     }
 }
-

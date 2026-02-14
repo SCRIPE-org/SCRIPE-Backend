@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -7,39 +8,57 @@ using MediatR;
 
 namespace Identity.Application.Commands.Tenant;
 
-public class UploadTenantLogoCommandHandler : IRequestHandler<UploadTenantLogoCommand, Result<string>>
+public class UploadTenantLogoCommandHandler
+    : IRequestHandler<UploadTenantLogoCommand, Result<string>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IFileService _fileService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public UploadTenantLogoCommandHandler(
         ITenantRepository tenantRepository,
         IFileService fileService,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
+    )
     {
         _tenantRepository = tenantRepository;
         _fileService = fileService;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(UploadTenantLogoCommand request, CancellationToken cancellationToken)
+    public async Task<Result<string>> Handle(
+        UploadTenantLogoCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var decryptedId = _idEncryption.Decrypt(request.TenantId);
         if (decryptedId == Guid.Empty)
         {
-            return Result.Failure<string>(Error.NotFound("Tenant", "Invalid tenant ID"));
+            return Result.Failure<string>(
+                Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                )
+            );
         }
 
         // Use GetByIdWithSettingsAsync to ensure Settings are loaded
         // This prevents creating a duplicate settings record and violating unique constraints
-        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(decryptedId, cancellationToken);
+        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(
+            decryptedId,
+            cancellationToken
+        );
         if (tenant == null)
         {
-            return Result.Failure<string>(Error.NotFound("Tenant", "Tenant not found"));
+            return Result.Failure<string>(
+                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"))
+            );
         }
 
         // Generate filename based on Tenant Code as requested
@@ -75,7 +94,7 @@ public class UploadTenantLogoCommandHandler : IRequestHandler<UploadTenantLogoCo
         }
         catch (Exception ex)
         {
-            return Result.Failure<string>(Error.Problem("Failed to upload logo: " + ex.Message));
+            return Result.Failure<string>(Error.Problem(_l["tenant.logoUploadFailed"]));
         }
     }
 }

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -20,6 +21,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
 
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -28,7 +30,8 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer localizer
     )
     {
         _roleRepository = roleRepository;
@@ -38,6 +41,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     public async Task<Result<string>> Handle(CreateRoleCommand request, CancellationToken ct)
@@ -50,15 +54,21 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
             if (admin != null && admin.AdminRoles.Any())
             {
-                var userMinPriority = admin.AdminRoles
-                    .Where(ar => ar.Role != null)
+                var userMinPriority = admin
+                    .AdminRoles.Where(ar => ar.Role != null)
                     .Select(ar => ar.Role!.Priority)
                     .DefaultIfEmpty(int.MaxValue)
                     .Min();
-                
+
                 if (request.Priority < userMinPriority)
                 {
-                    return Error.Validation($"Cannot create a role with priority {request.Priority}. Your minimum priority is {userMinPriority}.");
+                    return Error.Validation(
+                        ErrorCodes.RoleInsufficientPriority,
+                        _l[
+                            "role.insufficientPriority",
+                            new { priority = request.Priority, minPriority = userMinPriority }
+                        ]
+                    );
                 }
             }
         }
@@ -69,29 +79,44 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
             if (!tenantId.HasValue)
             {
-                return Error.Validation("Invalid tenant ID");
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
             }
 
             // Validate Data Scope
-            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.create", ct);
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "roles.create",
+                ct
+            );
             if (accessibleTenantIds != null)
             {
                 if (!accessibleTenantIds.Contains(tenantId.Value))
                 {
                     // Disguise as validation issue or not found
-                    return Error.Validation("Invalid tenant ID");
+                    return Error.Validation(
+                        ErrorCodes.InvalidId,
+                        _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                    );
                 }
             }
         }
         else
         {
             // Trying to create a GLOBAL role (TenantId = null)
-           var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.create", ct);
-           if (accessibleTenantIds != null)
-           {
-               // If I have any restriction, I cannot create global roles
-               return Error.Validation("Insufficient permissions to create global roles");
-           }
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "roles.create",
+                ct
+            );
+            if (accessibleTenantIds != null)
+            {
+                // If I have any restriction, I cannot create global roles
+                return Error.Validation(
+                    ErrorCodes.RoleInsufficientPriority,
+                    _l["role.insufficientPermissions"]
+                );
+            }
         }
 
         // ===== BUILD TENANT CODE PREFIX =====
@@ -107,7 +132,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
         // Check for duplicate code AFTER prefix is applied
         if (await _roleRepository.CodeExistsAsync(code, null, ct))
         {
-            return Error.Conflict($"Role with code '{code}' already exists");
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }
 
         var role = new Identity.Domain.Entities.Role

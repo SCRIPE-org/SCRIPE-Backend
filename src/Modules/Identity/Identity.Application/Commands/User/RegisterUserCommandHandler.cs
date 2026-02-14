@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -16,7 +17,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly Microsoft.Extensions.Localization.IStringLocalizer<Core.Application.Resources.SharedResources> _localizer;
+    private readonly ILocalizer _l;
 
     public RegisterUserCommandHandler(
         IUserRepository userRepository,
@@ -25,7 +26,8 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
         IUnitOfWork unitOfWork,
-        Microsoft.Extensions.Localization.IStringLocalizer<Core.Application.Resources.SharedResources> localizer)
+        ILocalizer localizer
+    )
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -33,19 +35,31 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
         _passwordHasher = passwordHasher;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
-        _localizer = localizer;
+        _l = localizer;
     }
 
-    public async Task<Result<TokenResponse>> Handle(RegisterUserCommand request, CancellationToken ct)
+    public async Task<Result<TokenResponse>> Handle(
+        RegisterUserCommand request,
+        CancellationToken ct
+    )
     {
         if (await _userRepository.UsernameExistsAsync(request.Username, null, ct))
         {
-            return Error.Conflict(_localizer["Username_Already_Exists"]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = _l["fields.username"] }]
+            );
         }
 
-        if (!string.IsNullOrEmpty(request.Email) && await _userRepository.EmailExistsAsync(request.Email, null, ct))
+        if (
+            !string.IsNullOrEmpty(request.Email)
+            && await _userRepository.EmailExistsAsync(request.Email, null, ct)
+        )
         {
-            return Error.Conflict(_localizer["Email_Already_Exists"]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = _l["fields.email"] }]
+            );
         }
 
         if (request.TenantId.HasValue)
@@ -53,7 +67,10 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             var tenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
             if (tenant == null)
             {
-                return Error.Validation("Invalid Tenant ID provided");
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
             }
         }
 
@@ -66,7 +83,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             PhoneNumber = request.PhoneNumber,
             TenantId = request.TenantId,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
         };
 
         await _userRepository.AddAsync(user, ct);
@@ -81,7 +98,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsActive = true
+            IsActive = true,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);

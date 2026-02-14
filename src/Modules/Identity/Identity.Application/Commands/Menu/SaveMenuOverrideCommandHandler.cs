@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
@@ -13,18 +14,21 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
     public SaveMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
         IMenuItemRepository menuItemRepository,
         ICurrentUser currentUser,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
     )
     {
         _overrideRepository = overrideRepository;
         _menuItemRepository = menuItemRepository;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
+        _l = localizer;
     }
 
     public async Task<Result<Guid>> Handle(SaveMenuOverrideCommand request, CancellationToken ct)
@@ -32,7 +36,7 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
         // 1. Validate menu item exists
         var menuItem = await _menuItemRepository.GetByIdAsync(request.MenuItemId, ct);
         if (menuItem == null)
-            return Error.NotFound("MenuItem", request.MenuItemId);
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuItem"));
 
         // 2. Per-scope permission check (super admins bypass)
         if (!_currentUser.IsSuperAdmin)
@@ -46,7 +50,11 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
 
             if (!_currentUser.HasPermission(requiredPermission))
                 return Error.Forbidden(
-                    $"Permission '{requiredPermission}' is required for {request.Scope} scope"
+                    ErrorCodes.Forbidden,
+                    _l[
+                        "menu.permissionRequired",
+                        new { permission = requiredPermission, scope = request.Scope }
+                    ]
                 );
         }
 
@@ -59,20 +67,23 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
             case MenuOverrideScope.User:
                 adminId = _currentUser.Id;
                 if (!adminId.HasValue)
-                    return Error.Validation("Cannot determine AdminId for User scope");
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        _l["menu.cannotDetermineAdminId"]
+                    );
                 break;
 
             case MenuOverrideScope.Tenant:
                 tenantId = _currentUser.TenantId;
                 if (!tenantId.HasValue)
-                    return Error.Validation(
-                        "Organization scope requires a tenant. "
-                            + "Super admins should edit the base menu directly."
-                    );
+                    return Error.Validation(ErrorCodes.ValidationFailed, _l["menu.tenantRequired"]);
                 break;
 
             default:
-                return Error.Validation($"Invalid scope: {request.Scope}");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["menu.invalidScope", new { scope = request.Scope }]
+                );
         }
 
         // 4. Handle parent override sentinel:

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
@@ -15,18 +16,21 @@ public sealed class UnlockUserCommandHandler : ICommandHandler<UnlockUserCommand
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ILocalizer _l;
 
     public UnlockUserCommandHandler(
         IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ILocalizer localizer
     )
     {
         _userRepository = userRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(UnlockUserCommand request, CancellationToken ct)
@@ -34,22 +38,28 @@ public sealed class UnlockUserCommandHandler : ICommandHandler<UnlockUserCommand
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
         {
-            return Error.NotFound("Invalid user ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
+            );
         }
 
         var user = await _userRepository.GetByIdAsync(id, ct);
         if (user == null || user.IsDeleted)
         {
-            return Error.NotFound("User not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("users.update", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "users.update",
+            ct
+        );
         if (accessibleTenantIds != null)
         {
             if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
             {
-                return Error.NotFound("User not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
         }
 

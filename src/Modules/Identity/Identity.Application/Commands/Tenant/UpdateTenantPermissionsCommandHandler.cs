@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -24,6 +25,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public UpdateTenantPermissionsCommandHandler(
         ITenantRepository tenantRepository,
@@ -35,7 +37,8 @@ public sealed class UpdateTenantPermissionsCommandHandler
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
@@ -48,6 +51,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
         _currentUser = currentUser;
         _auditService = auditService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(UpdateTenantPermissionsCommand request, CancellationToken ct)
@@ -57,7 +61,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
         if (tenant == null)
         {
-            return Error.NotFound("Tenant not found");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Validate Data Scope - can user modify this tenant?
@@ -67,7 +71,10 @@ public sealed class UpdateTenantPermissionsCommandHandler
         );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
         {
-            return Error.Forbidden("You don't have permission to modify this tenant");
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         // Get all permissions for lookup
@@ -81,7 +88,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
             var permId = _idEncryption.Decrypt(encryptedId);
             if (!permissionLookup.ContainsKey(permId))
             {
-                return Error.NotFound($"Permission not found: {encryptedId}");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
             }
             requestedPermissionIds.Add(permId);
         }
@@ -100,7 +107,11 @@ public sealed class UpdateTenantPermissionsCommandHandler
                 if (!currentUserPermissionCodes.Contains(permission.PermissionCode))
                 {
                     return Error.Forbidden(
-                        $"Cannot assign permission '{permission.PermissionCode}' that you don't have"
+                        ErrorCodes.PermissionEscalation,
+                        _l[
+                            "role.permissionEscalation",
+                            new { permission = permission.PermissionCode }
+                        ]
                     );
                 }
             }

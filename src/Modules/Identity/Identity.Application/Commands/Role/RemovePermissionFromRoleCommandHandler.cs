@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
@@ -17,13 +18,15 @@ public sealed class RemovePermissionFromRoleCommandHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public RemovePermissionFromRoleCommandHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _roleRepository = roleRepository;
@@ -31,6 +34,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(RemovePermissionFromRoleCommand request, CancellationToken ct)
@@ -40,7 +44,10 @@ public sealed class RemovePermissionFromRoleCommandHandler
 
         if (roleId == Guid.Empty || permissionId == Guid.Empty)
         {
-            return Error.NotFound("Invalid role or permission ID");
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("role") }]
+            );
         }
 
         var role = await _roleRepository.GetWithPermissionsAsync(roleId, ct);
@@ -50,18 +57,21 @@ public sealed class RemovePermissionFromRoleCommandHandler
         }
 
         // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.update", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "roles.update",
+            ct
+        );
         if (accessibleTenantIds != null)
         {
-             if (!role.TenantId.HasValue)
+            if (!role.TenantId.HasValue)
             {
                 // Can only remove permission from global roles if I am super admin
-                return Error.NotFound("Role not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
 
             if (!accessibleTenantIds.Contains(role.TenantId.Value))
             {
-                return Error.NotFound("Role not found");
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
         }
 
@@ -70,7 +80,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
         );
         if (rolePermission == null)
         {
-            return Error.NotFound("Permission not assigned to this role");
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
         }
 
         role.RolePermissions.Remove(rolePermission);

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -10,11 +11,17 @@ public sealed class CloneRoleCommandHandler : ICommandHandler<CloneRoleCommand, 
 {
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
 
-    public CloneRoleCommandHandler(IRoleRepository roleRepository, ICurrentUser currentUser)
+    public CloneRoleCommandHandler(
+        IRoleRepository roleRepository,
+        ICurrentUser currentUser,
+        ILocalizer localizer
+    )
     {
         _roleRepository = roleRepository;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     public async Task<Result<Guid>> Handle(CloneRoleCommand request, CancellationToken ct)
@@ -22,7 +29,7 @@ public sealed class CloneRoleCommandHandler : ICommandHandler<CloneRoleCommand, 
         // 1. Load source role with permissions
         var sourceRole = await _roleRepository.GetWithPermissionsAsync(request.SourceRoleId, ct);
         if (sourceRole == null)
-            return Error.NotFound("Role", request.SourceRoleId);
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         // 2. Generate unique code
         var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");

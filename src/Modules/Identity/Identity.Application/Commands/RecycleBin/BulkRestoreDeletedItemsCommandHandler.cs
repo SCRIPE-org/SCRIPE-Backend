@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -24,16 +25,19 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public BulkRestoreDeletedItemsCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _recycleBinRepository = recycleBinRepository;
         _idEncryption = idEncryption;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result<int>> Handle(
@@ -42,7 +46,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
     )
     {
         if (request.Items == null || request.Items.Count == 0)
-            return Error.Validation("No items provided for bulk restore");
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["recycleBin.noItems"]);
 
         int restoredCount = 0;
 

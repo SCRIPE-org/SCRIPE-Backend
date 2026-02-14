@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -20,16 +21,19 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ILocalizer _l;
 
     public RestoreDeletedItemCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        ILocalizer localizer
     )
     {
         _recycleBinRepository = recycleBinRepository;
         _idEncryption = idEncryption;
         _permissionCache = permissionCache;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(RestoreDeletedItemCommand request, CancellationToken ct)
@@ -37,7 +41,10 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
         {
-            return Error.Validation("Invalid ID");
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = "" }]
+            );
         }
 
         var entityType = request.EntityType.ToLowerInvariant();
@@ -48,7 +55,10 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
             "admin" => await RestoreAdminAsync(id, ct),
             "user" => await RestoreUserAsync(id, ct),
             "role" => await RestoreRoleAsync(id, ct),
-            _ => Error.Validation($"Unknown entity type: {request.EntityType}"),
+            _ => Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["recycleBin.unknownEntityType", new { type = request.EntityType }]
+            ),
         };
     }
 
@@ -56,7 +66,10 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
     {
         var entity = await _recycleBinRepository.RestoreTenantAsync(id, ct);
         if (entity == null)
-            return Error.NotFound("Deleted tenant not found");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["recycleBin.notFound", new { entity = _l.Entity("tenant") }]
+            );
 
         // Cascade-restore all child entities (admins, roles, users) and re-apply guardian flags
         await _recycleBinRepository.CascadeRestoreTenantChildrenAsync(id, ct);
@@ -71,7 +84,10 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
     {
         var entity = await _recycleBinRepository.RestoreAdminAsync(id, ct);
         if (entity == null)
-            return Error.NotFound("Deleted admin not found");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["recycleBin.notFound", new { entity = _l.Entity("admin") }]
+            );
 
         // Clear the empty-permission cache entry so next request loads real permissions
         _permissionCache.InvalidateAdmin(id);
@@ -81,14 +97,22 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
     private async Task<Result> RestoreUserAsync(Guid id, CancellationToken ct)
     {
         var entity = await _recycleBinRepository.RestoreUserAsync(id, ct);
-        return entity != null ? Result.Success() : Error.NotFound("Deleted user not found");
+        return entity != null
+            ? Result.Success()
+            : Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["recycleBin.notFound", new { entity = _l.Entity("user") }]
+            );
     }
 
     private async Task<Result> RestoreRoleAsync(Guid id, CancellationToken ct)
     {
         var entity = await _recycleBinRepository.RestoreRoleAsync(id, ct);
         if (entity == null)
-            return Error.NotFound("Deleted role not found");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["recycleBin.notFound", new { entity = _l.Entity("role") }]
+            );
 
         // Admins with this role need their cached permissions updated
         _permissionCache.InvalidateAll();

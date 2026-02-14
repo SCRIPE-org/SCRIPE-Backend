@@ -67,7 +67,10 @@
             "noSettingsForSystem": "مديرو النظام ليس لديهم إعدادات مستأجر",
             "noSettingsForSystemUseManagement": "مديرو النظام ليس لديهم إعدادات مستأجر. استخدم صفحة إدارة المستأجرين لتكوين إعدادات مستأجر محدد",
             "cannotDeleteWithChildren": "لا يمكن حذف مستأجر لديه مستأجرين فرعيين. احذف الفرعيين أولاً",
-            "permissionModifyDenied": "ليس لديك صلاحية لتعديل هذا المستأجر"
+            "permissionModifyDenied": "ليس لديك صلاحية لتعديل هذا المستأجر",
+            "cannotDeleteWithDescendants": "لا يمكن حذف المستأجر مع وجود {count} فرع(فروع). عيّن CascadeChildren=true لحذف التسلسل الهرمي بالكامل",
+            "cascadeDeletePermissionRequired": "ليس لديك صلاحية حذف التسلسلات الهرمية للمستأجرين",
+            "logoUploadFailed": "فشل في رفع شعار المستأجر"
       },
       "file": {
             "typeNotAllowed": "نوع الملف '{extension}' غير مسموح به. الأنواع المسموحة: {allowed}",
@@ -115,6 +118,7 @@
             "permission": "الصلاحية",
             "menu": "القائمة",
             "menuItem": "عنصر القائمة",
+            "menuOverride": "تعديل القائمة",
             "auditLog": "سجل المراقبة",
             "setting": "الإعداد",
             "notification": "الإشعار"
@@ -199,10 +203,25 @@
             "insufficientPriority": "لا يمكن إنشاء دور بأولوية {priority}. أقل أولوية لديك هي {minPriority}",
             "insufficientPermissions": "صلاحيات غير كافية لإنشاء أدوار عامة",
             "permissionEscalation": "لا يمكن تعيين الصلاحية '{permission}' التي لا تملكها",
-            "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر"
+            "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر",
+            "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف"
       },
       "admin": {
             "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
             "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي"
+      },
+      "menu": {
+            "slugAlreadyExists": "عنصر القائمة بالمعرف '{slug}' موجود بالفعل",
+            "permissionRequired": "الصلاحية '{permission}' مطلوبة لنطاق {scope}",
+            "cannotDetermineAdminId": "لا يمكن تحديد هوية المشرف لنطاق المستخدم",
+            "tenantRequired": "نطاق المؤسسة يتطلب مستأجراً. على مديري النظام تعديل القائمة الأساسية مباشرة",
+            "invalidScope": "نطاق غير صالح: {scope}",
+            "deleteOwnOverrides": "يمكنك فقط حذف تعديلات نطاق المستخدم الخاصة بك",
+            "deleteOwnTenantOverrides": "يمكنك فقط حذف تعديلات المستأجر الخاص بك"
+      },
+      "recycleBin": {
+            "unknownEntityType": "نوع كيان غير معروف: {type}",
+            "notFound": "{entity} المحذوف غير موجود",
+            "noItems": "لم يتم تقديم عناصر للاستعادة المجمعة"
       }
 }
