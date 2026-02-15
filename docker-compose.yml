@@ -6,13 +6,30 @@
 #   docker compose down --remove-orphans    # Stop everything
 #   docker compose logs -f identity         # Follow service logs
 #
+# Observability:
+#   Aspire Dashboard: http://localhost:18888 (traces, metrics, logs for all services)
+#
 # App config comes from appsettings.json (baked into the image).
 # Only Docker-networking overrides are set here:
 #   - Redis/RabbitMQ use container hostnames instead of localhost
 #   - Database connections use host.docker.internal to reach host DBs
+#   - OTLP sends telemetry to the Aspire Dashboard container
 # ==============================================================================
 
 services:
+  # ── Aspire Dashboard (Traces + Metrics + Logs) ──
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
+    container_name: nexora-aspire-dashboard
+    ports:
+      - "18888:18888" # Dashboard UI
+      - "4317:18889" # OTLP gRPC (external access for local dev)
+    environment:
+      - DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
+      - DASHBOARD__OTLP__PRIMARYAPIKEY=""
+    networks:
+      - nexora-network
+
   # ── API Gateway (YARP Reverse Proxy) — Port 5000 ──
   gateway:
     build:
@@ -36,11 +53,15 @@ services:
       # SQL Server modules: Windows Auth → SQL Auth via host.docker.internal
       - Database__Modules__Inventory__ConnectionString=Server=host.docker.internal\SEIF;Database=Inventory;User Id=sa;Password=15987412;TrustServerCertificate=True;
       - Database__Modules__Orders__ConnectionString=Server=host.docker.internal\SEIF;Database=Orders;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      # Observability: send telemetry to Aspire Dashboard
+      - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
       redis:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
     networks:
       - nexora-network
 
@@ -58,11 +79,15 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
       - Database__ConnectionString=Data Source=//host.docker.internal:1521/XEPDB1;User Id=CQRS;Password=cqrs;
+      # Observability: send telemetry to Aspire Dashboard
+      - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
       redis:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
     networks:
       - nexora-network
 
@@ -80,11 +105,15 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # SQL Server: .\Seif → host.docker.internal\SEIF with SQL Auth
       - Database__Modules__Inventory__ConnectionString=Server=host.docker.internal\SEIF;Database=Inventory;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      # Observability: send telemetry to Aspire Dashboard
+      - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
       redis:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
     networks:
       - nexora-network
 
@@ -102,11 +131,15 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # SQL Server: .\Seif → host.docker.internal\SEIF with SQL Auth
       - Database__Modules__Orders__ConnectionString=Server=host.docker.internal\SEIF;Database=Orders;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      # Observability: send telemetry to Aspire Dashboard
+      - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
       redis:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
     networks:
       - nexora-network
 

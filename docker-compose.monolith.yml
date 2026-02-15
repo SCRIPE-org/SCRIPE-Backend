@@ -5,9 +5,25 @@
 #   docker compose -f docker-compose.monolith.yml up -d
 #
 # Architecture.Mode = "Monolith" (default, no config change needed).
+#
+# Observability:
+#   Aspire Dashboard: http://localhost:18888 (traces, metrics, logs)
 # ==============================================================================
 
 services:
+  # ── Aspire Dashboard (Traces + Metrics + Logs) ──
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
+    container_name: nexora-aspire-dashboard
+    ports:
+      - "18888:18888" # Dashboard UI
+      - "4317:18889" # OTLP gRPC (external access for local dev)
+    environment:
+      - DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
+      - DASHBOARD__OTLP__PRIMARYAPIKEY=""
+    networks:
+      - nexora-network
+
   # ── NEXORA API (All Modules in One Process) ──
   api:
     build:
@@ -22,10 +38,14 @@ services:
       - Database__Provider=SqlServer
       - Cache__Mode=Redis
       - Cache__RedisConnectionString=redis:6379
+      # Observability: send telemetry to Aspire Dashboard
+      - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
       database:
         condition: service_healthy
       redis:
+        condition: service_started
+      aspire-dashboard:
         condition: service_started
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8080/health/live" ]

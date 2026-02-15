@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Serilog.Context;
 
 namespace API.Middleware;
@@ -5,7 +6,7 @@ namespace API.Middleware;
 /// <summary>
 /// Middleware that ensures every request has a Correlation ID.
 /// If the client sends X-Correlation-ID header, it's used; otherwise, one is generated.
-/// The ID is pushed to Serilog context so all logs include it.
+/// The ID is pushed to Serilog context and OpenTelemetry Activity so all logs and traces include it.
 /// </summary>
 public class CorrelationIdMiddleware
 {
@@ -30,8 +31,18 @@ public class CorrelationIdMiddleware
         // Add to response headers so client can see it
         context.Response.Headers[CorrelationIdHeader] = correlationId;
 
+        // Bridge to OpenTelemetry: tag the current trace span with our correlation ID
+        var activity = Activity.Current;
+        if (activity != null)
+        {
+            activity.SetTag("nexora.correlation_id", correlationId);
+        }
+
         // Push to Serilog context - ALL logs in this request will include this ID
         using (LogContext.PushProperty("CorrelationId", correlationId))
+        // Also push TraceId/SpanId from OTel so logs correlate with traces
+        using (LogContext.PushProperty("TraceId", activity?.TraceId.ToString() ?? ""))
+        using (LogContext.PushProperty("SpanId", activity?.SpanId.ToString() ?? ""))
         {
             await _next(context);
         }

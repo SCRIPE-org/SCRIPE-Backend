@@ -5,6 +5,7 @@ using API.Health;
 using API.Middleware;
 using Core.Application;
 using Core.Infrastructure;
+using Core.Infrastructure.Observability;
 using Core.Infrastructure.Settings;
 using Identity.Application;
 using Identity.Infrastructure;
@@ -40,6 +41,8 @@ var isGateway = moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase)
 
 // Core Infrastructure: always register (ICurrentUser, Audit, Cache, etc.)
 // This was previously called inside AddIdentityModule — now independent
+// OpenTelemetry Observability (tracing, metrics, log correlation)
+builder.Services.AddNexoraObservability(builder.Configuration);
 builder.Services.AddCoreInfrastructure(builder.Configuration);
 
 // Collect MediatR assembly markers for active modules
@@ -102,6 +105,9 @@ app.UseSecurityConfiguration(builder.Configuration);
 
 // Correlation ID for request tracing (all logs will include this ID)
 app.UseCorrelationId();
+
+// OpenTelemetry: enrich traces with nexora.module, nexora.tenant_id, nexora.user_id
+app.UseObservabilityMiddleware();
 
 app.UseHttpsRedirection();
 
