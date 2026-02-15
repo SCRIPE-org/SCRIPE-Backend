@@ -4,11 +4,11 @@ using Core.Domain.Enums;
 using Core.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace Identity.Infrastructure.Persistence.Repositories;
+namespace Core.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Notification repository backed by IdentityDbContext.
-/// Implements INotificationRepository (Core.Application).
+/// Notification repository backed by any DbContext implementing INotificationDbContext.
+/// Can be registered by any module (Identity, Orders, etc.).
 /// </summary>
 public sealed class NotificationRepository : INotificationRepository
 {
@@ -115,8 +115,8 @@ public sealed class NotificationRepository : INotificationRepository
 }
 
 /// <summary>
-/// Notification preference repository backed by IdentityDbContext.
-/// Implements INotificationPreferenceRepository (Core.Application).
+/// Notification preference repository backed by any DbContext implementing INotificationDbContext.
+/// Can be registered by any module (Identity, Orders, etc.).
 /// </summary>
 public sealed class NotificationPreferenceRepository : INotificationPreferenceRepository
 {

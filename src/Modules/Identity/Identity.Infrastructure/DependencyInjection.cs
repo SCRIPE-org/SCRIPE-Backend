@@ -79,9 +79,15 @@ public static class DependencyInjection
             sp.GetRequiredService<IdentityDbContext>()
         );
 
-        // Register Notification Repositories (same pattern as AuditLogRepository)
-        services.AddScoped<INotificationRepository, NotificationRepository>();
-        services.AddScoped<INotificationPreferenceRepository, NotificationPreferenceRepository>();
+        // Register Notification Repositories (in Core.Infrastructure — shared across modules)
+        services.AddScoped<
+            INotificationRepository,
+            Core.Infrastructure.Persistence.Repositories.NotificationRepository
+        >();
+        services.AddScoped<
+            INotificationPreferenceRepository,
+            Core.Infrastructure.Persistence.Repositories.NotificationPreferenceRepository
+        >();
 
         // Register core services
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
