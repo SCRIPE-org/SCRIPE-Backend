@@ -1,3 +1,4 @@
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,15 +34,21 @@ public static class DatabaseExtensions
 
         var provider = options.GetProvider();
 
-        services.AddDbContext<TContext>(dbOptions =>
-        {
-            ConfigureProvider(
-                dbOptions,
-                options,
-                provider,
-                migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
-            );
-        });
+        services.AddDbContext<TContext>(
+            (sp, dbOptions) =>
+            {
+                ConfigureProvider(
+                    dbOptions,
+                    options,
+                    provider,
+                    migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
+                );
+
+                // Wire AuditableEntityInterceptor so ALL entity changes are tracked
+                // and written to the centralized AuditLogs table (in Identity DB)
+                dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
+            }
+        );
 
         // Store options for use in DbContext
         services.AddSingleton(options);
@@ -110,6 +117,10 @@ public static class DatabaseExtensions
                     provider,
                     migrationAssembly ?? typeof(TContext).Assembly.GetName().Name
                 );
+
+                // Wire AuditableEntityInterceptor so ALL entity changes are tracked
+                // and written to the centralized AuditLogs table (in Identity DB)
+                dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
             }
         );
 

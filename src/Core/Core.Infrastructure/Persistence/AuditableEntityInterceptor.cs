@@ -1,40 +1,40 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
-using Core.Domain.Primitives;
 using Core.Domain.Entities;
+using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Core.Infrastructure.Persistence;
 
 /// <summary>
-/// EF Core interceptor that automatically sets audit fields on save.
-/// Also handles automatic writing to AuditLogs via IAuditService.
+/// EF Core interceptor that writes entity change events to the centralized AuditLogs table.
+///
+/// IMPORTANT ARCHITECTURE NOTES:
+/// - This interceptor is auto-wired to ALL module DbContexts via DatabaseExtensions.
+/// - It ONLY writes to AuditLogs (via IAuditService). It does NOT set entity timestamps.
+/// - Entity timestamps (CreatedAt, ModifiedAt, etc.) are handled by BaseDbContext.HandleAuditableEntities().
+/// - AuditLogs are always written to Identity's DB (IAuditDbContext → IdentityDbContext).
+/// - If IAuditDbContext is not registered (e.g., microservice without Identity), audit writes are silently skipped.
 /// </summary>
 public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 {
-    private readonly ICurrentUser _currentUser;
-    private readonly IDateTimeProvider _dateTime;
     private readonly IAuditService _auditService;
 
-    public AuditableEntityInterceptor(
-        ICurrentUser currentUser,
-        IDateTimeProvider dateTime,
-        IAuditService auditService)
+    public AuditableEntityInterceptor(IAuditService auditService)
     {
-        _currentUser = currentUser;
-        _dateTime = dateTime;
         _auditService = auditService;
     }
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (eventData.Context is not null)
         {
-            await UpdateAuditableEntitiesAsync(eventData.Context, cancellationToken);
+            await WriteAuditLogsAsync(eventData.Context, cancellationToken);
         }
 
         return await base.SavingChangesAsync(eventData, result, cancellationToken);
@@ -42,26 +42,30 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
-        InterceptionResult<int> result)
+        InterceptionResult<int> result
+    )
     {
         if (eventData.Context is not null)
         {
-            UpdateAuditableEntitiesAsync(eventData.Context).GetAwaiter().GetResult();
+            WriteAuditLogsAsync(eventData.Context).GetAwaiter().GetResult();
         }
 
         return base.SavingChanges(eventData, result);
     }
 
-    private async Task UpdateAuditableEntitiesAsync(DbContext context, CancellationToken ct = default)
+    /// <summary>
+    /// Capture entity changes from the ChangeTracker and write AuditLog entries.
+    /// This does NOT modify entity timestamps — that's BaseDbContext's responsibility.
+    /// </summary>
+    private async Task WriteAuditLogsAsync(DbContext context, CancellationToken ct = default)
     {
         var entries = context.ChangeTracker.Entries<IAuditable>().ToList();
-        var userId = _currentUser.UserIdOrDefault;
-        var now = _dateTime.UtcNow;
 
         foreach (var entry in entries)
         {
-            // Skip AuditLog entities to prevent recursion
-            if (entry.Entity is AuditLog) continue;
+            // Skip AuditLog entities to prevent infinite recursion
+            if (entry.Entity is AuditLog)
+                continue;
 
             string eventType = "";
             string? oldValues = null;
@@ -71,15 +75,18 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
             switch (entry.State)
             {
                 case EntityState.Added:
-                    entry.Entity.SetCreated(userId);
                     eventType = AuditEventTypes.Create;
-                    newValues = SerializeValues(entry.CurrentValues.Properties.ToDictionary(p => p.Name, p => entry.CurrentValues[p]));
+                    newValues = SerializeValues(
+                        entry.CurrentValues.Properties.ToDictionary(
+                            p => p.Name,
+                            p => entry.CurrentValues[p]
+                        )
+                    );
                     break;
 
                 case EntityState.Modified:
-                    entry.Entity.SetModified(userId);
                     eventType = AuditEventTypes.Update;
-                    
+
                     var properties = entry.OriginalValues.Properties;
                     var oldDict = new Dictionary<string, object?>();
                     var newDict = new Dictionary<string, object?>();
@@ -104,36 +111,53 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
                         newValues = SerializeValues(newDict);
                         changedProps = string.Join(", ", changedList);
                     }
+                    else
+                    {
+                        // No actual changes detected — skip audit log
+                        continue;
+                    }
                     break;
-                
-                // Note: Deleted state handled below in soft delete section
+
+                case EntityState.Deleted:
+                    // Note: Soft deletes are converted to Modified state by BaseDbContext.
+                    // This handles hard deletes only (rare, but captured).
+                    eventType = AuditEventTypes.Delete;
+                    oldValues = SerializeValues(
+                        entry.OriginalValues.Properties.ToDictionary(
+                            p => p.Name,
+                            p => entry.OriginalValues[p]
+                        )
+                    );
+                    break;
+
+                default:
+                    continue;
             }
 
             if (!string.IsNullOrEmpty(eventType))
             {
-               await _auditService.LogEntityChangeAsync(
-                   eventType,
-                   entry.Entity.GetType().Name,
-                   GetEntityId(entry.Entity),
-                   oldValues,
-                   newValues,
-                   changedProps,
-                   ct
-               );
+                await _auditService.LogEntityChangeAsync(
+                    eventType,
+                    entry.Entity.GetType().Name,
+                    GetEntityId(entry.Entity),
+                    oldValues,
+                    newValues,
+                    changedProps,
+                    ct
+                );
             }
         }
 
-        // Handle soft deletes
-        var softDeleteEntries = context.ChangeTracker.Entries<ISoftDeletable>()
+        // Handle soft deletes — these are entities that BaseDbContext converts from
+        // EntityState.Deleted to EntityState.Modified with IsDeleted = true.
+        // We need to capture them BEFORE BaseDbContext processes them (interceptor runs first).
+        var softDeleteEntries = context
+            .ChangeTracker.Entries<ISoftDeletable>()
             .Where(e => e.State == EntityState.Deleted)
             .ToList();
 
         foreach (var entry in softDeleteEntries)
         {
-            // Convert hard delete to soft delete
-            entry.State = EntityState.Modified;
-            entry.Entity.SoftDelete(userId);
-
             await _auditService.LogEntityChangeAsync(
                 AuditEventTypes.Delete,
                 entry.Entity.GetType().Name,
@@ -149,7 +173,9 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
     private string? GetEntityId(object entity)
     {
         var props = entity.GetType().GetProperties();
-        var idProp = props.FirstOrDefault(p => p.Name.Equals("Id", StringComparison.OrdinalIgnoreCase));
+        var idProp = props.FirstOrDefault(p =>
+            p.Name.Equals("Id", StringComparison.OrdinalIgnoreCase)
+        );
         return idProp?.GetValue(entity)?.ToString();
     }
 
