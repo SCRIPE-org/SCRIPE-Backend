@@ -1,3 +1,4 @@
+using Core.Infrastructure.BackgroundJobs;
 using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
@@ -109,8 +110,12 @@ public static class BackgroundJobsConfiguration
                 options.Queues = ["default", "emails", "critical"];
             });
 
-            // Register HardDeleteCleanupJob only when Identity module is loaded
-            // (it depends on IdentityDbContext which is only available in Identity containers)
+            // Register shared SoftDeleteCleanupOptions (used by all module cleanup jobs)
+            services.Configure<SoftDeleteCleanupOptions>(
+                configuration.GetSection(SoftDeleteCleanupOptions.SectionName)
+            );
+
+            // Register Identity cleanup job only when Identity module is loaded
             var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
             var identityLoaded =
                 string.IsNullOrEmpty(moduleName)
@@ -118,13 +123,7 @@ public static class BackgroundJobsConfiguration
 
             if (identityLoaded)
             {
-                services.Configure<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions>(
-                    configuration.GetSection(
-                        Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions.SectionName
-                    )
-                );
-
-                services.AddScoped<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupJob>();
+                services.AddScoped<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>();
             }
         } // Close if (settings.UseHangfire)
 
@@ -151,7 +150,19 @@ public static class BackgroundJobsConfiguration
             return;
         }
 
-        // Only register Identity-specific recurring jobs when Identity module is loaded
+        // Read shared cleanup options
+        var cleanupOptions =
+            configuration
+                .GetSection(SoftDeleteCleanupOptions.SectionName)
+                .Get<SoftDeleteCleanupOptions>()
+            ?? new SoftDeleteCleanupOptions();
+
+        if (!cleanupOptions.Enabled)
+        {
+            return;
+        }
+
+        // Register Identity cleanup job when Identity module is loaded
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
         var identityLoaded =
             string.IsNullOrEmpty(moduleName)
@@ -159,27 +170,16 @@ public static class BackgroundJobsConfiguration
 
         if (identityLoaded)
         {
-            var cleanupOptions =
-                configuration
-                    .GetSection(
-                        Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions.SectionName
-                    )
-                    .Get<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions>()
-                ?? new Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupOptions();
-
-            if (cleanupOptions.Enabled)
-            {
-                RecurringJob.AddOrUpdate<Identity.Infrastructure.BackgroundJobs.HardDeleteCleanupJob>(
-                    "hard-delete-cleanup",
-                    job => job.ExecuteAsync(CancellationToken.None),
-                    cleanupOptions.CronExpression,
-                    new RecurringJobOptions
-                    {
-                        TimeZone = TimeZoneInfo.Local,
-                        MisfireHandling = MisfireHandlingMode.Relaxed,
-                    }
-                );
-            }
+            RecurringJob.AddOrUpdate<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>(
+                "identity-soft-delete-cleanup",
+                job => job.ExecuteAsync(CancellationToken.None),
+                cleanupOptions.CronExpression,
+                new RecurringJobOptions
+                {
+                    TimeZone = TimeZoneInfo.Local,
+                    MisfireHandling = MisfireHandlingMode.Relaxed,
+                }
+            );
         }
     }
 

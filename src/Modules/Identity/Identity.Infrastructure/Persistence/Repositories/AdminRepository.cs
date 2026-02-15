@@ -219,7 +219,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         // Only set soft-delete flags. Guardian protection flags (IsProtected, etc.)
         // are preserved so they can be restored if the tenant is un-deleted.
-        // The HardDeleteCleanupJob.UnlockDeletedEntitiesAsync() clears them
+        // The IdentitySoftDeleteCleanupJob.PreCleanupAsync() clears them
         // right before permanent deletion.
         return await AsQueryable()
             .Where(a =>

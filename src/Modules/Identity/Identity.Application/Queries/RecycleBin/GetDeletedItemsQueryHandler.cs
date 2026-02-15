@@ -32,7 +32,7 @@ public sealed class GetDeletedItemsQueryHandler
         _recycleBinRepository = recycleBinRepository;
         _idEncryption = idEncryption;
         _retentionDays = configuration.GetValue(
-            "BackgroundJobs:HardDeleteCleanup:RetentionDays",
+            "BackgroundJobs:SoftDeleteCleanup:RetentionDays",
             30
         );
     }
