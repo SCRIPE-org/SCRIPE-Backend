@@ -1,6 +1,6 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.3.11505.172 d18.3
+VisualStudioVersion = 18.3.11505.172
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{A1B2C3D4-0001-0000-0000-000000000001}"
 EndProject
@@ -76,5 +76,8 @@ Global
 		{22222222-0002-0000-0000-000000000002} = {A1B2C3D4-0004-0000-0000-000000000004}
 		{22222222-0003-0000-0000-000000000003} = {A1B2C3D4-0004-0000-0000-000000000004}
 		{33333333-0001-0000-0000-000000000001} = {A1B2C3D4-0005-0000-0000-000000000005}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {7B026F6F-E63F-475D-82A3-FFA3772B2F99}
 	EndGlobalSection
 EndGlobal

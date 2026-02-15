@@ -56,7 +56,7 @@ public class NotificationsController : ControllerBase
         }
 
         var result = await _mediator.Send(
-            new GetNotificationsQuery(_currentUser.Id, page, pageSize, isRead, cat)
+            new GetNotificationsQuery(_currentUser.Id!.Value, page, pageSize, isRead, cat)
         );
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
@@ -69,7 +69,7 @@ public class NotificationsController : ControllerBase
     [ProducesResponseType(typeof(UnreadCountResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUnreadCount()
     {
-        var result = await _mediator.Send(new GetUnreadCountQuery(_currentUser.Id));
+        var result = await _mediator.Send(new GetUnreadCountQuery(_currentUser.Id!.Value));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
 
@@ -84,7 +84,7 @@ public class NotificationsController : ControllerBase
     )]
     public async Task<IActionResult> GetPreferences()
     {
-        var result = await _mediator.Send(new GetPreferencesQuery(_currentUser.Id));
+        var result = await _mediator.Send(new GetPreferencesQuery(_currentUser.Id!.Value));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
 
@@ -123,7 +123,7 @@ public class NotificationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> MarkAsRead(Guid id)
     {
-        var result = await _mediator.Send(new MarkAsReadCommand(id, _currentUser.Id));
+        var result = await _mediator.Send(new MarkAsReadCommand(id, _currentUser.Id!.Value));
         return result.IsSuccess ? NoContent() : NotFound(result.Error);
     }
 
@@ -135,7 +135,7 @@ public class NotificationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkAllAsRead()
     {
-        var result = await _mediator.Send(new MarkAllAsReadCommand(_currentUser.Id));
+        var result = await _mediator.Send(new MarkAllAsReadCommand(_currentUser.Id!.Value));
         return result.IsSuccess ? NoContent() : BadRequest(result.Error);
     }
 
@@ -160,7 +160,7 @@ public class NotificationsController : ControllerBase
     public async Task<IActionResult> UpdatePreferences([FromBody] UpdatePreferencesRequest request)
     {
         var result = await _mediator.Send(
-            new UpdatePreferencesCommand(_currentUser.Id, request.Preferences)
+            new UpdatePreferencesCommand(_currentUser.Id!.Value, request.Preferences)
         );
         return result.IsSuccess ? NoContent() : BadRequest(result.Error);
     }

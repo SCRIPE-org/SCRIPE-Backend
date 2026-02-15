@@ -4,6 +4,7 @@ using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Core.Infrastructure.Hubs;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
