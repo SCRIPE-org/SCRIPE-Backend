@@ -1,0 +1,28 @@
+using Core.Domain.Entities;
+
+namespace Core.Domain.Abstractions;
+
+/// <summary>
+/// Repository interface for sent email logs (audit trail).
+/// </summary>
+public interface ISentEmailLogRepository
+{
+    /// <summary>
+    /// Add a new sent email log entry.
+    /// </summary>
+    Task AddAsync(SentEmailLog log, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get paginated list of sent emails, most recent first.
+    /// </summary>
+    Task<(IReadOnlyList<SentEmailLog> Items, int Total)> GetAllAsync(
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Update an existing log entry (e.g., mark as sent/failed).
+    /// </summary>
+    Task UpdateAsync(SentEmailLog log, CancellationToken ct = default);
+}

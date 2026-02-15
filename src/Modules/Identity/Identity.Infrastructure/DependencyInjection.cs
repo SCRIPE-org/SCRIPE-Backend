@@ -11,6 +11,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
+using Identity.Infrastructure.Repositories;
 using Identity.Infrastructure.Services;
 using Identity.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -63,6 +64,11 @@ public static class DependencyInjection
         services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();
         services.AddScoped<IRecycleBinRepository, RecycleBinRepository>();
         services.AddScoped<ITenantMenuOverrideRepository, TenantMenuOverrideRepository>();
+
+        // Messaging & Communication Center (Phase 10)
+        services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();
+        services.AddScoped<ISentEmailLogRepository, SentEmailLogRepository>();
+        services.AddScoped<ITemplateRenderer, TemplateRenderer>();
 
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());

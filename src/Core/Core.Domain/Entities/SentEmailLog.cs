@@ -1,0 +1,87 @@
+using System.ComponentModel.DataAnnotations;
+using Core.Domain.Primitives;
+
+namespace Core.Domain.Entities;
+
+/// <summary>
+/// Audit log for manually sent emails — tracks who sent what to whom and when.
+/// </summary>
+public class SentEmailLog : AuditableEntity<Guid>
+{
+    /// <summary>
+    /// Recipient email address.
+    /// </summary>
+    [Required]
+    [MaxLength(200)]
+    public string To { get; set; } = null!;
+
+    /// <summary>
+    /// Email subject line.
+    /// </summary>
+    [Required]
+    [MaxLength(500)]
+    public string Subject { get; set; } = null!;
+
+    /// <summary>
+    /// Email body (HTML).
+    /// </summary>
+    [Required]
+    public string Body { get; set; } = null!;
+
+    /// <summary>
+    /// Delivery status: Pending, Sent, Failed
+    /// </summary>
+    public EmailDeliveryStatus Status { get; set; } = EmailDeliveryStatus.Pending;
+
+    /// <summary>
+    /// When the email was actually sent (null if still pending).
+    /// </summary>
+    public DateTime? SentAt { get; set; }
+
+    /// <summary>
+    /// Error message if delivery failed.
+    /// </summary>
+    [MaxLength(2000)]
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>
+    /// Admin who triggered this email send.
+    /// </summary>
+    public Guid SentByAdminId { get; set; }
+
+    /// <summary>
+    /// Template key used (null if freeform).
+    /// </summary>
+    [MaxLength(100)]
+    public string? TemplateKey { get; set; }
+
+    /// <summary>
+    /// Recipient type: Admin, User, or Custom email.
+    /// </summary>
+    public RecipientType RecipientType { get; set; }
+
+    /// <summary>
+    /// ID of the recipient admin/user (null if custom email).
+    /// </summary>
+    public Guid? RecipientId { get; set; }
+}
+
+/// <summary>
+/// Email delivery status.
+/// </summary>
+public enum EmailDeliveryStatus
+{
+    Pending = 0,
+    Sent = 1,
+    Failed = 2,
+}
+
+/// <summary>
+/// Type of email recipient.
+/// </summary>
+public enum RecipientType
+{
+    Admin = 0,
+    User = 1,
+    Custom = 2,
+}

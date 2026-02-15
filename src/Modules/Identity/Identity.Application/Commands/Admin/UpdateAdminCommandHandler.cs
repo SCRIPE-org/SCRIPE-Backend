@@ -93,6 +93,9 @@ public sealed class UpdateAdminCommandHandler : ICommandHandler<UpdateAdminComma
         if (request.PhoneNumber != null)
             admin.PhoneNumber = request.PhoneNumber;
 
+        if (request.Email != null)
+            admin.Email = request.Email;
+
         if (request.Notes != null)
             admin.Notes = request.Notes;
 

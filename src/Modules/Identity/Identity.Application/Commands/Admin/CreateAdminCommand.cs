@@ -12,6 +12,7 @@ public sealed record CreateAdminCommand(
     string? FirstName,
     string? LastName,
     string? PhoneNumber,
+    string? Email,
     string? Notes,
     List<string> RoleIds, // Required - at least one role
     Guid? TenantId = null

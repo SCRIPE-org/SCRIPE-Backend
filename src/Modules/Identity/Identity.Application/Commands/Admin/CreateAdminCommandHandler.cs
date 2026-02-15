@@ -151,6 +151,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             FirstName = request.FirstName,
             LastName = request.LastName,
             PhoneNumber = request.PhoneNumber,
+            Email = request.Email,
             Notes = request.Notes,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,

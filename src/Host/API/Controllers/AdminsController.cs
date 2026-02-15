@@ -164,6 +164,7 @@ public class AdminsController : ControllerBase
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
+            request.Email,
             request.Notes,
             request.RoleIds,
             tenantId
@@ -207,6 +208,7 @@ public class AdminsController : ControllerBase
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
+            request.Email,
             request.Notes,
             request.RoleIds,
             currentTenantId // Uses current user's tenant (null for system admins)
@@ -244,6 +246,7 @@ public class AdminsController : ControllerBase
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
+            request.Email,
             request.Notes,
             request.IsActive
         );

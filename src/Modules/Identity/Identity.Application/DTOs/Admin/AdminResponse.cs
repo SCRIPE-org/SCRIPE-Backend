@@ -9,6 +9,7 @@ public sealed record AdminResponse(
     string? FirstName,
     string? LastName,
     string? PhoneNumber,
+    string? Email,
     string? ProfileImageUrl,
     bool IsActive,
     DateTime? LastLoginAt,

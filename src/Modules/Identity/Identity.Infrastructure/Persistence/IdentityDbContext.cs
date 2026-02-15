@@ -47,6 +47,10 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
+    // Messaging & Communication Center (Phase 10)
+    public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
+    public DbSet<SentEmailLog> SentEmailLogs => Set<SentEmailLog>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -190,5 +194,35 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
             .Property(o => o.Scope)
             .HasConversion<string>()
             .HasMaxLength(50);
+
+        // MessageTemplate indexes
+        modelBuilder
+            .Entity<MessageTemplate>()
+            .HasIndex(t => new
+            {
+                t.Key,
+                t.Language,
+                t.TenantId,
+            })
+            .IsUnique();
+        modelBuilder
+            .Entity<MessageTemplate>()
+            .Property(t => t.Channel)
+            .HasConversion<string>()
+            .HasMaxLength(10);
+
+        // SentEmailLog indexes
+        modelBuilder.Entity<SentEmailLog>().HasIndex(l => l.SentByAdminId);
+        modelBuilder.Entity<SentEmailLog>().HasIndex(l => l.CreatedAt);
+        modelBuilder
+            .Entity<SentEmailLog>()
+            .Property(l => l.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+        modelBuilder
+            .Entity<SentEmailLog>()
+            .Property(l => l.RecipientType)
+            .HasConversion<string>()
+            .HasMaxLength(20);
     }
 }

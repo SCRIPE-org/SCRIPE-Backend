@@ -1,0 +1,44 @@
+using Core.Domain.Entities;
+
+namespace Core.Domain.Abstractions;
+
+/// <summary>
+/// Repository interface for message templates (email/SMS).
+/// </summary>
+public interface IMessageTemplateRepository
+{
+    /// <summary>
+    /// Get a template by key and language. Tenant-specific templates take priority over global ones.
+    /// </summary>
+    Task<MessageTemplate?> GetByKeyAsync(
+        string key,
+        string language,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get template by its ID.
+    /// </summary>
+    Task<MessageTemplate?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get paginated list of all templates with optional search.
+    /// </summary>
+    Task<(IReadOnlyList<MessageTemplate> Items, int Total)> GetAllAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Add a new template.
+    /// </summary>
+    Task AddAsync(MessageTemplate template, CancellationToken ct = default);
+
+    /// <summary>
+    /// Delete a template.
+    /// </summary>
+    Task DeleteAsync(MessageTemplate template, CancellationToken ct = default);
+}

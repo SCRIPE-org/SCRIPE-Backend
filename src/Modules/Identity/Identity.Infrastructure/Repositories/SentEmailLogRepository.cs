@@ -1,0 +1,43 @@
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
+using Identity.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Repositories;
+
+/// <summary>
+/// EF Core implementation of ISentEmailLogRepository.
+/// </summary>
+public sealed class SentEmailLogRepository : ISentEmailLogRepository
+{
+    private readonly IdentityDbContext _db;
+
+    public SentEmailLogRepository(IdentityDbContext db) => _db = db;
+
+    public async Task AddAsync(SentEmailLog log, CancellationToken ct = default) =>
+        await _db.SentEmailLogs.AddAsync(log, ct);
+
+    public async Task<(IReadOnlyList<SentEmailLog> Items, int Total)> GetAllAsync(
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    )
+    {
+        var query = _db.SentEmailLogs.Where(l => !l.IsDeleted);
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(l => l.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+
+    public Task UpdateAsync(SentEmailLog log, CancellationToken ct = default)
+    {
+        _db.SentEmailLogs.Update(log);
+        return Task.CompletedTask;
+    }
+}
