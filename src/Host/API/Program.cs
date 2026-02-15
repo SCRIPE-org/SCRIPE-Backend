@@ -23,7 +23,7 @@ builder.Services.AddCorsConfiguration(builder.Configuration);
 builder.Services.AddRateLimitingConfiguration(builder.Configuration);
 
 // Swagger Configuration
-builder.Services.AddSwaggerConfiguration();
+builder.Services.AddSwaggerConfiguration(builder.Configuration);
 
 // ═══════════════════════════════════════════════════════════
 // Module Registration (conditional in microservice mode)
@@ -89,12 +89,7 @@ foreach (
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Template CQRS API v1");
-        c.RoutePrefix = string.Empty; // Serve Swagger at root
-    });
+    app.UseSwaggerConfiguration(builder.Configuration);
 }
 else
 {

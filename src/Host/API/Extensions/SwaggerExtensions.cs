@@ -1,30 +1,120 @@
 using System.Reflection;
+using Core.Infrastructure.Architecture;
 using Microsoft.OpenApi.Models;
 
 namespace API.Extensions;
 
 public static class SwaggerExtensions
 {
-    public static IServiceCollection AddSwaggerConfiguration(this IServiceCollection services)
+    /// <summary>
+    /// Adds Swagger/OpenAPI documentation.
+    /// When "Swagger:GroupByModule" is true, creates separate docs per module
+    /// using [BelongsToModule] attribute for automatic discovery.
+    /// </summary>
+    public static IServiceCollection AddSwaggerConfiguration(
+        this IServiceCollection services,
+        IConfiguration configuration
+    )
     {
+        var groupByModule = configuration.GetValue<bool>("Swagger:GroupByModule");
+
         services.AddSwaggerGen(c =>
         {
-            c.SwaggerDoc(
-                "v1",
-                new OpenApiInfo
-                {
-                    Title = "NEXORA API",
-                    Version = "v1",
-                    Description =
-                        "Modular Monolith API with CQRS, DDD, Dynamic RBAC, and Multi-Tenancy",
-                    Contact = new OpenApiContact
-                    {
-                        Name = "NEXORA",
-                        Url = new Uri("https://github.com/nexora"),
-                    },
-                }
-            );
+            if (groupByModule)
+            {
+                // Discover all module names from controllers with [BelongsToModule]
+                var moduleNames = Assembly
+                    .GetExecutingAssembly()
+                    .GetTypes()
+                    .Where(t =>
+                        t.IsClass
+                        && !t.IsAbstract
+                        && t.GetCustomAttribute<BelongsToModuleAttribute>() is not null
+                    )
+                    .Select(t => t.GetCustomAttribute<BelongsToModuleAttribute>()!.ModuleName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(n => n)
+                    .ToList();
 
+                // "All" doc — shows every endpoint
+                c.SwaggerDoc(
+                    "All",
+                    new OpenApiInfo
+                    {
+                        Title = "NEXORA API — All Modules",
+                        Version = "v1",
+                        Description = "Complete API surface across all modules",
+                    }
+                );
+
+                // Per-module docs
+                foreach (var moduleName in moduleNames)
+                {
+                    c.SwaggerDoc(
+                        moduleName,
+                        new OpenApiInfo
+                        {
+                            Title = $"NEXORA API — {moduleName}",
+                            Version = "v1",
+                            Description = $"API endpoints belonging to the {moduleName} module",
+                        }
+                    );
+                }
+
+                // Filter: include an action in a doc only if the doc matches the controller's module
+                c.DocInclusionPredicate(
+                    (docName, apiDesc) =>
+                    {
+                        if (docName == "All")
+                            return true;
+
+                        var controllerType = apiDesc
+                            .ActionDescriptor.EndpointMetadata.OfType<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()
+                            .FirstOrDefault()
+                            ?.ControllerTypeInfo;
+
+                        if (controllerType is null)
+                        {
+                            // Fallback: check metadata for the attribute
+                            var attr = apiDesc
+                                .ActionDescriptor.EndpointMetadata.OfType<BelongsToModuleAttribute>()
+                                .FirstOrDefault();
+                            return attr?.ModuleName.Equals(
+                                    docName,
+                                    StringComparison.OrdinalIgnoreCase
+                                ) ?? false;
+                        }
+
+                        var moduleAttr =
+                            controllerType.GetCustomAttribute<BelongsToModuleAttribute>();
+                        return moduleAttr?.ModuleName.Equals(
+                                docName,
+                                StringComparison.OrdinalIgnoreCase
+                            ) ?? false;
+                    }
+                );
+            }
+            else
+            {
+                // Single doc — current behavior
+                c.SwaggerDoc(
+                    "v1",
+                    new OpenApiInfo
+                    {
+                        Title = "NEXORA API",
+                        Version = "v1",
+                        Description =
+                            "Modular Monolith API with CQRS, DDD, Dynamic RBAC, and Multi-Tenancy",
+                        Contact = new OpenApiContact
+                        {
+                            Name = "NEXORA",
+                            Url = new Uri("https://github.com/nexora"),
+                        },
+                    }
+                );
+            }
+
+            // JWT Bearer auth — always present
             c.AddSecurityDefinition(
                 "Bearer",
                 new OpenApiSecurityScheme
@@ -65,5 +155,61 @@ public static class SwaggerExtensions
         });
 
         return services;
+    }
+
+    /// <summary>
+    /// Configures Swagger UI middleware with per-module endpoints when GroupByModule is enabled.
+    /// </summary>
+    public static WebApplication UseSwaggerConfiguration(
+        this WebApplication app,
+        IConfiguration configuration
+    )
+    {
+        if (!app.Environment.IsDevelopment())
+            return app;
+
+        app.UseSwagger();
+
+        var groupByModule = configuration.GetValue<bool>("Swagger:GroupByModule");
+
+        app.UseSwaggerUI(c =>
+        {
+            if (groupByModule)
+            {
+                // Discover module names (same logic as AddSwaggerGen)
+                var moduleNames = Assembly
+                    .GetExecutingAssembly()
+                    .GetTypes()
+                    .Where(t =>
+                        t.IsClass
+                        && !t.IsAbstract
+                        && t.GetCustomAttribute<BelongsToModuleAttribute>() is not null
+                    )
+                    .Select(t => t.GetCustomAttribute<BelongsToModuleAttribute>()!.ModuleName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(n => n)
+                    .ToList();
+
+                // "All" first in the dropdown
+                c.SwaggerEndpoint("/swagger/All/swagger.json", "All Modules");
+
+                // Per-module endpoints
+                foreach (var moduleName in moduleNames)
+                {
+                    c.SwaggerEndpoint(
+                        $"/swagger/{moduleName}/swagger.json",
+                        $"{moduleName} Module"
+                    );
+                }
+            }
+            else
+            {
+                c.SwaggerEndpoint("/swagger/v1/swagger.json", "NEXORA API v1");
+            }
+
+            c.RoutePrefix = string.Empty; // Serve Swagger at root
+        });
+
+        return app;
     }
 }
