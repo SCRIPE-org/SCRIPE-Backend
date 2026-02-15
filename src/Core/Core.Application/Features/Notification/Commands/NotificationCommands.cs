@@ -1,0 +1,41 @@
+using Core.Application.DTOs;
+using Core.Application.Messaging;
+using Core.Domain.Enums;
+
+namespace Core.Application.Features.Notification.Commands;
+
+/// <summary>
+/// Send a notification to user(s).
+/// </summary>
+public sealed record SendNotificationCommand(
+    string Title,
+    string Body,
+    NotificationTarget Target,
+    Guid? UserId,
+    Guid? TenantId,
+    NotificationType Type = NotificationType.Info,
+    NotificationCategory Category = NotificationCategory.General,
+    string? ActionUrl = null,
+    string? MetadataJson = null
+) : ICommand;
+
+/// <summary>
+/// Mark a single notification as read.
+/// </summary>
+public sealed record MarkAsReadCommand(Guid NotificationId, Guid UserId) : ICommand;
+
+/// <summary>
+/// Mark all notifications as read for a user.
+/// </summary>
+public sealed record MarkAllAsReadCommand(Guid UserId) : ICommand;
+
+/// <summary>
+/// Delete a notification.
+/// </summary>
+public sealed record DeleteNotificationCommand(Guid NotificationId) : ICommand;
+
+/// <summary>
+/// Update notification preferences for a user.
+/// </summary>
+public sealed record UpdatePreferencesCommand(Guid UserId, List<PreferenceItem> Preferences)
+    : ICommand;

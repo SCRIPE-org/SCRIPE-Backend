@@ -547,6 +547,43 @@ public class DatabaseSeeder : IHostedService
                     "Restore Deleted Items",
                     "استعادة العناصر المحذوفة"
                 ),
+                // ─── Notification Management ─────────────────────────────
+                CreatePermission(
+                    "notifications",
+                    "view",
+                    "View notifications and unread count.",
+                    "عرض الإشعارات وعدد الإشعارات غير المقروءة.",
+                    "Notification Management",
+                    "View Notifications",
+                    "عرض الإشعارات"
+                ),
+                CreatePermission(
+                    "notifications",
+                    "create",
+                    "Send notifications to users or groups.",
+                    "إرسال إشعارات للمستخدمين أو المجموعات.",
+                    "Notification Management",
+                    "Send Notifications",
+                    "إرسال الإشعارات"
+                ),
+                CreatePermission(
+                    "notifications",
+                    "update",
+                    "Mark notifications as read and update preferences.",
+                    "تحديد الإشعارات كمقروءة وتحديث التفضيلات.",
+                    "Notification Management",
+                    "Update Notifications",
+                    "تحديث الإشعارات"
+                ),
+                CreatePermission(
+                    "notifications",
+                    "delete",
+                    "Delete notifications permanently.",
+                    "حذف الإشعارات نهائياً.",
+                    "Notification Management",
+                    "Delete Notifications",
+                    "حذف الإشعارات"
+                ),
             };
             _logger.LogInformation(
                 "Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and {permissionsCount} permissions...",

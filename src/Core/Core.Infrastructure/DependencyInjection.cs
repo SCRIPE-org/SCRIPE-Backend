@@ -56,12 +56,16 @@ public static class DependencyInjection
         // Register Audit Service
         services.AddScoped<IAuditService, AuditService>();
 
+        // Register Notification Service
+        services.AddScoped<INotificationService, NotificationService>();
+
         // Register Export Service (Excel, PDF, CSV)
         services.AddSingleton<IExportService, AuditExportService>();
 
         // NOTE: IAuditLogRepository is NOT registered here.
         // It depends on IAuditDbContext (only available in Identity module).
         // Registered in Identity.Infrastructure.DependencyInjection instead.
+        // Same pattern for INotificationRepository + INotificationPreferenceRepository.
 
         // Register Permission Checker
         services.AddScoped<IPermissionChecker, PermissionChecker>();

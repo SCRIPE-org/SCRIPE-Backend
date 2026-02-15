@@ -15,7 +15,7 @@ namespace Identity.Infrastructure.Persistence;
 /// - Database provider conventions (SQL Server/Oracle/PostgreSQL)
 /// Implements IAuditDbContext for audit logging.
 /// </summary>
-public class IdentityDbContext : BaseDbContext, IAuditDbContext
+public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDbContext
 {
     public IdentityDbContext(
         DbContextOptions<IdentityDbContext> options,
@@ -42,6 +42,10 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
 
     // Audit Log
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    // Notification (INotificationDbContext)
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -123,6 +127,48 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.EventType);
         modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.Endpoint, a.Timestamp });
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.CorrelationId);
+
+        // UserNotification indexes
+        modelBuilder
+            .Entity<UserNotification>()
+            .HasIndex(n => new
+            {
+                n.UserId,
+                n.IsRead,
+                n.CreatedAt,
+            });
+        modelBuilder.Entity<UserNotification>().HasIndex(n => n.CreatedAt);
+        modelBuilder
+            .Entity<UserNotification>()
+            .Property(n => n.Type)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+        modelBuilder
+            .Entity<UserNotification>()
+            .Property(n => n.Category)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        // NotificationPreference indexes
+        modelBuilder
+            .Entity<NotificationPreference>()
+            .HasIndex(p => new
+            {
+                p.UserId,
+                p.Channel,
+                p.Category,
+            })
+            .IsUnique();
+        modelBuilder
+            .Entity<NotificationPreference>()
+            .Property(p => p.Channel)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+        modelBuilder
+            .Entity<NotificationPreference>()
+            .Property(p => p.Category)
+            .HasConversion<string>()
+            .HasMaxLength(20);
 
         // TenantMenuOverride composite unique index
         modelBuilder

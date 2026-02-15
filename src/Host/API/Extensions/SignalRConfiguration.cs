@@ -40,9 +40,9 @@ public static class SignalRConfiguration
     public static IEndpointRouteBuilder MapSignalRHubs(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapHub<AuditHub>("/hubs/audit");
+        endpoints.MapHub<NotificationHub>("/hubs/notifications");
 
         // Future hubs can be added here:
-        // endpoints.MapHub<NotificationHub>("/hubs/notifications");
         // endpoints.MapHub<ChatHub>("/hubs/chat");
 
         return endpoints;

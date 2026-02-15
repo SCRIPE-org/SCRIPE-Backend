@@ -74,6 +74,15 @@ public static class DependencyInjection
             Core.Infrastructure.Persistence.Repositories.AuditLogRepository
         >();
 
+        // Register INotificationDbContext for notification storage
+        services.AddScoped<INotificationDbContext>(sp =>
+            sp.GetRequiredService<IdentityDbContext>()
+        );
+
+        // Register Notification Repositories (same pattern as AuditLogRepository)
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<INotificationPreferenceRepository, NotificationPreferenceRepository>();
+
         // Register core services
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<Identity.Application.Options.SecurityOptions>(
