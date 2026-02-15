@@ -59,11 +59,35 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
         var cacheKey = cacheable.CacheKey;
 
         // Try to get from cache (works with both Redis and InMemory)
-        var cached = await _cache.GetAsync<CacheWrapper<TResponse>>(cacheKey, cancellationToken);
-        if (cached is not null)
+        try
         {
-            _logger.LogDebug("Cache HIT for key: {CacheKey}", cacheKey);
-            return cached.Value;
+            var cached = await _cache.GetAsync<CacheWrapper<TResponse>>(
+                cacheKey,
+                cancellationToken
+            );
+            if (cached is not null)
+            {
+                _logger.LogDebug("Cache HIT for key: {CacheKey}", cacheKey);
+                return cached.Value;
+            }
+        }
+        catch (Exception ex)
+        {
+            // Deserialization may fail for types without parameterless constructors
+            // (e.g. Result<T>). Treat as cache miss and remove the stale entry.
+            _logger.LogWarning(
+                ex,
+                "Cache deserialization failed for key: {CacheKey}. Treating as cache miss.",
+                cacheKey
+            );
+
+            try
+            {
+                await _cache.RemoveAsync(cacheKey, cancellationToken);
+            }
+            catch
+            { /* best-effort removal */
+            }
         }
 
         _logger.LogDebug("Cache MISS for key: {CacheKey}", cacheKey);
