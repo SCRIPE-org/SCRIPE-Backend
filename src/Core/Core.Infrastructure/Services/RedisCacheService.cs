@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Infrastructure.Converters;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
@@ -15,10 +16,17 @@ public sealed class RedisCacheService : ICacheService
     private readonly IConnectionMultiplexer _connectionMultiplexer;
     private readonly ILogger<RedisCacheService> _logger;
 
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        Converters = { new ResultJsonConverterFactory() },
+        PropertyNameCaseInsensitive = true,
+    };
+
     public RedisCacheService(
-        IDistributedCache cache, 
+        IDistributedCache cache,
         IConnectionMultiplexer connectionMultiplexer,
-        ILogger<RedisCacheService> logger)
+        ILogger<RedisCacheService> logger
+    )
     {
         _cache = cache;
         _connectionMultiplexer = connectionMultiplexer;
@@ -34,7 +42,7 @@ public sealed class RedisCacheService : ICacheService
             return null;
         }
 
-        return JsonSerializer.Deserialize<T>(data);
+        return JsonSerializer.Deserialize<T>(data, JsonOptions);
     }
 
     public async Task SetAsync<T>(
@@ -56,7 +64,7 @@ public sealed class RedisCacheService : ICacheService
             options.SlidingExpiration = TimeSpan.FromMinutes(30);
         }
 
-        var json = JsonSerializer.Serialize(value);
+        var json = JsonSerializer.Serialize(value, JsonOptions);
         await _cache.SetStringAsync(key, json, options, ct);
 
         _logger.LogDebug("Redis cache set: {Key}", key);
@@ -70,24 +78,27 @@ public sealed class RedisCacheService : ICacheService
 
     public async Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
     {
-        var server = _connectionMultiplexer.GetServer(_connectionMultiplexer.GetEndPoints().FirstOrDefault());
-        if (server == null) return;
+        var server = _connectionMultiplexer.GetServer(
+            _connectionMultiplexer.GetEndPoints().FirstOrDefault()
+        );
+        if (server == null)
+            return;
 
         var db = _connectionMultiplexer.GetDatabase();
 
         // Safe pattern scan
-        // Note: Keys() blocks in some redis versions/configs, but SCAN is safer. 
+        // Note: Keys() blocks in some redis versions/configs, but SCAN is safer.
         // StackExchange.Redis uses SCAN internally for Keys()
         var keys = server.Keys(pattern: $"{prefix}*");
-        
+
         var tasks = new List<Task>();
         foreach (var key in keys)
         {
             tasks.Add(db.KeyDeleteAsync(key));
         }
-        
+
         await Task.WhenAll(tasks);
-        
+
         _logger.LogInformation("Redis cache cleared prefix: {Prefix}", prefix);
     }
 

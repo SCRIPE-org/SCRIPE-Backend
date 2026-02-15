@@ -13,13 +13,13 @@ namespace API.Controllers;
 
 /// <summary>
 /// Notification endpoints for managing user notifications, unread counts, and preferences.
-/// Part of Core features — not a standalone module.
+/// Hosted by Identity module — notification data lives in IdentityDbContext.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
-[BelongsToModule("Core")]
+[BelongsToModule("Identity")]
 public class NotificationsController : ControllerBase
 {
     private readonly IMediator _mediator;
