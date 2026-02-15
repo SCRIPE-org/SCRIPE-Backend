@@ -7,6 +7,7 @@ using Core.Application;
 using Core.Infrastructure;
 using Core.Infrastructure.Observability;
 using Core.Infrastructure.Settings;
+using Core.Infrastructure.Storage;
 using Identity.Application;
 using Identity.Infrastructure;
 using Microsoft.AspNetCore.Localization;
@@ -44,6 +45,9 @@ var isGateway = moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase)
 // OpenTelemetry Observability (tracing, metrics, log correlation)
 builder.Services.AddNexoraObservability(builder.Configuration);
 builder.Services.AddCoreInfrastructure(builder.Configuration);
+
+// Blob Storage Abstraction (Phase 10) — Local, Azure, S3 or MinIO by config
+builder.Services.AddBlobStorage(builder.Configuration);
 
 // Collect MediatR assembly markers for active modules
 var mediatRAssemblies = new List<Type>();

@@ -17,6 +17,12 @@ public class Admin : AggregateRoot<Guid>
     [MaxLength(20)]
     public string? PhoneNumber { get; set; }
 
+    /// <summary>
+    /// Optional email address for receiving system emails and manual messages.
+    /// </summary>
+    [MaxLength(200)]
+    public string? Email { get; set; }
+
     [Required]
     [MaxLength(100)]
     public string Username { get; set; } = null!;
