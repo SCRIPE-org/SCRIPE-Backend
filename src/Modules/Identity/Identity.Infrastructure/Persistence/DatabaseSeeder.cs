@@ -1041,107 +1041,15 @@ public class DatabaseSeeder : IHostedService
         // Seed Default Message Templates if not exists
         if (!await context.MessageTemplates.AnyAsync(cancellationToken))
         {
-            _logger.LogInformation("Seeding default message templates...");
+            _logger.LogInformation("Seeding professional message templates...");
 
-            var templates = new List<MessageTemplate>
-            {
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    Key = "welcome-email",
-                    Channel = MessageChannel.Email,
-                    Subject = "Welcome to {{CompanyName}}!",
-                    Body =
-                        "<h1>Welcome, {{Name}}!</h1><p>Your account has been created successfully.</p><p>Username: {{Username}}</p>",
-                    Language = "en",
-                    IsActive = true,
-                    Description = "Sent when a new admin account is created.",
-                    PlaceholderSchema =
-                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"},{\"key\":\"Username\",\"type\":\"text\",\"required\":true,\"sample\":\"ahmed.admin\"},{\"key\":\"CompanyName\",\"type\":\"text\",\"required\":true,\"sample\":\"NEXORA\"}]",
-                    CreatedAt = DateTime.UtcNow,
-                },
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    Key = "welcome-email",
-                    Channel = MessageChannel.Email,
-                    Subject = "مرحبًا بك في {{CompanyName}}!",
-                    Body =
-                        "<h1>مرحبًا، {{Name}}!</h1><p>تم إنشاء حسابك بنجاح.</p><p>اسم المستخدم: {{Username}}</p>",
-                    Language = "ar",
-                    IsActive = true,
-                    Description = "يُرسل عند إنشاء حساب مشرف جديد.",
-                    PlaceholderSchema =
-                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"},{\"key\":\"Username\",\"type\":\"text\",\"required\":true,\"sample\":\"ahmed.admin\"},{\"key\":\"CompanyName\",\"type\":\"text\",\"required\":true,\"sample\":\"NEXORA\"}]",
-                    CreatedAt = DateTime.UtcNow,
-                },
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    Key = "password-reset",
-                    Channel = MessageChannel.Email,
-                    Subject = "Password Reset Request",
-                    Body =
-                        "<p>Hello {{Name}},</p><p>A password reset was requested for your account.</p><p>Your new temporary password is: <strong>{{TempPassword}}</strong></p><p>Please change it after logging in.</p>",
-                    Language = "en",
-                    IsActive = true,
-                    Description = "Sent when an admin's password is reset by a super admin.",
-                    PlaceholderSchema =
-                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"},{\"key\":\"TempPassword\",\"type\":\"text\",\"required\":true,\"sample\":\"Temp@123\"}]",
-                    CreatedAt = DateTime.UtcNow,
-                },
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    Key = "password-reset",
-                    Channel = MessageChannel.Email,
-                    Subject = "طلب إعادة تعيين كلمة المرور",
-                    Body =
-                        "<p>مرحبًا {{Name}}،</p><p>تم طلب إعادة تعيين كلمة المرور لحسابك.</p><p>كلمة المرور المؤقتة الجديدة هي: <strong>{{TempPassword}}</strong></p><p>يرجى تغييرها بعد تسجيل الدخول.</p>",
-                    Language = "ar",
-                    IsActive = true,
-                    Description = "يُرسل عند إعادة تعيين كلمة المرور من قبل مدير النظام.",
-                    PlaceholderSchema =
-                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"},{\"key\":\"TempPassword\",\"type\":\"text\",\"required\":true,\"sample\":\"Temp@123\"}]",
-                    CreatedAt = DateTime.UtcNow,
-                },
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    Key = "account-deactivated",
-                    Channel = MessageChannel.Email,
-                    Subject = "Account Deactivated",
-                    Body =
-                        "<p>Hello {{Name}},</p><p>Your account has been deactivated. If you believe this is a mistake, please contact your system administrator.</p>",
-                    Language = "en",
-                    IsActive = true,
-                    Description = "Sent when an admin account is deactivated.",
-                    PlaceholderSchema =
-                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"}]",
-                    CreatedAt = DateTime.UtcNow,
-                },
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    Key = "otp-verification",
-                    Channel = MessageChannel.SMS,
-                    Subject = null,
-                    Body =
-                        "Your verification code is: {{OtpCode}}. Expires in {{ExpiryMinutes}} minutes.",
-                    Language = "en",
-                    IsActive = true,
-                    Description = "SMS OTP verification code.",
-                    PlaceholderSchema =
-                        "[{\"key\":\"OtpCode\",\"type\":\"text\",\"required\":true,\"sample\":\"123456\"},{\"key\":\"ExpiryMinutes\",\"type\":\"number\",\"required\":true,\"sample\":\"5\"}]",
-                    CreatedAt = DateTime.UtcNow,
-                },
-            };
+            var templates = MessageTemplateSeeder.GetAll();
 
             await context.MessageTemplates.AddRangeAsync(templates, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation(
-                "Default message templates seeded ({Count} templates).",
+                "Professional message templates seeded ({Count} templates — 10 EN + 10 AR).",
                 templates.Count
             );
         }

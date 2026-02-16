@@ -39,7 +39,19 @@ public sealed record SendManualEmailCommand(
     string? TemplateKey,
     string Subject,
     string Body,
-    Dictionary<string, object>? TemplatePlaceholders
+    Dictionary<string, object>? TemplatePlaceholders,
+    /// <summary>
+    /// Optional: exact UTC date/time to send. If null, uses the configured delay.
+    /// </summary>
+    DateTime? ScheduledAt = null,
+    /// <summary>
+    /// Optional: list of attachment URLs (uploaded via /api/v1/email/upload-attachment).
+    /// </summary>
+    List<string>? Attachments = null,
+    /// <summary>
+    /// Optional: HTML signature block appended to the email body before sending.
+    /// </summary>
+    string? SignatureHtml = null
 ) : ICommand<string>;
 
 // ═══════════════════════════════════════════════════════════
@@ -132,9 +144,19 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
             }
         }
 
-        // Calculate scheduled send time
-        var delayMinutes = Math.Max(0, _emailSettings.ManualEmailDelayMinutes);
-        var scheduledAt = DateTime.UtcNow.AddMinutes(delayMinutes);
+        // Append signature if provided
+        if (!string.IsNullOrWhiteSpace(request.SignatureHtml))
+        {
+            body +=
+                $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{request.SignatureHtml}</div>";
+        }
+
+        // Calculate scheduled send time:
+        //   - If user specified ScheduledAt, use it directly
+        //   - Otherwise, use the configured delay (default 5 min)
+        var scheduledAt =
+            request.ScheduledAt
+            ?? DateTime.UtcNow.AddMinutes(Math.Max(0, _emailSettings.ManualEmailDelayMinutes));
 
         // Create audit log entry — email is deferred, not sent immediately
         var logEntry = new SentEmailLog
@@ -155,11 +177,12 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Manual email queued: Id={Id}, To={To}, Subject={Subject}, ScheduledAt={ScheduledAt}, SentBy={AdminId}",
+            "Manual email queued: Id={Id}, To={To}, Subject={Subject}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, SentBy={AdminId}",
             logEntry.Id,
             request.RecipientEmail,
             subject,
             scheduledAt,
+            request.Attachments?.Count ?? 0,
             _currentUser.Id
         );
 
