@@ -1,6 +1,8 @@
+using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -78,38 +80,22 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         if (systemAdminsOnly)
         {
             // Return only admins who are super admins (IsSuperAdmin=true AND TenantId=null)
-            query = query.Where(a => a.IsSuperAdmin && a.TenantId == null);
+            query = query.Where(new SystemAdminSpec());
         }
         // Apply tenant filtering based on Admin.TenantId directly
         else if (accessibleTenantIds != null)
         {
             if (accessibleTenantIds.Count == 0)
-            {
-                // No accessible tenants = return empty
                 return (Array.Empty<Admin>(), 0);
-            }
 
-            // Filter admins by their direct TenantId
-            // Include admins whose TenantId matches one of the accessible tenants
-            query = query.Where(a =>
-                a.TenantId.HasValue && accessibleTenantIds.Contains(a.TenantId.Value)
-            );
+            query = query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
         }
 
         if (!string.IsNullOrEmpty(search))
-        {
-            var searchLower = search.ToLower();
-            query = query.Where(a =>
-                a.Username.ToLower().Contains(searchLower)
-                || (a.FirstName != null && a.FirstName.ToLower().Contains(searchLower))
-                || (a.LastName != null && a.LastName.ToLower().Contains(searchLower))
-            );
-        }
+            query = query.Where(new AdminSearchSpec(search));
 
         if (isActive.HasValue)
-        {
-            query = query.Where(a => a.IsActive == isActive.Value);
-        }
+            query = query.Where(new AdminStatusSpec(isActive.Value));
 
         var totalCount = await query.CountAsync(ct);
 
@@ -130,32 +116,23 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        var query = AsQueryable().Where(a => !a.IsDeleted);
+        var query = AsQueryable().Where(new NotDeletedSpec<Admin>());
 
         // If specific IDs provided, filter by them
         if (ids != null && ids.Any())
         {
             var idList = ids.ToList();
-            query = query.Where(a => idList.Contains(a.Id));
+            query = query.Where(new ByIdsSpec<Admin>(idList));
         }
         else
         {
             // Apply search filter when using "Select All"
             if (!string.IsNullOrEmpty(search))
-            {
-                var searchLower = search.ToLower();
-                query = query.Where(a =>
-                    a.Username.ToLower().Contains(searchLower)
-                    || (a.FirstName != null && a.FirstName.ToLower().Contains(searchLower))
-                    || (a.LastName != null && a.LastName.ToLower().Contains(searchLower))
-                );
-            }
+                query = query.Where(new AdminSearchSpec(search));
 
             // Apply current status filter
             if (currentStatus.HasValue)
-            {
-                query = query.Where(a => a.IsActive == currentStatus.Value);
-            }
+                query = query.Where(new AdminStatusSpec(currentStatus.Value));
         }
 
         // Use ExecuteUpdateAsync for efficient bulk update
@@ -172,32 +149,23 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        var query = AsQueryable().Where(a => !a.IsDeleted);
+        var query = AsQueryable().Where(new NotDeletedSpec<Admin>());
 
         // If specific IDs provided, filter by them
         if (ids != null && ids.Any())
         {
             var idList = ids.ToList();
-            query = query.Where(a => idList.Contains(a.Id));
+            query = query.Where(new ByIdsSpec<Admin>(idList));
         }
         else
         {
             // Apply search filter when using "Select All"
             if (!string.IsNullOrEmpty(search))
-            {
-                var searchLower = search.ToLower();
-                query = query.Where(a =>
-                    a.Username.ToLower().Contains(searchLower)
-                    || (a.FirstName != null && a.FirstName.ToLower().Contains(searchLower))
-                    || (a.LastName != null && a.LastName.ToLower().Contains(searchLower))
-                );
-            }
+                query = query.Where(new AdminSearchSpec(search));
 
             // Apply status filter
             if (isActive.HasValue)
-            {
-                query = query.Where(a => a.IsActive == isActive.Value);
-            }
+                query = query.Where(new AdminStatusSpec(isActive.Value));
         }
 
         // Soft delete: Set IsDeleted = true
@@ -222,9 +190,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         // The IdentitySoftDeleteCleanupJob.PreCleanupAsync() clears them
         // right before permanent deletion.
         return await AsQueryable()
-            .Where(a =>
-                !a.IsDeleted && a.TenantId.HasValue && tenantIdList.Contains(a.TenantId.Value)
-            )
+            .Where(new NotDeletedSpec<Admin>().And(new AdminByTenantScopeSpec(tenantIdList)))
             .ExecuteUpdateAsync(
                 setters =>
                     setters
@@ -245,7 +211,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         // Get all admin role assignments for the source role
         var adminRoles = await context
-            .AdminRoles.Where(ar => ar.RoleId == fromRoleId)
+            .AdminRoles.Where(new AdminRoleByRoleSpec(fromRoleId))
             .ToListAsync(ct);
 
         if (adminRoles.Count == 0)
@@ -288,12 +254,12 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(a => a.TenantId == tenantId).CountAsync(ct);
+        return await AsNoTracking().Where(new AdminByTenantSpec(tenantId)).CountAsync(ct);
     }
 
     public async Task<int> CountSystemAdminsAsync(CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(a => a.IsSuperAdmin && a.TenantId == null).CountAsync(ct);
+        return await AsNoTracking().Where(new SystemAdminSpec()).CountAsync(ct);
     }
 
     public async Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default)
@@ -304,7 +270,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         // IgnoreQueryFilters ensures we delete roles even if they belong to a different tenant (for System Admins transfer).
         return await context
             .AdminRoles.IgnoreQueryFilters()
-            .Where(ar => ar.AdminId == adminId)
+            .Where(new AdminRoleByAdminSpec(adminId))
             .ExecuteDeleteAsync(ct);
     }
 
@@ -318,7 +284,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(a => a.Id == adminId)
+            .Where(new ByIdSpec<Admin>(adminId))
             .ExecuteUpdateAsync(
                 s =>
                     s.SetProperty(a => a.TenantId, newTenantId)
@@ -374,7 +340,9 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     {
         var context = (IdentityDbContext)Context;
 
-        var query = context.AdminRoles.IgnoreQueryFilters().Where(ar => ar.AdminId == adminId);
+        var query = context
+            .AdminRoles.IgnoreQueryFilters()
+            .Where(new AdminRoleByAdminSpec(adminId));
 
         // Scope Logic:
         // If scopeTenantId is provided (Guid), delete roles for that Tenant.
@@ -398,16 +366,9 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        var searchLower = query.ToLower();
+        var spec = new AdminStatusSpec(true).And(new AdminSearchSpec(query));
         return await AsNoTracking()
-            .Where(a =>
-                a.IsActive
-                && (
-                    a.Username.ToLower().Contains(searchLower)
-                    || (a.FirstName != null && a.FirstName.ToLower().Contains(searchLower))
-                    || (a.LastName != null && a.LastName.ToLower().Contains(searchLower))
-                )
-            )
+            .Where(spec)
             .OrderBy(a => a.Username)
             .Take(maxResults)
             .ToListAsync(ct);

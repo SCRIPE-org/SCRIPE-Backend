@@ -1,6 +1,8 @@
+using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -79,26 +81,14 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
             }
 
             // Filter users by TenantId (include null = global users if needed)
-            query = query.Where(u =>
-                u.TenantId.HasValue && accessibleTenantIds.Contains(u.TenantId.Value)
-            );
+            query = query.Where(new UserByTenantScopeSpec(accessibleTenantIds));
         }
 
         if (!string.IsNullOrEmpty(search))
-        {
-            var searchLower = search.ToLower();
-            query = query.Where(u =>
-                u.Username.ToLower().Contains(searchLower)
-                || u.Email.ToLower().Contains(searchLower)
-                || (u.FirstName != null && u.FirstName.ToLower().Contains(searchLower))
-                || (u.LastName != null && u.LastName.ToLower().Contains(searchLower))
-            );
-        }
+            query = query.Where(new UserSearchSpec(search));
 
         if (isActive.HasValue)
-        {
-            query = query.Where(u => u.IsActive == isActive.Value);
-        }
+            query = query.Where(new UserStatusSpec(isActive.Value));
 
         var totalCount = await query.CountAsync(ct);
 
@@ -120,41 +110,30 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
-        var query = AsQueryable().Where(u => !u.IsDeleted);
+        var query = AsQueryable().Where(new NotDeletedSpec<User>());
 
         // Apply Tenant Scope
         if (allowedTenantIds != null)
         {
             var allowedSet = allowedTenantIds.ToList();
-            // Only include users who HAVE a TenantId AND that TenantId is in the allowed set.
-            query = query.Where(u => u.TenantId.HasValue && allowedSet.Contains(u.TenantId.Value));
+            query = query.Where(new UserByTenantScopeSpec(allowedSet));
         }
 
         // If specific IDs provided, filter by them
         if (ids != null && ids.Any())
         {
             var idList = ids.ToList();
-            query = query.Where(u => idList.Contains(u.Id));
+            query = query.Where(new ByIdsSpec<User>(idList));
         }
         else
         {
             // Apply search filter when using "Select All"
             if (!string.IsNullOrEmpty(search))
-            {
-                var searchLower = search.ToLower();
-                query = query.Where(u =>
-                    u.Username.ToLower().Contains(searchLower)
-                    || u.Email.ToLower().Contains(searchLower)
-                    || (u.FirstName != null && u.FirstName.ToLower().Contains(searchLower))
-                    || (u.LastName != null && u.LastName.ToLower().Contains(searchLower))
-                );
-            }
+                query = query.Where(new UserSearchSpec(search));
 
             // Apply current status filter
             if (currentStatus.HasValue)
-            {
-                query = query.Where(u => u.IsActive == currentStatus.Value);
-            }
+                query = query.Where(new UserStatusSpec(currentStatus.Value));
         }
 
         // Use ExecuteUpdateAsync for efficient bulk update
@@ -172,41 +151,30 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
-        var query = AsQueryable().Where(u => !u.IsDeleted);
+        var query = AsQueryable().Where(new NotDeletedSpec<User>());
 
         // Apply Tenant Scope
         if (allowedTenantIds != null)
         {
             var allowedSet = allowedTenantIds.ToList();
-            // Only include users who HAVE a TenantId AND that TenantId is in the allowed set.
-            query = query.Where(u => u.TenantId.HasValue && allowedSet.Contains(u.TenantId.Value));
+            query = query.Where(new UserByTenantScopeSpec(allowedSet));
         }
 
         // If specific IDs provided, filter by them
         if (ids != null && ids.Any())
         {
             var idList = ids.ToList();
-            query = query.Where(u => idList.Contains(u.Id));
+            query = query.Where(new ByIdsSpec<User>(idList));
         }
         else
         {
             // Apply search filter when using "Select All"
             if (!string.IsNullOrEmpty(search))
-            {
-                var searchLower = search.ToLower();
-                query = query.Where(u =>
-                    u.Username.ToLower().Contains(searchLower)
-                    || u.Email.ToLower().Contains(searchLower)
-                    || (u.FirstName != null && u.FirstName.ToLower().Contains(searchLower))
-                    || (u.LastName != null && u.LastName.ToLower().Contains(searchLower))
-                );
-            }
+                query = query.Where(new UserSearchSpec(search));
 
             // Apply status filter
             if (isActive.HasValue)
-            {
-                query = query.Where(u => u.IsActive == isActive.Value);
-            }
+                query = query.Where(new UserStatusSpec(isActive.Value));
         }
 
         // Soft delete: Set IsDeleted = true
@@ -227,9 +195,7 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
             return 0;
 
         return await AsQueryable()
-            .Where(u =>
-                !u.IsDeleted && u.TenantId.HasValue && tenantIdList.Contains(u.TenantId.Value)
-            )
+            .Where(new NotDeletedSpec<User>().And(new UserByTenantScopeSpec(tenantIdList)))
             .ExecuteUpdateAsync(
                 setters =>
                     setters

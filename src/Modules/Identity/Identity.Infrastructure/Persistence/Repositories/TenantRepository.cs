@@ -1,6 +1,8 @@
+using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -35,7 +37,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking().Where(t => t.ParentTenantId == parentId).ToListAsync(ct);
+        return await AsNoTracking().Where(new TenantByParentSpec(parentId)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Tenant>> GetHierarchyAsync(
@@ -53,7 +55,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             .Select(Guid.Parse)
             .ToList();
 
-        return await AsNoTracking().Where(t => ancestorIds.Contains(t.Id)).ToListAsync(ct);
+        return await AsNoTracking().Where(new ByIdsSpec<Tenant>(ancestorIds)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Tenant>> GetSubtreeAsync(
@@ -85,7 +87,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().Include(t => t.ParentTenant).Where(t => !t.IsDeleted);
+        var query = AsNoTracking().Include(t => t.ParentTenant).Where(new NotDeletedSpec<Tenant>());
 
         // Apply tenant filtering if specified
         // accessibleTenantIds = null means no restriction (super admin)
@@ -97,21 +99,16 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
                 return (Array.Empty<Tenant>(), 0);
             }
 
-            query = query.Where(t => accessibleTenantIds.Contains(t.Id));
+            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
         }
 
         if (parentTenantId.HasValue)
         {
-            query = query.Where(t => t.ParentTenantId == parentTenantId);
+            query = query.Where(new TenantByParentSpec(parentTenantId));
         }
 
         if (!string.IsNullOrEmpty(search))
-        {
-            var searchLower = search.ToLowerInvariant();
-            query = query.Where(t =>
-                t.Name.ToLower().Contains(searchLower) || t.Code.ToLower().Contains(searchLower)
-            );
-        }
+            query = query.Where(new TenantSearchSpec(search));
 
         var totalCount = await query.CountAsync(ct);
 
@@ -171,7 +168,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
     public async Task<int> CountChildrenAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(t => t.ParentTenantId == tenantId).CountAsync(ct);
+        return await AsNoTracking().Where(new TenantByParentSpec(tenantId)).CountAsync(ct);
     }
 
     public async Task<int> CountAvailablePermissionsAsync(
@@ -180,7 +177,9 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
     )
     {
         var context = (IdentityDbContext)Context;
-        return await context.TenantPermissions.Where(tp => tp.TenantId == tenantId).CountAsync(ct);
+        return await context
+            .TenantPermissions.Where(new TenantPermissionByTenantSpec(tenantId))
+            .CountAsync(ct);
     }
 
     /// <inheritdoc />

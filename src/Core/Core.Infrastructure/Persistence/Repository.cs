@@ -28,12 +28,14 @@ public class Repository<TEntity, TId> : IRepository<TEntity, TId>
 
     public virtual async Task<TEntity?> GetByIdAsync(TId id, CancellationToken ct = default)
     {
-        return await DbSet
-            .Where(e => !e.IsDeleted)
-            .FirstOrDefaultAsync(e => e.Id.Equals(id), ct);
+        return await DbSet.Where(e => !e.IsDeleted).FirstOrDefaultAsync(e => e.Id.Equals(id), ct);
     }
 
-    public virtual async Task<TEntity?> GetByIdAsync(TId id, string[] includes, CancellationToken ct = default)
+    public virtual async Task<TEntity?> GetByIdAsync(
+        TId id,
+        string[] includes,
+        CancellationToken ct = default
+    )
     {
         var query = DbSet.Where(e => !e.IsDeleted);
 
@@ -47,12 +49,13 @@ public class Repository<TEntity, TId> : IRepository<TEntity, TId>
 
     public virtual async Task<IReadOnlyList<TEntity>> GetAllAsync(CancellationToken ct = default)
     {
-        return await DbSet
-            .Where(e => !e.IsDeleted)
-            .ToListAsync(ct);
+        return await DbSet.Where(e => !e.IsDeleted).ToListAsync(ct);
     }
 
-    public virtual async Task<IReadOnlyList<TEntity>> GetAllAsync(string[] includes, CancellationToken ct = default)
+    public virtual async Task<IReadOnlyList<TEntity>> GetAllAsync(
+        string[] includes,
+        CancellationToken ct = default
+    )
     {
         var query = DbSet.Where(e => !e.IsDeleted);
 
@@ -66,26 +69,24 @@ public class Repository<TEntity, TId> : IRepository<TEntity, TId>
 
     public virtual async Task<IReadOnlyList<TEntity>> FindAsync(
         Expression<Func<TEntity, bool>> predicate,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        return await DbSet
-            .Where(e => !e.IsDeleted)
-            .Where(predicate)
-            .ToListAsync(ct);
+        return await DbSet.Where(e => !e.IsDeleted).Where(predicate).ToListAsync(ct);
     }
 
     public virtual async Task<bool> ExistsAsync(
         Expression<Func<TEntity, bool>> predicate,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        return await DbSet
-            .Where(e => !e.IsDeleted)
-            .AnyAsync(predicate, ct);
+        return await DbSet.Where(e => !e.IsDeleted).AnyAsync(predicate, ct);
     }
 
     public virtual async Task<int> CountAsync(
         Expression<Func<TEntity, bool>>? predicate = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = DbSet.Where(e => !e.IsDeleted);
 
@@ -99,6 +100,34 @@ public class Repository<TEntity, TId> : IRepository<TEntity, TId>
 
     #endregion
 
+    #region Specification Overloads
+
+    public virtual async Task<IReadOnlyList<TEntity>> FindAsync(
+        ISpecification<TEntity> spec,
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet.Where(e => !e.IsDeleted).Where(spec.ToExpression()).ToListAsync(ct);
+    }
+
+    public virtual async Task<bool> ExistsAsync(
+        ISpecification<TEntity> spec,
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet.Where(e => !e.IsDeleted).AnyAsync(spec.ToExpression(), ct);
+    }
+
+    public virtual async Task<int> CountAsync(
+        ISpecification<TEntity> spec,
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet.Where(e => !e.IsDeleted).Where(spec.ToExpression()).CountAsync(ct);
+    }
+
+    #endregion
+
     #region Write Operations
 
     public virtual async Task<TEntity> AddAsync(TEntity entity, CancellationToken ct = default)
@@ -107,7 +136,10 @@ public class Repository<TEntity, TId> : IRepository<TEntity, TId>
         return entity;
     }
 
-    public virtual async Task AddRangeAsync(IEnumerable<TEntity> entities, CancellationToken ct = default)
+    public virtual async Task AddRangeAsync(
+        IEnumerable<TEntity> entities,
+        CancellationToken ct = default
+    )
     {
         await DbSet.AddRangeAsync(entities, ct);
     }
@@ -143,9 +175,7 @@ public class Repository<TEntity, TId> : IRepository<TEntity, TId>
 
     public virtual IQueryable<TEntity> AsNoTracking()
     {
-        return DbSet
-            .Where(e => !e.IsDeleted)
-            .AsNoTracking();
+        return DbSet.Where(e => !e.IsDeleted).AsNoTracking();
     }
 
     #endregion
