@@ -30,7 +30,7 @@ public class MessageTemplatesController : ControllerBase
     public MessageTemplatesController(IMediator mediator) => _mediator = mediator;
 
     /// <summary>
-    /// Get paginated list of message templates
+    /// Get paginated list of message templates with optional filters
     /// </summary>
     [HttpGet]
     [PermissionRequired("message-templates.view")]
@@ -38,10 +38,24 @@ public class MessageTemplatesController : ControllerBase
     public async Task<IActionResult> GetAll(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery] string? search = null
+        [FromQuery] string? search = null,
+        [FromQuery] string? channel = null,
+        [FromQuery] string? category = null,
+        [FromQuery] string? language = null,
+        [FromQuery] bool? isActive = null
     )
     {
-        var result = await _mediator.Send(new GetMessageTemplatesQuery(page, pageSize, search));
+        var result = await _mediator.Send(
+            new GetMessageTemplatesQuery(
+                page,
+                pageSize,
+                search,
+                channel,
+                category,
+                language,
+                isActive
+            )
+        );
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });

@@ -43,6 +43,25 @@ public class EmailsController : ControllerBase
     }
 
     /// <summary>
+    /// Send bulk emails to multiple recipients
+    /// </summary>
+    [HttpPost("send-bulk")]
+    [PermissionRequired("emails.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SendBulkEmail([FromBody] SendBulkEmailCommand command)
+    {
+        var result = await _mediator.Send(command);
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        return Created(
+            "",
+            new { ids = result.Value, message = $"{result.Value.Count} emails queued for sending." }
+        );
+    }
+
+    /// <summary>
     /// Search admins/users for the autocomplete dropdown
     /// </summary>
     [HttpGet("search-recipients")]
@@ -66,10 +85,41 @@ public class EmailsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] string? status = null
+        [FromQuery] string? status = null,
+        [FromQuery] DateTime? fromDate = null,
+        [FromQuery] DateTime? toDate = null
     )
     {
-        var result = await _mediator.Send(new GetSentEmailsQuery(page, pageSize, search, status));
+        var result = await _mediator.Send(
+            new GetSentEmailsQuery(page, pageSize, search, status, fromDate, toDate)
+        );
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get a single sent email by ID
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    [PermissionRequired("emails.view")]
+    [ProducesResponseType(typeof(SentEmailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetSentEmailById(Guid id)
+    {
+        var result = await _mediator.Send(new GetSentEmailByIdQuery(id.ToString()));
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get email sending statistics — totals by status + time-based counts
+    /// </summary>
+    [HttpGet("statistics")]
+    [PermissionRequired("emails.view")]
+    [ProducesResponseType(typeof(EmailStatisticsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStatistics()
+    {
+        var result = await _mediator.Send(new GetEmailStatisticsQuery());
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });

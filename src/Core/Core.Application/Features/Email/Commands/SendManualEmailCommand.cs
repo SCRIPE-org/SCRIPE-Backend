@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -155,11 +156,15 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
             }
         }
 
+        // Sanitize HTML body — strip dangerous tags and inline event handlers
+        body = SanitizeHtml(body);
+
         // Append signature if provided
         if (!string.IsNullOrWhiteSpace(request.SignatureHtml))
         {
+            var sanitizedSignature = SanitizeHtml(request.SignatureHtml);
             body +=
-                $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{request.SignatureHtml}</div>";
+                $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{sanitizedSignature}</div>";
         }
 
         // Calculate scheduled send time:
@@ -220,5 +225,47 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
         );
 
         return logEntry.Id.ToString();
+    }
+
+    /// <summary>
+    /// Strips dangerous HTML tags and inline event handlers from email body.
+    /// Removes: script, iframe, embed, object, form, style tags + on* event handlers.
+    /// </summary>
+    private static string SanitizeHtml(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+            return html;
+
+        // Remove dangerous tags and their content
+        var dangerousTags = new[] { "script", "iframe", "embed", "object", "form", "style" };
+        foreach (var tag in dangerousTags)
+        {
+            html = Regex.Replace(
+                html,
+                $@"<{tag}[^>]*>.*?</{tag}>",
+                string.Empty,
+                RegexOptions.IgnoreCase | RegexOptions.Singleline
+            );
+            // Also remove self-closing variants
+            html = Regex.Replace(html, $@"<{tag}[^>]*/\s*>", string.Empty, RegexOptions.IgnoreCase);
+        }
+
+        // Remove inline event handlers (onclick, onload, onerror, etc.)
+        html = Regex.Replace(
+            html,
+            @"\s+on\w+\s*=\s*([""'][^""']*[""']|\S+)",
+            string.Empty,
+            RegexOptions.IgnoreCase
+        );
+
+        // Remove javascript: protocol in href/src attributes
+        html = Regex.Replace(
+            html,
+            @"(href|src)\s*=\s*([""'])\s*javascript\s*:[^""']*\2",
+            "$1=$2#$2",
+            RegexOptions.IgnoreCase
+        );
+
+        return html;
     }
 }

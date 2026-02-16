@@ -109,10 +109,41 @@ public sealed class EmailSendingWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                email.Status = EmailDeliveryStatus.Failed;
-                email.ErrorMessage = ex.Message;
+                // Auto-retry with exponential backoff for transient failures
+                const int maxAutoRetries = 3;
+                if (email.RetryCount < maxAutoRetries)
+                {
+                    email.RetryCount += 1;
+                    // Exponential backoff: 30s, 2min, 8min
+                    var backoffSeconds = Math.Pow(4, email.RetryCount) * 7.5;
+                    email.ScheduledAt = DateTime.UtcNow.AddSeconds(backoffSeconds);
+                    email.Status = EmailDeliveryStatus.Pending; // Keep as pending for retry
+                    email.ErrorMessage = $"Retry {email.RetryCount}/{maxAutoRetries}: {ex.Message}";
 
-                _logger.LogError(ex, "Failed to send email: Id={Id}, To={To}", email.Id, email.To);
+                    _logger.LogWarning(
+                        ex,
+                        "Transient failure sending email: Id={Id}, To={To}, Retry={Retry}/{Max}, NextAttempt={NextAttempt}",
+                        email.Id,
+                        email.To,
+                        email.RetryCount,
+                        maxAutoRetries,
+                        email.ScheduledAt
+                    );
+                }
+                else
+                {
+                    email.Status = EmailDeliveryStatus.Failed;
+                    email.ErrorMessage =
+                        $"Permanently failed after {maxAutoRetries} retries: {ex.Message}";
+
+                    _logger.LogError(
+                        ex,
+                        "Permanently failed to send email after {Max} retries: Id={Id}, To={To}",
+                        maxAutoRetries,
+                        email.Id,
+                        email.To
+                    );
+                }
             }
 
             await logRepo.UpdateAsync(email, ct);

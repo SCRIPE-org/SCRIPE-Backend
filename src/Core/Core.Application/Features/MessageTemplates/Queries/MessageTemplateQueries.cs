@@ -36,7 +36,11 @@ public sealed record MessageTemplateResponse(
 public sealed record GetMessageTemplatesQuery(
     int Page = 1,
     int PageSize = 20,
-    string? Search = null
+    string? Search = null,
+    string? Channel = null,
+    string? Category = null,
+    string? Language = null,
+    bool? IsActive = null
 ) : IQuery<PagedResult<MessageTemplateResponse>>;
 
 public sealed record GetMessageTemplateByIdQuery(string Id) : IQuery<MessageTemplateResponse>;
@@ -61,6 +65,10 @@ public sealed class GetMessageTemplatesQueryHandler
             request.Page,
             request.PageSize,
             request.Search,
+            request.Channel,
+            request.Category,
+            request.Language,
+            request.IsActive,
             ct
         );
 

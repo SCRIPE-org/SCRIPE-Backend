@@ -23,12 +23,16 @@ public interface IMessageTemplateRepository
     Task<MessageTemplate?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
-    /// Get paginated list of all templates with optional search.
+    /// Get paginated list of all templates with optional filters.
     /// </summary>
     Task<(IReadOnlyList<MessageTemplate> Items, int Total)> GetAllAsync(
         int page,
         int pageSize,
         string? search = null,
+        string? channel = null,
+        string? category = null,
+        string? language = null,
+        bool? isActive = null,
         CancellationToken ct = default
     );
 

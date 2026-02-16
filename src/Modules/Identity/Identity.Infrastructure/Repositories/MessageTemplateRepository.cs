@@ -52,6 +52,10 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
         int page,
         int pageSize,
         string? search = null,
+        string? channel = null,
+        string? category = null,
+        string? language = null,
+        bool? isActive = null,
         CancellationToken ct = default
     )
     {
@@ -60,6 +64,34 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
         if (!string.IsNullOrWhiteSpace(search))
         {
             query = query.Where(new MessageTemplateSearchSpec(search));
+        }
+
+        // Filter by channel (Email, SMS, Push)
+        if (
+            !string.IsNullOrWhiteSpace(channel)
+            && Enum.TryParse<MessageChannel>(channel, true, out var channelEnum)
+        )
+        {
+            query = query.Where(t => t.Channel == channelEnum);
+        }
+
+        // Filter by category
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            var cat = category.Trim().ToLower();
+            query = query.Where(t => t.Category != null && t.Category.ToLower().Contains(cat));
+        }
+
+        // Filter by language
+        if (!string.IsNullOrWhiteSpace(language))
+        {
+            query = query.Where(t => t.Language == language);
+        }
+
+        // Filter by active status
+        if (isActive.HasValue)
+        {
+            query = query.Where(t => t.IsActive == isActive.Value);
         }
 
         var total = await query.CountAsync(ct);

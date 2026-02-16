@@ -23,6 +23,8 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         int pageSize,
         string? search = null,
         string? status = null,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
         CancellationToken ct = default
     )
     {
@@ -45,6 +47,12 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         {
             query = query.Where(l => l.Status == statusEnum);
         }
+
+        // Apply date range filter
+        if (fromDate.HasValue)
+            query = query.Where(l => l.CreatedAt >= fromDate.Value);
+        if (toDate.HasValue)
+            query = query.Where(l => l.CreatedAt <= toDate.Value);
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -85,5 +93,52 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
             .OrderBy(l => l.ScheduledAt)
             .Take(batchSize)
             .ToListAsync(ct);
+    }
+
+    public async Task<Dictionary<string, int>> GetStatisticsAsync(CancellationToken ct = default)
+    {
+        var allLogs = _db.SentEmailLogs.Where(l => !l.IsDeleted);
+
+        var now = DateTime.UtcNow;
+        var todayStart = now.Date;
+        var weekStart = now.Date.AddDays(-(int)now.DayOfWeek);
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        // Get counts by status
+        var statusCounts = await allLogs
+            .GroupBy(l => l.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        var result = new Dictionary<string, int>
+        {
+            ["Sent"] =
+                statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Sent)?.Count ?? 0,
+            ["Failed"] =
+                statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Failed)?.Count
+                ?? 0,
+            ["Pending"] =
+                statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Pending)?.Count
+                ?? 0,
+            ["Cancelled"] =
+                statusCounts.FirstOrDefault(s => s.Status == EmailDeliveryStatus.Cancelled)?.Count
+                ?? 0,
+        };
+
+        // Time-based counts (only for Sent status)
+        result["SentToday"] = await allLogs.CountAsync(
+            l => l.Status == EmailDeliveryStatus.Sent && l.SentAt != null && l.SentAt >= todayStart,
+            ct
+        );
+        result["SentThisWeek"] = await allLogs.CountAsync(
+            l => l.Status == EmailDeliveryStatus.Sent && l.SentAt != null && l.SentAt >= weekStart,
+            ct
+        );
+        result["SentThisMonth"] = await allLogs.CountAsync(
+            l => l.Status == EmailDeliveryStatus.Sent && l.SentAt != null && l.SentAt >= monthStart,
+            ct
+        );
+
+        return result;
     }
 }

@@ -32,7 +32,9 @@ public sealed record UpdateMessageTemplateCommand(
     bool IsActive,
     string? Description,
     string? PlaceholderSchema,
-    string? DesignVariables
+    string? DesignVariables,
+    string? Category = null,
+    string? Tags = null
 ) : ICommand;
 
 public sealed record DeleteMessageTemplateCommand(string Id) : ICommand;
@@ -138,12 +140,25 @@ public sealed class UpdateMessageTemplateCommandHandler
         if (template == null)
             return Error.NotFound("Template not found.");
 
+        // Validate Scriban syntax before saving
+        if (!string.IsNullOrWhiteSpace(request.Body))
+        {
+            var parsed = Template.Parse(request.Body);
+            if (parsed.HasErrors)
+            {
+                var errors = string.Join("; ", parsed.Messages.Select(m => m.Message));
+                return Error.Validation($"Template body has syntax errors: {errors}");
+            }
+        }
+
         template.Subject = request.Subject;
         template.Body = request.Body;
         template.IsActive = request.IsActive;
         template.Description = request.Description;
         template.PlaceholderSchema = request.PlaceholderSchema;
         template.DesignVariables = request.DesignVariables;
+        template.Category = request.Category;
+        template.Tags = request.Tags;
         template.Version += 1;
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -226,6 +241,8 @@ public sealed class CloneMessageTemplateCommandHandler
             PlaceholderSchema = source.PlaceholderSchema,
             DesignVariables = source.DesignVariables,
             Version = 1,
+            Category = source.Category,
+            Tags = source.Tags,
         };
 
         await _repo.AddAsync(clone, ct);

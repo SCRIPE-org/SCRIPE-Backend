@@ -51,6 +51,11 @@ public sealed class ResendEmailCommandHandler : ICommandHandler<ResendEmailComma
         if (!_currentUser.IsAuthenticated || _currentUser.Id == null)
             return Error.Forbidden("Must be authenticated to resend emails.");
 
+        // Enforce max retry limit
+        const int maxRetries = 10;
+        if (original.RetryCount >= maxRetries)
+            return Error.Validation($"Maximum retry limit ({maxRetries}) reached for this email.");
+
         // Create a new log entry linked to the original
         var newEntry = new SentEmailLog
         {
