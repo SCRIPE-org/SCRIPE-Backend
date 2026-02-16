@@ -161,6 +161,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
             );
         }
 
+        await _logRepo.UpdateAsync(logEntry, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return logEntry.Id.ToString();
