@@ -148,6 +148,26 @@ IRepository<T, TId>      // Both + Queryable
 
 ---
 
+## Specification Pattern
+
+Query predicates encapsulated as reusable, composable, testable objects:
+
+```csharp
+// Instead of scattered inline lambdas:
+query.Where(e => !e.IsDeleted);
+query.Where(e => e.Name.ToLower().Contains(search));
+
+// Use named specifications:
+query.Where(new NotDeletedSpec<Entity>());
+query.Where(new EntitySearchSpec(search));
+```
+
+Key specs: `NotDeletedSpec<T>`, `ActiveAndNotDeletedSpec<T>`, `ByIdSpec<T>`, plus entity-specific search and filter specs.
+
+See [Specification Pattern](specification-pattern.md) for full reference.
+
+---
+
 ## Authorization Model
 
 Permissions are **cached server-side** at login (not in JWT):
@@ -198,6 +218,7 @@ See [Audit Logging](features/audit-logging.md) for full details.
 
 ## Related Docs
 
+- [Specification Pattern](specification-pattern.md) — Reusable query specifications
 - [Authorization](authorization.md) — Full RBAC details
 - [Getting Started](getting-started.md) — Setup guide
 - [Database Configuration](database-configuration.md) — Multi-DB setup
