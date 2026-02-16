@@ -1,3 +1,5 @@
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -584,6 +586,99 @@ public class DatabaseSeeder : IHostedService
                     "Delete Notifications",
                     "حذف الإشعارات"
                 ),
+                // === MESSAGE TEMPLATES (4 permissions) ===
+                CreatePermission(
+                    "message-templates",
+                    "view",
+                    "View email/SMS message templates.",
+                    "عرض قوالب رسائل البريد الإلكتروني/الرسائل القصيرة.",
+                    "Messaging",
+                    "View Templates",
+                    "عرض القوالب"
+                ),
+                CreatePermission(
+                    "message-templates",
+                    "create",
+                    "Create new message templates.",
+                    "إنشاء قوالب رسائل جديدة.",
+                    "Messaging",
+                    "Create Template",
+                    "إنشاء قالب"
+                ),
+                CreatePermission(
+                    "message-templates",
+                    "update",
+                    "Modify existing message templates.",
+                    "تعديل قوالب الرسائل الحالية.",
+                    "Messaging",
+                    "Update Template",
+                    "تعديل قالب"
+                ),
+                CreatePermission(
+                    "message-templates",
+                    "delete",
+                    "Delete message templates.",
+                    "حذف قوالب الرسائل.",
+                    "Messaging",
+                    "Delete Template",
+                    "حذف قالب"
+                ),
+                // === MANUAL EMAILS (2 permissions) ===
+                CreatePermission(
+                    "emails",
+                    "view",
+                    "View sent email history and search recipients.",
+                    "عرض سجل البريد المرسل والبحث عن المستلمين.",
+                    "Messaging",
+                    "View Emails",
+                    "عرض الرسائل"
+                ),
+                CreatePermission(
+                    "emails",
+                    "create",
+                    "Compose and send manual emails to admins or users.",
+                    "تأليف وإرسال رسائل بريد إلكتروني يدويًا للمشرفين أو المستخدمين.",
+                    "Messaging",
+                    "Send Email",
+                    "إرسال بريد إلكتروني"
+                ),
+                // === NAZEHS MANAGEMENT (4 permissions) ===
+                CreatePermission(
+                    "nazehs",
+                    "view",
+                    "View the list of nazehs and their basic information.",
+                    "عرض قائمة Nazehs ومعلوماتهم الأساسية.",
+                    "Nazehs Management",
+                    "View Nazehs",
+                    "عرض Nazehs"
+                ),
+                CreatePermission(
+                    "nazehs",
+                    "create",
+                    "Create new nazehs records.",
+                    "إنشاء سجلات Nazehs جديدة.",
+                    "Nazehs Management",
+                    "Create Nazehs",
+                    "إنشاء Nazehs"
+                ),
+                CreatePermission(
+                    "nazehs",
+                    "update",
+                    "Modify existing nazehs details.",
+                    "تعديل تفاصيل Nazehs الحالي.",
+                    "Nazehs Management",
+                    "Update Nazehs",
+                    "تعديل Nazehs"
+                ),
+                CreatePermission(
+                    "nazehs",
+                    "delete",
+                    "Delete a nazehs record (soft delete).",
+                    "حذف سجل Nazehs (حذف مؤقت).",
+                    "Nazehs Management",
+                    "Delete Nazehs",
+                    "حذف Nazehs"
+                ),
             };
             _logger.LogInformation(
                 "Seeding SYSTEM_SUPER_ADMIN, SYSTEM_DEFAULT roles and {permissionsCount} permissions...",
@@ -889,6 +984,49 @@ public class DatabaseSeeder : IHostedService
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
                 },
+                // === MESSAGING GROUP ===
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "email-composer",
+                    NameEn = "Email Composer",
+                    NameAr = "محرر البريد الإلكتروني",
+                    Href = "/messaging/email-composer",
+                    Icon = "Mail",
+                    Order = 8,
+                    ParentMenuItemId = systemGroupId,
+                    Resource = "emails",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "message-templates",
+                    NameEn = "Message Templates",
+                    NameAr = "قوالب الرسائل",
+                    Href = "/messaging/templates",
+                    Icon = "FileText",
+                    Order = 9,
+                    ParentMenuItemId = systemGroupId,
+                    Resource = "message-templates",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new MenuItem
+                {
+                    Id = Guid.NewGuid(),
+                    Slug = "notifications-page",
+                    NameEn = "Notification Sender",
+                    NameAr = "مُرسل الإشعارات",
+                    Href = "/messaging/notifications",
+                    Icon = "Bell",
+                    Order = 10,
+                    ParentMenuItemId = systemGroupId,
+                    Resource = "notifications",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
             };
 
             await context.MenuItems.AddRangeAsync(menuItems, cancellationToken);
@@ -897,6 +1035,108 @@ public class DatabaseSeeder : IHostedService
             _logger.LogInformation(
                 "Menu items seeded successfully ({Count} items).",
                 menuItems.Count
+            );
+        }
+
+        // Seed Default Message Templates if not exists
+        if (!await context.MessageTemplates.AnyAsync(cancellationToken))
+        {
+            _logger.LogInformation("Seeding default message templates...");
+
+            var templates = new List<MessageTemplate>
+            {
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    Key = "welcome-email",
+                    Channel = MessageChannel.Email,
+                    Subject = "Welcome to {{CompanyName}}!",
+                    Body =
+                        "<h1>Welcome, {{Name}}!</h1><p>Your account has been created successfully.</p><p>Username: {{Username}}</p>",
+                    Language = "en",
+                    IsActive = true,
+                    Description = "Sent when a new admin account is created.",
+                    AvailablePlaceholders = "Name,Username,CompanyName",
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    Key = "welcome-email",
+                    Channel = MessageChannel.Email,
+                    Subject = "مرحبًا بك في {{CompanyName}}!",
+                    Body =
+                        "<h1>مرحبًا، {{Name}}!</h1><p>تم إنشاء حسابك بنجاح.</p><p>اسم المستخدم: {{Username}}</p>",
+                    Language = "ar",
+                    IsActive = true,
+                    Description = "يُرسل عند إنشاء حساب مشرف جديد.",
+                    AvailablePlaceholders = "Name,Username,CompanyName",
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    Key = "password-reset",
+                    Channel = MessageChannel.Email,
+                    Subject = "Password Reset Request",
+                    Body =
+                        "<p>Hello {{Name}},</p><p>A password reset was requested for your account.</p><p>Your new temporary password is: <strong>{{TempPassword}}</strong></p><p>Please change it after logging in.</p>",
+                    Language = "en",
+                    IsActive = true,
+                    Description = "Sent when an admin's password is reset by a super admin.",
+                    AvailablePlaceholders = "Name,TempPassword",
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    Key = "password-reset",
+                    Channel = MessageChannel.Email,
+                    Subject = "طلب إعادة تعيين كلمة المرور",
+                    Body =
+                        "<p>مرحبًا {{Name}}،</p><p>تم طلب إعادة تعيين كلمة المرور لحسابك.</p><p>كلمة المرور المؤقتة الجديدة هي: <strong>{{TempPassword}}</strong></p><p>يرجى تغييرها بعد تسجيل الدخول.</p>",
+                    Language = "ar",
+                    IsActive = true,
+                    Description = "يُرسل عند إعادة تعيين كلمة المرور من قبل مدير النظام.",
+                    AvailablePlaceholders = "Name,TempPassword",
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    Key = "account-deactivated",
+                    Channel = MessageChannel.Email,
+                    Subject = "Account Deactivated",
+                    Body =
+                        "<p>Hello {{Name}},</p><p>Your account has been deactivated. If you believe this is a mistake, please contact your system administrator.</p>",
+                    Language = "en",
+                    IsActive = true,
+                    Description = "Sent when an admin account is deactivated.",
+                    AvailablePlaceholders = "Name",
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    Key = "otp-verification",
+                    Channel = MessageChannel.SMS,
+                    Subject = null,
+                    Body =
+                        "Your verification code is: {{OtpCode}}. Expires in {{ExpiryMinutes}} minutes.",
+                    Language = "en",
+                    IsActive = true,
+                    Description = "SMS OTP verification code.",
+                    AvailablePlaceholders = "OtpCode,ExpiryMinutes",
+                    CreatedAt = DateTime.UtcNow,
+                },
+            };
+
+            await context.MessageTemplates.AddRangeAsync(templates, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Default message templates seeded ({Count} templates).",
+                templates.Count
             );
         }
     }
