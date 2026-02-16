@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Domain.Specifications;
 using Core.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,7 +27,7 @@ public sealed class NotificationRepository : INotificationRepository
         CancellationToken ct = default
     )
     {
-        var query = _db.UserNotifications.Where(n => n.UserId == userId);
+        var query = _db.UserNotifications.Where(new NotificationByUserSpec(userId));
 
         if (isRead.HasValue)
             query = query.Where(n => n.IsRead == isRead.Value);
@@ -54,7 +55,10 @@ public sealed class NotificationRepository : INotificationRepository
     /// <inheritdoc />
     public async Task<int> GetUnreadCountAsync(Guid userId, CancellationToken ct = default)
     {
-        return await _db.UserNotifications.CountAsync(n => n.UserId == userId && !n.IsRead, ct);
+        return await _db.UserNotifications.CountAsync(
+            new UnreadNotificationSpec(userId).ToExpression(),
+            ct
+        );
     }
 
     /// <inheritdoc />
@@ -82,7 +86,7 @@ public sealed class NotificationRepository : INotificationRepository
     public async Task<int> MarkAllAsReadAsync(Guid userId, CancellationToken ct = default)
     {
         var unread = await _db
-            .UserNotifications.Where(n => n.UserId == userId && !n.IsRead)
+            .UserNotifications.Where(new UnreadNotificationSpec(userId))
             .ToListAsync(ct);
 
         foreach (var notification in unread)
@@ -130,7 +134,9 @@ public sealed class NotificationPreferenceRepository : INotificationPreferenceRe
         CancellationToken ct = default
     )
     {
-        return await _db.NotificationPreferences.Where(p => p.UserId == userId).ToListAsync(ct);
+        return await _db
+            .NotificationPreferences.Where(new NotificationPreferenceByUserSpec(userId))
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />

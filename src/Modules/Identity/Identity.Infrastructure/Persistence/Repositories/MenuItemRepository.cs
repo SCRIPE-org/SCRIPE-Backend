@@ -1,3 +1,4 @@
+using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -13,7 +14,7 @@ public class MenuItemRepository : Repository<MenuItem, Guid>, IMenuItemRepositor
     public async Task<IReadOnlyList<MenuItem>> GetAllActiveAsync(CancellationToken ct = default)
     {
         return await AsNoTracking()
-            .Where(m => !m.IsDeleted && m.IsActive)
+            .Where(new ActiveAndNotDeletedSpec<MenuItem>())
             .OrderBy(m => m.Order)
             .ToListAsync(ct);
     }
@@ -22,7 +23,10 @@ public class MenuItemRepository : Repository<MenuItem, Guid>, IMenuItemRepositor
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking().Where(m => !m.IsDeleted).OrderBy(m => m.Order).ToListAsync(ct);
+        return await AsNoTracking()
+            .Where(new NotDeletedSpec<MenuItem>())
+            .OrderBy(m => m.Order)
+            .ToListAsync(ct);
     }
 
     public async Task<MenuItem?> GetBySlugAsync(string slug, CancellationToken ct = default)

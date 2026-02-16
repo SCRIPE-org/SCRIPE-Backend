@@ -1,5 +1,6 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Specifications;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,7 +24,7 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         CancellationToken ct = default
     )
     {
-        var query = _db.SentEmailLogs.Where(l => !l.IsDeleted);
+        var query = _db.SentEmailLogs.Where(new NotDeletedSpec<SentEmailLog>());
 
         var total = await query.CountAsync(ct);
         var items = await query

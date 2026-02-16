@@ -1,8 +1,10 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Entities;
+using Core.Domain.Specifications;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
+using Identity.Domain.Specifications;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -316,8 +318,8 @@ public class TenantGuardianService : ITenantGuardianService
 
         // Get all active admins in tenant who have a super admin role
         var superAdmins = await _db
-            .Admins.Where(a => a.TenantId == tenantId)
-            .Where(a => !a.IsDeleted && a.IsActive)
+            .Admins.Where(new AdminByTenantSpec(tenantId))
+            .Where(new ActiveAndNotDeletedSpec<Admin>())
             .Where(a =>
                 a.AdminRoles.Any(ar =>
                     !ar.IsDeleted && ar.Role != null && ar.Role.IsTenantSuperAdmin
@@ -335,7 +337,7 @@ public class TenantGuardianService : ITenantGuardianService
 
         // Clear flag for non-super-admin admins in the same tenant
         await _db
-            .Admins.Where(a => a.TenantId == tenantId)
+            .Admins.Where(new AdminByTenantSpec(tenantId))
             .Where(a => !superAdmins.Select(s => s.Id).Contains(a.Id))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsLastSuperAdminInTenant, false), ct);
 

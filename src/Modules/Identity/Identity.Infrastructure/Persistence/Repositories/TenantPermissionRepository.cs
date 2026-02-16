@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -22,7 +23,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         return await _context
             .TenantPermissions.AsNoTracking()
             .Include(tp => tp.Permission)
-            .Where(tp => tp.TenantId == tenantId)
+            .Where(new TenantPermissionByTenantSpec(tenantId))
             .ToListAsync(ct);
     }
 
@@ -33,7 +34,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
     {
         return await _context
             .TenantPermissions.AsNoTracking()
-            .Where(tp => tp.TenantId == tenantId)
+            .Where(new TenantPermissionByTenantSpec(tenantId))
             .Select(tp => tp.PermissionId)
             .ToListAsync(ct);
     }
@@ -49,7 +50,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
     {
         return await _context
             .TenantPermissions.IgnoreQueryFilters()
-            .Where(tp => tp.TenantId == tenantId)
+            .Where(new TenantPermissionByTenantSpec(tenantId))
             .ToListAsync(ct);
     }
 
@@ -98,7 +99,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
     {
         return await _context
             .TenantPermissions.IgnoreQueryFilters()
-            .Where(tp => tp.TenantId == tenantId)
+            .Where(new TenantPermissionByTenantSpec(tenantId))
             .ExecuteDeleteAsync(ct);
     }
 

@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Entities;
+using Core.Domain.Specifications;
 using Core.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -53,10 +54,8 @@ public sealed class AuditLogRepository : IAuditLogRepository
         var since = DateTime.UtcNow.AddDays(-days);
         var query = _context
             .AuditLogs.AsNoTracking()
-            .Where(a => a.Timestamp >= since)
-            .Where(a =>
-                a.EventType == AuditEventTypes.Login || a.EventType == AuditEventTypes.LoginFailed
-            );
+            .Where(new AuditByTimestampSpec(since))
+            .Where(new AuditByEventTypeSpec(AuditEventTypes.Login, AuditEventTypes.LoginFailed));
 
         query = ApplyTenantScope(query, tenantIds);
 
@@ -101,8 +100,8 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         var query = _context
             .AuditLogs.AsNoTracking()
-            .Where(a => a.Timestamp >= since)
-            .Where(a => securityEventTypes.Contains(a.EventType));
+            .Where(new AuditByTimestampSpec(since))
+            .Where(new AuditByEventTypeSpec(securityEventTypes));
 
         query = ApplyTenantScope(query, tenantIds);
 
@@ -141,7 +140,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         var query = _context
             .AuditLogs.AsNoTracking()
-            .Where(a => changeEventTypes.Contains(a.EventType));
+            .Where(new AuditByEventTypeSpec(changeEventTypes));
 
         query = ApplyTenantScope(query, tenantIds);
 
@@ -158,9 +157,8 @@ public sealed class AuditLogRepository : IAuditLogRepository
         var since = DateTime.UtcNow.AddDays(-days);
         var query = _context
             .AuditLogs.AsNoTracking()
-            .Where(a => a.Timestamp >= since)
-            .Where(a => a.EventType == AuditEventTypes.LoginFailed)
-            .Where(a => a.IpAddress != null);
+            .Where(new AuditByTimestampSpec(since))
+            .Where(new FailedLoginSpec());
 
         query = ApplyTenantScope(query, tenantIds);
 
@@ -194,7 +192,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     )
     {
         var since = DateTime.UtcNow.AddDays(-days);
-        var query = _context.AuditLogs.AsNoTracking().Where(a => a.Timestamp >= since);
+        var query = _context.AuditLogs.AsNoTracking().Where(new AuditByTimestampSpec(since));
 
         query = ApplyTenantScope(query, tenantIds);
 
@@ -295,6 +293,6 @@ public sealed class AuditLogRepository : IAuditLogRepository
         if (tenantIds == null)
             return query; // null = no filter (super admin sees all)
 
-        return query.Where(a => a.TenantId != null && tenantIds.Contains(a.TenantId.Value));
+        return query.Where(new AuditByTenantScopeSpec(tenantIds));
     }
 }

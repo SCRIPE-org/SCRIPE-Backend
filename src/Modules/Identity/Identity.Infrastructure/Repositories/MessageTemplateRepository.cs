@@ -1,5 +1,6 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Specifications;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,16 +55,11 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
         CancellationToken ct = default
     )
     {
-        var query = _db.MessageTemplates.Where(t => !t.IsDeleted);
+        var query = _db.MessageTemplates.Where(new NotDeletedSpec<MessageTemplate>());
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.ToLower();
-            query = query.Where(t =>
-                t.Key.ToLower().Contains(s)
-                || (t.Subject != null && t.Subject.ToLower().Contains(s))
-                || (t.Description != null && t.Description.ToLower().Contains(s))
-            );
+            query = query.Where(new MessageTemplateSearchSpec(search));
         }
 
         var total = await query.CountAsync(ct);

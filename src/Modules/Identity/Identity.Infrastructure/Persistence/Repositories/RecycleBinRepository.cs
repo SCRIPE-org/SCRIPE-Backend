@@ -1,3 +1,4 @@
+using Core.Domain.Specifications;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ public class RecycleBinRepository : IRecycleBinRepository
     {
         return await _context
             .Tenants.IgnoreQueryFilters()
-            .Where(t => t.IsDeleted)
+            .Where(new IsDeletedSpec<Tenant>())
             .Include(t => t.ParentTenant)
             .OrderByDescending(t => t.DeletedAt)
             .ToListAsync(ct);
@@ -31,7 +32,7 @@ public class RecycleBinRepository : IRecycleBinRepository
     {
         return await _context
             .Admins.IgnoreQueryFilters()
-            .Where(a => a.IsDeleted)
+            .Where(new IsDeletedSpec<Admin>())
             .Include(a => a.Tenant)
             .OrderByDescending(a => a.DeletedAt)
             .ToListAsync(ct);
@@ -41,7 +42,7 @@ public class RecycleBinRepository : IRecycleBinRepository
     {
         return await _context
             .Users.IgnoreQueryFilters()
-            .Where(u => u.IsDeleted)
+            .Where(new IsDeletedSpec<User>())
             .Include(u => u.Tenant)
             .OrderByDescending(u => u.DeletedAt)
             .ToListAsync(ct);
@@ -51,7 +52,7 @@ public class RecycleBinRepository : IRecycleBinRepository
     {
         return await _context
             .Roles.IgnoreQueryFilters()
-            .Where(r => r.IsDeleted)
+            .Where(new IsDeletedSpec<Role>())
             .Include(r => r.Tenant)
             .OrderByDescending(r => r.DeletedAt)
             .ToListAsync(ct);

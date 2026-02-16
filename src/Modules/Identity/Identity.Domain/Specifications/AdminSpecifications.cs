@@ -12,9 +12,9 @@ namespace Identity.Domain.Specifications;
 /// </summary>
 public sealed class AdminByTenantSpec : Specification<Admin>
 {
-    private readonly Guid _tenantId;
+    private readonly Guid? _tenantId;
 
-    public AdminByTenantSpec(Guid tenantId) => _tenantId = tenantId;
+    public AdminByTenantSpec(Guid? tenantId) => _tenantId = tenantId;
 
     public override Expression<Func<Admin, bool>> ToExpression() => a => a.TenantId == _tenantId;
 }

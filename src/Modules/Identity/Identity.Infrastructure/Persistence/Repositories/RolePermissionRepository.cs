@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -21,7 +22,7 @@ public class RolePermissionRepository : IRolePermissionRepository
     {
         return await _context
             .RolePermissions.IgnoreQueryFilters() // Get ALL (Active + Deleted) to manage state correctly
-            .Where(rp => rp.RoleId == roleId)
+            .Where(new RolePermissionByRoleSpec(roleId))
             .ToListAsync(ct);
     }
 
@@ -62,7 +63,7 @@ public class RolePermissionRepository : IRolePermissionRepository
         // Get all role IDs belonging to this tenant
         var tenantRoleIds = await _context
             .Set<Role>()
-            .Where(r => r.TenantId == tenantId)
+            .Where(new RoleByTenantSpec(tenantId))
             .Select(r => r.Id)
             .ToListAsync(ct);
 

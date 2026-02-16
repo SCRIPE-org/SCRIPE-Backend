@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -27,9 +28,7 @@ public class TenantMenuOverrideRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
-            .Where(o => o.AdminId == adminId && o.Scope == MenuOverrideScope.User && !o.IsDeleted)
-            .ToListAsync(ct);
+        return await AsNoTracking().Where(new MenuOverrideByUserScopeSpec(adminId)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<TenantMenuOverride>> GetByTenantIdAsync(

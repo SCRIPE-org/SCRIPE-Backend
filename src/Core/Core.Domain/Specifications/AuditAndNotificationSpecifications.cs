@@ -165,6 +165,20 @@ public sealed class UnreadNotificationSpec : Specification<UserNotification>
         n => n.UserId == _userId && !n.IsRead;
 }
 
+/// <summary>
+/// Filters notification preferences by user ID.
+/// Replaces: .Where(p => p.UserId == userId)
+/// </summary>
+public sealed class NotificationPreferenceByUserSpec : Specification<NotificationPreference>
+{
+    private readonly Guid _userId;
+
+    public NotificationPreferenceByUserSpec(Guid userId) => _userId = userId;
+
+    public override Expression<Func<NotificationPreference, bool>> ToExpression() =>
+        p => p.UserId == _userId;
+}
+
 // ─── MessageTemplate ────────────────────────────────────────────
 
 /// <summary>
@@ -179,5 +193,6 @@ public sealed class MessageTemplateSearchSpec : Specification<MessageTemplate>
     public override Expression<Func<MessageTemplate, bool>> ToExpression() =>
         t =>
             t.Key.ToLower().Contains(_search)
+            || (t.Subject != null && t.Subject.ToLower().Contains(_search))
             || (t.Description != null && t.Description.ToLower().Contains(_search));
 }
