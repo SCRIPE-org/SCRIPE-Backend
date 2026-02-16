@@ -21,10 +21,30 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
     public async Task<(IReadOnlyList<SentEmailLog> Items, int Total)> GetAllAsync(
         int page,
         int pageSize,
+        string? search = null,
+        string? status = null,
         CancellationToken ct = default
     )
     {
         var query = _db.SentEmailLogs.Where(new NotDeletedSpec<SentEmailLog>());
+
+        // Apply search filter (To or Subject)
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(l =>
+                l.To.ToLower().Contains(term) || l.Subject.ToLower().Contains(term)
+            );
+        }
+
+        // Apply status filter
+        if (
+            !string.IsNullOrWhiteSpace(status)
+            && Enum.TryParse<EmailDeliveryStatus>(status, true, out var statusEnum)
+        )
+        {
+            query = query.Where(l => l.Status == statusEnum);
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query

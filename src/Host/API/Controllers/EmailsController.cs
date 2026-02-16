@@ -64,13 +64,38 @@ public class EmailsController : ControllerBase
     [ProducesResponseType(typeof(PagedResult<SentEmailResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSentEmails(
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? status = null
     )
     {
-        var result = await _mediator.Send(new GetSentEmailsQuery(page, pageSize));
+        var result = await _mediator.Send(new GetSentEmailsQuery(page, pageSize, search, status));
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Resend a previously sent or failed email
+    /// </summary>
+    [HttpPost("{id:guid}/resend")]
+    [PermissionRequired("emails.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ResendEmail(Guid id)
+    {
+        var result = await _mediator.Send(new ResendEmailCommand(id));
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Created("", new { id = result.Value, message = "Email re-queued for sending." });
     }
 
     /// <summary>

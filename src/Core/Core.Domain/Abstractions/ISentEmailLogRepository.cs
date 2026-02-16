@@ -14,10 +14,13 @@ public interface ISentEmailLogRepository
 
     /// <summary>
     /// Get paginated list of sent emails, most recent first.
+    /// Supports optional search (by To/Subject) and status filter.
     /// </summary>
     Task<(IReadOnlyList<SentEmailLog> Items, int Total)> GetAllAsync(
         int page,
         int pageSize,
+        string? search = null,
+        string? status = null,
         CancellationToken ct = default
     );
 

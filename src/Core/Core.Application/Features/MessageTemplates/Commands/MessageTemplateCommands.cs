@@ -2,6 +2,7 @@ using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Scriban;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
 
@@ -19,7 +20,9 @@ public sealed record CreateMessageTemplateCommand(
     string? TenantId,
     string? Description,
     string? PlaceholderSchema,
-    string? DesignVariables
+    string? DesignVariables,
+    string? Category = null,
+    string? Tags = null
 ) : ICommand<string>;
 
 public sealed record UpdateMessageTemplateCommand(
@@ -64,9 +67,27 @@ public sealed class CreateMessageTemplateCommandHandler
         if (!Enum.TryParse<MessageChannel>(request.Channel, true, out var channel))
             return Error.Validation("Invalid channel. Must be 'Email', 'SMS', or 'Push'.");
 
+        // Validate unique key (key + language + tenantId)
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId) && Guid.TryParse(request.TenantId, out var tid))
             tenantId = tid;
+
+        var existing = await _repo.GetByKeyAsync(request.Key, request.Language, tenantId, ct);
+        if (existing != null)
+            return Error.Validation(
+                $"A template with key '{request.Key}' already exists for language '{request.Language}'."
+            );
+
+        // Validate Scriban syntax
+        if (!string.IsNullOrWhiteSpace(request.Body))
+        {
+            var parsed = Template.Parse(request.Body);
+            if (parsed.HasErrors)
+            {
+                var errors = string.Join("; ", parsed.Messages.Select(m => m.Message));
+                return Error.Validation($"Template body has syntax errors: {errors}");
+            }
+        }
 
         var template = new MessageTemplate
         {
@@ -82,6 +103,8 @@ public sealed class CreateMessageTemplateCommandHandler
             PlaceholderSchema = request.PlaceholderSchema,
             DesignVariables = request.DesignVariables,
             Version = 1,
+            Category = request.Category,
+            Tags = request.Tags,
         };
 
         await _repo.AddAsync(template, ct);

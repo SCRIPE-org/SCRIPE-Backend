@@ -28,6 +28,19 @@ public sealed class SmtpEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
+        await SendEmailAsync(to, subject, body, null, null, null, cancellationToken);
+    }
+
+    public async Task SendEmailAsync(
+        string to,
+        string subject,
+        string body,
+        IEnumerable<string>? cc,
+        IEnumerable<string>? bcc,
+        IEnumerable<EmailAttachment>? attachments = null,
+        CancellationToken cancellationToken = default
+    )
+    {
         using var client = new SmtpClient(_settings.Host, _settings.Port)
         {
             EnableSsl = _settings.EnableSsl,
@@ -43,10 +56,47 @@ public sealed class SmtpEmailSender : IEmailSender
         };
         message.To.Add(to);
 
+        // Add CC recipients
+        if (cc != null)
+        {
+            foreach (var addr in cc)
+            {
+                if (!string.IsNullOrWhiteSpace(addr))
+                    message.CC.Add(addr.Trim());
+            }
+        }
+
+        // Add BCC recipients
+        if (bcc != null)
+        {
+            foreach (var addr in bcc)
+            {
+                if (!string.IsNullOrWhiteSpace(addr))
+                    message.Bcc.Add(addr.Trim());
+            }
+        }
+
+        // Add attachments
+        if (attachments != null)
+        {
+            foreach (var att in attachments)
+            {
+                var stream = new MemoryStream(att.Content);
+                message.Attachments.Add(new Attachment(stream, att.FileName, att.ContentType));
+            }
+        }
+
         try
         {
             await client.SendMailAsync(message, cancellationToken);
-            _logger.LogInformation("Email sent to {To} with subject: {Subject}", to, subject);
+            _logger.LogInformation(
+                "Email sent to {To} (CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}) with subject: {Subject}",
+                to,
+                message.CC.Count,
+                message.Bcc.Count,
+                message.Attachments.Count,
+                subject
+            );
         }
         catch (Exception ex)
         {

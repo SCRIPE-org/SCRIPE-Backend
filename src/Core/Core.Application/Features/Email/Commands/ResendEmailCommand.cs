@@ -1,0 +1,87 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace Core.Application.Features.Email.Commands;
+
+// ═══════════════════════════════════════════════════════════
+// Command
+// ═══════════════════════════════════════════════════════════
+
+/// <summary>
+/// Resend a previously sent or failed email — creates a new SentEmailLog entry
+/// linked to the original, increments retry count, and queues for sending.
+/// </summary>
+public sealed record ResendEmailCommand(Guid OriginalEmailId) : ICommand<string>;
+
+// ═══════════════════════════════════════════════════════════
+// Handler
+// ═══════════════════════════════════════════════════════════
+
+public sealed class ResendEmailCommandHandler : ICommandHandler<ResendEmailCommand, string>
+{
+    private readonly ISentEmailLogRepository _logRepo;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILogger<ResendEmailCommandHandler> _logger;
+
+    public ResendEmailCommandHandler(
+        ISentEmailLogRepository logRepo,
+        IUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILogger<ResendEmailCommandHandler> logger
+    )
+    {
+        _logRepo = logRepo;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _logger = logger;
+    }
+
+    public async Task<Result<string>> Handle(ResendEmailCommand request, CancellationToken ct)
+    {
+        var original = await _logRepo.GetByIdAsync(request.OriginalEmailId, ct);
+
+        if (original is null)
+            return Error.NotFound("Original email not found.");
+
+        if (!_currentUser.IsAuthenticated || _currentUser.Id == null)
+            return Error.Forbidden("Must be authenticated to resend emails.");
+
+        // Create a new log entry linked to the original
+        var newEntry = new SentEmailLog
+        {
+            Id = Guid.NewGuid(),
+            To = original.To,
+            Subject = original.Subject,
+            Body = original.Body,
+            Status = EmailDeliveryStatus.Pending,
+            ScheduledAt = DateTime.UtcNow, // Send immediately
+            SentByAdminId = _currentUser.Id.Value,
+            TemplateKey = original.TemplateKey,
+            RecipientType = original.RecipientType,
+            RecipientId = original.RecipientId,
+            Cc = original.Cc,
+            Bcc = original.Bcc,
+            RetryCount = original.RetryCount + 1,
+            OriginalEmailId = original.OriginalEmailId ?? original.Id, // Link to root original
+        };
+
+        await _logRepo.AddAsync(newEntry, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Email resent: NewId={NewId}, OriginalId={OriginalId}, To={To}, RetryCount={RetryCount}, SentBy={AdminId}",
+            newEntry.Id,
+            request.OriginalEmailId,
+            original.To,
+            newEntry.RetryCount,
+            _currentUser.Id
+        );
+
+        return newEntry.Id.ToString();
+    }
+}

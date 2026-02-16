@@ -22,9 +22,25 @@ public sealed class DevEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
+        return SendEmailAsync(to, subject, body, null, null, null, cancellationToken);
+    }
+
+    public Task SendEmailAsync(
+        string to,
+        string subject,
+        string body,
+        IEnumerable<string>? cc,
+        IEnumerable<string>? bcc,
+        IEnumerable<EmailAttachment>? attachments = null,
+        CancellationToken cancellationToken = default
+    )
+    {
         _logger.LogInformation(
-            "[DEV EMAIL] To: {To}, Subject: {Subject}, Body: {Body}",
+            "[DEV EMAIL] To: {To}, CC: {Cc}, BCC: {Bcc}, Attachments: {AttCount}, Subject: {Subject}, Body: {Body}",
             to,
+            cc != null ? string.Join(", ", cc) : "(none)",
+            bcc != null ? string.Join(", ", bcc) : "(none)",
+            attachments?.Count() ?? 0,
             subject,
             body
         );

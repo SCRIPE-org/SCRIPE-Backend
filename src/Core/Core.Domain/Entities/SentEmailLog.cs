@@ -70,6 +70,28 @@ public class SentEmailLog : AuditableEntity<Guid>
     /// ID of the recipient admin/user (null if custom email).
     /// </summary>
     public Guid? RecipientId { get; set; }
+
+    /// <summary>
+    /// CC recipients (comma-separated email addresses).
+    /// </summary>
+    [MaxLength(2000)]
+    public string? Cc { get; set; }
+
+    /// <summary>
+    /// BCC recipients (comma-separated email addresses).
+    /// </summary>
+    [MaxLength(2000)]
+    public string? Bcc { get; set; }
+
+    /// <summary>
+    /// Number of retry/resend attempts for this email.
+    /// </summary>
+    public int RetryCount { get; set; } = 0;
+
+    /// <summary>
+    /// ID of the original email if this is a resend/retry.
+    /// </summary>
+    public Guid? OriginalEmailId { get; set; }
 }
 
 /// <summary>

@@ -81,6 +81,28 @@ public class MessageTemplate : AuditableEntity<Guid>
     /// Version number — auto-incremented on each update.
     /// </summary>
     public int Version { get; set; } = 1;
+
+    /// <summary>
+    /// Category for organizing templates: Transactional, Marketing, Notification, etc.
+    /// </summary>
+    [MaxLength(50)]
+    public string? Category { get; set; }
+
+    /// <summary>
+    /// Comma-separated tags for filtering and search.
+    /// </summary>
+    [MaxLength(500)]
+    public string? Tags { get; set; }
+
+    /// <summary>
+    /// How many times this template was used to send an email.
+    /// </summary>
+    public int UsageCount { get; set; } = 0;
+
+    /// <summary>
+    /// Last time this template was used to send an email.
+    /// </summary>
+    public DateTime? LastUsedAt { get; set; }
 }
 
 /// <summary>

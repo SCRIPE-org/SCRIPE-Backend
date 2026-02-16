@@ -6,12 +6,8 @@ namespace Core.Application.Abstractions;
 public interface IEmailSender
 {
     /// <summary>
-    /// Send an email to the specified recipient.
+    /// Send a simple email to a single recipient.
     /// </summary>
-    /// <param name="to">Recipient email address.</param>
-    /// <param name="subject">Email subject.</param>
-    /// <param name="body">Email body (HTML supported).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     Task SendEmailAsync(
         string to,
         string subject,
@@ -20,12 +16,21 @@ public interface IEmailSender
     );
 
     /// <summary>
+    /// Send an email with full CC, BCC, and attachment support.
+    /// </summary>
+    Task SendEmailAsync(
+        string to,
+        string subject,
+        string body,
+        IEnumerable<string>? cc,
+        IEnumerable<string>? bcc,
+        IEnumerable<EmailAttachment>? attachments = null,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
     /// Send a templated email.
     /// </summary>
-    /// <param name="to">Recipient email address.</param>
-    /// <param name="templateName">Template name.</param>
-    /// <param name="templateData">Template data dictionary.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     Task SendTemplatedEmailAsync(
         string to,
         string templateName,
@@ -33,3 +38,8 @@ public interface IEmailSender
         CancellationToken cancellationToken = default
     );
 }
+
+/// <summary>
+/// Represents an email attachment.
+/// </summary>
+public sealed record EmailAttachment(string FileName, byte[] Content, string ContentType);

@@ -22,7 +22,11 @@ public sealed record MessageTemplateResponse(
     string? DesignVariables,
     int Version,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    string? Category,
+    string? Tags,
+    int UsageCount,
+    DateTime? LastUsedAt
 );
 
 // ═══════════════════════════════════════════════════════════
@@ -75,7 +79,11 @@ public sealed class GetMessageTemplatesQueryHandler
                 t.DesignVariables,
                 t.Version,
                 t.CreatedAt,
-                t.ModifiedAt
+                t.ModifiedAt,
+                t.Category,
+                t.Tags,
+                t.UsageCount,
+                t.LastUsedAt
             ))
             .ToList();
 
@@ -121,7 +129,11 @@ public sealed class GetMessageTemplateByIdQueryHandler
             template.DesignVariables,
             template.Version,
             template.CreatedAt,
-            template.ModifiedAt
+            template.ModifiedAt,
+            template.Category,
+            template.Tags,
+            template.UsageCount,
+            template.LastUsedAt
         );
     }
 }

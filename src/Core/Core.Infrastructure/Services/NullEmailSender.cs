@@ -23,10 +23,25 @@ public sealed class NullEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
+        return SendEmailAsync(to, subject, body, null, null, null, cancellationToken);
+    }
+
+    public Task SendEmailAsync(
+        string to,
+        string subject,
+        string body,
+        IEnumerable<string>? cc,
+        IEnumerable<string>? bcc,
+        IEnumerable<EmailAttachment>? attachments = null,
+        CancellationToken cancellationToken = default
+    )
+    {
         _logger.LogWarning(
-            "NullEmailSender: Email to {To} with subject '{Subject}' was discarded. "
+            "NullEmailSender: Email to {To} (CC: {CcCount}, BCC: {BccCount}) with subject '{Subject}' was discarded. "
                 + "No email provider is configured in this container.",
             to,
+            cc?.Count() ?? 0,
+            bcc?.Count() ?? 0,
             subject
         );
         return Task.CompletedTask;

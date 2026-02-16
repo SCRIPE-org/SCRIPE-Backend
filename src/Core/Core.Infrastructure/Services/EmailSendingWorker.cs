@@ -81,7 +81,21 @@ public sealed class EmailSendingWorker : BackgroundService
         {
             try
             {
-                await emailSender.SendEmailAsync(email.To, email.Subject, email.Body, ct);
+                await emailSender.SendEmailAsync(
+                    email.To,
+                    email.Subject,
+                    email.Body,
+                    email.Cc?.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    ),
+                    email.Bcc?.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    ),
+                    null,
+                    ct
+                );
 
                 email.Status = EmailDeliveryStatus.Sent;
                 email.SentAt = DateTime.UtcNow;

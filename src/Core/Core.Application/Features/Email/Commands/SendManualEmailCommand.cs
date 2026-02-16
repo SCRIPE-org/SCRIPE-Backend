@@ -51,7 +51,15 @@ public sealed record SendManualEmailCommand(
     /// <summary>
     /// Optional: HTML signature block appended to the email body before sending.
     /// </summary>
-    string? SignatureHtml = null
+    string? SignatureHtml = null,
+    /// <summary>
+    /// Optional: CC recipients (email addresses).
+    /// </summary>
+    List<string>? Cc = null,
+    /// <summary>
+    /// Optional: BCC recipients (email addresses).
+    /// </summary>
+    List<string>? Bcc = null
 ) : ICommand<string>;
 
 // ═══════════════════════════════════════════════════════════
@@ -63,6 +71,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITemplateRenderer _templateRenderer;
     private readonly ISentEmailLogRepository _logRepo;
+    private readonly IMessageTemplateRepository _templateRepo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -73,6 +82,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
         IIdEncryptionService idEncryption,
         ITemplateRenderer templateRenderer,
         ISentEmailLogRepository logRepo,
+        IMessageTemplateRepository templateRepo,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -83,6 +93,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
         _idEncryption = idEncryption;
         _templateRenderer = templateRenderer;
         _logRepo = logRepo;
+        _templateRepo = templateRepo;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
@@ -171,18 +182,40 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
             TemplateKey = request.TemplateKey,
             RecipientType = recipientType,
             RecipientId = recipientId,
+            Cc = request.Cc != null && request.Cc.Count > 0 ? string.Join(",", request.Cc) : null,
+            Bcc =
+                request.Bcc != null && request.Bcc.Count > 0 ? string.Join(",", request.Bcc) : null,
         };
 
         await _logRepo.AddAsync(logEntry, ct);
+
+        // Track template usage statistics
+        if (!string.IsNullOrWhiteSpace(request.TemplateKey))
+        {
+            var template = await _templateRepo.GetByKeyAsync(
+                request.TemplateKey,
+                "en",
+                _currentUser.TenantId,
+                ct
+            );
+            if (template != null)
+            {
+                template.UsageCount += 1;
+                template.LastUsedAt = DateTime.UtcNow;
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Manual email queued: Id={Id}, To={To}, Subject={Subject}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, SentBy={AdminId}",
+            "Manual email queued: Id={Id}, To={To}, Subject={Subject}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, CC={CcCount}, BCC={BccCount}, SentBy={AdminId}",
             logEntry.Id,
             request.RecipientEmail,
             subject,
             scheduledAt,
             request.Attachments?.Count ?? 0,
+            request.Cc?.Count ?? 0,
+            request.Bcc?.Count ?? 0,
             _currentUser.Id
         );
 
