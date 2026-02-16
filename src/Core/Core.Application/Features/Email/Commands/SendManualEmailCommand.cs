@@ -5,8 +5,23 @@ using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Core.Application.Features.Email.Commands;
+
+/// <summary>
+/// Settings for manual email delay. Bound from appsettings "Email" section.
+/// </summary>
+public sealed class ManualEmailSettings
+{
+    public const string SectionName = "Email";
+
+    /// <summary>
+    /// Number of minutes to delay manual email sends (default 5).
+    /// Set to 0 to send immediately.
+    /// </summary>
+    public int ManualEmailDelayMinutes { get; set; } = 5;
+}
 
 // ═══════════════════════════════════════════════════════════
 // Command
@@ -15,6 +30,7 @@ namespace Core.Application.Features.Email.Commands;
 /// <summary>
 /// Send a manual email from the admin panel.
 /// Supports: picking an admin/user recipient, using a template or freeform, and logging.
+/// Emails are deferred by a configurable delay (default 5 min) to allow cancellation.
 /// </summary>
 public sealed record SendManualEmailCommand(
     string RecipientType,
@@ -32,7 +48,6 @@ public sealed record SendManualEmailCommand(
 
 public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEmailCommand, string>
 {
-    private readonly IEmailSender _emailSender;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITemplateRenderer _templateRenderer;
     private readonly ISentEmailLogRepository _logRepo;
@@ -40,19 +55,19 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ILogger<SendManualEmailCommandHandler> _logger;
+    private readonly ManualEmailSettings _emailSettings;
 
     public SendManualEmailCommandHandler(
-        IEmailSender emailSender,
         IIdEncryptionService idEncryption,
         ITemplateRenderer templateRenderer,
         ISentEmailLogRepository logRepo,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        ILogger<SendManualEmailCommandHandler> logger
+        ILogger<SendManualEmailCommandHandler> logger,
+        IOptions<ManualEmailSettings> emailSettings
     )
     {
-        _emailSender = emailSender;
         _idEncryption = idEncryption;
         _templateRenderer = templateRenderer;
         _logRepo = logRepo;
@@ -60,6 +75,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
         _currentUser = currentUser;
         _l = localizer;
         _logger = logger;
+        _emailSettings = emailSettings.Value;
     }
 
     public async Task<Result<string>> Handle(SendManualEmailCommand request, CancellationToken ct)
@@ -116,7 +132,11 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
             }
         }
 
-        // Create audit log entry
+        // Calculate scheduled send time
+        var delayMinutes = Math.Max(0, _emailSettings.ManualEmailDelayMinutes);
+        var scheduledAt = DateTime.UtcNow.AddMinutes(delayMinutes);
+
+        // Create audit log entry — email is deferred, not sent immediately
         var logEntry = new SentEmailLog
         {
             Id = Guid.NewGuid(),
@@ -124,6 +144,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
             Subject = subject,
             Body = body,
             Status = EmailDeliveryStatus.Pending,
+            ScheduledAt = scheduledAt,
             SentByAdminId = _currentUser.Id.Value,
             TemplateKey = request.TemplateKey,
             RecipientType = recipientType,
@@ -133,36 +154,14 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
         await _logRepo.AddAsync(logEntry, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Send directly — no queue for manual emails
-        try
-        {
-            await _emailSender.SendEmailAsync(request.RecipientEmail, subject, body, ct);
-
-            logEntry.Status = EmailDeliveryStatus.Sent;
-            logEntry.SentAt = DateTime.UtcNow;
-
-            _logger.LogInformation(
-                "Manual email sent: To={To}, Subject={Subject}, SentBy={AdminId}",
-                request.RecipientEmail,
-                subject,
-                _currentUser.Id
-            );
-        }
-        catch (Exception ex)
-        {
-            logEntry.Status = EmailDeliveryStatus.Failed;
-            logEntry.ErrorMessage = ex.Message;
-
-            _logger.LogError(
-                ex,
-                "Failed to send email: To={To}, Subject={Subject}",
-                request.RecipientEmail,
-                subject
-            );
-        }
-
-        await _logRepo.UpdateAsync(logEntry, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        _logger.LogInformation(
+            "Manual email queued: Id={Id}, To={To}, Subject={Subject}, ScheduledAt={ScheduledAt}, SentBy={AdminId}",
+            logEntry.Id,
+            request.RecipientEmail,
+            subject,
+            scheduledAt,
+            _currentUser.Id
+        );
 
         return logEntry.Id.ToString();
     }

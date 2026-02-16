@@ -39,6 +39,12 @@ public class SentEmailLog : AuditableEntity<Guid>
     public DateTime? SentAt { get; set; }
 
     /// <summary>
+    /// When this email is scheduled to be sent.
+    /// Emails won't be picked up by the background worker until this time.
+    /// </summary>
+    public DateTime ScheduledAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
     /// Error message if delivery failed.
     /// </summary>
     [MaxLength(2000)]
@@ -74,6 +80,7 @@ public enum EmailDeliveryStatus
     Pending = 0,
     Sent = 1,
     Failed = 2,
+    Cancelled = 3,
 }
 
 /// <summary>

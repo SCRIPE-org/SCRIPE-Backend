@@ -78,6 +78,13 @@ public static class DependencyInjection
         // The Identity module overrides this with SmtpEmailSender or DevEmailSender.
         services.AddScoped<IEmailSender, NullEmailSender>();
 
+        // Register ManualEmailSettings for deferred email sending
+        services.Configure<Application.Features.Email.Commands.ManualEmailSettings>(
+            configuration.GetSection(
+                Application.Features.Email.Commands.ManualEmailSettings.SectionName
+            )
+        );
+
         // Register default DatabaseOptions from configuration.
         // Module-specific AddModuleDatabase<T> registers keyed overrides.
         var defaultDbOptions = new DatabaseOptions();
@@ -166,6 +173,9 @@ public static class DependencyInjection
             services.AddSingleton<IEmailQueue, EmailQueue>();
             services.AddHostedService<EmailQueueWorker>();
         }
+
+        // Register the deferred email sending worker (polls DB for scheduled emails)
+        services.AddHostedService<EmailSendingWorker>();
 
         // ═══════════════════════════════════════════════════════════════
         // Phase 3: Distributed Systems Infrastructure

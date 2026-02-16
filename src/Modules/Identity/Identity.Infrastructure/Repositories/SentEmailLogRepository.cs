@@ -50,4 +50,19 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         _db.SentEmailLogs.Update(log);
         return Task.CompletedTask;
     }
+
+    public async Task<IReadOnlyList<SentEmailLog>> GetPendingEmailsDueAsync(
+        DateTime now,
+        int batchSize,
+        CancellationToken ct = default
+    )
+    {
+        return await _db
+            .SentEmailLogs.Where(l =>
+                !l.IsDeleted && l.Status == EmailDeliveryStatus.Pending && l.ScheduledAt <= now
+            )
+            .OrderBy(l => l.ScheduledAt)
+            .Take(batchSize)
+            .ToListAsync(ct);
+    }
 }

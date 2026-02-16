@@ -35,4 +35,13 @@ public interface ISentEmailLogRepository
     /// Delete (soft-delete) an email log entry.
     /// </summary>
     Task DeleteAsync(SentEmailLog log, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get pending emails that are due to be sent (ScheduledAt &lt;= now).
+    /// </summary>
+    Task<IReadOnlyList<SentEmailLog>> GetPendingEmailsDueAsync(
+        DateTime now,
+        int batchSize,
+        CancellationToken ct = default
+    );
 }

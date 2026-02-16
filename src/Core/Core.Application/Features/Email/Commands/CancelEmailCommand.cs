@@ -50,7 +50,8 @@ public sealed class CancelEmailCommandHandler : ICommandHandler<CancelEmailComma
         if (log.Status != EmailDeliveryStatus.Pending)
             return Error.Validation("Only pending emails can be cancelled.");
 
-        await _logRepo.DeleteAsync(log, ct);
+        log.Status = EmailDeliveryStatus.Cancelled;
+        await _logRepo.UpdateAsync(log, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
