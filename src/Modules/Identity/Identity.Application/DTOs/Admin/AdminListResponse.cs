@@ -8,6 +8,7 @@ public sealed record AdminListResponse(
     string Username,
     string? FirstName,
     string? LastName,
+    string? PhoneNumber,
     string? Email,
     string? ProfileImageUrl,
     bool IsActive,
@@ -18,5 +19,6 @@ public sealed record AdminListResponse(
     bool IsSuperAdmin,
     IReadOnlyList<string> RoleNamesEn,
     IReadOnlyList<string> RoleNamesAr,
+    string? Notes = null,
     bool CanModify = true
 );

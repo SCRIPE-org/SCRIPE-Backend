@@ -105,6 +105,7 @@ public class AdminMappingProfile : Profile
                         src.Username,
                         src.FirstName,
                         src.LastName,
+                        src.PhoneNumber,
                         src.Email,
                         src.ProfileImageUrl,
                         src.IsActive,
@@ -119,7 +120,8 @@ public class AdminMappingProfile : Profile
                             .ToList(),
                         src.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                             .Select(ar => ar.Role!.NameAr)
-                            .ToList()
+                            .ToList(),
+                        src.Notes
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>())
