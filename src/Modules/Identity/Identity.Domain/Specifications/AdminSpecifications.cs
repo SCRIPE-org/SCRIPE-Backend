@@ -76,3 +76,13 @@ public sealed class SystemAdminSpec : Specification<Admin>
     public override Expression<Func<Admin, bool>> ToExpression() =>
         a => a.IsSuperAdmin && a.TenantId == null;
 }
+
+/// <summary>
+/// Filters admins that have at least one active, non-deleted super admin role.
+/// Replaces: .Where(a => a.AdminRoles.Any(ar => !ar.IsDeleted && ar.Role != null && ar.Role.IsTenantSuperAdmin))
+/// </summary>
+public sealed class AdminWithSuperAdminRoleSpec : Specification<Admin>
+{
+    public override Expression<Func<Admin, bool>> ToExpression() =>
+        a => a.AdminRoles.Any(ar => !ar.IsDeleted && ar.Role != null && ar.Role.IsTenantSuperAdmin);
+}

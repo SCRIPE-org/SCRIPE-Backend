@@ -320,11 +320,7 @@ public class TenantGuardianService : ITenantGuardianService
         var superAdmins = await _db
             .Admins.Where(new AdminByTenantSpec(tenantId))
             .Where(new ActiveAndNotDeletedSpec<Admin>())
-            .Where(a =>
-                a.AdminRoles.Any(ar =>
-                    !ar.IsDeleted && ar.Role != null && ar.Role.IsTenantSuperAdmin
-                )
-            )
+            .Where(new AdminWithSuperAdminRoleSpec())
             .ToListAsync(ct);
 
         var isLast = superAdmins.Count == 1;
