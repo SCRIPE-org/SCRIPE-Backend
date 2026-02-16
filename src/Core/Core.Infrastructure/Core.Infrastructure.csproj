@@ -33,6 +33,7 @@
     <PackageReference Include="Oracle.EntityFrameworkCore" Version="10.23.26100" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
     <PackageReference Include="QuestPDF" Version="2025.12.4" />
+    <PackageReference Include="Scriban" Version="6.5.2" />
     <PackageReference Include="SkiaSharp" Version="3.119.2" />
 
     <!-- OpenTelemetry: Observability (Phase 9) -->

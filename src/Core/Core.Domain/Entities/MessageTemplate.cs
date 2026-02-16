@@ -4,8 +4,9 @@ using Core.Domain.Primitives;
 namespace Core.Domain.Entities;
 
 /// <summary>
-/// Stores email/SMS message templates in the database with {{placeholder}} variables.
+/// Stores email/SMS/push message templates with Scriban template syntax.
 /// Templates can be global (TenantId = null) or tenant-specific overrides.
+/// Supports conditionals, loops, filters, and nested objects via Scriban engine.
 /// </summary>
 public class MessageTemplate : AuditableEntity<Guid>
 {
@@ -17,21 +18,23 @@ public class MessageTemplate : AuditableEntity<Guid>
     public string Key { get; set; } = null!;
 
     /// <summary>
-    /// Channel: Email or SMS
+    /// Channel: Email, SMS, or Push
     /// </summary>
     public MessageChannel Channel { get; set; }
 
     /// <summary>
-    /// Email subject with {{placeholder}} variables. Null for SMS.
+    /// Email subject with template variables. Null for SMS/Push.
     /// </summary>
     [MaxLength(500)]
     public string? Subject { get; set; }
 
     /// <summary>
-    /// Template body (HTML for email, plain text for SMS) with {{placeholder}} variables.
+    /// Template body (HTML for email, plain text for SMS/Push) with Scriban template syntax.
+    /// Supports: {{ variable }}, {{ if condition }}...{{ end }}, {{ for item in list }}...{{ end }},
+    /// {{ value | filter }}, {{ object.property }}.
     /// </summary>
     [Required]
-    [MaxLength(10000)]
+    [MaxLength(50000)]
     public string Body { get; set; } = null!;
 
     /// <summary>
@@ -59,10 +62,25 @@ public class MessageTemplate : AuditableEntity<Guid>
     public string? Description { get; set; }
 
     /// <summary>
-    /// JSON array of valid placeholder names, e.g. ["userName","tenantName","resetLink"]
+    /// Structured JSON array of placeholder definitions.
+    /// Example: [{"key":"userName","type":"text","required":true,"sample":"Ahmed"},
+    ///           {"key":"items","type":"list","required":false,"sample":"[{\"name\":\"Item1\"}]"}]
+    /// Supported types: text, number, date, boolean, list, object
+    /// </summary>
+    [MaxLength(4000)]
+    public string? PlaceholderSchema { get; set; }
+
+    /// <summary>
+    /// Optional CSS design variables for theme-able templates.
+    /// JSON object: {"primaryColor":"#3b82f6","secondaryColor":"#64748b","fontFamily":"Inter","fontSize":"14px"}
     /// </summary>
     [MaxLength(2000)]
-    public string? AvailablePlaceholders { get; set; }
+    public string? DesignVariables { get; set; }
+
+    /// <summary>
+    /// Version number — auto-incremented on each update.
+    /// </summary>
+    public int Version { get; set; } = 1;
 }
 
 /// <summary>
@@ -72,4 +90,5 @@ public enum MessageChannel
 {
     Email = 0,
     SMS = 1,
+    Push = 2,
 }

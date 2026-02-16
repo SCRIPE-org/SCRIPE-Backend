@@ -18,7 +18,8 @@ public sealed record CreateMessageTemplateCommand(
     bool IsActive,
     string? TenantId,
     string? Description,
-    string? AvailablePlaceholders
+    string? PlaceholderSchema,
+    string? DesignVariables
 ) : ICommand<string>;
 
 public sealed record UpdateMessageTemplateCommand(
@@ -27,10 +28,14 @@ public sealed record UpdateMessageTemplateCommand(
     string Body,
     bool IsActive,
     string? Description,
-    string? AvailablePlaceholders
+    string? PlaceholderSchema,
+    string? DesignVariables
 ) : ICommand;
 
 public sealed record DeleteMessageTemplateCommand(string Id) : ICommand;
+
+public sealed record CloneMessageTemplateCommand(string Id, string? NewKeySuffix)
+    : ICommand<string>;
 
 // ═══════════════════════════════════════════════════════════
 // Handlers
@@ -57,7 +62,7 @@ public sealed class CreateMessageTemplateCommandHandler
     )
     {
         if (!Enum.TryParse<MessageChannel>(request.Channel, true, out var channel))
-            return Error.Validation("Invalid channel. Must be 'Email' or 'SMS'.");
+            return Error.Validation("Invalid channel. Must be 'Email', 'SMS', or 'Push'.");
 
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId) && Guid.TryParse(request.TenantId, out var tid))
@@ -74,7 +79,9 @@ public sealed class CreateMessageTemplateCommandHandler
             IsActive = request.IsActive,
             TenantId = tenantId,
             Description = request.Description,
-            AvailablePlaceholders = request.AvailablePlaceholders,
+            PlaceholderSchema = request.PlaceholderSchema,
+            DesignVariables = request.DesignVariables,
+            Version = 1,
         };
 
         await _repo.AddAsync(template, ct);
@@ -112,7 +119,9 @@ public sealed class UpdateMessageTemplateCommandHandler
         template.Body = request.Body;
         template.IsActive = request.IsActive;
         template.Description = request.Description;
-        template.AvailablePlaceholders = request.AvailablePlaceholders;
+        template.PlaceholderSchema = request.PlaceholderSchema;
+        template.DesignVariables = request.DesignVariables;
+        template.Version += 1;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
@@ -146,5 +155,59 @@ public sealed class DeleteMessageTemplateCommandHandler
         await _repo.DeleteAsync(template, ct);
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
+    }
+}
+
+public sealed class CloneMessageTemplateCommandHandler
+    : ICommandHandler<CloneMessageTemplateCommand, string>
+{
+    private readonly IMessageTemplateRepository _repo;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public CloneMessageTemplateCommandHandler(
+        IMessageTemplateRepository repo,
+        IUnitOfWork unitOfWork
+    )
+    {
+        _repo = repo;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result<string>> Handle(
+        CloneMessageTemplateCommand request,
+        CancellationToken ct
+    )
+    {
+        if (!Guid.TryParse(request.Id, out var id))
+            return Error.Validation("Invalid template ID.");
+
+        var source = await _repo.GetByIdAsync(id, ct);
+        if (source == null)
+            return Error.NotFound("Source template not found.");
+
+        var suffix = string.IsNullOrWhiteSpace(request.NewKeySuffix)
+            ? "_copy"
+            : $"_{request.NewKeySuffix}";
+
+        var clone = new MessageTemplate
+        {
+            Id = Guid.NewGuid(),
+            Key = $"{source.Key}{suffix}",
+            Channel = source.Channel,
+            Subject = source.Subject,
+            Body = source.Body,
+            Language = source.Language,
+            IsActive = false, // Clones start inactive
+            TenantId = source.TenantId,
+            Description = $"Clone of {source.Key}: {source.Description}",
+            PlaceholderSchema = source.PlaceholderSchema,
+            DesignVariables = source.DesignVariables,
+            Version = 1,
+        };
+
+        await _repo.AddAsync(clone, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return clone.Id.ToString();
     }
 }

@@ -1056,7 +1056,8 @@ public class DatabaseSeeder : IHostedService
                     Language = "en",
                     IsActive = true,
                     Description = "Sent when a new admin account is created.",
-                    AvailablePlaceholders = "Name,Username,CompanyName",
+                    PlaceholderSchema =
+                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"},{\"key\":\"Username\",\"type\":\"text\",\"required\":true,\"sample\":\"ahmed.admin\"},{\"key\":\"CompanyName\",\"type\":\"text\",\"required\":true,\"sample\":\"NEXORA\"}]",
                     CreatedAt = DateTime.UtcNow,
                 },
                 new()
@@ -1070,7 +1071,8 @@ public class DatabaseSeeder : IHostedService
                     Language = "ar",
                     IsActive = true,
                     Description = "يُرسل عند إنشاء حساب مشرف جديد.",
-                    AvailablePlaceholders = "Name,Username,CompanyName",
+                    PlaceholderSchema =
+                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"},{\"key\":\"Username\",\"type\":\"text\",\"required\":true,\"sample\":\"ahmed.admin\"},{\"key\":\"CompanyName\",\"type\":\"text\",\"required\":true,\"sample\":\"NEXORA\"}]",
                     CreatedAt = DateTime.UtcNow,
                 },
                 new()
@@ -1084,7 +1086,8 @@ public class DatabaseSeeder : IHostedService
                     Language = "en",
                     IsActive = true,
                     Description = "Sent when an admin's password is reset by a super admin.",
-                    AvailablePlaceholders = "Name,TempPassword",
+                    PlaceholderSchema =
+                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"},{\"key\":\"TempPassword\",\"type\":\"text\",\"required\":true,\"sample\":\"Temp@123\"}]",
                     CreatedAt = DateTime.UtcNow,
                 },
                 new()
@@ -1098,7 +1101,8 @@ public class DatabaseSeeder : IHostedService
                     Language = "ar",
                     IsActive = true,
                     Description = "يُرسل عند إعادة تعيين كلمة المرور من قبل مدير النظام.",
-                    AvailablePlaceholders = "Name,TempPassword",
+                    PlaceholderSchema =
+                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"},{\"key\":\"TempPassword\",\"type\":\"text\",\"required\":true,\"sample\":\"Temp@123\"}]",
                     CreatedAt = DateTime.UtcNow,
                 },
                 new()
@@ -1112,7 +1116,8 @@ public class DatabaseSeeder : IHostedService
                     Language = "en",
                     IsActive = true,
                     Description = "Sent when an admin account is deactivated.",
-                    AvailablePlaceholders = "Name",
+                    PlaceholderSchema =
+                        "[{\"key\":\"Name\",\"type\":\"text\",\"required\":true,\"sample\":\"Ahmed\"}]",
                     CreatedAt = DateTime.UtcNow,
                 },
                 new()
@@ -1126,7 +1131,8 @@ public class DatabaseSeeder : IHostedService
                     Language = "en",
                     IsActive = true,
                     Description = "SMS OTP verification code.",
-                    AvailablePlaceholders = "OtpCode,ExpiryMinutes",
+                    PlaceholderSchema =
+                        "[{\"key\":\"OtpCode\",\"type\":\"text\",\"required\":true,\"sample\":\"123456\"},{\"key\":\"ExpiryMinutes\",\"type\":\"number\",\"required\":true,\"sample\":\"5\"}]",
                     CreatedAt = DateTime.UtcNow,
                 },
             };

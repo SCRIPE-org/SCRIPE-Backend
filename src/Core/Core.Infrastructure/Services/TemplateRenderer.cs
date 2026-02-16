@@ -1,17 +1,19 @@
-using System.Text.RegularExpressions;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using Scriban;
+using Scriban.Runtime;
 
 namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// Renders message templates by loading from the database and replacing {{placeholder}} variables.
-/// Caches templates for 5 minutes to avoid repeated DB hits.
-/// Fallback chain: tenant-specific → global → throw TemplateNotFoundException.
+/// Renders message templates using the Scriban template engine.
+/// Supports conditionals ({{ if }}), loops ({{ for }}), filters ({{ value | string.upcase }}),
+/// nested objects ({{ user.address.city }}), and all standard Scriban features.
+/// Caches parsed templates for 5 minutes. Fallback: tenant-specific → global → throw.
 /// </summary>
-public sealed partial class TemplateRenderer : ITemplateRenderer
+public sealed class TemplateRenderer : ITemplateRenderer
 {
     private readonly IMessageTemplateRepository _templateRepository;
     private readonly IMemoryCache _cache;
@@ -32,7 +34,7 @@ public sealed partial class TemplateRenderer : ITemplateRenderer
     public async Task<RenderedMessage> RenderAsync(
         string key,
         string language,
-        Dictionary<string, string> data,
+        Dictionary<string, object> data,
         Guid? tenantId = null,
         CancellationToken ct = default
     )
@@ -62,8 +64,8 @@ public sealed partial class TemplateRenderer : ITemplateRenderer
         }
 
         var renderedSubject =
-            template.Subject != null ? ReplacePlaceholders(template.Subject, data) : null;
-        var renderedBody = ReplacePlaceholders(template.Body, data);
+            template.Subject != null ? RenderWithScriban(template.Subject, data) : null;
+        var renderedBody = RenderWithScriban(template.Body, data);
 
         _logger.LogDebug(
             "Rendered template: Key={Key}, Language={Language}, PlaceholderCount={Count}",
@@ -75,19 +77,35 @@ public sealed partial class TemplateRenderer : ITemplateRenderer
         return new RenderedMessage(renderedSubject, renderedBody);
     }
 
-    private static string ReplacePlaceholders(string text, Dictionary<string, string> data)
+    /// <summary>
+    /// Render a Scriban template string with the given data dictionary.
+    /// Uses ScriptObject indexer to avoid overload ambiguity with Import().
+    /// </summary>
+    private static string RenderWithScriban(string templateText, Dictionary<string, object> data)
     {
-        return PlaceholderRegex()
-            .Replace(
-                text,
-                match =>
-                {
-                    var placeholderName = match.Groups[1].Value;
-                    return data.TryGetValue(placeholderName, out var value) ? value : match.Value; // Leave unmatched placeholders as-is
-                }
-            );
-    }
+        var parsedTemplate = Template.Parse(templateText);
 
-    [GeneratedRegex(@"\{\{(\w+)\}\}")]
-    private static partial Regex PlaceholderRegex();
+        if (parsedTemplate.HasErrors)
+        {
+            // If template has syntax errors, fall back to simple {{key}} replacement
+            var result = templateText;
+            foreach (var kvp in data)
+            {
+                result = result.Replace($"{{{{{kvp.Key}}}}}", kvp.Value?.ToString() ?? "");
+            }
+            return result;
+        }
+
+        // Build a ScriptObject from the data dictionary using indexer (avoids Import overload ambiguity)
+        var scriptObject = new ScriptObject();
+        foreach (var kvp in data)
+        {
+            scriptObject[kvp.Key] = kvp.Value;
+        }
+
+        var context = new TemplateContext();
+        context.PushGlobal(scriptObject);
+
+        return parsedTemplate.Render(context);
+    }
 }

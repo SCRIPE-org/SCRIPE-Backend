@@ -22,7 +22,7 @@ public sealed record SendManualEmailCommand(
     string? TemplateKey,
     string Subject,
     string Body,
-    Dictionary<string, string>? TemplatePlaceholders
+    Dictionary<string, object>? TemplatePlaceholders
 ) : ICommand<string>;
 
 // ═══════════════════════════════════════════════════════════
@@ -91,7 +91,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
                 var rendered = await _templateRenderer.RenderAsync(
                     request.TemplateKey,
                     "en", // Default to English for manual sends
-                    request.TemplatePlaceholders ?? new Dictionary<string, string>(),
+                    request.TemplatePlaceholders ?? new Dictionary<string, object>(),
                     _currentUser.TenantId,
                     ct
                 );

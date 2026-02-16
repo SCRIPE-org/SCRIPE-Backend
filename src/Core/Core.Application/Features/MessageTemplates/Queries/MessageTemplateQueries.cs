@@ -18,7 +18,9 @@ public sealed record MessageTemplateResponse(
     bool IsActive,
     string? TenantId,
     string? Description,
-    string? AvailablePlaceholders,
+    string? PlaceholderSchema,
+    string? DesignVariables,
+    int Version,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );
@@ -69,7 +71,9 @@ public sealed class GetMessageTemplatesQueryHandler
                 t.IsActive,
                 t.TenantId?.ToString(),
                 t.Description,
-                t.AvailablePlaceholders,
+                t.PlaceholderSchema,
+                t.DesignVariables,
+                t.Version,
                 t.CreatedAt,
                 t.ModifiedAt
             ))
@@ -113,7 +117,9 @@ public sealed class GetMessageTemplateByIdQueryHandler
             template.IsActive,
             template.TenantId?.ToString(),
             template.Description,
-            template.AvailablePlaceholders,
+            template.PlaceholderSchema,
+            template.DesignVariables,
+            template.Version,
             template.CreatedAt,
             template.ModifiedAt
         );

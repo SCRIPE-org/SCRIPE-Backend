@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Features.MessageTemplates.Commands;
@@ -7,11 +8,14 @@ using Core.Infrastructure.Architecture;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Scriban;
+using Scriban.Runtime;
 
 namespace API.Controllers;
 
 /// <summary>
-/// CRUD endpoints for email/SMS message templates.
+/// CRUD endpoints for email/SMS/push message templates.
+/// Supports Scriban template syntax with conditionals, loops, and filters.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -88,11 +92,7 @@ public class MessageTemplatesController : ControllerBase
         [FromBody] UpdateMessageTemplateCommand command
     )
     {
-        // Ensure the ID from route matches the command
-        var adjustedCommand = command with
-        {
-            Id = id,
-        };
+        var adjustedCommand = command with { Id = id };
         var result = await _mediator.Send(adjustedCommand);
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
@@ -111,28 +111,76 @@ public class MessageTemplatesController : ControllerBase
     }
 
     /// <summary>
-    /// Preview a template rendered with sample data
+    /// Clone a message template
+    /// </summary>
+    [HttpPost("{id}/clone")]
+    [PermissionRequired("message-templates.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Clone(string id, [FromQuery] string? suffix = null)
+    {
+        var result = await _mediator.Send(new CloneMessageTemplateCommand(id, suffix));
+        if (!result.IsSuccess)
+            return NotFound(new { error = result.Error.Message });
+
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
+    }
+
+    /// <summary>
+    /// Preview a template rendered with sample data using Scriban engine.
+    /// Supports conditionals, loops, filters, and nested objects.
     /// </summary>
     [HttpPost("preview")]
     [PermissionRequired("message-templates.view")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     public IActionResult Preview([FromBody] PreviewTemplateRequest request)
     {
-        // Simple preview: replace {{placeholders}} with provided data
-        var body = request.Body;
-        var subject = request.Subject;
-
-        if (request.SampleData != null)
+        try
         {
-            foreach (var kvp in request.SampleData)
+            var body = RenderScriban(request.Body, request.SampleData);
+            var subject =
+                request.Subject != null ? RenderScriban(request.Subject, request.SampleData) : null;
+
+            return Ok(new { subject, body });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { error = $"Template rendering error: {ex.Message}" });
+        }
+    }
+
+    private static string RenderScriban(string templateText, Dictionary<string, object>? data)
+    {
+        if (data == null || data.Count == 0)
+            return templateText;
+
+        var parsedTemplate = Template.Parse(templateText);
+
+        if (parsedTemplate.HasErrors)
+        {
+            // Fall back to simple replacement if Scriban can't parse
+            var result = templateText;
+            foreach (var kvp in data)
             {
-                body = body.Replace($"{{{{{kvp.Key}}}}}", kvp.Value);
-                if (subject != null)
-                    subject = subject.Replace($"{{{{{kvp.Key}}}}}", kvp.Value);
+                result = result.Replace($"{{{{{kvp.Key}}}}}", kvp.Value?.ToString() ?? "");
             }
+            return result;
         }
 
-        return Ok(new { subject, body });
+        var scriptObject = new ScriptObject();
+        foreach (var kvp in data)
+        {
+            scriptObject[kvp.Key] = kvp.Value;
+        }
+
+        var context = new TemplateContext();
+        context.PushGlobal(scriptObject);
+
+        return parsedTemplate.Render(context);
     }
 }
 
@@ -142,5 +190,5 @@ public class MessageTemplatesController : ControllerBase
 public sealed record PreviewTemplateRequest(
     string? Subject,
     string Body,
-    Dictionary<string, string>? SampleData
+    Dictionary<string, object>? SampleData
 );
