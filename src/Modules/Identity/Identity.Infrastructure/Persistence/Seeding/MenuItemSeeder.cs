@@ -1,0 +1,267 @@
+using Identity.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Identity.Infrastructure.Persistence.Seeding;
+
+/// <summary>
+/// Menu item seeder — seed-once strategy.
+/// Only seeds if the MenuItems table is completely empty.
+/// Menus have full CRUD operations, so we don't re-seed deleted items.
+/// </summary>
+public static class MenuItemSeeder
+{
+    public static async Task SeedIfEmptyAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        if (await context.MenuItems.AnyAsync(ct))
+            return;
+
+        logger.LogInformation("Seeding menu items...");
+
+        // ── Parent group IDs ──
+        var dashboardGroupId = Guid.NewGuid();
+        var systemGroupId = Guid.NewGuid();
+
+        var menuItems = new List<MenuItem>
+        {
+            // ═══════════════════════════════════════════════════
+            //  DASHBOARD GROUP (monitoring & analytics)
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = dashboardGroupId,
+                Slug = "dashboard-group",
+                NameEn = "Dashboard",
+                NameAr = "لوحة التحكم",
+                Href = null,
+                Icon = "LayoutDashboard",
+                Order = 1,
+                Resource = null,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "dashboard",
+                NameEn = "Overview",
+                NameAr = "نظرة عامة",
+                Href = "/dashboard",
+                Icon = "BarChart3",
+                Order = 1,
+                ParentMenuItemId = dashboardGroupId,
+                Resource = "dashboard",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "analytics",
+                NameEn = "Analytics",
+                NameAr = "التحليلات",
+                Href = "/analytics",
+                Icon = "TrendingUp",
+                Order = 2,
+                ParentMenuItemId = dashboardGroupId,
+                Resource = "analytics",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "audit",
+                NameEn = "Audit Log",
+                NameAr = "سجل التدقيق",
+                Href = "/audit",
+                Icon = "ScrollText",
+                Order = 3,
+                ParentMenuItemId = dashboardGroupId,
+                Resource = "audit",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "security",
+                NameEn = "Security",
+                NameAr = "الأمان",
+                Href = "/security",
+                Icon = "ShieldCheck",
+                Order = 4,
+                ParentMenuItemId = dashboardGroupId,
+                Resource = "security",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            // ═══════════════════════════════════════════════════
+            //  SYSTEM GROUP (administration & configuration)
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = systemGroupId,
+                Slug = "system-group",
+                NameEn = "System",
+                NameAr = "النظام",
+                Href = null,
+                Icon = "Settings",
+                Order = 2,
+                Resource = null,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "admins",
+                NameEn = "Admins",
+                NameAr = "المشرفون",
+                Href = "/admins",
+                Icon = "UserCog",
+                Order = 1,
+                ParentMenuItemId = systemGroupId,
+                Resource = "admins",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "roles",
+                NameEn = "Roles",
+                NameAr = "الأدوار",
+                Href = "/roles",
+                Icon = "Shield",
+                Order = 2,
+                ParentMenuItemId = systemGroupId,
+                Resource = "roles",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "permissions",
+                NameEn = "Permissions",
+                NameAr = "الصلاحيات",
+                Href = "/settings/permissions",
+                Icon = "Key",
+                Order = 3,
+                ParentMenuItemId = systemGroupId,
+                Resource = "permissions",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "menus",
+                NameEn = "Menus",
+                NameAr = "القوائم",
+                Href = "/settings/menus",
+                Icon = "Menu",
+                Order = 4,
+                ParentMenuItemId = systemGroupId,
+                Resource = "menus",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "tenants",
+                NameEn = "Tenants",
+                NameAr = "المستأجرون",
+                Href = "/tenants",
+                Icon = "Building2",
+                Order = 5,
+                ParentMenuItemId = systemGroupId,
+                Resource = "tenants",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "tenant-settings",
+                NameEn = "Tenant Settings",
+                NameAr = "إعدادات المستأجر",
+                Href = "/settings/tenant",
+                Icon = "Building",
+                Order = 6,
+                ParentMenuItemId = systemGroupId,
+                Resource = "tenant_settings",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "recycle-bin",
+                NameEn = "Recycle Bin",
+                NameAr = "سلة المحذوفات",
+                Href = "/recycle-bin",
+                Icon = "Trash2",
+                Order = 7,
+                ParentMenuItemId = systemGroupId,
+                Resource = "recycle_bin",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            // ═══ MESSAGING ═══
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "email-composer",
+                NameEn = "Email Composer",
+                NameAr = "محرر البريد الإلكتروني",
+                Href = "/messaging/email-composer",
+                Icon = "Mail",
+                Order = 8,
+                ParentMenuItemId = systemGroupId,
+                Resource = "emails",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "message-templates",
+                NameEn = "Message Templates",
+                NameAr = "قوالب الرسائل",
+                Href = "/messaging/templates",
+                Icon = "FileText",
+                Order = 9,
+                ParentMenuItemId = systemGroupId,
+                Resource = "message-templates",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "notifications-page",
+                NameEn = "Notification Sender",
+                NameAr = "مُرسل الإشعارات",
+                Href = "/messaging/notifications",
+                Icon = "Bell",
+                Order = 10,
+                ParentMenuItemId = systemGroupId,
+                Resource = "notifications",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+        };
+
+        await context.MenuItems.AddRangeAsync(menuItems, ct);
+        await context.SaveChangesAsync(ct);
+
+        logger.LogInformation("Menu items seeded successfully ({Count} items).", menuItems.Count);
+    }
+}

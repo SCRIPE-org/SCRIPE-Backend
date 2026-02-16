@@ -1,13 +1,32 @@
 using Core.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
-namespace Identity.Infrastructure.Persistence;
+namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Provides professional HTML email templates for database seeding.
 /// 10 templates × 2 languages (EN + AR) = 20 records.
+/// Seed-once strategy: only seeds if the MessageTemplates table is empty.
 /// </summary>
 public static class MessageTemplateSeeder
 {
+    public static async Task SeedIfEmptyAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        if (await context.Set<MessageTemplate>().AnyAsync(ct))
+            return;
+
+        logger.LogInformation("Seeding message templates...");
+        var templates = GetAll();
+        await context.Set<MessageTemplate>().AddRangeAsync(templates, ct);
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation("Message templates seeded ({Count} records)", templates.Count);
+    }
+
     private const string DesignVarsEn =
         @"{""primaryColor"":""#3b82f6"",""secondaryColor"":""#64748b"",""backgroundColor"":""#f8fafc"",""textColor"":""#1e293b"",""fontFamily"":""'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"",""headerFontSize"":""24"",""bodyFontSize"":""14"",""borderRadius"":""8"",""logoUrl"":"""",""footerText"":""© {{CurrentYear}} NEXORA. All rights reserved.""}";
 
