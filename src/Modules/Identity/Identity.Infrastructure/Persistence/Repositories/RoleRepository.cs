@@ -199,4 +199,22 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         // We must save changes here as AddRange doesn't execute immediately
         await context.SaveChangesAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Role>> SearchByNameAsync(
+        string query,
+        int maxResults = 10,
+        CancellationToken ct = default
+    )
+    {
+        var searchLower = query.ToLower();
+        return await AsNoTracking()
+            .Where(r =>
+                r.NameEn.ToLower().Contains(searchLower)
+                || r.NameAr.ToLower().Contains(searchLower)
+                || r.Code.ToLower().Contains(searchLower)
+            )
+            .OrderBy(r => r.NameEn)
+            .Take(maxResults)
+            .ToListAsync(ct);
+    }
 }

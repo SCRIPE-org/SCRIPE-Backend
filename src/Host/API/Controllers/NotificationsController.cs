@@ -6,6 +6,7 @@ using Core.Application.DTOs;
 using Core.Application.Features.Notification.Commands;
 using Core.Application.Features.Notification.Queries;
 using Core.Infrastructure.Architecture;
+using Identity.Application.Features.Notification.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -89,6 +90,20 @@ public class NotificationsController : ControllerBase
     }
 
     // ─── Commands ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// Search admins and roles for the notification sender autocomplete.
+    /// </summary>
+    [HttpGet("search-targets")]
+    [PermissionRequired("notifications.create")]
+    [ProducesResponseType(typeof(IReadOnlyList<NotificationTargetResult>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchTargets([FromQuery] string q)
+    {
+        var result = await _mediator.Send(new SearchNotificationTargetsQuery(q));
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
 
     /// <summary>
     /// Send a notification (admin/system use).

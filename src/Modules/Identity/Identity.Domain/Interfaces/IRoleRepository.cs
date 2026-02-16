@@ -77,4 +77,14 @@ public interface IRoleRepository : IRepository<Role, Guid>
         IEnumerable<RolePermission> permissions,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Search roles by name (partial match) for autocomplete.
+    /// Returns up to maxResults active, non-deleted roles.
+    /// </summary>
+    Task<IReadOnlyList<Role>> SearchByNameAsync(
+        string query,
+        int maxResults = 10,
+        CancellationToken ct = default
+    );
 }

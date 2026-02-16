@@ -391,4 +391,25 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         return await query.ExecuteDeleteAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Admin>> SearchByUsernameAsync(
+        string query,
+        int maxResults = 10,
+        CancellationToken ct = default
+    )
+    {
+        var searchLower = query.ToLower();
+        return await AsNoTracking()
+            .Where(a =>
+                a.IsActive
+                && (
+                    a.Username.ToLower().Contains(searchLower)
+                    || (a.FirstName != null && a.FirstName.ToLower().Contains(searchLower))
+                    || (a.LastName != null && a.LastName.ToLower().Contains(searchLower))
+                )
+            )
+            .OrderBy(a => a.Username)
+            .Take(maxResults)
+            .ToListAsync(ct);
+    }
 }

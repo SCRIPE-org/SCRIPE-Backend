@@ -146,4 +146,14 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         Guid? scopeTenantId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Search admins by username (partial match) for autocomplete.
+    /// Returns up to maxResults active, non-deleted admins.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> SearchByUsernameAsync(
+        string query,
+        int maxResults = 10,
+        CancellationToken ct = default
+    );
 }

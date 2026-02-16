@@ -1,0 +1,75 @@
+using Asp.Versioning;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Features.Email.Commands;
+using Core.Application.Features.Email.Queries;
+using Core.Infrastructure.Architecture;
+using Identity.Application.Features.Email.Queries;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers;
+
+/// <summary>
+/// Manual email composer endpoints — send emails, search recipients, view sent history.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/emails")]
+[Authorize]
+[AdminOnly]
+[BelongsToModule("Identity")]
+public class EmailsController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public EmailsController(IMediator mediator) => _mediator = mediator;
+
+    /// <summary>
+    /// Send a manual email
+    /// </summary>
+    [HttpPost("send")]
+    [PermissionRequired("emails.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SendEmail([FromBody] SendManualEmailCommand command)
+    {
+        var result = await _mediator.Send(command);
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        return Created("", new { id = result.Value, message = "Email queued for sending." });
+    }
+
+    /// <summary>
+    /// Search admins/users for the autocomplete dropdown
+    /// </summary>
+    [HttpGet("search-recipients")]
+    [PermissionRequired("emails.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<RecipientSearchResult>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchRecipients([FromQuery] string q)
+    {
+        var result = await _mediator.Send(new SearchRecipientsQuery(q));
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get paginated list of sent emails (audit history)
+    /// </summary>
+    [HttpGet("sent")]
+    [PermissionRequired("emails.view")]
+    [ProducesResponseType(typeof(PagedResult<SentEmailResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSentEmails(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20
+    )
+    {
+        var result = await _mediator.Send(new GetSentEmailsQuery(page, pageSize));
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+}
