@@ -166,16 +166,18 @@ public static class DependencyInjection
             services.AddSingleton<IEmailQueue, HangfireEmailQueue>();
             services.AddScoped<EmailJobProcessor>();
             // Note: Hangfire server is configured in Program.cs (Host layer)
+            // Deferred email processing is handled by a Hangfire recurring job
+            // (registered in BackgroundJobsConfiguration.RegisterRecurringJobs)
         }
         else
         {
             // In-memory queue (development/simple deployments)
             services.AddSingleton<IEmailQueue, EmailQueue>();
             services.AddHostedService<EmailQueueWorker>();
-        }
 
-        // Register the deferred email sending worker (polls DB for scheduled emails)
-        services.AddHostedService<EmailSendingWorker>();
+            // Fallback: use BackgroundService to poll for deferred emails
+            services.AddHostedService<EmailSendingWorker>();
+        }
 
         // ═══════════════════════════════════════════════════════════════
         // Phase 3: Distributed Systems Infrastructure

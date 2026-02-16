@@ -1,40 +1,104 @@
 using Core.Application.Abstractions;
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Hangfire;
+using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Services;
 
 /// <summary>
 /// Email job processor for Hangfire.
-/// This class handles email sending as background jobs.
+/// Handles both immediate email sending (fire-and-forget) and
+/// deferred email processing (recurring job for the delayed queue).
 /// </summary>
 public class EmailJobProcessor
 {
     private readonly IEmailSender _emailSender;
+    private readonly ISentEmailLogRepository _logRepo;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<EmailJobProcessor> _logger;
 
-    public EmailJobProcessor(IEmailSender emailSender)
+    public EmailJobProcessor(
+        IEmailSender emailSender,
+        ISentEmailLogRepository logRepo,
+        IUnitOfWork unitOfWork,
+        ILogger<EmailJobProcessor> logger
+    )
     {
         _emailSender = emailSender;
+        _logRepo = logRepo;
+        _unitOfWork = unitOfWork;
+        _logger = logger;
     }
 
     /// <summary>
-    /// Send email - called by Hangfire
+    /// Send a single email immediately — called by Hangfire (fire-and-forget).
     /// </summary>
     [AutomaticRetry(Attempts = 3, DelaysInSeconds = [10, 60, 300])]
+    [JobDisplayName("Send Email: {0}")]
     public async Task SendEmailAsync(string to, string subject, string body)
     {
         await _emailSender.SendEmailAsync(to, subject, body);
     }
 
     /// <summary>
-    /// Send templated email - called by Hangfire
+    /// Send a templated email — called by Hangfire (fire-and-forget).
     /// </summary>
     [AutomaticRetry(Attempts = 3, DelaysInSeconds = [10, 60, 300])]
+    [JobDisplayName("Send Templated Email: {0}")]
     public async Task SendTemplatedEmailAsync(
         string to,
         string templateName,
-        Dictionary<string, string> placeholders)
+        Dictionary<string, string> placeholders
+    )
     {
         await _emailSender.SendTemplatedEmailAsync(to, templateName, placeholders);
     }
-}
 
+    /// <summary>
+    /// Process pending deferred emails whose ScheduledAt time has passed.
+    /// Called by Hangfire as a recurring job (every 30 seconds).
+    /// Visible in Hangfire Dashboard under "Recurring Jobs".
+    /// </summary>
+    [AutomaticRetry(Attempts = 1)]
+    [JobDisplayName("Process Pending Deferred Emails")]
+    public async Task ProcessPendingEmailsAsync()
+    {
+        const int batchSize = 50;
+        var dueEmails = await _logRepo.GetPendingEmailsDueAsync(DateTime.UtcNow, batchSize);
+
+        if (dueEmails.Count == 0)
+            return;
+
+        _logger.LogInformation("Processing {Count} due email(s)", dueEmails.Count);
+
+        foreach (var email in dueEmails)
+        {
+            try
+            {
+                await _emailSender.SendEmailAsync(email.To, email.Subject, email.Body);
+
+                email.Status = EmailDeliveryStatus.Sent;
+                email.SentAt = DateTime.UtcNow;
+
+                _logger.LogInformation(
+                    "Email sent: Id={Id}, To={To}, Subject={Subject}",
+                    email.Id,
+                    email.To,
+                    email.Subject
+                );
+            }
+            catch (Exception ex)
+            {
+                email.Status = EmailDeliveryStatus.Failed;
+                email.ErrorMessage = ex.Message;
+
+                _logger.LogError(ex, "Failed to send email: Id={Id}, To={To}", email.Id, email.To);
+            }
+
+            await _logRepo.UpdateAsync(email);
+        }
+
+        await _unitOfWork.SaveChangesAsync();
+    }
+}

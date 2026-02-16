@@ -150,37 +150,49 @@ public static class BackgroundJobsConfiguration
             return;
         }
 
-        // Read shared cleanup options
+        // ── Soft-Delete Cleanup Jobs ──
         var cleanupOptions =
             configuration
                 .GetSection(SoftDeleteCleanupOptions.SectionName)
                 .Get<SoftDeleteCleanupOptions>()
             ?? new SoftDeleteCleanupOptions();
 
-        if (!cleanupOptions.Enabled)
+        if (cleanupOptions.Enabled)
         {
-            return;
+            // Register Identity cleanup job when Identity module is loaded
+            var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+            var identityLoaded =
+                string.IsNullOrEmpty(moduleName)
+                || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
+
+            if (identityLoaded)
+            {
+                RecurringJob.AddOrUpdate<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>(
+                    "identity-soft-delete-cleanup",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    cleanupOptions.CronExpression,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Local,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
         }
 
-        // Register Identity cleanup job when Identity module is loaded
-        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
-        var identityLoaded =
-            string.IsNullOrEmpty(moduleName)
-            || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
-
-        if (identityLoaded)
-        {
-            RecurringJob.AddOrUpdate<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>(
-                "identity-soft-delete-cleanup",
-                job => job.ExecuteAsync(CancellationToken.None),
-                cleanupOptions.CronExpression,
-                new RecurringJobOptions
-                {
-                    TimeZone = TimeZoneInfo.Local,
-                    MisfireHandling = MisfireHandlingMode.Relaxed,
-                }
-            );
-        }
+        // ── Deferred Email Processing ──
+        // Always registered when Hangfire is enabled (not tied to cleanup options)
+        // Polls every 30 seconds for pending emails whose ScheduledAt has passed
+        RecurringJob.AddOrUpdate<Core.Infrastructure.Services.EmailJobProcessor>(
+            "process-pending-deferred-emails",
+            processor => processor.ProcessPendingEmailsAsync(),
+            "*/30 * * * * *",
+            new RecurringJobOptions
+            {
+                TimeZone = TimeZoneInfo.Utc,
+                MisfireHandling = MisfireHandlingMode.Ignorable,
+            }
+        );
     }
 
     /// <summary>
