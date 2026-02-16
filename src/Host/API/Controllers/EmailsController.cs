@@ -48,9 +48,9 @@ public class EmailsController : ControllerBase
     [HttpGet("search-recipients")]
     [PermissionRequired("emails.view")]
     [ProducesResponseType(typeof(IReadOnlyList<RecipientSearchResult>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> SearchRecipients([FromQuery] string q)
+    public async Task<IActionResult> SearchRecipients([FromQuery] string search)
     {
-        var result = await _mediator.Send(new SearchRecipientsQuery(q));
+        var result = await _mediator.Send(new SearchRecipientsQuery(search));
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });

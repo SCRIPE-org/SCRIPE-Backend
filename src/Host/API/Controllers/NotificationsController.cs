@@ -97,9 +97,9 @@ public class NotificationsController : ControllerBase
     [HttpGet("search-targets")]
     [PermissionRequired("notifications.create")]
     [ProducesResponseType(typeof(IReadOnlyList<NotificationTargetResult>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> SearchTargets([FromQuery] string q)
+    public async Task<IActionResult> SearchTargets([FromQuery] string search)
     {
-        var result = await _mediator.Send(new SearchNotificationTargetsQuery(q));
+        var result = await _mediator.Send(new SearchNotificationTargetsQuery(search));
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });

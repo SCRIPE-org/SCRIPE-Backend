@@ -225,4 +225,34 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
             .HasConversion<string>()
             .HasMaxLength(20);
     }
+
+    // ─── INotificationDbContext Query Methods ───────────────────
+
+    /// <inheritdoc />
+    public async Task<List<Guid>> GetUserIdsByRoleAsync(Guid roleId, CancellationToken ct = default)
+    {
+        return await AdminRoles
+            .Where(ar => ar.RoleId == roleId)
+            .Select(ar => ar.AdminId)
+            .Distinct()
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<List<Guid>> GetUserIdsByTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await Admins
+            .Where(a => a.TenantId == tenantId && !a.IsDeleted)
+            .Select(a => a.Id)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default)
+    {
+        return await Admins.Where(a => !a.IsDeleted).Select(a => a.Id).ToListAsync(ct);
+    }
 }

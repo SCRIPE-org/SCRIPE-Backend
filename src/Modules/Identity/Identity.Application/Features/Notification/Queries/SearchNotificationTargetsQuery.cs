@@ -25,7 +25,7 @@ public sealed record NotificationTargetResult(
 /// <summary>
 /// Search admins by username + roles by name for the notification sender autocomplete.
 /// </summary>
-public sealed record SearchNotificationTargetsQuery(string Query)
+public sealed record SearchNotificationTargetsQuery(string Search)
     : IQuery<IReadOnlyList<NotificationTargetResult>>;
 
 // ═══════════════════════════════════════════════════════════
@@ -52,20 +52,20 @@ public sealed class SearchNotificationTargetsQueryHandler
         CancellationToken ct
     )
     {
-        if (string.IsNullOrWhiteSpace(request.Query) || request.Query.Length < 2)
+        if (string.IsNullOrWhiteSpace(request.Search) || request.Search.Length < 2)
             return new List<NotificationTargetResult>();
 
         var results = new List<NotificationTargetResult>();
 
         // Search admins
-        var admins = await _adminRepo.SearchByUsernameAsync(request.Query, 5, ct);
+        var admins = await _adminRepo.SearchByUsernameAsync(request.Search, 5, ct);
         foreach (var admin in admins)
         {
             results.Add(new NotificationTargetResult(admin.Id.ToString(), admin.Username, "Admin"));
         }
 
         // Search roles
-        var roles = await _roleRepo.SearchByNameAsync(request.Query, 5, ct);
+        var roles = await _roleRepo.SearchByNameAsync(request.Search, 5, ct);
         foreach (var role in roles)
         {
             results.Add(new NotificationTargetResult(role.Id.ToString(), role.NameEn, "Role"));

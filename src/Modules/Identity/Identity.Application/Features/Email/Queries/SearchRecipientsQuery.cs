@@ -9,7 +9,7 @@ namespace Identity.Application.Features.Email.Queries;
 /// Search admins by username for the email composer autocomplete.
 /// Returns: Id, Username, Email, Type (Admin/User)
 /// </summary>
-public sealed record SearchRecipientsQuery(string Query)
+public sealed record SearchRecipientsQuery(string Search)
     : IQuery<IReadOnlyList<RecipientSearchResult>>;
 
 public sealed class SearchRecipientsQueryHandler
@@ -27,13 +27,13 @@ public sealed class SearchRecipientsQueryHandler
         CancellationToken ct
     )
     {
-        if (string.IsNullOrWhiteSpace(request.Query) || request.Query.Length < 2)
+        if (string.IsNullOrWhiteSpace(request.Search) || request.Search.Length < 2)
             return new List<RecipientSearchResult>();
 
         var results = new List<RecipientSearchResult>();
 
         // Search admins by username
-        var admins = await _adminRepo.SearchByUsernameAsync(request.Query, 10, ct);
+        var admins = await _adminRepo.SearchByUsernameAsync(request.Search, 10, ct);
         foreach (var admin in admins)
         {
             results.Add(
