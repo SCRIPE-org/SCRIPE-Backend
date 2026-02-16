@@ -129,7 +129,7 @@ public static class PermissionSeeder
     public static List<PermissionDef> GetDefinitions() =>
         new()
         {
-            // ═══ ADMIN MANAGEMENT (9 permissions) ═══
+            // ═══ ADMIN MANAGEMENT (12 permissions) ═══
             P(
                 "admins",
                 "view",
@@ -187,36 +187,63 @@ public static class PermissionSeeder
             P(
                 "admins",
                 "reset_password",
-                "Reset the password for an administrator account.",
-                "إعادة تعيين كلمة المرور لحساب المشرف.",
+                "Force a password reset for an administrator's account.",
+                "فرض إعادة تعيين كلمة المرور لحساب المشرف.",
                 "Admin Management",
                 "Reset Password",
                 "إعادة تعيين كلمة المرور"
             ),
             P(
                 "admins",
-                "block",
-                "Block or suspend an administrator account temporarily.",
-                "حظر أو تعليق حساب المشرف مؤقتاً.",
+                "bulk_activate",
+                "Activate multiple administrator accounts simultaneously.",
+                "تفعيل حسابات مشرفين متعددة في وقت واحد.",
                 "Admin Management",
-                "Block Admin",
-                "حظر المشرف"
+                "Bulk Activate",
+                "تفعيل بالجملة"
+            ),
+            P(
+                "admins",
+                "bulk_deactivate",
+                "Deactivate multiple administrator accounts simultaneously (suspend access).",
+                "إلغاء تفعيل حسابات مشرفين متعددة في وقت واحد (تعليق الوصول).",
+                "Admin Management",
+                "Bulk Deactivate",
+                "إلغاء التفعيل بالجملة"
+            ),
+            P(
+                "admins",
+                "bulk_delete",
+                "Delete multiple administrator accounts simultaneously.",
+                "حذف حسابات مشرفين متعددة في وقت واحد.",
+                "Admin Management",
+                "Bulk Delete",
+                "حذف بالجملة"
+            ),
+            P(
+                "admins",
+                "impersonate",
+                "Log in as another administrator to perform actions on their behalf.",
+                "تسجيل الدخول كمشرف آخر للقيام بإجراءات نيابة عنه.",
+                "Admin Management",
+                "Impersonate Admin",
+                "انتحال صفة مشرف"
             ),
             P(
                 "admins",
                 "transfer",
-                "Transfer admin ownership or reassign a super admin to a different tenant.",
-                "نقل ملكية المشرف أو إعادة تعيين المشرف الأعلى لمستأجر آخر.",
+                "Move an administrator account from one tenant to another.",
+                "نقل حساب مشرف من مستأجر إلى آخر.",
                 "Admin Management",
                 "Transfer Admin",
-                "نقل المشرف"
+                "نقل مشرف"
             ),
-            // ═══ ROLE MANAGEMENT (4 permissions) ═══
+            // ═══ ROLE MANAGEMENT (6 permissions) ═══
             P(
                 "roles",
                 "view",
-                "View the list of roles and their assigned permissions.",
-                "عرض قائمة الأدوار والصلاحيات المعينة لها.",
+                "View defined roles and their assigned permissions.",
+                "عرض الأدوار المعرفة والصلاحيات المخصصة لها.",
                 "Role Management",
                 "View Roles",
                 "عرض الأدوار"
@@ -224,8 +251,8 @@ public static class PermissionSeeder
             P(
                 "roles",
                 "create",
-                "Create new roles with specific permission sets.",
-                "إنشاء أدوار جديدة بمجموعات صلاحيات محددة.",
+                "Define new roles and select their initial permission set.",
+                "تعريف أدوار جديدة وتحديد مجموعة الصلاحيات الأولية لها.",
                 "Role Management",
                 "Create Role",
                 "إنشاء دور"
@@ -233,46 +260,109 @@ public static class PermissionSeeder
             P(
                 "roles",
                 "update",
-                "Modify existing roles (name, permissions, priority).",
-                "تعديل الأدوار الحالية (الاسم، الصلاحيات، الأولوية).",
+                "Modify existing roles, changing their name or description.",
+                "تعديل الأدوار الحالية، وتغيير أسمائها أو وصفها.",
                 "Role Management",
                 "Update Role",
-                "تعديل دور"
+                "تعديل الدور"
             ),
             P(
                 "roles",
                 "delete",
-                "Delete a role (unless it's a system or non-deletable role).",
-                "حذف دور (ما لم يكن دور نظام أو غير قابل للحذف).",
+                "Remove a role definition provided it is not assigned to active users.",
+                "حذف تعريف الدور بشرط عدم تعيينه لمستخدمين نشطين.",
                 "Role Management",
                 "Delete Role",
-                "حذف دور"
+                "حذف الدور"
+            ),
+            P(
+                "roles",
+                "manage_permissions",
+                "Add or remove specific permissions from an existing role.",
+                "إضافة أو إزالة صلاحيات محددة من دور موجود.",
+                "Role Management",
+                "Manage Permissions",
+                "إدارة الصلاحيات"
+            ),
+            P(
+                "roles",
+                "clone",
+                "Create a copy of an existing role to use as a template.",
+                "إنشاء نسخة من دور موجود لاستخدامه كقالب.",
+                "Role Management",
+                "Clone Role",
+                "نسخ دور"
             ),
             // ═══ PERMISSION MANAGEMENT (1 permission) ═══
             P(
                 "permissions",
                 "view",
-                "View all available permissions and their categories.",
-                "عرض جميع الصلاحيات المتاحة وفئاتها.",
+                "View the master list of all available system permissions.",
+                "عرض القائمة الرئيسية لجميع صلاحيات النظام المتاحة.",
                 "Permission Management",
                 "View Permissions",
                 "عرض الصلاحيات"
             ),
-            // ═══ TENANT MANAGEMENT (6 permissions) ═══
+            // ═══ TENANT MANAGEMENT (12 permissions) ═══
             P(
                 "tenants",
                 "view",
-                "View the list of tenants and their status.",
-                "عرض قائمة المستأجرين وحالاتهم.",
+                "View the hierarchy and list of tenants in the system.",
+                "عرض التسلسل الهرمي وقائمة المستأجرين في النظام.",
                 "Tenant Management",
                 "View Tenants",
                 "عرض المستأجرين"
             ),
             P(
                 "tenants",
+                "view_details",
+                "View detailed information and statistics for a specific tenant.",
+                "عرض المعلومات التفصيلية والإحصائيات الخاصة بمستأجر معين.",
+                "Tenant Management",
+                "View Tenant Details",
+                "عرض تفاصيل المستأجر"
+            ),
+            P(
+                "tenants",
+                "view_subTenants",
+                "View the list of child/sub-tenants for a specific tenant.",
+                "عرض قائمة المستأجرين الفرعيين لمستأجر معين.",
+                "Tenant Management",
+                "View Sub-Tenants",
+                "عرض المستأجرين الفرعيين"
+            ),
+            P(
+                "tenants",
+                "drill_down",
+                "Switch context to a child tenant (Enter Tenant World). Guard permission - no endpoint.",
+                "التبديل إلى سياق مستأجر فرعي (دخول عالم المستأجر). صلاحية حماية - بدون نقطة نهاية.",
+                "Tenant Management",
+                "Drill Down",
+                "الدخول للمستأجر"
+            ),
+            P(
+                "tenants",
+                "view_admins",
+                "View the list of administrators specific to a tenant.",
+                "عرض قائمة المشرفين الخاصين بمستأجر معين.",
+                "Tenant Management",
+                "View Tenant Admins",
+                "عرض مشرفي المستأجر"
+            ),
+            P(
+                "tenants",
+                "view_roles",
+                "View the roles defined specifically within a tenant.",
+                "عرض الأدوار المعرفة بشكل خاص داخل المستأجر.",
+                "Tenant Management",
+                "View Tenant Roles",
+                "عرض أدوار المستأجر"
+            ),
+            P(
+                "tenants",
                 "create",
-                "Create new tenants and configure initial settings.",
-                "إنشاء مستأجرين جدد وتكوين الإعدادات الأولية.",
+                "Provision a new tenant space within the system.",
+                "توفير مساحة مستأجر جديدة داخل النظام.",
                 "Tenant Management",
                 "Create Tenant",
                 "إنشاء مستأجر"
@@ -280,45 +370,54 @@ public static class PermissionSeeder
             P(
                 "tenants",
                 "update",
-                "Modify tenant details, branding, and configurations.",
-                "تعديل تفاصيل المستأجر والعلامة التجارية والتكوينات.",
+                "Update tenant details, branding, or contact information.",
+                "تحديث تفاصيل المستأجر، العلامة التجارية، أو معلومات الاتصال.",
                 "Tenant Management",
                 "Update Tenant",
-                "تعديل مستأجر"
+                "تعديل المستأجر"
             ),
             P(
                 "tenants",
                 "delete",
-                "Delete a tenant (soft delete with all associated data).",
-                "حذف مستأجر (حذف مؤقت مع جميع البيانات المرتبطة).",
+                "Permanently delete a tenant and all associated data.",
+                "حذف مستأجر وجميع البيانات المرتبطة به نهائياً.",
                 "Tenant Management",
                 "Delete Tenant",
-                "حذف مستأجر"
+                "حذف المستأجر"
             ),
             P(
                 "tenants",
-                "view_hierarchy",
-                "View the full tenant tree and parent-child relationships.",
-                "عرض شجرة المستأجرين الكاملة والعلاقات بين الأصل والفرع.",
+                "cascade_delete",
+                "Delete a tenant along with all its descendant tenants, admins, roles, and users.",
+                "حذف مستأجر مع جميع المستأجرين الفرعيين والمسؤولين والأدوار والمستخدمين.",
                 "Tenant Management",
-                "View Hierarchy",
-                "عرض التسلسل الهرمي"
+                "Cascade Delete Tenant",
+                "حذف متتالي للمستأجر"
             ),
             P(
                 "tenants",
-                "manage_admins",
-                "Add, remove, or reassign admins within a specific tenant.",
-                "إضافة أو إزالة أو إعادة تعيين المشرفين ضمن مستأجر معين.",
+                "manage_quotas",
+                "Adjust limits on users, storage, or other resources for a tenant.",
+                "تعديل حدود المستخدمين، التخزين، أو الموارد الأخرى للمستأجر.",
                 "Tenant Management",
-                "Manage Tenant Admins",
-                "إدارة مشرفي المستأجر"
+                "Manage Quotas",
+                "إدارة الحصص"
             ),
-            // ═══ MENU MANAGEMENT (4 permissions) ═══
+            P(
+                "tenants",
+                "manage_settings",
+                "Configure tenant-specific system settings and preferences.",
+                "تكوين إعدادات وتفضيلات النظام الخاصة بالمستأجر.",
+                "Tenant Management",
+                "Manage Settings",
+                "إدارة الإعدادات"
+            ),
+            // ═══ MENU MANAGEMENT (7 permissions) ═══
             P(
                 "menus",
                 "view",
-                "View the system menu structure and all menu items.",
-                "عرض هيكل قائمة النظام وجميع عناصر القائمة.",
+                "View the navigation menu structure configuration.",
+                "عرض تكوين هيكل قائمة التنقل.",
                 "Menu Management",
                 "View Menus",
                 "عرض القوائم"
@@ -326,45 +425,138 @@ public static class PermissionSeeder
             P(
                 "menus",
                 "create",
-                "Add new menu items to the navigation structure.",
-                "إضافة عناصر قائمة جديدة إلى هيكل التنقل.",
+                "Add new items to the system navigation menu.",
+                "إضافة عناصر جديدة إلى قائمة تنقل النظام.",
                 "Menu Management",
-                "Create Menu Item",
-                "إنشاء عنصر قائمة"
+                "Create Menu",
+                "إنشاء قائمة"
             ),
             P(
                 "menus",
                 "update",
-                "Edit existing menu items (name, icon, order, route).",
-                "تعديل عناصر القائمة الحالية (الاسم، الأيقونة، الترتيب، المسار).",
+                "Modify existing menu items, including labels and links.",
+                "تعديل عناصر القائمة الحالية، بما في ذلك التسميات والروابط.",
                 "Menu Management",
-                "Update Menu Item",
-                "تعديل عنصر قائمة"
+                "Update Menu",
+                "تعديل القائمة"
             ),
             P(
                 "menus",
                 "delete",
-                "Remove menu items from the navigation.",
-                "إزالة عناصر القائمة من التنقل.",
+                "Remove items from the system navigation menu.",
+                "إزالة عناصر من قائمة تنقل النظام.",
                 "Menu Management",
-                "Delete Menu Item",
-                "حذف عنصر قائمة"
+                "Delete Menu",
+                "حذف القائمة"
             ),
-            // ═══ DASHBOARD & ANALYTICS (5 permissions) ═══
+            P(
+                "menus",
+                "manage_links",
+                "Configure internal/external links associated with menu items.",
+                "تكوين الروابط الداخلية/الخارجية المرتبطة بعناصر القائمة.",
+                "Menu Management",
+                "Manage Link Pages",
+                "إدارة صفحات الروابط"
+            ),
+            P(
+                "menus",
+                "customize",
+                "Customize personal menu layout, names, and visibility.",
+                "تخصيص تخطيط وأسماء ورؤية القائمة الشخصية.",
+                "Menu Management",
+                "Customize Own Menu",
+                "تخصيص القائمة الخاصة"
+            ),
+            P(
+                "menus",
+                "customize_tenant",
+                "Customize menu layout for all users in the tenant.",
+                "تخصيص تخطيط القائمة لجميع مستخدمي المستأجر.",
+                "Menu Management",
+                "Customize Tenant Menu",
+                "تخصيص قائمة المستأجر"
+            ),
+            // ═══ AUDIT MANAGEMENT (4 permissions) ═══
+            P(
+                "audit",
+                "view",
+                "Access and search the system security and activity logs.",
+                "الوصول والبحث في سجلات أمان ونشاط النظام.",
+                "Audit Management",
+                "View Audit Logs",
+                "عرض سجلات التدقيق"
+            ),
+            P(
+                "audit",
+                "export",
+                "Download audit logs for external compliance review.",
+                "تنزيل سجلات التدقيق للمراجعة الخارجية والامتثال.",
+                "Audit Management",
+                "Export Audit Logs",
+                "تصدير سجلات التدقيق"
+            ),
+            P(
+                "audit",
+                "view_children",
+                "View audit logs for descendant tenants in the hierarchy.",
+                "عرض سجلات التدقيق للمستأجرين الفرعيين في التسلسل الهرمي.",
+                "Audit Management",
+                "View Children Audit",
+                "عرض تدقيق الأبناء"
+            ),
+            P(
+                "audit",
+                "export_pdf",
+                "Export audit logs as formatted PDF reports.",
+                "تصدير سجلات التدقيق كتقارير PDF منسقة.",
+                "Audit Management",
+                "Export Audit PDF",
+                "تصدير تدقيق PDF"
+            ),
+            // ═══ DASHBOARD (2 permissions) ═══
             P(
                 "dashboard",
                 "view",
-                "Access the main dashboard with summary statistics.",
-                "الوصول إلى لوحة التحكم الرئيسية مع الإحصائيات الملخصة.",
+                "Access the system overview dashboard with KPI cards and charts.",
+                "الوصول إلى لوحة نظرة عامة على النظام مع بطاقات المؤشرات والرسوم البيانية.",
                 "Dashboard",
                 "View Dashboard",
                 "عرض لوحة التحكم"
             ),
             P(
+                "dashboard",
+                "view_system",
+                "Access system-wide dashboard metrics across all tenants.",
+                "الوصول إلى مقاييس لوحة التحكم على مستوى النظام عبر جميع المستأجرين.",
+                "Dashboard",
+                "View System Dashboard",
+                "عرض لوحة التحكم الشاملة"
+            ),
+            // ═══ SECURITY MONITORING (2 permissions) ═══
+            P(
+                "security",
+                "view",
+                "Access the security dashboard with failed login heatmaps, blocked IPs, and threat timelines.",
+                "الوصول إلى لوحة الأمان مع خرائط حرارية لتسجيلات الدخول الفاشلة وعناوين IP المحظورة والجداول الزمنية للتهديدات.",
+                "Security Monitoring",
+                "View Security Dashboard",
+                "عرض لوحة الأمان"
+            ),
+            P(
+                "security",
+                "manage_settings",
+                "Configure security settings such as lockout policies and IP blocking rules.",
+                "تكوين إعدادات الأمان مثل سياسات القفل وقواعد حظر عناوين IP.",
+                "Security Monitoring",
+                "Manage Security Settings",
+                "إدارة إعدادات الأمان"
+            ),
+            // ═══ ANALYTICS (3 permissions) ═══
+            P(
                 "analytics",
                 "view",
-                "View analytics reports and data visualizations.",
-                "عرض تقارير التحليلات وتصورات البيانات.",
+                "Access tenant analytics dashboard with metrics and charts for your own tenant.",
+                "الوصول إلى لوحة تحليلات المستأجر مع مقاييس ورسوم بيانية لمستأجرك.",
                 "Analytics",
                 "View Analytics",
                 "عرض التحليلات"
@@ -386,25 +578,6 @@ public static class PermissionSeeder
                 "Analytics",
                 "Export Analytics",
                 "تصدير التحليلات"
-            ),
-            // ═══ AUDIT & SECURITY (2 permissions) ═══
-            P(
-                "audit",
-                "view",
-                "View audit logs, including user actions and system events.",
-                "عرض سجلات التدقيق، بما في ذلك إجراءات المستخدمين وأحداث النظام.",
-                "Audit & Security",
-                "View Audit Logs",
-                "عرض سجلات التدقيق"
-            ),
-            P(
-                "security",
-                "view",
-                "View security events, login attempts, and suspicious activities.",
-                "عرض أحداث الأمان ومحاولات تسجيل الدخول والأنشطة المشبوهة.",
-                "Audit & Security",
-                "View Security",
-                "عرض الأمان"
             ),
             // ═══ SYSTEM MANAGEMENT (2 permissions) ═══
             P(
@@ -555,43 +728,6 @@ public static class PermissionSeeder
                 "Messaging",
                 "Send Email",
                 "إرسال بريد إلكتروني"
-            ),
-            // ═══ NAZEHS MANAGEMENT (4 permissions) ═══
-            P(
-                "nazehs",
-                "view",
-                "View the list of nazehs and their basic information.",
-                "عرض قائمة Nazehs ومعلوماتهم الأساسية.",
-                "Nazehs Management",
-                "View Nazehs",
-                "عرض Nazehs"
-            ),
-            P(
-                "nazehs",
-                "create",
-                "Create new nazehs records.",
-                "إنشاء سجلات Nazehs جديدة.",
-                "Nazehs Management",
-                "Create Nazehs",
-                "إنشاء Nazehs"
-            ),
-            P(
-                "nazehs",
-                "update",
-                "Modify existing nazehs details.",
-                "تعديل تفاصيل Nazehs الحالي.",
-                "Nazehs Management",
-                "Update Nazehs",
-                "تعديل Nazehs"
-            ),
-            P(
-                "nazehs",
-                "delete",
-                "Delete a nazehs record (soft delete).",
-                "حذف سجل Nazehs (حذف مؤقت).",
-                "Nazehs Management",
-                "Delete Nazehs",
-                "حذف Nazehs"
             ),
         };
 
