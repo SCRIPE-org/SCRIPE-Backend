@@ -78,18 +78,45 @@ ITemplateRenderer.Render(
 
 Unmatched placeholders are preserved as-is.
 
-### Default Templates (Seeded)
+### Default Templates (10 × 2 Languages = 20 Records)
 
-| Key | Channel | Languages | Placeholders |
-|-----|---------|-----------|--------------|
-| `welcome-email` | Email | en + ar | `Name`, `Username`, `CompanyName` |
-| `password-reset` | Email | en + ar | `Name`, `TempPassword` |
-| `account-deactivated` | Email | en | `Name` |
-| `otp-verification` | SMS | en | `OtpCode`, `ExpiryMinutes` |
+All templates are professional, responsive HTML with:
+- Outlook-safe table layout
+- Gradient headers with emoji icons
+- CTA buttons (`.btn` class)
+- Info cards (`.card` class)
+- Shared CSS (inlined for email client compatibility)
+- RTL support for Arabic versions
+- `DesignVariables` JSON (colors, fonts, logo URL, footer)
+- `PlaceholderSchema` JSON (key, type, required, sample value)
+
+| Key | Channel | Description | Key Placeholders |
+|-----|---------|-------------|------------------|
+| `welcome-email` | Email | New admin welcome | `Name`, `Username`, `CompanyName`, `LoginUrl` |
+| `password-reset` | Email | Password reset link | `Name`, `ResetUrl`, `ExpiryHours` |
+| `email-verification` | Email | Email address verification | `Name`, `VerificationUrl` |
+| `invoice-notification` | Email | Invoice/payment receipt | `Name`, `InvoiceNumber`, `Amount`, `DueDate` |
+| `account-update` | Email | Account settings changed | `Name`, `ChangeDescription`, `ChangedAt` |
+| `system-notification` | Email | General system alerts | `Name`, `Title`, `Message`, `ActionUrl` |
+| `invitation-email` | Email | User invitation | `Name`, `InviterName`, `CompanyName`, `InviteUrl` |
+| `subscription-renewal` | Email | Subscription expiry notice | `Name`, `PlanName`, `RenewalDate`, `Amount` |
+| `two-factor-code` | Email | 2FA verification code | `Name`, `OtpCode`, `ExpiryMinutes` |
+| `monthly-report` | Email | Monthly activity summary | `Name`, `MonthName`, `Year`, `TotalUsers` |
+
+> Templates are seeded via `MessageTemplateSeeder.SeedIfEmptyAsync()` — only if the table is empty. Admins can freely customize or delete them afterward.
 
 ---
 
 ## API Endpoints
+
+### Image Upload — `/api/v1/images`
+
+| Method | Route | Permission | Description |
+|--------|-------|------------|-------------|
+| `POST` | `/upload-image` | Authenticated | Upload image for email body (max 5 MB, jpg/png/gif/webp) |
+| `POST` | `/upload-attachment` | Authenticated | Upload email attachment (max 10 MB, any type) |
+
+Both return a `{ "url": "/api/files/blobs/..." }` response. Images are stored via `IBlobStorage`.
 
 ### Message Templates — `/api/v1/message-templates`
 
@@ -114,19 +141,23 @@ Unmatched placeholders are preserved as-is.
 
 ```jsonc
 {
-    "to": "admin@example.com",
-    "recipientId": "guid",        // Admin ID for tracking
+    "recipientEmail": "admin@example.com",
+    "recipientId": "guid",              // Admin ID for tracking
     "recipientType": "Admin",
     "subject": "Important Update",
     "body": "<p>Hello...</p>",
     // OR use a template:
     "templateKey": "welcome-email",
-    "language": "en",
-    "placeholders": { "Name": "Ahmed", "Username": "ahmed.ali" }
+    "templatePlaceholders": { "Name": "Ahmed", "Username": "ahmed.ali" },
+    // Optional enhancements:
+    "scheduledAt": "2026-02-20T14:00:00Z",  // Schedule future delivery (null = use configured delay)
+    "attachments": ["/api/files/blobs/attachments/report.pdf"],  // Uploaded URLs
+    "signatureHtml": "<p>— Ahmed Ali, CTO</p>"  // Appended to body before sending
 }
 ```
 
 When `templateKey` is provided, the system fetches the template, renders placeholders, and sends. The `SentEmailLog` records everything for audit.
+
 
 ### Notification Sender — `/api/v1/notifications`
 
