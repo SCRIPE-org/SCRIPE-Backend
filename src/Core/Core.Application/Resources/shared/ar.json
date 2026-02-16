@@ -162,7 +162,11 @@
             "isActive": "نشط",
             "isBlocked": "محظور",
             "tenantName": "اسم المستأجر",
-            "tenantCode": "رمز المستأجر"
+            "tenantCode": "رمز المستأجر",
+            "recipientEmail": "البريد الإلكتروني للمستلم",
+            "recipientType": "نوع المستلم",
+            "subject": "الموضوع",
+            "body": "المحتوى"
       },
       "plural": {
             "items": {
@@ -237,5 +241,17 @@
             "unknownEntityType": "نوع كيان غير معروف: {type}",
             "notFound": "{entity} المحذوف غير موجود",
             "noItems": "لم يتم تقديم عناصر للاستعادة المجمعة"
+      },
+      "email": {
+            "mustBeAuthenticated": "يجب المصادقة لإرسال رسائل البريد الإلكتروني",
+            "invalidRecipientType": "نوع المستلم غير صالح. يجب أن يكون 'Admin' أو 'User' أو 'Custom'",
+            "sendSuccess": "تم إرسال البريد الإلكتروني بنجاح",
+            "sendFailed": "فشل إرسال البريد الإلكتروني",
+            "templateRenderFailed": "فشل في عرض قالب البريد الإلكتروني"
+      },
+      "notification": {
+            "sendSuccess": "تم إرسال الإشعار بنجاح",
+            "notFoundOrRead": "الإشعار غير موجود أو تمت قراءته بالفعل",
+            "markedAllRead": "تم وضع علامة مقروءة على جميع الإشعارات"
       }
 }

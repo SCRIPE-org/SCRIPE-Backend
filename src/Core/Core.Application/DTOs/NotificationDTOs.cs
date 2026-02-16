@@ -71,7 +71,7 @@ public sealed record SendNotificationRequest(
     string Title,
     string Body,
     NotificationTarget Target,
-    Guid? UserId,
+    string? UserId,
     Guid? TenantId,
     NotificationType Type = NotificationType.Info,
     NotificationCategory Category = NotificationCategory.General,

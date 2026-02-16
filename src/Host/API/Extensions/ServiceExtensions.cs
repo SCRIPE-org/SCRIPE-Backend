@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Asp.Versioning;
 using Serilog;
 
@@ -15,8 +16,13 @@ public static class ServiceExtensions
             (context, config) => config.ReadFrom.Configuration(context.Configuration)
         );
 
-        // Add basic API services
-        var mvcBuilder = services.AddControllers();
+        // Add basic API services — serialize enums as strings (e.g. "User" not 0)
+        var mvcBuilder = services
+            .AddControllers()
+            .AddJsonOptions(options =>
+            {
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            });
 
         // Module isolation: filter controllers by MODULE_NAME env var
         // - Monolith (no env var): all controllers load

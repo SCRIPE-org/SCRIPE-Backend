@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
@@ -13,14 +14,17 @@ namespace Core.Application.Features.Notification.Commands;
 public sealed class SendNotificationCommandHandler : ICommandHandler<SendNotificationCommand>
 {
     private readonly INotificationService _notificationService;
+    private readonly ILocalizer _l;
     private readonly ILogger<SendNotificationCommandHandler> _logger;
 
     public SendNotificationCommandHandler(
         INotificationService notificationService,
+        ILocalizer localizer,
         ILogger<SendNotificationCommandHandler> logger
     )
     {
         _notificationService = notificationService;
+        _l = localizer;
         _logger = logger;
     }
 
@@ -56,17 +60,20 @@ public sealed class SendNotificationCommandHandler : ICommandHandler<SendNotific
 public sealed class MarkAsReadCommandHandler : ICommandHandler<MarkAsReadCommand>
 {
     private readonly INotificationRepository _repo;
+    private readonly ILocalizer _l;
 
-    public MarkAsReadCommandHandler(INotificationRepository repo) => _repo = repo;
+    public MarkAsReadCommandHandler(INotificationRepository repo, ILocalizer localizer)
+    {
+        _repo = repo;
+        _l = localizer;
+    }
 
     public async Task<Result> Handle(MarkAsReadCommand request, CancellationToken ct)
     {
         var success = await _repo.MarkAsReadAsync(request.NotificationId, request.UserId, ct);
         return success
             ? Result.Success()
-            : Result.Failure(
-                new Error("Notification.NotFound", "Notification not found or already read.")
-            );
+            : Result.Failure(new Error("Notification.NotFound", _l.NotFound("notification")));
     }
 }
 

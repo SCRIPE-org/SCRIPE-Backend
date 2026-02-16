@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -31,53 +32,57 @@ public sealed record SendManualEmailCommand(
 
 public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEmailCommand, string>
 {
-    private readonly IEmailQueue _emailQueue;
+    private readonly IEmailSender _emailSender;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ITemplateRenderer _templateRenderer;
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
     private readonly ILogger<SendManualEmailCommandHandler> _logger;
 
     public SendManualEmailCommandHandler(
-        IEmailQueue emailQueue,
+        IEmailSender emailSender,
+        IIdEncryptionService idEncryption,
         ITemplateRenderer templateRenderer,
         ISentEmailLogRepository logRepo,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
+        ILocalizer localizer,
         ILogger<SendManualEmailCommandHandler> logger
     )
     {
-        _emailQueue = emailQueue;
+        _emailSender = emailSender;
+        _idEncryption = idEncryption;
         _templateRenderer = templateRenderer;
         _logRepo = logRepo;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _l = localizer;
         _logger = logger;
     }
 
     public async Task<Result<string>> Handle(SendManualEmailCommand request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.RecipientEmail))
-            return Error.Validation("Recipient email is required.");
+            return Error.Validation(_l.Required("recipientEmail"));
 
         if (string.IsNullOrWhiteSpace(request.Subject))
-            return Error.Validation("Subject is required.");
+            return Error.Validation(_l.Required("subject"));
 
         if (!_currentUser.IsAuthenticated || _currentUser.Id == null)
-            return Error.Forbidden("Must be authenticated to send emails.");
+            return Error.Forbidden(_l["email.mustBeAuthenticated"]);
 
         // Parse recipient type
         if (!Enum.TryParse<RecipientType>(request.RecipientType, true, out var recipientType))
-            return Error.Validation(
-                "Invalid recipient type. Must be 'Admin', 'User', or 'Custom'."
-            );
+            return Error.Validation(_l["email.invalidRecipientType"]);
 
+        // Decrypt encrypted RecipientId from frontend
         Guid? recipientId = null;
-        if (
-            !string.IsNullOrEmpty(request.RecipientId)
-            && Guid.TryParse(request.RecipientId, out var rid)
-        )
-            recipientId = rid;
+        if (!string.IsNullOrEmpty(request.RecipientId))
+        {
+            recipientId = _idEncryption.TryDecrypt(request.RecipientId);
+        }
 
         // Resolve subject and body
         var subject = request.Subject;
@@ -128,22 +133,35 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
         await _logRepo.AddAsync(logEntry, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Queue the email for background sending
-        var emailMessage = new EmailMessage(
-            To: request.RecipientEmail,
-            Subject: subject,
-            Body: body,
-            IsHtml: true
-        );
+        // Send directly — no queue for manual emails
+        try
+        {
+            await _emailSender.SendEmailAsync(request.RecipientEmail, subject, body, ct);
 
-        await _emailQueue.QueueEmailAsync(emailMessage, ct);
+            logEntry.Status = EmailDeliveryStatus.Sent;
+            logEntry.SentAt = DateTime.UtcNow;
 
-        _logger.LogInformation(
-            "Manual email queued: To={To}, Subject={Subject}, SentBy={AdminId}",
-            request.RecipientEmail,
-            subject,
-            _currentUser.Id
-        );
+            _logger.LogInformation(
+                "Manual email sent: To={To}, Subject={Subject}, SentBy={AdminId}",
+                request.RecipientEmail,
+                subject,
+                _currentUser.Id
+            );
+        }
+        catch (Exception ex)
+        {
+            logEntry.Status = EmailDeliveryStatus.Failed;
+            logEntry.ErrorMessage = ex.Message;
+
+            _logger.LogError(
+                ex,
+                "Failed to send email: To={To}, Subject={Subject}",
+                request.RecipientEmail,
+                subject
+            );
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return logEntry.Id.ToString();
     }

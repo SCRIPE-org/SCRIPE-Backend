@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Domain.Interfaces;
@@ -37,14 +38,17 @@ public sealed class SearchNotificationTargetsQueryHandler
 {
     private readonly IAdminRepository _adminRepo;
     private readonly IRoleRepository _roleRepo;
+    private readonly IIdEncryptionService _idEncryption;
 
     public SearchNotificationTargetsQueryHandler(
         IAdminRepository adminRepo,
-        IRoleRepository roleRepo
+        IRoleRepository roleRepo,
+        IIdEncryptionService idEncryption
     )
     {
         _adminRepo = adminRepo;
         _roleRepo = roleRepo;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<IReadOnlyList<NotificationTargetResult>>> Handle(
@@ -57,18 +61,26 @@ public sealed class SearchNotificationTargetsQueryHandler
 
         var results = new List<NotificationTargetResult>();
 
-        // Search admins
+        // Search admins — IDs are encrypted
         var admins = await _adminRepo.SearchByUsernameAsync(request.Search, 5, ct);
         foreach (var admin in admins)
         {
-            results.Add(new NotificationTargetResult(admin.Id.ToString(), admin.Username, "Admin"));
+            results.Add(
+                new NotificationTargetResult(
+                    _idEncryption.Encrypt(admin.Id),
+                    admin.Username,
+                    "Admin"
+                )
+            );
         }
 
-        // Search roles
+        // Search roles — IDs are encrypted
         var roles = await _roleRepo.SearchByNameAsync(request.Search, 5, ct);
         foreach (var role in roles)
         {
-            results.Add(new NotificationTargetResult(role.Id.ToString(), role.NameEn, "Role"));
+            results.Add(
+                new NotificationTargetResult(_idEncryption.Encrypt(role.Id), role.NameEn, "Role")
+            );
         }
 
         return results;

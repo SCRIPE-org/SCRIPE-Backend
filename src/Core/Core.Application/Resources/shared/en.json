@@ -162,7 +162,11 @@
             "isActive": "Active",
             "isBlocked": "Blocked",
             "tenantName": "Tenant Name",
-            "tenantCode": "Tenant Code"
+            "tenantCode": "Tenant Code",
+            "recipientEmail": "Recipient Email",
+            "recipientType": "Recipient Type",
+            "subject": "Subject",
+            "body": "Body"
       },
       "plural": {
             "items": {
@@ -237,5 +241,17 @@
             "unknownEntityType": "Unknown entity type: {type}",
             "notFound": "Deleted {entity} not found",
             "noItems": "No items provided for bulk restore"
+      },
+      "email": {
+            "mustBeAuthenticated": "Must be authenticated to send emails",
+            "invalidRecipientType": "Invalid recipient type. Must be 'Admin', 'User', or 'Custom'",
+            "sendSuccess": "Email sent successfully",
+            "sendFailed": "Failed to send email",
+            "templateRenderFailed": "Failed to render email template"
+      },
+      "notification": {
+            "sendSuccess": "Notification sent successfully",
+            "notFoundOrRead": "Notification not found or already read",
+            "markedAllRead": "All notifications marked as read"
       }
 }

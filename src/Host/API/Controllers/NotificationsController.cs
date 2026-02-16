@@ -25,11 +25,17 @@ public class NotificationsController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public NotificationsController(IMediator mediator, ICurrentUser currentUser)
+    public NotificationsController(
+        IMediator mediator,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption
+    )
     {
         _mediator = mediator;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     // ─── Queries ──────────────────────────────────────────────────
@@ -113,12 +119,17 @@ public class NotificationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> SendNotification([FromBody] SendNotificationRequest request)
     {
+        // Decrypt encrypted UserId from frontend
+        Guid? userId = null;
+        if (!string.IsNullOrEmpty(request.UserId))
+            userId = _idEncryption.TryDecrypt(request.UserId);
+
         var result = await _mediator.Send(
             new SendNotificationCommand(
                 request.Title,
                 request.Body,
                 request.Target,
-                request.UserId,
+                userId,
                 request.TenantId,
                 request.Type,
                 request.Category,

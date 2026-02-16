@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Features.Email.Queries;
 using Core.Application.Messaging;
@@ -7,7 +8,7 @@ namespace Identity.Application.Features.Email.Queries;
 
 /// <summary>
 /// Search admins by username for the email composer autocomplete.
-/// Returns: Id, Username, Email, Type (Admin/User)
+/// Returns: Id (encrypted), Username, Email, Type (Admin/User)
 /// </summary>
 public sealed record SearchRecipientsQuery(string Search)
     : IQuery<IReadOnlyList<RecipientSearchResult>>;
@@ -16,10 +17,15 @@ public sealed class SearchRecipientsQueryHandler
     : IQueryHandler<SearchRecipientsQuery, IReadOnlyList<RecipientSearchResult>>
 {
     private readonly IAdminRepository _adminRepo;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public SearchRecipientsQueryHandler(IAdminRepository adminRepo)
+    public SearchRecipientsQueryHandler(
+        IAdminRepository adminRepo,
+        IIdEncryptionService idEncryption
+    )
     {
         _adminRepo = adminRepo;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<IReadOnlyList<RecipientSearchResult>>> Handle(
@@ -32,12 +38,17 @@ public sealed class SearchRecipientsQueryHandler
 
         var results = new List<RecipientSearchResult>();
 
-        // Search admins by username
+        // Search admins by username — IDs are encrypted
         var admins = await _adminRepo.SearchByUsernameAsync(request.Search, 10, ct);
         foreach (var admin in admins)
         {
             results.Add(
-                new RecipientSearchResult(admin.Id.ToString(), admin.Username, admin.Email, "Admin")
+                new RecipientSearchResult(
+                    _idEncryption.Encrypt(admin.Id),
+                    admin.Username,
+                    admin.Email,
+                    "Admin"
+                )
             );
         }
 
