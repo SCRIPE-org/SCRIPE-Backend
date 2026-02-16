@@ -40,4 +40,14 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository
         _db.SentEmailLogs.Update(log);
         return Task.CompletedTask;
     }
+
+    public async Task<SentEmailLog?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        await _db.SentEmailLogs.FirstOrDefaultAsync(l => l.Id == id && !l.IsDeleted, ct);
+
+    public Task DeleteAsync(SentEmailLog log, CancellationToken ct = default)
+    {
+        log.IsDeleted = true;
+        _db.SentEmailLogs.Update(log);
+        return Task.CompletedTask;
+    }
 }

@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Settings;
 /// </summary>
 public sealed class EmailSettings
 {
-    public const string SectionName = "EmailSettings";
+    public const string SectionName = "Email";
 
     [Required]
     public string Host { get; set; } = null!;

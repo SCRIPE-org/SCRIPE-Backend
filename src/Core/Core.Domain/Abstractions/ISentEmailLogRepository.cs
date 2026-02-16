@@ -25,4 +25,14 @@ public interface ISentEmailLogRepository
     /// Update an existing log entry (e.g., mark as sent/failed).
     /// </summary>
     Task UpdateAsync(SentEmailLog log, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get a single email log by ID.
+    /// </summary>
+    Task<SentEmailLog?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Delete (soft-delete) an email log entry.
+    /// </summary>
+    Task DeleteAsync(SentEmailLog log, CancellationToken ct = default);
 }

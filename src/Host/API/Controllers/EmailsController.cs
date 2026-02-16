@@ -72,4 +72,28 @@ public class EmailsController : ControllerBase
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Cancel a pending email (soft-delete)
+    /// </summary>
+    [HttpDelete("{id:guid}")]
+    [PermissionRequired("emails.create")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CancelEmail(Guid id)
+    {
+        var result = await _mediator.Send(new CancelEmailCommand(id));
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(new { message = "Email cancelled successfully." });
+    }
 }
