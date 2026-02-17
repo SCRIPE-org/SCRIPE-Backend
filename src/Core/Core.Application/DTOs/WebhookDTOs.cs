@@ -98,8 +98,26 @@ public sealed record WebhookDeliveryStatsResponse(
 
 /// <summary>
 /// A single available webhook event type.
+/// Explicit properties ensure System.Text.Json serializes correctly.
 /// </summary>
-public sealed record WebhookEventTypeItem(string Key, string Category, string Description);
+public sealed class WebhookEventTypeItem
+{
+    [System.Text.Json.Serialization.JsonPropertyName("key")]
+    public string Key { get; init; }
+
+    [System.Text.Json.Serialization.JsonPropertyName("category")]
+    public string Category { get; init; }
+
+    [System.Text.Json.Serialization.JsonPropertyName("description")]
+    public string Description { get; init; }
+
+    public WebhookEventTypeItem(string key, string category, string description)
+    {
+        Key = key;
+        Category = category;
+        Description = description;
+    }
+}
 
 // ═══════════════════════════════════════════════════════════════
 //  WEBHOOK REQUESTS
