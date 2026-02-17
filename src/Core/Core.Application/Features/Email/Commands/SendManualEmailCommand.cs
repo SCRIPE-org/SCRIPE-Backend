@@ -189,6 +189,10 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
             Cc = request.Cc != null && request.Cc.Count > 0 ? string.Join(",", request.Cc) : null,
             Bcc =
                 request.Bcc != null && request.Bcc.Count > 0 ? string.Join(",", request.Bcc) : null,
+            Attachments =
+                request.Attachments != null && request.Attachments.Count > 0
+                    ? string.Join(",", request.Attachments)
+                    : null,
         };
 
         await _logRepo.AddAsync(logEntry, ct);

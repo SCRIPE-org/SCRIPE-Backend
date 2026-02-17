@@ -76,7 +76,27 @@ public class EmailJobProcessor
         {
             try
             {
-                await _emailSender.SendEmailAsync(email.To, email.Subject, email.Body);
+                // Load attachments from disk if any
+                List<EmailAttachment>? attachments = null;
+                if (!string.IsNullOrWhiteSpace(email.Attachments))
+                {
+                    attachments = await LoadAttachmentsAsync(email.Attachments);
+                }
+
+                await _emailSender.SendEmailAsync(
+                    email.To,
+                    email.Subject,
+                    email.Body,
+                    email.Cc?.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    ),
+                    email.Bcc?.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    ),
+                    attachments
+                );
 
                 email.Status = EmailDeliveryStatus.Sent;
                 email.SentAt = DateTime.UtcNow;
@@ -100,5 +120,83 @@ public class EmailJobProcessor
         }
 
         await _unitOfWork.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Load attachment files from disk given comma-separated URLs.
+    /// </summary>
+    private async Task<List<EmailAttachment>> LoadAttachmentsAsync(string attachmentsCsv)
+    {
+        var result = new List<EmailAttachment>();
+        var urls = attachmentsCsv.Split(
+            ',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
+        foreach (var url in urls)
+        {
+            try
+            {
+                var relativePath = url.TrimStart('/');
+                if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                {
+                    relativePath = uri.AbsolutePath.TrimStart('/');
+                }
+
+                string? filePath = null;
+                var possibleBases = new[]
+                {
+                    Path.Combine(AppContext.BaseDirectory, "FileHost"),
+                    Path.Combine(Directory.GetCurrentDirectory(), "FileHost"),
+                };
+
+                foreach (var basePath in possibleBases)
+                {
+                    var candidate = Path.Combine(
+                        basePath,
+                        relativePath.Replace('/', Path.DirectorySeparatorChar)
+                    );
+                    if (File.Exists(candidate))
+                    {
+                        filePath = candidate;
+                        break;
+                    }
+                }
+
+                if (filePath == null)
+                {
+                    _logger.LogWarning("Attachment file not found: {Url}", url);
+                    continue;
+                }
+
+                var fileName = Path.GetFileName(filePath);
+                var content = await File.ReadAllBytesAsync(filePath);
+                var ext = Path.GetExtension(fileName).ToLowerInvariant();
+                var contentType = ext switch
+                {
+                    ".pdf" => "application/pdf",
+                    ".doc" => "application/msword",
+                    ".docx" =>
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    ".xls" => "application/vnd.ms-excel",
+                    ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    ".png" => "image/png",
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".gif" => "image/gif",
+                    ".zip" => "application/zip",
+                    ".txt" => "text/plain",
+                    ".csv" => "text/csv",
+                    _ => "application/octet-stream",
+                };
+
+                result.Add(new EmailAttachment(fileName, content, contentType));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to load attachment: {Url}", url);
+            }
+        }
+
+        return result;
     }
 }

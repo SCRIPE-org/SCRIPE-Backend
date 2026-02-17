@@ -81,6 +81,13 @@ public sealed class EmailSendingWorker : BackgroundService
         {
             try
             {
+                // Load attachments from disk if any
+                List<EmailAttachment>? attachments = null;
+                if (!string.IsNullOrWhiteSpace(email.Attachments))
+                {
+                    attachments = await LoadAttachmentsAsync(email.Attachments);
+                }
+
                 await emailSender.SendEmailAsync(
                     email.To,
                     email.Subject,
@@ -93,7 +100,7 @@ public sealed class EmailSendingWorker : BackgroundService
                         ',',
                         StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
                     ),
-                    null,
+                    attachments,
                     ct
                 );
 
@@ -150,5 +157,92 @@ public sealed class EmailSendingWorker : BackgroundService
         }
 
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Load attachment files from disk given comma-separated URLs.
+    /// URLs are expected to be relative paths like /email-attachments/guid.ext
+    /// which map to FileHost/email-attachments/guid.ext on disk.
+    /// </summary>
+    private async Task<List<EmailAttachment>> LoadAttachmentsAsync(string attachmentsCsv)
+    {
+        var result = new List<EmailAttachment>();
+        var urls = attachmentsCsv.Split(
+            ',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
+        foreach (var url in urls)
+        {
+            try
+            {
+                // Extract relative path from URL (e.g., /email-attachments/abc.pdf → email-attachments/abc.pdf)
+                var relativePath = url.TrimStart('/');
+                // Handle full URLs by extracting path after host
+                if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                {
+                    relativePath = uri.AbsolutePath.TrimStart('/');
+                }
+
+                // Try common base paths for the FileHost directory
+                string? filePath = null;
+                var possibleBases = new[]
+                {
+                    Path.Combine(AppContext.BaseDirectory, "FileHost"),
+                    Path.Combine(Directory.GetCurrentDirectory(), "FileHost"),
+                };
+
+                foreach (var basePath in possibleBases)
+                {
+                    var candidate = Path.Combine(
+                        basePath,
+                        relativePath.Replace('/', Path.DirectorySeparatorChar)
+                    );
+                    if (File.Exists(candidate))
+                    {
+                        filePath = candidate;
+                        break;
+                    }
+                }
+
+                if (filePath == null)
+                {
+                    _logger.LogWarning("Attachment file not found: {Url}", url);
+                    continue;
+                }
+
+                var fileName = Path.GetFileName(filePath);
+                var content = await File.ReadAllBytesAsync(filePath);
+                var contentType = GetContentType(fileName);
+
+                result.Add(new EmailAttachment(fileName, content, contentType));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to load attachment: {Url}", url);
+            }
+        }
+
+        return result;
+    }
+
+    private static string GetContentType(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".pdf" => "application/pdf",
+            ".doc" => "application/msword",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".xls" => "application/vnd.ms-excel",
+            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".gif" => "image/gif",
+            ".zip" => "application/zip",
+            ".txt" => "text/plain",
+            ".csv" => "text/csv",
+            _ => "application/octet-stream",
+        };
     }
 }

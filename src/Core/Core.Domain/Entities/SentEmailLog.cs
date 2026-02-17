@@ -92,6 +92,13 @@ public class SentEmailLog : AuditableEntity<Guid>
     /// ID of the original email if this is a resend/retry.
     /// </summary>
     public Guid? OriginalEmailId { get; set; }
+
+    /// <summary>
+    /// Comma-separated list of attachment file URLs (uploaded via /api/v1/email/upload-attachment).
+    /// Null if no attachments.
+    /// </summary>
+    [MaxLength(4000)]
+    public string? Attachments { get; set; }
 }
 
 /// <summary>
