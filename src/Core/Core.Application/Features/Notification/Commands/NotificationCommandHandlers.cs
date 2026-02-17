@@ -60,17 +60,27 @@ public sealed class SendNotificationCommandHandler : ICommandHandler<SendNotific
 public sealed class MarkAsReadCommandHandler : ICommandHandler<MarkAsReadCommand>
 {
     private readonly INotificationRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
-    public MarkAsReadCommandHandler(INotificationRepository repo, ILocalizer localizer)
+    public MarkAsReadCommandHandler(
+        INotificationRepository repo,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
+    )
     {
         _repo = repo;
+        _idEncryption = idEncryption;
         _l = localizer;
     }
 
     public async Task<Result> Handle(MarkAsReadCommand request, CancellationToken ct)
     {
-        var success = await _repo.MarkAsReadAsync(request.NotificationId, request.UserId, ct);
+        var decryptedId = _idEncryption.TryDecrypt(request.NotificationId);
+        if (decryptedId is null)
+            return Result.Failure(new Error("Notification.InvalidId", "Invalid notification ID."));
+
+        var success = await _repo.MarkAsReadAsync(decryptedId.Value, request.UserId, ct);
         return success
             ? Result.Success()
             : Result.Failure(new Error("Notification.NotFound", _l.NotFound("notification")));
@@ -112,12 +122,24 @@ public sealed class MarkAllAsReadCommandHandler : ICommandHandler<MarkAllAsReadC
 public sealed class DeleteNotificationCommandHandler : ICommandHandler<DeleteNotificationCommand>
 {
     private readonly INotificationRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public DeleteNotificationCommandHandler(INotificationRepository repo) => _repo = repo;
+    public DeleteNotificationCommandHandler(
+        INotificationRepository repo,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _repo = repo;
+        _idEncryption = idEncryption;
+    }
 
     public async Task<Result> Handle(DeleteNotificationCommand request, CancellationToken ct)
     {
-        await _repo.DeleteAsync(request.NotificationId, ct);
+        var decryptedId = _idEncryption.TryDecrypt(request.NotificationId);
+        if (decryptedId is null)
+            return Result.Failure(new Error("Notification.InvalidId", "Invalid notification ID."));
+
+        await _repo.DeleteAsync(decryptedId.Value, ct);
         return Result.Success();
     }
 }

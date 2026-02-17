@@ -19,16 +19,19 @@ public sealed class NotificationService : INotificationService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHubContext<NotificationHub, INotificationHubClient> _hubContext;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<NotificationService> _logger;
 
     public NotificationService(
         IServiceScopeFactory scopeFactory,
         IHubContext<NotificationHub, INotificationHubClient> hubContext,
+        IIdEncryptionService idEncryption,
         ILogger<NotificationService> logger
     )
     {
         _scopeFactory = scopeFactory;
         _hubContext = hubContext;
+        _idEncryption = idEncryption;
         _logger = logger;
     }
 
@@ -182,7 +185,7 @@ public sealed class NotificationService : INotificationService
 
         // Push via SignalR
         var pushDto = new NotificationPushDto(
-            notification.Id,
+            _idEncryption.Encrypt(notification.Id),
             notification.Title,
             notification.Body,
             notification.Type.ToString(),

@@ -14,7 +14,7 @@ namespace Core.Application.Features.Email.Commands;
 /// <summary>
 /// Cancel a pending email — only emails with Pending status can be cancelled.
 /// </summary>
-public sealed record CancelEmailCommand(Guid EmailId) : ICommand<bool>;
+public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler
@@ -25,24 +25,31 @@ public sealed class CancelEmailCommandHandler : ICommandHandler<CancelEmailComma
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<CancelEmailCommandHandler> _logger;
 
     public CancelEmailCommandHandler(
         ISentEmailLogRepository logRepo,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
+        IIdEncryptionService idEncryption,
         ILogger<CancelEmailCommandHandler> logger
     )
     {
         _logRepo = logRepo;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
         _logger = logger;
     }
 
     public async Task<Result<bool>> Handle(CancelEmailCommand request, CancellationToken ct)
     {
-        var log = await _logRepo.GetByIdAsync(request.EmailId, ct);
+        var decryptedId = _idEncryption.TryDecrypt(request.EmailId);
+        if (decryptedId is null)
+            return Error.Validation("Invalid email ID.");
+
+        var log = await _logRepo.GetByIdAsync(decryptedId.Value, ct);
 
         if (log is null)
             return Error.NotFound("Email log not found.");

@@ -22,7 +22,7 @@ public sealed record SendNotificationCommand(
 /// <summary>
 /// Mark a single notification as read.
 /// </summary>
-public sealed record MarkAsReadCommand(Guid NotificationId, Guid UserId) : ICommand;
+public sealed record MarkAsReadCommand(string NotificationId, Guid UserId) : ICommand;
 
 /// <summary>
 /// Mark all notifications as read for a user.
@@ -32,7 +32,7 @@ public sealed record MarkAllAsReadCommand(Guid UserId) : ICommand;
 /// <summary>
 /// Delete a notification.
 /// </summary>
-public sealed record DeleteNotificationCommand(Guid NotificationId) : ICommand;
+public sealed record DeleteNotificationCommand(string NotificationId) : ICommand;
 
 /// <summary>
 /// Update notification preferences for a user.

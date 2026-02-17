@@ -101,13 +101,13 @@ public class EmailsController : ControllerBase
     /// <summary>
     /// Get a single sent email by ID
     /// </summary>
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("emails.view")]
     [ProducesResponseType(typeof(SentEmailResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetSentEmailById(Guid id)
+    public async Task<IActionResult> GetSentEmailById(string id)
     {
-        var result = await _mediator.Send(new GetSentEmailByIdQuery(id.ToString()));
+        var result = await _mediator.Send(new GetSentEmailByIdQuery(id));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
@@ -128,11 +128,11 @@ public class EmailsController : ControllerBase
     /// <summary>
     /// Resend a previously sent or failed email
     /// </summary>
-    [HttpPost("{id:guid}/resend")]
+    [HttpPost("{id}/resend")]
     [PermissionRequired("emails.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ResendEmail(Guid id)
+    public async Task<IActionResult> ResendEmail(string id)
     {
         var result = await _mediator.Send(new ResendEmailCommand(id));
 
@@ -151,12 +151,12 @@ public class EmailsController : ControllerBase
     /// <summary>
     /// Cancel a pending email (soft-delete)
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     [PermissionRequired("emails.create")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CancelEmail(Guid id)
+    public async Task<IActionResult> CancelEmail(string id)
     {
         var result = await _mediator.Send(new CancelEmailCommand(id));
 

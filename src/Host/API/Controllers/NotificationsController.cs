@@ -143,11 +143,11 @@ public class NotificationsController : ControllerBase
     /// <summary>
     /// Mark a single notification as read.
     /// </summary>
-    [HttpPatch("{id:guid}/read")]
+    [HttpPatch("{id}/read")]
     [PermissionRequired("notifications.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> MarkAsRead(Guid id)
+    public async Task<IActionResult> MarkAsRead(string id)
     {
         var result = await _mediator.Send(new MarkAsReadCommand(id, _currentUser.Id!.Value));
         return result.IsSuccess ? NoContent() : NotFound(result.Error);
@@ -168,10 +168,10 @@ public class NotificationsController : ControllerBase
     /// <summary>
     /// Delete a notification.
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     [PermissionRequired("notifications.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> DeleteNotification(Guid id)
+    public async Task<IActionResult> DeleteNotification(string id)
     {
         var result = await _mediator.Send(new DeleteNotificationCommand(id));
         return result.IsSuccess ? NoContent() : BadRequest(result.Error);

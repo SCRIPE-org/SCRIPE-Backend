@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
@@ -26,7 +27,6 @@ public sealed record CreateMessageTemplateCommand(
 ) : ICommand<string>;
 
 public sealed record UpdateMessageTemplateCommand(
-    string Id,
     string? Subject,
     string Body,
     bool IsActive,
@@ -34,12 +34,13 @@ public sealed record UpdateMessageTemplateCommand(
     string? PlaceholderSchema,
     string? DesignVariables,
     string? Category = null,
-    string? Tags = null
+    string? Tags = null,
+    string Id = ""
 ) : ICommand;
 
-public sealed record DeleteMessageTemplateCommand(string Id) : ICommand;
+public sealed record DeleteMessageTemplateCommand(string Id = "") : ICommand;
 
-public sealed record CloneMessageTemplateCommand(string Id, string? NewKeySuffix)
+public sealed record CloneMessageTemplateCommand(string? NewKeySuffix = null, string Id = "")
     : ICommand<string>;
 
 // ═══════════════════════════════════════════════════════════
@@ -51,14 +52,17 @@ public sealed class CreateMessageTemplateCommandHandler
 {
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
     public CreateMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<string>> Handle(
@@ -112,7 +116,7 @@ public sealed class CreateMessageTemplateCommandHandler
         await _repo.AddAsync(template, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return template.Id.ToString();
+        return _idEncryption.Encrypt(template.Id);
     }
 }
 
@@ -121,20 +125,25 @@ public sealed class UpdateMessageTemplateCommandHandler
 {
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
     public UpdateMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result> Handle(UpdateMessageTemplateCommand request, CancellationToken ct)
     {
-        if (!Guid.TryParse(request.Id, out var id))
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null)
             return Error.Validation("Invalid template ID.");
+        var id = decryptedId.Value;
 
         var template = await _repo.GetByIdAsync(id, ct);
         if (template == null)
@@ -171,20 +180,25 @@ public sealed class DeleteMessageTemplateCommandHandler
 {
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
     public DeleteMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result> Handle(DeleteMessageTemplateCommand request, CancellationToken ct)
     {
-        if (!Guid.TryParse(request.Id, out var id))
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null)
             return Error.Validation("Invalid template ID.");
+        var id = decryptedId.Value;
 
         var template = await _repo.GetByIdAsync(id, ct);
         if (template == null)
@@ -201,14 +215,17 @@ public sealed class CloneMessageTemplateCommandHandler
 {
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
 
     public CloneMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<string>> Handle(
@@ -216,8 +233,10 @@ public sealed class CloneMessageTemplateCommandHandler
         CancellationToken ct
     )
     {
-        if (!Guid.TryParse(request.Id, out var id))
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null)
             return Error.Validation("Invalid template ID.");
+        var id = decryptedId.Value;
 
         var source = await _repo.GetByIdAsync(id, ct);
         if (source == null)
@@ -248,6 +267,6 @@ public sealed class CloneMessageTemplateCommandHandler
         await _repo.AddAsync(clone, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return clone.Id.ToString();
+        return _idEncryption.Encrypt(clone.Id);
     }
 }

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
@@ -53,8 +54,16 @@ public sealed class GetMessageTemplatesQueryHandler
     : IQueryHandler<GetMessageTemplatesQuery, PagedResult<MessageTemplateResponse>>
 {
     private readonly IMessageTemplateRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetMessageTemplatesQueryHandler(IMessageTemplateRepository repo) => _repo = repo;
+    public GetMessageTemplatesQueryHandler(
+        IMessageTemplateRepository repo,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _repo = repo;
+        _idEncryption = idEncryption;
+    }
 
     public async Task<Result<PagedResult<MessageTemplateResponse>>> Handle(
         GetMessageTemplatesQuery request,
@@ -74,14 +83,14 @@ public sealed class GetMessageTemplatesQueryHandler
 
         var responses = items
             .Select(t => new MessageTemplateResponse(
-                t.Id.ToString(),
+                _idEncryption.Encrypt(t.Id),
                 t.Key,
                 t.Channel.ToString(),
                 t.Subject,
                 t.Body,
                 t.Language,
                 t.IsActive,
-                t.TenantId?.ToString(),
+                t.TenantId.HasValue ? _idEncryption.Encrypt(t.TenantId.Value) : null,
                 t.Description,
                 t.PlaceholderSchema,
                 t.DesignVariables,
@@ -108,30 +117,39 @@ public sealed class GetMessageTemplateByIdQueryHandler
     : IQueryHandler<GetMessageTemplateByIdQuery, MessageTemplateResponse>
 {
     private readonly IMessageTemplateRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetMessageTemplateByIdQueryHandler(IMessageTemplateRepository repo) => _repo = repo;
+    public GetMessageTemplateByIdQueryHandler(
+        IMessageTemplateRepository repo,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _repo = repo;
+        _idEncryption = idEncryption;
+    }
 
     public async Task<Result<MessageTemplateResponse>> Handle(
         GetMessageTemplateByIdQuery request,
         CancellationToken ct
     )
     {
-        if (!Guid.TryParse(request.Id, out var id))
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null)
             return Error.Validation("Invalid template ID.");
 
-        var template = await _repo.GetByIdAsync(id, ct);
+        var template = await _repo.GetByIdAsync(decryptedId.Value, ct);
         if (template == null)
             return Error.NotFound("Template not found.");
 
         return new MessageTemplateResponse(
-            template.Id.ToString(),
+            _idEncryption.Encrypt(template.Id),
             template.Key,
             template.Channel.ToString(),
             template.Subject,
             template.Body,
             template.Language,
             template.IsActive,
-            template.TenantId?.ToString(),
+            template.TenantId.HasValue ? _idEncryption.Encrypt(template.TenantId.Value) : null,
             template.Description,
             template.PlaceholderSchema,
             template.DesignVariables,

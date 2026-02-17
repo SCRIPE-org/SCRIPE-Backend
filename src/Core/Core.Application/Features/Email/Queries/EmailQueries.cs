@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
@@ -59,8 +60,16 @@ public sealed class GetSentEmailsQueryHandler
     : IQueryHandler<GetSentEmailsQuery, PagedResult<SentEmailResponse>>
 {
     private readonly ISentEmailLogRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetSentEmailsQueryHandler(ISentEmailLogRepository repo) => _repo = repo;
+    public GetSentEmailsQueryHandler(
+        ISentEmailLogRepository repo,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _repo = repo;
+        _idEncryption = idEncryption;
+    }
 
     public async Task<Result<PagedResult<SentEmailResponse>>> Handle(
         GetSentEmailsQuery request,
@@ -77,7 +86,7 @@ public sealed class GetSentEmailsQueryHandler
             ct
         );
 
-        var responses = items.Select(l => l.MapToResponse()).ToList();
+        var responses = items.Select(l => l.MapToResponse(_idEncryption)).ToList();
 
         return new PagedResult<SentEmailResponse>(responses, total, request.Page, request.PageSize);
     }
@@ -87,22 +96,31 @@ public sealed class GetSentEmailByIdQueryHandler
     : IQueryHandler<GetSentEmailByIdQuery, SentEmailResponse>
 {
     private readonly ISentEmailLogRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetSentEmailByIdQueryHandler(ISentEmailLogRepository repo) => _repo = repo;
+    public GetSentEmailByIdQueryHandler(
+        ISentEmailLogRepository repo,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _repo = repo;
+        _idEncryption = idEncryption;
+    }
 
     public async Task<Result<SentEmailResponse>> Handle(
         GetSentEmailByIdQuery request,
         CancellationToken ct
     )
     {
-        if (!Guid.TryParse(request.Id, out var id))
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null)
             return Error.Validation("Invalid email ID.");
 
-        var email = await _repo.GetByIdAsync(id, ct);
+        var email = await _repo.GetByIdAsync(decryptedId.Value, ct);
         if (email == null)
             return Error.NotFound("Sent email not found.");
 
-        return email.MapToResponse();
+        return email.MapToResponse(_idEncryption);
     }
 }
 
@@ -112,9 +130,12 @@ public sealed class GetSentEmailByIdQueryHandler
 
 internal static class SentEmailMapper
 {
-    public static SentEmailResponse MapToResponse(this SentEmailLog l) =>
+    public static SentEmailResponse MapToResponse(
+        this SentEmailLog l,
+        IIdEncryptionService idEncryption
+    ) =>
         new(
-            l.Id.ToString(),
+            idEncryption.Encrypt(l.Id),
             l.To,
             l.Subject,
             l.Body,
@@ -123,10 +144,10 @@ internal static class SentEmailMapper
             l.SentAt,
             l.ScheduledAt,
             l.ErrorMessage,
-            l.SentByAdminId.ToString(),
+            idEncryption.Encrypt(l.SentByAdminId),
             l.TemplateKey,
             l.RecipientType.ToString(),
-            l.RecipientId?.ToString(),
+            l.RecipientId.HasValue ? idEncryption.Encrypt(l.RecipientId.Value) : null,
             l.Cc,
             l.Bcc,
             l.RetryCount

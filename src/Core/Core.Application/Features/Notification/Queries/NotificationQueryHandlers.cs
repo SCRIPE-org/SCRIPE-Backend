@@ -12,8 +12,16 @@ public sealed class GetNotificationsQueryHandler
     : IQueryHandler<GetNotificationsQuery, NotificationListResponse>
 {
     private readonly INotificationRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetNotificationsQueryHandler(INotificationRepository repo) => _repo = repo;
+    public GetNotificationsQueryHandler(
+        INotificationRepository repo,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _repo = repo;
+        _idEncryption = idEncryption;
+    }
 
     public async Task<Result<NotificationListResponse>> Handle(
         GetNotificationsQuery request,
@@ -31,7 +39,7 @@ public sealed class GetNotificationsQueryHandler
 
         var dtos = items
             .Select(n => new NotificationResponse(
-                n.Id,
+                _idEncryption.Encrypt(n.Id),
                 n.Title,
                 n.Body,
                 n.Type.ToString(),
@@ -77,8 +85,16 @@ public sealed class GetPreferencesQueryHandler
     : IQueryHandler<GetPreferencesQuery, IReadOnlyList<NotificationPreferenceResponse>>
 {
     private readonly INotificationPreferenceRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetPreferencesQueryHandler(INotificationPreferenceRepository repo) => _repo = repo;
+    public GetPreferencesQueryHandler(
+        INotificationPreferenceRepository repo,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _repo = repo;
+        _idEncryption = idEncryption;
+    }
 
     public async Task<Result<IReadOnlyList<NotificationPreferenceResponse>>> Handle(
         GetPreferencesQuery request,
@@ -89,7 +105,7 @@ public sealed class GetPreferencesQueryHandler
 
         var dtos = prefs
             .Select(p => new NotificationPreferenceResponse(
-                p.Id,
+                _idEncryption.Encrypt(p.Id),
                 p.Channel.ToString(),
                 p.Category.ToString(),
                 p.Enabled,

@@ -15,7 +15,7 @@ namespace Core.Application.Features.Email.Commands;
 /// Resend a previously sent or failed email — creates a new SentEmailLog entry
 /// linked to the original, increments retry count, and queues for sending.
 /// </summary>
-public sealed record ResendEmailCommand(Guid OriginalEmailId) : ICommand<string>;
+public sealed record ResendEmailCommand(string OriginalEmailId) : ICommand<string>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler
@@ -26,24 +26,31 @@ public sealed class ResendEmailCommandHandler : ICommandHandler<ResendEmailComma
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<ResendEmailCommandHandler> _logger;
 
     public ResendEmailCommandHandler(
         ISentEmailLogRepository logRepo,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
+        IIdEncryptionService idEncryption,
         ILogger<ResendEmailCommandHandler> logger
     )
     {
         _logRepo = logRepo;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
         _logger = logger;
     }
 
     public async Task<Result<string>> Handle(ResendEmailCommand request, CancellationToken ct)
     {
-        var original = await _logRepo.GetByIdAsync(request.OriginalEmailId, ct);
+        var decryptedId = _idEncryption.TryDecrypt(request.OriginalEmailId);
+        if (decryptedId is null)
+            return Error.Validation("Invalid email ID.");
+
+        var original = await _logRepo.GetByIdAsync(decryptedId.Value, ct);
 
         if (original is null)
             return Error.NotFound("Original email not found.");
@@ -87,6 +94,6 @@ public sealed class ResendEmailCommandHandler : ICommandHandler<ResendEmailComma
             _currentUser.Id
         );
 
-        return newEntry.Id.ToString();
+        return _idEncryption.Encrypt(newEntry.Id);
     }
 }

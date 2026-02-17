@@ -8,7 +8,7 @@ namespace Core.Application.DTOs;
 /// DTO pushed via SignalR when a new notification arrives.
 /// </summary>
 public sealed record NotificationPushDto(
-    Guid Id,
+    string Id,
     string Title,
     string Body,
     string Type,
@@ -23,7 +23,7 @@ public sealed record NotificationPushDto(
 /// Single notification in a list.
 /// </summary>
 public sealed record NotificationResponse(
-    Guid Id,
+    string Id,
     string Title,
     string Body,
     string Type,
@@ -54,7 +54,7 @@ public sealed record UnreadCountResponse(int Count);
 /// A user's notification preference.
 /// </summary>
 public sealed record NotificationPreferenceResponse(
-    Guid Id,
+    string Id,
     string Channel,
     string Category,
     bool Enabled,
