@@ -71,11 +71,13 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
 
     /// <summary>
     /// Extract user ID from JWT claims.
+    /// The JWT uses ClaimTypes.NameIdentifier (full URI), not short-form "sub" or "nameid".
     /// </summary>
     private Guid? GetUserId()
     {
-        var claim =
-            Context.User?.FindFirst("sub")?.Value ?? Context.User?.FindFirst("nameid")?.Value;
+        var claim = Context
+            .User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+            ?.Value;
         return Guid.TryParse(claim, out var id) ? id : null;
     }
 }
