@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
@@ -7,8 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace API.Controllers;
 
 /// <summary>
-/// Simple image and attachment upload endpoints for the email composer.
-/// Saves files to FileHost/email-images or FileHost/email-attachments.
+/// Image and attachment upload endpoints for the email composer.
+/// Delegates file operations to IFileService.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -47,11 +48,11 @@ public class ImageUploadController : ControllerBase
     private const long MaxImageSize = 5 * 1024 * 1024; // 5 MB
     private const long MaxAttachmentSize = 10 * 1024 * 1024; // 10 MB
 
-    private readonly IWebHostEnvironment _env;
+    private readonly IFileService _fileService;
 
-    public ImageUploadController(IWebHostEnvironment env)
+    public ImageUploadController(IFileService fileService)
     {
-        _env = env;
+        _fileService = fileService;
     }
 
     /// <summary>
@@ -81,8 +82,16 @@ public class ImageUploadController : ControllerBase
                 }
             );
 
-        var result = await SaveFileAsync(file, "email-images", ext);
-        return Ok(result);
+        using var stream = file.OpenReadStream();
+        var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
+        var url = await _fileService.SaveFileAsync(
+            stream,
+            file.FileName,
+            "email-images",
+            uniqueFileName
+        );
+
+        return Ok(new UploadResult(url));
     }
 
     /// <summary>
@@ -112,73 +121,23 @@ public class ImageUploadController : ControllerBase
                 }
             );
 
-        var result = await SaveFileAsync(file, "email-attachments", ext);
+        using var stream = file.OpenReadStream();
+        var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
+        var url = await _fileService.SaveFileAsync(
+            stream,
+            file.FileName,
+            "email-attachments",
+            uniqueFileName
+        );
+
         return Ok(
             new AttachmentResult(
                 file.FileName,
                 file.Length,
-                result.Url,
+                url,
                 file.ContentType ?? "application/octet-stream"
             )
         );
-    }
-
-    // ── Private helpers ──
-
-    private async Task<UploadResult> SaveFileAsync(IFormFile file, string subfolder, string ext)
-    {
-        var folder = Path.Combine(_env.ContentRootPath, "FileHost", subfolder);
-        if (!Directory.Exists(folder))
-            Directory.CreateDirectory(folder);
-
-        // Use sanitized original filename with a short unique prefix for collision avoidance
-        var originalName = Path.GetFileNameWithoutExtension(file.FileName);
-        var sanitized = SanitizeFileName(originalName);
-        var uniquePrefix = Guid.NewGuid().ToString("N")[..8]; // 8-char hex
-        var fileName = $"{uniquePrefix}_{sanitized}{ext}";
-        var filePath = Path.Combine(folder, fileName);
-
-        await using var stream = new FileStream(filePath, FileMode.Create);
-        await file.CopyToAsync(stream);
-
-        // Build the public URL using the request scheme and host
-        // URL-encode the filename to handle Arabic/Unicode characters
-        var encodedFileName = Uri.EscapeDataString(fileName);
-        var url = $"{Request.Scheme}://{Request.Host}/files/{subfolder}/{encodedFileName}";
-        return new UploadResult(url);
-    }
-
-    /// <summary>
-    /// Sanitize a filename: keep letters (including Arabic/Unicode), digits, dashes, underscores.
-    /// Replace spaces and invalid chars with dashes, collapse consecutive dashes, limit length.
-    /// </summary>
-    private static string SanitizeFileName(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            return "file";
-
-        // Replace spaces with dashes
-        var result = name.Replace(' ', '-');
-
-        // Remove characters that are invalid for file systems
-        var invalidChars = Path.GetInvalidFileNameChars();
-        foreach (var c in invalidChars)
-        {
-            result = result.Replace(c, '-');
-        }
-
-        // Collapse consecutive dashes
-        while (result.Contains("--"))
-            result = result.Replace("--", "-");
-
-        // Trim dashes from edges
-        result = result.Trim('-');
-
-        // Limit length to prevent path-too-long issues
-        if (result.Length > 100)
-            result = result[..100].TrimEnd('-');
-
-        return string.IsNullOrWhiteSpace(result) ? "file" : result;
     }
 }
 

@@ -77,6 +77,18 @@ public sealed class TemplateRenderer : ITemplateRenderer
         return new RenderedMessage(renderedSubject, renderedBody);
     }
 
+    /// <inheritdoc />
+    public RenderedMessage RenderRaw(string? subject, string body, Dictionary<string, object>? data)
+    {
+        if (data == null || data.Count == 0)
+            return new RenderedMessage(subject, body);
+
+        var renderedSubject = subject != null ? RenderWithScriban(subject, data) : null;
+        var renderedBody = RenderWithScriban(body, data);
+
+        return new RenderedMessage(renderedSubject, renderedBody);
+    }
+
     /// <summary>
     /// Render a Scriban template string with the given data dictionary.
     /// Uses ScriptObject indexer to avoid overload ambiguity with Import().

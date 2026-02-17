@@ -19,6 +19,16 @@ public interface ITemplateRenderer
         Guid? tenantId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Render a raw template string directly without loading from DB.
+    /// Used for template previews in the admin UI.
+    /// </summary>
+    /// <param name="subject">Optional subject template string.</param>
+    /// <param name="body">Body template string.</param>
+    /// <param name="data">Placeholder data dictionary.</param>
+    /// <returns>Rendered subject and body.</returns>
+    RenderedMessage RenderRaw(string? subject, string body, Dictionary<string, object>? data);
 }
 
 /// <summary>

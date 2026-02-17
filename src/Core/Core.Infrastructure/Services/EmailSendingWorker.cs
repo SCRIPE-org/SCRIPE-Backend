@@ -69,6 +69,7 @@ public sealed class EmailSendingWorker : BackgroundService
         var logRepo = scope.ServiceProvider.GetRequiredService<ISentEmailLogRepository>();
         var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var fileService = scope.ServiceProvider.GetRequiredService<IFileService>();
 
         var dueEmails = await logRepo.GetPendingEmailsDueAsync(DateTime.UtcNow, BatchSize, ct);
 
@@ -85,7 +86,7 @@ public sealed class EmailSendingWorker : BackgroundService
                 List<EmailAttachment>? attachments = null;
                 if (!string.IsNullOrWhiteSpace(email.Attachments))
                 {
-                    attachments = await LoadAttachmentsAsync(email.Attachments);
+                    attachments = await LoadAttachmentsAsync(email.Attachments, fileService);
                 }
 
                 await emailSender.SendEmailAsync(
@@ -161,10 +162,12 @@ public sealed class EmailSendingWorker : BackgroundService
 
     /// <summary>
     /// Load attachment files from disk given comma-separated URLs.
-    /// URLs are expected to be relative paths like /email-attachments/guid.ext
-    /// which map to FileHost/email-attachments/guid.ext on disk.
+    /// Delegates path resolution and file reading to IFileService.
     /// </summary>
-    private async Task<List<EmailAttachment>> LoadAttachmentsAsync(string attachmentsCsv)
+    private async Task<List<EmailAttachment>> LoadAttachmentsAsync(
+        string attachmentsCsv,
+        IFileService fileService
+    )
     {
         var result = new List<EmailAttachment>();
         var urls = attachmentsCsv.Split(
@@ -174,83 +177,17 @@ public sealed class EmailSendingWorker : BackgroundService
 
         foreach (var url in urls)
         {
-            try
+            var file = await fileService.LoadFileAsync(url);
+            if (file != null)
             {
-                // Extract relative path from URL
-                // The static file middleware maps: /files/... URL → FileHost/... on disk
-                // So http://host/files/email-attachments/abc.pdf → email-attachments/abc.pdf
-                var relativePath = url.TrimStart('/');
-                // Handle full URLs by extracting path after host
-                if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
-                {
-                    relativePath = uri.AbsolutePath.TrimStart('/');
-                }
-
-                // Strip the "files/" URL prefix since it maps to FileHost/ on disk
-                if (relativePath.StartsWith("files/", StringComparison.OrdinalIgnoreCase))
-                {
-                    relativePath = relativePath.Substring("files/".Length);
-                }
-
-                // Try common base paths for the FileHost directory
-                string? filePath = null;
-                var possibleBases = new[]
-                {
-                    Path.Combine(AppContext.BaseDirectory, "FileHost"),
-                    Path.Combine(Directory.GetCurrentDirectory(), "FileHost"),
-                };
-
-                foreach (var basePath in possibleBases)
-                {
-                    var candidate = Path.Combine(
-                        basePath,
-                        relativePath.Replace('/', Path.DirectorySeparatorChar)
-                    );
-                    if (File.Exists(candidate))
-                    {
-                        filePath = candidate;
-                        break;
-                    }
-                }
-
-                if (filePath == null)
-                {
-                    _logger.LogWarning("Attachment file not found: {Url}", url);
-                    continue;
-                }
-
-                var fileName = Path.GetFileName(filePath);
-                var content = await File.ReadAllBytesAsync(filePath);
-                var contentType = GetContentType(fileName);
-
-                result.Add(new EmailAttachment(fileName, content, contentType));
+                result.Add(new EmailAttachment(file.FileName, file.Content, file.ContentType));
             }
-            catch (Exception ex)
+            else
             {
-                _logger.LogWarning(ex, "Failed to load attachment: {Url}", url);
+                _logger.LogWarning("Attachment file not found: {Url}", url);
             }
         }
 
         return result;
-    }
-
-    private static string GetContentType(string fileName)
-    {
-        var ext = Path.GetExtension(fileName).ToLowerInvariant();
-        return ext switch
-        {
-            ".pdf" => "application/pdf",
-            ".doc" => "application/msword",
-            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            ".xls" => "application/vnd.ms-excel",
-            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".gif" => "image/gif",
-            ".zip" => "application/zip",
-            ".txt" => "text/plain",
-            ".csv" => "text/csv",
-            _ => "application/octet-stream",
-        };
     }
 }

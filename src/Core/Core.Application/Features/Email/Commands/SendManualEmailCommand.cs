@@ -208,7 +208,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
         {
             var template = await _templateRepo.GetByKeyAsync(
                 request.TemplateKey,
-                _currentUser.Language ?? "en",
+                request.TemplateLanguage ?? _currentUser.Language ?? "en",
                 _currentUser.TenantId,
                 ct
             );

@@ -8,8 +8,6 @@ using Core.Infrastructure.Architecture;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Scriban;
-using Scriban.Runtime;
 
 namespace API.Controllers;
 
@@ -26,8 +24,13 @@ namespace API.Controllers;
 public class MessageTemplatesController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ITemplateRenderer _templateRenderer;
 
-    public MessageTemplatesController(IMediator mediator) => _mediator = mediator;
+    public MessageTemplatesController(IMediator mediator, ITemplateRenderer templateRenderer)
+    {
+        _mediator = mediator;
+        _templateRenderer = templateRenderer;
+    }
 
     /// <summary>
     /// Get paginated list of message templates with optional filters
@@ -40,7 +43,6 @@ public class MessageTemplatesController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? channel = null,
-        [FromQuery] string? category = null,
         [FromQuery] string? language = null,
         [FromQuery] bool? isActive = null
     )
@@ -51,18 +53,18 @@ public class MessageTemplatesController : ControllerBase
                 pageSize,
                 search,
                 channel,
-                category,
-                language,
-                isActive
+                Language: language,
+                IsActive: isActive
             )
         );
+
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
-    /// Get template by ID
+    /// Get a single message template by ID
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("message-templates.view")]
@@ -95,7 +97,7 @@ public class MessageTemplatesController : ControllerBase
     }
 
     /// <summary>
-    /// Update an existing message template
+    /// Update a message template
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("message-templates.update")]
@@ -106,13 +108,17 @@ public class MessageTemplatesController : ControllerBase
         [FromBody] UpdateMessageTemplateCommand command
     )
     {
-        var adjustedCommand = command with { Id = id };
-        var result = await _mediator.Send(adjustedCommand);
+        // Ensure the ID matches
+        var updatedCommand = command with
+        {
+            Id = id,
+        };
+        var result = await _mediator.Send(updatedCommand);
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>
-    /// Delete a message template (soft delete)
+    /// Delete a message template
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("message-templates.delete")]
@@ -146,7 +152,7 @@ public class MessageTemplatesController : ControllerBase
 
     /// <summary>
     /// Preview a template rendered with sample data using Scriban engine.
-    /// Supports conditionals, loops, filters, and nested objects.
+    /// Delegates rendering to ITemplateRenderer.RenderRaw (single source of truth).
     /// </summary>
     [HttpPost("preview")]
     [PermissionRequired("message-templates.view")]
@@ -155,46 +161,18 @@ public class MessageTemplatesController : ControllerBase
     {
         try
         {
-            var body = RenderScriban(request.Body, request.SampleData);
-            var subject =
-                request.Subject != null ? RenderScriban(request.Subject, request.SampleData) : null;
+            var rendered = _templateRenderer.RenderRaw(
+                request.Subject,
+                request.Body,
+                request.SampleData
+            );
 
-            return Ok(new { subject, body });
+            return Ok(new { subject = rendered.Subject, body = rendered.Body });
         }
         catch (Exception ex)
         {
             return BadRequest(new { error = $"Template rendering error: {ex.Message}" });
         }
-    }
-
-    private static string RenderScriban(string templateText, Dictionary<string, object>? data)
-    {
-        if (data == null || data.Count == 0)
-            return templateText;
-
-        var parsedTemplate = Template.Parse(templateText);
-
-        if (parsedTemplate.HasErrors)
-        {
-            // Fall back to simple replacement if Scriban can't parse
-            var result = templateText;
-            foreach (var kvp in data)
-            {
-                result = result.Replace($"{{{{{kvp.Key}}}}}", kvp.Value?.ToString() ?? "");
-            }
-            return result;
-        }
-
-        var scriptObject = new ScriptObject();
-        foreach (var kvp in data)
-        {
-            scriptObject[kvp.Key] = kvp.Value;
-        }
-
-        var context = new TemplateContext();
-        context.PushGlobal(scriptObject);
-
-        return parsedTemplate.Render(context);
     }
 }
 

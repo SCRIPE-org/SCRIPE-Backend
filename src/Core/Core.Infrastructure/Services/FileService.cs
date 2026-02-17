@@ -76,6 +76,20 @@ public sealed class FileService : IFileService
                 AllowedExtensions = ["pdf", "doc", "docx", "xls", "xlsx", "pptx"],
                 MaxFileSizeMb = 100,
             },
+            ["email-images"] = new FileSettings
+            {
+                StoragePath = "FileHost/email-images",
+                RequestPath = "/files/email-images",
+                AllowedExtensions = ["png", "jpg", "jpeg", "gif", "svg", "webp"],
+                MaxFileSizeMb = 5,
+            },
+            ["email-attachments"] = new FileSettings
+            {
+                StoragePath = "FileHost/email-attachments",
+                RequestPath = "/files/email-attachments",
+                AllowedExtensions = ["pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg"],
+                MaxFileSizeMb = 10,
+            },
         };
     }
 
@@ -164,6 +178,117 @@ public sealed class FileService : IFileService
         }
 
         return Path.Combine(_environment.ContentRootPath, relativePath);
+    }
+
+    /// <inheritdoc />
+    public async Task<FileContent?> LoadFileAsync(
+        string fileUrl,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            // Extract relative path from URL
+            var relativePath = fileUrl.TrimStart('/');
+            if (Uri.TryCreate(fileUrl, UriKind.Absolute, out var uri))
+            {
+                relativePath = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
+            }
+
+            // Strip the "files/" URL prefix since it maps to FileHost/ on disk
+            if (relativePath.StartsWith("files/", StringComparison.OrdinalIgnoreCase))
+            {
+                relativePath = relativePath.Substring("files/".Length);
+            }
+
+            // Resolve to absolute path
+            var filePath = Path.Combine(
+                _environment.ContentRootPath,
+                "FileHost",
+                relativePath.Replace('/', Path.DirectorySeparatorChar)
+            );
+
+            if (!File.Exists(filePath))
+            {
+                _logger.LogWarning("File not found at {Path} for URL {Url}", filePath, fileUrl);
+                return null;
+            }
+
+            var fileName = Path.GetFileName(filePath);
+            var content = await File.ReadAllBytesAsync(filePath, cancellationToken);
+            var ext = Path.GetExtension(fileName).ToLowerInvariant();
+            var contentType = GetContentType(ext);
+
+            return new FileContent(fileName, content, contentType);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to load file from URL: {Url}", fileUrl);
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public string GetContentType(string extension)
+    {
+        return extension.ToLowerInvariant() switch
+        {
+            ".pdf" => "application/pdf",
+            ".doc" => "application/msword",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".xls" => "application/vnd.ms-excel",
+            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".gif" => "image/gif",
+            ".svg" => "image/svg+xml",
+            ".webp" => "image/webp",
+            ".zip" => "application/zip",
+            ".txt" => "text/plain",
+            ".csv" => "text/csv",
+            _ => "application/octet-stream",
+        };
+    }
+
+    /// <inheritdoc />
+    public string SanitizeFileName(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return "file";
+
+        // Replace spaces with dashes
+        var result = fileName.Replace(' ', '-');
+
+        // Remove characters that are invalid for file systems
+        var invalidChars = Path.GetInvalidFileNameChars();
+        foreach (var c in invalidChars)
+        {
+            result = result.Replace(c, '-');
+        }
+
+        // Collapse consecutive dashes
+        while (result.Contains("--"))
+            result = result.Replace("--", "-");
+
+        // Trim dashes from edges
+        result = result.Trim('-');
+
+        // Limit length to prevent path-too-long issues
+        if (result.Length > 100)
+            result = result[..100].TrimEnd('-');
+
+        return string.IsNullOrWhiteSpace(result) ? "file" : result;
+    }
+
+    /// <inheritdoc />
+    public string GenerateUniqueFileName(string originalFileName)
+    {
+        var ext = Path.GetExtension(originalFileName);
+        var nameWithoutExt = Path.GetFileNameWithoutExtension(originalFileName);
+        var sanitized = SanitizeFileName(nameWithoutExt);
+        var uniquePrefix = Guid.NewGuid().ToString("N")[..8];
+        return $"{uniquePrefix}_{sanitized}{ext}";
     }
 
     private FileSettings GetSettings(string scheme)

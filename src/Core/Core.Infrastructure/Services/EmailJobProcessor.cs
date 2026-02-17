@@ -16,18 +16,21 @@ public class EmailJobProcessor
     private readonly IEmailSender _emailSender;
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IFileService _fileService;
     private readonly ILogger<EmailJobProcessor> _logger;
 
     public EmailJobProcessor(
         IEmailSender emailSender,
         ISentEmailLogRepository logRepo,
         IUnitOfWork unitOfWork,
+        IFileService fileService,
         ILogger<EmailJobProcessor> logger
     )
     {
         _emailSender = emailSender;
         _logRepo = logRepo;
         _unitOfWork = unitOfWork;
+        _fileService = fileService;
         _logger = logger;
     }
 
@@ -124,6 +127,7 @@ public class EmailJobProcessor
 
     /// <summary>
     /// Load attachment files from disk given comma-separated URLs.
+    /// Delegates path resolution and file reading to IFileService.
     /// </summary>
     private async Task<List<EmailAttachment>> LoadAttachmentsAsync(string attachmentsCsv)
     {
@@ -135,71 +139,14 @@ public class EmailJobProcessor
 
         foreach (var url in urls)
         {
-            try
+            var file = await _fileService.LoadFileAsync(url);
+            if (file != null)
             {
-                var relativePath = url.TrimStart('/');
-                if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
-                {
-                    relativePath = uri.AbsolutePath.TrimStart('/');
-                }
-
-                // Strip the "files/" URL prefix since it maps to FileHost/ on disk
-                if (relativePath.StartsWith("files/", StringComparison.OrdinalIgnoreCase))
-                {
-                    relativePath = relativePath.Substring("files/".Length);
-                }
-
-                string? filePath = null;
-                var possibleBases = new[]
-                {
-                    Path.Combine(AppContext.BaseDirectory, "FileHost"),
-                    Path.Combine(Directory.GetCurrentDirectory(), "FileHost"),
-                };
-
-                foreach (var basePath in possibleBases)
-                {
-                    var candidate = Path.Combine(
-                        basePath,
-                        relativePath.Replace('/', Path.DirectorySeparatorChar)
-                    );
-                    if (File.Exists(candidate))
-                    {
-                        filePath = candidate;
-                        break;
-                    }
-                }
-
-                if (filePath == null)
-                {
-                    _logger.LogWarning("Attachment file not found: {Url}", url);
-                    continue;
-                }
-
-                var fileName = Path.GetFileName(filePath);
-                var content = await File.ReadAllBytesAsync(filePath);
-                var ext = Path.GetExtension(fileName).ToLowerInvariant();
-                var contentType = ext switch
-                {
-                    ".pdf" => "application/pdf",
-                    ".doc" => "application/msword",
-                    ".docx" =>
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    ".xls" => "application/vnd.ms-excel",
-                    ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    ".png" => "image/png",
-                    ".jpg" or ".jpeg" => "image/jpeg",
-                    ".gif" => "image/gif",
-                    ".zip" => "application/zip",
-                    ".txt" => "text/plain",
-                    ".csv" => "text/csv",
-                    _ => "application/octet-stream",
-                };
-
-                result.Add(new EmailAttachment(fileName, content, contentType));
+                result.Add(new EmailAttachment(file.FileName, file.Content, file.ContentType));
             }
-            catch (Exception ex)
+            else
             {
-                _logger.LogWarning(ex, "Failed to load attachment: {Url}", url);
+                _logger.LogWarning("Attachment file not found: {Url}", url);
             }
         }
 
