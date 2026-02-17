@@ -143,6 +143,12 @@ public class EmailJobProcessor
                     relativePath = uri.AbsolutePath.TrimStart('/');
                 }
 
+                // Strip the "files/" URL prefix since it maps to FileHost/ on disk
+                if (relativePath.StartsWith("files/", StringComparison.OrdinalIgnoreCase))
+                {
+                    relativePath = relativePath.Substring("files/".Length);
+                }
+
                 string? filePath = null;
                 var possibleBases = new[]
                 {

@@ -59,7 +59,13 @@ public sealed record SendManualEmailCommand(
     /// <summary>
     /// Optional: BCC recipients (email addresses).
     /// </summary>
-    List<string>? Bcc = null
+    List<string>? Bcc = null,
+    /// <summary>
+    /// Optional: language of the selected template (e.g. "ar", "en").
+    /// If set, the backend fetches this language version of the template.
+    /// Falls back to the current user's language if not provided.
+    /// </summary>
+    string? TemplateLanguage = null
 ) : ICommand<string>;
 
 // ═══════════════════════════════════════════════════════════
@@ -134,7 +140,7 @@ public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEm
             {
                 var rendered = await _templateRenderer.RenderAsync(
                     request.TemplateKey,
-                    _currentUser.Language ?? "en",
+                    request.TemplateLanguage ?? _currentUser.Language ?? "en",
                     request.TemplatePlaceholders ?? new Dictionary<string, object>(),
                     _currentUser.TenantId,
                     ct

@@ -176,12 +176,20 @@ public sealed class EmailSendingWorker : BackgroundService
         {
             try
             {
-                // Extract relative path from URL (e.g., /email-attachments/abc.pdf → email-attachments/abc.pdf)
+                // Extract relative path from URL
+                // The static file middleware maps: /files/... URL → FileHost/... on disk
+                // So http://host/files/email-attachments/abc.pdf → email-attachments/abc.pdf
                 var relativePath = url.TrimStart('/');
                 // Handle full URLs by extracting path after host
                 if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
                 {
                     relativePath = uri.AbsolutePath.TrimStart('/');
+                }
+
+                // Strip the "files/" URL prefix since it maps to FileHost/ on disk
+                if (relativePath.StartsWith("files/", StringComparison.OrdinalIgnoreCase))
+                {
+                    relativePath = relativePath.Substring("files/".Length);
                 }
 
                 // Try common base paths for the FileHost directory
