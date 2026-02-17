@@ -257,6 +257,21 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            // ═══ WEBHOOKS ═══
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "webhooks",
+                NameEn = "Webhooks",
+                NameAr = "الويب هوك",
+                Href = "/settings/webhooks",
+                Icon = "Webhook",
+                Order = 11,
+                ParentMenuItemId = systemGroupId,
+                Resource = "webhooks",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
         };
 
         await context.MenuItems.AddRangeAsync(menuItems, ct);

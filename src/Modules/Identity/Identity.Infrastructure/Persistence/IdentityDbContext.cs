@@ -250,7 +250,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
                         JsonSerializer.Deserialize<string[]>(v, (JsonSerializerOptions?)null)
                         ?? Array.Empty<string>()
                 )
-                .HasColumnType("nvarchar(max)");
+                .HasColumnType("NCLOB");
 
             entity.HasIndex(s => s.TenantId);
             entity.HasIndex(s => s.IsActive);
