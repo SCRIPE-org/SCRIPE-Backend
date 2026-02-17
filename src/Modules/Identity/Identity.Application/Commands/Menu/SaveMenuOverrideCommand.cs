@@ -1,3 +1,4 @@
+using Core.Application.Caching;
 using Core.Application.Messaging;
 using Identity.Domain.Entities;
 
@@ -6,6 +7,7 @@ namespace Identity.Application.Commands.Menu;
 /// <summary>
 /// Command to save (upsert) a menu override for a specific scope.
 /// TenantId/AdminId are auto-populated from the current user's JWT.
+/// Invalidates the MenuItems cache so the tree re-fetches fresh data.
 /// </summary>
 public sealed record SaveMenuOverrideCommand(
     Guid MenuItemId,
@@ -15,4 +17,7 @@ public sealed record SaveMenuOverrideCommand(
     int? OrderOverride,
     Guid? ParentMenuItemIdOverride,
     bool IsHidden
-) : ICommand<Guid>;
+) : ICommand<Guid>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["MenuItems:"];
+}
