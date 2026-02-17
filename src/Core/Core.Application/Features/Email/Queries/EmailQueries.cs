@@ -26,7 +26,8 @@ public sealed record SentEmailResponse(
     string? RecipientId,
     string? Cc,
     string? Bcc,
-    int RetryCount
+    int RetryCount,
+    string? Attachments
 );
 
 public sealed record RecipientSearchResult(string Id, string Username, string? Email, string Type);
@@ -150,6 +151,7 @@ internal static class SentEmailMapper
             l.RecipientId.HasValue ? idEncryption.Encrypt(l.RecipientId.Value) : null,
             l.Cc,
             l.Bcc,
-            l.RetryCount
+            l.RetryCount,
+            l.Attachments
         );
 }

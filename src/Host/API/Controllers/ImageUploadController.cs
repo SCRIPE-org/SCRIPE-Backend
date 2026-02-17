@@ -131,15 +131,54 @@ public class ImageUploadController : ControllerBase
         if (!Directory.Exists(folder))
             Directory.CreateDirectory(folder);
 
-        var fileName = $"{Guid.NewGuid()}{ext}";
+        // Use sanitized original filename with a short unique prefix for collision avoidance
+        var originalName = Path.GetFileNameWithoutExtension(file.FileName);
+        var sanitized = SanitizeFileName(originalName);
+        var uniquePrefix = Guid.NewGuid().ToString("N")[..8]; // 8-char hex
+        var fileName = $"{uniquePrefix}_{sanitized}{ext}";
         var filePath = Path.Combine(folder, fileName);
 
         await using var stream = new FileStream(filePath, FileMode.Create);
         await file.CopyToAsync(stream);
 
         // Build the public URL using the request scheme and host
-        var url = $"{Request.Scheme}://{Request.Host}/files/{subfolder}/{fileName}";
+        // URL-encode the filename to handle Arabic/Unicode characters
+        var encodedFileName = Uri.EscapeDataString(fileName);
+        var url = $"{Request.Scheme}://{Request.Host}/files/{subfolder}/{encodedFileName}";
         return new UploadResult(url);
+    }
+
+    /// <summary>
+    /// Sanitize a filename: keep letters (including Arabic/Unicode), digits, dashes, underscores.
+    /// Replace spaces and invalid chars with dashes, collapse consecutive dashes, limit length.
+    /// </summary>
+    private static string SanitizeFileName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "file";
+
+        // Replace spaces with dashes
+        var result = name.Replace(' ', '-');
+
+        // Remove characters that are invalid for file systems
+        var invalidChars = Path.GetInvalidFileNameChars();
+        foreach (var c in invalidChars)
+        {
+            result = result.Replace(c, '-');
+        }
+
+        // Collapse consecutive dashes
+        while (result.Contains("--"))
+            result = result.Replace("--", "-");
+
+        // Trim dashes from edges
+        result = result.Trim('-');
+
+        // Limit length to prevent path-too-long issues
+        if (result.Length > 100)
+            result = result[..100].TrimEnd('-');
+
+        return string.IsNullOrWhiteSpace(result) ? "file" : result;
     }
 }
 
