@@ -293,7 +293,14 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             if (ov.OrderOverride.HasValue)
                 item.Order = ov.OrderOverride.Value;
             if (ov.ParentMenuItemIdOverride.HasValue)
-                item.ParentMenuItemId = ov.ParentMenuItemIdOverride.Value;
+            {
+                // Guid.Empty is the sentinel for "move to root" (no parent)
+                // BuildTree filters roots by ParentMenuItemId == null, so convert to null
+                item.ParentMenuItemId =
+                    ov.ParentMenuItemIdOverride.Value == Guid.Empty
+                        ? null
+                        : ov.ParentMenuItemIdOverride.Value;
+            }
 
             result.Add(item);
         }

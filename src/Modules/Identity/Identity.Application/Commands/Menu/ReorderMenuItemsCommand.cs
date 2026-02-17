@@ -1,11 +1,17 @@
+using Core.Application.Caching;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Command to reorder menu items (drag-drop).
+/// Command to reorder menu items (drag-drop) — invalidates menu cache.
 /// </summary>
-public sealed record ReorderMenuItemsCommand(IReadOnlyList<ReorderItem> Items) : ICommand;
+public sealed record ReorderMenuItemsCommand(IReadOnlyList<ReorderItem> Items)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
+}
 
 /// <summary>
 /// Represents a single menu item's new position.
