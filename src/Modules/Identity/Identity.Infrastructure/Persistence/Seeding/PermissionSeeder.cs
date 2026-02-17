@@ -729,6 +729,43 @@ public static class PermissionSeeder
                 "Send Email",
                 "إرسال بريد إلكتروني"
             ),
+            // ═══ WEBHOOK MANAGEMENT (4 permissions) ═══
+            P(
+                "webhooks",
+                "view",
+                "View webhook subscriptions, delivery logs, and available events.",
+                "عرض اشتراكات الويب هوك وسجلات التسليم والأحداث المتاحة.",
+                "Webhooks",
+                "View Webhooks",
+                "عرض الويب هوك"
+            ),
+            P(
+                "webhooks",
+                "create",
+                "Create new webhook subscriptions for event notifications.",
+                "إنشاء اشتراكات ويب هوك جديدة لإشعارات الأحداث.",
+                "Webhooks",
+                "Create Webhook",
+                "إنشاء ويب هوك"
+            ),
+            P(
+                "webhooks",
+                "update",
+                "Modify webhook subscriptions, toggle active state, rotate secrets, and send test pings.",
+                "تعديل اشتراكات الويب هوك، تبديل الحالة النشطة، تدوير المفاتيح السرية، وإرسال اختبارات.",
+                "Webhooks",
+                "Update Webhook",
+                "تعديل ويب هوك"
+            ),
+            P(
+                "webhooks",
+                "delete",
+                "Delete webhook subscriptions and all associated delivery logs.",
+                "حذف اشتراكات الويب هوك وجميع سجلات التسليم المرتبطة بها.",
+                "Webhooks",
+                "Delete Webhook",
+                "حذف ويب هوك"
+            ),
         };
 
     // ── Helper ──

@@ -1,0 +1,129 @@
+namespace Core.Application.DTOs;
+
+// ═══════════════════════════════════════════════════════════════
+//  WEBHOOK RESPONSES
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Full webhook subscription detail (for detail page).
+/// </summary>
+public sealed record WebhookSubscriptionResponse(
+    string Id,
+    string Url,
+    string? Description,
+    string[] Events,
+    bool IsActive,
+    string Secret,
+    bool HasPreviousSecret,
+    DateTime? PreviousSecretExpiresAt,
+    int MaxRetries,
+    int ConsecutiveFailures,
+    int MaxConsecutiveFailures,
+    DateTime? LastDeliveryAt,
+    string? LastDeliveryStatus,
+    long TotalDeliveries,
+    long SuccessfulDeliveries,
+    long FailedDeliveries,
+    double SuccessRate,
+    DateTime CreatedAt,
+    DateTime? ModifiedAt
+);
+
+/// <summary>
+/// Webhook subscription list item (for table view).
+/// </summary>
+public sealed record WebhookSubscriptionListItem(
+    string Id,
+    string Url,
+    string? Description,
+    string[] Events,
+    bool IsActive,
+    DateTime? LastDeliveryAt,
+    string? LastDeliveryStatus,
+    long TotalDeliveries,
+    long SuccessfulDeliveries,
+    long FailedDeliveries,
+    double SuccessRate
+);
+
+/// <summary>
+/// Paginated list of webhook subscriptions.
+/// </summary>
+public sealed record WebhookSubscriptionListResponse(
+    IReadOnlyList<WebhookSubscriptionListItem> Items,
+    int TotalCount,
+    int Page,
+    int PageSize
+);
+
+/// <summary>
+/// Single delivery log entry.
+/// </summary>
+public sealed record WebhookDeliveryLogResponse(
+    string Id,
+    string EventType,
+    string RequestUrl,
+    string? RequestHeaders,
+    string PayloadJson,
+    int HttpStatusCode,
+    string? ResponseBody,
+    string? ErrorMessage,
+    int AttemptNumber,
+    double LatencyMs,
+    bool IsSuccess,
+    DateTime CreatedAt
+);
+
+/// <summary>
+/// Paginated delivery logs.
+/// </summary>
+public sealed record WebhookDeliveryLogListResponse(
+    IReadOnlyList<WebhookDeliveryLogResponse> Items,
+    int TotalCount,
+    int Page,
+    int PageSize
+);
+
+/// <summary>
+/// Aggregate delivery statistics for a subscription.
+/// </summary>
+public sealed record WebhookDeliveryStatsResponse(
+    long TotalDeliveries,
+    long Successful,
+    long Failed,
+    double SuccessRate,
+    double AvgLatencyMs,
+    int ConsecutiveFailures
+);
+
+/// <summary>
+/// A single available webhook event type.
+/// </summary>
+public sealed record WebhookEventTypeItem(string Key, string Category, string Description);
+
+// ═══════════════════════════════════════════════════════════════
+//  WEBHOOK REQUESTS
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Create a new webhook subscription.
+/// Secret is auto-generated server-side.
+/// </summary>
+public sealed record CreateWebhookRequest(
+    string Url,
+    string? Description,
+    string[] Events,
+    int MaxRetries = 3,
+    int MaxConsecutiveFailures = 10
+);
+
+/// <summary>
+/// Update an existing webhook subscription.
+/// </summary>
+public sealed record UpdateWebhookRequest(
+    string? Url,
+    string? Description,
+    string[]? Events,
+    int? MaxRetries,
+    int? MaxConsecutiveFailures
+);

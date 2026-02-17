@@ -70,6 +70,18 @@ public static class DependencyInjection
         services.AddScoped<ISentEmailLogRepository, SentEmailLogRepository>();
         services.AddScoped<ITemplateRenderer, TemplateRenderer>();
 
+        // Webhook System (Phase 10.5)
+        services.AddScoped<IWebhookRepository, WebhookRepository>();
+        services.AddScoped<IWebhookService, Core.Infrastructure.Services.WebhookService>();
+        services.AddHttpClient(
+            "WebhookDelivery",
+            client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.Add("Accept", "application/json");
+            }
+        );
+
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
 
