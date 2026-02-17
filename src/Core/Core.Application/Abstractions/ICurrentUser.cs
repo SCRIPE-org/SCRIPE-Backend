@@ -24,7 +24,7 @@ public interface ICurrentUser
     /// Is the user an admin (vs a client user)
     /// </summary>
     bool IsAdmin { get; }
-    
+
     /// <summary>
     /// Is the user a super admin (SYSTEM_SUPER_ADMIN or SUPER_ADMIN)
     /// </summary>
@@ -108,6 +108,12 @@ public interface ICurrentUser
     /// Gets a specific claim value by type
     /// </summary>
     string? GetClaim(string claimType);
+
+    /// <summary>
+    /// The preferred language of the authenticated user (e.g. "en", "ar").
+    /// Falls back to "en" if no language claim is present.
+    /// </summary>
+    string? Language => GetClaim("language") ?? "en";
 
     /// <summary>
     /// Gets restricted fields for Field-Level Security (FLS).

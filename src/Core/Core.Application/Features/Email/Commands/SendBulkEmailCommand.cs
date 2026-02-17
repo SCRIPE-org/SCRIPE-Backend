@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
@@ -38,6 +37,7 @@ public sealed class SendBulkEmailCommandHandler
 {
     private readonly ITemplateRenderer _templateRenderer;
     private readonly ISentEmailLogRepository _logRepo;
+    private readonly IMessageTemplateRepository _templateRepo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<SendBulkEmailCommandHandler> _logger;
@@ -46,6 +46,7 @@ public sealed class SendBulkEmailCommandHandler
     public SendBulkEmailCommandHandler(
         ITemplateRenderer templateRenderer,
         ISentEmailLogRepository logRepo,
+        IMessageTemplateRepository templateRepo,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILogger<SendBulkEmailCommandHandler> logger,
@@ -54,6 +55,7 @@ public sealed class SendBulkEmailCommandHandler
     {
         _templateRenderer = templateRenderer;
         _logRepo = logRepo;
+        _templateRepo = templateRepo;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _logger = logger;
@@ -85,7 +87,7 @@ public sealed class SendBulkEmailCommandHandler
             {
                 var rendered = await _templateRenderer.RenderAsync(
                     request.TemplateKey,
-                    "en",
+                    _currentUser.Language ?? "en",
                     request.TemplatePlaceholders ?? new Dictionary<string, object>(),
                     _currentUser.TenantId,
                     ct
@@ -103,11 +105,11 @@ public sealed class SendBulkEmailCommandHandler
         }
 
         // Sanitize HTML
-        body = SanitizeHtml(body);
+        body = EmailHtmlSanitizer.Sanitize(body);
 
         if (!string.IsNullOrWhiteSpace(request.SignatureHtml))
         {
-            var sanitizedSignature = SanitizeHtml(request.SignatureHtml);
+            var sanitizedSignature = EmailHtmlSanitizer.Sanitize(request.SignatureHtml);
             body +=
                 $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{sanitizedSignature}</div>";
         }
@@ -144,6 +146,22 @@ public sealed class SendBulkEmailCommandHandler
             ids.Add(entry.Id.ToString());
         }
 
+        // Track template usage statistics
+        if (!string.IsNullOrWhiteSpace(request.TemplateKey))
+        {
+            var template = await _templateRepo.GetByKeyAsync(
+                request.TemplateKey,
+                _currentUser.Language ?? "en",
+                _currentUser.TenantId,
+                ct
+            );
+            if (template != null)
+            {
+                template.UsageCount += ids.Count;
+                template.LastUsedAt = DateTime.UtcNow;
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
@@ -155,35 +173,5 @@ public sealed class SendBulkEmailCommandHandler
         );
 
         return ids;
-    }
-
-    private static string SanitizeHtml(string html)
-    {
-        if (string.IsNullOrWhiteSpace(html))
-            return html;
-        var dangerousTags = new[] { "script", "iframe", "embed", "object", "form", "style" };
-        foreach (var tag in dangerousTags)
-        {
-            html = Regex.Replace(
-                html,
-                $@"<{tag}[^>]*>.*?</{tag}>",
-                string.Empty,
-                RegexOptions.IgnoreCase | RegexOptions.Singleline
-            );
-            html = Regex.Replace(html, $@"<{tag}[^>]*/\s*>", string.Empty, RegexOptions.IgnoreCase);
-        }
-        html = Regex.Replace(
-            html,
-            @"\s+on\w+\s*=\s*([""'][^""']*[""']|\S+)",
-            string.Empty,
-            RegexOptions.IgnoreCase
-        );
-        html = Regex.Replace(
-            html,
-            @"(href|src)\s*=\s*([""'])\s*javascript\s*:[^""']*\2",
-            "$1=$2#$2",
-            RegexOptions.IgnoreCase
-        );
-        return html;
     }
 }
