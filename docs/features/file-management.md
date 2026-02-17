@@ -1,12 +1,76 @@
 # File Management
 
-> Chunked uploads, resumable downloads, download sessions, and ETag caching.
+> Chunked uploads, resumable downloads, download sessions, ETag caching, and centralized file operations via `IFileService`.
 
 ---
 
 ## Overview
 
-The file management system handles large file uploads via chunking, supports resumable downloads with HTTP Range headers, provides secure download sessions with expiring URLs, and implements ETag caching for efficient file delivery. Used for avatar uploads, tenant logos, document attachments, and report exports.
+The file management system handles large file uploads via chunking, supports resumable downloads with HTTP Range headers, provides secure download sessions with expiring URLs, and implements ETag caching for efficient file delivery. All file operations (save, load, sanitize, MIME detection) are centralized in `IFileService` — consumed by controllers, background workers, and email processing.
+
+---
+
+## IFileService — Centralized File Abstraction
+
+> **Location**: `Core.Application/Abstractions/IFileService.cs` → `Core.Infrastructure/Services/FileService.cs`
+
+All components that need file operations depend on `IFileService` — no direct `System.IO` anywhere outside Infrastructure.
+
+### Interface
+
+```csharp
+public interface IFileService
+{
+    Task<string> SaveFileAsync(Stream stream, string fileName, string scheme);
+    Task<FileContent?> LoadFileAsync(string url);
+    string GetContentType(string fileExtension);
+    string SanitizeFileName(string fileName);
+    string GenerateUniqueFileName(string originalFileName);
+}
+
+public sealed record FileContent(string FileName, byte[] Content, string ContentType);
+```
+
+### Method Details
+
+| Method | Purpose | Consumers |
+|--------|---------|-----------|
+| `SaveFileAsync` | Save stream to disk under scheme directory, return URL path | `ImageUploadController`, `UploadsController` |
+| `LoadFileAsync` | Load file from URL path → `FileContent` with binary, name, MIME | `EmailSendingWorker`, `EmailJobProcessor` |
+| `GetContentType` | Map file extension → MIME type (15 types supported) | `EmailSendingWorker`, `EmailJobProcessor` |
+| `SanitizeFileName` | Unicode-safe filename sanitization (remove unsafe chars) | `ImageUploadController` |
+| `GenerateUniqueFileName` | Generate `{8hex}_{sanitized}.ext` for collision-free naming | `ImageUploadController` |
+
+### Storage Schemes
+
+| Scheme | Physical Path | URL Path | Purpose |
+|--------|--------------|----------|---------|
+| `email-images` | `FileHost/email-images/` | `/files/email-images/` | Inline images in email body |
+| `email-attachments` | `FileHost/email-attachments/` | `/files/email-attachments/` | Email file attachments |
+| `avatars` | `FileHost/avatars/` | `/files/avatars/` | Profile avatars |
+| `logos` | `FileHost/logos/` | `/files/logos/` | Tenant logos |
+
+### MIME Type Mapping
+
+```csharp
+// FileService.GetContentType — 15 types supported
+".pdf"  → "application/pdf"
+".jpg"  → "image/jpeg"
+".jpeg" → "image/jpeg"
+".png"  → "image/png"
+".gif"  → "image/gif"
+".webp" → "image/webp"
+".doc"  → "application/msword"
+".docx" → "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+".xls"  → "application/vnd.ms-excel"
+".xlsx" → "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+".csv"  → "text/csv"
+".txt"  → "text/plain"
+".zip"  → "application/zip"
+".rar"  → "application/x-rar-compressed"
+".svg"  → "image/svg+xml"
+// Default: "application/octet-stream"
+```
 
 ---
 
@@ -15,6 +79,8 @@ The file management system handles large file uploads via chunking, supports res
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
 | `POST` | `/api/uploads` | ✅ | Upload file (supports chunked) |
+| `POST` | `/api/v1/images/upload-image` | ✅ | Upload email image (via `IFileService`) |
+| `POST` | `/api/v1/images/upload-attachment` | ✅ | Upload email attachment (via `IFileService`) |
 | `GET` | `/api/downloads/{path}` | ✅ | Download file (direct, resumable) |
 | `POST` | `/api/downloads/session` | ✅ | Create secure download session |
 | `GET` | `/api/downloads/session/{id}` | ❌ | Download via session (anonymous, expiring) |
@@ -37,14 +103,28 @@ For large files, the upload is split into chunks:
 4. When last chunk received: assemble final file
 5. Return file path
 
+### Email Image/Attachment Upload
+
+Both `/api/v1/images` endpoints delegate entirely to `IFileService`:
+
+```csharp
+// ImageUploadController — zero business logic
+var uniqueName = _fileService.GenerateUniqueFileName(file.FileName);
+var sanitized = _fileService.SanitizeFileName(uniqueName);
+using var stream = file.OpenReadStream();
+var url = await _fileService.SaveFileAsync(stream, sanitized, "email-images");
+return Ok(new { url });
+```
+
 ### Upload Security
 
 | Check | Description |
 |-------|-------------|
 | **Extension whitelist** | Only allowed extensions (jpg, png, pdf, xlsx, etc.) |
-| **Max file size** | Configurable per upload type |
+| **Max file size** | 5 MB for images, 10 MB for attachments |
 | **Content-type validation** | Verify MIME type matches extension |
-| **Filename sanitization** | Remove special characters, generate safe filename |
+| **Filename sanitization** | `IFileService.SanitizeFileName()` — Unicode-safe |
+| **Collision prevention** | `IFileService.GenerateUniqueFileName()` — 8-hex prefix |
 
 ### Download (Resumable)
 
@@ -89,8 +169,6 @@ app.UseStaticFiles(new StaticFileOptions
 });
 ```
 
-Avatar and logo URLs are served as `/uploads/avatars/{filename}` and `/uploads/logos/{filename}`.
-
 ---
 
 ## Frontend Integration
@@ -105,8 +183,15 @@ await api.post('/api/auth/admin/me/avatar', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
 });
 
-// Tenant logo upload
-await api.post(`/api/tenants/${tenantId}/logo`, formData);
+// Email image upload (via IFileService)
+const formData = new FormData();
+formData.append('file', imageFile);
+const { url } = await api.post('/api/v1/images/upload-image', formData);
+// url = "/files/email-images/abc12345_image.png"
+
+// Email attachment upload (via IFileService)
+const { url } = await api.post('/api/v1/images/upload-attachment', formData);
+// url = "/files/email-attachments/def67890_report.pdf"
 ```
 
 ### Download Usage
@@ -126,5 +211,6 @@ copyToClipboard(sessionUrl);
 
 - [Profile Management](profile-management.md) — Avatar upload/remove
 - [Tenant Management](tenant-management.md) — Logo upload
+- [Messaging & Communication](../messaging-communication-center.md) — Email images & attachments
 - [Dashboard & Analytics](dashboard-analytics.md) — Export downloads
 - [Audit Logging](audit-logging.md) — Export downloads
