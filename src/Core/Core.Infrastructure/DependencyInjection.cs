@@ -37,8 +37,9 @@ public static class DependencyInjection
         // Each module registers its own IUnitOfWork with its specific DbContext
         // (e.g., Inventory, Orders, Identity). Gateway has no DbContext at all.
 
-        // Register AuditableEntityInterceptor
-        services.AddScoped<AuditableEntityInterceptor>();
+        // Register AuditableEntityInterceptor as SINGLETON
+        // Safe because it resolves scoped IAuditService lazily via IServiceScopeFactory per invocation
+        services.AddSingleton<AuditableEntityInterceptor>();
 
         // Register ID Encryption Service
         services.Configure<IdEncryptionOptions>(

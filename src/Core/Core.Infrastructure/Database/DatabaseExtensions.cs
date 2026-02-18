@@ -48,11 +48,7 @@ public static class DatabaseExtensions
 
                 // Wire AuditableEntityInterceptor so ALL entity changes are tracked
                 // and written to the centralized AuditLogs table (in Identity DB)
-                // Uses GetService (not GetRequiredService) to allow design-time migration tools
-                // to work — they resolve from root provider which cannot resolve scoped services
-                var interceptor = sp.GetService<AuditableEntityInterceptor>();
-                if (interceptor is not null)
-                    dbOptions.AddInterceptors(interceptor);
+                dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
             },
             poolSize: 128
         );
@@ -128,10 +124,7 @@ public static class DatabaseExtensions
 
                 // Wire AuditableEntityInterceptor so ALL entity changes are tracked
                 // and written to the centralized AuditLogs table (in Identity DB)
-                // Uses GetService (not GetRequiredService) to allow design-time migration tools
-                var interceptor = sp.GetService<AuditableEntityInterceptor>();
-                if (interceptor is not null)
-                    dbOptions.AddInterceptors(interceptor);
+                dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
             },
             poolSize: 128
         );

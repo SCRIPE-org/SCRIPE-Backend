@@ -4,6 +4,7 @@ using Core.Domain.Entities;
 using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Infrastructure.Persistence;
 
@@ -11,6 +12,8 @@ namespace Core.Infrastructure.Persistence;
 /// EF Core interceptor that writes entity change events to the centralized AuditLogs table.
 ///
 /// IMPORTANT ARCHITECTURE NOTES:
+/// - Registered as SINGLETON — compatible with AddDbContextPool (which resolves from root provider).
+/// - Resolves IAuditService (scoped) lazily per invocation via IServiceScopeFactory.
 /// - This interceptor is auto-wired to ALL module DbContexts via DatabaseExtensions.
 /// - It ONLY writes to AuditLogs (via IAuditService). It does NOT set entity timestamps.
 /// - Entity timestamps (CreatedAt, ModifiedAt, etc.) are handled by BaseDbContext.HandleAuditableEntities().
@@ -19,11 +22,11 @@ namespace Core.Infrastructure.Persistence;
 /// </summary>
 public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 {
-    private readonly IAuditService _auditService;
+    private readonly IServiceScopeFactory _scopeFactory;
 
-    public AuditableEntityInterceptor(IAuditService auditService)
+    public AuditableEntityInterceptor(IServiceScopeFactory scopeFactory)
     {
-        _auditService = auditService;
+        _scopeFactory = scopeFactory;
     }
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
@@ -55,10 +58,16 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     /// <summary>
     /// Capture entity changes from the ChangeTracker and write AuditLog entries.
+    /// Creates a DI scope per invocation to resolve scoped IAuditService.
     /// This does NOT modify entity timestamps — that's BaseDbContext's responsibility.
     /// </summary>
     private async Task WriteAuditLogsAsync(DbContext context, CancellationToken ct = default)
     {
+        // Create a scope to resolve scoped services (IAuditService depends on scoped IAuditDbContext)
+        using var scope = _scopeFactory.CreateScope();
+        var auditService = scope.ServiceProvider.GetService<IAuditService>();
+        if (auditService is null)
+            return; // IAuditService not registered (microservice mode)
         var entries = context.ChangeTracker.Entries<IAuditable>().ToList();
 
         foreach (var entry in entries)
@@ -136,7 +145,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
             if (!string.IsNullOrEmpty(eventType))
             {
-                await _auditService.LogEntityChangeAsync(
+                await auditService.LogEntityChangeAsync(
                     eventType,
                     entry.Entity.GetType().Name,
                     GetEntityId(entry.Entity),
@@ -158,7 +167,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
         foreach (var entry in softDeleteEntries)
         {
-            await _auditService.LogEntityChangeAsync(
+            await auditService.LogEntityChangeAsync(
                 AuditEventTypes.Delete,
                 entry.Entity.GetType().Name,
                 GetEntityId(entry.Entity),
