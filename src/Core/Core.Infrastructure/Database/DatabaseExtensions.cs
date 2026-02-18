@@ -34,9 +34,13 @@ public static class DatabaseExtensions
 
         var provider = options.GetProvider();
 
-        // P1.7: DbContext pooling — reuses instances instead of allocating new ones per request.
-        // EF Core 7+ supports the (sp, options) overload with pooling for interceptor injection.
-        services.AddDbContextPool<TContext>(
+        // Register DbContext with scoped lifetime.
+        // NOTE: AddDbContext (not Pool) is used because BaseDbContext constructor depends on
+        // ICurrentUser (scoped). AddDbContextPool resolves ALL constructor params from the root
+        // provider, which cannot resolve scoped services. ADO.NET connection pooling still provides
+        // the main performance benefit (connection reuse). Context pooling is a micro-optimization
+        // that is incompatible with scoped constructor dependencies.
+        services.AddDbContext<TContext>(
             (sp, dbOptions) =>
             {
                 ConfigureProvider(
@@ -49,8 +53,7 @@ public static class DatabaseExtensions
                 // Wire AuditableEntityInterceptor so ALL entity changes are tracked
                 // and written to the centralized AuditLogs table (in Identity DB)
                 dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
-            },
-            poolSize: 128
+            }
         );
 
         // Store options for use in DbContext
@@ -111,8 +114,8 @@ public static class DatabaseExtensions
 
         // Register the module-specific DatabaseOptions so BaseDbContext gets the correct
         // schema/provider when THIS context is being resolved
-        // P1.7: DbContext pooling for module databases too
-        services.AddDbContextPool<TContext>(
+        // Register module DbContext with scoped lifetime (see AddDatabase<T> for rationale)
+        services.AddDbContext<TContext>(
             (sp, dbOptions) =>
             {
                 ConfigureProvider(
@@ -125,8 +128,7 @@ public static class DatabaseExtensions
                 // Wire AuditableEntityInterceptor so ALL entity changes are tracked
                 // and written to the centralized AuditLogs table (in Identity DB)
                 dbOptions.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
-            },
-            poolSize: 128
+            }
         );
 
         // Register resolved options keyed by module name

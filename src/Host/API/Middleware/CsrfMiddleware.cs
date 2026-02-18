@@ -38,6 +38,19 @@ public sealed class CsrfMiddleware
             return;
         }
 
+        // Skip paths that legitimately cannot send CSRF tokens:
+        // - /hubs/*: SignalR negotiate is a POST but the JS client doesn't send custom headers
+        // - /api/auth/*: Login/register endpoints are called before a CSRF token exists
+        var path = context.Request.Path.Value ?? "";
+        if (
+            path.StartsWith("/hubs/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/auth/", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            await _next(context);
+            return;
+        }
+
         // Skip unauthenticated requests — CSRF only matters for cookie-authenticated sessions
         if (context.User.Identity?.IsAuthenticated != true)
         {
