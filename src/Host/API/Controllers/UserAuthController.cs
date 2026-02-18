@@ -10,6 +10,7 @@ using Identity.Application.Queries.User;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -20,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/user")]
 [BelongsToModule("Identity")]
+[EnableRateLimiting("Login")]
 public class UserAuthController : ControllerBase
 {
     private readonly IMediator _mediator;

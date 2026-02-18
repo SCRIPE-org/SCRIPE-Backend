@@ -8,6 +8,7 @@ using Identity.Application.Queries.Admin;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -18,6 +19,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/admin")]
 [BelongsToModule("Identity")]
+[EnableRateLimiting("Login")]
 public class AdminAuthController : ControllerBase
 {
     private readonly IMediator _mediator;

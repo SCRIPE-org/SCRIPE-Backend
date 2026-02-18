@@ -1,0 +1,136 @@
+using Core.Application.Abstractions;
+
+namespace API.Middleware;
+
+/// <summary>
+/// P6.3: Request Replay Protection middleware.
+///
+/// Strategy:
+/// - Frontend sends X-Request-Timestamp (epoch ms) and X-Request-Nonce (UUID) on mutating requests
+/// - This middleware validates:
+///   1. |server_time - timestamp| &lt; 5 minutes → reject stale requests
+///   2. Nonce not in cache → reject replayed requests (cache TTL = 10 min)
+/// - Skips GET, HEAD, OPTIONS (safe methods) and unauthenticated requests
+/// </summary>
+public sealed class ReplayProtectionMiddleware
+{
+    private readonly RequestDelegate _next;
+    private readonly ILogger<ReplayProtectionMiddleware> _logger;
+    private static readonly TimeSpan MaxClockSkew = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan NonceCacheTtl = TimeSpan.FromMinutes(10);
+
+    public ReplayProtectionMiddleware(
+        RequestDelegate next,
+        ILogger<ReplayProtectionMiddleware> logger
+    )
+    {
+        _next = next;
+        _logger = logger;
+    }
+
+    public async Task InvokeAsync(HttpContext context, ICacheService cache)
+    {
+        // Skip safe methods
+        var method = context.Request.Method;
+        if (
+            HttpMethods.IsGet(method)
+            || HttpMethods.IsHead(method)
+            || HttpMethods.IsOptions(method)
+        )
+        {
+            await _next(context);
+            return;
+        }
+
+        // Skip unauthenticated requests
+        if (context.User.Identity?.IsAuthenticated != true)
+        {
+            await _next(context);
+            return;
+        }
+
+        var timestampHeader = context.Request.Headers["X-Request-Timestamp"].FirstOrDefault();
+        var nonceHeader = context.Request.Headers["X-Request-Nonce"].FirstOrDefault();
+
+        // If headers are missing, allow the request but log it
+        // This enables gradual rollout — old clients still work
+        if (string.IsNullOrEmpty(timestampHeader) || string.IsNullOrEmpty(nonceHeader))
+        {
+            await _next(context);
+            return;
+        }
+
+        // Validate timestamp freshness
+        if (!long.TryParse(timestampHeader, out var timestampMs))
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":400,"errorCode":"INVALID_TIMESTAMP","message":"Invalid request timestamp"}"""
+            );
+            return;
+        }
+
+        var requestTime = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
+        var serverTime = DateTimeOffset.UtcNow;
+        var drift = (serverTime - requestTime).Duration();
+
+        if (drift > MaxClockSkew)
+        {
+            _logger.LogWarning(
+                "Replay protection: stale request ({DriftSeconds}s drift) for {Method} {Path}",
+                drift.TotalSeconds,
+                method,
+                context.Request.Path
+            );
+
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":400,"errorCode":"STALE_REQUEST","message":"Request timestamp is too old"}"""
+            );
+            return;
+        }
+
+        // Validate nonce uniqueness
+        var cacheKey = $"replay-nonce:{nonceHeader}";
+        var existingNonce = await cache.GetAsync<string>(cacheKey);
+
+        if (existingNonce is not null)
+        {
+            _logger.LogWarning(
+                "Replay protection: duplicate nonce {Nonce} for {Method} {Path}",
+                nonceHeader,
+                method,
+                context.Request.Path
+            );
+
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":409,"errorCode":"REQUEST_REPLAY_DETECTED","message":"Duplicate request detected"}"""
+            );
+            return;
+        }
+
+        // Store nonce in cache to prevent future replays
+        await cache.SetAsync(cacheKey, "1", NonceCacheTtl);
+
+        await _next(context);
+    }
+}
+
+/// <summary>
+/// Extension methods for Replay Protection middleware registration
+/// </summary>
+public static class ReplayProtectionMiddlewareExtensions
+{
+    /// <summary>
+    /// P6.3: Register request replay protection middleware.
+    /// Must be placed AFTER UseAuthentication/UseAuthorization.
+    /// </summary>
+    public static IApplicationBuilder UseReplayProtection(this IApplicationBuilder app)
+    {
+        return app.UseMiddleware<ReplayProtectionMiddleware>();
+    }
+}

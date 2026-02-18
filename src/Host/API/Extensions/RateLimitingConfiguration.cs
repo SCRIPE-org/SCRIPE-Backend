@@ -32,6 +32,18 @@ public class RateLimitingSettings
     /// Protects against brute force attacks.
     /// </summary>
     public int LoginLimit { get; set; } = 10;
+
+    /// <summary>
+    /// P6.2: Per-user rate limit: Maximum requests per minute per authenticated user.
+    /// Falls back to per-IP for unauthenticated requests.
+    /// </summary>
+    public int PerUserLimit { get; set; } = 100;
+
+    /// <summary>
+    /// P6.2: Export/heavy endpoint rate limit: Maximum requests per minute.
+    /// Applied to export, download, and report generation endpoints.
+    /// </summary>
+    public int ExportHeavyLimit { get; set; } = 5;
 }
 
 /// <summary>
@@ -102,6 +114,57 @@ public static class RateLimitingConfiguration
                         {
                             PermitLimit = settings.LoginLimit,
                             Window = TimeSpan.FromMinutes(5),
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // P6.2: Per-user policy — sliding window, partitioned by user ID or IP
+            options.AddPolicy(
+                "per-user",
+                context =>
+                {
+                    var userId =
+                        context
+                            .User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+                            ?.Value
+                        ?? context.User?.FindFirst("sub")?.Value
+                        ?? context.Connection.RemoteIpAddress?.ToString()
+                        ?? "unknown";
+
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        $"user:{userId}",
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.PerUserLimit,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6, // 10-second segments
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // P6.2: Export-heavy policy — fixed window for expensive operations
+            options.AddPolicy(
+                "export-heavy",
+                context =>
+                {
+                    var userId =
+                        context
+                            .User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+                            ?.Value
+                        ?? context.User?.FindFirst("sub")?.Value
+                        ?? context.Connection.RemoteIpAddress?.ToString()
+                        ?? "unknown";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"export:{userId}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.ExportHeavyLimit,
+                            Window = TimeSpan.FromMinutes(1),
                             QueueLimit = 0,
                         }
                     );
