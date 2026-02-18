@@ -95,6 +95,12 @@ builder.Services.AddGatewayConfiguration(builder.Configuration);
 // Response caching (required by [ResponseCache(VaryByQueryKeys = ...)] on controllers)
 builder.Services.AddResponseCaching();
 
+// P5.2: CookieAuth options for httpOnly refresh token middleware
+builder.Services.Configure<CookieAuthOptions>(options =>
+{
+    // Defaults are set in CookieAuthOptions class — override here if needed
+});
+
 // P0.1: Response Compression — Brotli (primary) + Gzip (fallback)
 builder.Services.AddResponseCompression(options =>
 {

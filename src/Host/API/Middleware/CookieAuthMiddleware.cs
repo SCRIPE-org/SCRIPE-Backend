@@ -1,84 +1,118 @@
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 
 namespace API.Middleware;
+
+/// <summary>
+/// Configuration options for CookieAuth middleware.
+/// Registered in DI instead of hardcoding endpoint paths.
+/// </summary>
+public class CookieAuthOptions
+{
+    /// <summary>
+    /// Base path prefix for all auth endpoints (e.g., "/api/v1/auth").
+    /// Any POST under this prefix is considered an auth endpoint.
+    /// </summary>
+    public string AuthPathPrefix { get; set; } = "/api/v1/auth";
+
+    /// <summary>
+    /// Cookie name for the refresh token
+    /// </summary>
+    public string CookieName { get; set; } = "nexora_refresh_token";
+
+    /// <summary>
+    /// Cookie max age (should match refresh token expiry)
+    /// </summary>
+    public TimeSpan CookieMaxAge { get; set; } = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// Route suffixes that produce token responses (login, refresh, 2FA verify).
+    /// These are matched as path suffixes under AuthPathPrefix.
+    /// </summary>
+    public string[] TokenResponseSuffixes { get; set; } =
+        { "/login", "/refresh", "/external-login", "/2fa/verify" };
+
+    /// <summary>
+    /// Route suffixes where refresh token should be read from cookie
+    /// and injected into the request body.
+    /// </summary>
+    public string[] CookieReadSuffixes { get; set; } =
+        { "/refresh", "/logout", "/sessions/revoke-all" };
+
+    /// <summary>
+    /// Route suffixes that trigger cookie deletion on response.
+    /// </summary>
+    public string[] CookieClearSuffixes { get; set; } = { "/logout" };
+}
 
 /// <summary>
 /// P5.2: httpOnly cookie middleware for secure refresh token storage.
 ///
 /// Strategy:
-/// - Login/Refresh responses: extract refreshToken from JSON body → set as httpOnly cookie → strip from response
-/// - Refresh/Logout requests: read refreshToken from cookie → inject into request body
-/// - Access token stays in response body (stored in memory via Zustand on frontend)
+/// - Token response endpoints: extract refreshToken from JSON body → set as httpOnly cookie → strip from response
+/// - Cookie-read endpoints: read refreshToken from cookie → inject into request body
+/// - Cookie-clear endpoints: clear the httpOnly cookie after the request completes
+/// - Access token stays in response body (stored in memory on frontend)
 ///
-/// This middleware wraps existing auth endpoints without changing their internal logic.
+/// All endpoint matching is convention-based via CookieAuthOptions — no hardcoded paths.
 /// </summary>
 public class CookieAuthMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly IWebHostEnvironment _env;
     private readonly ILogger<CookieAuthMiddleware> _logger;
-
-    private const string RefreshTokenCookieName = "nexora_refresh_token";
-
-    // Auth endpoint patterns that return tokens (login, refresh, 2FA verify)
-    private static readonly string[] TokenResponsePaths =
-    {
-        "/api/v1/auth/admin/login",
-        "/api/v1/auth/admin/refresh",
-        "/api/v1/auth/admin/2fa/verify",
-        "/api/v1/auth/user/login",
-        "/api/v1/auth/user/external-login",
-        "/api/v1/auth/user/refresh",
-        "/api/v1/auth/user/2fa/verify",
-    };
-
-    // Auth endpoint patterns that need refresh token from cookie
-    private static readonly string[] CookieReadPaths =
-    {
-        "/api/v1/auth/admin/refresh",
-        "/api/v1/auth/admin/logout",
-        "/api/v1/auth/admin/sessions/revoke-all",
-        "/api/v1/auth/user/refresh",
-        "/api/v1/auth/user/logout",
-    };
+    private readonly CookieAuthOptions _options;
 
     public CookieAuthMiddleware(
         RequestDelegate next,
         IWebHostEnvironment env,
-        ILogger<CookieAuthMiddleware> logger
+        ILogger<CookieAuthMiddleware> logger,
+        IOptions<CookieAuthOptions> options
     )
     {
         _next = next;
         _env = env;
         _logger = logger;
+        _options = options.Value;
     }
 
     public async Task InvokeAsync(HttpContext context)
     {
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
+        var prefix = _options.AuthPathPrefix.ToLowerInvariant();
 
-        // Phase 1: Inject refresh token from cookie into request body for refresh/logout
-        if (context.Request.Method == "POST" && IsMatchingPath(path, CookieReadPaths))
-        {
-            await InjectRefreshTokenFromCookie(context);
-        }
-
-        // Phase 2: Check if we need to intercept the response to set cookies
-        var shouldIntercept =
-            context.Request.Method == "POST" && IsMatchingPath(path, TokenResponsePaths);
-        var isLogoutPath = path.EndsWith("/logout");
-
-        if (!shouldIntercept && !isLogoutPath)
+        // Only process POST requests under the auth path prefix
+        if (context.Request.Method != "POST" || !path.StartsWith(prefix))
         {
             await _next(context);
             return;
         }
 
-        if (isLogoutPath && context.Request.Method == "POST")
+        // Get the path suffix after the auth prefix (e.g., "/admin/login" → "/login")
+        var suffix = GetRouteSuffix(path, prefix);
+
+        var shouldInjectCookie = MatchesSuffix(suffix, _options.CookieReadSuffixes);
+        var shouldInterceptResponse = MatchesSuffix(suffix, _options.TokenResponseSuffixes);
+        var shouldClearCookie = MatchesSuffix(suffix, _options.CookieClearSuffixes);
+
+        // Phase 1: Inject refresh token from cookie into request body
+        if (shouldInjectCookie)
         {
-            // For logout, clear the cookie after the request completes
+            await InjectRefreshTokenFromCookie(context);
+        }
+
+        // Phase 2: Handle response interception
+        if (shouldClearCookie && !shouldInterceptResponse)
+        {
+            // Logout: clear cookie after request completes
             await _next(context);
             ClearRefreshTokenCookie(context);
+            return;
+        }
+
+        if (!shouldInterceptResponse)
+        {
+            await _next(context);
             return;
         }
 
@@ -112,15 +146,21 @@ public class CookieAuthMiddleware
                         // Set httpOnly cookie with refresh token
                         SetRefreshTokenCookie(context, refreshToken);
 
-                        // Strip refreshToken from response body (send only accessToken to frontend)
+                        // Strip refreshToken from response body
                         var modifiedResponse = StripRefreshToken(root);
                         var modifiedBytes = JsonSerializer.SerializeToUtf8Bytes(modifiedResponse);
 
                         context.Response.ContentLength = modifiedBytes.Length;
                         await originalBodyStream.WriteAsync(modifiedBytes);
 
+                        // Clear cookie on logout even if response had a token
+                        if (shouldClearCookie)
+                        {
+                            ClearRefreshTokenCookie(context);
+                        }
+
                         _logger.LogDebug(
-                            "P5.2: Refresh token moved to httpOnly cookie for {Path}",
+                            "CookieAuth: Refresh token moved to httpOnly cookie for {Path}",
                             path
                         );
                         return;
@@ -129,57 +169,92 @@ public class CookieAuthMiddleware
             }
             catch (JsonException ex)
             {
-                _logger.LogWarning(ex, "P5.2: Failed to parse auth response for cookie extraction");
+                _logger.LogWarning(
+                    ex,
+                    "CookieAuth: Failed to parse auth response for cookie extraction"
+                );
             }
         }
 
         // Fallback: write original response
         memoryStream.Position = 0;
         await memoryStream.CopyToAsync(originalBodyStream);
+
+        // Still clear cookie on logout even if response wasn't 200
+        if (shouldClearCookie)
+        {
+            ClearRefreshTokenCookie(context);
+        }
+    }
+
+    /// <summary>
+    /// Extract the route suffix after the auth prefix, ignoring role segments like /admin/ or /user/.
+    /// e.g., "/api/v1/auth/admin/login" → "/login"
+    ///       "/api/v1/auth/user/2fa/verify" → "/2fa/verify"
+    /// </summary>
+    private static string GetRouteSuffix(string path, string prefix)
+    {
+        var remainder = path[prefix.Length..]; // e.g., "/admin/login"
+        if (string.IsNullOrEmpty(remainder))
+            return "";
+
+        // Skip the role segment (first segment after prefix: /admin/, /user/, etc.)
+        var secondSlash = remainder.IndexOf('/', 1);
+        return secondSlash >= 0 ? remainder[secondSlash..] : remainder;
+    }
+
+    private static bool MatchesSuffix(string suffix, string[] patterns)
+    {
+        foreach (var pattern in patterns)
+        {
+            if (suffix.Equals(pattern, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private void SetRefreshTokenCookie(HttpContext context, string refreshToken)
     {
-        var cookieOptions = new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = !_env.IsDevelopment(), // Secure in non-dev environments
-            SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.Strict,
-            Path = "/api/v1/auth", // Only sent to auth endpoints
-            MaxAge = TimeSpan.FromDays(7), // Match refresh token expiry
-        };
-
-        context.Response.Cookies.Append(RefreshTokenCookieName, refreshToken, cookieOptions);
-    }
-
-    private void ClearRefreshTokenCookie(HttpContext context)
-    {
-        context.Response.Cookies.Delete(
-            RefreshTokenCookieName,
+        context.Response.Cookies.Append(
+            _options.CookieName,
+            refreshToken,
             new CookieOptions
             {
                 HttpOnly = true,
                 Secure = !_env.IsDevelopment(),
                 SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.Strict,
-                Path = "/api/v1/auth",
+                Path = _options.AuthPathPrefix,
+                MaxAge = _options.CookieMaxAge,
+            }
+        );
+    }
+
+    private void ClearRefreshTokenCookie(HttpContext context)
+    {
+        context.Response.Cookies.Delete(
+            _options.CookieName,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = !_env.IsDevelopment(),
+                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.Strict,
+                Path = _options.AuthPathPrefix,
             }
         );
     }
 
     private async Task InjectRefreshTokenFromCookie(HttpContext context)
     {
-        var cookieRefreshToken = context.Request.Cookies[RefreshTokenCookieName];
+        var cookieRefreshToken = context.Request.Cookies[_options.CookieName];
         if (string.IsNullOrEmpty(cookieRefreshToken))
             return;
 
-        // Read existing body
         context.Request.EnableBuffering();
         var bodyText = await new StreamReader(context.Request.Body).ReadToEndAsync();
         context.Request.Body.Position = 0;
 
         try
         {
-            // Parse existing body and inject/override refreshToken
             Dictionary<string, object> bodyDict;
 
             if (!string.IsNullOrWhiteSpace(bodyText))
@@ -193,7 +268,7 @@ public class CookieAuthMiddleware
                 bodyDict = new Dictionary<string, object>();
             }
 
-            // Only inject if no refresh token already in body (backward compat)
+            // Inject refresh token from cookie
             if (!bodyDict.ContainsKey("refreshToken") && !bodyDict.ContainsKey("RefreshToken"))
             {
                 bodyDict["refreshToken"] = cookieRefreshToken;
@@ -206,7 +281,6 @@ public class CookieAuthMiddleware
         }
         catch (JsonException)
         {
-            // If body can't be parsed, leave it as-is
             context.Request.Body.Position = 0;
         }
     }
@@ -217,12 +291,10 @@ public class CookieAuthMiddleware
 
         foreach (var prop in root.EnumerateObject())
         {
-            var key = prop.Name;
-            // Strip refresh token from response — keep everything else
-            if (key.Equals("refreshToken", StringComparison.OrdinalIgnoreCase))
+            if (prop.Name.Equals("refreshToken", StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            result[key] = prop.Value.ValueKind switch
+            result[prop.Name] = prop.Value.ValueKind switch
             {
                 JsonValueKind.String => prop.Value.GetString(),
                 JsonValueKind.Number => prop.Value.GetDecimal(),
@@ -235,23 +307,17 @@ public class CookieAuthMiddleware
 
         return result;
     }
-
-    private static bool IsMatchingPath(string path, string[] patterns)
-    {
-        foreach (var pattern in patterns)
-        {
-            if (path.StartsWith(pattern, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
-    }
 }
 
 /// <summary>
-/// Extension method for middleware registration
+/// Extension methods for CookieAuth middleware registration
 /// </summary>
 public static class CookieAuthMiddlewareExtensions
 {
+    /// <summary>
+    /// Register CookieAuth middleware with default options.
+    /// Options can also be configured via DI: services.Configure&lt;CookieAuthOptions&gt;(...)
+    /// </summary>
     public static IApplicationBuilder UseCookieAuth(this IApplicationBuilder builder)
     {
         return builder.UseMiddleware<CookieAuthMiddleware>();
