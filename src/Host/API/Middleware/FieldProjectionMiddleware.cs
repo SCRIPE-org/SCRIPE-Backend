@@ -129,6 +129,13 @@ public class FieldProjectionMiddleware
         }
     }
 
+    // P1.1: Static options — avoids per-request allocation + reflection metadata rebuild
+    private static readonly JsonSerializerOptions s_jsonOptions = new()
+    {
+        WriteIndented = false,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
     private string FilterRestrictedFields(string json, HashSet<string> restrictedFields)
     {
         var node = JsonNode.Parse(json);
@@ -137,13 +144,7 @@ public class FieldProjectionMiddleware
 
         FilterNode(node, restrictedFields, "");
 
-        return node.ToJsonString(
-            new JsonSerializerOptions
-            {
-                WriteIndented = false,
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            }
-        );
+        return node.ToJsonString(s_jsonOptions);
     }
 
     private void FilterNode(JsonNode? node, HashSet<string> restrictedFields, string path)

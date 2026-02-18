@@ -127,19 +127,20 @@ public class RequestLoggingMiddleware
         }
     }
 
+    // P1.8: Static set — avoids per-request array allocation
+    private static readonly string[] s_skippedPaths =
+    [
+        "/health",
+        "/swagger",
+        "/favicon.ico",
+        "/_framework",
+        "/_blazor",
+        "/hubs", // SignalR negotiate/connect — infrastructure, not audit-worthy
+    ];
+
     private static bool ShouldSkipLogging(PathString path)
     {
-        var skippedPaths = new[]
-        {
-            "/health",
-            "/swagger",
-            "/favicon.ico",
-            "/_framework",
-            "/_blazor",
-            "/hubs", // SignalR negotiate/connect — infrastructure, not audit-worthy
-        };
-
-        return skippedPaths.Any(p =>
+        return s_skippedPaths.Any(p =>
             path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase)
         );
     }

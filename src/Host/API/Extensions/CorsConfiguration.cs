@@ -58,6 +58,8 @@ public static class CorsConfiguration
                         .AllowAnyHeader()
                         .AllowCredentials()
                         .WithExposedHeaders("X-SignalR-User-Agent")
+                        // P1.10: Cache preflight for 1 hour — halves latency for cross-origin requests
+                        .SetPreflightMaxAge(TimeSpan.FromHours(1))
             );
 
             // Production policy: Restricted origins from configuration
@@ -71,7 +73,9 @@ public static class CorsConfiguration
                         builder
                             .WithOrigins(corsSettings.AllowedOrigins)
                             .AllowAnyMethod()
-                            .AllowAnyHeader();
+                            .AllowAnyHeader()
+                            // P1.10: Cache preflight for 1 hour
+                            .SetPreflightMaxAge(TimeSpan.FromHours(1));
 
                         if (corsSettings.AllowCredentials)
                         {
