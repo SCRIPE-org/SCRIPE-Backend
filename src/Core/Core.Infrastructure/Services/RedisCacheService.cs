@@ -86,20 +86,17 @@ public sealed class RedisCacheService : ICacheService
 
         var db = _connectionMultiplexer.GetDatabase();
 
-        // Safe pattern scan
-        // Note: Keys() blocks in some redis versions/configs, but SCAN is safer.
-        // StackExchange.Redis uses SCAN internally for Keys()
-        var keys = server.Keys(pattern: $"{prefix}*");
+        // P3.6: Batch scan + single batch delete instead of N individual deletes.
+        // StackExchange.Redis translates Keys() to SCAN internally (non-blocking).
+        var keys = server.Keys(pattern: $"{prefix}*").ToArray();
 
-        var tasks = new List<Task>();
-        foreach (var key in keys)
+        if (keys.Length > 0)
         {
-            tasks.Add(db.KeyDeleteAsync(key));
+            // Single batch command — uses UNLINK (async DEL) under the hood
+            await db.KeyDeleteAsync(keys);
         }
 
-        await Task.WhenAll(tasks);
-
-        _logger.LogInformation("Redis cache cleared prefix: {Prefix}", prefix);
+        _logger.LogDebug("Redis cache cleared prefix: {Prefix}", prefix);
     }
 
     public async Task<bool> ExistsAsync(string key, CancellationToken ct = default)

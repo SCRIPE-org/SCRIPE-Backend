@@ -8,6 +8,7 @@ namespace Core.Infrastructure.Services;
 /// <summary>
 /// In-memory cache service implementation (default, no Redis required).
 /// P0.5: Uses per-key SemaphoreSlim to prevent cache stampede on GetOrCreateAsync.
+/// P3.8: Bounded _keys tracking with configurable max to prevent unbounded growth.
 /// </summary>
 public sealed class MemoryCacheService : ICacheService
 {
@@ -17,6 +18,9 @@ public sealed class MemoryCacheService : ICacheService
 
     // P0.5: Per-key lock to prevent cache stampede
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
+
+    // P3.8: Max tracked keys — prevents unbounded growth in long-running processes
+    private const int MaxTrackedKeys = 10_000;
 
     public MemoryCacheService(IMemoryCache cache, ILogger<MemoryCacheService> logger)
     {
@@ -65,6 +69,12 @@ public sealed class MemoryCacheService : ICacheService
 
         _cache.Set(key, value, options);
         _keys.TryAdd(key, 0);
+
+        // P3.8: Evict oldest tracked keys if we exceed the limit
+        if (_keys.Count > MaxTrackedKeys)
+        {
+            EvictOldestKeys();
+        }
 
         _logger.LogDebug("Cache set: {Key}", key);
         return Task.CompletedTask;
@@ -144,5 +154,25 @@ public sealed class MemoryCacheService : ICacheService
         {
             semaphore.Release();
         }
+    }
+
+    /// <summary>
+    /// P3.8: Evict half of tracked keys when count exceeds MaxTrackedKeys.
+    /// Since ConcurrentDictionary doesn't preserve insertion order, we evict
+    /// a random subset. IMemoryCache eviction callbacks will clean up _locks.
+    /// </summary>
+    private void EvictOldestKeys()
+    {
+        var keysToEvict = _keys.Keys.Take(_keys.Count / 2).ToList();
+        foreach (var key in keysToEvict)
+        {
+            _cache.Remove(key); // Triggers PostEvictionCallback → removes from _keys + _locks
+        }
+
+        _logger.LogInformation(
+            "P3.8: Evicted {Count} tracked cache keys (exceeded {Max} limit)",
+            keysToEvict.Count,
+            MaxTrackedKeys
+        );
     }
 }
