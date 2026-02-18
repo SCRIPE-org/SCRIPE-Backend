@@ -21,7 +21,6 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/user")]
 [BelongsToModule("Identity")]
-[EnableRateLimiting("Login")]
 public class UserAuthController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -36,6 +35,7 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
@@ -59,6 +59,7 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("login/{provider}")]
     [AllowAnonymous]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> ExternalLogin(
@@ -283,6 +284,7 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [DisableRateLimiting]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
@@ -305,6 +307,7 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpGet("me")]
     [Authorize]
+    [DisableRateLimiting]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
@@ -401,6 +404,7 @@ public class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("2fa/verify")]
     [AllowAnonymous]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Verify2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)

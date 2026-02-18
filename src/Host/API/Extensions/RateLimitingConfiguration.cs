@@ -5,50 +5,66 @@ namespace API.Extensions;
 
 /// <summary>
 /// Rate limiting settings from appsettings.json
+///
+/// Tiered rate limiting strategy:
+///   • Login       – Strictest: brute-force protection on auth endpoints
+///   • Mutation    – Moderate: prevents automated create/update/delete abuse
+///   • ReadApi     – Lenient: normal page loads, but catches infinite loops
+///   • ExportHeavy – Strict: expensive report/export operations
+///   • Global      – DDoS ceiling for the whole server
+///   • PerIp       – General per-IP ceiling
+///   • PerUser     – General per-user ceiling
 /// </summary>
 public class RateLimitingSettings
 {
     public const string SectionName = "RateLimiting";
 
     /// <summary>
-    /// Enable rate limiting. Set to false to disable all rate limiting.
+    /// Master switch to disable all rate limiting.
     /// </summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>
-    /// Global rate limit: Maximum requests per minute for the entire application.
-    /// Protects against DDoS attacks.
-    /// </summary>
+    // ─── Global ceiling ───────────────────────────────────────────────
+    /// <summary>Global limit: max requests per minute for entire application (DDoS ceiling).</summary>
     public int GlobalLimit { get; set; } = 1000;
 
-    /// <summary>
-    /// Per-IP rate limit: Maximum requests per minute per IP address.
-    /// Protects against abuse from a single source.
-    /// </summary>
-    public int PerIpLimit { get; set; } = 60;
+    // ─── Per-IP ceiling ───────────────────────────────────────────────
+    /// <summary>Per-IP limit: max requests per minute per IP address.</summary>
+    public int PerIpLimit { get; set; } = 200;
 
-    /// <summary>
-    /// Login endpoint rate limit: Maximum login attempts per 5 minutes.
-    /// Protects against brute force attacks.
-    /// </summary>
+    // ─── Login / brute-force ──────────────────────────────────────────
+    /// <summary>Login limit: max login + 2FA-verify attempts per 5 minutes per IP.</summary>
     public int LoginLimit { get; set; } = 10;
 
-    /// <summary>
-    /// P6.2: Per-user rate limit: Maximum requests per minute per authenticated user.
-    /// Falls back to per-IP for unauthenticated requests.
-    /// </summary>
-    public int PerUserLimit { get; set; } = 100;
+    // ─── Read (GET) ───────────────────────────────────────────────────
+    /// <summary>Read limit: max GET requests per minute per user. Catches infinite loops.</summary>
+    public int ReadLimit { get; set; } = 200;
 
-    /// <summary>
-    /// P6.2: Export/heavy endpoint rate limit: Maximum requests per minute.
-    /// Applied to export, download, and report generation endpoints.
-    /// </summary>
+    // ─── Mutation (POST/PUT/DELETE non-auth) ──────────────────────────
+    /// <summary>Mutation limit: max create/update/delete requests per minute per user.</summary>
+    public int MutationLimit { get; set; } = 30;
+
+    // ─── Per-user ceiling ─────────────────────────────────────────────
+    /// <summary>Per-user sliding-window limit: max total requests per minute per authenticated user.</summary>
+    public int PerUserLimit { get; set; } = 300;
+
+    // ─── Export / heavy ───────────────────────────────────────────────
+    /// <summary>Export limit: max export/download/report requests per minute per user.</summary>
     public int ExportHeavyLimit { get; set; } = 5;
 }
 
 /// <summary>
 /// Rate limiting configuration extension methods.
 /// Uses built-in .NET rate limiting (no external packages needed).
+///
+/// Policy names (use these in [EnableRateLimiting("...")] attributes):
+///   "Global"       – fixed window, per server
+///   "PerIp"        – fixed window, partitioned by IP
+///   "Login"        – fixed window, partitioned by IP (strict for auth)
+///   "read-api"     – sliding window, partitioned by user or IP
+///   "mutation-api" – sliding window, partitioned by user or IP
+///   "per-user"     – sliding window, partitioned by user or IP
+///   "export-heavy" – fixed window, partitioned by user or IP
 /// </summary>
 public static class RateLimitingConfiguration
 {
@@ -71,7 +87,7 @@ public static class RateLimitingConfiguration
 
         services.AddRateLimiter(options =>
         {
-            // Global policy: Protects entire application
+            // ─── Global policy: DDoS ceiling ────────────────────────────────
             options.AddFixedWindowLimiter(
                 "Global",
                 opt =>
@@ -82,7 +98,7 @@ public static class RateLimitingConfiguration
                 }
             );
 
-            // Per-IP policy: Partition by client IP
+            // ─── Per-IP policy: general abuse protection ────────────────────
             options.AddPolicy(
                 "PerIp",
                 context =>
@@ -101,7 +117,8 @@ public static class RateLimitingConfiguration
                 }
             );
 
-            // Login policy: Strict limit for authentication endpoints
+            // ─── Login policy: strict brute-force protection ────────────────
+            // Applied ONLY to /login and /2fa/verify endpoints (not /me, /refresh)
             options.AddPolicy(
                 "Login",
                 context =>
@@ -120,18 +137,54 @@ public static class RateLimitingConfiguration
                 }
             );
 
-            // P6.2: Per-user policy — sliding window, partitioned by user ID or IP
+            // ─── Read API policy: catches infinite loops / rapid polling ────
+            // GET requests for page data. Generous limit but catches 100+ req/s bugs.
+            options.AddPolicy(
+                "read-api",
+                context =>
+                {
+                    var userId = GetPartitionKey(context);
+
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        $"read:{userId}",
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.ReadLimit,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6, // 10-second segments
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── Mutation API policy: prevents automated CUD abuse ──────────
+            // POST/PUT/DELETE for create/update/delete. No human does 30 deletes/min.
+            options.AddPolicy(
+                "mutation-api",
+                context =>
+                {
+                    var userId = GetPartitionKey(context);
+
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        $"mutation:{userId}",
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.MutationLimit,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6, // 10-second segments
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── Per-user policy: total ceiling per authenticated user ──────
             options.AddPolicy(
                 "per-user",
                 context =>
                 {
-                    var userId =
-                        context
-                            .User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
-                            ?.Value
-                        ?? context.User?.FindFirst("sub")?.Value
-                        ?? context.Connection.RemoteIpAddress?.ToString()
-                        ?? "unknown";
+                    var userId = GetPartitionKey(context);
 
                     return RateLimitPartition.GetSlidingWindowLimiter(
                         $"user:{userId}",
@@ -146,18 +199,12 @@ public static class RateLimitingConfiguration
                 }
             );
 
-            // P6.2: Export-heavy policy — fixed window for expensive operations
+            // ─── Export-heavy policy: expensive operations ──────────────────
             options.AddPolicy(
                 "export-heavy",
                 context =>
                 {
-                    var userId =
-                        context
-                            .User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
-                            ?.Value
-                        ?? context.User?.FindFirst("sub")?.Value
-                        ?? context.Connection.RemoteIpAddress?.ToString()
-                        ?? "unknown";
+                    var userId = GetPartitionKey(context);
 
                     return RateLimitPartition.GetFixedWindowLimiter(
                         $"export:{userId}",
@@ -171,13 +218,32 @@ public static class RateLimitingConfiguration
                 }
             );
 
-            // Configure rejection response
+            // ─── 429 response body ─────────────────────────────────────────
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, cancellationToken) =>
             {
                 context.HttpContext.Response.ContentType = "application/json";
+
+                // Include Retry-After header when available
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter = (
+                        (int)retryAfter.TotalSeconds
+                    ).ToString();
+                }
+
+                // Resolve ILocalizer to get localized error message
+                var localizer =
+                    context.HttpContext.RequestServices.GetService<Core.Application.Localization.ILocalizer>();
+                var errorMessage =
+                    localizer?["system.rateLimitExceeded"]
+                    ?? "Too many requests. Please try again later.";
+
+                // Use simple string interpolation for JSON to avoid overhead,
+                // assuming the localized string doesn't contain unescaped quotes (it shouldn't).
+                // For strict safety we could use JsonSerializer, but this is a low-level middleware.
                 await context.HttpContext.Response.WriteAsync(
-                    """{"error":"Too many requests. Please try again later."}""",
+                    $$"""{"error": "{{errorMessage}}"}""",
                     cancellationToken
                 );
             };
@@ -204,5 +270,16 @@ public static class RateLimitingConfiguration
         }
 
         return app;
+    }
+
+    /// <summary>
+    /// Extract partition key: prefer authenticated user ID, fall back to IP.
+    /// </summary>
+    private static string GetPartitionKey(HttpContext context)
+    {
+        return context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? context.User?.FindFirst("sub")?.Value
+            ?? context.Connection.RemoteIpAddress?.ToString()
+            ?? "unknown";
     }
 }

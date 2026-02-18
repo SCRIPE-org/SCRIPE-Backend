@@ -19,7 +19,6 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/admin")]
 [BelongsToModule("Identity")]
-[EnableRateLimiting("Login")]
 public class AdminAuthController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -34,6 +33,7 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] AdminLoginRequest request)
@@ -57,6 +57,7 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [DisableRateLimiting]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
@@ -79,6 +80,7 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpGet("me")]
     [AdminOnly]
+    [DisableRateLimiting]
     [ProducesResponseType(typeof(AdminResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetMe()
@@ -296,6 +298,7 @@ public class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("2fa/verify")]
     [AllowAnonymous]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Verify2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
