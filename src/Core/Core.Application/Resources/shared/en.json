@@ -86,7 +86,14 @@
             "uploadFailed": "File upload failed. Please try again",
             "uploadSuccess": "File uploaded successfully",
             "notFound": "File not found",
-            "deleted": "File deleted successfully"
+            "deleted": "File deleted successfully",
+            "contentMismatch": "File content does not match the declared type '.{extension}'. The file may be corrupted or invalid",
+            "pathTraversal": "Invalid file name. Access outside the designated directory is not allowed"
+      },
+      "security": {
+            "pathTraversal": "Access denied: the requested path is not allowed",
+            "webhookUrlBlocked": "Webhook URL blocked: private or internal network addresses are not allowed",
+            "requestBlocked": "This request has been blocked for security reasons"
       },
       "common": {
             "operationSuccess": "Operation completed successfully",

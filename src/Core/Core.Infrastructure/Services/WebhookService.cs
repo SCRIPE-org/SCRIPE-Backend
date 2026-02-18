@@ -309,6 +309,24 @@ public sealed class WebhookService : IWebhookService
         var deliveryId = Guid.NewGuid();
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
+        // S0.10: SSRF Protection — validate URL before delivery
+        if (!IsAllowedWebhookUrl(sub.Url))
+        {
+            _logger.LogWarning("Webhook URL blocked by SSRF protection: {Url}", sub.Url);
+            return new WebhookDeliveryLog
+            {
+                Id = deliveryId,
+                SubscriptionId = sub.Id,
+                EventType = eventType,
+                AttemptNumber = attemptNumber,
+                IsSuccess = false,
+                ErrorMessage = "URL blocked: private/internal addresses are not allowed.",
+                PayloadJson = payloadJson,
+                RequestUrl = sub.Url,
+                CreatedAt = DateTime.UtcNow,
+            };
+        }
+
         // ─── 1. HMAC-SHA256 signature: sign "{timestamp}.{payload}" ───
         var signatureInput = $"{timestamp}.{payloadJson}";
         var signatureInputBytes = Encoding.UTF8.GetBytes(signatureInput);
@@ -431,5 +449,73 @@ public sealed class WebhookService : IWebhookService
                     ? $"HTTP {log.HttpStatusCode}"
                     : log.ErrorMessage ?? "Unknown error";
         }
+    }
+
+    /// <summary>
+    /// S0.10: SSRF protection — blocks private/internal URLs.
+    /// Prevents webhook URLs from targeting internal infrastructure
+    /// (e.g., http://169.254.169.254/latest/meta-data/ on AWS).
+    /// </summary>
+    private static bool IsAllowedWebhookUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return false;
+
+        // Only HTTPS allowed for webhook targets
+        if (uri.Scheme != "https")
+            return false;
+
+        var host = uri.Host.ToLowerInvariant();
+
+        // Block obvious internal hostnames
+        if (host is "localhost" or "127.0.0.1" or "::1" or "0.0.0.0")
+            return false;
+
+        // Resolve hostname and check IP ranges
+        try
+        {
+            var addresses = System.Net.Dns.GetHostAddresses(host);
+            foreach (var ip in addresses)
+            {
+                var bytes = ip.GetAddressBytes();
+                if (
+                    ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+                    && bytes.Length == 4
+                )
+                {
+                    // Block private ranges: 10.x.x.x, 172.16-31.x.x, 192.168.x.x
+                    if (bytes[0] == 10)
+                        return false;
+                    if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                        return false;
+                    if (bytes[0] == 192 && bytes[1] == 168)
+                        return false;
+                    // Block loopback: 127.x.x.x
+                    if (bytes[0] == 127)
+                        return false;
+                    // Block link-local: 169.254.x.x (AWS/cloud metadata)
+                    if (bytes[0] == 169 && bytes[1] == 254)
+                        return false;
+                    // Block 0.x.x.x
+                    if (bytes[0] == 0)
+                        return false;
+                }
+                else if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+                {
+                    // Block IPv6 loopback and link-local
+                    if (System.Net.IPAddress.IsLoopback(ip))
+                        return false;
+                    if (ip.IsIPv6LinkLocal)
+                        return false;
+                }
+            }
+        }
+        catch
+        {
+            // DNS resolution failed — block
+            return false;
+        }
+
+        return true;
     }
 }

@@ -1,3 +1,4 @@
+using System.Security;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
@@ -39,12 +40,17 @@ public sealed class LocalBlobStorage : IBlobStorage
         var dirPath = Path.Combine(_rootPath, resolvedContainer);
         Directory.CreateDirectory(dirPath);
 
-        var filePath = Path.Combine(dirPath, fileName);
+        // S0.1: Sanitize fileName to prevent path traversal
+        var safeFileName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeFileName))
+            throw new ArgumentException("Invalid file name.", nameof(fileName));
+
+        var filePath = SafeResolvePath(dirPath, safeFileName);
 
         using var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write);
         data.CopyTo(fileStream);
 
-        var url = $"{_settings.RequestPath}/{resolvedContainer}/{fileName}";
+        var url = $"{_settings.RequestPath}/{resolvedContainer}/{safeFileName}";
         _logger.LogDebug("Uploaded blob to local: {Path}", filePath);
 
         return Task.FromResult(url);
@@ -98,7 +104,31 @@ public sealed class LocalBlobStorage : IBlobStorage
     private string GetFilePath(string container, string fileName)
     {
         var resolvedContainer = ResolveContainer(container);
-        return Path.Combine(_rootPath, resolvedContainer, fileName);
+        var containerDir = Path.Combine(_rootPath, resolvedContainer);
+
+        // S0.1: Sanitize fileName to prevent path traversal
+        var safeFileName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeFileName))
+            throw new ArgumentException("Invalid file name.", nameof(fileName));
+
+        return SafeResolvePath(containerDir, safeFileName);
+    }
+
+    /// <summary>
+    /// Validates that the resolved file path stays within the allowed directory.
+    /// Prevents path traversal attacks (e.g., "../../etc/passwd").
+    /// </summary>
+    private static string SafeResolvePath(string baseDir, string fileName)
+    {
+        var normalizedBase = Path.GetFullPath(baseDir + Path.DirectorySeparatorChar);
+        var fullPath = Path.GetFullPath(Path.Combine(baseDir, fileName));
+
+        if (!fullPath.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase))
+            throw new SecurityException(
+                $"Path traversal detected. File name '{fileName}' resolves outside the allowed directory."
+            );
+
+        return fullPath;
     }
 
     private string ResolveContainer(string container) =>

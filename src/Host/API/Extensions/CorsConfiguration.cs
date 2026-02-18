@@ -9,7 +9,7 @@ public class CorsSettings
 
     /// <summary>
     /// Allowed origins for Production policy.
-    /// Leave empty or null to allow all origins (not recommended for production).
+    /// Must be configured for non-development environments.
     /// Example: ["https://myapp.com", "https://admin.myapp.com"]
     /// </summary>
     public string[]? AllowedOrigins { get; set; }
@@ -61,7 +61,6 @@ public static class CorsConfiguration
             );
 
             // Production policy: Restricted origins from configuration
-            // To use: Set "Cors:AllowedOrigins" in appsettings.json
             options.AddPolicy(
                 "Production",
                 builder =>
@@ -81,9 +80,9 @@ public static class CorsConfiguration
                     }
                     else
                     {
-                        // Fallback: Allow all if no origins are configured
-                        // WARNING: Not recommended for production!
-                        builder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
+                        // S0.14: Restrictive default — block all origins
+                        // The actual fail-closed validation happens in UseCorsConfiguration
+                        builder.SetIsOriginAllowed(_ => false).AllowAnyMethod().AllowAnyHeader();
                     }
                 }
             );
@@ -101,12 +100,27 @@ public static class CorsConfiguration
     /// <summary>
     /// Use the appropriate CORS policy based on environment.
     /// Development uses "Development" policy, Production uses "Production" policy.
+    /// S0.14: Fails closed — throws at startup if Production is selected without configured origins.
     /// </summary>
     public static IApplicationBuilder UseCorsConfiguration(
         this IApplicationBuilder app,
         IWebHostEnvironment environment
     )
     {
+        if (!environment.IsDevelopment())
+        {
+            // S0.14: Fail closed — crash early if CORS origins not configured for production
+            var config = app.ApplicationServices.GetRequiredService<IConfiguration>();
+            var corsSettings = config.GetSection(CorsSettings.SectionName).Get<CorsSettings>();
+            if (corsSettings?.AllowedOrigins is null || corsSettings.AllowedOrigins.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "CORS AllowedOrigins must be configured for non-development environments. "
+                        + "Set \"Cors:AllowedOrigins\" in appsettings.json or appsettings.Production.json."
+                );
+            }
+        }
+
         var policyName = environment.IsDevelopment() ? "Development" : "Production";
         return app.UseCors(policyName);
     }

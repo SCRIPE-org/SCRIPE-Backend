@@ -14,12 +14,18 @@ public sealed class PagedResult<T>
     public bool HasPreviousPage => PageNumber > 1;
     public bool HasNextPage => PageNumber < TotalPages;
 
+    /// <summary>
+    /// Maximum allowed page size to prevent DoS via excessive queries.
+    /// </summary>
+    public const int MaxPageSize = 100;
+
     public PagedResult(IReadOnlyList<T> items, int totalCount, int pageNumber, int pageSize)
     {
         Items = items;
         TotalCount = totalCount;
-        PageNumber = pageNumber;
-        PageSize = pageSize;
+        PageNumber = Math.Max(1, pageNumber);
+        // S0.18: Enforce maximum page size
+        PageSize = Math.Clamp(pageSize, 1, MaxPageSize);
     }
 
     /// <summary>

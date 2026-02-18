@@ -71,6 +71,19 @@ public static class SecurityConfiguration
                         "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
                     );
 
+                    // S0.9: Content Security Policy — prevents XSS at browser level
+                    context.Response.Headers.Append(
+                        "Content-Security-Policy",
+                        "default-src 'self'; "
+                            + "script-src 'self'; "
+                            + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                            + "font-src 'self' https://fonts.gstatic.com; "
+                            + "img-src 'self' data: blob:; "
+                            + "frame-ancestors 'none'; "
+                            + "base-uri 'self'; "
+                            + "form-action 'self'"
+                    );
+
                     await next();
                 }
             );

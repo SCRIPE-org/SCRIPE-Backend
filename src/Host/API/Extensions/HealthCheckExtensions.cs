@@ -20,31 +20,32 @@ public static class HealthCheckExtensions
 
     public static WebApplication MapHealthCheckEndpoints(this WebApplication app)
     {
-        // Health check endpoints
+        // S0.19: Detailed health — requires auth (exposes internal infrastructure details)
         app.MapHealthChecks(
-            "/health",
-            new HealthCheckOptions
-            {
-                Predicate = _ => true,
-                ResponseWriter = async (context, report) =>
+                "/health",
+                new HealthCheckOptions
                 {
-                    context.Response.ContentType = "application/json";
-                    var result = JsonSerializer.Serialize(
-                        new
-                        {
-                            status = report.Status.ToString(),
-                            checks = report.Entries.Select(e => new
+                    Predicate = _ => true,
+                    ResponseWriter = async (context, report) =>
+                    {
+                        context.Response.ContentType = "application/json";
+                        var result = JsonSerializer.Serialize(
+                            new
                             {
-                                name = e.Key,
-                                status = e.Value.Status.ToString(),
-                                description = e.Value.Description,
-                            }),
-                        }
-                    );
-                    await context.Response.WriteAsync(result);
-                },
-            }
-        );
+                                status = report.Status.ToString(),
+                                checks = report.Entries.Select(e => new
+                                {
+                                    name = e.Key,
+                                    status = e.Value.Status.ToString(),
+                                    description = e.Value.Description,
+                                }),
+                            }
+                        );
+                        await context.Response.WriteAsync(result);
+                    },
+                }
+            )
+            .RequireAuthorization();
 
         app.MapHealthChecks(
             "/health/ready",

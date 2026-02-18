@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
@@ -43,7 +44,7 @@ public sealed class FileService : IFileService
                 {
                     StoragePath = "FileHost/TenantLogos",
                     RequestPath = "api/files/tenant-logos",
-                    AllowedExtensions = null,
+                    AllowedExtensions = ["jpg", "jpeg", "png", "webp", "gif", "svg"],
                     MaxFileSizeMb = 10,
                 },
             ["admin-image"] =
@@ -118,6 +119,19 @@ public sealed class FileService : IFileService
             throw new InvalidOperationException(
                 $"File size exceeds maximum of {settings.MaxFileSizeMb}MB"
             );
+        }
+
+        // S0.12: Magic-byte validation — ensure file content matches declared extension
+        if (stream.CanSeek)
+        {
+            var originalPos = stream.Position;
+            if (!ValidateMagicBytes(stream, extension))
+            {
+                throw new InvalidOperationException(
+                    $"File content does not match declared extension '.{extension}'. File may be malicious."
+                );
+            }
+            stream.Position = originalPos;
         }
 
         // Generate filename
@@ -202,11 +216,28 @@ public sealed class FileService : IFileService
             }
 
             // Resolve to absolute path
-            var filePath = Path.Combine(
-                _environment.ContentRootPath,
-                "FileHost",
-                relativePath.Replace('/', Path.DirectorySeparatorChar)
+            var fileHostRoot = Path.GetFullPath(
+                Path.Combine(_environment.ContentRootPath, "FileHost")
             );
+            var filePath = Path.GetFullPath(
+                Path.Combine(fileHostRoot, relativePath.Replace('/', Path.DirectorySeparatorChar))
+            );
+
+            // S0.2: Prevent path traversal — ensure resolved path stays within FileHost
+            if (
+                !filePath.StartsWith(
+                    fileHostRoot + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase
+                ) && !filePath.Equals(fileHostRoot, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                _logger.LogWarning(
+                    "Path traversal attempt blocked: {Url} resolved to {Path}",
+                    fileUrl,
+                    filePath
+                );
+                return null;
+            }
 
             if (!File.Exists(filePath))
             {
@@ -301,6 +332,96 @@ public sealed class FileService : IFileService
         // Secure-by-default: Do not allow unknown schemes
         throw new InvalidOperationException(
             $"Unknown file scheme '{scheme}'. Allowed schemes: {string.Join(", ", _schemeSettings.Keys)}"
+        );
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // S0.11: SVG Sanitization
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Strips dangerous elements and event-handler attributes from SVG content.
+    /// Prevents stored XSS when SVG files are served.
+    /// </summary>
+    private static string SanitizeSvgContent(string svgContent)
+    {
+        var doc = XDocument.Parse(svgContent);
+
+        var dangerousElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "script",
+            "foreignObject",
+            "iframe",
+            "embed",
+            "object",
+            "applet",
+            "meta",
+            "link",
+            "base",
+        };
+
+        // Remove dangerous elements
+        doc.Descendants().Where(e => dangerousElements.Contains(e.Name.LocalName)).Remove();
+
+        // Remove event-handler attributes (on*)
+        foreach (var el in doc.Descendants())
+        {
+            var dangerousAttrs = el.Attributes()
+                .Where(a =>
+                    a.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase)
+                    || a.Value.TrimStart()
+                        .StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)
+                )
+                .ToList();
+            foreach (var attr in dangerousAttrs)
+                attr.Remove();
+        }
+
+        return doc.ToString();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // S0.12: Magic-Byte File Validation
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// File signature (magic bytes) for common file types.
+    /// Validates that file content matches the declared extension.
+    /// </summary>
+    private static readonly Dictionary<string, byte[][]> MagicBytes = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        { "jpg", new[] { new byte[] { 0xFF, 0xD8, 0xFF } } },
+        { "jpeg", new[] { new byte[] { 0xFF, 0xD8, 0xFF } } },
+        { "png", new[] { new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A } } },
+        {
+            "gif",
+            new[]
+            {
+                new byte[] { 0x47, 0x49, 0x46, 0x38, 0x37, 0x61 },
+                new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 },
+            }
+        },
+        { "pdf", new[] { new byte[] { 0x25, 0x50, 0x44, 0x46 } } },
+        { "webp", new[] { new byte[] { 0x52, 0x49, 0x46, 0x46 } } },
+    };
+
+    /// <summary>
+    /// Validates that the file's actual bytes match the declared extension.
+    /// Returns true if extension has no known signature or if bytes match.
+    /// </summary>
+    private static bool ValidateMagicBytes(Stream stream, string extension)
+    {
+        if (!MagicBytes.TryGetValue(extension, out var signatures))
+            return true; // Unknown extension — skip validation (SVG, DOC, etc. are text-based)
+
+        var maxLen = signatures.Max(s => s.Length);
+        var header = new byte[maxLen];
+        var bytesRead = stream.Read(header, 0, maxLen);
+
+        return signatures.Any(sig =>
+            bytesRead >= sig.Length && sig.SequenceEqual(header.Take(sig.Length))
         );
     }
 }

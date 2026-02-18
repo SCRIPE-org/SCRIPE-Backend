@@ -15,6 +15,15 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// S0.8: Secrets provider chain — override priority: UserSecrets > EnvVars > Secrets.json > appsettings.json
+builder
+    .Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true)
+    .AddEnvironmentVariables("NEXORA_");
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
+}
+
 // Add Services (Serilog, Versioning, Controllers)
 builder.Services.AddInfrastructureServices(builder);
 
@@ -93,6 +102,9 @@ foreach (
     registration.Register(moduleRegistry);
 }
 
+// S0.20: Global Exception Handler — ALL environments (prevents stack trace leakage)
+app.UseMiddleware<GlobalExceptionMiddleware>();
+
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
@@ -100,8 +112,8 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    // Global Exception Handler for Production (prevents leakage)
-    app.UseMiddleware<GlobalExceptionMiddleware>();
+    // S0.17: HSTS for production/staging
+    app.UseHsts();
 }
 
 // Security headers (HSTS, X-Frame-Options, etc.) - runs early
@@ -147,7 +159,7 @@ if (tenantLogoSettings != null && !string.IsNullOrEmpty(tenantLogoSettings.Stora
                 tenantLogosPath
             ),
             RequestPath = tenantLogoSettings.RequestPath,
-            ServeUnknownFileTypes = true,
+            // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
         }
     );
 }
@@ -172,7 +184,7 @@ if (adminImageSettings != null && !string.IsNullOrEmpty(adminImageSettings.Stora
                 adminImagesPath
             ),
             RequestPath = adminImageSettings.RequestPath,
-            ServeUnknownFileTypes = true,
+            // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
         }
     );
 }
