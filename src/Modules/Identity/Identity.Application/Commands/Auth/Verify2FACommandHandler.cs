@@ -159,7 +159,6 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsActive = true,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);

@@ -171,9 +171,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,
-            IsActive = true,
-        };
+            IpAddress = request.IpAddress,        };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 

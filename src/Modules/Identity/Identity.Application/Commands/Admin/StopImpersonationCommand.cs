@@ -1,0 +1,10 @@
+using Core.Application.Messaging;
+using Identity.Application.DTOs.Auth;
+
+namespace Identity.Application.Commands.Admin;
+
+/// <summary>
+/// Stop impersonating and return to the original admin session.
+/// Reads the ImpersonatorAdminId from the current refresh token to restore the original admin.
+/// </summary>
+public sealed record StopImpersonationCommand(string RefreshToken) : ICommand<TokenResponse>;

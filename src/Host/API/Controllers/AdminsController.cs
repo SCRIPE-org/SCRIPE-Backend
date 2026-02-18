@@ -6,6 +6,7 @@ using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Admin;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -547,11 +548,14 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
-    /// Impersonate an admin
+    /// Impersonate an admin.
+    /// DEPRECATED: Use POST /api/v1/auth/admin/impersonate/{id} instead.
+    /// That endpoint is under the auth prefix where CookieAuthMiddleware sets httpOnly cookies.
     /// </summary>
     [HttpPost("{id}/impersonate")]
     [PermissionRequired("admins.impersonate")]
-    public async Task<ActionResult<ImpersonateAdminResponse>> Impersonate(string id)
+    [Obsolete("Use AdminAuthController.Impersonate which supports cookie-based auth")]
+    public async Task<ActionResult<TokenResponse>> Impersonate(string id)
     {
         var command = new ImpersonateAdminCommand(id);
         var result = await _mediator.Send(command);

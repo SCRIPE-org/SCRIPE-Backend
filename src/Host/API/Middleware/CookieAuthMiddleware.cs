@@ -30,14 +30,21 @@ public class CookieAuthOptions
     /// These are matched as path suffixes under AuthPathPrefix.
     /// </summary>
     public string[] TokenResponseSuffixes { get; set; } =
-        { "/login", "/refresh", "/external-login", "/2fa/verify" };
+        {
+            "/login",
+            "/refresh",
+            "/external-login",
+            "/2fa/verify",
+            "/impersonate",
+            "/stop-impersonation",
+        };
 
     /// <summary>
     /// Route suffixes where refresh token should be read from cookie
     /// and injected into the request body.
     /// </summary>
     public string[] CookieReadSuffixes { get; set; } =
-        { "/refresh", "/logout", "/sessions/revoke-all" };
+        { "/refresh", "/logout", "/sessions/revoke-all", "/stop-impersonation" };
 
     /// <summary>
     /// Route suffixes that trigger cookie deletion on response.
@@ -203,11 +210,16 @@ public class CookieAuthMiddleware
         return secondSlash >= 0 ? remainder[secondSlash..] : remainder;
     }
 
+    /// <summary>
+    /// Check if a suffix matches any of the configured patterns.
+    /// Uses StartsWith instead of exact match to support parameterized routes
+    /// like /impersonate/{id}.
+    /// </summary>
     private static bool MatchesSuffix(string suffix, string[] patterns)
     {
         foreach (var pattern in patterns)
         {
-            if (suffix.Equals(pattern, StringComparison.OrdinalIgnoreCase))
+            if (suffix.StartsWith(pattern, StringComparison.OrdinalIgnoreCase))
                 return true;
         }
         return false;

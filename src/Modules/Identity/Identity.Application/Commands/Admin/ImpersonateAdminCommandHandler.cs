@@ -2,50 +2,61 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
+using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Auth;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
 /// Handler for admin impersonation.
-/// Generates lean JWT for the target admin and primes their permission cache.
+/// Generates full token pair (access + refresh) so CookieAuthMiddleware
+/// can set the refresh token as httpOnly cookie, making impersonation
+/// survive page reloads.
 /// </summary>
 public sealed class ImpersonateAdminCommandHandler
-    : ICommandHandler<ImpersonateAdminCommand, ImpersonateAdminResponse>
+    : ICommandHandler<ImpersonateAdminCommand, TokenResponse>
 {
     private readonly IAdminRepository _adminRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public ImpersonateAdminCommandHandler(
         IAdminRepository adminRepository,
+        IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ICurrentUser currentUser,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
+        IUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
+        _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _idEncryption = idEncryption;
         _auditService = auditService;
         _currentUser = currentUser;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _unitOfWork = unitOfWork;
         _l = localizer;
     }
 
-    public async Task<Result<ImpersonateAdminResponse>> Handle(
+    public async Task<Result<TokenResponse>> Handle(
         ImpersonateAdminCommand request,
         CancellationToken ct
     )
@@ -88,15 +99,30 @@ public sealed class ImpersonateAdminCommandHandler
         );
 
         // 4. Generate lean JWT (identity claims only)
-        var token = _jwtService.GenerateAdminToken(
+        var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath
         );
 
-        // 5. Log Audit Event
+        // 5. Generate refresh token and persist
+        var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var impersonatorId = _currentUser.Id;
+
+        var refreshToken = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            AdminId = admin.Id,
+            ImpersonatorAdminId = impersonatorId != Guid.Empty ? impersonatorId : null,
+            Token = refreshTokenValue,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddHours(8), // Shorter expiry for impersonation
+            DeviceInfo = "Impersonation",        };
+
+        await _refreshTokenRepository.AddAsync(refreshToken, ct);
+
+        // 6. Log Audit Event
         var impersonatorName = _currentUser.Username;
 
         await _auditService.WriteLogAsync(
@@ -115,11 +141,13 @@ public sealed class ImpersonateAdminCommandHandler
             ct
         );
 
-        // 6. Return Response
-        return new ImpersonateAdminResponse(
-            token,
-            DateTime.UtcNow.AddMinutes(60).ToString("O"),
-            request.AdminId
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        // 7. Return full TokenResponse for CookieAuthMiddleware
+        return new TokenResponse(
+            AccessToken: accessToken,
+            RefreshToken: refreshTokenValue,
+            ExpiresAt: DateTime.UtcNow.AddHours(1)
         );
     }
 }

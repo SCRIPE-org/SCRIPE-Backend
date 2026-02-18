@@ -81,9 +81,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             PasswordHash = _passwordHasher.Hash(request.Password),
             Email = request.Email,
             PhoneNumber = request.PhoneNumber,
-            TenantId = request.TenantId,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow,
+            TenantId = request.TenantId,            CreatedAt = DateTime.UtcNow,
         };
 
         await _userRepository.AddAsync(user, ct);
@@ -97,9 +95,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             UserId = user.Id,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsActive = true,
-        };
+            ExpiresAt = DateTime.UtcNow.AddDays(7),        };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
         await _unitOfWork.SaveChangesAsync(ct);

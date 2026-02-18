@@ -379,4 +379,62 @@ public class AdminAuthController : ControllerBase
     }
 
     #endregion
+
+    #region Impersonation
+
+    /// <summary>
+    /// Impersonate an admin.
+    /// Returns TokenResponse so CookieAuthMiddleware sets the httpOnly refresh token cookie.
+    /// This replaces the old /api/v1/Admins/{id}/impersonate endpoint that was outside the auth prefix.
+    /// </summary>
+    [HttpPost("impersonate/{id}")]
+    [AdminOnly]
+    [PermissionRequired("admins.impersonate")]
+    [DisableRateLimiting]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Impersonate(string id)
+    {
+        var command = new Identity.Application.Commands.Admin.ImpersonateAdminCommand(id);
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Stop impersonation and restore the original admin session.
+    /// The current refresh token's ImpersonatorAdminId is used to identify the original admin.
+    /// Returns new TokenResponse for the original admin.
+    /// </summary>
+    [HttpPost("stop-impersonation")]
+    [AdminOnly]
+    [DisableRateLimiting]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> StopImpersonation([FromBody] RefreshTokenRequest request)
+    {
+        var command = new Identity.Application.Commands.Admin.StopImpersonationCommand(
+            request.RefreshToken
+        );
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(
+                    new { error = result.Error.Message }
+                ),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(result.Value);
+    }
+
+    #endregion
 }

@@ -1,13 +1,10 @@
 using Core.Application.Messaging;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Impersonate an admin command
+/// Impersonate an admin command.
+/// Returns full TokenResponse (access + refresh) for CookieAuthMiddleware compatibility.
 /// </summary>
-public sealed record ImpersonateAdminCommand(string AdminId) : ICommand<ImpersonateAdminResponse>;
-
-/// <summary>
-/// Response when impersonating an admin
-/// </summary>
-public sealed record ImpersonateAdminResponse(string Token, string ExpiresAt, string ImpersonatedAdminId);
+public sealed record ImpersonateAdminCommand(string AdminId) : ICommand<TokenResponse>;

@@ -10,6 +10,13 @@ public class RefreshToken : Entity<Guid>
     public Guid? UserId { get; set; }
     public Guid? AdminId { get; set; }
 
+    /// <summary>
+    /// If set, this token represents an impersonation session.
+    /// Points to the admin who initiated the impersonation.
+    /// Used by StopImpersonation to restore the original admin.
+    /// </summary>
+    public Guid? ImpersonatorAdminId { get; set; }
+
     [Required]
     [MaxLength(500)]
     public string Token { get; set; } = null!;
@@ -29,6 +36,8 @@ public class RefreshToken : Entity<Guid>
 
     [MaxLength(50)]
     public string? IpAddress { get; set; }
+
+    public bool IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow;
 
     public void Revoke(string reason, string? ipAddress = null, string? replacedByToken = null)
     {

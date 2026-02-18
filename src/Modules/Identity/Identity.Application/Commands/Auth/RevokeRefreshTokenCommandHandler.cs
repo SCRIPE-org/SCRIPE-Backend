@@ -40,7 +40,6 @@ public sealed class RevokeRefreshTokenCommandHandler : ICommandHandler<RevokeRef
         {
             token.RevokedAt = DateTime.UtcNow;
             token.RevokedReason = "User logged out";
-            token.IsActive = false;
             await _unitOfWork.SaveChangesAsync(ct);
 
             // Defense-in-depth: clear cached permissions on logout

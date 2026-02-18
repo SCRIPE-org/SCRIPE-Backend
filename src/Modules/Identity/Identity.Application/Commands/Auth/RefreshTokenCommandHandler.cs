@@ -73,13 +73,14 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             Id = Guid.NewGuid(),
             AdminId = token.AdminId,
             UserId = token.UserId,
+            // Carry impersonation flag across token rotation.
+            // Without this, stop-impersonation would fail after the first refresh.
+            ImpersonatorAdminId = token.ImpersonatorAdminId,
             Token = newRefreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,
-            IsActive = true,
-        };
+            IpAddress = request.IpAddress,        };
 
         token.ReplacedByToken = newRefreshTokenValue;
 

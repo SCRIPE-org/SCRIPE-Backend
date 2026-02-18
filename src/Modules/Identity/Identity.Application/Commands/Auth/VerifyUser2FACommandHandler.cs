@@ -126,7 +126,6 @@ public class VerifyUser2FACommandHandler
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = "2FA Verified Device",
             IpAddress = "0.0.0.0", // In real app, pass from request
-            IsActive = true,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
