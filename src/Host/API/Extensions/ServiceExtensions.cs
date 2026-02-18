@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using API.Serialization;
 using Asp.Versioning;
 using Serilog;
 
@@ -22,6 +23,11 @@ public static class ServiceExtensions
             .AddJsonOptions(options =>
             {
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+                // P1.9: Register source-generated serialization metadata for hot DTOs
+                options.JsonSerializerOptions.TypeInfoResolverChain.Insert(
+                    0,
+                    AppJsonContext.Default
+                );
             });
 
         // Module isolation: filter controllers by MODULE_NAME env var
