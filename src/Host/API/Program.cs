@@ -17,6 +17,14 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// P2.6: Kestrel server limits — defense against oversized uploads and connection exhaustion
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 30 * 1024 * 1024; // 30 MB
+    options.Limits.MaxConcurrentConnections = 1000;
+    options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
+});
+
 // S0.8: Secrets provider chain — override priority: UserSecrets > EnvVars > Secrets.json > appsettings.json
 builder
     .Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true)

@@ -23,15 +23,14 @@ public sealed class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var requestName = typeof(TRequest).Name;
-        var requestId = Guid.NewGuid().ToString()[..8];
+        // P2.8: Use distributed trace ID for correlation (ties to HTTP request trace)
+        var requestId = Activity.Current?.Id ?? Guid.NewGuid().ToString()[..8];
 
-        _logger.LogInformation(
-            "[{RequestId}] Starting {RequestName}",
-            requestId,
-            requestName);
+        _logger.LogInformation("[{RequestId}] Starting {RequestName}", requestId, requestName);
 
         var stopwatch = Stopwatch.StartNew();
 
@@ -45,7 +44,8 @@ public sealed class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
                 "[{RequestId}] Completed {RequestName} in {ElapsedMs}ms",
                 requestId,
                 requestName,
-                stopwatch.ElapsedMilliseconds);
+                stopwatch.ElapsedMilliseconds
+            );
 
             return response;
         }
@@ -58,7 +58,8 @@ public sealed class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
                 "[{RequestId}] Failed {RequestName} after {ElapsedMs}ms",
                 requestId,
                 requestName,
-                stopwatch.ElapsedMilliseconds);
+                stopwatch.ElapsedMilliseconds
+            );
 
             throw;
         }
