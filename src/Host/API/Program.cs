@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.Json;
 using API.Extensions;
 using API.Health;
@@ -11,6 +12,7 @@ using Core.Infrastructure.Storage;
 using Identity.Application;
 using Identity.Infrastructure;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.ResponseCompression;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -85,6 +87,30 @@ builder.Services.AddGatewayConfiguration(builder.Configuration);
 // Response caching (required by [ResponseCache(VaryByQueryKeys = ...)] on controllers)
 builder.Services.AddResponseCaching();
 
+// P0.1: Response Compression — Brotli (primary) + Gzip (fallback)
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+        new[]
+        {
+            "application/json",
+            "text/plain",
+            "text/css",
+            "application/javascript",
+            "text/html",
+        }
+    );
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(o =>
+    o.Level = CompressionLevel.Optimal
+);
+builder.Services.Configure<GzipCompressionProviderOptions>(o =>
+    o.Level = CompressionLevel.SmallestSize
+);
+
 // Audit options (controls GET request logging per environment)
 builder.Services.Configure<Core.Application.Options.AuditOptions>(
     builder.Configuration.GetSection("AuditOptions")
@@ -126,6 +152,9 @@ app.UseCorrelationId();
 app.UseObservabilityMiddleware();
 
 app.UseHttpsRedirection();
+
+// P0.1: Response Compression — must come before static files and response caching
+app.UseResponseCompression();
 
 // Request Localization (reads Accept-Language header to set culture)
 var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("ar") };
