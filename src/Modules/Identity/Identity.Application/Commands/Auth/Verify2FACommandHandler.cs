@@ -101,29 +101,60 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
         }
 
-        // Verify TOTP code
+        var isBackupCode = false;
+
+        // 1. Try TOTP code first
         if (!_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode))
         {
-            return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
-        }
+            // 2. Fallback: Try valid backup code
+            var backupCodes = !string.IsNullOrEmpty(admin.BackupCodesJson)
+                ? System.Text.Json.JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson)
+                : null;
 
-        // Prevent code reuse within 60 seconds
-        var hashedCode = _tfaService.HashCode(request.TwoFactorCode);
-        if (admin.LastTwoFactorCodeUsedAt.HasValue)
-        {
-            var timeSinceLastUse = DateTime.UtcNow - admin.LastTwoFactorCodeUsedAt.Value;
-            if (timeSinceLastUse.TotalSeconds < 60 && admin.LastTwoFactorCodeUsed == hashedCode)
+            if (backupCodes != null)
+            {
+                var inputHash = _tfaService.HashBackupCode(request.TwoFactorCode);
+                if (backupCodes.Contains(inputHash))
+                {
+                    // Valid backup code!
+                    // Remove it (consume it)
+                    backupCodes.Remove(inputHash);
+                    admin.BackupCodesJson = System.Text.Json.JsonSerializer.Serialize(backupCodes);
+                    isBackupCode = true;
+                }
+            }
+
+            // If neither TOTP nor Backup code worked
+            if (!isBackupCode)
             {
                 return Error.Validation(
-                    ErrorCodes.TwoFactorCodeAlreadyUsed,
-                    _l["twoFactor.codeAlreadyUsed"]
+                    ErrorCodes.TwoFactorInvalidCode,
+                    _l["twoFactor.invalidCode"]
                 );
             }
         }
 
-        // Track code usage
-        admin.LastTwoFactorCodeUsed = hashedCode;
-        admin.LastTwoFactorCodeUsedAt = DateTime.UtcNow;
+        // Only track TOTP replay if we actually used a TOTP code (not a backup code)
+        if (!isBackupCode)
+        {
+            // Prevent code reuse within 60 seconds for TOTP
+            var hashedCode = _tfaService.HashCode(request.TwoFactorCode);
+            if (admin.LastTwoFactorCodeUsedAt.HasValue)
+            {
+                var timeSinceLastUse = DateTime.UtcNow - admin.LastTwoFactorCodeUsedAt.Value;
+                if (timeSinceLastUse.TotalSeconds < 60 && admin.LastTwoFactorCodeUsed == hashedCode)
+                {
+                    return Error.Validation(
+                        ErrorCodes.TwoFactorCodeAlreadyUsed,
+                        _l["twoFactor.codeAlreadyUsed"]
+                    );
+                }
+            }
+
+            // Track code usage
+            admin.LastTwoFactorCodeUsed = hashedCode;
+            admin.LastTwoFactorCodeUsedAt = DateTime.UtcNow;
+        }
 
         // Get admin with roles for token generation
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
