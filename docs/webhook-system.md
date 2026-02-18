@@ -1,6 +1,6 @@
 # Webhook System — Complete Technical Documentation
 
-> **Version**: 1.0 — February 2026
+> **Version**: 2.0 — February 2026
 > **Scope**: Full-stack webhook infrastructure (Backend C# + Frontend Next.js)
 > **Author**: NEXORA Platform Team
 
@@ -9,44 +9,120 @@
 ## Table of Contents
 
 1. [Overview](#overview)
-2. [Architecture](#architecture)
-3. [Backend — Domain Layer](#backend--domain-layer)
-4. [Backend — Application Layer](#backend--application-layer)
-5. [Backend — Infrastructure Layer](#backend--infrastructure-layer)
-6. [Backend — API Endpoints](#backend--api-endpoints)
-7. [Security — HMAC-SHA256 Signing](#security--hmac-sha256-signing)
-8. [Retry & Circuit Breaker](#retry--circuit-breaker)
-9. [Event Catalog](#event-catalog)
-10. [Frontend — Module Structure](#frontend--module-structure)
-11. [Frontend — Data Layer](#frontend--data-layer)
-12. [Frontend — Presentation Layer](#frontend--presentation-layer)
-13. [Payload Format](#payload-format)
-14. [Verifying Webhook Signatures](#verifying-webhook-signatures)
-15. [Secret Rotation](#secret-rotation)
-16. [Database Schema](#database-schema)
-17. [DI Wiring](#di-wiring)
-18. [Dispatching Events from Code](#dispatching-events-from-code)
-19. [Configuration Reference](#configuration-reference)
-20. [Troubleshooting](#troubleshooting)
+2. [Scope Architecture](#scope-architecture)
+3. [Architecture](#architecture)
+4. [Backend — Domain Layer](#backend--domain-layer)
+5. [Backend — Application Layer](#backend--application-layer)
+6. [Backend — Infrastructure Layer](#backend--infrastructure-layer)
+7. [Backend — API Endpoints](#backend--api-endpoints)
+8. [Security — HMAC-SHA256 Signing](#security--hmac-sha256-signing)
+9. [Retry & Circuit Breaker](#retry--circuit-breaker)
+10. [Event Catalog](#event-catalog)
+11. [Frontend — Module Structure](#frontend--module-structure)
+12. [Frontend — Data Layer](#frontend--data-layer)
+13. [Frontend — Presentation Layer](#frontend--presentation-layer)
+14. [Payload Format](#payload-format)
+15. [Verifying Webhook Signatures](#verifying-webhook-signatures)
+16. [Secret Rotation](#secret-rotation)
+17. [Database Schema](#database-schema)
+18. [DI Wiring](#di-wiring)
+19. [Dispatching Events from Code](#dispatching-events-from-code)
+20. [Configuration Reference](#configuration-reference)
+21. [Adding New Event Types](#adding-new-event-types)
+22. [Troubleshooting](#troubleshooting)
 
 ---
 
 ## Overview
 
-The NEXORA Webhook System allows tenants to subscribe external endpoints to internal platform events. When an event occurs (e.g., `admin.created`, `tenant.suspended`, `email.failed`), NEXORA delivers a signed HTTP POST to every active subscriber matching that event type.
+The NEXORA Webhook System allows tenants and platform administrators to subscribe external endpoints to internal platform events. When an event occurs (e.g., `admin.created`, `tenant.suspended`, `email.failed`), NEXORA delivers a signed HTTP POST to every active subscriber matching that event type **and** scope.
 
 ### Key Features
 
 | Feature | Description |
 |---------|-------------|
+| **3-Level Scoping** | System (all events), Tenant (single tenant), Hierarchy (tenant + children) |
 | **HMAC-SHA256 Signing** | Every payload is signed with `X-Webhook-Signature` (Stripe-style) |
 | **Exponential Backoff Retry** | Up to N retries with delays: 0s → 5s → 30s → 5min |
 | **Auto-Disable (Circuit Breaker)** | After N consecutive failures, subscription is automatically disabled |
 | **Secret Rotation** | 24-hour grace period — both old and new secrets are valid during rotation |
 | **Delivery Logs** | Full audit trail: request headers, payload, response body, latency, status |
 | **Test Ping** | Send a `webhook.test` event to verify connectivity before going live |
-| **Tenant-Scoped** | Each tenant manages its own subscriptions independently |
-| **Admin UI** | Full CRUD + detail view + delivery log viewer in the frontend |
+| **Multi-Tenant Scoped** | Subscriptions can target system-wide, single tenant, or tenant hierarchy |
+| **Admin UI** | Full CRUD + detail view + delivery log viewer with RTL support |
+| **Encrypted IDs** | All exposed IDs are encrypted with `IIdEncryptionService` |
+
+---
+
+## Scope Architecture
+
+The webhook system supports a **3-level scoping model** that controls which events a subscription receives:
+
+### Scope Model
+
+| Scope | TenantId | IncludeChildren | Receives Events From |
+|-------|----------|-----------------|----------------------|
+| **System** | `null` | — | All events from all tenants globally |
+| **Tenant** | `{guid}` | `false` | Only events from that specific tenant |
+| **Hierarchy** | `{guid}` | `true` | Events from the tenant + all descendant tenants |
+
+### Who Creates What
+
+| User Role | Can Create | TenantId Resolution |
+|-----------|-----------|---------------------|
+| **Super Admin** | System, Tenant, Hierarchy | `TenantId = null` (System scope) |
+| **Tenant Admin** | Tenant, Hierarchy | `TenantId` auto-injected from JWT claims |
+
+### Dispatch Matching Algorithm
+
+When `DispatchAsync("event.type", payload, tenantId)` is called, the service performs a **two-pass filter**:
+
+```
+Pass 1 — Quick Filter:
+  ┌─────────────────────────────────────────────────────────┐
+  │ For each active subscription matching the event type:    │
+  │                                                         │
+  │   sub.TenantId == null?  → ✅ Match (System scope)       │
+  │   No tenantId on event?  → ❌ Skip (only System match)   │
+  │   sub.TenantId == eventTenantId?  → ✅ Match              │
+  │   sub.IncludeChildren?  → 🔄 Allow through (verify P2)  │
+  │   Otherwise → ❌ Skip                                     │
+  └─────────────────────────────────────────────────────────┘
+
+Pass 2 — Hierarchy Verification:
+  ┌─────────────────────────────────────────────────────────┐
+  │ For IncludeChildren subs where TenantId ≠ eventTenantId: │
+  │                                                         │
+  │   IsDescendantTenantAsync(sub.TenantId, eventTenantId)  │
+  │     → Uses HierarchyPath string matching                │
+  │     → ✅ if eventTenant is a child → Keep                │
+  │     → ❌ if not a descendant → Remove                    │
+  └─────────────────────────────────────────────────────────┘
+```
+
+### Scope in the API
+
+The scope is represented as a string in API responses:
+
+```json
+{
+  "scope": "System",        // TenantId is null
+  "scope": "Tenant",        // TenantId is set, IncludeChildren = false
+  "scope": "Hierarchy",     // TenantId is set, IncludeChildren = true
+  "tenantName": "Acme Corp", // Resolved tenant name (null for System)
+  "includeChildren": true
+}
+```
+
+### Frontend Scope Badge
+
+The UI renders scope as a colored badge:
+
+| Scope | Color | Label |
+|-------|-------|-------|
+| System | Blue | `System` |
+| Hierarchy | Purple | `Hierarchy` |
+| Tenant | Gray | `Tenant` |
 
 ---
 
@@ -72,12 +148,13 @@ The NEXORA Webhook System allows tenants to subscribe external endpoints to inte
                               Data Flow:
 
     1. An action occurs (e.g., admin.created)
-    2. Handler calls IWebhookService.DispatchAsync("admin.created", payload)
+    2. Handler calls IWebhookService.DispatchAsync("admin.created", payload, tenantId)
     3. Service queries IWebhookRepository for active subscribers matching the event
-    4. For each subscriber, a fire-and-forget background task is spawned
-    5. Each task: signs payload with HMAC → POSTs to URL → logs result
-    6. On failure: retries with exponential backoff
-    7. After MaxConsecutiveFailures: subscription auto-disabled
+    4. Service applies scope matching (System → always, Tenant → exact, Hierarchy → descendant check)
+    5. For each matching subscriber, a fire-and-forget background task is spawned
+    6. Each task: signs payload with HMAC → POSTs to URL → logs result
+    7. On failure: retries with exponential backoff
+    8. After MaxConsecutiveFailures: subscription auto-disabled
 ```
 
 ### Clean Architecture Layers
@@ -85,36 +162,36 @@ The NEXORA Webhook System allows tenants to subscribe external endpoints to inte
 ```
 Core.Domain/
 ├── Entities/
-│   ├── WebhookSubscription.cs    ← Entity (tenant-scoped, no logic)
+│   ├── WebhookSubscription.cs    ← Entity (scoped, with scope logic)
 │   └── WebhookDeliveryLog.cs     ← Immutable audit log
 ├── Enums/
 │   └── WebhookEnums.cs           ← WebhookDeliveryStatus enum
 └── Abstractions/
-    └── IWebhookRepository.cs     ← Repository contract
+    └── IWebhookRepository.cs     ← Repository contract + IsDescendantTenantAsync
 
 Core.Application/
 ├── Abstractions/
 │   └── IWebhookService.cs        ← Service interface + WebhookTestResult
 ├── DTOs/
-│   └── WebhookDTOs.cs            ← 10 DTOs (responses + requests)
+│   └── WebhookDTOs.cs            ← 10 DTOs (with Scope, TenantName, IncludeChildren)
 └── Features/Webhooks/
     ├── Commands/
-    │   ├── WebhookCommands.cs     ← 5 command records
-    │   └── WebhookCommandHandlers.cs ← 5 handlers
+    │   ├── WebhookCommands.cs     ← 6 command records
+    │   └── WebhookCommandHandlers.cs ← 6 handlers (with GetScope + MapToResponse)
     └── Queries/
         ├── WebhookQueries.cs      ← 4 query records
         └── WebhookQueryHandlers.cs ← 4 handlers + EventCatalog
 
 Core.Infrastructure/
 └── Services/
-    └── WebhookService.cs          ← Delivery engine (HMAC, retry, backoff)
+    └── WebhookService.cs          ← Delivery engine (HMAC, retry, backoff, scope matching)
 
 Host/API/Controllers/
-└── WebhooksController.cs          ← 9 REST endpoints
+└── WebhooksController.cs          ← 10 REST endpoints (with IncludeChildren)
 
 Identity.Infrastructure/
 └── Repositories/
-    └── WebhookRepository.cs       ← EF Core implementation
+    └── WebhookRepository.cs       ← EF Core implementation + IsDescendantTenantAsync
 ```
 
 ---
@@ -128,7 +205,9 @@ Identity.Infrastructure/
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `TenantId` | `Guid` | Owning tenant — subscriptions are tenant-scoped |
+| `TenantId` | `Guid?` | Owning tenant. **Null = System scope** (receives events from ALL tenants) |
+| `IncludeChildren` | `bool` | When `true` and `TenantId` is set, events from child tenants in the hierarchy are also delivered. Ignored for System scope |
+| `IsSystemScope` | `bool` (computed) | `TenantId is null` — convenience property |
 | `Url` | `string` (max 2048) | Target endpoint. Must be HTTPS in production |
 | `Description` | `string?` (max 500) | Human-readable label |
 | `Events` | `string[]` | JSON array of event types, e.g. `["admin.created", "tenant.updated"]` |
@@ -188,7 +267,11 @@ public interface IWebhookRepository
     Task<WebhookSubscription?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<List<WebhookSubscription>> GetActiveByEventAsync(string eventType, CancellationToken ct);
     Task<(IReadOnlyList<WebhookSubscription> Items, int Total)> GetPagedAsync(
-        int page, int pageSize, string? search, bool? isActive, CancellationToken ct);
+        int page, int pageSize,
+        string? search = null,
+        bool? isActive = null,
+        Guid? scopeTenantId = null,        // null = Super Admin sees all
+        CancellationToken ct = default);
     Task AddAsync(WebhookSubscription subscription, CancellationToken ct);
     Task UpdateAsync(WebhookSubscription subscription, CancellationToken ct);
     Task DeleteAsync(WebhookSubscription subscription, CancellationToken ct);
@@ -200,6 +283,15 @@ public interface IWebhookRepository
 
     // ─── Statistics ────────────────────────────
     Task<Dictionary<string, object>> GetDeliveryStatsAsync(Guid subscriptionId, CancellationToken ct);
+
+    // ─── Hierarchy ─────────────────────────────
+    /// <summary>
+    /// Check if eventTenantId is a descendant of parentTenantId
+    /// in the tenant hierarchy using HierarchyPath.
+    /// Used by the dispatch service for Hierarchy-scoped subscriptions.
+    /// </summary>
+    Task<bool> IsDescendantTenantAsync(
+        Guid parentTenantId, Guid eventTenantId, CancellationToken ct);
 }
 ```
 
@@ -216,6 +308,7 @@ public interface IWebhookService
 {
     /// <summary>
     /// Dispatch event to all matching subscribers (fire-and-forget background tasks).
+    /// Applies scope filtering: System → always, Tenant → exact match, Hierarchy → descendant check.
     /// </summary>
     Task DispatchAsync(string eventType, object payload, Guid? tenantId = null, CancellationToken ct = default);
 
@@ -240,46 +333,90 @@ public sealed record WebhookTestResult(
 
 #### Response DTOs
 
-| DTO | Purpose |
-|-----|---------|
-| `WebhookSubscriptionResponse` | Full detail (20 fields) — for detail page |
-| `WebhookSubscriptionListItem` | Slim (11 fields) — for table view |
-| `WebhookSubscriptionListResponse` | Paginated list wrapper (`Items`, `TotalCount`, `Page`, `PageSize`) |
-| `WebhookDeliveryLogResponse` | Single delivery log (12 fields) |
-| `WebhookDeliveryLogListResponse` | Paginated delivery log wrapper |
-| `WebhookDeliveryStatsResponse` | Aggregate stats (`TotalDeliveries`, `Successful`, `Failed`, `SuccessRate`, `AvgLatencyMs`, `ConsecutiveFailures`) |
-| `WebhookEventTypeItem` | Event catalog entry (`Key`, `Category`, `Description`) |
+| DTO | Purpose | Key Scope Fields |
+|-----|---------|------------------|
+| `WebhookSubscriptionResponse` | Full detail (23 fields) — for detail page | `Scope`, `TenantId`, `TenantName`, `IncludeChildren` |
+| `WebhookSubscriptionListItem` | Slim (14 fields) — for table view | `Scope`, `TenantName`, `IncludeChildren` |
+| `WebhookSubscriptionListResponse` | Paginated list wrapper (`Items`, `TotalCount`, `Page`, `PageSize`) | — |
+| `WebhookDeliveryLogResponse` | Single delivery log (12 fields) | — |
+| `WebhookDeliveryLogListResponse` | Paginated delivery log wrapper | — |
+| `WebhookDeliveryStatsResponse` | Aggregate stats (`TotalDeliveries`, `Successful`, `Failed`, `SuccessRate`, `AvgLatencyMs`, `ConsecutiveFailures`) | — |
+| `WebhookEventTypeItem` | Event catalog entry (`Key`, `Category`, `Description`) | — |
+
+#### WebhookSubscriptionResponse (Full Detail)
+
+```csharp
+public sealed record WebhookSubscriptionResponse(
+    string Id,
+    string Scope,              // "System", "Tenant", or "Hierarchy"
+    string? TenantId,          // Encrypted tenant ID (null for System)
+    string? TenantName,        // Resolved tenant display name
+    bool IncludeChildren,      // Hierarchy flag
+    string Url,
+    string? Description,
+    string[] Events,
+    bool IsActive,
+    string Secret,
+    bool HasPreviousSecret,
+    DateTime? PreviousSecretExpiresAt,
+    int MaxRetries,
+    int ConsecutiveFailures,
+    int MaxConsecutiveFailures,
+    DateTime? LastDeliveryAt,
+    string? LastDeliveryStatus,
+    long TotalDeliveries,
+    long SuccessfulDeliveries,
+    long FailedDeliveries,
+    double SuccessRate,
+    DateTime CreatedAt,
+    DateTime? ModifiedAt
+);
+```
 
 #### Request DTOs
 
 | DTO | Fields |
 |-----|--------|
-| `CreateWebhookRequest` | `Url`, `Description`, `Events`, `MaxRetries` (default 3), `MaxConsecutiveFailures` (default 10) |
-| `UpdateWebhookRequest` | `Url?`, `Description?`, `Events?`, `MaxRetries?`, `MaxConsecutiveFailures?` |
+| `CreateWebhookRequest` | `Url`, `Description`, `Events`, `IncludeChildren` (default false), `MaxRetries` (default 3), `MaxConsecutiveFailures` (default 10) |
+| `UpdateWebhookRequest` | `Url?`, `Description?`, `Events?`, `IncludeChildren?`, `MaxRetries?`, `MaxConsecutiveFailures?` |
 
 ### Commands (CQRS)
 
 **File**: `Core.Application/Features/Webhooks/Commands/WebhookCommands.cs`
 
-| Command | Handler | Description |
+| Command | Returns | Description |
 |---------|---------|-------------|
-| `CreateWebhookSubscriptionCommand` | Creates subscription, auto-generates 64-char hex secret |
-| `UpdateWebhookSubscriptionCommand` | Updates URL, description, events, retry settings |
-| `DeleteWebhookSubscriptionCommand` | Hard-deletes subscription + cascades delivery logs |
-| `ToggleWebhookSubscriptionCommand` | Flips `IsActive` and resets `ConsecutiveFailures` |
-| `RotateWebhookSecretCommand` | Generates new secret, moves current to `PreviousSecret` with 24h expiry |
-| `TestWebhookSubscriptionCommand` | Sends `webhook.test` ping, returns `WebhookTestResult` |
+| `CreateWebhookSubscriptionCommand` | `WebhookSubscriptionResponse` | Creates subscription, auto-generates 64-char hex secret. TenantId injected from JWT (null for Super Admin = System scope). Accepts `IncludeChildren` for hierarchy mode. |
+| `UpdateWebhookSubscriptionCommand` | — | Updates URL, description, events, retry settings, `IncludeChildren` |
+| `DeleteWebhookSubscriptionCommand` | — | Hard-deletes subscription + cascades delivery logs |
+| `ToggleWebhookSubscriptionCommand` | — | Flips `IsActive` and resets `ConsecutiveFailures` on re-enable |
+| `RotateWebhookSecretCommand` | `WebhookSubscriptionResponse` | Generates new secret, moves current to `PreviousSecret` with 24h expiry |
+| `TestWebhookSubscriptionCommand` | `WebhookTestResult` | Sends synchronous `webhook.test` ping, returns result immediately |
+
+#### Scope Resolution in Create Handler
+
+```csharp
+// In CreateWebhookSubscriptionCommandHandler:
+private static string GetScope(WebhookSubscription sub) =>
+    sub.TenantId is null ? "System"
+    : sub.IncludeChildren ? "Hierarchy"
+    : "Tenant";
+
+// TenantId is set from the current user's JWT claims:
+// - Super Admin: TenantId = null → System scope
+// - Tenant Admin: TenantId = currentUser.TenantId → Tenant or Hierarchy scope
+```
 
 ### Queries (CQRS)
 
 **File**: `Core.Application/Features/Webhooks/Queries/WebhookQueries.cs`
 
-| Query | Handler | Description |
+| Query | Returns | Description |
 |-------|---------|-------------|
-| `GetWebhookSubscriptionsQuery` | Paginated list with search + status filter |
-| `GetWebhookSubscriptionByIdQuery` | Single subscription detail |
-| `GetWebhookDeliveryLogsQuery` | Paginated delivery logs for a subscription |
-| `GetAvailableWebhookEventsQuery` | Returns the static event catalog |
+| `GetWebhookSubscriptionsQuery` | `WebhookSubscriptionListResponse` | Paginated list with search + status filter. Uses `ICurrentUser` to determine scope visibility (Super Admin sees all, Tenant Admin sees own + system) |
+| `GetWebhookSubscriptionByIdQuery` | `WebhookSubscriptionResponse` | Single subscription detail |
+| `GetWebhookDeliveryLogsQuery` | `WebhookDeliveryLogListResponse` | Paginated delivery logs for a subscription |
+| `GetAvailableWebhookEventsQuery` | `IReadOnlyList<WebhookEventTypeItem>` | Returns the static event catalog |
 
 ---
 
@@ -296,10 +433,16 @@ The delivery engine implements `IWebhookService` with the following architecture
 ```
 DispatchAsync("admin.created", { id: "...", name: "..." }, tenantId)
     │
-    ├── 1. Query IWebhookRepository.GetActiveByEventAsync("admin.created")
-    ├── 2. Filter by tenantId (if provided)
-    ├── 3. Serialize payload to JSON (camelCase)
-    └── 4. For each matching subscriber:
+    ├── 1. Create scoped DI container (IServiceScopeFactory)
+    ├── 2. Query IWebhookRepository.GetActiveByEventAsync("admin.created")
+    ├── 3. Pass 1: Quick scope filtering
+    │       ├── System (TenantId=null) → always match
+    │       ├── Exact tenant match → match
+    │       └── IncludeChildren → allow through for Pass 2
+    ├── 4. Pass 2: Hierarchy verification (IsDescendantTenantAsync)
+    │       └── Check if event's tenantId is a descendant of subscription's TenantId
+    ├── 5. Serialize payload to JSON (camelCase)
+    └── 6. For each matching subscriber:
             └── Task.Run(() => DeliverWithRetryAsync(sub.Id, eventType, json))
                                     │
                                     ├── Attempt 1: immediate
@@ -323,17 +466,22 @@ For each attempt, the service:
 5. **Captures response** (body truncated to 2KB)
 6. **Returns a `WebhookDeliveryLog`** with full audit data
 
-#### Dependency Injection
+#### IsDescendantTenantAsync
 
-The service uses `IServiceScopeFactory` to create scoped DbContext instances for background delivery tasks (since the parent scope may already be disposed).
+The hierarchy check delegates to `IWebhookRepository.IsDescendantTenantAsync()`, which uses the tenant's `HierarchyPath` (a dot-separated path string like `/root/parent/child/`) to determine parent-child relationships without requiring cross-module dependencies.
+
+#### Scoped DI for Background Tasks
+
+The service uses `IServiceScopeFactory` to create scoped `DbContext` instances for background delivery tasks, since the parent HTTP request scope may already be disposed by the time the fire-and-forget task executes.
 
 ### WebhookRepository Implementation
 
 **File**: `Identity.Infrastructure/Repositories/WebhookRepository.cs`
 
 Standard EF Core implementation:
-- `GetActiveByEventAsync`: Filters `IsActive == true` and uses Oracle/SQL `Events.Contains(eventType)`
-- `GetPagedAsync`: Supports search on `Url` and `Description`, filter on `IsActive`
+- `GetActiveByEventAsync`: Filters `IsActive == true` and uses `Events.Contains(eventType)`
+- `GetPagedAsync`: Supports search on `Url` and `Description`, filter on `IsActive`, and **scope filtering** via `scopeTenantId` (null = Super Admin sees all, Guid = tenant sees own + system-scoped)
+- `IsDescendantTenantAsync`: Checks if `eventTenantId`'s `HierarchyPath` contains `parentTenantId` using string matching
 - Statistics queries use LINQ aggregation on `WebhookDeliveryLog`
 
 ---
@@ -350,10 +498,10 @@ Base route: `/api/v1/webhooks`
 | `GET` | `/{id}` | `webhooks.view` | Single subscription detail |
 | `GET` | `/{id}/logs` | `webhooks.view` | Delivery logs (`?page=1&pageSize=20&isSuccess=`) |
 | `GET` | `/events` | `webhooks.view` | Available event catalog |
-| `POST` | `/` | `webhooks.create` | Create subscription |
-| `PUT` | `/{id}` | `webhooks.update` | Update subscription |
+| `POST` | `/` | `webhooks.create` | Create subscription (accepts `IncludeChildren`) |
+| `PUT` | `/{id}` | `webhooks.update` | Update subscription (accepts `IncludeChildren`) |
 | `DELETE` | `/{id}` | `webhooks.delete` | Delete subscription + all logs |
-| `PATCH` | `/{id}/toggle` | `webhooks.update` | Toggle active/inactive |
+| `PATCH` | `/{id}/toggle` | `webhooks.update` | Toggle active/inactive (resets failures on re-enable) |
 | `POST` | `/{id}/rotate-secret` | `webhooks.update` | Rotate HMAC secret (24h grace) |
 | `POST` | `/{id}/test` | `webhooks.update` | Send test ping |
 
@@ -365,6 +513,50 @@ Base route: `/api/v1/webhooks`
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]                      // Requires admin JWT
 [BelongsToModule("Identity")]    // Module routing for micro mode
+```
+
+### Create Request Example
+
+```json
+POST /api/v1/webhooks
+{
+    "url": "https://example.com/webhook",
+    "description": "My Production Webhook",
+    "events": ["admin.created", "tenant.updated"],
+    "includeChildren": true,
+    "maxRetries": 3,
+    "maxConsecutiveFailures": 10
+}
+```
+
+### Response Example
+
+```json
+{
+    "id": "oMmspLxz6V_RjRT...",
+    "scope": "Hierarchy",
+    "tenantId": "xJ3kL9m...",
+    "tenantName": "Acme Corp",
+    "includeChildren": true,
+    "url": "https://example.com/webhook",
+    "description": "My Production Webhook",
+    "events": ["admin.created", "tenant.updated"],
+    "isActive": true,
+    "secret": "a1b2c3d4e5f6...",
+    "hasPreviousSecret": false,
+    "previousSecretExpiresAt": null,
+    "maxRetries": 3,
+    "consecutiveFailures": 0,
+    "maxConsecutiveFailures": 10,
+    "lastDeliveryAt": null,
+    "lastDeliveryStatus": null,
+    "totalDeliveries": 0,
+    "successfulDeliveries": 0,
+    "failedDeliveries": 0,
+    "successRate": 0,
+    "createdAt": "2026-02-18T08:30:00Z",
+    "modifiedAt": null
+}
 ```
 
 ---
@@ -385,7 +577,7 @@ Every webhook delivery is signed using the **Stripe signing pattern**:
 ### Request Headers
 
 | Header | Value | Purpose |
-|--------|-------|---------|
+|--------|-------|---------| 
 | `X-Webhook-Signature` | `sha256=abc123...` | HMAC-SHA256 signature for verification |
 | `X-Webhook-Timestamp` | `1708234567` | Unix timestamp (for replay attack prevention) |
 | `X-Webhook-Event` | `admin.created` | Event type string |
@@ -519,7 +711,7 @@ src/modules/system/webhooks/
 └── src/
     ├── domain/
     │   ├── entities/
-    │   │   ├── Webhook.ts           # Entity classes with getters + domain logic
+    │   │   ├── Webhook.ts           # Entity classes with getters + scope logic
     │   │   └── WebhookRequests.ts   # Request payload types
     │   └── interfaces/
     │       ├── IWebhookRepository.ts # Repository contract
@@ -529,7 +721,7 @@ src/modules/system/webhooks/
     │   ├── models/
     │   │   └── WebhookModel.ts      # API JSON shapes (raw types)
     │   ├── mappers/
-    │   │   └── WebhookMapper.ts     # JSON → Entity transformations
+    │   │   └── WebhookMapper.ts     # JSON → Entity transformations (incl. scope fields)
     │   ├── services/
     │   │   └── WebhookService.ts    # HTTP client (API calls)
     │   └── repositories/
@@ -537,17 +729,19 @@ src/modules/system/webhooks/
     │
     └── presentation/
         ├── viewmodels/
-        │   ├── useWebhooksViewModel.ts      # List page orchestrator
-        │   ├── useWebhookFormViewModel.ts    # Create/Edit form logic
+        │   ├── useWebhooksViewModel.ts      # List page orchestrator (scope badge column)
+        │   ├── useWebhookFormViewModel.ts    # Create/Edit form logic (IncludeChildren)
         │   └── useWebhookDetailViewModel.ts  # Detail page orchestrator
         ├── views/
-        │   ├── WebhooksView.tsx             # List page (GenericCrudView + custom create)
+        │   ├── WebhooksView.tsx             # List page (GenericCrudView + scope column)
         │   └── WebhookDetailView.tsx        # Detail page with tabs
         └── components/
-            ├── WebhookForm.tsx              # Create/Edit dialog with event picker
+            ├── WebhookForm.tsx              # Create/Edit dialog with event picker + IncludeChildren
             ├── WebhookStatusBadge.tsx       # Active/Failing/Disabled badge
             ├── WebhookSecretPanel.tsx       # Secret display + rotation UI
-            └── WebhookStatsCards.tsx        # KPI cards (total, success, failed, rate)
+            ├── WebhookStatsCards.tsx        # KPI cards (total, success, failed, rate)
+            ├── DeliveryLogTable.tsx         # Delivery log viewer (Core UI Table, RTL-aware)
+            └── TestPingButton.tsx           # Test ping with response preview
 ```
 
 ### Data Flow
@@ -556,13 +750,13 @@ src/modules/system/webhooks/
 API Response (JSON)
     │
     ▼
-WebhookModel.ts  ──→  Raw JSON shapes (WebhookSubscriptionJson, etc.)
+WebhookModel.ts  ──→  Raw JSON shapes (incl. scope, tenantName, includeChildren)
     │
     ▼
-WebhookMapper.ts ──→  Transform JSON → Entity classes
+WebhookMapper.ts ──→  Transform JSON → Entity classes (maps scope fields)
     │
     ▼
-Webhook.ts       ──→  Entity classes with getters + computed properties
+Webhook.ts       ──→  Entity classes with getters + computed properties + scopeLabel
     │
     ▼
 WebhookRepository.ts ──→ Maps API calls to domain return types
@@ -571,7 +765,7 @@ WebhookRepository.ts ──→ Maps API calls to domain return types
 ViewModel hooks  ──→  Compose state, mutations, computed values
     │
     ▼
-Views/Components ──→  Pure UI rendering
+Views/Components ──→  Pure UI rendering (Core UI Table, RTL badges)
 ```
 
 ---
@@ -584,8 +778,8 @@ Views/Components ──→  Pure UI rendering
 
 | Class | Fields | Computed Properties |
 |-------|--------|---------------------|
-| `WebhookSubscription` | 20 fields | `isAutoDisabled`, `displayName`, `eventCount`, `isRotatingSecret` |
-| `WebhookSubscriptionListItem` | 12 fields | `displayName`, `eventCount`, `isAutoDisabled`, `isHealthy`, `isWarning`, `isCritical` |
+| `WebhookSubscription` | 23 fields (incl. `scope`, `tenantId`, `tenantName`, `includeChildren`) | `isAutoDisabled`, `displayName`, `eventCount`, `isRotatingSecret`, `scopeLabel` |
+| `WebhookSubscriptionListItem` | 14 fields (incl. `scope`, `tenantName`, `includeChildren`) | `displayName`, `eventCount`, `isAutoDisabled`, `isHealthy`, `isWarning`, `isCritical`, `scopeLabel` |
 | `WebhookDeliveryLog` | 12 fields | `statusText`, `isRetry`, `isNetworkError` |
 | `WebhookEventType` | 3 fields | *(plain data)* |
 
@@ -596,12 +790,16 @@ Views/Components ──→  Pure UI rendering
 ```typescript
 interface WebhookSubscriptionJson {
     id: string;
+    scope: string;              // "System" | "Tenant" | "Hierarchy"
+    tenantId: string | null;
+    tenantName: string | null;
+    includeChildren: boolean;
     url: string;
     description: string | null;
     events: string[];
     isActive: boolean;
     secret: string;
-    // ... 14 more fields
+    // ... + 12 more fields
 }
 
 interface WebhookDeliveryLogJson { /* 12 fields */ }
@@ -610,7 +808,7 @@ interface WebhookEventTypeJson { key: string; category: string; description: str
 
 ### Mapper
 
-**`WebhookMapper.ts`** — Transforms JSON → Entity:
+**`WebhookMapper.ts`** — Transforms JSON → Entity (including scope fields):
 
 ```typescript
 class WebhookMapper {
@@ -652,14 +850,15 @@ class WebhookMapper {
 
 - Uses `GenericCrudView` for the table with custom columns
 - Custom `onCreateClick` handler opens `WebhookForm` dialog (bypasses GenericCrudView's built-in form)
-- Columns: URL (with icon), Description, Events (badge count), Status, Success Rate (progress bar), Last Delivery
+- Columns: URL (with icon), Description, Events (badge count), **Scope** (colored badge), Status, Success Rate (progress bar), Last Delivery
 
 #### WebhookDetailView (Detail Page)
 
-- Tabbed layout: Overview, Delivery Logs, Settings
+- Tabbed layout: **Overview**, **Delivery Logs**
 - `WebhookStatsCards`: KPI cards showing total/success/failed/rate
 - `WebhookSecretPanel`: Shows masked secret with copy button + rotation UI
-- Delivery log table with filtering (success/failed)
+- `DeliveryLogTable`: Paginated delivery log table with filtering (success/failed), expandable rows showing Error, Request URL, Payload (JSON-formatted), and Response Body (scrollable with `max-h-60`)
+- `TestPingButton`: Send test ping with a Popover showing status, HTTP code, latency, error messages, and scrollable response preview
 
 ### ViewModels
 
@@ -669,6 +868,7 @@ class WebhookMapper {
 - Provides CRUD config for `GenericCrudView`
 - Handles toggle status action
 - Defines table columns + row actions (view, toggle, delete)
+- Includes **Scope badge column** (System=blue, Hierarchy=purple, Tenant=gray)
 
 #### useWebhookFormViewModel
 
@@ -676,6 +876,7 @@ class WebhookMapper {
 - Fetches available events via `webhookRepository.getAvailableEvents()`
 - Groups events by category for the accordion picker
 - Tracks selected events + form validation
+- **`IncludeChildren` checkbox** for hierarchy scope
 - Handles create/edit mutations via TanStack Query
 
 #### useWebhookDetailViewModel
@@ -690,9 +891,10 @@ class WebhookMapper {
 
 - Used for both create and edit modes
 - **Event Picker**: Accordion grouped by category with:
-  - Category-level "select all" checkboxes (sibling to accordion trigger to avoid nested buttons)
+  - Category-level "select all" checkboxes
   - Individual event checkboxes with key + description
   - Badge showing selected/total per category
+- **"Include Child Tenants" checkbox** — enables Hierarchy scope
 
 #### WebhookStatusBadge
 
@@ -704,6 +906,20 @@ Renders a colored badge based on subscription health:
 | Active (Failing) | Amber | `isActive && consecutiveFailures > 0` |
 | Disabled | Red | `!isActive` |
 | Auto-Disabled | Red (with icon) | `consecutiveFailures >= maxConsecutiveFailures` |
+
+#### DeliveryLogTable
+
+- Uses **Core UI `Table` component** (`<Table>`, `<TableHeader>`, `<TableBody>`, `<TableRow>`, `<TableHead>`, `<TableCell>`) for consistent styling and **automatic RTL/LTR support**
+- Expandable rows with details: Error Message, Request URL, Payload (JSON-formatted), Response Body
+- All expandable `<pre>` blocks use `whitespace-pre-wrap break-all overflow-y-auto max-h-60` for proper text wrapping and scrolling without horizontal overflow
+- Status filter tabs: All / Success / Failed
+- Pagination controls
+
+#### TestPingButton
+
+- Sends a synchronous test ping via popover
+- Displays: Status icon, HTTP status code, latency, error message (if any), and response body preview
+- Response preview uses scrollable `<pre>` with `max-h-60` and text wrapping
 
 ---
 
@@ -851,16 +1067,17 @@ The rotation flow provides zero-downtime secret changes:
 ```sql
 CREATE TABLE "WebhookSubscriptions" (
     "Id"                       RAW(16)         PRIMARY KEY,
-    "TenantId"                 RAW(16)         NOT NULL,
+    "TenantId"                 RAW(16),                     -- NULLABLE: null = System scope
+    "IncludeChildren"          NUMBER(1)       DEFAULT 0,   -- Hierarchy flag
     "Url"                      NVARCHAR2(2048) NOT NULL,
     "Description"              NVARCHAR2(500),
-    "Events"                   NCLOB           NOT NULL,   -- JSON array
+    "Events"                   NCLOB           NOT NULL,    -- JSON array
     "Secret"                   NVARCHAR2(128)  NOT NULL,
     "PreviousSecret"           NVARCHAR2(128),
     "PreviousSecretExpiresAt"  TIMESTAMP,
     "MaxRetries"               NUMBER(10)      DEFAULT 3,
     "ConsecutiveFailures"      NUMBER(10)      DEFAULT 0,
-    "MaxConsecutiveFailures"    NUMBER(10)      DEFAULT 10,
+    "MaxConsecutiveFailures"   NUMBER(10)      DEFAULT 10,
     "LastDeliveryAt"           TIMESTAMP,
     "LastDeliveryStatus"       NVARCHAR2(200),
     "TotalDeliveries"          NUMBER(19)      DEFAULT 0,
@@ -925,6 +1142,10 @@ public class CreateAdminCommandHandler : IRequestHandler<CreateAdminCommand, Res
         // ... create admin logic ...
 
         // Fire webhook event (non-blocking, fire-and-forget)
+        // tenantId enables scope matching:
+        //   - System webhooks always receive this
+        //   - Tenant webhooks receive this only if their TenantId matches
+        //   - Hierarchy webhooks receive this if admin.TenantId is a descendant
         await _webhooks.DispatchAsync(
             "admin.created",
             new { id = admin.Id, name = admin.FullName, email = admin.Email },
@@ -952,23 +1173,26 @@ The dispatch is non-blocking — it fans out to background tasks immediately.
 // - MaxConsecutiveFailures: 10 (per subscription, configurable via API)
 // - HTTP timeout: 30 seconds (hardcoded in WebhookService)
 // - Retry delays: 0s, 5s, 30s, 5min (hardcoded in WebhookService)
+// - Secret length: 64-char hex (auto-generated)
+// - Secret rotation grace period: 24 hours
+// - Response body capture: truncated to 2KB
 ```
 
 ### Frontend API Endpoints
 
 ```typescript
-// Defined in the frontend API constants
+// Defined in src/core/config/api-endpoints.ts
 const WEBHOOK_ENDPOINTS = {
-    LIST:           '/webhooks',
-    DETAIL:         '/webhooks/:id',
-    LOGS:           '/webhooks/:id/logs',
-    EVENTS:         '/webhooks/events',
-    CREATE:         '/webhooks',
-    UPDATE:         '/webhooks/:id',
-    DELETE:         '/webhooks/:id',
-    TOGGLE:         '/webhooks/:id/toggle',
-    ROTATE_SECRET:  '/webhooks/:id/rotate-secret',
-    TEST:           '/webhooks/:id/test',
+    LIST:           '/api/v1/webhooks',
+    DETAIL:         '/api/v1/webhooks/:id',
+    LOGS:           '/api/v1/webhooks/:id/logs',      // ⚠️ /logs not /deliveries
+    EVENTS:         '/api/v1/webhooks/events',
+    CREATE:         '/api/v1/webhooks',
+    UPDATE:         '/api/v1/webhooks/:id',
+    DELETE:         '/api/v1/webhooks/:id',
+    TOGGLE:         '/api/v1/webhooks/:id/toggle',
+    ROTATE_SECRET:  '/api/v1/webhooks/:id/rotate-secret',
+    TEST:           '/api/v1/webhooks/:id/test',
 };
 ```
 
@@ -980,6 +1204,38 @@ const WEBHOOK_ENDPOINTS = {
 | `webhooks.create` | Create subscription |
 | `webhooks.update` | Update, Toggle, Rotate Secret, Test |
 | `webhooks.delete` | Delete subscription |
+
+---
+
+## Adding New Event Types
+
+To add a new webhook event to the system:
+
+### 1. Register the event in the catalog
+
+**File**: `Core.Application/Features/Webhooks/Queries/WebhookQueryHandlers.cs`
+
+```csharp
+private static readonly IReadOnlyList<WebhookEventTypeItem> EventCatalog =
+[
+    // ... existing events ...
+    new("invoice.created", "Invoice", "New invoice generated"),
+    new("invoice.paid", "Invoice", "Invoice payment received"),
+];
+```
+
+### 2. Dispatch from the handler
+
+```csharp
+await _webhookService.DispatchAsync(
+    "invoice.created",
+    new { id = invoice.Id, amount = invoice.Total, currency = "USD" },
+    tenantId: invoice.TenantId,   // Enables scope matching
+    ct
+);
+```
+
+That's it — no other configuration needed. Active subscribers for `invoice.created` will automatically receive deliveries based on their scope.
 
 ---
 
@@ -1023,36 +1279,20 @@ The target endpoint took longer than 30 seconds to respond.
 1. Is the subscription active? (`isActive === true`)
 2. Does the subscription have the event type in its `events` array?
 3. Is `IWebhookService.DispatchAsync()` being called in the handler for that event?
-4. Check backend logs for `"No active webhook subscribers for event {EventType}"`
+4. Is the event's `tenantId` compatible with the subscription's scope? (System = all, Tenant = exact match, Hierarchy = descendant check)
+5. Check backend logs for `"No active webhook subscribers for event {EventType}"`
 
----
+### Frontend delivery logs returning 404
 
-## Adding New Event Types
+**Cause**: The frontend was calling `/webhooks/{id}/deliveries` but the backend endpoint is `/webhooks/{id}/logs`.
 
-To add a new webhook event to the system:
-
-### 1. Register the event in the catalog
-
-**File**: `Core.Application/Features/Webhooks/Queries/WebhookQueryHandlers.cs`
-
-```csharp
-private static readonly IReadOnlyList<WebhookEventTypeItem> EventCatalog =
-[
-    // ... existing events ...
-    new("invoice.created", "Invoice", "New invoice generated"),
-    new("invoice.paid", "Invoice", "Invoice payment received"),
-];
+**Fix**: Ensure `API_ENDPOINTS.WEBHOOKS.DELIVERY_LOGS` is defined as:
+```typescript
+DELIVERY_LOGS: (id: string) => `${V1}/webhooks/${id}/logs`
 ```
 
-### 2. Dispatch from the handler
+### Scope not showing in the list table
 
-```csharp
-await _webhookService.DispatchAsync(
-    "invoice.created",
-    new { id = invoice.Id, amount = invoice.Total, currency = "USD" },
-    tenantId: invoice.TenantId,
-    ct
-);
-```
+**Cause**: The `WebhookSubscriptionListItem` DTO was missing `Scope`, `TenantName`, and `IncludeChildren` fields.
 
-That's it — no other configuration needed. Active subscribers for `invoice.created` will automatically receive deliveries.
+**Fix**: Ensure the backend's `MapToResponse` includes the `GetScope()` helper and all scope-related fields are returned in both list and detail responses.
