@@ -118,7 +118,9 @@ public sealed class ImpersonateAdminCommandHandler
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddHours(8), // Shorter expiry for impersonation
-            DeviceInfo = "Impersonation",        };
+            DeviceInfo = _currentUser.UserAgent ?? "Impersonation",
+            IpAddress = _currentUser.IpAddress,
+        };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 

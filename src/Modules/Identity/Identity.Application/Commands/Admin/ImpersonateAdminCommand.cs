@@ -6,5 +6,6 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Impersonate an admin command.
 /// Returns full TokenResponse (access + refresh) for CookieAuthMiddleware compatibility.
+/// Client IP and DeviceInfo are auto-populated from ICurrentUser (HttpContext).
 /// </summary>
 public sealed record ImpersonateAdminCommand(string AdminId) : ICommand<TokenResponse>;

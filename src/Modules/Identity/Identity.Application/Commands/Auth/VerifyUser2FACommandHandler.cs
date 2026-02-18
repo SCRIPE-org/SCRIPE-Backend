@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
@@ -18,6 +19,7 @@ public class VerifyUser2FACommandHandler
     private readonly IJwtService _jwtService;
     private readonly ITfaService _tfaService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public VerifyUser2FACommandHandler(
@@ -27,6 +29,7 @@ public class VerifyUser2FACommandHandler
         IJwtService jwtService,
         ITfaService tfaService,
         IUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
@@ -36,6 +39,7 @@ public class VerifyUser2FACommandHandler
         _jwtService = jwtService;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -124,8 +128,8 @@ public class VerifyUser2FACommandHandler
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            DeviceInfo = "2FA Verified Device",
-            IpAddress = "0.0.0.0", // In real app, pass from request
+            DeviceInfo = _currentUser.UserAgent ?? "2FA Verified Device",
+            IpAddress = _currentUser.IpAddress,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);

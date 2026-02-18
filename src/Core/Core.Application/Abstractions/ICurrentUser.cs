@@ -126,4 +126,16 @@ public interface ICurrentUser
     /// Dictionary key is the permission code (e.g., "products.view"), value is the scope override (e.g., "all_tenants").
     /// </summary>
     IReadOnlyDictionary<string, string> PermissionScopes { get; }
+
+    /// <summary>
+    /// Client IP address from HttpContext.Connection.RemoteIpAddress.
+    /// Available in all handlers via DI — no need to pass through commands.
+    /// </summary>
+    string? IpAddress { get; }
+
+    /// <summary>
+    /// Client User-Agent header from the HTTP request.
+    /// Useful for DeviceInfo on RefreshToken and audit trails.
+    /// </summary>
+    string? UserAgent { get; }
 }

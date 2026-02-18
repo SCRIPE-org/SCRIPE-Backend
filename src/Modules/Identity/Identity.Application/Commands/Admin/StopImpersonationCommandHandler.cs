@@ -115,7 +115,9 @@ public sealed class StopImpersonationCommandHandler
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
-            DeviceInfo = "Restored from impersonation",        };
+            DeviceInfo = _currentUser.UserAgent ?? "Restored from impersonation",
+            IpAddress = _currentUser.IpAddress,
+        };
 
         await _refreshTokenRepository.AddAsync(newRefreshToken, ct);
 

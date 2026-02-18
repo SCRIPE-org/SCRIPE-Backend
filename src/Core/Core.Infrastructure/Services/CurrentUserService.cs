@@ -259,4 +259,17 @@ public class CurrentUserService : ICurrentUser
             return _cachedPermissionScopes;
         }
     }
+
+    /// <summary>
+    /// Client IP from HttpContext.Connection.RemoteIpAddress.
+    /// Handles X-Forwarded-For when behind a reverse proxy (if ForwardedHeaders middleware is enabled).
+    /// </summary>
+    public string? IpAddress =>
+        _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+
+    /// <summary>
+    /// Client User-Agent from Request headers.
+    /// </summary>
+    public string? UserAgent =>
+        _httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString();
 }
