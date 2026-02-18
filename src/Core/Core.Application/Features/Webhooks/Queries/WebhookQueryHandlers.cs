@@ -17,14 +17,17 @@ public sealed class GetWebhookSubscriptionsQueryHandler
 {
     private readonly IWebhookRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
 
     public GetWebhookSubscriptionsQueryHandler(
         IWebhookRepository repo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<WebhookSubscriptionListResponse>> Handle(
@@ -32,17 +35,24 @@ public sealed class GetWebhookSubscriptionsQueryHandler
         CancellationToken ct
     )
     {
+        // Scope visibility: Super Admins see all, Tenant Admins see only their tenant's webhooks
+        Guid? scopeTenantId = _currentUser.IsSuperAdmin ? null : _currentUser.TenantId;
+
         var (items, total) = await _repo.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             request.IsActive,
+            scopeTenantId,
             ct
         );
 
         var mapped = items
             .Select(sub => new WebhookSubscriptionListItem(
                 Id: _idEncryption.Encrypt(sub.Id),
+                Scope: CreateWebhookSubscriptionCommandHandler.GetScope(sub),
+                TenantName: null, // Could be resolved if needed
+                IncludeChildren: sub.IncludeChildren,
                 Url: sub.Url,
                 Description: sub.Description,
                 Events: sub.Events,

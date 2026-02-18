@@ -42,10 +42,15 @@ public sealed class WebhookRepository : IWebhookRepository
         int pageSize,
         string? search,
         bool? isActive,
+        Guid? scopeTenantId,
         CancellationToken ct
     )
     {
         var query = _db.WebhookSubscriptions.Where(s => !s.IsDeleted);
+
+        // Scope visibility: if scopeTenantId is set, only show that tenant's webhooks
+        if (scopeTenantId.HasValue)
+            query = query.Where(s => s.TenantId == scopeTenantId.Value);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -141,5 +146,25 @@ public sealed class WebhookRepository : IWebhookRepository
             ["AvgLatencyMs"] = Math.Round(avgLatency, 1),
             ["ConsecutiveFailures"] = sub,
         };
+    }
+
+    // ─── Hierarchy ──────────────────────────────────────────────────────
+
+    public async Task<bool> IsDescendantTenantAsync(
+        Guid parentTenantId,
+        Guid eventTenantId,
+        CancellationToken ct
+    )
+    {
+        // Look up event tenant's HierarchyPath and check if it contains the parent's ID
+        var hierarchyPath = await _db
+            .Tenants.Where(t => t.Id == eventTenantId && !t.IsDeleted)
+            .Select(t => t.HierarchyPath)
+            .FirstOrDefaultAsync(ct);
+
+        if (string.IsNullOrEmpty(hierarchyPath))
+            return false;
+
+        return hierarchyPath.Contains(parentTenantId.ToString());
     }
 }

@@ -10,6 +10,7 @@ public sealed record CreateWebhookSubscriptionCommand(
     string Url,
     string? Description,
     string[] Events,
+    bool IncludeChildren = false,
     int MaxRetries = 3,
     int MaxConsecutiveFailures = 10
 ) : ICommand<WebhookSubscriptionResponse>;
@@ -22,6 +23,7 @@ public sealed record UpdateWebhookSubscriptionCommand(
     string? Url,
     string? Description,
     string[]? Events,
+    bool? IncludeChildren,
     int? MaxRetries,
     int? MaxConsecutiveFailures
 ) : ICommand;

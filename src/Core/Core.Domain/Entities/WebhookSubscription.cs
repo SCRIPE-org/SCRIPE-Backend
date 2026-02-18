@@ -6,14 +6,27 @@ namespace Core.Domain.Entities;
 /// <summary>
 /// A webhook subscription — defines an external endpoint that receives
 /// HTTP POST events when things happen in NEXORA.
-/// Scoped to a tenant. Secured with HMAC-SHA256 signing.
+/// Scope: TenantId=null → System (all tenants), TenantId=X → tenant-scoped.
+/// Secured with HMAC-SHA256 signing.
 /// </summary>
 public class WebhookSubscription : AuditableEntity<Guid>
 {
     /// <summary>
-    /// Owning tenant. Each tenant manages its own subscriptions.
+    /// Owning tenant. Null = System scope (receives events from ALL tenants).
+    /// When set, only events from that tenant (and optionally children) are delivered.
     /// </summary>
-    public Guid TenantId { get; set; }
+    public Guid? TenantId { get; set; }
+
+    /// <summary>
+    /// When true AND TenantId is set, events from child tenants
+    /// (in the hierarchy) are also delivered. Ignored for System scope.
+    /// </summary>
+    public bool IncludeChildren { get; set; }
+
+    /// <summary>
+    /// System-level webhooks have no owning tenant — they receive ALL events.
+    /// </summary>
+    public bool IsSystemScope => TenantId is null;
 
     // ─── Configuration ────────────────────────────────────────────────
 

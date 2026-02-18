@@ -62,11 +62,15 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 new Error("Webhook.EventsRequired", "At least one event type must be selected.")
             );
 
-        if (_currentUser.TenantId is null)
+        // ─── Scope logic ─────────────────────────────────────────────
+        // Super Admin with no tenant → System scope (TenantId = null)
+        // Admin with tenant → Tenant scope
+        // Non-admin without tenant → blocked
+        if (_currentUser.TenantId is null && !_currentUser.IsSuperAdmin)
             return Result.Failure<WebhookSubscriptionResponse>(
                 new Error(
-                    "Webhook.TenantRequired",
-                    "A tenant context is required to create webhooks."
+                    "Webhook.Unauthorized",
+                    "You must be a super admin or belong to a tenant to create webhooks."
                 )
             );
 
@@ -77,7 +81,8 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         var subscription = new WebhookSubscription
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId.Value,
+            TenantId = _currentUser.TenantId, // null = System, Guid = Tenant
+            IncludeChildren = request.IncludeChildren,
             Url = request.Url.Trim(),
             Description = request.Description?.Trim(),
             Events = request.Events,
@@ -100,12 +105,22 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         return Result.Success(MapToResponse(subscription, _idEncryption));
     }
 
+    internal static string GetScope(WebhookSubscription sub) =>
+        sub.TenantId is null ? "system"
+        : sub.IncludeChildren ? "hierarchy"
+        : "tenant";
+
     internal static WebhookSubscriptionResponse MapToResponse(
         WebhookSubscription sub,
-        IIdEncryptionService enc
+        IIdEncryptionService enc,
+        string? tenantName = null
     ) =>
         new(
             Id: enc.Encrypt(sub.Id),
+            Scope: GetScope(sub),
+            TenantId: sub.TenantId?.ToString(),
+            TenantName: tenantName,
+            IncludeChildren: sub.IncludeChildren,
             Url: sub.Url,
             Description: sub.Description,
             Events: sub.Events,
@@ -175,6 +190,8 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
             sub.MaxRetries = request.MaxRetries.Value;
         if (request.MaxConsecutiveFailures.HasValue)
             sub.MaxConsecutiveFailures = request.MaxConsecutiveFailures.Value;
+        if (request.IncludeChildren.HasValue)
+            sub.IncludeChildren = request.IncludeChildren.Value;
 
         await _repo.UpdateAsync(sub, ct);
         await _uow.SaveChangesAsync(ct);

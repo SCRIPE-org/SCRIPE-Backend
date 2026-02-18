@@ -24,13 +24,15 @@ public interface IWebhookRepository
     );
 
     /// <summary>
-    /// Get a paginated list of subscriptions with optional search and status filter.
+    /// Get a paginated list of subscriptions with optional search, status filter, and tenant scope.
+    /// Pass scopeTenantId=null for Super Admin (see all), or a specific Guid for tenant visibility.
     /// </summary>
     Task<(IReadOnlyList<WebhookSubscription> Items, int Total)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool? isActive = null,
+        Guid? scopeTenantId = null,
         CancellationToken ct = default
     );
 
@@ -75,6 +77,18 @@ public interface IWebhookRepository
     /// </summary>
     Task<Dictionary<string, object>> GetDeliveryStatsAsync(
         Guid subscriptionId,
+        CancellationToken ct = default
+    );
+
+    // ─── Hierarchy ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Check if eventTenantId is a descendant of parentTenantId in the tenant hierarchy.
+    /// Used by the webhook dispatch service for hierarchy-scoped subscriptions.
+    /// </summary>
+    Task<bool> IsDescendantTenantAsync(
+        Guid parentTenantId,
+        Guid eventTenantId,
         CancellationToken ct = default
     );
 }

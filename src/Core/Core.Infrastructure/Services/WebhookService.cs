@@ -61,8 +61,63 @@ public sealed class WebhookService : IWebhookService
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
 
         var subs = await repo.GetActiveByEventAsync(eventType, ct);
-        if (tenantId.HasValue)
-            subs = subs.Where(s => s.TenantId == tenantId.Value).ToList();
+
+        // ─── Scope matching ──────────────────────────────────────────
+        // System webhooks (TenantId=null): always match
+        // Tenant webhooks: match only if TenantId == event's tenantId
+        // Hierarchy webhooks: match if event tenant is the webhook's tenant OR a child of it
+        subs = subs.Where(sub =>
+            {
+                // System scope: always matches every event
+                if (sub.TenantId is null)
+                    return true;
+
+                // No tenant on the event: only system webhooks match
+                if (!tenantId.HasValue)
+                    return false;
+
+                // Exact tenant match
+                if (sub.TenantId == tenantId.Value)
+                    return true;
+
+                // Hierarchy match: event tenant is a child of the subscription's tenant
+                // We use a simple string contains on HierarchyPath for performance
+                if (sub.IncludeChildren)
+                {
+                    // Hierarchy check is deferred — we'll filter in a second pass below
+                    return true; // Allow through, filtered below
+                }
+
+                return false;
+            })
+            .ToList();
+
+        // Second pass: verify hierarchy for IncludeChildren subscriptions
+        if (tenantId.HasValue && subs.Any(s => s.IncludeChildren && s.TenantId != tenantId.Value))
+        {
+            var filteredSubs = new List<WebhookSubscription>();
+            foreach (var sub in subs)
+            {
+                if (sub.TenantId is null || sub.TenantId == tenantId.Value)
+                {
+                    filteredSubs.Add(sub);
+                    continue;
+                }
+
+                // sub.IncludeChildren == true and sub.TenantId != tenantId
+                // Check if tenantId is a descendant of sub.TenantId
+                if (
+                    await IsDescendantTenantAsync(
+                        scope.ServiceProvider,
+                        sub.TenantId.Value,
+                        tenantId.Value,
+                        ct
+                    )
+                )
+                    filteredSubs.Add(sub);
+            }
+            subs = filteredSubs;
+        }
 
         if (subs.Count == 0)
         {
@@ -82,6 +137,29 @@ public sealed class WebhookService : IWebhookService
         foreach (var sub in subs)
         {
             _ = Task.Run(() => DeliverWithRetryAsync(sub.Id, eventType, payloadJson));
+        }
+    }
+
+    /// <summary>
+    /// Check if eventTenantId is a descendant of parentTenantId
+    /// using the tenant's HierarchyPath.
+    /// Delegates to IWebhookRepository to avoid cross-module dependency.
+    /// </summary>
+    private static async Task<bool> IsDescendantTenantAsync(
+        IServiceProvider sp,
+        Guid parentTenantId,
+        Guid eventTenantId,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            var repo = sp.GetRequiredService<IWebhookRepository>();
+            return await repo.IsDescendantTenantAsync(parentTenantId, eventTenantId, ct);
+        }
+        catch
+        {
+            return false;
         }
     }
 
