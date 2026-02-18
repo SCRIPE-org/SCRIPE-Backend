@@ -244,6 +244,9 @@ app.UseResponseCaching();
 // Cache Headers
 app.UseMiddleware<CacheHeadersMiddleware>();
 
+// P5.2: httpOnly cookie middleware — intercepts auth responses to set refresh token as httpOnly cookie
+app.UseCookieAuth();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
