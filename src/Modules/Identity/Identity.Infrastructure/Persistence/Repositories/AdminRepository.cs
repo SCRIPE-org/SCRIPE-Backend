@@ -373,4 +373,49 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .Take(maxResults)
             .ToListAsync(ct);
     }
+
+    /// <summary>
+    /// Lightweight count — NO Include(), NO entity loading, just SELECT COUNT(*).
+    /// </summary>
+    public async Task<int> CountAsync(
+        bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        bool systemAdminsOnly = false,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().AsQueryable(); // NO Include()!
+
+        if (systemAdminsOnly)
+        {
+            query = query.Where(new SystemAdminSpec());
+        }
+        else if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+                return 0;
+            query = query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
+        }
+
+        if (isActive.HasValue)
+            query = query.Where(new AdminStatusSpec(isActive.Value));
+
+        return await query.CountAsync(ct);
+    }
+
+    /// <summary>
+    /// Lightweight role ID fetch — NO entity graph loading, just SELECT RoleId.
+    /// </summary>
+    public async Task<List<Guid>> GetRoleIdsForAdminAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        var context = (IdentityDbContext)Context;
+        return await context
+            .AdminRoles.AsNoTracking()
+            .Where(ar => ar.AdminId == adminId && !ar.IsDeleted)
+            .Select(ar => ar.RoleId)
+            .ToListAsync(ct);
+    }
 }

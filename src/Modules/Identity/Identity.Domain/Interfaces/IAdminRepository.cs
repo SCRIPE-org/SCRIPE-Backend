@@ -156,4 +156,21 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         int maxResults = 10,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Lightweight count of admins matching filters (NO Include/eager loading).
+    /// Use this instead of GetPagedAsync when only the count is needed.
+    /// </summary>
+    Task<int> CountAsync(
+        bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        bool systemAdminsOnly = false,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get only the role IDs assigned to an admin (lightweight, no entity graph loading).
+    /// Use this instead of GetWithRolesAsync when only role IDs are needed.
+    /// </summary>
+    Task<List<Guid>> GetRoleIdsForAdminAsync(Guid adminId, CancellationToken ct = default);
 }

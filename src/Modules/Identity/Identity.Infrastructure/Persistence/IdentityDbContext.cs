@@ -77,33 +77,22 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
 
     private static void ConfigureIndexes(ModelBuilder modelBuilder)
     {
-        // Admin indexes
-        modelBuilder.Entity<Admin>().HasIndex(a => a.Username).IsUnique();
+        // ═══════════════════════════════════════════════════════════════
+        // NOTE: Admin, User, Role, RolePermission, AdminRole, Tenant
+        // indexes are defined in EntityConfigurations.cs (IEntityTypeConfiguration).
+        // Only entities NOT configured via IEntityTypeConfiguration are indexed here.
+        // ═══════════════════════════════════════════════════════════════
 
-        // User indexes
-        modelBuilder.Entity<User>().HasIndex(u => u.Username).IsUnique();
-
+        // Permission index (no IEntityTypeConfiguration)
         modelBuilder
-            .Entity<User>()
-            .HasIndex(u => u.Email)
-            .IsUnique()
-            .HasFilter("Email IS NOT NULL");
+            .Entity<Permission>()
+            .HasIndex(p => new { p.Resource, p.Action })
+            .IsUnique();
 
-        // Role indexes
-        modelBuilder.Entity<Role>().HasIndex(r => r.Code).IsUnique();
-
-        // Permission index
-        modelBuilder.Entity<Permission>().HasIndex(p => new { p.Resource, p.Action }).IsUnique();
-
-        // Tenant indexes
-        modelBuilder.Entity<Tenant>().HasIndex(t => t.Code).IsUnique();
-
-        modelBuilder.Entity<Tenant>().HasIndex(t => t.HierarchyPath);
-
-        // RefreshToken index
+        // RefreshToken index (no IEntityTypeConfiguration)
         modelBuilder.Entity<RefreshToken>().HasIndex(t => t.Token).IsUnique();
 
-        // OtpCode index
+        // OtpCode index (no IEntityTypeConfiguration)
         modelBuilder
             .Entity<OtpCode>()
             .HasIndex(o => new
@@ -113,31 +102,16 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
                 o.ExpiresAt,
             });
 
-        // AdminRole composite index
-        modelBuilder
-            .Entity<AdminRole>()
-            .HasIndex(ar => new
-            {
-                ar.AdminId,
-                ar.RoleId,
-                ar.TenantId,
-            })
-            .IsUnique();
-
-        // RolePermission composite index
-        modelBuilder
-            .Entity<RolePermission>()
-            .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
-            .IsUnique();
-
-        // AuditLog indexes for efficient querying
+        // ─── AuditLog indexes ────────────────────────────────────────
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.Timestamp);
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.UserId);
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.EventType);
         modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.Endpoint, a.Timestamp });
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.CorrelationId);
+        modelBuilder.Entity<AuditLog>().HasIndex(a => a.TenantId);
+        modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.EventType, a.Timestamp });
 
-        // UserNotification indexes
+        // ─── UserNotification indexes ────────────────────────────────
         modelBuilder
             .Entity<UserNotification>()
             .HasIndex(n => new
@@ -158,7 +132,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
             .HasConversion<string>()
             .HasMaxLength(20);
 
-        // NotificationPreference indexes
+        // ─── NotificationPreference indexes ──────────────────────────
         modelBuilder
             .Entity<NotificationPreference>()
             .HasIndex(p => new
@@ -179,7 +153,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
             .HasConversion<string>()
             .HasMaxLength(20);
 
-        // TenantMenuOverride composite unique index
+        // ─── TenantMenuOverride indexes ──────────────────────────────
         modelBuilder
             .Entity<TenantMenuOverride>()
             .HasIndex(o => new
@@ -189,9 +163,9 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
                 o.AdminId,
             })
             .IsUnique();
-
-        // TenantMenuOverride scope index for efficient override resolution
         modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.Scope);
+        modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.TenantId);
+        modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.AdminId);
 
         // MenuOverrideScope stored as string for readability
         modelBuilder

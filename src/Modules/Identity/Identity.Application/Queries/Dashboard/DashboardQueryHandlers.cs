@@ -43,27 +43,14 @@ public sealed class GetDashboardSummaryQueryHandler
     {
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);
 
-        // Get counts from repositories — they return (Items, TotalCount) tuples
-        var admins = await _adminRepository.GetPagedAsync(1, 1, null, null, tenantIds, false, ct);
-        var activeAdmins = await _adminRepository.GetPagedAsync(
-            1,
-            1,
-            null,
-            true,
-            tenantIds,
-            false,
-            ct
-        );
-        var users = await _userRepository.GetPagedAsync(1, 1, null, null, tenantIds, ct);
-        var activeUsers = await _userRepository.GetPagedAsync(1, 1, null, true, tenantIds, ct);
-
-        // Tenant count: use GetPagedAsync for counting
-        var tenantsResult = await _tenantRepository.GetPagedAsync(1, 1, null, null, tenantIds, ct);
-        var tenantCount = tenantsResult.TotalCount;
-        var activeTenants = tenantCount; // All non-deleted tenants are active
-
-        // Role count: IRoleRepository.GetPagedAsync(page, pageSize, tenantId?, search?, accessibleTenantIds?, ct)
-        var roles = await _roleRepository.GetPagedAsync(1, 1, null, null, tenantIds, ct);
+        // ─── Lightweight counts (NO Include, NO entity loading) ──────
+        var totalAdmins = await _adminRepository.CountAsync(null, tenantIds, false, ct);
+        var activeAdmins = await _adminRepository.CountAsync(true, tenantIds, false, ct);
+        var totalUsers = await _userRepository.CountAsync(null, tenantIds, ct);
+        var activeUsers = await _userRepository.CountAsync(true, tenantIds, ct);
+        var totalTenants = await _tenantRepository.CountAsync(tenantIds, ct);
+        var activeTenants = totalTenants; // All non-deleted tenants are active
+        var totalRoles = await _roleRepository.CountAsync(tenantIds, ct);
 
         // Login counts from audit logs
         var loginActivity = await _auditLogRepository.GetLoginActivityAsync(tenantIds, 1, ct);
@@ -75,13 +62,13 @@ public sealed class GetDashboardSummaryQueryHandler
             .Sum(s => s.Count);
 
         return new DashboardSummaryResponse(
-            TotalAdmins: admins.TotalCount,
-            ActiveAdmins: activeAdmins.TotalCount,
-            TotalUsers: users.TotalCount,
-            ActiveUsers: activeUsers.TotalCount,
-            TotalTenants: tenantCount,
+            TotalAdmins: totalAdmins,
+            ActiveAdmins: activeAdmins,
+            TotalUsers: totalUsers,
+            ActiveUsers: activeUsers,
+            TotalTenants: totalTenants,
             ActiveTenants: activeTenants,
-            TotalRoles: roles.TotalCount,
+            TotalRoles: totalRoles,
             LoginsToday: loginsToday,
             FailedLogins24h: failedLogins24h
         );

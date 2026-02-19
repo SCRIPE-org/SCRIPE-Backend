@@ -87,4 +87,13 @@ public interface IRoleRepository : IRepository<Role, Guid>
         int maxResults = 10,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Lightweight count of roles matching filters (NO Include/eager loading).
+    /// Use this instead of GetPagedAsync when only the count is needed.
+    /// </summary>
+    Task<int> CountAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        CancellationToken ct = default
+    );
 }

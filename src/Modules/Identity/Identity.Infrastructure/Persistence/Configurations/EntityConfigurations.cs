@@ -25,6 +25,14 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
 
         builder.HasIndex(a => a.Username).IsUnique();
         builder.HasIndex(a => a.IsDeleted);
+        builder.HasIndex(a => a.TenantId);
+        builder.HasIndex(a => a.IsActive);
+        builder.HasIndex(a => new
+        {
+            a.TenantId,
+            a.IsActive,
+            a.IsDeleted,
+        });
 
         // Ignore domain events collection
         builder.Ignore(a => a.DomainEvents);
@@ -71,6 +79,13 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(u => u.Email).IsUnique(); // Enforce unique email
         builder.HasIndex(u => u.PhoneNumber);
         builder.HasIndex(u => u.IsDeleted);
+        builder.HasIndex(u => u.TenantId);
+        builder.HasIndex(u => new
+        {
+            u.TenantId,
+            u.IsActive,
+            u.IsDeleted,
+        });
 
         builder.Ignore(u => u.DomainEvents);
     }
@@ -114,6 +129,8 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         // For Oracle compat, we rely on the composite index.
         builder.HasIndex(r => new { r.Code, r.TenantId }).IsUnique();
         builder.HasIndex(r => r.TenantId);
+        builder.HasIndex(r => r.IsDeleted);
+        builder.HasIndex(r => new { r.TenantId, r.IsDeleted });
 
         builder
             .HasOne(r => r.Tenant)
@@ -146,6 +163,8 @@ public class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermissi
         builder.Property(rp => rp.RestrictedFieldsJson).HasMaxLength(2000);
 
         builder.HasIndex(rp => new { rp.RoleId, rp.PermissionId }).IsUnique();
+        builder.HasIndex(rp => rp.PermissionId);
+        builder.HasIndex(rp => rp.IsDeleted);
 
         builder
             .HasOne(rp => rp.Permission)
@@ -171,6 +190,10 @@ public class AdminRoleConfiguration : IEntityTypeConfiguration<AdminRole>
             })
             .IsUnique();
         builder.HasIndex(ar => ar.ExpiresAt);
+        builder.HasIndex(ar => ar.AdminId);
+        builder.HasIndex(ar => ar.RoleId);
+        builder.HasIndex(ar => ar.TenantId);
+        builder.HasIndex(ar => ar.IsDeleted);
 
         builder
             .HasOne(ar => ar.Tenant)
@@ -196,6 +219,9 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.HasIndex(t => t.Code).IsUnique();
         builder.HasIndex(t => t.ParentTenantId);
         builder.HasIndex(t => t.HierarchyPath);
+        builder.HasIndex(t => t.IsDeleted);
+        builder.HasIndex(t => new { t.IsDeleted, t.HierarchyPath });
+        builder.HasIndex(t => new { t.IsDeleted, t.ParentTenantId });
 
         builder
             .HasOne(t => t.ParentTenant)

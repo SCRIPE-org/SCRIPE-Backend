@@ -48,14 +48,12 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
 
         // 3. Get role-level menu visibility overrides
         //    Resolve admin's role GUIDs from DB (JWT stores role codes, not IDs)
+        //    Use lightweight GetRoleIdsForAdminAsync instead of GetWithRolesAsync
+        //    to avoid loading the entire permission tree (544k+ AdminRoles)
         var roleIds = new List<Guid>();
         if (_currentUser.Id.HasValue)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (admin != null)
-            {
-                roleIds = admin.AdminRoles.Select(ar => ar.RoleId).ToList();
-            }
+            roleIds = await _adminRepository.GetRoleIdsForAdminAsync(_currentUser.Id.Value, ct);
         }
 
         var roleMenuItems =

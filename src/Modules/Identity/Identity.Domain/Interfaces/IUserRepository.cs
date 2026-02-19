@@ -81,4 +81,14 @@ public interface IUserRepository : IRepository<User, Guid>
         Guid? deletedBy = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Lightweight count of users matching filters (NO Include/eager loading).
+    /// Use this instead of GetPagedAsync when only the count is needed.
+    /// </summary>
+    Task<int> CountAsync(
+        bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        CancellationToken ct = default
+    );
 }

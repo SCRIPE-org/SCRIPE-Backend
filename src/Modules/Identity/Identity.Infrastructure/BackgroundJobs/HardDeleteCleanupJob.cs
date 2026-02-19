@@ -1,3 +1,4 @@
+using Core.Domain.Entities;
 using Core.Infrastructure.BackgroundJobs;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
@@ -79,14 +80,23 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
     /// </summary>
     protected override IReadOnlyList<Type>? GetCustomCleanupOrder() =>
         [
-            typeof(AdminRole), // 1. Junction: Admin ↔ Role
-            typeof(RolePermission), // 2. Junction: Role ↔ Permission
-            typeof(TenantPermission), // 3. Junction: Tenant ↔ Permission
-            typeof(RefreshToken), // 4. Dependent on Admin/User
-            typeof(OtpCode), // 5. Dependent on Admin/User
-            typeof(Admin), // 6. Main entity
-            typeof(User), // 7. Main entity
-            typeof(Role), // 8. Main entity
-            typeof(Tenant), // 9. Root entity (FK parent)
+            // 1. Junction tables (no dependents, safe to delete first)
+            typeof(AdminRole), // Junction: Admin ↔ Role
+            typeof(RolePermission), // Junction: Role ↔ Permission
+            typeof(TenantPermission), // Junction: Tenant ↔ Permission
+            typeof(RoleMenuItem), // Junction: Role ↔ MenuItem
+            // 2. Dependent records (FK to principals)
+            typeof(TenantMenuOverride), // FK → Tenant, Admin, MenuItem
+            typeof(TenantSettings), // FK → Tenant (one-to-one)
+            typeof(RefreshToken), // FK → Admin/User
+            typeof(OtpCode), // FK → Admin/User
+            typeof(SentEmailLog), // FK → Tenant
+            typeof(WebhookSubscription), // FK → Tenant
+            // 3. Main entities
+            typeof(Admin), // FK → Tenant
+            typeof(User), // FK → Tenant
+            typeof(Role), // FK → Tenant
+            // 4. Root entity (FK parent of everything above)
+            typeof(Tenant), // Self-referencing FK (ParentTenantId)
         ];
 }

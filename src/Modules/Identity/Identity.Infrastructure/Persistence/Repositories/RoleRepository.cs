@@ -205,4 +205,26 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .Take(maxResults)
             .ToListAsync(ct);
     }
+
+    /// <summary>
+    /// Lightweight count — NO Include(), NO entity loading, just SELECT COUNT(*).
+    /// </summary>
+    public async Task<int> CountAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().AsQueryable(); // NO Include()!
+
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+                return 0;
+            query = query.Where(r =>
+                r.TenantId == null || accessibleTenantIds.Contains(r.TenantId.Value)
+            );
+        }
+
+        return await query.CountAsync(ct);
+    }
 }

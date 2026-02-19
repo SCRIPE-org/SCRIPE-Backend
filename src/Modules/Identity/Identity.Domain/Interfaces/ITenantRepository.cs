@@ -69,4 +69,13 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
         IEnumerable<Guid> parentIds,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Lightweight count of tenants matching filters (NO Include/eager loading).
+    /// Use this instead of GetPagedAsync when only the count is needed.
+    /// </summary>
+    Task<int> CountAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        CancellationToken ct = default
+    );
 }
