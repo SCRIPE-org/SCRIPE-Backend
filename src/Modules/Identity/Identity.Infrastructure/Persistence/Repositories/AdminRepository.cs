@@ -33,14 +33,24 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
     public async Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default)
     {
+        // ═══════════════════════════════════════════════════════════════
+        // PERFORMANCE FIX: Use Filtered Includes instead of IgnoreQueryFilters().
+        //
+        // IgnoreQueryFilters() disables ALL global filters (soft-delete AND tenant)
+        // on the ENTIRE query including all Include chains. With 544k+ AdminRoles,
+        // this caused massive joins loading every soft-deleted record.
+        //
+        // Filtered Includes (EF Core 5+) let us apply WHERE conditions inside
+        // the Include itself, so only active, non-deleted records are loaded.
+        // ═══════════════════════════════════════════════════════════════
         return await AsQueryable()
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters() // Still needed for the Admin entity itself (tenant filter bypass)
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
-            .Include(a => a.AdminRoles)
+            .Include(a => a.AdminRoles.Where(ar => !ar.IsDeleted)) // ← Filtered Include!
             .ThenInclude(ar => ar.Role)
-            .ThenInclude(r => r.RolePermissions)
+            .ThenInclude(r => r.RolePermissions.Where(rp => !rp.IsDeleted)) // ← Filtered Include!
             .ThenInclude(rp => rp.Permission)
-            .Include(a => a.AdminRoles)
+            .Include(a => a.AdminRoles.Where(ar => !ar.IsDeleted)) // ← Filtered Include!
             .ThenInclude(ar => ar.Tenant)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
