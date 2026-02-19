@@ -1,0 +1,334 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
+using FluentAssertions;
+using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
+using Identity.Application.DTOs.Auth;
+using Identity.Application.Options;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
+using NSubstitute;
+using TestCommon.Builders;
+using TestCommon.Helpers;
+
+namespace Identity.Application.Tests;
+
+/// <summary>
+/// Tests for AdminLoginCommandHandler covering all login scenarios.
+/// </summary>
+public class AdminLoginCommandHandlerTests
+{
+    // ──────────────────────────────────────────────
+    // Mocks
+    // ──────────────────────────────────────────────
+    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IRefreshTokenRepository _refreshTokenRepo =
+        Substitute.For<IRefreshTokenRepository>();
+    private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
+    private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IAdminSecurityService _adminSecurityService =
+        Substitute.For<IAdminSecurityService>();
+    private readonly IAdminPermissionCache _permissionCache =
+        Substitute.For<IAdminPermissionCache>();
+    private readonly IAuditService _auditService = Substitute.For<IAuditService>();
+    private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
+    private readonly SecurityOptions _securityOptions = new()
+    {
+        MaxFailedAttempts = 5,
+        LockoutMinutes = 15,
+    };
+
+    private readonly AdminLoginCommandHandler _sut;
+
+    public AdminLoginCommandHandlerTests()
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(_securityOptions);
+
+        // Default localizer behavior: return key as value
+        _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
+
+        _sut = new AdminLoginCommandHandler(
+            _adminRepo,
+            _refreshTokenRepo,
+            _jwtService,
+            _passwordHasher,
+            _unitOfWork,
+            _adminSecurityService,
+            _permissionCache,
+            options,
+            _auditService,
+            _localizer
+        );
+    }
+
+    private AdminLoginCommand CreateCommand(
+        string username = "testadmin",
+        string password = "Password@123"
+    ) => new(username, password, "TestDevice", "127.0.0.1");
+
+    /// <summary>
+    /// Creates a TokenGenerationModel with default values for testing.
+    /// </summary>
+    private static TokenGenerationModel CreateTokenData(
+        List<string>? roles = null,
+        List<string>? permissions = null,
+        Guid? tenantId = null
+    ) =>
+        new(
+            Roles: roles ?? [],
+            Permissions: permissions ?? [],
+            TenantId: tenantId,
+            HierarchyPath: "/",
+            RestrictedFields: new Dictionary<string, List<string>>(),
+            PermissionScopes: new Dictionary<string, string>()
+        );
+
+    /// <summary>
+    /// Sets up mocks for a successful login flow.
+    /// </summary>
+    private void SetupSuccessfulLogin(Admin admin, TokenGenerationModel? tokenData = null)
+    {
+        _adminRepo.GetByUsernameAsync(admin.Username, Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordHasher.Verify(Arg.Any<string>(), admin.PasswordHash).Returns(true);
+        _adminRepo.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _adminSecurityService
+            .ExtractTokenData(admin)
+            .Returns(tokenData ?? CreateTokenData(tenantId: admin.TenantId));
+        _jwtService
+            .GenerateAdminToken(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>()
+            )
+            .Returns("jwt-access-token");
+        _jwtService.GenerateRefreshToken().Returns("jwt-refresh-token");
+    }
+
+    // ──────────────────────────────────────────────
+    // User not found
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_UserNotFound_ReturnsUnauthorized()
+    {
+        _adminRepo
+            .GetByUsernameAsync("unknown", Arg.Any<CancellationToken>())
+            .Returns((Admin?)null);
+
+        var result = await _sut.Handle(CreateCommand("unknown"), CancellationToken.None);
+
+        result.ShouldBeFailure(ErrorCodes.InvalidCredentials);
+        result.Error.Type.Should().Be(ErrorType.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Handle_UserNotFound_AuditsFailedLoginAttempt()
+    {
+        _adminRepo
+            .GetByUsernameAsync("unknown", Arg.Any<CancellationToken>())
+            .Returns((Admin?)null);
+
+        await _sut.Handle(CreateCommand("unknown"), CancellationToken.None);
+
+        await _auditService
+            .Received(1)
+            .LogLoginAttemptAsync(
+                "unknown",
+                false,
+                true,
+                "User not found",
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    // ──────────────────────────────────────────────
+    // Deactivated account
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_DeactivatedAccount_ReturnsUnauthorized()
+    {
+        var admin = new AdminBuilder().WithUsername("blocked").Blocked().Build();
+        _adminRepo.GetByUsernameAsync("blocked", Arg.Any<CancellationToken>()).Returns(admin);
+
+        var result = await _sut.Handle(CreateCommand("blocked"), CancellationToken.None);
+
+        result.ShouldBeFailure(ErrorCodes.AccountDeactivated);
+    }
+
+    // ──────────────────────────────────────────────
+    // Locked out account
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_LockedOutAccount_ReturnsUnauthorized()
+    {
+        var admin = new AdminBuilder()
+            .WithUsername("locked")
+            .LockedOut(DateTime.UtcNow.AddMinutes(10))
+            .Build();
+        _adminRepo.GetByUsernameAsync("locked", Arg.Any<CancellationToken>()).Returns(admin);
+
+        var result = await _sut.Handle(CreateCommand("locked"), CancellationToken.None);
+
+        result.ShouldBeFailure(ErrorCodes.AccountLocked);
+    }
+
+    [Fact]
+    public async Task Handle_ExpiredLockout_ProceedsWithPasswordCheck()
+    {
+        var admin = new AdminBuilder()
+            .WithUsername("expired-lock")
+            .LockedOut(DateTime.UtcNow.AddMinutes(-1)) // Lockout expired
+            .Build();
+        _adminRepo.GetByUsernameAsync("expired-lock", Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordHasher.Verify("Password@123", admin.PasswordHash).Returns(false);
+
+        var result = await _sut.Handle(CreateCommand("expired-lock"), CancellationToken.None);
+
+        // Should proceed past lockout check and fail on password
+        result.ShouldBeFailure(ErrorCodes.InvalidCredentials);
+    }
+
+    // ──────────────────────────────────────────────
+    // Invalid password
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_InvalidPassword_ReturnsUnauthorized()
+    {
+        var admin = new AdminBuilder().WithUsername("admin1").Build();
+        _adminRepo.GetByUsernameAsync("admin1", Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
+
+        var result = await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
+
+        result.ShouldBeFailure(ErrorCodes.InvalidCredentials);
+    }
+
+    [Fact]
+    public async Task Handle_InvalidPassword_IncrementsFailedAttempts()
+    {
+        var admin = new AdminBuilder().WithUsername("admin1").WithFailedAttempts(0).Build();
+        _adminRepo.GetByUsernameAsync("admin1", Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
+
+        await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
+
+        admin.FailedLoginAttempts.Should().Be(1);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_MaxFailedAttempts_LocksAccount()
+    {
+        var admin = new AdminBuilder()
+            .WithUsername("admin1")
+            .WithFailedAttempts(_securityOptions.MaxFailedAttempts - 1)
+            .Build();
+        _adminRepo.GetByUsernameAsync("admin1", Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
+
+        await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
+
+        admin.LockoutEnd.Should().NotBeNull();
+        admin.LockoutEnd.Should().BeAfter(DateTime.UtcNow);
+    }
+
+    // ──────────────────────────────────────────────
+    // 2FA required
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_TwoFactorEnabled_ReturnsChallengeResponse()
+    {
+        var admin = new AdminBuilder().WithUsername("admin2fa").With2FA().Build();
+        _adminRepo.GetByUsernameAsync("admin2fa", Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordHasher.Verify("Password@123", admin.PasswordHash).Returns(true);
+
+        var result = await _sut.Handle(CreateCommand("admin2fa"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Requires2FA.Should().BeTrue();
+        result.Value.AccessToken.Should().BeNull();
+    }
+
+    // ──────────────────────────────────────────────
+    // Successful login
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_ValidCredentials_ReturnsTokens()
+    {
+        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        SetupSuccessfulLogin(admin);
+
+        var result = await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
+
+        result.ShouldBeSuccess();
+        result.Value.AccessToken.Should().Be("jwt-access-token");
+        result.Value.RefreshToken.Should().Be("jwt-refresh-token");
+        result.Value.Requires2FA.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ValidCredentials_ResetsFailedAttempts()
+    {
+        var admin = new AdminBuilder().WithUsername("goodadmin").WithFailedAttempts(3).Build();
+        SetupSuccessfulLogin(admin);
+
+        await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
+
+        admin.FailedLoginAttempts.Should().Be(0);
+        admin.LastLoginAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Handle_ValidCredentials_StoresRefreshToken()
+    {
+        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        SetupSuccessfulLogin(admin);
+
+        await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
+
+        await _refreshTokenRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<RefreshToken>(rt =>
+                    rt.Token == "jwt-refresh-token" && rt.AdminId == admin.Id
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task Handle_ValidCredentials_PrimesPermissionCache()
+    {
+        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        var tokenData = CreateTokenData(
+            roles: ["Admin"],
+            permissions: ["admins.view"],
+            tenantId: admin.TenantId
+        );
+        SetupSuccessfulLogin(admin, tokenData);
+
+        await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
+
+        _permissionCache
+            .Received(1)
+            .PrimeCache(
+                admin.Id,
+                Arg.Is<IReadOnlyList<string>>(r => r.Contains("Admin")),
+                Arg.Is<IReadOnlyList<string>>(p => p.Contains("admins.view")),
+                Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
+                Arg.Any<IReadOnlyDictionary<string, string>?>()
+            );
+    }
+}
