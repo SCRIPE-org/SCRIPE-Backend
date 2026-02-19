@@ -1,19 +1,31 @@
 # Getting Started
 
+> From zero to running API in under 5 minutes.
+
+---
+
 ## Prerequisites
 
-- .NET 10 SDK
-- SQL Server, Oracle, or PostgreSQL
-- Visual Studio 2022 / VS Code / Rider
+| Requirement | Version | Check Command |
+|-------------|---------|--------------|
+| **.NET SDK** | 8.0+ | `dotnet --version` |
+| **Database** | SQL Server 2019+, Oracle 19c+, or PostgreSQL 14+ | — |
+| **IDE** | Visual Studio 2022, VS Code, or JetBrains Rider | — |
+| **EF Core CLI** (optional) | Latest | `dotnet tool install --global dotnet-ef` |
+| **Docker** (optional) | 24+ | `docker --version` |
+
+---
 
 ## Quick Start
 
-### 1. Clone & Configure
+### 1. Clone & Open
 
 ```bash
 git clone <repository-url>
-cd Template.CQRS
+cd NEXORA-Backend
 ```
+
+Open `NEXORA-Backend.sln` in your IDE.
 
 ### 2. Configure Database
 
@@ -23,67 +35,129 @@ Edit `src/Host/API/appsettings.json`:
 {
   "Database": {
     "Provider": "SqlServer",
-    "ConnectionString": "Server=.;Database=TemplateCQRS;Trusted_Connection=True;TrustServerCertificate=True"
+    "ConnectionString": "Server=.;Database=NEXORA;Trusted_Connection=True;TrustServerCertificate=True"
   }
 }
 ```
 
-### 3. Run
+**Other databases:**
 
-```bash
-dotnet run --project src/Host/API/API.csproj
+```json
+// PostgreSQL
+{ "Provider": "PostgreSQL", "ConnectionString": "Host=localhost;Database=nexora;Username=admin;Password=secret" }
+
+// Oracle
+{ "Provider": "Oracle", "ConnectionString": "User Id=admin;Password=secret;Data Source=localhost:1521/NEXORA" }
 ```
 
-### 4. Open Swagger
+### 3. Apply Migrations
 
-Navigate to: `https://localhost:5001` (or `http://localhost:5000`)
+```bash
+dotnet ef database update \
+  -p src/Modules/Identity/Identity.Infrastructure \
+  -s src/Host/API
+```
 
-### 5. Login
+This creates all tables, seeds permissions, and creates the default super admin.
 
-**Default Admin:**
+### 4. Run the API
 
-- Username: `superadmin`
-- Password: `Admin@123`
+```bash
+dotnet run --project src/Host/API
+```
+
+### 5. Open Swagger
+
+Navigate to `https://localhost:5001/swagger` — you'll see all 18 controllers with ~119 endpoints.
+
+### 6. Login
+
+**Default Super Admin:**
+
+| Field | Value |
+|-------|-------|
+| Email | `superadmin@nexora.com` |
+| Password | `Admin@123` |
+
+---
 
 ## Project Structure
 
 ```
-src/
-├── Core/                      # Shared Kernel
-│   ├── Core.Domain/          # Base entities, interfaces
-│   ├── Core.Application/     # CQRS, behaviors, authorization
-│   └── Core.Infrastructure/  # Database, services
-├── Modules/
-│   └── Identity/             # Authentication module
-│       ├── Identity.Domain/
-│       ├── Identity.Application/
-│       └── Identity.Infrastructure/
-└── Host/
-    └── API/                  # Entry point, controllers
+NEXORA-Backend/
+├── src/
+│   ├── Core/                          # Shared Kernel (no business logic)
+│   │   ├── Core.Domain/              # Base entities, value objects, interfaces
+│   │   ├── Core.Application/         # CQRS abstractions, pipeline behaviors, validation
+│   │   └── Core.Infrastructure/      # EF Core, caching, email, storage, resilience
+│   ├── Modules/
+│   │   └── Identity/                 # Identity & Access Management module
+│   │       ├── Identity.Domain/      # Admin, Role, Tenant, Permission entities
+│   │       ├── Identity.Application/ # Commands, Queries, Handlers, DTOs
+│   │       └── Identity.Infrastructure/ # Repositories, DbContext, Migrations
+│   └── Host/
+│       └── API/                      # Entry point — Controllers, Middleware, DI
+├── tests/                             # Unit & integration tests
+├── docs/                              # This documentation
+├── docker-compose.yml                 # Multi-service Docker setup
+├── docker-compose.monolith.yml        # Single-service Docker setup
+└── Dockerfile                         # API container image
 ```
 
-## Key Concepts
+---
+
+## Key Architecture Concepts
 
 ### CQRS Pattern
 
-- **Commands**: Write operations (create, update, delete)
-- **Queries**: Read operations (get, list, search)
-- All return `Result<T>` for error handling
+Every operation is either a **Command** (write) or **Query** (read):
+
+```
+Command: CreateAdminCommand → CreateAdminHandler → Result<AdminResponse>
+Query:   GetAdminsQuery     → GetAdminsHandler   → Result<PagedResult<AdminResponse>>
+```
+
+All handlers return `Result<T>` — no exceptions for business logic errors.
+
+### MediatR Pipeline
+
+Every command/query passes through:
+
+```
+Request → ValidationBehavior → AuthorizationBehavior → CachingBehavior → Handler → Response
+```
 
 ### Dynamic RBAC
 
-- Permissions are created at runtime
-- Roles are assigned permissions
-- Admins are assigned roles (optionally scoped to tenants)
+- Permissions are **system-seeded** (e.g., `admins.view`, `roles.create`)
+- Roles are **tenant-scoped** — each tenant has its own roles
+- Admins are assigned roles → inheriting their permissions
+- Protected admins have locked permissions that cannot be removed
 
 ### Multi-Database
 
-- Just change `appsettings.json`
-- Supports SQL Server, Oracle, PostgreSQL
-- Bool/Guid handling is automatic
+Change `appsettings.json` → run migrations → done. No code changes needed.
+
+---
+
+## Docker Quick Start
+
+```bash
+# PostgreSQL + Redis + API
+docker-compose up -d
+
+# Or monolith mode
+docker-compose -f docker-compose.monolith.yml up -d
+```
+
+---
 
 ## Next Steps
 
-- [Add a new module](tutorials/01-add-new-module.md)
-- [Understand the architecture](architecture.md)
-- [Configure database](database-configuration.md)
+| Goal | Guide |
+|------|-------|
+| Understand the architecture | [Architecture Overview](architecture.md) |
+| Add a new business module | [Tutorial: Add a Module](tutorials/01-add-new-module.md) |
+| Configure multi-database | [Database Configuration](database-configuration.md) |
+| Explore all features | [Feature Documentation](README.md#feature-documentation) |
+| Deep technical reference | [Technical Reference](TECHNICAL_REFERENCE.md) |

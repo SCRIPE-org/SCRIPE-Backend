@@ -1,21 +1,38 @@
-# Template.CQRS Documentation
+# NEXORA Backend Documentation
 
-> Comprehensive documentation for the .NET 10 CQRS Modular Monolith Template
+> Comprehensive documentation for the .NET 8 CQRS Modular Monolith Backend — 18 controllers, ~119 endpoints, multi-database, multi-tenant.
 
-## Quick Links
+---
 
-- **[📋 Full Summary](../SUMMARY.md)** — Everything in one page
-- **[🚀 Getting Started](getting-started.md)** — Setup in 5 minutes
-- **[🗄️ Database Config](database-configuration.md)** — Multi-database support
+## Quick Start
+
+| Step | Command |
+|------|---------|
+| 1. Configure DB | Edit `src/Host/API/appsettings.json` → set `Database.Provider` and `ConnectionString` |
+| 2. Run migrations | `dotnet ef database update -p src/Modules/Identity/Identity.Infrastructure -s src/Host/API` |
+| 3. Start API | `dotnet run --project src/Host/API` |
+| 4. Open Swagger | Navigate to `https://localhost:5001/swagger` |
+| 5. Login | Default admin: `superadmin` / `Admin@123` |
+
+- **[🚀 Full Getting Started Guide](getting-started.md)**
+- **[🗄️ Database Configuration](database-configuration.md)**
+- **[📋 Full Summary](../SUMMARY.md)**
 
 ---
 
 ## Architecture
 
-- [Architecture Overview](architecture.md) — CQRS, DDD, layers
-- [Technical Reference](TECHNICAL_REFERENCE.md) — Deep dive: security, pipeline, tenancy
-- [Deep Internal Analysis](deep-analysis.md) — 🧠 For architects & seniors
-- [Authorization System](authorization.md) — Dynamic RBAC, permissions, guards
+| Document | Description | Depth |
+|----------|-------------|-------|
+| [Architecture Overview](architecture.md) | CQRS, DDD, Clean Architecture layers | Deep |
+| [Technical Reference](TECHNICAL_REFERENCE.md) | Security pipeline, tenancy, middleware | Deep |
+| [Deep Internal Analysis](deep-analysis.md) | For architects & senior engineers | Expert |
+| [Authorization System](authorization.md) | Dynamic RBAC, permission flow, guards | Deep |
+| [Specification Pattern](specification-pattern.md) | Query encapsulation, composable specs | Deep |
+| [Cloud Storage](cloud-storage-abstraction.md) | Multi-provider blob storage | Deep |
+| [Database Seeder](database-seeder-architecture.md) | Seed data architecture, DevSeeder | Deep |
+| [Messaging Center](messaging-communication-center.md) | Email queues, notification hubs | Deep |
+| [Webhook System](webhook-system.md) | Subscriptions, HMAC, retry policies | Very deep |
 
 ---
 
@@ -23,44 +40,63 @@
 
 Detailed per-feature deep dives explaining how each feature works end-to-end:
 
-| Feature | Guide | Description |
-|---------|-------|-------------|
-| 🔐 Authentication | [authentication.md](features/authentication.md) | Admin login, JWT, refresh, logout |
-| 🛡️ Two-Factor Auth | [two-factor-auth.md](features/two-factor-auth.md) | TOTP setup, verify, disable, backup codes |
+### Security & Authentication
+
+| Feature | Guide | Endpoints |
+|---------|-------|-----------|
+| 🔐 Authentication | [authentication.md](features/authentication.md) | Login, JWT, refresh, logout |
+| 🛡️ Two-Factor Auth | [two-factor-auth.md](features/two-factor-auth.md) | TOTP setup, verify, backup codes |
 | 📱 Sessions | [session-management.md](features/session-management.md) | Active sessions, revoke |
-| 👤 Profile | [profile-management.md](features/profile-management.md) | GetMe, update, avatar, change password |
-| 👥 Admin Management | [admin-management.md](features/admin-management.md) | CRUD, bulk ops, roles, impersonation, transfer |
+| 🛡️ Defense-in-Depth | [defense-in-depth.md](features/defense-in-depth.md) | CSRF, rate limiting, replay protection |
+
+### Entity Management
+
+| Feature | Guide | Endpoints |
+|---------|-------|-----------|
+| 👥 Admin Management | [admin-management.md](features/admin-management.md) | CRUD, bulk ops, impersonation, transfer |
+| 👤 Profile | [profile-management.md](features/profile-management.md) | GetMe, update, avatar, password |
 | 🎭 Role Management | [role-management.md](features/role-management.md) | CRUD, permissions, clone |
-| 🔑 Permissions | [permission-system.md](features/permission-system.md) | Seeded perms, categories, RBAC flow |
-| 🏢 Tenant Management | [tenant-management.md](features/tenant-management.md) | CRUD, hierarchy, settings, permissions, logo |
+| 🔑 Permissions | [permission-system.md](features/permission-system.md) | Seeded perms, categories, RBAC |
+| 🏢 Tenant Management | [tenant-management.md](features/tenant-management.md) | Hierarchy, settings, permissions, logo |
+| 👤 User Auth | [user-authentication.md](features/user-authentication.md) | Register, verify, external providers |
+
+### Platform Features
+
+| Feature | Guide | Endpoints |
+|---------|-------|-----------|
 | 📋 Menu System | [menu-system.md](features/menu-system.md) | CRUD, reorder, visibility, overrides |
-| 📊 Dashboard | [dashboard-analytics.md](features/dashboard-analytics.md) | KPIs, charts, security events, exports |
+| 📊 Dashboard | [dashboard-analytics.md](features/dashboard-analytics.md) | KPIs, charts, security events |
 | 📜 Audit Logging | [audit-logging.md](features/audit-logging.md) | Pipeline, search, detail, export |
 | 🗑️ Recycle Bin | [recycle-bin.md](features/recycle-bin.md) | Soft delete, restore, bulk restore |
-| 📁 File Management | [file-management.md](features/file-management.md) | Upload, download, resumable, sessions |
-| 👤 User Auth | [user-authentication.md](features/user-authentication.md) | Register, verify, external providers, 2FA |
-| 🔗 Distributed Systems | [distributed-systems.md](features/distributed-systems.md) | Event bus, outbox, locking, sagas, resilience |
-| 🔀 Mono ↔ Micro Toggle | [mono-micro-toggle.md](features/mono-micro-toggle.md) | Architecture mode, per-module DB, YARP gateway, Docker |
-| 🛡️ Defense-in-Depth | [defense-in-depth.md](features/defense-in-depth.md) | CSRF, per-user rate limiting, replay protection |
+| 📁 File Management | [file-management.md](features/file-management.md) | Upload, download, resumable |
+| 🔔 Notifications | [notification-center.md](features/notification-center.md) | Real-time, read/unread, SignalR |
+
+### Infrastructure
+
+| Feature | Guide | Endpoints |
+|---------|-------|-----------|
+| 🔗 Distributed Systems | [distributed-systems.md](features/distributed-systems.md) | Event bus, outbox, locking, sagas |
+| 🔀 Mono ↔ Micro | [mono-micro-toggle.md](features/mono-micro-toggle.md) | Per-module DB, YARP gateway, Docker |
+| 📡 Observability | [observability.md](features/observability.md) | Logging, tracing, health checks |
 
 ---
 
 ## Tutorials
 
-Step-by-step guides for extending the template:
+Step-by-step guides for extending the platform:
 
-| # | Tutorial | What You'll Learn |
-|---|----------|------------------|
-| 1 | [Add a Module](tutorials/01-add-new-module.md) | Create a complete new module |
-| 2 | [Add an Entity](tutorials/02-add-entity.md) | Domain entities & repositories |
-| 3 | [Add a Command](tutorials/03-add-command.md) | CQRS write operations |
-| 4 | [Add a Query](tutorials/04-add-query.md) | CQRS read operations |
-| 5 | [Add a Permission](tutorials/05-add-permission.md) | Dynamic RBAC |
-| 6 | [Add an API Endpoint](tutorials/06-add-api-endpoint.md) | Controllers & routing |
+| # | Tutorial | What You'll Build | Lines |
+|---|----------|------------------|-------|
+| 1 | [Add a Module](tutorials/01-add-new-module.md) | Complete new business module | 306 |
+| 2 | [Add an Entity](tutorials/02-add-entity.md) | Domain entities & repositories | 122 |
+| 3 | [Add a Command](tutorials/03-add-command.md) | CQRS write operations | 167 |
+| 4 | [Add a Query](tutorials/04-add-query.md) | CQRS read operations | 197 |
+| 5 | [Add a Permission](tutorials/05-add-permission.md) | Dynamic RBAC permissions | 155 |
+| 6 | [Add an API Endpoint](tutorials/06-add-api-endpoint.md) | Controllers & routing | 229 |
 
 ---
 
-## Other
+## Other Resources
 
 - [Database Configuration](database-configuration.md) — SQL Server, Oracle, PostgreSQL setup
-- [Migration Guide](migration-guide.md) — Database migration patterns
+- [Migration Guide](migration-guide.md) — Create, apply, and rollback migrations
