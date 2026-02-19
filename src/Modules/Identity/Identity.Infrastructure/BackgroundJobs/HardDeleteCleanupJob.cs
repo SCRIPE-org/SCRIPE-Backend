@@ -72,6 +72,39 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
                 adminsUnlocked
             );
         }
+
+        // ═══════════════════════════════════════════════════════════════
+        // FIX: ORA-02292 - Tenant self-referencing FK (ParentTenantId).
+        // Must delete leaf tenants (no children) first, then parents.
+        // We do this iteratively because the hierarchy can be N levels deep.
+        // ═══════════════════════════════════════════════════════════════
+        var totalTenantsDeleted = 0;
+        var maxIterations = 20; // Safety limit for deep hierarchies
+
+        for (var i = 0; i < maxIterations; i++)
+        {
+            // Delete only soft-deleted tenants that have NO child tenants (leaf nodes)
+            var deleted = await Context
+                .Tenants.Where(t => t.IsDeleted && t.DeletedAt < cutoffDate)
+                .Where(t => !Context.Tenants.Any(child => child.ParentTenantId == t.Id))
+                .OrderBy(t => t.DeletedAt)
+                .Take(Options.BatchSize)
+                .ExecuteDeleteAsync(ct);
+
+            if (deleted == 0)
+                break; // No more leaf tenants to delete
+
+            totalTenantsDeleted += deleted;
+        }
+
+        if (totalTenantsDeleted > 0)
+        {
+            Logger.LogInformation(
+                "[{JobId}] Pre-cleaned {Count} Tenant records (leaf-first to avoid FK violation)",
+                JobId,
+                totalTenantsDeleted
+            );
+        }
     }
 
     /// <summary>

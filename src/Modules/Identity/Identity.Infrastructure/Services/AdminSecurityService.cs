@@ -12,19 +12,19 @@ public sealed class AdminSecurityService : IAdminSecurityService
 {
     public TokenGenerationModel ExtractTokenData(Admin admin)
     {
-        var activeRoles = admin
-            .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-            .ToList();
+        // GetWithRolesAsync projection already filters:
+        //   - !IsDeleted (at SQL level)
+        //   - IsActive   (at SQL level)
+        //   - ExpiresAt   (at SQL level)
+        // So admin.AdminRoles contains ONLY active, non-deleted, non-expired roles.
+        var activeRoles = admin.AdminRoles.ToList();
 
         // Extract role codes
         var roles = activeRoles.Select(ar => ar.Role.Code).Distinct().ToList();
 
-        // Extract permissions
-        // NOTE: Must filter RolePermissions by !IsDeleted because GetWithRolesAsync
-        // uses IgnoreQueryFilters() which disables the soft-delete filter on ALL entities
+        // Extract permissions (RolePermissions already filtered !IsDeleted at DB level)
         var permissions = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions.Where(rp => !rp.IsDeleted))
+            .SelectMany(ar => ar.Role.RolePermissions)
             .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
             .Distinct()
             .ToList();
@@ -50,9 +50,8 @@ public sealed class AdminSecurityService : IAdminSecurityService
         }
 
         // Extract restricted fields for field-level security
-        // Same IsDeleted filter needed here
         var restrictedFields = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions.Where(rp => !rp.IsDeleted))
+            .SelectMany(ar => ar.Role.RolePermissions)
             .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
             .GroupBy(rp => rp.Permission.Resource.ToLowerInvariant())
             .ToDictionary(
@@ -64,9 +63,8 @@ public sealed class AdminSecurityService : IAdminSecurityService
             );
 
         // Extract permission scope overrides
-        // Same IsDeleted filter needed here
         var permissionScopes = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions.Where(rp => !rp.IsDeleted))
+            .SelectMany(ar => ar.Role.RolePermissions)
             .Where(rp => !string.IsNullOrEmpty(rp.ScopeOverride))
             .GroupBy(rp =>
                 $"{rp.Permission.Resource.ToLowerInvariant()}.{rp.Permission.Action.ToLowerInvariant()}"
