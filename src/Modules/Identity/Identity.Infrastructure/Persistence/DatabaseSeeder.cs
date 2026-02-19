@@ -23,11 +23,17 @@ public class DatabaseSeeder : IHostedService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<DatabaseSeeder> _logger;
+    private readonly IHostEnvironment _environment;
 
-    public DatabaseSeeder(IServiceProvider serviceProvider, ILogger<DatabaseSeeder> logger)
+    public DatabaseSeeder(
+        IServiceProvider serviceProvider,
+        ILogger<DatabaseSeeder> logger,
+        IHostEnvironment environment
+    )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
+        _environment = environment;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -61,6 +67,19 @@ public class DatabaseSeeder : IHostedService
 
         // 5. Message Templates — seed once (only if table is empty)
         await MessageTemplateSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
+
+        // 6. Dev-only seeder — massive data for performance testing
+        if (_environment.IsDevelopment())
+        {
+            _logger.LogInformation("Development environment detected — running DevSeeder...");
+            await DevSeeder.SeedAsync(
+                context,
+                passwordHasher,
+                allPermissions,
+                _logger,
+                cancellationToken
+            );
+        }
 
         _logger.LogInformation("Database seeding complete");
     }
