@@ -171,7 +171,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,        };
+            IpAddress = request.IpAddress,
+        };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
@@ -182,8 +183,14 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Audit successful login
-        await _auditService.LogLoginAttemptAsync(request.Username, true, true, null, ct);
+        // Fire-and-forget: don't block login response for audit write
+        _ = _auditService.LogLoginAttemptAsync(
+            request.Username,
+            true,
+            true,
+            null,
+            CancellationToken.None
+        );
 
         return new TokenResponse(
             AccessToken: accessToken,

@@ -129,7 +129,7 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
             typeof(Admin), // FK → Tenant
             typeof(User), // FK → Tenant
             typeof(Role), // FK → Tenant
-            // 4. Root entity (FK parent of everything above)
-            typeof(Tenant), // Self-referencing FK (ParentTenantId)
+            // Tenant is NOT listed here — PreCleanupAsync handles it
+            // leaf-first to avoid self-referencing FK (ParentTenantId)
         ];
 }
