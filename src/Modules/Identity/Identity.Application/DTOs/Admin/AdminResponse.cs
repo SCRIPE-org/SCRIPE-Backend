@@ -30,5 +30,11 @@ public sealed record AdminResponse(
     int? BackupCodesRemaining = null,
     bool IsPasswordExpired = false,
     int? DaysUntilPasswordExpiry = null,
-    DateTime? PasswordLastChanged = null
+    DateTime? PasswordLastChanged = null,
+    /// <summary>
+    /// Restricted fields per resource for the current user's role(s).
+    /// Key = resource name (e.g. "admins"), Value = list of restricted field names.
+    /// Used by the frontend to hide columns in CRUD views.
+    /// </summary>
+    IReadOnlyDictionary<string, List<string>>? RestrictedFields = null
 );

@@ -60,6 +60,17 @@ public sealed class GetCurrentAdminQueryHandler : IQueryHandler<GetCurrentAdminQ
         }
 
         var response = _mapper.Map<AdminResponse>(admin);
+
+        // Inject restricted fields from current user's cached permissions
+        var restrictedFields = _currentUser.RestrictedFields;
+        if (restrictedFields != null && restrictedFields.Count > 0)
+        {
+            response = response with
+            {
+                RestrictedFields = new Dictionary<string, List<string>>(restrictedFields),
+            };
+        }
+
         _cache.Set(cacheKey, response, TimeSpan.FromSeconds(30));
         return response;
     }
