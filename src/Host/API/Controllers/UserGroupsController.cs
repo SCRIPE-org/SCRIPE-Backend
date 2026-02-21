@@ -330,4 +330,82 @@ public class UserGroupsController : ControllerBase
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
+
+    // ═══════════════════════════════════════════════════════════
+    // COMMANDS — BULK OPERATIONS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Bulk activate user groups by IDs
+    /// </summary>
+    [HttpPost("bulk/activate")]
+    [PermissionRequired("user_groups.update")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkActivate([FromBody] List<Guid> ids)
+    {
+        var count = await _mediator.Send(new BulkUpdateUserGroupsStatusCommand(ids, true));
+        return Ok(count);
+    }
+
+    /// <summary>
+    /// Bulk deactivate user groups by IDs
+    /// </summary>
+    [HttpPost("bulk/deactivate")]
+    [PermissionRequired("user_groups.update")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkDeactivate([FromBody] List<Guid> ids)
+    {
+        var count = await _mediator.Send(new BulkUpdateUserGroupsStatusCommand(ids, false));
+        return Ok(count);
+    }
+
+    /// <summary>
+    /// Bulk delete user groups by IDs
+    /// </summary>
+    [HttpPost("bulk/delete")]
+    [PermissionRequired("user_groups.delete")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkDelete([FromBody] List<Guid> ids)
+    {
+        var count = await _mediator.Send(new BulkDeleteUserGroupsCommand(ids));
+        return Ok(count);
+    }
+
+    /// <summary>
+    /// Bulk activate all user groups matching filter
+    /// </summary>
+    [HttpPost("bulk/activate-all")]
+    [PermissionRequired("user_groups.update")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkActivateAll([FromBody] BulkUserGroupsFilterRequest filter)
+    {
+        var count = await _mediator.Send(new BulkUpdateAllUserGroupsStatusCommand(filter, true));
+        return Ok(count);
+    }
+
+    /// <summary>
+    /// Bulk deactivate all user groups matching filter
+    /// </summary>
+    [HttpPost("bulk/deactivate-all")]
+    [PermissionRequired("user_groups.update")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkDeactivateAll(
+        [FromBody] BulkUserGroupsFilterRequest filter
+    )
+    {
+        var count = await _mediator.Send(new BulkUpdateAllUserGroupsStatusCommand(filter, false));
+        return Ok(count);
+    }
+
+    /// <summary>
+    /// Bulk delete all user groups matching filter
+    /// </summary>
+    [HttpPost("bulk/delete-all")]
+    [PermissionRequired("user_groups.delete")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> BulkDeleteAll([FromBody] BulkUserGroupsFilterRequest filter)
+    {
+        var count = await _mediator.Send(new BulkDeleteAllUserGroupsCommand(filter));
+        return Ok(count);
+    }
 }

@@ -252,4 +252,39 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
                 ct
             );
     }
+
+    public async Task<int> BulkDeleteAsync(
+        IEnumerable<Guid> groupIds,
+        CancellationToken ct = default
+    )
+    {
+        var groupIdList = groupIds.ToList();
+        if (groupIdList.Count == 0)
+            return 0;
+
+        return await AsQueryable()
+            .Where(g => !g.IsDeleted && groupIdList.Contains(g.Id))
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(g => g.IsDeleted, true)
+                        .SetProperty(g => g.DeletedAt, DateTime.UtcNow),
+                ct
+            );
+    }
+
+    public async Task<int> BulkUpdateStatusAsync(
+        IEnumerable<Guid> groupIds,
+        bool isActive,
+        CancellationToken ct = default
+    )
+    {
+        var groupIdList = groupIds.ToList();
+        if (groupIdList.Count == 0)
+            return 0;
+
+        return await AsQueryable()
+            .Where(g => !g.IsDeleted && groupIdList.Contains(g.Id))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.IsActive, isActive), ct);
+    }
 }

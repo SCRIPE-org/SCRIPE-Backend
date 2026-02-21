@@ -97,4 +97,9 @@ public interface IRoleRepository : IRepository<Role, Guid>
         IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Bulk soft delete roles by their IDs, skipping system and undeletable roles.
+    /// </summary>
+    Task<int> BulkDeleteAsync(IEnumerable<Guid> roleIds, CancellationToken ct = default);
 }

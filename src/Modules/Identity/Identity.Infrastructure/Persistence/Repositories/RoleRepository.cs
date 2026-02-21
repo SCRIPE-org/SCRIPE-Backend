@@ -236,4 +236,25 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
 
         return await query.CountAsync(ct);
     }
+
+    public async Task<int> BulkDeleteAsync(
+        IEnumerable<Guid> roleIds,
+        CancellationToken ct = default
+    )
+    {
+        var roleIdList = roleIds.ToList();
+        if (roleIdList.Count == 0)
+            return 0;
+
+        // Delete roles that match the IDs, and are not system roles, and are deletable
+        return await AsQueryable()
+            .Where(r => !r.IsDeleted && roleIdList.Contains(r.Id) && !r.IsSystem && r.IsDeletable)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(r => r.IsDeleted, true)
+                        .SetProperty(r => r.DeletedAt, DateTime.UtcNow),
+                ct
+            );
+    }
 }

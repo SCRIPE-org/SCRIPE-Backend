@@ -97,4 +97,18 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
         Guid? deletedBy = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Bulk soft delete user groups by their IDs.
+    /// </summary>
+    Task<int> BulkDeleteAsync(IEnumerable<Guid> groupIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Bulk update the IsActive status of user groups by their IDs.
+    /// </summary>
+    Task<int> BulkUpdateStatusAsync(
+        IEnumerable<Guid> groupIds,
+        bool isActive,
+        CancellationToken ct = default
+    );
 }
