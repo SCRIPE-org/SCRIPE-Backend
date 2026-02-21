@@ -33,12 +33,10 @@ public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGr
 
     public async Task<Result<string>> Handle(CreateUserGroupCommand request, CancellationToken ct)
     {
+        // TenantId is optional — null means a system-level group (like system roles)
         Guid? tenantId = request.TenantId;
 
-        if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed, "TenantId is required");
-
-        if (await _repo.CodeExistsInTenantAsync(request.Code, tenantId.Value, ct: ct))
+        if (await _repo.CodeExistsInTenantAsync(request.Code, tenantId, ct: ct))
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
@@ -54,7 +52,7 @@ public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGr
             Code = request.Code,
             DescriptionEn = request.DescriptionEn,
             DescriptionAr = request.DescriptionAr,
-            TenantId = tenantId.Value,
+            TenantId = tenantId,
             IsActive = true,
         };
 

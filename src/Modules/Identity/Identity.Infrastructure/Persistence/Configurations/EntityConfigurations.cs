@@ -406,6 +406,7 @@ public class UserGroupConfiguration : IEntityTypeConfiguration<UserGroup>
             .HasOne(g => g.Tenant)
             .WithMany(t => t.UserGroups)
             .HasForeignKey(g => g.TenantId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

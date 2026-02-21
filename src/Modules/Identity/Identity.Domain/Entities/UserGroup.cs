@@ -33,9 +33,9 @@ public class UserGroup : AuditableEntity<Guid>
     public string? DescriptionAr { get; set; }
 
     /// <summary>
-    /// The tenant this group belongs to. Every group is scoped to exactly one tenant.
+    /// The tenant this group belongs to. Null for system-level groups (like system roles).
     /// </summary>
-    public Guid TenantId { get; set; }
+    public Guid? TenantId { get; set; }
 
     /// <summary>
     /// When false, the group stops granting roles to members but keeps them enrolled.
@@ -44,7 +44,7 @@ public class UserGroup : AuditableEntity<Guid>
     public bool IsActive { get; set; } = true;
 
     // Navigation
-    public virtual Tenant Tenant { get; set; } = null!;
+    public virtual Tenant? Tenant { get; set; }
     public virtual ICollection<AdminUserGroup> AdminUserGroups { get; set; } = [];
     public virtual ICollection<UserGroupRole> UserGroupRoles { get; set; } = [];
     public virtual ICollection<UserGroupRestriction> UserGroupRestrictions { get; set; } = [];

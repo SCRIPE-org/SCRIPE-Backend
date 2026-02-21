@@ -92,7 +92,7 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
 
     public async Task<bool> CodeExistsInTenantAsync(
         string code,
-        Guid tenantId,
+        Guid? tenantId,
         Guid? excludeId = null,
         CancellationToken ct = default
     )
@@ -240,7 +240,9 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             return 0;
 
         return await AsQueryable()
-            .Where(g => !g.IsDeleted && tenantIdList.Contains(g.TenantId))
+            .Where(g =>
+                !g.IsDeleted && g.TenantId.HasValue && tenantIdList.Contains(g.TenantId.Value)
+            )
             .ExecuteUpdateAsync(
                 setters =>
                     setters

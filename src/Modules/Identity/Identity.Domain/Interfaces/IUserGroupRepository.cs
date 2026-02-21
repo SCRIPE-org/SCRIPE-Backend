@@ -47,7 +47,7 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
     /// </summary>
     Task<bool> CodeExistsInTenantAsync(
         string code,
-        Guid tenantId,
+        Guid? tenantId,
         Guid? excludeId = null,
         CancellationToken ct = default
     );
