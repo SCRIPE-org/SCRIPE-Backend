@@ -4,18 +4,22 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
 /// Handler for TransferProtectionCommand.
-/// Transfers the IsProtected flag from one admin to another.
-/// Both admins must be in the same scope (same tenant or both system admins).
+/// Transfers the IsProtected flag from the current protected admin to the target admin.
+/// Automatically assigns the Tenant Super Admin role to the target admin to prevent Guardian Rule A-003 violations.
 /// </summary>
 public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferProtectionCommand>
 {
     private readonly IAdminRepository _adminRepository;
+    private readonly IRoleRepository _roleRepository;
+    private readonly ITenantGuardianService _guardianService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
@@ -23,6 +27,8 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
 
     public TransferProtectionCommandHandler(
         IAdminRepository adminRepository,
+        IRoleRepository roleRepository,
+        ITenantGuardianService guardianService,
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
@@ -30,6 +36,8 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
     )
     {
         _adminRepository = adminRepository;
+        _roleRepository = roleRepository;
+        _guardianService = guardianService;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
@@ -38,36 +46,30 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
 
     public async Task<Result> Handle(TransferProtectionCommand request, CancellationToken ct)
     {
-        // Decrypt IDs
-        var fromId = _idEncryption.Decrypt(request.FromAdminId);
+        // Decrypt ID
         var toId = _idEncryption.Decrypt(request.ToAdminId);
 
-        if (fromId == Guid.Empty || toId == Guid.Empty)
+        if (toId == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
 
-        if (fromId == toId)
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = _l.Entity("admin") }]
-            );
-
-        // Load both admins
-        var fromAdmin = await _adminRepository.GetByIdAsync(fromId, ct);
-        var toAdmin = await _adminRepository.GetByIdAsync(toId, ct);
-
-        if (fromAdmin == null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        // Load target admin
+        var toAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(toId, ct);
         if (toAdmin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        // Source must be protected
-        if (!fromAdmin.IsProtected)
+        // Load the currently protected admin for this tenant scope
+        var fromAdmin = await _adminRepository.GetProtectedAdminAsync(toAdmin.TenantId, ct);
+
+        if (fromAdmin == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l["admin.noProtectedAdminFound"]);
+
+        if (fromAdmin.Id == toAdmin.Id)
             return Error.Validation(
-                ErrorCodes.AdminProtected,
-                _l["admin.cannotDeactivateProtected"]
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = _l.Entity("admin") }]
             );
 
         // Target must not already be protected
@@ -77,21 +79,48 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
                 _l["entity.alreadyExists", new { entity = _l.Entity("admin") }]
             );
 
-        // Both must be in the same scope (same tenant or both system-level)
-        if (fromAdmin.TenantId != toAdmin.TenantId)
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["role.fallbackMustBeSameTenant"]
-            );
+        // Find the Tenant Super Admin role for this scope
+        var superAdminRole = await _roleRepository.GetTenantSuperAdminRoleAsync(
+            toAdmin.TenantId,
+            ct
+        );
+        if (superAdminRole == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
-        // Perform the transfer
-        fromAdmin.IsProtected = false;
-        toAdmin.IsProtected = true;
+        await _unitOfWork.BeginTransactionAsync(ct);
+        try
+        {
+            // 1. Perform the transfer
+            fromAdmin.IsProtected = false;
+            toAdmin.IsProtected = true;
 
-        _adminRepository.Update(fromAdmin);
-        _adminRepository.Update(toAdmin);
-        await _unitOfWork.SaveChangesAsync(ct);
+            _adminRepository.Update(fromAdmin);
+            _adminRepository.Update(toAdmin);
 
-        return Result.Success();
+            // 2. Assign Tenant Super Admin role to the new admin (if they don't already have it)
+            // We use AddRoleDirectAsync to bypass entity tracking complexities during transfer
+            var currentRoleIds = await _adminRepository.GetRoleIdsForAdminAsync(toAdmin.Id, ct);
+            if (!currentRoleIds.Contains(superAdminRole.Id))
+            {
+                await _adminRepository.AddRoleDirectAsync(
+                    toAdmin.Id,
+                    superAdminRole.Id,
+                    toAdmin.TenantId,
+                    ct
+                );
+            }
+
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            // 3. Recalculate Guardian Flags (must be done after commit)
+            await _guardianService.RecalculateLastSuperAdminFlags(toAdmin.TenantId, ct);
+
+            return Result.Success();
+        }
+        catch (Exception)
+        {
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
     }
 }

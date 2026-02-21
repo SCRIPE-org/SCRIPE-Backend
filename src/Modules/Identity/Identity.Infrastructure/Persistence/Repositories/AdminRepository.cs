@@ -477,4 +477,14 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .Select(ar => ar.RoleId)
             .ToListAsync(ct);
     }
+
+    /// <summary>
+    /// Gets the single protected admin for a specific tenant scope (null = System).
+    /// Assumes there is only exactly one protected admin per tenant.
+    /// </summary>
+    public async Task<Admin?> GetProtectedAdminAsync(Guid? tenantId, CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.IsProtected, ct);
+    }
 }

@@ -579,19 +579,18 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
-    /// Transfer protection flag from one admin to another within the same tenant
+    /// Transfer protection flag from the currently protected admin to another admin within the same tenant
     /// </summary>
-    [HttpPost("{id}/transfer-protection")]
+    [HttpPost("transfer-protection")]
     [PermissionRequired("admins.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> TransferProtection(
-        string id,
         [FromBody] TransferProtectionRequest request
     )
     {
-        var command = new TransferProtectionCommand(id, request.TargetAdminId);
+        var command = new TransferProtectionCommand(request.TargetAdminId);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)

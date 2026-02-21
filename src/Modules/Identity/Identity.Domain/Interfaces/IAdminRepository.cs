@@ -173,4 +173,10 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Use this instead of GetWithRolesAsync when only role IDs are needed.
     /// </summary>
     Task<List<Guid>> GetRoleIdsForAdminAsync(Guid adminId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets the single protected admin for a specific tenant scope (null = System).
+    /// Assumes there is only exactly one protected admin per tenant.
+    /// </summary>
+    Task<Admin?> GetProtectedAdminAsync(Guid? tenantId, CancellationToken ct = default);
 }
