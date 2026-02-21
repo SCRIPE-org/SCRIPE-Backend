@@ -138,8 +138,12 @@ public sealed class AuditLogRepository : IAuditLogRepository
             AuditEventTypes.PermissionRevoked,
         };
 
+        // Limit to last 30 days to avoid full table scan (was causing 1.4min queries)
+        var since = DateTime.UtcNow.AddDays(-30);
+
         var query = _context
             .AuditLogs.AsNoTracking()
+            .Where(new AuditByTimestampSpec(since))
             .Where(new AuditByEventTypeSpec(changeEventTypes));
 
         query = ApplyTenantScope(query, tenantIds);

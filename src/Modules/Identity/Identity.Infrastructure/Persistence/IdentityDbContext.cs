@@ -110,6 +110,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.CorrelationId);
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.TenantId);
         modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.EventType, a.Timestamp });
+        modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.TenantId, a.Timestamp });
 
         // ─── UserNotification indexes ────────────────────────────────
         modelBuilder

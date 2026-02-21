@@ -33,7 +33,9 @@ public class GlobalExceptionMiddleware
             await _next(context);
         }
         catch (Exception ex)
-            when (ex is OperationCanceledException || context.RequestAborted.IsCancellationRequested
+            when (ex is OperationCanceledException
+                || context.RequestAborted.IsCancellationRequested
+                || IsOperationCancelled(ex)
             )
         {
             // Client disconnected / request cancelled — not an error
@@ -80,5 +82,27 @@ public class GlobalExceptionMiddleware
 
         context.Response.StatusCode = response.StatusCode;
         await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+    }
+
+    /// <summary>
+    /// Detects Oracle ORA-01013 and other DB-wrapped cancellation exceptions.
+    /// Oracle wraps OperationCanceledException in its own exception type,
+    /// so we need to walk the inner exception chain.
+    /// </summary>
+    private static bool IsOperationCancelled(Exception ex)
+    {
+        var current = ex;
+        while (current != null)
+        {
+            if (current is OperationCanceledException)
+                return true;
+
+            // ORA-01013: user requested cancel of current operation
+            if (current.Message.Contains("ORA-01013", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            current = current.InnerException;
+        }
+        return false;
     }
 }

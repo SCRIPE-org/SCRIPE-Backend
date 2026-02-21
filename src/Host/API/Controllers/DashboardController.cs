@@ -33,7 +33,7 @@ public class DashboardController : ControllerBase
     [HttpGet("summary")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(DashboardSummaryResponse), StatusCodes.Status200OK)]
-    [ResponseCache(Duration = 30, VaryByHeader = "Authorization")]
+    [ResponseCache(Duration = 30, VaryByHeader = "Authorization,X-Tenant-Context")]
     public async Task<IActionResult> GetSummary(CancellationToken ct)
     {
         var result = await _mediator.Send(new GetDashboardSummaryQuery(), ct);
@@ -48,7 +48,11 @@ public class DashboardController : ControllerBase
     [HttpGet("login-activity")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(IReadOnlyList<LoginActivityPoint>), StatusCodes.Status200OK)]
-    [ResponseCache(Duration = 60, VaryByHeader = "Authorization", VaryByQueryKeys = ["days"])]
+    [ResponseCache(
+        Duration = 60,
+        VaryByHeader = "Authorization,X-Tenant-Context",
+        VaryByQueryKeys = ["days"]
+    )]
     public async Task<IActionResult> GetLoginActivity(
         [FromQuery] int days = 30,
         CancellationToken ct = default
@@ -85,7 +89,11 @@ public class DashboardController : ControllerBase
     [HttpGet("event-distribution")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(IReadOnlyList<EventTypeCount>), StatusCodes.Status200OK)]
-    [ResponseCache(Duration = 60, VaryByHeader = "Authorization", VaryByQueryKeys = ["days"])]
+    [ResponseCache(
+        Duration = 60,
+        VaryByHeader = "Authorization,X-Tenant-Context",
+        VaryByQueryKeys = ["days"]
+    )]
     public async Task<IActionResult> GetEventDistribution(
         [FromQuery] int days = 30,
         CancellationToken ct = default
@@ -104,7 +112,11 @@ public class DashboardController : ControllerBase
     [HttpGet("security-events")]
     [PermissionRequired("security.view")]
     [ProducesResponseType(typeof(IReadOnlyList<SecurityEventSummary>), StatusCodes.Status200OK)]
-    [ResponseCache(Duration = 30, VaryByHeader = "Authorization", VaryByQueryKeys = ["days"])]
+    [ResponseCache(
+        Duration = 30,
+        VaryByHeader = "Authorization,X-Tenant-Context",
+        VaryByQueryKeys = ["days"]
+    )]
     public async Task<IActionResult> GetSecurityEvents(
         [FromQuery] int days = 7,
         CancellationToken ct = default
@@ -125,7 +137,7 @@ public class DashboardController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<BlockedIPSummary>), StatusCodes.Status200OK)]
     [ResponseCache(
         Duration = 60,
-        VaryByHeader = "Authorization",
+        VaryByHeader = "Authorization,X-Tenant-Context",
         VaryByQueryKeys = ["days", "limit"]
     )]
     public async Task<IActionResult> GetTopBlockedIPs(
