@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Ensures Oracle guardian triggers exist. Uses CREATE OR REPLACE — fully idempotent.
+/// Ensures guardian triggers exist conditionally based on the database provider.
 /// </summary>
 public static class GuardianTriggerSeeder
 {
@@ -16,6 +16,259 @@ public static class GuardianTriggerSeeder
     {
         logger.LogDebug("Ensuring guardian triggers exist...");
 
+        if (context.Database.IsOracle())
+        {
+            await EnsureOracleAsync(context, ct);
+        }
+        else if (context.Database.IsSqlServer())
+        {
+            await EnsureSqlServerAsync(context, ct);
+        }
+        else if (context.Database.ProviderName?.Contains("Npgsql") == true)
+        {
+            await EnsurePostgreSqlAsync(context, ct);
+        }
+        else if (context.Database.ProviderName?.Contains("Sqlite") == true)
+        {
+            await EnsureSqliteAsync(context, ct);
+        }
+        else if (
+            context.Database.ProviderName?.Contains("MySql") == true
+            || context.Database.ProviderName?.Contains("Pomelo") == true
+        )
+        {
+            await EnsureMySqlAsync(context, ct);
+        }
+        else
+        {
+            logger.LogWarning(
+                "Guardian triggers are not implemented for provider {Provider}",
+                context.Database.ProviderName
+            );
+        }
+
+        logger.LogDebug("Guardian triggers ensured successfully");
+    }
+
+    private static async Task EnsurePostgreSqlAsync(IdentityDbContext context, CancellationToken ct)
+    {
+        // PostgreSQL triggers
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+CREATE OR REPLACE FUNCTION tr_guardian_admin_delete_fn() RETURNS trigger AS $$
+BEGIN
+    IF OLD.""IsProtected"" = true THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete protected super admin';
+    END IF;
+    IF OLD.""IsLastSuperAdminInTenant"" = true THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant';
+    END IF;
+    RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON ""Admins"";
+CREATE TRIGGER tr_guardian_admin_delete
+BEFORE DELETE ON ""Admins""
+FOR EACH ROW EXECUTE FUNCTION tr_guardian_admin_delete_fn();
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+CREATE OR REPLACE FUNCTION tr_guardian_role_delete_fn() RETURNS trigger AS $$
+BEGIN
+    IF OLD.""IsDeletable"" = false THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: This role is marked as non-deletable';
+    END IF;
+    IF OLD.""IsTenantSuperAdmin"" = true THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete tenant super admin role';
+    END IF;
+    IF OLD.""IsDefaultRole"" = true THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete default role';
+    END IF;
+    RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_guardian_role_delete ON ""Roles"";
+CREATE TRIGGER tr_guardian_role_delete
+BEFORE DELETE ON ""Roles""
+FOR EACH ROW EXECUTE FUNCTION tr_guardian_role_delete_fn();
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+CREATE OR REPLACE FUNCTION tr_guardian_roleperm_insert_fn() RETURNS trigger AS $$
+DECLARE v_is_locked boolean;
+BEGIN
+    SELECT ""IsPermissionLocked"" INTO v_is_locked FROM ""Roles"" WHERE ""Id"" = NEW.""RoleId"";
+    IF v_is_locked = true THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot add permissions to locked role';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_guardian_roleperm_insert ON ""RolePermissions"";
+CREATE TRIGGER tr_guardian_roleperm_insert
+BEFORE INSERT ON ""RolePermissions""
+FOR EACH ROW EXECUTE FUNCTION tr_guardian_roleperm_insert_fn();
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+CREATE OR REPLACE FUNCTION tr_guardian_roleperm_delete_fn() RETURNS trigger AS $$
+DECLARE v_is_locked boolean;
+BEGIN
+    SELECT ""IsPermissionLocked"" INTO v_is_locked FROM ""Roles"" WHERE ""Id"" = OLD.""RoleId"";
+    IF v_is_locked = true THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot remove permissions from locked role';
+    END IF;
+    RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_guardian_roleperm_delete ON ""RolePermissions"";
+CREATE TRIGGER tr_guardian_roleperm_delete
+BEFORE DELETE ON ""RolePermissions""
+FOR EACH ROW EXECUTE FUNCTION tr_guardian_roleperm_delete_fn();
+",
+            ct
+        );
+    }
+
+    private static async Task EnsureSqliteAsync(IdentityDbContext context, CancellationToken ct)
+    {
+        // SQLite triggers
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+DROP TRIGGER IF EXISTS TR_GUARDIAN_ADMIN_DELETE;
+CREATE TRIGGER TR_GUARDIAN_ADMIN_DELETE BEFORE DELETE ON Admins
+BEGIN
+    SELECT CASE WHEN OLD.IsProtected = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete protected super admin') END;
+    SELECT CASE WHEN OLD.IsLastSuperAdminInTenant = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant') END;
+END;
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+DROP TRIGGER IF EXISTS TR_GUARDIAN_ROLE_DELETE;
+CREATE TRIGGER TR_GUARDIAN_ROLE_DELETE BEFORE DELETE ON Roles
+BEGIN
+    SELECT CASE WHEN OLD.IsDeletable = 0 THEN RAISE(ABORT, 'GUARDIAN_ERROR: This role is marked as non-deletable') END;
+    SELECT CASE WHEN OLD.IsTenantSuperAdmin = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete tenant super admin role') END;
+    SELECT CASE WHEN OLD.IsDefaultRole = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete default role') END;
+END;
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+DROP TRIGGER IF EXISTS TR_GUARDIAN_ROLEPERM_INSERT;
+CREATE TRIGGER TR_GUARDIAN_ROLEPERM_INSERT BEFORE INSERT ON RolePermissions
+BEGIN
+    SELECT CASE WHEN (SELECT IsPermissionLocked FROM Roles WHERE Id = NEW.RoleId) = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot add permissions to locked role') END;
+END;
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+DROP TRIGGER IF EXISTS TR_GUARDIAN_ROLEPERM_DELETE;
+CREATE TRIGGER TR_GUARDIAN_ROLEPERM_DELETE BEFORE DELETE ON RolePermissions
+BEGIN
+    SELECT CASE WHEN (SELECT IsPermissionLocked FROM Roles WHERE Id = OLD.RoleId) = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot remove permissions from locked role') END;
+END;
+",
+            ct
+        );
+    }
+
+    private static async Task EnsureMySqlAsync(IdentityDbContext context, CancellationToken ct)
+    {
+        // MySQL/MariaDB triggers
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+DROP TRIGGER IF EXISTS TR_GUARDIAN_ADMIN_DELETE;
+CREATE TRIGGER TR_GUARDIAN_ADMIN_DELETE BEFORE DELETE ON Admins
+FOR EACH ROW
+BEGIN
+    IF OLD.IsProtected = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete protected super admin';
+    END IF;
+    IF OLD.IsLastSuperAdminInTenant = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant';
+    END IF;
+END;
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+DROP TRIGGER IF EXISTS TR_GUARDIAN_ROLE_DELETE;
+CREATE TRIGGER TR_GUARDIAN_ROLE_DELETE BEFORE DELETE ON Roles
+FOR EACH ROW
+BEGIN
+    IF OLD.IsDeletable = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: This role is marked as non-deletable';
+    END IF;
+    IF OLD.IsTenantSuperAdmin = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete tenant super admin role';
+    END IF;
+    IF OLD.IsDefaultRole = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete default role';
+    END IF;
+END;
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+DROP TRIGGER IF EXISTS TR_GUARDIAN_ROLEPERM_INSERT;
+CREATE TRIGGER TR_GUARDIAN_ROLEPERM_INSERT BEFORE INSERT ON RolePermissions
+FOR EACH ROW
+BEGIN
+    DECLARE v_is_locked TINYINT(1);
+    SELECT IsPermissionLocked INTO v_is_locked FROM Roles WHERE Id = NEW.RoleId;
+    IF v_is_locked = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot add permissions to locked role';
+    END IF;
+END;
+",
+            ct
+        );
+
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+DROP TRIGGER IF EXISTS TR_GUARDIAN_ROLEPERM_DELETE;
+CREATE TRIGGER TR_GUARDIAN_ROLEPERM_DELETE BEFORE DELETE ON RolePermissions
+FOR EACH ROW
+BEGIN
+    DECLARE v_is_locked TINYINT(1);
+    SELECT IsPermissionLocked INTO v_is_locked FROM Roles WHERE Id = OLD.RoleId;
+    IF v_is_locked = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot remove permissions from locked role';
+    END IF;
+END;
+",
+            ct
+        );
+    }
+
+    private static async Task EnsureOracleAsync(IdentityDbContext context, CancellationToken ct)
+    {
         // Trigger 1: Prevent deletion of protected admins or last super admin
         await context.Database.ExecuteSqlRawAsync(
             @"
@@ -98,7 +351,117 @@ BEGIN
 END;",
             ct
         );
+    }
 
-        logger.LogDebug("Guardian triggers ensured successfully");
+    private static async Task EnsureSqlServerAsync(IdentityDbContext context, CancellationToken ct)
+    {
+        // SQL Server triggers
+
+        // Trigger 1: Prevent deletion of protected admins or last super admin
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+CREATE OR ALTER TRIGGER TR_GUARDIAN_ADMIN_DELETE
+ON Admins
+AFTER DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted WHERE IsProtected = 1)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot delete protected super admin', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+    
+    IF EXISTS (SELECT 1 FROM deleted WHERE IsLastSuperAdminInTenant = 1)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot delete the last super admin in tenant', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+END;",
+            ct
+        );
+
+        // Trigger 2: Prevent deletion of protected roles (super admin, default)
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLE_DELETE
+ON Roles
+AFTER DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted WHERE IsDeletable = 0)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: This role is marked as non-deletable', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+    
+    IF EXISTS (SELECT 1 FROM deleted WHERE IsTenantSuperAdmin = 1)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot delete tenant super admin role', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+    
+    IF EXISTS (SELECT 1 FROM deleted WHERE IsDefaultRole = 1)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot delete default role', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+END;",
+            ct
+        );
+
+        // Trigger 3: Prevent permission changes on locked roles (INSERT)
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLEPERM_INSERT
+ON RolePermissions
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 
+        FROM inserted i
+        JOIN Roles r ON i.RoleId = r.Id
+        WHERE r.IsPermissionLocked = 1
+    )
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot add permissions to locked role', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+END;",
+            ct
+        );
+
+        // Trigger 4: Prevent permission changes on locked roles (DELETE)
+        await context.Database.ExecuteSqlRawAsync(
+            @"
+CREATE OR ALTER TRIGGER TR_GUARDIAN_ROLEPERM_DELETE
+ON RolePermissions
+AFTER DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 
+        FROM deleted d
+        JOIN Roles r ON d.RoleId = r.Id
+        WHERE r.IsPermissionLocked = 1
+    )
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot remove permissions from locked role', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+END;",
+            ct
+        );
     }
 }
