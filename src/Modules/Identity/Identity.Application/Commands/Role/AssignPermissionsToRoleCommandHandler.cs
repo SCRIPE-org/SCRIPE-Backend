@@ -26,6 +26,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
     private readonly IRoleAuditService _roleAuditService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ICacheService _cacheService;
     private readonly ILocalizer _l;
 
     public AssignPermissionsToRoleCommandHandler(
@@ -38,6 +39,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
         IRoleAuditService roleAuditService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
+        ICacheService cacheService,
         ILocalizer localizer
     )
     {
@@ -50,6 +52,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
         _roleAuditService = roleAuditService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
+        _cacheService = cacheService;
         _l = localizer;
     }
 
@@ -175,6 +178,11 @@ public sealed class AssignPermissionsToRoleCommandHandler
         // Invalidate permission cache for all admins with this role
         // They'll get fresh permissions on their next request
         _permissionCache.InvalidateByRole(roleId.Value);
+
+        // Explicitly invalidate query cache for role detail / permissions
+        // This ensures the next GET request returns fresh data
+        await _cacheService.RemoveByPrefixAsync("Roles:");
+        await _cacheService.RemoveByPrefixAsync("Permissions:");
 
         return true;
     }
