@@ -15,15 +15,6 @@ COPY ["src/Modules/Identity/Identity.Domain/Identity.Domain.csproj", "src/Module
 COPY ["src/Modules/Identity/Identity.Application/Identity.Application.csproj", "src/Modules/Identity/Identity.Application/"]
 COPY ["src/Modules/Identity/Identity.Infrastructure/Identity.Infrastructure.csproj", "src/Modules/Identity/Identity.Infrastructure/"]
 
-# Copy Module projects — Inventory
-COPY ["src/Modules/Inventory/Inventory.Domain/Inventory.Domain.csproj", "src/Modules/Inventory/Inventory.Domain/"]
-COPY ["src/Modules/Inventory/Inventory.Application/Inventory.Application.csproj", "src/Modules/Inventory/Inventory.Application/"]
-COPY ["src/Modules/Inventory/Inventory.Infrastructure/Inventory.Infrastructure.csproj", "src/Modules/Inventory/Inventory.Infrastructure/"]
-
-# Copy Module projects — Orders
-COPY ["src/Modules/Orders/Orders.Domain/Orders.Domain.csproj", "src/Modules/Orders/Orders.Domain/"]
-COPY ["src/Modules/Orders/Orders.Application/Orders.Application.csproj", "src/Modules/Orders/Orders.Application/"]
-COPY ["src/Modules/Orders/Orders.Infrastructure/Orders.Infrastructure.csproj", "src/Modules/Orders/Orders.Infrastructure/"]
 
 # Copy Host project
 COPY ["src/Host/API/API.csproj", "src/Host/API/"]
