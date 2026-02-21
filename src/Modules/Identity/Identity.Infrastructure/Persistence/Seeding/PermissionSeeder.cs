@@ -293,6 +293,43 @@ public static class PermissionSeeder
                 "Clone Role",
                 "نسخ دور"
             ),
+            // ═══ USER GROUP MANAGEMENT (4 permissions) ═══
+            P(
+                "user_groups",
+                "view",
+                "View defined user groups and their assigned roles and restrictions.",
+                "عرض مجموعات المستخدمين المعرفة والأدوار والقيود المخصصة لها.",
+                "User Group Management",
+                "View User Groups",
+                "عرض مجموعات المستخدمين"
+            ),
+            P(
+                "user_groups",
+                "create",
+                "Create new user groups for batch permission assignment.",
+                "إنشاء مجموعات مستخدمين جديدة لتعيين الصلاحيات بالجملة.",
+                "User Group Management",
+                "Create User Group",
+                "إنشاء مجموعة مستخدمين"
+            ),
+            P(
+                "user_groups",
+                "update",
+                "Modify user groups, including members, roles, and restrictions.",
+                "تعديل مجموعات المستخدمين، بما في ذلك الأعضاء والأدوار والقيود.",
+                "User Group Management",
+                "Update User Group",
+                "تعديل مجموعة المستخدمين"
+            ),
+            P(
+                "user_groups",
+                "delete",
+                "Delete a user group definition.",
+                "حذف تعريف مجموعة المستخدمين.",
+                "User Group Management",
+                "Delete User Group",
+                "حذف مجموعة المستخدمين"
+            ),
             // ═══ PERMISSION MANAGEMENT (1 permission) ═══
             P(
                 "permissions",

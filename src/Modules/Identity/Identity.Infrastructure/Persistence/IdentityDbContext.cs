@@ -41,6 +41,12 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
     public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
     public DbSet<TenantMenuOverride> TenantMenuOverrides => Set<TenantMenuOverride>();
 
+    // User Groups
+    public DbSet<UserGroup> UserGroups => Set<UserGroup>();
+    public DbSet<AdminUserGroup> AdminUserGroups => Set<AdminUserGroup>();
+    public DbSet<UserGroupRole> UserGroupRoles => Set<UserGroupRole>();
+    public DbSet<UserGroupRestriction> UserGroupRestrictions => Set<UserGroupRestriction>();
+
     // Audit Log
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 

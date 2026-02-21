@@ -147,6 +147,20 @@ public static class MenuItemSeeder
             new()
             {
                 Id = Guid.NewGuid(),
+                Slug = "user-groups",
+                NameEn = "User Groups",
+                NameAr = "مجموعات المستخدمين",
+                Href = "/user-groups",
+                Icon = "Users",
+                Order = 3,
+                ParentMenuItemId = systemGroupId,
+                Resource = "user_groups",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
                 Slug = "permissions",
                 NameEn = "Permissions",
                 NameAr = "الصلاحيات",

@@ -379,3 +379,106 @@ public class RoleMenuItemConfiguration : IEntityTypeConfiguration<RoleMenuItem>
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+// ═══════════════════════════════════════════════════════════════
+// User Groups Configurations
+// ═══════════════════════════════════════════════════════════════
+
+public class UserGroupConfiguration : IEntityTypeConfiguration<UserGroup>
+{
+    public void Configure(EntityTypeBuilder<UserGroup> builder)
+    {
+        builder.ToTable("UserGroups");
+        builder.HasKey(g => g.Id);
+
+        builder.Property(g => g.NameEn).IsRequired().HasMaxLength(100);
+        builder.Property(g => g.NameAr).IsRequired().HasMaxLength(100);
+        builder.Property(g => g.Code).IsRequired().HasMaxLength(50);
+        builder.Property(g => g.DescriptionEn).HasMaxLength(500);
+        builder.Property(g => g.DescriptionAr).HasMaxLength(500);
+
+        builder.HasIndex(g => new { g.TenantId, g.Code }).IsUnique();
+        builder.HasIndex(g => g.TenantId);
+        builder.HasIndex(g => g.IsActive);
+        builder.HasIndex(g => g.IsDeleted);
+
+        builder
+            .HasOne(g => g.Tenant)
+            .WithMany(t => t.UserGroups)
+            .HasForeignKey(g => g.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class AdminUserGroupConfiguration : IEntityTypeConfiguration<AdminUserGroup>
+{
+    public void Configure(EntityTypeBuilder<AdminUserGroup> builder)
+    {
+        builder.ToTable("AdminUserGroups");
+        builder.HasKey(aug => aug.Id);
+
+        builder.HasIndex(aug => new { aug.AdminId, aug.UserGroupId }).IsUnique();
+        builder.HasIndex(aug => aug.AdminId);
+        builder.HasIndex(aug => aug.UserGroupId);
+        builder.HasIndex(aug => aug.IsDeleted);
+
+        builder
+            .HasOne(aug => aug.Admin)
+            .WithMany(a => a.AdminUserGroups)
+            .HasForeignKey(aug => aug.AdminId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(aug => aug.UserGroup)
+            .WithMany(g => g.AdminUserGroups)
+            .HasForeignKey(aug => aug.UserGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class UserGroupRoleConfiguration : IEntityTypeConfiguration<UserGroupRole>
+{
+    public void Configure(EntityTypeBuilder<UserGroupRole> builder)
+    {
+        builder.ToTable("UserGroupRoles");
+        builder.HasKey(ugr => ugr.Id);
+
+        builder.HasIndex(ugr => new { ugr.UserGroupId, ugr.RoleId }).IsUnique();
+        builder.HasIndex(ugr => ugr.UserGroupId);
+        builder.HasIndex(ugr => ugr.RoleId);
+        builder.HasIndex(ugr => ugr.IsDeleted);
+
+        builder
+            .HasOne(ugr => ugr.UserGroup)
+            .WithMany(g => g.UserGroupRoles)
+            .HasForeignKey(ugr => ugr.UserGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(ugr => ugr.Role)
+            .WithMany()
+            .HasForeignKey(ugr => ugr.RoleId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class UserGroupRestrictionConfiguration : IEntityTypeConfiguration<UserGroupRestriction>
+{
+    public void Configure(EntityTypeBuilder<UserGroupRestriction> builder)
+    {
+        builder.ToTable("UserGroupRestrictions");
+        builder.HasKey(r => r.Id);
+
+        builder.Property(r => r.PermissionCode).IsRequired().HasMaxLength(100);
+        builder.Property(r => r.RestrictedFieldsJson).IsRequired().HasMaxLength(2000);
+
+        builder.HasIndex(r => r.UserGroupId);
+        builder.HasIndex(r => r.IsDeleted);
+
+        builder
+            .HasOne(r => r.UserGroup)
+            .WithMany(g => g.UserGroupRestrictions)
+            .HasForeignKey(r => r.UserGroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

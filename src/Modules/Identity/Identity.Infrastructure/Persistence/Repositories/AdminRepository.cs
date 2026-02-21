@@ -44,6 +44,9 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         // The projection bypasses IgnoreQueryFilters cascade issues because
         // .Where() inside .Select() generates explicit SQL WHERE clauses,
         // not global filter manipulations.
+        //
+        // USER GROUPS: Also loads roles inherited through active group
+        // memberships, and group-level restrictions for merging.
         // ═══════════════════════════════════════════════════════════════
 
         var now = DateTime.UtcNow;
@@ -73,6 +76,34 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                             .ToList(),
                     })
                     .ToList(),
+
+                // ─── User Group Roles ───────────────────────────────────
+                // Load roles inherited through active group memberships.
+                // These get merged into AdminRoles during re-assembly.
+                GroupRoles = a
+                    .AdminUserGroups.Where(aug =>
+                        !aug.IsDeleted && aug.UserGroup.IsActive && !aug.UserGroup.IsDeleted
+                    )
+                    .SelectMany(aug => aug.UserGroup.UserGroupRoles.Where(ugr => !ugr.IsDeleted))
+                    .Select(ugr => new
+                    {
+                        Role = ugr.Role,
+                        Permissions = ugr
+                            .Role.RolePermissions.Where(rp => !rp.IsDeleted)
+                            .Select(rp => new { RolePermission = rp, Permission = rp.Permission })
+                            .ToList(),
+                    })
+                    .ToList(),
+
+                // ─── User Group Restrictions ────────────────────────────
+                // Group-level field restrictions are additive (union) with role-level ones.
+                GroupRestrictions = a
+                    .AdminUserGroups.Where(aug =>
+                        !aug.IsDeleted && aug.UserGroup.IsActive && !aug.UserGroup.IsDeleted
+                    )
+                    .SelectMany(aug => aug.UserGroup.UserGroupRestrictions.Where(r => !r.IsDeleted))
+                    .Select(r => new { r.PermissionCode, r.RestrictedFieldsJson })
+                    .ToList(),
             })
             .AsNoTracking()
             .FirstOrDefaultAsync(ct);
@@ -84,6 +115,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         var admin = projection.Admin;
         var adminRoles = new List<AdminRole>();
 
+        // 1. Direct roles
         foreach (var roleData in projection.ActiveRoles)
         {
             var ar = roleData.AdminRole;
@@ -100,7 +132,47 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             adminRoles.Add(ar);
         }
 
+        // 2. Group-inherited roles — merge as synthetic AdminRole entries
+        //    so ExtractTokenData sees a unified list.
+        //    Only add roles not already directly assigned (avoid duplicates).
+        var directRoleIds = adminRoles.Select(ar => ar.RoleId).ToHashSet();
+        foreach (var groupRole in projection.GroupRoles)
+        {
+            if (directRoleIds.Contains(groupRole.Role.Id))
+                continue; // Already has this role directly — skip
+
+            directRoleIds.Add(groupRole.Role.Id);
+
+            var syntheticAr = new AdminRole
+            {
+                Id = Guid.Empty, // Synthetic, not persisted
+                AdminId = admin.Id,
+                RoleId = groupRole.Role.Id,
+                TenantId = admin.TenantId,
+                IsActive = true,
+                InheritToChildren = false,
+            };
+            syntheticAr.Role = groupRole.Role;
+            syntheticAr.Role.RolePermissions = groupRole
+                .Permissions.Select(p =>
+                {
+                    var rp = p.RolePermission;
+                    rp.Permission = p.Permission;
+                    return rp;
+                })
+                .ToList();
+            adminRoles.Add(syntheticAr);
+        }
+
         admin.AdminRoles = adminRoles;
+
+        // 3. Store group restrictions for merging in ExtractTokenData
+        //    Using a tag-along pattern: attach as a simple list that
+        //    AdminSecurityService can access.
+        admin.GroupRestrictions = projection
+            .GroupRestrictions.Select(r => (r.PermissionCode, r.RestrictedFieldsJson))
+            .ToList();
+
         return admin;
     }
 

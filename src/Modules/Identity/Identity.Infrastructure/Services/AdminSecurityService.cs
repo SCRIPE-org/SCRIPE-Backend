@@ -17,6 +17,7 @@ public sealed class AdminSecurityService : IAdminSecurityService
         //   - IsActive   (at SQL level)
         //   - ExpiresAt   (at SQL level)
         // So admin.AdminRoles contains ONLY active, non-deleted, non-expired roles.
+        // This now includes both direct roles AND group-inherited roles (merged as synthetic AdminRole entries).
         var activeRoles = admin.AdminRoles.ToList();
 
         // Extract role codes
@@ -49,7 +50,7 @@ public sealed class AdminSecurityService : IAdminSecurityService
             hierarchyPath = hierarchyRole.Tenant.HierarchyPath;
         }
 
-        // Extract restricted fields for field-level security
+        // Extract restricted fields for field-level security (from role-level assignments)
         var restrictedFields = activeRoles
             .SelectMany(ar => ar.Role.RolePermissions)
             .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
@@ -61,6 +62,32 @@ public sealed class AdminSecurityService : IAdminSecurityService
                         .Distinct()
                         .ToList()
             );
+
+        // ─── Merge Group-Level Restrictions (Additive / Union) ──────
+        // Group restrictions are stored on admin.GroupRestrictions by GetWithRolesAsync.
+        // They UNION with role-level restrictions — never override or reduce.
+        if (admin.GroupRestrictions?.Count > 0)
+        {
+            foreach (var (permissionCode, restrictedFieldsJson) in admin.GroupRestrictions)
+            {
+                var key = permissionCode.ToLowerInvariant();
+                var fields = ParseRestrictedFields(restrictedFieldsJson).ToList();
+
+                if (fields.Count == 0)
+                    continue;
+
+                if (restrictedFields.TryGetValue(key, out var existing))
+                {
+                    // Union: add new fields that aren't already restricted
+                    var merged = existing.Union(fields).Distinct().ToList();
+                    restrictedFields[key] = merged;
+                }
+                else
+                {
+                    restrictedFields[key] = fields;
+                }
+            }
+        }
 
         // Extract permission scope overrides
         var permissionScopes = activeRoles

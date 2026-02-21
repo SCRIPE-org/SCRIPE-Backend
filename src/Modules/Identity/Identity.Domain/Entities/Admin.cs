@@ -102,4 +102,13 @@ public class Admin : AggregateRoot<Guid>
     // Navigation
     public virtual Tenant? Tenant { get; set; }
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
+    public virtual ICollection<AdminUserGroup> AdminUserGroups { get; set; } = [];
+
+    // ─── Transient: Group Restrictions (not persisted) ─────────────
+    // Populated by GetWithRolesAsync for ExtractTokenData to merge.
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public List<(
+        string PermissionCode,
+        string RestrictedFieldsJson
+    )> GroupRestrictions { get; set; } = [];
 }

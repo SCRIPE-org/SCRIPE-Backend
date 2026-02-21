@@ -1,0 +1,253 @@
+using Core.Infrastructure.Persistence;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Persistence.Repositories;
+
+public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupRepository
+{
+    public UserGroupRepository(IdentityDbContext context)
+        : base(context) { }
+
+    public async Task<(IReadOnlyList<UserGroup> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? tenantId = null,
+        string? search = null,
+        bool? isActive = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking()
+            .Include(g => g.AdminUserGroups)
+            .Include(g => g.UserGroupRoles)
+            .AsQueryable();
+
+        if (tenantId.HasValue)
+            query = query.Where(g => g.TenantId == tenantId.Value);
+
+        if (isActive.HasValue)
+            query = query.Where(g => g.IsActive == isActive.Value);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.ToLowerInvariant();
+            query = query.Where(g =>
+                g.NameEn.ToLower().Contains(s)
+                || g.NameAr.ToLower().Contains(s)
+                || g.Code.ToLower().Contains(s)
+            );
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(g => g.NameEn)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<UserGroup?> GetByIdWithDetailsAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .AsSplitQuery()
+            .Include(g => g.Tenant)
+            .Include(g => g.AdminUserGroups)
+            .ThenInclude(aug => aug.Admin)
+            .Include(g => g.UserGroupRoles)
+            .ThenInclude(ugr => ugr.Role)
+            .ThenInclude(r => r.RolePermissions)
+            .ThenInclude(rp => rp.Permission)
+            .Include(g => g.UserGroupRestrictions)
+            .FirstOrDefaultAsync(g => g.Id == id, ct);
+    }
+
+    public async Task<IReadOnlyList<UserGroup>> GetByTenantIdAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(g => g.AdminUserGroups)
+            .Include(g => g.UserGroupRoles)
+            .Where(g => g.TenantId == tenantId)
+            .OrderBy(g => g.NameEn)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<UserGroup>> GetGroupsForAdminAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Where(g => g.AdminUserGroups.Any(aug => aug.AdminId == adminId))
+            .OrderBy(g => g.NameEn)
+            .ToListAsync(ct);
+    }
+
+    public async Task<bool> CodeExistsInTenantAsync(
+        string code,
+        Guid tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .AnyAsync(
+                g =>
+                    g.TenantId == tenantId
+                    && g.Code == code
+                    && (!excludeId.HasValue || g.Id != excludeId.Value),
+                ct
+            );
+    }
+
+    public async Task AddMembersAsync(
+        Guid groupId,
+        IEnumerable<Guid> adminIds,
+        CancellationToken ct = default
+    )
+    {
+        var context = (IdentityDbContext)Context;
+
+        // Get existing memberships to skip duplicates (idempotent)
+        var existingAdminIds = await context
+            .AdminUserGroups.Where(aug => aug.UserGroupId == groupId)
+            .Select(aug => aug.AdminId)
+            .ToListAsync(ct);
+
+        var newMembers = adminIds
+            .Where(id => !existingAdminIds.Contains(id))
+            .Select(adminId => new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = groupId,
+            })
+            .ToList();
+
+        if (newMembers.Count > 0)
+        {
+            await context.AdminUserGroups.AddRangeAsync(newMembers, ct);
+            await context.SaveChangesAsync(ct);
+        }
+    }
+
+    public async Task<bool> RemoveMemberAsync(
+        Guid groupId,
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        var context = (IdentityDbContext)Context;
+        var membership = await context.AdminUserGroups.FirstOrDefaultAsync(
+            aug => aug.UserGroupId == groupId && aug.AdminId == adminId,
+            ct
+        );
+
+        if (membership == null)
+            return false;
+
+        context.AdminUserGroups.Remove(membership);
+        await context.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task SetRolesAsync(
+        Guid groupId,
+        IEnumerable<Guid> roleIds,
+        CancellationToken ct = default
+    )
+    {
+        var context = (IdentityDbContext)Context;
+
+        // Nuke existing
+        var existing = await context
+            .UserGroupRoles.IgnoreQueryFilters()
+            .Where(ugr => ugr.UserGroupId == groupId)
+            .ToListAsync(ct);
+        context.UserGroupRoles.RemoveRange(existing);
+
+        // Pave new
+        var newRoles = roleIds.Select(roleId => new UserGroupRole
+        {
+            Id = Guid.NewGuid(),
+            UserGroupId = groupId,
+            RoleId = roleId,
+        });
+        await context.UserGroupRoles.AddRangeAsync(newRoles, ct);
+        await context.SaveChangesAsync(ct);
+    }
+
+    public async Task SetRestrictionsAsync(
+        Guid groupId,
+        IEnumerable<UserGroupRestriction> restrictions,
+        CancellationToken ct = default
+    )
+    {
+        var context = (IdentityDbContext)Context;
+
+        // Nuke existing
+        var existing = await context
+            .UserGroupRestrictions.IgnoreQueryFilters()
+            .Where(r => r.UserGroupId == groupId)
+            .ToListAsync(ct);
+        context.UserGroupRestrictions.RemoveRange(existing);
+
+        // Pave new
+        var newRestrictions = restrictions.Select(r => new UserGroupRestriction
+        {
+            Id = Guid.NewGuid(),
+            UserGroupId = groupId,
+            PermissionCode = r.PermissionCode,
+            RestrictedFieldsJson = r.RestrictedFieldsJson,
+        });
+        await context.UserGroupRestrictions.AddRangeAsync(newRestrictions, ct);
+        await context.SaveChangesAsync(ct);
+    }
+
+    public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await AsNoTracking().CountAsync(g => g.TenantId == tenantId, ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetMemberAdminIdsAsync(
+        Guid groupId,
+        CancellationToken ct = default
+    )
+    {
+        var context = (IdentityDbContext)Context;
+        return await context
+            .AdminUserGroups.Where(aug => aug.UserGroupId == groupId)
+            .Select(aug => aug.AdminId)
+            .Distinct()
+            .ToListAsync(ct);
+    }
+
+    public async Task<int> BulkSoftDeleteByTenantIdsAsync(
+        IEnumerable<Guid> tenantIds,
+        Guid? deletedBy = null,
+        CancellationToken ct = default
+    )
+    {
+        var tenantIdList = tenantIds.ToList();
+        if (tenantIdList.Count == 0)
+            return 0;
+
+        return await AsQueryable()
+            .Where(g => !g.IsDeleted && tenantIdList.Contains(g.TenantId))
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(g => g.IsDeleted, true)
+                        .SetProperty(g => g.DeletedAt, DateTime.UtcNow)
+                        .SetProperty(g => g.DeletedBy, deletedBy),
+                ct
+            );
+    }
+}
