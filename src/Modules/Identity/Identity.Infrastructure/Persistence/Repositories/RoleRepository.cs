@@ -34,6 +34,15 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         return await AsNoTracking().Where(r => r.TenantId == tenantId).ToListAsync(ct);
     }
 
+    public async Task<Role?> GetTenantSuperAdminRoleAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.IsTenantSuperAdmin, ct);
+    }
+
     public async Task<bool> CodeExistsAsync(
         string code,
         Guid? excludeId = null,

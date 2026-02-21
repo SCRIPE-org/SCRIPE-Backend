@@ -6,7 +6,6 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Application.Commands.Admin;
 
