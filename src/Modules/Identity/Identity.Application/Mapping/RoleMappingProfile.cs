@@ -6,11 +6,11 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for Role entity mappings.
-/// 
+///
 /// MAPPING STRATEGY:
 /// - Entity → Response DTO: Used by Query Handlers (AutoMapper)
 /// - Request DTO → Entity: NOT used (Command Handlers use manual mapping for business logic)
-/// 
+///
 /// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class RoleMappingProfile : Profile
@@ -28,12 +28,10 @@ public class RoleMappingProfile : Profile
                         src.Permission.DescriptionAr,
                         src.ScopeOverride ?? src.Permission.DefaultScope,
                         src.RestrictedFieldsJson != null
-                            ? src
-                                .RestrictedFieldsJson.Split(
-                                    ',',
-                                    StringSplitOptions.RemoveEmptyEntries
-                                )
-                                .ToList()
+                            ? System.Text.Json.JsonSerializer.Deserialize<List<string>>(
+                                src.RestrictedFieldsJson
+                            )
+                            ?? new List<string>()
                             : new List<string>()
                     )
             )

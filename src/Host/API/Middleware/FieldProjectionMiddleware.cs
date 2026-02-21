@@ -24,8 +24,8 @@ public class FieldProjectionMiddleware
 
     public async Task InvokeAsync(HttpContext context, ICurrentUser currentUser)
     {
-        // Skip if super admin
-        if (currentUser.HasRole("SUPER_ADMIN") || currentUser.HasRole("SYSTEM_SUPER_ADMIN"))
+        // Skip if system super admin (the only role that is never restricted)
+        if (currentUser.HasRole("SYSTEM_SUPER_ADMIN"))
         {
             await _next(context);
             return;
@@ -154,7 +154,7 @@ public class FieldProjectionMiddleware
 
         if (node is JsonObject obj)
         {
-            var keysToRemove = new List<string>();
+            var keysToNullify = new List<string>();
 
             foreach (var prop in obj)
             {
@@ -166,7 +166,7 @@ public class FieldProjectionMiddleware
                     || restrictedFields.Contains(fieldPath, StringComparer.OrdinalIgnoreCase)
                 )
                 {
-                    keysToRemove.Add(prop.Key);
+                    keysToNullify.Add(prop.Key);
                 }
                 else
                 {
@@ -174,9 +174,9 @@ public class FieldProjectionMiddleware
                 }
             }
 
-            foreach (var key in keysToRemove)
+            foreach (var key in keysToNullify)
             {
-                obj.Remove(key);
+                obj[key] = null;
             }
         }
         else if (node is JsonArray arr)
@@ -190,7 +190,8 @@ public class FieldProjectionMiddleware
 
     /// <summary>
     /// Extracts resource name from route path.
-    /// E.g., /api/admins -> "admins", /api/admins/123 -> "admins"
+    /// E.g., /api/v1/admins -> "admins", /api/v1/admins/123 -> "admins"
+    /// Routes use versioning: /api/v{N}/[controller]
     /// </summary>
     private static string? GetResourceFromRoute(HttpContext context)
     {
@@ -198,18 +199,19 @@ public class FieldProjectionMiddleware
         if (string.IsNullOrEmpty(path))
             return null;
 
-        // Split path and find the resource segment (typically after /api/)
+        // Split path and find the resource segment (typically after /api/v1/)
         var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-        // Look for segment after "api" (or first segment if no "api" prefix)
+        // Look for resource segment after "api" + version (e.g., /api/v1/admins)
         for (int i = 0; i < segments.Length; i++)
         {
             if (
                 segments[i].Equals("api", StringComparison.OrdinalIgnoreCase)
-                && i + 1 < segments.Length
+                && i + 2 < segments.Length
             )
             {
-                return segments[i + 1].ToLowerInvariant();
+                // Skip version segment (e.g., "v1") to get the actual resource
+                return segments[i + 2].ToLowerInvariant();
             }
         }
 

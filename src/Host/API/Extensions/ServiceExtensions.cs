@@ -19,7 +19,10 @@ public static class ServiceExtensions
 
         // Add basic API services — serialize enums as strings (e.g. "User" not 0)
         var mvcBuilder = services
-            .AddControllers()
+            .AddControllers(options =>
+            {
+                options.Filters.Add<API.Filters.RestrictedFieldsAuthorizationFilter>();
+            })
             .AddJsonOptions(options =>
             {
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
