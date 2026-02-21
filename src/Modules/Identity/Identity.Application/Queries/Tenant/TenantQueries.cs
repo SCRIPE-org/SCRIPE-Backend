@@ -62,7 +62,8 @@ public sealed record GetTenantStatsQuery(string TenantId) : IQuery<TenantStatsRe
 /// For /tenants page - shows only MY direct children (not my own tenant)
 /// Requires: tenants.view permission
 /// </summary>
-public sealed record GetMyChildrenQuery(string? Search = null) : IQuery<List<TenantTreeNode>>;
+public sealed record GetMyChildrenQuery(int Page = 1, int PageSize = 10, string? Search = null)
+    : IQuery<PagedResult<TenantTreeNode>>;
 
 /// <summary>
 /// Get current user's tenant AND all children tenants

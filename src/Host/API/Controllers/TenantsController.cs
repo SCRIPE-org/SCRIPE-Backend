@@ -85,9 +85,13 @@ public class TenantsController : ControllerBase
     [HttpGet("myChildren")]
     [PermissionRequired("tenants.view")]
     [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyChildren([FromQuery] string? search = null)
+    public async Task<IActionResult> GetMyChildren(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 5,
+        [FromQuery] string? search = null
+    )
     {
-        var query = new GetMyChildrenQuery(search);
+        var query = new GetMyChildrenQuery(page, pageSize, search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess

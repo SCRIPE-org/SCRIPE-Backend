@@ -16,7 +16,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.view permission.
 /// </summary>
 public sealed class GetMyChildrenQueryHandler
-    : IQueryHandler<GetMyChildrenQuery, List<TenantTreeNode>>
+    : IQueryHandler<GetMyChildrenQuery, PagedResult<TenantTreeNode>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
@@ -36,7 +36,7 @@ public sealed class GetMyChildrenQueryHandler
         _mapper = mapper;
     }
 
-    public async Task<Result<List<TenantTreeNode>>> Handle(
+    public async Task<Result<PagedResult<TenantTreeNode>>> Handle(
         GetMyChildrenQuery request,
         CancellationToken ct
     )
@@ -45,7 +45,7 @@ public sealed class GetMyChildrenQueryHandler
         var allTenants = await _tenantRepository.GetAllAsync(ct);
         var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
 
-        // Determine the "root" for this query: 
+        // Determine the "root" for this query:
         // - Super Admin (no tenant): sees ROOT tenants (ParentTenantId = null)
         // - Tenant Admin: sees children of their tenant (Context or Home)
         // TenantId already returns ContextTenantId if set, otherwise ClaimTenantId
@@ -53,10 +53,13 @@ public sealed class GetMyChildrenQueryHandler
 
         // SECURITY: Use DataScopeService for proper scope-aware filtering
         // This respects permission scope overrides (e.g., all_tenants for custom roles)
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
-        
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view",
+            ct
+        );
+
         IEnumerable<Identity.Domain.Entities.Tenant> accessibleTenants;
-        
+
         if (accessibleTenantIds == null)
         {
             // null = all tenants accessible (super admin or all_tenants scope)
@@ -65,7 +68,12 @@ public sealed class GetMyChildrenQueryHandler
         else if (accessibleTenantIds.Count == 0)
         {
             // Empty = no access
-            return new List<TenantTreeNode>();
+            return new PagedResult<TenantTreeNode>(
+                new List<TenantTreeNode>(),
+                0,
+                request.Page,
+                request.PageSize
+            );
         }
         else
         {
@@ -85,8 +93,9 @@ public sealed class GetMyChildrenQueryHandler
         {
             var searchLower = request.Search.ToLower();
             directChildren = directChildren
-                .Where(t => t.Name.ToLower().Contains(searchLower) || 
-                            t.Code.ToLower().Contains(searchLower))
+                .Where(t =>
+                    t.Name.ToLower().Contains(searchLower) || t.Code.ToLower().Contains(searchLower)
+                )
                 .ToList();
         }
 
@@ -94,20 +103,30 @@ public sealed class GetMyChildrenQueryHandler
         TenantTreeNode BuildTreeNode(Identity.Domain.Entities.Tenant tenant)
         {
             var node = _mapper.Map<TenantTreeNode>(tenant);
-            
+
             // Find children that are accessible
             var children = accessibleTenants
                 .Where(t => t.ParentTenantId == tenant.Id)
                 .OrderBy(t => t.Name)
                 .Select(BuildTreeNode)
                 .ToList();
-            
-            return node with { Children = children };
+
+            return node with
+            {
+                Children = children,
+            };
         }
 
-        // Build full tree for each direct child
-        var result = directChildren.Select(BuildTreeNode).ToList();
+        var totalCount = directChildren.Count;
 
-        return result;
+        var paginatedChildren = directChildren
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToList();
+
+        // Build full tree for each direct child
+        var items = paginatedChildren.Select(BuildTreeNode).ToList();
+
+        return new PagedResult<TenantTreeNode>(items, totalCount, request.Page, request.PageSize);
     }
 }
