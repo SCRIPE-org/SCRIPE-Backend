@@ -58,6 +58,18 @@ public class RecycleBinRepository : IRecycleBinRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<UserGroup>> GetDeletedUserGroupsAsync(
+        CancellationToken ct = default
+    )
+    {
+        return await _context
+            .UserGroups.IgnoreQueryFilters()
+            .Where(new IsDeletedSpec<UserGroup>())
+            .Include(g => g.Tenant)
+            .OrderByDescending(g => g.DeletedAt)
+            .ToListAsync(ct);
+    }
+
     public async Task<Tenant?> RestoreTenantAsync(Guid id, CancellationToken ct = default)
     {
         var entity = await _context
@@ -126,6 +138,52 @@ public class RecycleBinRepository : IRecycleBinRepository
         return entity;
     }
 
+    public async Task<UserGroup?> RestoreUserGroupAsync(
+        Guid id,
+        bool restoreAdmins = false,
+        CancellationToken ct = default
+    )
+    {
+        var entity = await _context
+            .UserGroups.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(g => g.Id == id && g.IsDeleted, ct);
+
+        if (entity != null)
+        {
+            entity.IsDeleted = false;
+            entity.DeletedAt = null;
+            entity.DeletedBy = null;
+
+            if (restoreAdmins)
+            {
+                // Find admins who were in this group and soft-deleted. Restore them.
+                var adminIdsInGroup = await _context
+                    .AdminUserGroups.Where(aug => aug.UserGroupId == id)
+                    .Select(aug => aug.AdminId)
+                    .ToListAsync(ct);
+
+                if (adminIdsInGroup.Count > 0)
+                {
+                    await _context
+                        .Admins.IgnoreQueryFilters()
+                        .Where(a => a.IsDeleted && adminIdsInGroup.Contains(a.Id))
+                        .ExecuteUpdateAsync(
+                            setters =>
+                                setters
+                                    .SetProperty(a => a.IsDeleted, false)
+                                    .SetProperty(a => a.DeletedAt, (DateTime?)null)
+                                    .SetProperty(a => a.DeletedBy, (Guid?)null),
+                            ct
+                        );
+                }
+            }
+
+            await _context.SaveChangesAsync(ct);
+        }
+
+        return entity;
+    }
+
     /// <inheritdoc />
     public async Task<int> CascadeRestoreTenantChildrenAsync(
         Guid tenantId,
@@ -177,6 +235,20 @@ public class RecycleBinRepository : IRecycleBinRepository
                 ct
             );
         totalRestored += usersRestored;
+
+        // 4. Restore all soft-deleted user groups belonging to this tenant
+        var userGroupsRestored = await _context
+            .UserGroups.IgnoreQueryFilters()
+            .Where(g => g.IsDeleted && g.TenantId == tenantId)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(g => g.IsDeleted, false)
+                        .SetProperty(g => g.DeletedAt, (DateTime?)null)
+                        .SetProperty(g => g.DeletedBy, (Guid?)null),
+                ct
+            );
+        totalRestored += userGroupsRestored;
 
         return totalRestored;
     }

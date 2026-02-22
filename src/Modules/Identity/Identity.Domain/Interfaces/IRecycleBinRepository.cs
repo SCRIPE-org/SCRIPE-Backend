@@ -29,6 +29,11 @@ public interface IRecycleBinRepository
     Task<IReadOnlyList<Role>> GetDeletedRolesAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// Get all soft-deleted user groups with their tenant info
+    /// </summary>
+    Task<IReadOnlyList<UserGroup>> GetDeletedUserGroupsAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Restore a soft-deleted tenant by ID
     /// </summary>
     Task<Tenant?> RestoreTenantAsync(Guid id, CancellationToken ct = default);
@@ -47,6 +52,16 @@ public interface IRecycleBinRepository
     /// Restore a soft-deleted role by ID
     /// </summary>
     Task<Role?> RestoreRoleAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Restore a soft-deleted user group by ID.
+    /// If restoreAdmins is true, it also restores admins that were soft-deleted when the group was deleted.
+    /// </summary>
+    Task<UserGroup?> RestoreUserGroupAsync(
+        Guid id,
+        bool restoreAdmins = false,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Cascade-restore all child entities (admins, roles, users) belonging to a tenant.

@@ -238,9 +238,12 @@ public class UserGroupsController : ControllerBase
     [PermissionRequired("user_groups.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteUserGroup(string id)
+    public async Task<IActionResult> DeleteUserGroup(
+        string id,
+        [FromQuery] bool cascadeAdmins = false
+    )
     {
-        var command = new DeleteUserGroupCommand(id);
+        var command = new DeleteUserGroupCommand(id, cascadeAdmins);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
@@ -344,9 +347,11 @@ public class UserGroupsController : ControllerBase
     [HttpPost("bulk/activate")]
     [PermissionRequired("user_groups.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkActivate([FromBody] List<Guid> ids)
+    public async Task<IActionResult> BulkActivate([FromBody] BulkUserGroupsActionRequest request)
     {
-        var count = await _mediator.Send(new BulkUpdateUserGroupsStatusCommand(ids, true));
+        var count = await _mediator.Send(
+            new BulkUpdateUserGroupsStatusCommand(request.Ids, true, request.CascadeAdmins)
+        );
         return Ok(count);
     }
 
@@ -356,9 +361,11 @@ public class UserGroupsController : ControllerBase
     [HttpPost("bulk/deactivate")]
     [PermissionRequired("user_groups.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeactivate([FromBody] List<Guid> ids)
+    public async Task<IActionResult> BulkDeactivate([FromBody] BulkUserGroupsActionRequest request)
     {
-        var count = await _mediator.Send(new BulkUpdateUserGroupsStatusCommand(ids, false));
+        var count = await _mediator.Send(
+            new BulkUpdateUserGroupsStatusCommand(request.Ids, false, request.CascadeAdmins)
+        );
         return Ok(count);
     }
 
@@ -368,9 +375,11 @@ public class UserGroupsController : ControllerBase
     [HttpPost("bulk/delete")]
     [PermissionRequired("user_groups.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDelete([FromBody] List<Guid> ids)
+    public async Task<IActionResult> BulkDelete([FromBody] BulkUserGroupsActionRequest request)
     {
-        var count = await _mediator.Send(new BulkDeleteUserGroupsCommand(ids));
+        var count = await _mediator.Send(
+            new BulkDeleteUserGroupsCommand(request.Ids, request.CascadeAdmins)
+        );
         return Ok(count);
     }
 
@@ -382,7 +391,9 @@ public class UserGroupsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkActivateAll([FromBody] BulkUserGroupsFilterRequest filter)
     {
-        var count = await _mediator.Send(new BulkUpdateAllUserGroupsStatusCommand(filter, true));
+        var count = await _mediator.Send(
+            new BulkUpdateAllUserGroupsStatusCommand(filter, true, filter.CascadeAdmins)
+        );
         return Ok(count);
     }
 
@@ -396,7 +407,9 @@ public class UserGroupsController : ControllerBase
         [FromBody] BulkUserGroupsFilterRequest filter
     )
     {
-        var count = await _mediator.Send(new BulkUpdateAllUserGroupsStatusCommand(filter, false));
+        var count = await _mediator.Send(
+            new BulkUpdateAllUserGroupsStatusCommand(filter, false, filter.CascadeAdmins)
+        );
         return Ok(count);
     }
 
@@ -408,7 +421,9 @@ public class UserGroupsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeleteAll([FromBody] BulkUserGroupsFilterRequest filter)
     {
-        var count = await _mediator.Send(new BulkDeleteAllUserGroupsCommand(filter));
+        var count = await _mediator.Send(
+            new BulkDeleteAllUserGroupsCommand(filter, filter.CascadeAdmins)
+        );
         return Ok(count);
     }
 }

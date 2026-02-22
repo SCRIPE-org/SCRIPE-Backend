@@ -5,8 +5,10 @@ using MediatR;
 
 namespace Identity.Application.Commands.UserGroup;
 
-public class BulkDeleteUserGroupsCommandHandler(IUserGroupRepository repository)
-    : IRequestHandler<BulkDeleteUserGroupsCommand, int>
+public class BulkDeleteUserGroupsCommandHandler(
+    IUserGroupRepository repository,
+    IIdEncryptionService idEncryption
+) : IRequestHandler<BulkDeleteUserGroupsCommand, int>
 {
     public async Task<int> Handle(
         BulkDeleteUserGroupsCommand request,
@@ -17,13 +19,23 @@ public class BulkDeleteUserGroupsCommandHandler(IUserGroupRepository repository)
         if (request.Ids.Count == 0)
             return 0;
 
-        var count = await repository.BulkDeleteAsync(request.Ids);
+        var decryptedIds = request
+            .Ids.Select(idEncryption.Decrypt)
+            .Where(id => id != Guid.Empty)
+            .ToList();
+
+        if (decryptedIds.Count == 0)
+            return 0;
+
+        var count = await repository.BulkDeleteAsync(decryptedIds, request.CascadeAdmins);
         return count;
     }
 }
 
-public class BulkUpdateUserGroupsStatusCommandHandler(IUserGroupRepository repository)
-    : IRequestHandler<BulkUpdateUserGroupsStatusCommand, int>
+public class BulkUpdateUserGroupsStatusCommandHandler(
+    IUserGroupRepository repository,
+    IIdEncryptionService idEncryption
+) : IRequestHandler<BulkUpdateUserGroupsStatusCommand, int>
 {
     public async Task<int> Handle(
         BulkUpdateUserGroupsStatusCommand request,
@@ -34,7 +46,19 @@ public class BulkUpdateUserGroupsStatusCommandHandler(IUserGroupRepository repos
         if (request.Ids.Count == 0)
             return 0;
 
-        var count = await repository.BulkUpdateStatusAsync(request.Ids, request.IsActive);
+        var decryptedIds = request
+            .Ids.Select(idEncryption.Decrypt)
+            .Where(id => id != Guid.Empty)
+            .ToList();
+
+        if (decryptedIds.Count == 0)
+            return 0;
+
+        var count = await repository.BulkUpdateStatusAsync(
+            decryptedIds,
+            request.IsActive,
+            request.CascadeAdmins
+        );
         return count;
     }
 }

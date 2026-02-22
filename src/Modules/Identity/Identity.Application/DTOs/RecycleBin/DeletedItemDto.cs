@@ -24,5 +24,6 @@ public record DeletedItemsResponse(
     List<DeletedItemDto> Admins,
     List<DeletedItemDto> Users,
     List<DeletedItemDto> Roles,
+    List<DeletedItemDto> UserGroups,
     int TotalCount
 );

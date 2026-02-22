@@ -101,15 +101,22 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
 
     /// <summary>
     /// Bulk soft delete user groups by their IDs.
+    /// If cascadeAdmins is true, also soft deletes the admins assigned to these groups.
     /// </summary>
-    Task<int> BulkDeleteAsync(IEnumerable<Guid> groupIds, CancellationToken ct = default);
+    Task<int> BulkDeleteAsync(
+        IEnumerable<Guid> groupIds,
+        bool cascadeAdmins = false,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Bulk update the IsActive status of user groups by their IDs.
+    /// If cascadeAdmins is true, also updates the status of admins assigned to these groups.
     /// </summary>
     Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid> groupIds,
         bool isActive,
+        bool cascadeAdmins = false,
         CancellationToken ct = default
     );
 }

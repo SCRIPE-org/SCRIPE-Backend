@@ -44,7 +44,7 @@ public sealed record UpdateUserGroupCommand(
 /// <summary>
 /// Delete a user group (soft delete)
 /// </summary>
-public sealed record DeleteUserGroupCommand(string Id) : ICommand;
+public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false) : ICommand;
 
 /// <summary>
 /// Add members (admins) to a user group

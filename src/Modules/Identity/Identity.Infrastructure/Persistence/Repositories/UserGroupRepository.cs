@@ -264,6 +264,7 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
 
     public async Task<int> BulkDeleteAsync(
         IEnumerable<Guid> groupIds,
+        bool cascadeAdmins = false,
         CancellationToken ct = default
     )
     {
@@ -271,7 +272,10 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
         if (groupIdList.Count == 0)
             return 0;
 
-        return await AsQueryable()
+        var context = (IdentityDbContext)Context;
+
+        // 1. Soft delete the groups
+        var count = await AsQueryable()
             .Where(g => !g.IsDeleted && groupIdList.Contains(g.Id))
             .ExecuteUpdateAsync(
                 setters =>
@@ -280,11 +284,90 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
                         .SetProperty(g => g.DeletedAt, DateTime.UtcNow),
                 ct
             );
+
+        if (count == 0)
+            return 0;
+
+        // 2. Cascade logic
+        if (cascadeAdmins)
+        {
+            // Soft delete all admins in these groups
+            var adminIdsToCascade = await context
+                .AdminUserGroups.Where(aug => groupIdList.Contains(aug.UserGroupId))
+                .Select(aug => aug.AdminId)
+                .Distinct()
+                .ToListAsync(ct);
+
+            if (adminIdsToCascade.Count > 0)
+            {
+                await context
+                    .Admins.Where(a =>
+                        !a.IsDeleted && adminIdsToCascade.Contains(a.Id) && !a.IsProtected
+                    )
+                    .ExecuteUpdateAsync(
+                        setters =>
+                            setters
+                                .SetProperty(a => a.IsDeleted, true)
+                                .SetProperty(a => a.DeletedAt, DateTime.UtcNow),
+                        ct
+                    );
+            }
+        }
+        else
+        {
+            // Unassign admins from these groups (hard delete the junction)
+            var adminUserGroupsToDelete = await context
+                .AdminUserGroups.Where(aug => groupIdList.Contains(aug.UserGroupId))
+                .ToListAsync(ct);
+
+            if (adminUserGroupsToDelete.Count > 0)
+            {
+                var affectedAdminIds = adminUserGroupsToDelete
+                    .Select(a => a.AdminId)
+                    .Distinct()
+                    .ToList();
+                context.AdminUserGroups.RemoveRange(adminUserGroupsToDelete);
+                await context.SaveChangesAsync(ct);
+
+                // Find admins who now have ZERO roles and ZERO groups
+                var adminsNeedingFallback = await context
+                    .Admins.Where(a => affectedAdminIds.Contains(a.Id) && !a.IsDeleted)
+                    .Where(a => !context.AdminRoles.Any(ar => ar.AdminId == a.Id))
+                    .Where(a => !context.AdminUserGroups.Any(aug => aug.AdminId == a.Id))
+                    .Select(a => a.Id)
+                    .ToListAsync(ct);
+
+                if (adminsNeedingFallback.Count > 0)
+                {
+                    // Find the System_default role
+                    var defaultRole = await context
+                        .Roles.AsNoTracking()
+                        .FirstOrDefaultAsync(r => r.Code == "SYSTEM_DEFAULT", ct);
+
+                    if (defaultRole != null)
+                    {
+                        var newFallbackRoles = adminsNeedingFallback.Select(adminId => new AdminRole
+                        {
+                            Id = Guid.NewGuid(),
+                            AdminId = adminId,
+                            RoleId = defaultRole.Id,
+                            IsActive = true,
+                            CreatedAt = DateTime.UtcNow,
+                        });
+                        await context.AdminRoles.AddRangeAsync(newFallbackRoles, ct);
+                        await context.SaveChangesAsync(ct);
+                    }
+                }
+            }
+        }
+
+        return count;
     }
 
     public async Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid> groupIds,
         bool isActive,
+        bool cascadeAdmins = false,
         CancellationToken ct = default
     )
     {
@@ -292,8 +375,33 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
         if (groupIdList.Count == 0)
             return 0;
 
-        return await AsQueryable()
+        var context = (IdentityDbContext)Context;
+
+        var count = await AsQueryable()
             .Where(g => !g.IsDeleted && groupIdList.Contains(g.Id))
             .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.IsActive, isActive), ct);
+
+        if (count > 0 && cascadeAdmins)
+        {
+            var adminIdsToCascade = await context
+                .AdminUserGroups.Where(aug => groupIdList.Contains(aug.UserGroupId))
+                .Select(aug => aug.AdminId)
+                .Distinct()
+                .ToListAsync(ct);
+
+            if (adminIdsToCascade.Count > 0)
+            {
+                await context
+                    .Admins.Where(a =>
+                        !a.IsDeleted && adminIdsToCascade.Contains(a.Id) && !a.IsProtected
+                    )
+                    .ExecuteUpdateAsync(
+                        setters => setters.SetProperty(a => a.IsActive, isActive),
+                        ct
+                    );
+            }
+        }
+
+        return count;
     }
 }

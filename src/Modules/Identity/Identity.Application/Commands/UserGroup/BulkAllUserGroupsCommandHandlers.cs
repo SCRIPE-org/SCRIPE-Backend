@@ -37,7 +37,7 @@ public class BulkDeleteAllUserGroupsCommandHandler(IUserGroupRepository reposito
         if (ids.Count == 0)
             return 0;
 
-        return await repository.BulkDeleteAsync(ids, cancellationToken);
+        return await repository.BulkDeleteAsync(ids, request.CascadeAdmins, cancellationToken);
     }
 }
 
@@ -72,6 +72,11 @@ public class BulkUpdateAllUserGroupsStatusCommandHandler(IUserGroupRepository re
         if (ids.Count == 0)
             return 0;
 
-        return await repository.BulkUpdateStatusAsync(ids, request.IsActive, cancellationToken);
+        return await repository.BulkUpdateStatusAsync(
+            ids,
+            request.IsActive,
+            request.CascadeAdmins,
+            cancellationToken
+        );
     }
 }

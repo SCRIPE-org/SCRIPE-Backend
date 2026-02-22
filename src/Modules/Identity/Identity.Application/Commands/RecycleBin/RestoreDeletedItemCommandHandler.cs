@@ -10,7 +10,11 @@ namespace Identity.Application.Commands.RecycleBin;
 /// <summary>
 /// Command to restore a soft-deleted item from the recycle bin
 /// </summary>
-public sealed record RestoreDeletedItemCommand(string EntityType, string Id) : ICommand;
+public sealed record RestoreDeletedItemCommand(
+    string EntityType,
+    string Id,
+    bool RestoreAdmins = false
+) : ICommand;
 
 /// <summary>
 /// Handler for RestoreDeletedItemCommand.
@@ -55,6 +59,7 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
             "admin" => await RestoreAdminAsync(id, ct),
             "user" => await RestoreUserAsync(id, ct),
             "role" => await RestoreRoleAsync(id, ct),
+            "usergroup" => await RestoreUserGroupAsync(id, request.RestoreAdmins, ct),
             _ => Error.Validation(
                 ErrorCodes.ValidationFailed,
                 _l["recycleBin.unknownEntityType", new { type = request.EntityType }]
@@ -116,6 +121,25 @@ public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDe
 
         // Admins with this role need their cached permissions updated
         _permissionCache.InvalidateAll();
+        return Result.Success();
+    }
+
+    private async Task<Result> RestoreUserGroupAsync(
+        Guid id,
+        bool restoreAdmins,
+        CancellationToken ct
+    )
+    {
+        var entity = await _recycleBinRepository.RestoreUserGroupAsync(id, restoreAdmins, ct);
+        if (entity == null)
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["recycleBin.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+
+        if (restoreAdmins)
+            _permissionCache.InvalidateAll();
+
         return Result.Success();
     }
 }

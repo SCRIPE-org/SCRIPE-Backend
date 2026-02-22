@@ -47,6 +47,7 @@ public sealed class GetDeletedItemsQueryHandler
         var deletedAdmins = await _recycleBinRepository.GetDeletedAdminsAsync(ct);
         var deletedUsers = await _recycleBinRepository.GetDeletedUsersAsync(ct);
         var deletedRoles = await _recycleBinRepository.GetDeletedRolesAsync(ct);
+        var deletedUserGroups = await _recycleBinRepository.GetDeletedUserGroupsAsync(ct);
 
         var now = DateTime.UtcNow;
 
@@ -102,12 +103,26 @@ public sealed class GetDeletedItemsQueryHandler
             ))
             .ToList();
 
+        var userGroups = deletedUserGroups
+            .Select(ug => new DeletedItemDto(
+                Id: _idEncryption.Encrypt(ug.Id),
+                EntityType: "UserGroup",
+                Name: $"{ug.NameEn} ({ug.Code})",
+                Email: null,
+                TenantName: ug.Tenant?.Name,
+                DeletedAt: ug.DeletedAt,
+                DeletedByName: null,
+                DaysUntilPermanent: CalculateDaysRemaining(ug.DeletedAt, now)
+            ))
+            .ToList();
+
         return new DeletedItemsResponse(
             Tenants: tenants,
             Admins: admins,
             Users: users,
             Roles: roles,
-            TotalCount: tenants.Count + admins.Count + users.Count + roles.Count
+            UserGroups: userGroups,
+            TotalCount: tenants.Count + admins.Count + users.Count + roles.Count + userGroups.Count
         );
     }
 

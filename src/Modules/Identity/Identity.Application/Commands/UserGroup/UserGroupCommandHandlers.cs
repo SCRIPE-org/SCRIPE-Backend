@@ -246,15 +246,13 @@ public sealed class DeleteUserGroupCommandHandler : ICommandHandler<DeleteUserGr
                 _l["entity.invalidId", new { entity = _l.Entity("userGroup") }]
             );
 
-        var group = await _repo.GetByIdAsync(id, ct);
-        if (group == null)
+        var count = await _repo.BulkDeleteAsync(new[] { id }, request.CascadeAdmins, ct);
+
+        if (count == 0)
             return Error.NotFound(
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
-
-        _repo.Delete(group);
-        await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();
     }

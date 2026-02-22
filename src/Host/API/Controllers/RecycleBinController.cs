@@ -45,9 +45,17 @@ public class RecycleBinController : ControllerBase
     /// <param name="id">Encrypted entity ID</param>
     [HttpPost("{entityType}/{id}/restore")]
     [PermissionRequired("recycle_bin.restore")]
-    public async Task<IActionResult> RestoreItem(string entityType, string id, CancellationToken ct)
+    public async Task<IActionResult> RestoreItem(
+        string entityType,
+        string id,
+        [FromQuery] bool restoreAdmins = false,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new RestoreDeletedItemCommand(entityType, id), ct);
+        var result = await _mediator.Send(
+            new RestoreDeletedItemCommand(entityType, id, restoreAdmins),
+            ct
+        );
         return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
     }
 
@@ -62,7 +70,7 @@ public class RecycleBinController : ControllerBase
     )
     {
         var command = new BulkRestoreDeletedItemsCommand(
-            items.Select(i => new BulkRestoreItem(i.EntityType, i.Id)).ToList()
+            items.Select(i => new BulkRestoreItem(i.EntityType, i.Id, i.RestoreAdmins)).ToList()
         );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
@@ -71,4 +79,4 @@ public class RecycleBinController : ControllerBase
     }
 }
 
-public record BulkRestoreItemRequest(string EntityType, string Id);
+public record BulkRestoreItemRequest(string EntityType, string Id, bool RestoreAdmins = false);

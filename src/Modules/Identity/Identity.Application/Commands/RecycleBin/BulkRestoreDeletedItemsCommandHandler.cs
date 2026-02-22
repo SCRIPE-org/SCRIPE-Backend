@@ -13,7 +13,7 @@ namespace Identity.Application.Commands.RecycleBin;
 /// </summary>
 public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items) : ICommand<int>;
 
-public sealed record BulkRestoreItem(string EntityType, string Id);
+public sealed record BulkRestoreItem(string EntityType, string Id, bool RestoreAdmins = false);
 
 /// <summary>
 /// Handler for BulkRestoreDeletedItemsCommand.
@@ -65,6 +65,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
                 ),
                 "user" => await RestoreAsync(() => _recycleBinRepository.RestoreUserAsync(id, ct)),
                 "role" => await RestoreAsync(() => _recycleBinRepository.RestoreRoleAsync(id, ct)),
+                "usergroup" => await RestoreUserGroupAsync(id, item.RestoreAdmins, ct),
                 _ => false,
             };
 
@@ -96,5 +97,15 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
         // Cascade-restore all child entities and re-apply guardian flags
         await _recycleBinRepository.CascadeRestoreTenantChildrenAsync(id, ct);
         return true;
+    }
+
+    private async Task<bool> RestoreUserGroupAsync(
+        Guid id,
+        bool restoreAdmins,
+        CancellationToken ct
+    )
+    {
+        var userGroup = await _recycleBinRepository.RestoreUserGroupAsync(id, restoreAdmins, ct);
+        return userGroup != null;
     }
 }
