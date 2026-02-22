@@ -196,7 +196,7 @@ public sealed class GetUserGroupByIdQueryHandler
 
         var members =
             group
-                .AdminUserGroups?.Where(aug => aug.Admin != null)
+                .AdminUserGroups?.Where(aug => aug.Admin != null && !aug.IsDeleted)
                 .Select(aug => new UserGroupMemberResponse(
                     _idEncryption.Encrypt(aug.AdminId),
                     aug.Admin!.FirstName,
@@ -209,7 +209,7 @@ public sealed class GetUserGroupByIdQueryHandler
 
         var roles =
             group
-                .UserGroupRoles?.Where(ugr => ugr.Role != null)
+                .UserGroupRoles?.Where(ugr => ugr.Role != null && !ugr.IsDeleted)
                 .Select(ugr => new UserGroupRoleResponse(
                     _idEncryption.Encrypt(ugr.RoleId),
                     ugr.Role!.NameEn,
@@ -221,7 +221,8 @@ public sealed class GetUserGroupByIdQueryHandler
 
         var restrictions =
             group
-                .UserGroupRestrictions?.Select(r => new UserGroupRestrictionResponse(
+                .UserGroupRestrictions?.Where(r => !r.IsDeleted)
+                .Select(r => new UserGroupRestrictionResponse(
                     r.PermissionCode,
                     string.IsNullOrEmpty(r.RestrictedFieldsJson)
                         ? []

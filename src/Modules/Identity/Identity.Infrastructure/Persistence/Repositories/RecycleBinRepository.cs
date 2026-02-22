@@ -150,9 +150,38 @@ public class RecycleBinRepository : IRecycleBinRepository
 
         if (entity != null)
         {
+            // Cache the deletion timestamp before resetting it, to synchronize Admin restoring
+            var previousDeletedAt = entity.DeletedAt;
+
             entity.IsDeleted = false;
             entity.DeletedAt = null;
             entity.DeletedBy = null;
+
+            // Restore relationships to this group (Admins)
+            // ONLY restore AdminUserGroups that were soft-deleted EXACTLY when the UserGroup was deleted.
+            if (previousDeletedAt.HasValue)
+            {
+                var groupDeletedAt = previousDeletedAt.Value;
+                var minTime = groupDeletedAt.AddSeconds(-5);
+                var maxTime = groupDeletedAt.AddSeconds(5);
+
+                await _context
+                    .AdminUserGroups.IgnoreQueryFilters()
+                    .Where(aug =>
+                        aug.UserGroupId == id
+                        && aug.IsDeleted
+                        && aug.DeletedAt >= minTime
+                        && aug.DeletedAt <= maxTime
+                    )
+                    .ExecuteUpdateAsync(
+                        setters =>
+                            setters
+                                .SetProperty(x => x.IsDeleted, false)
+                                .SetProperty(x => x.DeletedAt, (DateTime?)null)
+                                .SetProperty(x => x.DeletedBy, (Guid?)null),
+                        ct
+                    );
+            }
 
             if (restoreAdmins)
             {
