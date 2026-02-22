@@ -114,17 +114,17 @@ public sealed class GetMyTenantUserGroupsQueryHandler
     )
     {
         var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["userGroup.tenantRequired"]);
 
+        // Strict filtering: only return groups for this exact tenant (or null for super admins)
         var result = await _repo.GetPagedAsync(
             request.Page,
             request.PageSize,
-            tenantId.Value,
+            tenantId,
             request.Search,
             request.IsActive,
             null,
-            ct
+            ct,
+            strictTenantFilter: true // STRICT: exactly match tenantId including null
         );
 
         var dtos = result

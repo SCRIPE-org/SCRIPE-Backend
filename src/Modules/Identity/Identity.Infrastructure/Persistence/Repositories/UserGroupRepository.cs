@@ -17,7 +17,8 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
         string? search = null,
         bool? isActive = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        bool strictTenantFilter = false
     )
     {
         var query = AsNoTracking()
@@ -25,7 +26,12 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             .Include(g => g.UserGroupRoles)
             .AsQueryable();
 
-        if (tenantId.HasValue)
+        if (strictTenantFilter)
+        {
+            // Strict filtering: explicitly match tenantId, even if it is null (System groups)
+            query = query.Where(g => g.TenantId == tenantId);
+        }
+        else if (tenantId.HasValue)
         {
             query = query.Where(g => g.TenantId == tenantId.Value);
         }
@@ -181,14 +187,17 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             .Where(ugr => ugr.UserGroupId == groupId)
             .ToListAsync(ct);
         context.UserGroupRoles.RemoveRange(existing);
+        await context.SaveChangesAsync(ct);
 
         // Pave new
-        var newRoles = roleIds.Select(roleId => new UserGroupRole
-        {
-            Id = Guid.NewGuid(),
-            UserGroupId = groupId,
-            RoleId = roleId,
-        });
+        var newRoles = roleIds
+            .Distinct()
+            .Select(roleId => new UserGroupRole
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = groupId,
+                RoleId = roleId,
+            });
         await context.UserGroupRoles.AddRangeAsync(newRoles, ct);
         await context.SaveChangesAsync(ct);
     }
@@ -207,15 +216,20 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             .Where(r => r.UserGroupId == groupId)
             .ToListAsync(ct);
         context.UserGroupRestrictions.RemoveRange(existing);
+        await context.SaveChangesAsync(ct);
 
         // Pave new
-        var newRestrictions = restrictions.Select(r => new UserGroupRestriction
-        {
-            Id = Guid.NewGuid(),
-            UserGroupId = groupId,
-            PermissionCode = r.PermissionCode,
-            RestrictedFieldsJson = r.RestrictedFieldsJson,
-        });
+        var newRestrictions = restrictions
+            // Ensure no duplicate permission codes per group
+            .GroupBy(r => r.PermissionCode)
+            .Select(g => g.First())
+            .Select(r => new UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = groupId,
+                PermissionCode = r.PermissionCode,
+                RestrictedFieldsJson = r.RestrictedFieldsJson,
+            });
         await context.UserGroupRestrictions.AddRangeAsync(newRestrictions, ct);
         await context.SaveChangesAsync(ct);
     }
