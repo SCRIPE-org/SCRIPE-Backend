@@ -256,9 +256,6 @@ app.UseCookieAuth();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// P6.1: CSRF double-submit cookie validation (after auth so we know if user is authenticated)
-app.UseCsrf();
-
 // P6.3: Request replay protection (timestamp + nonce validation)
 app.UseReplayProtection();
 

@@ -11,8 +11,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "CQRS");
+
             migrationBuilder.CreateTable(
                 name: "AUDITLOGS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -45,6 +49,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "MENUITEMS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -74,6 +79,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_MENUITEMS_MENUITEMS_PARENTMENUITEMID",
                         column: x => x.PARENTMENUITEMID,
+                        principalSchema: "CQRS",
                         principalTable: "MENUITEMS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
@@ -81,6 +87,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "MESSAGETEMPLATES",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -115,6 +122,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "NOTIFICATIONPREFERENCES",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -132,6 +140,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "PERMISSIONS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -158,6 +167,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "SENTEMAILLOGS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -194,6 +204,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "TENANTS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -220,6 +231,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_TENANTS_TENANTS_PARENTTENANTID",
                         column: x => x.PARENTTENANTID,
+                        principalSchema: "CQRS",
                         principalTable: "TENANTS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
@@ -227,6 +239,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "USERNOTIFICATIONS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -249,6 +262,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "WebhookSubscriptions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -285,6 +299,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "TENANTMENUOVERRIDES",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -313,6 +328,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_TENANTMENUOVERRIDES_MENUITEMS_MENUITEMID",
                         column: x => x.MENUITEMID,
+                        principalSchema: "CQRS",
                         principalTable: "MENUITEMS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -320,6 +336,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ADMINS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -360,12 +377,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_ADMINS_TENANTS_TENANTID",
                         column: x => x.TENANTID,
+                        principalSchema: "CQRS",
                         principalTable: "TENANTS",
                         principalColumn: "ID");
                 });
 
             migrationBuilder.CreateTable(
                 name: "ROLES",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -397,6 +416,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_ROLES_TENANTS_TENANTID",
                         column: x => x.TENANTID,
+                        principalSchema: "CQRS",
                         principalTable: "TENANTS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
@@ -404,6 +424,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "TENANTPERMISSIONS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -427,12 +448,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_TENANTPERMISSIONS_PERMISSIONS_PERMISSIONID",
                         column: x => x.PERMISSIONID,
+                        principalSchema: "CQRS",
                         principalTable: "PERMISSIONS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_TENANTPERMISSIONS_TENANTS_TENANTID",
                         column: x => x.TENANTID,
+                        principalSchema: "CQRS",
                         principalTable: "TENANTS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -440,6 +463,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "TENANTSETTINGS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -476,6 +500,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_TENANTSETTINGS_TENANTS_TENANTID",
                         column: x => x.TENANTID,
+                        principalSchema: "CQRS",
                         principalTable: "TENANTS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -483,6 +508,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "USERGROUPS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -508,6 +534,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_USERGROUPS_TENANTS_TENANTID",
                         column: x => x.TENANTID,
+                        principalSchema: "CQRS",
                         principalTable: "TENANTS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
@@ -515,6 +542,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "USERS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -560,6 +588,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_USERS_TENANTS_TENANTID",
                         column: x => x.TENANTID,
+                        principalSchema: "CQRS",
                         principalTable: "TENANTS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
@@ -567,6 +596,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "WebhookDeliveryLogs",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -589,6 +619,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_WebhookDeliveryLogs_WebhookSubscriptions_SUBSCRIPTIONID",
                         column: x => x.SUBSCRIPTIONID,
+                        principalSchema: "CQRS",
                         principalTable: "WebhookSubscriptions",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -596,6 +627,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ADMINROLES",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -621,18 +653,21 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_ADMINROLES_ADMINS_ADMINID",
                         column: x => x.ADMINID,
+                        principalSchema: "CQRS",
                         principalTable: "ADMINS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ADMINROLES_ROLES_ROLEID",
                         column: x => x.ROLEID,
+                        principalSchema: "CQRS",
                         principalTable: "ROLES",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ADMINROLES_TENANTS_TENANTID",
                         column: x => x.TENANTID,
+                        principalSchema: "CQRS",
                         principalTable: "TENANTS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
@@ -640,6 +675,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ROLEMENUITEMS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -662,12 +698,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_ROLEMENUITEMS_MENUITEMS_MENUITEMID",
                         column: x => x.MENUITEMID,
+                        principalSchema: "CQRS",
                         principalTable: "MENUITEMS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ROLEMENUITEMS_ROLES_ROLEID",
                         column: x => x.ROLEID,
+                        principalSchema: "CQRS",
                         principalTable: "ROLES",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -675,6 +713,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ROLEPERMISSIONS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -698,12 +737,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_ROLEPERMISSIONS_PERMISSIONS_PERMISSIONID",
                         column: x => x.PERMISSIONID,
+                        principalSchema: "CQRS",
                         principalTable: "PERMISSIONS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ROLEPERMISSIONS_ROLES_ROLEID",
                         column: x => x.ROLEID,
+                        principalSchema: "CQRS",
                         principalTable: "ROLES",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -711,6 +752,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ADMINUSERGROUPS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -732,12 +774,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_ADMINUSERGROUPS_ADMINS_ADMINID",
                         column: x => x.ADMINID,
+                        principalSchema: "CQRS",
                         principalTable: "ADMINS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ADMINUSERGROUPS_USERGROUPS_USERGROUPID",
                         column: x => x.USERGROUPID,
+                        principalSchema: "CQRS",
                         principalTable: "USERGROUPS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -745,6 +789,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "USERGROUPRESTRICTIONS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -767,6 +812,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_USERGROUPRESTRICTIONS_USERGROUPS_USERGROUPID",
                         column: x => x.USERGROUPID,
+                        principalSchema: "CQRS",
                         principalTable: "USERGROUPS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -774,6 +820,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "USERGROUPROLES",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -795,12 +842,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_USERGROUPROLES_ROLES_ROLEID",
                         column: x => x.ROLEID,
+                        principalSchema: "CQRS",
                         principalTable: "ROLES",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_USERGROUPROLES_USERGROUPS_USERGROUPID",
                         column: x => x.USERGROUPID,
+                        principalSchema: "CQRS",
                         principalTable: "USERGROUPS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -808,6 +857,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "OTPCODES",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -833,12 +883,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_OTPCODES_ADMINS_ADMINID",
                         column: x => x.ADMINID,
+                        principalSchema: "CQRS",
                         principalTable: "ADMINS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_OTPCODES_USERS_USERID",
                         column: x => x.USERID,
+                        principalSchema: "CQRS",
                         principalTable: "USERS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -846,6 +898,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "REFRESHTOKENS",
+                schema: "CQRS",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -872,12 +925,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_REFRESHTOKENS_ADMINS_ADMINID",
                         column: x => x.ADMINID,
+                        principalSchema: "CQRS",
                         principalTable: "ADMINS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_REFRESHTOKENS_USERS_USERID",
                         column: x => x.USERID,
+                        principalSchema: "CQRS",
                         principalTable: "USERS",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
@@ -885,11 +940,13 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINROLES_ADMINID",
+                schema: "CQRS",
                 table: "ADMINROLES",
                 column: "ADMINID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINROLES_ADMINID_ROLEID_TENANTID",
+                schema: "CQRS",
                 table: "ADMINROLES",
                 columns: new[] { "ADMINID", "ROLEID", "TENANTID" },
                 unique: true,
@@ -897,129 +954,154 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINROLES_EXPIRESAT",
+                schema: "CQRS",
                 table: "ADMINROLES",
                 column: "EXPIRESAT");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINROLES_ISDELETED",
+                schema: "CQRS",
                 table: "ADMINROLES",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINROLES_ROLEID",
+                schema: "CQRS",
                 table: "ADMINROLES",
                 column: "ROLEID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINROLES_TENANTID",
+                schema: "CQRS",
                 table: "ADMINROLES",
                 column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINS_ISACTIVE",
+                schema: "CQRS",
                 table: "ADMINS",
                 column: "ISACTIVE");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINS_ISDELETED",
+                schema: "CQRS",
                 table: "ADMINS",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINS_TENANTID",
+                schema: "CQRS",
                 table: "ADMINS",
                 column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINS_TENANTID_ISACTIVE_ISDELETED",
+                schema: "CQRS",
                 table: "ADMINS",
                 columns: new[] { "TENANTID", "ISACTIVE", "ISDELETED" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINS_USERNAME",
+                schema: "CQRS",
                 table: "ADMINS",
                 column: "USERNAME",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINUSERGROUPS_ADMINID",
+                schema: "CQRS",
                 table: "ADMINUSERGROUPS",
                 column: "ADMINID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINUSERGROUPS_ADMINID_USERGROUPID",
+                schema: "CQRS",
                 table: "ADMINUSERGROUPS",
                 columns: new[] { "ADMINID", "USERGROUPID" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINUSERGROUPS_ISDELETED",
+                schema: "CQRS",
                 table: "ADMINUSERGROUPS",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMINUSERGROUPS_USERGROUPID",
+                schema: "CQRS",
                 table: "ADMINUSERGROUPS",
                 column: "USERGROUPID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AUDITLOGS_CORRELATIONID",
+                schema: "CQRS",
                 table: "AUDITLOGS",
                 column: "CORRELATIONID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AUDITLOGS_ENDPOINT_TIMESTAMP",
+                schema: "CQRS",
                 table: "AUDITLOGS",
                 columns: new[] { "ENDPOINT", "TIMESTAMP" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AUDITLOGS_EVENTTYPE",
+                schema: "CQRS",
                 table: "AUDITLOGS",
                 column: "EVENTTYPE");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AUDITLOGS_EVENTTYPE_TIMESTAMP",
+                schema: "CQRS",
                 table: "AUDITLOGS",
                 columns: new[] { "EVENTTYPE", "TIMESTAMP" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AUDITLOGS_TENANTID",
+                schema: "CQRS",
                 table: "AUDITLOGS",
                 column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AUDITLOGS_TENANTID_TIMESTAMP",
+                schema: "CQRS",
                 table: "AUDITLOGS",
                 columns: new[] { "TENANTID", "TIMESTAMP" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AUDITLOGS_TIMESTAMP",
+                schema: "CQRS",
                 table: "AUDITLOGS",
                 column: "TIMESTAMP");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AUDITLOGS_USERID",
+                schema: "CQRS",
                 table: "AUDITLOGS",
                 column: "USERID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MENUITEMS_ISDELETED",
+                schema: "CQRS",
                 table: "MENUITEMS",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MENUITEMS_PARENTMENUITEMID",
+                schema: "CQRS",
                 table: "MENUITEMS",
                 column: "PARENTMENUITEMID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MENUITEMS_SLUG",
+                schema: "CQRS",
                 table: "MENUITEMS",
                 column: "SLUG",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_MESSAGETEMPLATES_KEY_LANGUAGE_TENANTID",
+                schema: "CQRS",
                 table: "MESSAGETEMPLATES",
                 columns: new[] { "KEY", "LANGUAGE", "TENANTID" },
                 unique: true,
@@ -1027,96 +1109,114 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_NOTIFICATIONPREFERENCES_USERID_CHANNEL_CATEGORY",
+                schema: "CQRS",
                 table: "NOTIFICATIONPREFERENCES",
                 columns: new[] { "USERID", "CHANNEL", "CATEGORY" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_OTPCODES_ADMINID",
+                schema: "CQRS",
                 table: "OTPCODES",
                 column: "ADMINID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_OTPCODES_EMAIL_PURPOSE_EXPIRESAT",
+                schema: "CQRS",
                 table: "OTPCODES",
                 columns: new[] { "EMAIL", "PURPOSE", "EXPIRESAT" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_OTPCODES_EXPIRESAT",
+                schema: "CQRS",
                 table: "OTPCODES",
                 column: "EXPIRESAT");
 
             migrationBuilder.CreateIndex(
                 name: "IX_OTPCODES_USERID",
+                schema: "CQRS",
                 table: "OTPCODES",
                 column: "USERID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_PERMISSIONS_CATEGORY",
+                schema: "CQRS",
                 table: "PERMISSIONS",
                 column: "CATEGORY");
 
             migrationBuilder.CreateIndex(
                 name: "IX_PERMISSIONS_RESOURCE_ACTION",
+                schema: "CQRS",
                 table: "PERMISSIONS",
                 columns: new[] { "RESOURCE", "ACTION" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_REFRESHTOKENS_ADMINID",
+                schema: "CQRS",
                 table: "REFRESHTOKENS",
                 column: "ADMINID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_REFRESHTOKENS_EXPIRESAT",
+                schema: "CQRS",
                 table: "REFRESHTOKENS",
                 column: "EXPIRESAT");
 
             migrationBuilder.CreateIndex(
                 name: "IX_REFRESHTOKENS_TOKEN",
+                schema: "CQRS",
                 table: "REFRESHTOKENS",
                 column: "TOKEN",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_REFRESHTOKENS_USERID",
+                schema: "CQRS",
                 table: "REFRESHTOKENS",
                 column: "USERID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLEMENUITEMS_MENUITEMID",
+                schema: "CQRS",
                 table: "ROLEMENUITEMS",
                 column: "MENUITEMID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLEMENUITEMS_ROLEID",
+                schema: "CQRS",
                 table: "ROLEMENUITEMS",
                 column: "ROLEID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLEMENUITEMS_ROLEID_MENUITEMID",
+                schema: "CQRS",
                 table: "ROLEMENUITEMS",
                 columns: new[] { "ROLEID", "MENUITEMID" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLEPERMISSIONS_ISDELETED",
+                schema: "CQRS",
                 table: "ROLEPERMISSIONS",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLEPERMISSIONS_PERMISSIONID",
+                schema: "CQRS",
                 table: "ROLEPERMISSIONS",
                 column: "PERMISSIONID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLEPERMISSIONS_ROLEID_PERMISSIONID",
+                schema: "CQRS",
                 table: "ROLEPERMISSIONS",
                 columns: new[] { "ROLEID", "PERMISSIONID" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLES_CODE_TENANTID",
+                schema: "CQRS",
                 table: "ROLES",
                 columns: new[] { "CODE", "TENANTID" },
                 unique: true,
@@ -1124,36 +1224,43 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLES_ISDELETED",
+                schema: "CQRS",
                 table: "ROLES",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLES_TENANTID",
+                schema: "CQRS",
                 table: "ROLES",
                 column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ROLES_TENANTID_ISDELETED",
+                schema: "CQRS",
                 table: "ROLES",
                 columns: new[] { "TENANTID", "ISDELETED" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_SENTEMAILLOGS_CREATEDAT",
+                schema: "CQRS",
                 table: "SENTEMAILLOGS",
                 column: "CREATEDAT");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SENTEMAILLOGS_SENTBYADMINID",
+                schema: "CQRS",
                 table: "SENTEMAILLOGS",
                 column: "SENTBYADMINID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTMENUOVERRIDES_ADMINID",
+                schema: "CQRS",
                 table: "TENANTMENUOVERRIDES",
                 column: "ADMINID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTMENUOVERRIDES_MENUITEMID_TENANTID_ADMINID",
+                schema: "CQRS",
                 table: "TENANTMENUOVERRIDES",
                 columns: new[] { "MENUITEMID", "TENANTID", "ADMINID" },
                 unique: true,
@@ -1161,115 +1268,137 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTMENUOVERRIDES_SCOPE",
+                schema: "CQRS",
                 table: "TENANTMENUOVERRIDES",
                 column: "SCOPE");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTMENUOVERRIDES_TENANTID",
+                schema: "CQRS",
                 table: "TENANTMENUOVERRIDES",
                 column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTPERMISSIONS_PERMISSIONID",
+                schema: "CQRS",
                 table: "TENANTPERMISSIONS",
                 column: "PERMISSIONID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTPERMISSIONS_TENANTID",
+                schema: "CQRS",
                 table: "TENANTPERMISSIONS",
                 column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTPERMISSIONS_TENANTID_PERMISSIONID",
+                schema: "CQRS",
                 table: "TENANTPERMISSIONS",
                 columns: new[] { "TENANTID", "PERMISSIONID" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTS_CODE",
+                schema: "CQRS",
                 table: "TENANTS",
                 column: "CODE",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTS_HIERARCHYPATH",
+                schema: "CQRS",
                 table: "TENANTS",
                 column: "HIERARCHYPATH");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTS_ISDELETED",
+                schema: "CQRS",
                 table: "TENANTS",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTS_ISDELETED_HIERARCHYPATH",
+                schema: "CQRS",
                 table: "TENANTS",
                 columns: new[] { "ISDELETED", "HIERARCHYPATH" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTS_ISDELETED_PARENTTENANTID",
+                schema: "CQRS",
                 table: "TENANTS",
                 columns: new[] { "ISDELETED", "PARENTTENANTID" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTS_PARENTTENANTID",
+                schema: "CQRS",
                 table: "TENANTS",
                 column: "PARENTTENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TENANTSETTINGS_TENANTID",
+                schema: "CQRS",
                 table: "TENANTSETTINGS",
                 column: "TENANTID",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPRESTRICTIONS_ISDELETED",
+                schema: "CQRS",
                 table: "USERGROUPRESTRICTIONS",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPRESTRICTIONS_USERGROUPID",
+                schema: "CQRS",
                 table: "USERGROUPRESTRICTIONS",
                 column: "USERGROUPID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPROLES_ISDELETED",
+                schema: "CQRS",
                 table: "USERGROUPROLES",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPROLES_ROLEID",
+                schema: "CQRS",
                 table: "USERGROUPROLES",
                 column: "ROLEID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPROLES_USERGROUPID",
+                schema: "CQRS",
                 table: "USERGROUPROLES",
                 column: "USERGROUPID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPROLES_USERGROUPID_ROLEID",
+                schema: "CQRS",
                 table: "USERGROUPROLES",
                 columns: new[] { "USERGROUPID", "ROLEID" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPS_ISACTIVE",
+                schema: "CQRS",
                 table: "USERGROUPS",
                 column: "ISACTIVE");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPS_ISDELETED",
+                schema: "CQRS",
                 table: "USERGROUPS",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPS_TENANTID",
+                schema: "CQRS",
                 table: "USERGROUPS",
                 column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERGROUPS_TENANTID_CODE",
+                schema: "CQRS",
                 table: "USERGROUPS",
                 columns: new[] { "TENANTID", "CODE" },
                 unique: true,
@@ -1277,16 +1406,19 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERNOTIFICATIONS_CREATEDAT",
+                schema: "CQRS",
                 table: "USERNOTIFICATIONS",
                 column: "CREATEDAT");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERNOTIFICATIONS_USERID_ISREAD_CREATEDAT",
+                schema: "CQRS",
                 table: "USERNOTIFICATIONS",
                 columns: new[] { "USERID", "ISREAD", "CREATEDAT" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERS_EMAIL",
+                schema: "CQRS",
                 table: "USERS",
                 column: "EMAIL",
                 unique: true,
@@ -1294,52 +1426,62 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERS_ISDELETED",
+                schema: "CQRS",
                 table: "USERS",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERS_PHONENUMBER",
+                schema: "CQRS",
                 table: "USERS",
                 column: "PHONENUMBER");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERS_TENANTID",
+                schema: "CQRS",
                 table: "USERS",
                 column: "TENANTID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERS_TENANTID_ISACTIVE_ISDELETED",
+                schema: "CQRS",
                 table: "USERS",
                 columns: new[] { "TENANTID", "ISACTIVE", "ISDELETED" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_USERS_USERNAME",
+                schema: "CQRS",
                 table: "USERS",
                 column: "USERNAME",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_ISSUCCESS",
+                schema: "CQRS",
                 table: "WebhookDeliveryLogs",
                 column: "ISSUCCESS");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_SUBSCRIPTIONID_CREATEDAT",
+                schema: "CQRS",
                 table: "WebhookDeliveryLogs",
                 columns: new[] { "SUBSCRIPTIONID", "CREATEDAT" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_ISACTIVE",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "ISACTIVE");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_ISDELETED",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "ISDELETED");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_TENANTID",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "TENANTID");
         }
@@ -1348,79 +1490,104 @@ namespace Identity.Infrastructure.Migrations.Oracle
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ADMINROLES");
+                name: "ADMINROLES",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "ADMINUSERGROUPS");
+                name: "ADMINUSERGROUPS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "AUDITLOGS");
+                name: "AUDITLOGS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "MESSAGETEMPLATES");
+                name: "MESSAGETEMPLATES",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "NOTIFICATIONPREFERENCES");
+                name: "NOTIFICATIONPREFERENCES",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "OTPCODES");
+                name: "OTPCODES",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "REFRESHTOKENS");
+                name: "REFRESHTOKENS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "ROLEMENUITEMS");
+                name: "ROLEMENUITEMS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "ROLEPERMISSIONS");
+                name: "ROLEPERMISSIONS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "SENTEMAILLOGS");
+                name: "SENTEMAILLOGS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "TENANTMENUOVERRIDES");
+                name: "TENANTMENUOVERRIDES",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "TENANTPERMISSIONS");
+                name: "TENANTPERMISSIONS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "TENANTSETTINGS");
+                name: "TENANTSETTINGS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "USERGROUPRESTRICTIONS");
+                name: "USERGROUPRESTRICTIONS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "USERGROUPROLES");
+                name: "USERGROUPROLES",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "USERNOTIFICATIONS");
+                name: "USERNOTIFICATIONS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "WebhookDeliveryLogs");
+                name: "WebhookDeliveryLogs",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "ADMINS");
+                name: "ADMINS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "USERS");
+                name: "USERS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "MENUITEMS");
+                name: "MENUITEMS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "PERMISSIONS");
+                name: "PERMISSIONS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "ROLES");
+                name: "ROLES",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "USERGROUPS");
+                name: "USERGROUPS",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "WebhookSubscriptions");
+                name: "WebhookSubscriptions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "TENANTS");
+                name: "TENANTS",
+                schema: "CQRS");
         }
     }
 }

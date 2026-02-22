@@ -11,8 +11,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "CQRS");
+
             migrationBuilder.CreateTable(
                 name: "AuditLogs",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -45,6 +49,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "MenuItems",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -74,6 +79,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_MenuItems_MenuItems_ParentMenuItemId",
                         column: x => x.ParentMenuItemId,
+                        principalSchema: "CQRS",
                         principalTable: "MenuItems",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -81,6 +87,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "MessageTemplates",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -115,6 +122,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "NotificationPreferences",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -132,6 +140,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "Permissions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -158,6 +167,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "SentEmailLogs",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -194,6 +204,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "Tenants",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -220,6 +231,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_Tenants_Tenants_ParentTenantId",
                         column: x => x.ParentTenantId,
+                        principalSchema: "CQRS",
                         principalTable: "Tenants",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -227,6 +239,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "UserNotifications",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -249,6 +262,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "WebhookSubscriptions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -285,6 +299,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "TenantMenuOverrides",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -313,6 +328,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_TenantMenuOverrides_MenuItems_MenuItemId",
                         column: x => x.MenuItemId,
+                        principalSchema: "CQRS",
                         principalTable: "MenuItems",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -320,6 +336,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "Admins",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -360,12 +377,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_Admins_Tenants_TenantId",
                         column: x => x.TenantId,
+                        principalSchema: "CQRS",
                         principalTable: "Tenants",
                         principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
                 name: "Roles",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -397,6 +416,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_Roles_Tenants_TenantId",
                         column: x => x.TenantId,
+                        principalSchema: "CQRS",
                         principalTable: "Tenants",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -404,6 +424,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "TenantPermissions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -427,12 +448,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_TenantPermissions_Permissions_PermissionId",
                         column: x => x.PermissionId,
+                        principalSchema: "CQRS",
                         principalTable: "Permissions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_TenantPermissions_Tenants_TenantId",
                         column: x => x.TenantId,
+                        principalSchema: "CQRS",
                         principalTable: "Tenants",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -440,6 +463,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "TenantSettings",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -476,6 +500,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_TenantSettings_Tenants_TenantId",
                         column: x => x.TenantId,
+                        principalSchema: "CQRS",
                         principalTable: "Tenants",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -483,6 +508,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "UserGroups",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -508,6 +534,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_UserGroups_Tenants_TenantId",
                         column: x => x.TenantId,
+                        principalSchema: "CQRS",
                         principalTable: "Tenants",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -515,6 +542,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "Users",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -560,6 +588,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_Users_Tenants_TenantId",
                         column: x => x.TenantId,
+                        principalSchema: "CQRS",
                         principalTable: "Tenants",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -567,6 +596,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "WebhookDeliveryLogs",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -589,6 +619,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_WebhookDeliveryLogs_WebhookSubscriptions_SubscriptionId",
                         column: x => x.SubscriptionId,
+                        principalSchema: "CQRS",
                         principalTable: "WebhookSubscriptions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -596,6 +627,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "AdminRoles",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -621,18 +653,21 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_AdminRoles_Admins_AdminId",
                         column: x => x.AdminId,
+                        principalSchema: "CQRS",
                         principalTable: "Admins",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_AdminRoles_Roles_RoleId",
                         column: x => x.RoleId,
+                        principalSchema: "CQRS",
                         principalTable: "Roles",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_AdminRoles_Tenants_TenantId",
                         column: x => x.TenantId,
+                        principalSchema: "CQRS",
                         principalTable: "Tenants",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -640,6 +675,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "RoleMenuItems",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -662,12 +698,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_RoleMenuItems_MenuItems_MenuItemId",
                         column: x => x.MenuItemId,
+                        principalSchema: "CQRS",
                         principalTable: "MenuItems",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_RoleMenuItems_Roles_RoleId",
                         column: x => x.RoleId,
+                        principalSchema: "CQRS",
                         principalTable: "Roles",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -675,6 +713,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "RolePermissions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -698,12 +737,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_RolePermissions_Permissions_PermissionId",
                         column: x => x.PermissionId,
+                        principalSchema: "CQRS",
                         principalTable: "Permissions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_RolePermissions_Roles_RoleId",
                         column: x => x.RoleId,
+                        principalSchema: "CQRS",
                         principalTable: "Roles",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -711,6 +752,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "AdminUserGroups",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -732,12 +774,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_AdminUserGroups_Admins_AdminId",
                         column: x => x.AdminId,
+                        principalSchema: "CQRS",
                         principalTable: "Admins",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_AdminUserGroups_UserGroups_UserGroupId",
                         column: x => x.UserGroupId,
+                        principalSchema: "CQRS",
                         principalTable: "UserGroups",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -745,6 +789,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "UserGroupRestrictions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -767,6 +812,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_UserGroupRestrictions_UserGroups_UserGroupId",
                         column: x => x.UserGroupId,
+                        principalSchema: "CQRS",
                         principalTable: "UserGroups",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -774,6 +820,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "UserGroupRoles",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -795,12 +842,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_UserGroupRoles_Roles_RoleId",
                         column: x => x.RoleId,
+                        principalSchema: "CQRS",
                         principalTable: "Roles",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_UserGroupRoles_UserGroups_UserGroupId",
                         column: x => x.UserGroupId,
+                        principalSchema: "CQRS",
                         principalTable: "UserGroups",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -808,6 +857,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "OtpCodes",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -833,12 +883,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_OtpCodes_Admins_AdminId",
                         column: x => x.AdminId,
+                        principalSchema: "CQRS",
                         principalTable: "Admins",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_OtpCodes_Users_UserId",
                         column: x => x.UserId,
+                        principalSchema: "CQRS",
                         principalTable: "Users",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -846,6 +898,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateTable(
                 name: "RefreshTokens",
+                schema: "CQRS",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -872,12 +925,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     table.ForeignKey(
                         name: "FK_RefreshTokens_Admins_AdminId",
                         column: x => x.AdminId,
+                        principalSchema: "CQRS",
                         principalTable: "Admins",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_RefreshTokens_Users_UserId",
                         column: x => x.UserId,
+                        principalSchema: "CQRS",
                         principalTable: "Users",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -885,11 +940,13 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminRoles_AdminId",
+                schema: "CQRS",
                 table: "AdminRoles",
                 column: "AdminId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminRoles_AdminId_RoleId_TenantId",
+                schema: "CQRS",
                 table: "AdminRoles",
                 columns: new[] { "AdminId", "RoleId", "TenantId" },
                 unique: true,
@@ -897,129 +954,154 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminRoles_ExpiresAt",
+                schema: "CQRS",
                 table: "AdminRoles",
                 column: "ExpiresAt");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminRoles_IsDeleted",
+                schema: "CQRS",
                 table: "AdminRoles",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminRoles_RoleId",
+                schema: "CQRS",
                 table: "AdminRoles",
                 column: "RoleId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminRoles_TenantId",
+                schema: "CQRS",
                 table: "AdminRoles",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Admins_IsActive",
+                schema: "CQRS",
                 table: "Admins",
                 column: "IsActive");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Admins_IsDeleted",
+                schema: "CQRS",
                 table: "Admins",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Admins_TenantId",
+                schema: "CQRS",
                 table: "Admins",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Admins_TenantId_IsActive_IsDeleted",
+                schema: "CQRS",
                 table: "Admins",
                 columns: new[] { "TenantId", "IsActive", "IsDeleted" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Admins_Username",
+                schema: "CQRS",
                 table: "Admins",
                 column: "Username",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminUserGroups_AdminId",
+                schema: "CQRS",
                 table: "AdminUserGroups",
                 column: "AdminId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminUserGroups_AdminId_UserGroupId",
+                schema: "CQRS",
                 table: "AdminUserGroups",
                 columns: new[] { "AdminId", "UserGroupId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminUserGroups_IsDeleted",
+                schema: "CQRS",
                 table: "AdminUserGroups",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminUserGroups_UserGroupId",
+                schema: "CQRS",
                 table: "AdminUserGroups",
                 column: "UserGroupId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_CorrelationId",
+                schema: "CQRS",
                 table: "AuditLogs",
                 column: "CorrelationId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_Endpoint_Timestamp",
+                schema: "CQRS",
                 table: "AuditLogs",
                 columns: new[] { "Endpoint", "Timestamp" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_EventType",
+                schema: "CQRS",
                 table: "AuditLogs",
                 column: "EventType");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_EventType_Timestamp",
+                schema: "CQRS",
                 table: "AuditLogs",
                 columns: new[] { "EventType", "Timestamp" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_TenantId",
+                schema: "CQRS",
                 table: "AuditLogs",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_TenantId_Timestamp",
+                schema: "CQRS",
                 table: "AuditLogs",
                 columns: new[] { "TenantId", "Timestamp" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_Timestamp",
+                schema: "CQRS",
                 table: "AuditLogs",
                 column: "Timestamp");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_UserId",
+                schema: "CQRS",
                 table: "AuditLogs",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MenuItems_IsDeleted",
+                schema: "CQRS",
                 table: "MenuItems",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MenuItems_ParentMenuItemId",
+                schema: "CQRS",
                 table: "MenuItems",
                 column: "ParentMenuItemId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MenuItems_Slug",
+                schema: "CQRS",
                 table: "MenuItems",
                 column: "Slug",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_MessageTemplates_Key_Language_TenantId",
+                schema: "CQRS",
                 table: "MessageTemplates",
                 columns: new[] { "Key", "Language", "TenantId" },
                 unique: true,
@@ -1027,96 +1109,114 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_NotificationPreferences_UserId_Channel_Category",
+                schema: "CQRS",
                 table: "NotificationPreferences",
                 columns: new[] { "UserId", "Channel", "Category" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_OtpCodes_AdminId",
+                schema: "CQRS",
                 table: "OtpCodes",
                 column: "AdminId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_OtpCodes_Email_Purpose_ExpiresAt",
+                schema: "CQRS",
                 table: "OtpCodes",
                 columns: new[] { "Email", "Purpose", "ExpiresAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_OtpCodes_ExpiresAt",
+                schema: "CQRS",
                 table: "OtpCodes",
                 column: "ExpiresAt");
 
             migrationBuilder.CreateIndex(
                 name: "IX_OtpCodes_UserId",
+                schema: "CQRS",
                 table: "OtpCodes",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Permissions_Category",
+                schema: "CQRS",
                 table: "Permissions",
                 column: "Category");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Permissions_Resource_Action",
+                schema: "CQRS",
                 table: "Permissions",
                 columns: new[] { "Resource", "Action" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_RefreshTokens_AdminId",
+                schema: "CQRS",
                 table: "RefreshTokens",
                 column: "AdminId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RefreshTokens_ExpiresAt",
+                schema: "CQRS",
                 table: "RefreshTokens",
                 column: "ExpiresAt");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RefreshTokens_Token",
+                schema: "CQRS",
                 table: "RefreshTokens",
                 column: "Token",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_RefreshTokens_UserId",
+                schema: "CQRS",
                 table: "RefreshTokens",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RoleMenuItems_MenuItemId",
+                schema: "CQRS",
                 table: "RoleMenuItems",
                 column: "MenuItemId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RoleMenuItems_RoleId",
+                schema: "CQRS",
                 table: "RoleMenuItems",
                 column: "RoleId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RoleMenuItems_RoleId_MenuItemId",
+                schema: "CQRS",
                 table: "RoleMenuItems",
                 columns: new[] { "RoleId", "MenuItemId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_RolePermissions_IsDeleted",
+                schema: "CQRS",
                 table: "RolePermissions",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RolePermissions_PermissionId",
+                schema: "CQRS",
                 table: "RolePermissions",
                 column: "PermissionId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RolePermissions_RoleId_PermissionId",
+                schema: "CQRS",
                 table: "RolePermissions",
                 columns: new[] { "RoleId", "PermissionId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Roles_Code_TenantId",
+                schema: "CQRS",
                 table: "Roles",
                 columns: new[] { "Code", "TenantId" },
                 unique: true,
@@ -1124,36 +1224,43 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_Roles_IsDeleted",
+                schema: "CQRS",
                 table: "Roles",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Roles_TenantId",
+                schema: "CQRS",
                 table: "Roles",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Roles_TenantId_IsDeleted",
+                schema: "CQRS",
                 table: "Roles",
                 columns: new[] { "TenantId", "IsDeleted" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_SentEmailLogs_CreatedAt",
+                schema: "CQRS",
                 table: "SentEmailLogs",
                 column: "CreatedAt");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SentEmailLogs_SentByAdminId",
+                schema: "CQRS",
                 table: "SentEmailLogs",
                 column: "SentByAdminId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantMenuOverrides_AdminId",
+                schema: "CQRS",
                 table: "TenantMenuOverrides",
                 column: "AdminId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantMenuOverrides_MenuItemId_TenantId_AdminId",
+                schema: "CQRS",
                 table: "TenantMenuOverrides",
                 columns: new[] { "MenuItemId", "TenantId", "AdminId" },
                 unique: true,
@@ -1161,115 +1268,137 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantMenuOverrides_Scope",
+                schema: "CQRS",
                 table: "TenantMenuOverrides",
                 column: "Scope");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantMenuOverrides_TenantId",
+                schema: "CQRS",
                 table: "TenantMenuOverrides",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantPermissions_PermissionId",
+                schema: "CQRS",
                 table: "TenantPermissions",
                 column: "PermissionId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantPermissions_TenantId",
+                schema: "CQRS",
                 table: "TenantPermissions",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantPermissions_TenantId_PermissionId",
+                schema: "CQRS",
                 table: "TenantPermissions",
                 columns: new[] { "TenantId", "PermissionId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Tenants_Code",
+                schema: "CQRS",
                 table: "Tenants",
                 column: "Code",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Tenants_HierarchyPath",
+                schema: "CQRS",
                 table: "Tenants",
                 column: "HierarchyPath");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Tenants_IsDeleted",
+                schema: "CQRS",
                 table: "Tenants",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Tenants_IsDeleted_HierarchyPath",
+                schema: "CQRS",
                 table: "Tenants",
                 columns: new[] { "IsDeleted", "HierarchyPath" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Tenants_IsDeleted_ParentTenantId",
+                schema: "CQRS",
                 table: "Tenants",
                 columns: new[] { "IsDeleted", "ParentTenantId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Tenants_ParentTenantId",
+                schema: "CQRS",
                 table: "Tenants",
                 column: "ParentTenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantSettings_TenantId",
+                schema: "CQRS",
                 table: "TenantSettings",
                 column: "TenantId",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroupRestrictions_IsDeleted",
+                schema: "CQRS",
                 table: "UserGroupRestrictions",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroupRestrictions_UserGroupId",
+                schema: "CQRS",
                 table: "UserGroupRestrictions",
                 column: "UserGroupId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroupRoles_IsDeleted",
+                schema: "CQRS",
                 table: "UserGroupRoles",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroupRoles_RoleId",
+                schema: "CQRS",
                 table: "UserGroupRoles",
                 column: "RoleId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroupRoles_UserGroupId",
+                schema: "CQRS",
                 table: "UserGroupRoles",
                 column: "UserGroupId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroupRoles_UserGroupId_RoleId",
+                schema: "CQRS",
                 table: "UserGroupRoles",
                 columns: new[] { "UserGroupId", "RoleId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroups_IsActive",
+                schema: "CQRS",
                 table: "UserGroups",
                 column: "IsActive");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroups_IsDeleted",
+                schema: "CQRS",
                 table: "UserGroups",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroups_TenantId",
+                schema: "CQRS",
                 table: "UserGroups",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserGroups_TenantId_Code",
+                schema: "CQRS",
                 table: "UserGroups",
                 columns: new[] { "TenantId", "Code" },
                 unique: true,
@@ -1277,16 +1406,19 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserNotifications_CreatedAt",
+                schema: "CQRS",
                 table: "UserNotifications",
                 column: "CreatedAt");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserNotifications_UserId_IsRead_CreatedAt",
+                schema: "CQRS",
                 table: "UserNotifications",
                 columns: new[] { "UserId", "IsRead", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_Email",
+                schema: "CQRS",
                 table: "Users",
                 column: "Email",
                 unique: true,
@@ -1294,52 +1426,62 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_IsDeleted",
+                schema: "CQRS",
                 table: "Users",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_PhoneNumber",
+                schema: "CQRS",
                 table: "Users",
                 column: "PhoneNumber");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_TenantId",
+                schema: "CQRS",
                 table: "Users",
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_TenantId_IsActive_IsDeleted",
+                schema: "CQRS",
                 table: "Users",
                 columns: new[] { "TenantId", "IsActive", "IsDeleted" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_Username",
+                schema: "CQRS",
                 table: "Users",
                 column: "Username",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_IsSuccess",
+                schema: "CQRS",
                 table: "WebhookDeliveryLogs",
                 column: "IsSuccess");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_SubscriptionId_CreatedAt",
+                schema: "CQRS",
                 table: "WebhookDeliveryLogs",
                 columns: new[] { "SubscriptionId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_IsActive",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "IsActive");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_IsDeleted",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "IsDeleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_TenantId",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "TenantId");
         }
@@ -1348,79 +1490,104 @@ namespace Identity.Infrastructure.Migrations.SqlServer
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "AdminRoles");
+                name: "AdminRoles",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "AdminUserGroups");
+                name: "AdminUserGroups",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "AuditLogs");
+                name: "AuditLogs",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "MessageTemplates");
+                name: "MessageTemplates",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "NotificationPreferences");
+                name: "NotificationPreferences",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "OtpCodes");
+                name: "OtpCodes",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "RefreshTokens");
+                name: "RefreshTokens",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "RoleMenuItems");
+                name: "RoleMenuItems",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "RolePermissions");
+                name: "RolePermissions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "SentEmailLogs");
+                name: "SentEmailLogs",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "TenantMenuOverrides");
+                name: "TenantMenuOverrides",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "TenantPermissions");
+                name: "TenantPermissions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "TenantSettings");
+                name: "TenantSettings",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "UserGroupRestrictions");
+                name: "UserGroupRestrictions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "UserGroupRoles");
+                name: "UserGroupRoles",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "UserNotifications");
+                name: "UserNotifications",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "WebhookDeliveryLogs");
+                name: "WebhookDeliveryLogs",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "Admins");
+                name: "Admins",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "Users");
+                name: "Users",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "MenuItems");
+                name: "MenuItems",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "Permissions");
+                name: "Permissions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "Roles");
+                name: "Roles",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "UserGroups");
+                name: "UserGroups",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "WebhookSubscriptions");
+                name: "WebhookSubscriptions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "Tenants");
+                name: "Tenants",
+                schema: "CQRS");
         }
     }
 }

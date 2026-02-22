@@ -11,8 +11,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "CQRS");
+
             migrationBuilder.CreateTable(
                 name: "audit_logs",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -45,6 +49,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "menu_items",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -74,6 +79,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_menu_items_menu_items_parent_menu_item_id",
                         column: x => x.parent_menu_item_id,
+                        principalSchema: "CQRS",
                         principalTable: "menu_items",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
@@ -81,6 +87,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "message_templates",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -115,6 +122,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "notification_preferences",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -132,6 +140,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "permissions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -158,6 +167,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "sent_email_logs",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -194,6 +204,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "tenants",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -220,6 +231,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_tenants_tenants_parent_tenant_id",
                         column: x => x.parent_tenant_id,
+                        principalSchema: "CQRS",
                         principalTable: "tenants",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
@@ -227,6 +239,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "user_notifications",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -249,6 +262,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "WebhookSubscriptions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -285,6 +299,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "tenant_menu_overrides",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -313,6 +328,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_tenant_menu_overrides_menu_items_menu_item_id",
                         column: x => x.menu_item_id,
+                        principalSchema: "CQRS",
                         principalTable: "menu_items",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -320,6 +336,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "admins",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -360,12 +377,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_admins_tenants_tenant_id",
                         column: x => x.tenant_id,
+                        principalSchema: "CQRS",
                         principalTable: "tenants",
                         principalColumn: "id");
                 });
 
             migrationBuilder.CreateTable(
                 name: "roles",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -397,6 +416,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_roles_tenants_tenant_id",
                         column: x => x.tenant_id,
+                        principalSchema: "CQRS",
                         principalTable: "tenants",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
@@ -404,6 +424,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "tenant_permissions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -427,12 +448,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_tenant_permissions_permissions_permission_id",
                         column: x => x.permission_id,
+                        principalSchema: "CQRS",
                         principalTable: "permissions",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_tenant_permissions_tenants_tenant_id",
                         column: x => x.tenant_id,
+                        principalSchema: "CQRS",
                         principalTable: "tenants",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -440,6 +463,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "tenant_settings",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -476,6 +500,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_tenant_settings_tenants_tenant_id",
                         column: x => x.tenant_id,
+                        principalSchema: "CQRS",
                         principalTable: "tenants",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -483,6 +508,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "user_groups",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -508,6 +534,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_user_groups_tenants_tenant_id",
                         column: x => x.tenant_id,
+                        principalSchema: "CQRS",
                         principalTable: "tenants",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
@@ -515,6 +542,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "users",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -560,6 +588,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_users_tenants_tenant_id",
                         column: x => x.tenant_id,
+                        principalSchema: "CQRS",
                         principalTable: "tenants",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
@@ -567,6 +596,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "WebhookDeliveryLogs",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -589,6 +619,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_WebhookDeliveryLogs_WebhookSubscriptions_subscription_id",
                         column: x => x.subscription_id,
+                        principalSchema: "CQRS",
                         principalTable: "WebhookSubscriptions",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -596,6 +627,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "admin_roles",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -621,18 +653,21 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_admin_roles_admins_admin_id",
                         column: x => x.admin_id,
+                        principalSchema: "CQRS",
                         principalTable: "admins",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_admin_roles_roles_role_id",
                         column: x => x.role_id,
+                        principalSchema: "CQRS",
                         principalTable: "roles",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_admin_roles_tenants_tenant_id",
                         column: x => x.tenant_id,
+                        principalSchema: "CQRS",
                         principalTable: "tenants",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
@@ -640,6 +675,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "role_menu_items",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -662,12 +698,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_role_menu_items_menu_items_menu_item_id",
                         column: x => x.menu_item_id,
+                        principalSchema: "CQRS",
                         principalTable: "menu_items",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_role_menu_items_roles_role_id",
                         column: x => x.role_id,
+                        principalSchema: "CQRS",
                         principalTable: "roles",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -675,6 +713,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "role_permissions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -698,12 +737,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_role_permissions_permissions_permission_id",
                         column: x => x.permission_id,
+                        principalSchema: "CQRS",
                         principalTable: "permissions",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_role_permissions_roles_role_id",
                         column: x => x.role_id,
+                        principalSchema: "CQRS",
                         principalTable: "roles",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -711,6 +752,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "admin_user_groups",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -732,12 +774,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_admin_user_groups_admins_admin_id",
                         column: x => x.admin_id,
+                        principalSchema: "CQRS",
                         principalTable: "admins",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_admin_user_groups_user_groups_user_group_id",
                         column: x => x.user_group_id,
+                        principalSchema: "CQRS",
                         principalTable: "user_groups",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -745,6 +789,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "user_group_restrictions",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -767,6 +812,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_user_group_restrictions_user_groups_user_group_id",
                         column: x => x.user_group_id,
+                        principalSchema: "CQRS",
                         principalTable: "user_groups",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -774,6 +820,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "user_group_roles",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -795,12 +842,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_user_group_roles_roles_role_id",
                         column: x => x.role_id,
+                        principalSchema: "CQRS",
                         principalTable: "roles",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_user_group_roles_user_groups_user_group_id",
                         column: x => x.user_group_id,
+                        principalSchema: "CQRS",
                         principalTable: "user_groups",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -808,6 +857,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "otp_codes",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -833,12 +883,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_otp_codes_admins_admin_id",
                         column: x => x.admin_id,
+                        principalSchema: "CQRS",
                         principalTable: "admins",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_otp_codes_users_user_id",
                         column: x => x.user_id,
+                        principalSchema: "CQRS",
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -846,6 +898,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateTable(
                 name: "refresh_tokens",
+                schema: "CQRS",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -872,12 +925,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     table.ForeignKey(
                         name: "FK_refresh_tokens_admins_admin_id",
                         column: x => x.admin_id,
+                        principalSchema: "CQRS",
                         principalTable: "admins",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_refresh_tokens_users_user_id",
                         column: x => x.user_id,
+                        principalSchema: "CQRS",
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
@@ -885,455 +940,542 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_roles_admin_id",
+                schema: "CQRS",
                 table: "admin_roles",
                 column: "admin_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_roles_admin_id_role_id_tenant_id",
+                schema: "CQRS",
                 table: "admin_roles",
                 columns: new[] { "admin_id", "role_id", "tenant_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_roles_expires_at",
+                schema: "CQRS",
                 table: "admin_roles",
                 column: "expires_at");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_roles_is_deleted",
+                schema: "CQRS",
                 table: "admin_roles",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_roles_role_id",
+                schema: "CQRS",
                 table: "admin_roles",
                 column: "role_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_roles_tenant_id",
+                schema: "CQRS",
                 table: "admin_roles",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_user_groups_admin_id",
+                schema: "CQRS",
                 table: "admin_user_groups",
                 column: "admin_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_user_groups_admin_id_user_group_id",
+                schema: "CQRS",
                 table: "admin_user_groups",
                 columns: new[] { "admin_id", "user_group_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_user_groups_is_deleted",
+                schema: "CQRS",
                 table: "admin_user_groups",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admin_user_groups_user_group_id",
+                schema: "CQRS",
                 table: "admin_user_groups",
                 column: "user_group_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admins_is_active",
+                schema: "CQRS",
                 table: "admins",
                 column: "is_active");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admins_is_deleted",
+                schema: "CQRS",
                 table: "admins",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admins_tenant_id",
+                schema: "CQRS",
                 table: "admins",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_admins_tenant_id_is_active_is_deleted",
+                schema: "CQRS",
                 table: "admins",
                 columns: new[] { "tenant_id", "is_active", "is_deleted" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_admins_username",
+                schema: "CQRS",
                 table: "admins",
                 column: "username",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_correlation_id",
+                schema: "CQRS",
                 table: "audit_logs",
                 column: "correlation_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_endpoint_timestamp",
+                schema: "CQRS",
                 table: "audit_logs",
                 columns: new[] { "endpoint", "timestamp" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_event_type",
+                schema: "CQRS",
                 table: "audit_logs",
                 column: "event_type");
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_event_type_timestamp",
+                schema: "CQRS",
                 table: "audit_logs",
                 columns: new[] { "event_type", "timestamp" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_tenant_id",
+                schema: "CQRS",
                 table: "audit_logs",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_tenant_id_timestamp",
+                schema: "CQRS",
                 table: "audit_logs",
                 columns: new[] { "tenant_id", "timestamp" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_timestamp",
+                schema: "CQRS",
                 table: "audit_logs",
                 column: "timestamp");
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_user_id",
+                schema: "CQRS",
                 table: "audit_logs",
                 column: "user_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_menu_items_is_deleted",
+                schema: "CQRS",
                 table: "menu_items",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_menu_items_parent_menu_item_id",
+                schema: "CQRS",
                 table: "menu_items",
                 column: "parent_menu_item_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_menu_items_slug",
+                schema: "CQRS",
                 table: "menu_items",
                 column: "slug",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_message_templates_key_language_tenant_id",
+                schema: "CQRS",
                 table: "message_templates",
                 columns: new[] { "key", "language", "tenant_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_notification_preferences_user_id_channel_category",
+                schema: "CQRS",
                 table: "notification_preferences",
                 columns: new[] { "user_id", "channel", "category" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_otp_codes_admin_id",
+                schema: "CQRS",
                 table: "otp_codes",
                 column: "admin_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_otp_codes_email_purpose_expires_at",
+                schema: "CQRS",
                 table: "otp_codes",
                 columns: new[] { "email", "purpose", "expires_at" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_otp_codes_expires_at",
+                schema: "CQRS",
                 table: "otp_codes",
                 column: "expires_at");
 
             migrationBuilder.CreateIndex(
                 name: "IX_otp_codes_user_id",
+                schema: "CQRS",
                 table: "otp_codes",
                 column: "user_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_permissions_category",
+                schema: "CQRS",
                 table: "permissions",
                 column: "category");
 
             migrationBuilder.CreateIndex(
                 name: "IX_permissions_resource_action",
+                schema: "CQRS",
                 table: "permissions",
                 columns: new[] { "resource", "action" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_refresh_tokens_admin_id",
+                schema: "CQRS",
                 table: "refresh_tokens",
                 column: "admin_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_refresh_tokens_expires_at",
+                schema: "CQRS",
                 table: "refresh_tokens",
                 column: "expires_at");
 
             migrationBuilder.CreateIndex(
                 name: "IX_refresh_tokens_token",
+                schema: "CQRS",
                 table: "refresh_tokens",
                 column: "token",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_refresh_tokens_user_id",
+                schema: "CQRS",
                 table: "refresh_tokens",
                 column: "user_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_role_menu_items_menu_item_id",
+                schema: "CQRS",
                 table: "role_menu_items",
                 column: "menu_item_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_role_menu_items_role_id",
+                schema: "CQRS",
                 table: "role_menu_items",
                 column: "role_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_role_menu_items_role_id_menu_item_id",
+                schema: "CQRS",
                 table: "role_menu_items",
                 columns: new[] { "role_id", "menu_item_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_role_permissions_is_deleted",
+                schema: "CQRS",
                 table: "role_permissions",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_role_permissions_permission_id",
+                schema: "CQRS",
                 table: "role_permissions",
                 column: "permission_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_role_permissions_role_id_permission_id",
+                schema: "CQRS",
                 table: "role_permissions",
                 columns: new[] { "role_id", "permission_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_roles_code_tenant_id",
+                schema: "CQRS",
                 table: "roles",
                 columns: new[] { "code", "tenant_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_roles_is_deleted",
+                schema: "CQRS",
                 table: "roles",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_roles_tenant_id",
+                schema: "CQRS",
                 table: "roles",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_roles_tenant_id_is_deleted",
+                schema: "CQRS",
                 table: "roles",
                 columns: new[] { "tenant_id", "is_deleted" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_sent_email_logs_created_at",
+                schema: "CQRS",
                 table: "sent_email_logs",
                 column: "created_at");
 
             migrationBuilder.CreateIndex(
                 name: "IX_sent_email_logs_sent_by_admin_id",
+                schema: "CQRS",
                 table: "sent_email_logs",
                 column: "sent_by_admin_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_menu_overrides_admin_id",
+                schema: "CQRS",
                 table: "tenant_menu_overrides",
                 column: "admin_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_menu_overrides_menu_item_id_tenant_id_admin_id",
+                schema: "CQRS",
                 table: "tenant_menu_overrides",
                 columns: new[] { "menu_item_id", "tenant_id", "admin_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_menu_overrides_scope",
+                schema: "CQRS",
                 table: "tenant_menu_overrides",
                 column: "scope");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_menu_overrides_tenant_id",
+                schema: "CQRS",
                 table: "tenant_menu_overrides",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_permissions_permission_id",
+                schema: "CQRS",
                 table: "tenant_permissions",
                 column: "permission_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_permissions_tenant_id",
+                schema: "CQRS",
                 table: "tenant_permissions",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_permissions_tenant_id_permission_id",
+                schema: "CQRS",
                 table: "tenant_permissions",
                 columns: new[] { "tenant_id", "permission_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenant_settings_tenant_id",
+                schema: "CQRS",
                 table: "tenant_settings",
                 column: "tenant_id",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenants_code",
+                schema: "CQRS",
                 table: "tenants",
                 column: "code",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenants_hierarchy_path",
+                schema: "CQRS",
                 table: "tenants",
                 column: "hierarchy_path");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenants_is_deleted",
+                schema: "CQRS",
                 table: "tenants",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenants_is_deleted_hierarchy_path",
+                schema: "CQRS",
                 table: "tenants",
                 columns: new[] { "is_deleted", "hierarchy_path" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenants_is_deleted_parent_tenant_id",
+                schema: "CQRS",
                 table: "tenants",
                 columns: new[] { "is_deleted", "parent_tenant_id" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_tenants_parent_tenant_id",
+                schema: "CQRS",
                 table: "tenants",
                 column: "parent_tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_group_restrictions_is_deleted",
+                schema: "CQRS",
                 table: "user_group_restrictions",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_group_restrictions_user_group_id",
+                schema: "CQRS",
                 table: "user_group_restrictions",
                 column: "user_group_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_group_roles_is_deleted",
+                schema: "CQRS",
                 table: "user_group_roles",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_group_roles_role_id",
+                schema: "CQRS",
                 table: "user_group_roles",
                 column: "role_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_group_roles_user_group_id",
+                schema: "CQRS",
                 table: "user_group_roles",
                 column: "user_group_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_group_roles_user_group_id_role_id",
+                schema: "CQRS",
                 table: "user_group_roles",
                 columns: new[] { "user_group_id", "role_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_groups_is_active",
+                schema: "CQRS",
                 table: "user_groups",
                 column: "is_active");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_groups_is_deleted",
+                schema: "CQRS",
                 table: "user_groups",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_groups_tenant_id",
+                schema: "CQRS",
                 table: "user_groups",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_groups_tenant_id_code",
+                schema: "CQRS",
                 table: "user_groups",
                 columns: new[] { "tenant_id", "code" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_notifications_created_at",
+                schema: "CQRS",
                 table: "user_notifications",
                 column: "created_at");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_notifications_user_id_is_read_created_at",
+                schema: "CQRS",
                 table: "user_notifications",
                 columns: new[] { "user_id", "is_read", "created_at" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_users_email",
+                schema: "CQRS",
                 table: "users",
                 column: "email",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_users_is_deleted",
+                schema: "CQRS",
                 table: "users",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_users_phone_number",
+                schema: "CQRS",
                 table: "users",
                 column: "phone_number");
 
             migrationBuilder.CreateIndex(
                 name: "IX_users_tenant_id",
+                schema: "CQRS",
                 table: "users",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_users_tenant_id_is_active_is_deleted",
+                schema: "CQRS",
                 table: "users",
                 columns: new[] { "tenant_id", "is_active", "is_deleted" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_users_username",
+                schema: "CQRS",
                 table: "users",
                 column: "username",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_is_success",
+                schema: "CQRS",
                 table: "WebhookDeliveryLogs",
                 column: "is_success");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_subscription_id_created_at",
+                schema: "CQRS",
                 table: "WebhookDeliveryLogs",
                 columns: new[] { "subscription_id", "created_at" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_is_active",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "is_active");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_is_deleted",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "is_deleted");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_tenant_id",
+                schema: "CQRS",
                 table: "WebhookSubscriptions",
                 column: "tenant_id");
         }
@@ -1342,79 +1484,104 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "admin_roles");
+                name: "admin_roles",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "admin_user_groups");
+                name: "admin_user_groups",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "audit_logs");
+                name: "audit_logs",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "message_templates");
+                name: "message_templates",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "notification_preferences");
+                name: "notification_preferences",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "otp_codes");
+                name: "otp_codes",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "refresh_tokens");
+                name: "refresh_tokens",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "role_menu_items");
+                name: "role_menu_items",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "role_permissions");
+                name: "role_permissions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "sent_email_logs");
+                name: "sent_email_logs",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "tenant_menu_overrides");
+                name: "tenant_menu_overrides",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "tenant_permissions");
+                name: "tenant_permissions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "tenant_settings");
+                name: "tenant_settings",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "user_group_restrictions");
+                name: "user_group_restrictions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "user_group_roles");
+                name: "user_group_roles",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "user_notifications");
+                name: "user_notifications",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "WebhookDeliveryLogs");
+                name: "WebhookDeliveryLogs",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "admins");
+                name: "admins",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "users");
+                name: "users",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "menu_items");
+                name: "menu_items",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "permissions");
+                name: "permissions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "roles");
+                name: "roles",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "user_groups");
+                name: "user_groups",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "WebhookSubscriptions");
+                name: "WebhookSubscriptions",
+                schema: "CQRS");
 
             migrationBuilder.DropTable(
-                name: "tenants");
+                name: "tenants",
+                schema: "CQRS");
         }
     }
 }

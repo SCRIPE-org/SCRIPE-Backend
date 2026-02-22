@@ -239,20 +239,6 @@ public class CookieAuthMiddleware
                 MaxAge = _options.CookieMaxAge,
             }
         );
-
-        // P6.1: Set JS-readable CSRF token cookie for double-submit pattern
-        context.Response.Cookies.Append(
-            "csrf_token",
-            CsrfMiddleware.GenerateToken(),
-            new CookieOptions
-            {
-                HttpOnly = false, // JS must read this to send as header
-                Secure = !_env.IsDevelopment(),
-                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
-                Path = "/",
-                MaxAge = _options.CookieMaxAge,
-            }
-        );
     }
 
     private void ClearRefreshTokenCookie(HttpContext context)
@@ -265,18 +251,6 @@ public class CookieAuthMiddleware
                 Secure = !_env.IsDevelopment(),
                 SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
                 Path = "/", // Must match the Set path exactly
-            }
-        );
-
-        // P6.1: Also clear the CSRF token cookie on logout
-        context.Response.Cookies.Delete(
-            "csrf_token",
-            new CookieOptions
-            {
-                HttpOnly = false,
-                Secure = !_env.IsDevelopment(),
-                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
-                Path = "/",
             }
         );
     }
