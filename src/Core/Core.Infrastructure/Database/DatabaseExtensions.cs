@@ -141,6 +141,228 @@ public static class DatabaseExtensions
     }
 
     /// <summary>
+    /// Add an Enterprise Multi-Database Provider DbContext.
+    /// This resolves the appropriate derived DbContext (SqlServer, Oracle, PostgreSql) based on configuration,
+    /// so each provider maintains an isolated ModelSnapshot preventing EF Core migration conflicts.
+    /// </summary>
+    public static IServiceCollection AddMultiProviderDatabase<
+        TBase,
+        TSqlServer,
+        TOracle,
+        TPostgres
+    >(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        string? migrationAssembly = null
+    )
+        where TBase : DbContext
+        where TSqlServer : TBase
+        where TOracle : TBase
+        where TPostgres : TBase
+    {
+        var options = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
+
+        // Fallback to ConnectionStrings:DefaultConnection if Database section not found
+        if (string.IsNullOrEmpty(options.ConnectionString))
+        {
+            options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+        }
+
+        var provider = options.GetProvider();
+
+        // 1. Register the appropriate derived DbContext
+        RegisterDerivedDbContext<TBase, TSqlServer, TOracle, TPostgres>(
+            services,
+            options,
+            provider,
+            migrationAssembly
+        );
+
+        // 2. Store options for use in DbContext
+        services.AddSingleton(options);
+
+        // 3. Register TBase as an alias for the resolved derived type
+        // This is CRITICAL: repositories inject TBase, but DI provides the derived specific context
+        services.AddScoped<TBase>(sp =>
+            ResolveDerivedDbContext<TBase, TSqlServer, TOracle, TPostgres>(sp, provider)
+        );
+
+        // 4. Register generic DbContext alias for global UoW/repositories
+        services.AddScoped<DbContext>(sp => sp.GetRequiredService<TBase>());
+
+        return services;
+    }
+
+    /// <summary>
+    /// Add an Enterprise Multi-Database Provider DbContext specifically for a Module context.
+    /// Resolves the appropriate derived DbContext based on module-specific configuration.
+    /// </summary>
+    public static IServiceCollection AddModuleMultiProviderDatabase<
+        TBase,
+        TSqlServer,
+        TOracle,
+        TPostgres
+    >(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        string moduleName,
+        string? migrationAssembly = null
+    )
+        where TBase : DbContext
+        where TSqlServer : TBase
+        where TOracle : TBase
+        where TPostgres : TBase
+    {
+        var options = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
+
+        // Fallback to ConnectionStrings:DefaultConnection if Database section not found
+        if (string.IsNullOrEmpty(options.ConnectionString))
+        {
+            options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+        }
+
+        // Resolve module-specific connection string and schema
+        var connectionString = options.GetConnectionString(moduleName);
+        var schema = options.GetSchema(moduleName);
+        var provider = options.GetProvider();
+
+        // Check if module has its own provider override
+        if (
+            options.Modules.TryGetValue(moduleName, out var moduleOpts)
+            && !string.IsNullOrEmpty(moduleOpts.Provider)
+            && Enum.TryParse<DatabaseProvider>(moduleOpts.Provider, true, out var moduleProvider)
+        )
+        {
+            provider = moduleProvider;
+        }
+
+        // Create module-specific options with resolved values
+        var resolvedOptions = new DatabaseOptions
+        {
+            Provider = provider.ToString(),
+            ConnectionString = connectionString,
+            Schema = schema,
+            EnableRetryOnFailure = options.EnableRetryOnFailure,
+            MaxRetryCount = options.MaxRetryCount,
+            CommandTimeout = options.CommandTimeout,
+        };
+
+        // 1. Register the appropriate derived DbContext
+        RegisterDerivedDbContext<TBase, TSqlServer, TOracle, TPostgres>(
+            services,
+            resolvedOptions,
+            provider,
+            migrationAssembly
+        );
+
+        // 2. Register resolved options keyed by module name
+        services.AddKeyedSingleton(moduleName, resolvedOptions);
+
+        // 3. Register TBase as an alias for the resolved derived type
+        services.AddScoped<TBase>(sp =>
+            ResolveDerivedDbContext<TBase, TSqlServer, TOracle, TPostgres>(sp, provider)
+        );
+
+        // 4. Register DbContext alias
+        services.AddScoped<DbContext>(sp => sp.GetRequiredService<TBase>());
+
+        return services;
+    }
+
+    /// <summary>
+    /// Internal helper to register the correct derived DbContext type into DI
+    /// </summary>
+    private static void RegisterDerivedDbContext<TBase, TSqlServer, TOracle, TPostgres>(
+        IServiceCollection services,
+        DatabaseOptions options,
+        DatabaseProvider provider,
+        string? migrationAssembly
+    )
+        where TBase : DbContext
+        where TSqlServer : TBase
+        where TOracle : TBase
+        where TPostgres : TBase
+    {
+        // AddDbContext is used (not Pool) to support scoping in BaseDbContext
+        switch (provider)
+        {
+            case DatabaseProvider.SqlServer:
+                services.AddDbContext<TSqlServer>(
+                    (sp, dbOptions) =>
+                    {
+                        ConfigureProvider(
+                            dbOptions,
+                            options,
+                            provider,
+                            migrationAssembly ?? typeof(TSqlServer).Assembly.GetName().Name
+                        );
+                        dbOptions.AddInterceptors(
+                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                        );
+                    }
+                );
+                break;
+            case DatabaseProvider.Oracle:
+                services.AddDbContext<TOracle>(
+                    (sp, dbOptions) =>
+                    {
+                        ConfigureProvider(
+                            dbOptions,
+                            options,
+                            provider,
+                            migrationAssembly ?? typeof(TOracle).Assembly.GetName().Name
+                        );
+                        dbOptions.AddInterceptors(
+                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                        );
+                    }
+                );
+                break;
+            case DatabaseProvider.PostgreSql:
+                services.AddDbContext<TPostgres>(
+                    (sp, dbOptions) =>
+                    {
+                        ConfigureProvider(
+                            dbOptions,
+                            options,
+                            provider,
+                            migrationAssembly ?? typeof(TPostgres).Assembly.GetName().Name
+                        );
+                        dbOptions.AddInterceptors(
+                            sp.GetRequiredService<AuditableEntityInterceptor>()
+                        );
+                    }
+                );
+                break;
+            default:
+                throw new NotSupportedException($"Provider '{provider}' is not supported");
+        }
+    }
+
+    /// <summary>
+    /// Internal helper to resolve the derived context dynamically
+    /// </summary>
+    private static TBase ResolveDerivedDbContext<TBase, TSqlServer, TOracle, TPostgres>(
+        IServiceProvider sp,
+        DatabaseProvider provider
+    )
+        where TBase : DbContext
+        where TSqlServer : TBase
+        where TOracle : TBase
+        where TPostgres : TBase
+    {
+        return provider switch
+        {
+            DatabaseProvider.SqlServer => sp.GetRequiredService<TSqlServer>(),
+            DatabaseProvider.Oracle => sp.GetRequiredService<TOracle>(),
+            DatabaseProvider.PostgreSql => sp.GetRequiredService<TPostgres>(),
+            _ => throw new NotSupportedException($"Provider '{provider}' is not supported"),
+        };
+    }
+
+    /// <summary>
     /// Configure the appropriate database provider
     /// </summary>
     private static void ConfigureProvider(

@@ -43,7 +43,12 @@ public static class DependencyInjection
 
         // Register DbContext using flexible database configuration
         // Just change appsettings.json - no code changes needed!
-        services.AddDatabase<IdentityDbContext>(configuration);
+        services.AddMultiProviderDatabase<
+            IdentityDbContext,
+            SqlServerIdentityDbContext,
+            OracleIdentityDbContext,
+            PostgreSqlIdentityDbContext
+        >(configuration);
 
         // Register UnitOfWork for Identity context
         services.AddScoped<IUnitOfWork>(sp => new UnitOfWork(

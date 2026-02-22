@@ -21,16 +21,16 @@ public static class DevSeeder
     // ═══════════════════════════════════════════════════════════════
     //  CONFIGURABLE CONSTANTS
     // ═══════════════════════════════════════════════════════════════
-    private const int RootTenantCount = 50;
-    private const int AvgChildrenPerRoot = 40;
-    private const int AdminsPerTenant = 100;
-    private const int RolesPerTenant = 30;
-    private const int SystemSuperAdminCount = 100;
-    private const int SystemRoleCount = 500;
-    private const int AuditLogCount = 10_000;
+    private const int RootTenantCount = 5;
+    private const int AvgChildrenPerRoot = 5;
+    private const int AdminsPerTenant = 5;
+    private const int RolesPerTenant = 5;
+    private const int SystemSuperAdminCount = 5;
+    private const int SystemRoleCount = 5;
+    private const int AuditLogCount = 5;
     private const int NotificationsPerAdmin = 5;
-    private const int BatchSize = 1_000;
-    private const int HistoryYears = 10;
+    private const int BatchSize = 5;
+    private const int HistoryYears = 5;
 
     // Churn rates
     private const double TenantDeleteRate = 0.05;

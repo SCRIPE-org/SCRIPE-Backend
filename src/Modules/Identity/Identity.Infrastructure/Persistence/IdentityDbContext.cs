@@ -16,10 +16,10 @@ namespace Identity.Infrastructure.Persistence;
 /// - Database provider conventions (SQL Server/Oracle/PostgreSQL)
 /// Implements IAuditDbContext for audit logging.
 /// </summary>
-public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDbContext
+public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDbContext
 {
     public IdentityDbContext(
-        DbContextOptions<IdentityDbContext> options,
+        DbContextOptions options,
         DatabaseOptions databaseOptions,
         ICurrentUser? currentUser = null
     )
