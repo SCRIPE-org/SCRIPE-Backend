@@ -10,7 +10,8 @@ namespace Identity.Application.Queries.Role;
 /// <summary>
 /// Handler for GetRolesQuery - with tenant access filtering
 /// </summary>
-public sealed class GetRolesQueryHandler : IQueryHandler<GetRolesQuery, PagedResult<RoleResponse>>
+public sealed class GetRolesQueryHandler
+    : IQueryHandler<GetRolesQuery, PagedResult<RoleListItemResponse>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -33,7 +34,7 @@ public sealed class GetRolesQueryHandler : IQueryHandler<GetRolesQuery, PagedRes
         _mapper = mapper;
     }
 
-    public async Task<Result<PagedResult<RoleResponse>>> Handle(
+    public async Task<Result<PagedResult<RoleListItemResponse>>> Handle(
         GetRolesQuery request,
         CancellationToken ct
     )
@@ -45,7 +46,10 @@ public sealed class GetRolesQueryHandler : IQueryHandler<GetRolesQuery, PagedRes
         }
 
         // Get accessible tenant IDs based on user's scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("roles.view", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "roles.view",
+            ct
+        );
 
         // For roles: include global roles (TenantId = null) + roles in accessible tenants
         var (items, totalCount) = await _roleRepository.GetPagedAsync(
@@ -58,7 +62,12 @@ public sealed class GetRolesQueryHandler : IQueryHandler<GetRolesQuery, PagedRes
             request.Strict
         );
 
-        var dtos = _mapper.Map<List<RoleResponse>>(items);
-        return new PagedResult<RoleResponse>(dtos, totalCount, request.Page, request.PageSize);
+        var dtos = _mapper.Map<List<RoleListItemResponse>>(items);
+        return new PagedResult<RoleListItemResponse>(
+            dtos,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 }

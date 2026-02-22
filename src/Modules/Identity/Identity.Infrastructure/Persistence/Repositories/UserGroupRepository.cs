@@ -180,25 +180,55 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
     )
     {
         var context = (IdentityDbContext)Context;
+        var distinctRoleIds = roleIds.Distinct().ToList();
 
-        // Nuke existing
+        // Get all existing roles including soft deleted
         var existing = await context
             .UserGroupRoles.IgnoreQueryFilters()
             .Where(ugr => ugr.UserGroupId == groupId)
             .ToListAsync(ct);
-        context.UserGroupRoles.RemoveRange(existing);
-        await context.SaveChangesAsync(ct);
 
-        // Pave new
-        var newRoles = roleIds
-            .Distinct()
-            .Select(roleId => new UserGroupRole
+        var existingDict = existing.ToDictionary(e => e.RoleId);
+        var newRoles = new List<UserGroupRole>();
+
+        foreach (var roleId in distinctRoleIds)
+        {
+            if (existingDict.TryGetValue(roleId, out var existingRole))
             {
-                Id = Guid.NewGuid(),
-                UserGroupId = groupId,
-                RoleId = roleId,
-            });
-        await context.UserGroupRoles.AddRangeAsync(newRoles, ct);
+                // If it exists but was deleted, restore it
+                if (existingRole.IsDeleted)
+                {
+                    existingRole.IsDeleted = false;
+                    existingRole.DeletedAt = null;
+                    existingRole.DeletedBy = null;
+                    context.UserGroupRoles.Update(existingRole);
+                }
+            }
+            else
+            {
+                // Truly new role
+                newRoles.Add(
+                    new UserGroupRole
+                    {
+                        Id = Guid.NewGuid(),
+                        UserGroupId = groupId,
+                        RoleId = roleId,
+                    }
+                );
+            }
+        }
+
+        // Determine what to remove
+        var toRemove = existing
+            .Where(e => !distinctRoleIds.Contains(e.RoleId) && !e.IsDeleted)
+            .ToList();
+
+        if (toRemove.Any())
+            context.UserGroupRoles.RemoveRange(toRemove);
+
+        if (newRoles.Any())
+            await context.UserGroupRoles.AddRangeAsync(newRoles, ct);
+
         await context.SaveChangesAsync(ct);
     }
 
@@ -210,27 +240,61 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
     {
         var context = (IdentityDbContext)Context;
 
-        // Nuke existing
+        var incomingRestrictions = restrictions
+            .GroupBy(r => r.PermissionCode)
+            .Select(g => g.First())
+            .ToList();
+
         var existing = await context
             .UserGroupRestrictions.IgnoreQueryFilters()
             .Where(r => r.UserGroupId == groupId)
             .ToListAsync(ct);
-        context.UserGroupRestrictions.RemoveRange(existing);
-        await context.SaveChangesAsync(ct);
 
-        // Pave new
-        var newRestrictions = restrictions
-            // Ensure no duplicate permission codes per group
-            .GroupBy(r => r.PermissionCode)
-            .Select(g => g.First())
-            .Select(r => new UserGroupRestriction
+        var existingDict = existing.ToDictionary(e => e.PermissionCode);
+        var newRestrictions = new List<UserGroupRestriction>();
+
+        foreach (var r in incomingRestrictions)
+        {
+            if (existingDict.TryGetValue(r.PermissionCode, out var existingRestriction))
             {
-                Id = Guid.NewGuid(),
-                UserGroupId = groupId,
-                PermissionCode = r.PermissionCode,
-                RestrictedFieldsJson = r.RestrictedFieldsJson,
-            });
-        await context.UserGroupRestrictions.AddRangeAsync(newRestrictions, ct);
+                // Update existing
+                existingRestriction.RestrictedFieldsJson = r.RestrictedFieldsJson;
+                if (existingRestriction.IsDeleted)
+                {
+                    existingRestriction.IsDeleted = false;
+                    existingRestriction.DeletedAt = null;
+                    existingRestriction.DeletedBy = null;
+                }
+                context.UserGroupRestrictions.Update(existingRestriction);
+            }
+            else
+            {
+                // Add new
+                newRestrictions.Add(
+                    new UserGroupRestriction
+                    {
+                        Id = Guid.NewGuid(),
+                        UserGroupId = groupId,
+                        PermissionCode = r.PermissionCode,
+                        RestrictedFieldsJson = r.RestrictedFieldsJson,
+                    }
+                );
+            }
+        }
+
+        var toRemove = existing
+            .Where(e =>
+                !incomingRestrictions.Any(ir => ir.PermissionCode == e.PermissionCode)
+                && !e.IsDeleted
+            )
+            .ToList();
+
+        if (toRemove.Any())
+            context.UserGroupRestrictions.RemoveRange(toRemove);
+
+        if (newRestrictions.Any())
+            await context.UserGroupRestrictions.AddRangeAsync(newRestrictions, ct);
+
         await context.SaveChangesAsync(ct);
     }
 

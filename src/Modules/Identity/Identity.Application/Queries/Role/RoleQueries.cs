@@ -15,7 +15,7 @@ public sealed record GetRolesQuery(
     string? Search = null,
     string? TenantId = null,
     bool Strict = false
-) : IQuery<PagedResult<RoleResponse>>;
+) : IQuery<PagedResult<RoleListItemResponse>>;
 
 /// <summary>
 /// Get roles belonging to the current user's tenant (paginated — NOT cached)
