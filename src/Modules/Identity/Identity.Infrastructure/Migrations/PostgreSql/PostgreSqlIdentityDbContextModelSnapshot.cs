@@ -17,7 +17,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasDefaultSchema("CQRS")
                 .HasAnnotation("ProductVersion", "10.0.2")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -143,7 +142,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Timestamp");
 
-                    b.ToTable("audit_logs", "CQRS");
+                    b.ToTable("audit_logs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -265,7 +264,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Key", "Language", "TenantId")
                         .IsUnique();
 
-                    b.ToTable("message_templates", "CQRS");
+                    b.ToTable("message_templates");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
@@ -308,7 +307,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("UserId", "Channel", "Category")
                         .IsUnique();
 
-                    b.ToTable("notification_preferences", "CQRS");
+                    b.ToTable("notification_preferences");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -439,7 +438,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SentByAdminId");
 
-                    b.ToTable("sent_email_logs", "CQRS");
+                    b.ToTable("sent_email_logs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.UserNotification", b =>
@@ -508,7 +507,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("UserId", "IsRead", "CreatedAt");
 
-                    b.ToTable("user_notifications", "CQRS");
+                    b.ToTable("user_notifications");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
@@ -579,7 +578,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
-                    b.ToTable("WebhookDeliveryLogs", "CQRS");
+                    b.ToTable("WebhookDeliveryLogs", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookSubscription", b =>
@@ -706,7 +705,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("WebhookSubscriptions", "CQRS");
+                    b.ToTable("WebhookSubscriptions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Admin", b =>
@@ -864,7 +863,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");
 
-                    b.ToTable("admins", "CQRS");
+                    b.ToTable("admins", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminRole", b =>
@@ -950,7 +949,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("AdminId", "RoleId", "TenantId")
                         .IsUnique();
 
-                    b.ToTable("admin_roles", "CQRS");
+                    b.ToTable("admin_roles", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminUserGroup", b =>
@@ -1016,7 +1015,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("AdminId", "UserGroupId")
                         .IsUnique();
 
-                    b.ToTable("admin_user_groups", "CQRS");
+                    b.ToTable("admin_user_groups", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>
@@ -1123,7 +1122,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("menu_items", "CQRS");
+                    b.ToTable("menu_items", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OtpCode", b =>
@@ -1211,7 +1210,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Email", "Purpose", "ExpiresAt");
 
-                    b.ToTable("otp_codes", "CQRS");
+                    b.ToTable("otp_codes", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Permission", b =>
@@ -1300,7 +1299,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Resource", "Action")
                         .IsUnique();
 
-                    b.ToTable("permissions", "CQRS");
+                    b.ToTable("permissions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RefreshToken", b =>
@@ -1392,7 +1391,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("refresh_tokens", "CQRS");
+                    b.ToTable("refresh_tokens", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Role", b =>
@@ -1506,7 +1505,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "IsDeleted");
 
-                    b.ToTable("roles", "CQRS");
+                    b.ToTable("roles", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RoleMenuItem", b =>
@@ -1574,7 +1573,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("RoleId", "MenuItemId")
                         .IsUnique();
 
-                    b.ToTable("role_menu_items", "CQRS");
+                    b.ToTable("role_menu_items", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RolePermission", b =>
@@ -1648,7 +1647,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("RoleId", "PermissionId")
                         .IsUnique();
 
-                    b.ToTable("role_permissions", "CQRS");
+                    b.ToTable("role_permissions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Tenant", b =>
@@ -1746,7 +1745,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("IsDeleted", "ParentTenantId");
 
-                    b.ToTable("tenants", "CQRS");
+                    b.ToTable("tenants", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>
@@ -1844,7 +1843,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("MenuItemId", "TenantId", "AdminId")
                         .IsUnique();
 
-                    b.ToTable("tenant_menu_overrides", "CQRS");
+                    b.ToTable("tenant_menu_overrides");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantPermission", b =>
@@ -1916,7 +1915,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "PermissionId")
                         .IsUnique();
 
-                    b.ToTable("tenant_permissions", "CQRS");
+                    b.ToTable("tenant_permissions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantSettings", b =>
@@ -2039,7 +2038,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("tenant_settings", "CQRS");
+                    b.ToTable("tenant_settings");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.User", b =>
@@ -2225,7 +2224,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");
 
-                    b.ToTable("users", "CQRS");
+                    b.ToTable("users", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroup", b =>
@@ -2315,7 +2314,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("user_groups", "CQRS");
+                    b.ToTable("user_groups", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroupRestriction", b =>
@@ -2384,7 +2383,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("UserGroupId");
 
-                    b.ToTable("user_group_restrictions", "CQRS");
+                    b.ToTable("user_group_restrictions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroupRole", b =>
@@ -2450,7 +2449,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("UserGroupId", "RoleId")
                         .IsUnique();
 
-                    b.ToTable("user_group_roles", "CQRS");
+                    b.ToTable("user_group_roles", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>

@@ -17,7 +17,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasDefaultSchema("CQRS")
                 .HasAnnotation("ProductVersion", "10.0.2")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -143,7 +142,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Timestamp");
 
-                    b.ToTable("AuditLogs", "CQRS");
+                    b.ToTable("AuditLogs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -266,7 +265,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("MessageTemplates", "CQRS");
+                    b.ToTable("MessageTemplates");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
@@ -309,7 +308,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("UserId", "Channel", "Category")
                         .IsUnique();
 
-                    b.ToTable("NotificationPreferences", "CQRS");
+                    b.ToTable("NotificationPreferences");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -440,7 +439,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SentByAdminId");
 
-                    b.ToTable("SentEmailLogs", "CQRS");
+                    b.ToTable("SentEmailLogs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.UserNotification", b =>
@@ -509,7 +508,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("UserId", "IsRead", "CreatedAt");
 
-                    b.ToTable("UserNotifications", "CQRS");
+                    b.ToTable("UserNotifications");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
@@ -580,7 +579,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
-                    b.ToTable("WebhookDeliveryLogs", "CQRS");
+                    b.ToTable("WebhookDeliveryLogs", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookSubscription", b =>
@@ -707,7 +706,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("WebhookSubscriptions", "CQRS");
+                    b.ToTable("WebhookSubscriptions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Admin", b =>
@@ -865,7 +864,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");
 
-                    b.ToTable("Admins", "CQRS");
+                    b.ToTable("Admins", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminRole", b =>
@@ -952,7 +951,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("AdminRoles", "CQRS");
+                    b.ToTable("AdminRoles", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminUserGroup", b =>
@@ -1018,7 +1017,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AdminId", "UserGroupId")
                         .IsUnique();
 
-                    b.ToTable("AdminUserGroups", "CQRS");
+                    b.ToTable("AdminUserGroups", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>
@@ -1125,7 +1124,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("MenuItems", "CQRS");
+                    b.ToTable("MenuItems", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OtpCode", b =>
@@ -1213,7 +1212,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Email", "Purpose", "ExpiresAt");
 
-                    b.ToTable("OtpCodes", "CQRS");
+                    b.ToTable("OtpCodes", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Permission", b =>
@@ -1302,7 +1301,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("Resource", "Action")
                         .IsUnique();
 
-                    b.ToTable("Permissions", "CQRS");
+                    b.ToTable("Permissions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RefreshToken", b =>
@@ -1394,7 +1393,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("RefreshTokens", "CQRS");
+                    b.ToTable("RefreshTokens", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Role", b =>
@@ -1509,7 +1508,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "IsDeleted");
 
-                    b.ToTable("Roles", "CQRS");
+                    b.ToTable("Roles", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RoleMenuItem", b =>
@@ -1577,7 +1576,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("RoleId", "MenuItemId")
                         .IsUnique();
 
-                    b.ToTable("RoleMenuItems", "CQRS");
+                    b.ToTable("RoleMenuItems", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RolePermission", b =>
@@ -1651,7 +1650,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("RoleId", "PermissionId")
                         .IsUnique();
 
-                    b.ToTable("RolePermissions", "CQRS");
+                    b.ToTable("RolePermissions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Tenant", b =>
@@ -1749,7 +1748,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("IsDeleted", "ParentTenantId");
 
-                    b.ToTable("Tenants", "CQRS");
+                    b.ToTable("Tenants", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>
@@ -1848,7 +1847,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL AND [AdminId] IS NOT NULL");
 
-                    b.ToTable("TenantMenuOverrides", "CQRS");
+                    b.ToTable("TenantMenuOverrides");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantPermission", b =>
@@ -1920,7 +1919,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "PermissionId")
                         .IsUnique();
 
-                    b.ToTable("TenantPermissions", "CQRS");
+                    b.ToTable("TenantPermissions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantSettings", b =>
@@ -2043,7 +2042,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TenantSettings", "CQRS");
+                    b.ToTable("TenantSettings");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.User", b =>
@@ -2230,7 +2229,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");
 
-                    b.ToTable("Users", "CQRS");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroup", b =>
@@ -2321,7 +2320,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("UserGroups", "CQRS");
+                    b.ToTable("UserGroups", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroupRestriction", b =>
@@ -2390,7 +2389,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("UserGroupId");
 
-                    b.ToTable("UserGroupRestrictions", "CQRS");
+                    b.ToTable("UserGroupRestrictions", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserGroupRole", b =>
@@ -2456,7 +2455,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("UserGroupId", "RoleId")
                         .IsUnique();
 
-                    b.ToTable("UserGroupRoles", "CQRS");
+                    b.ToTable("UserGroupRoles", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
