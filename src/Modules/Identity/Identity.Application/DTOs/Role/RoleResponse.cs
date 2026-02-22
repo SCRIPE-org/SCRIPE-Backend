@@ -16,5 +16,7 @@ public sealed record RoleResponse(
     int Priority,
     bool IsActive,
     DateTime CreatedAt,
-    IReadOnlyList<RolePermissionResponse> Permissions
+    IReadOnlyList<RolePermissionResponse> Permissions,
+    IReadOnlyList<string> GroupNamesEn,
+    IReadOnlyList<string> GroupNamesAr
 );

@@ -23,6 +23,8 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(r => r.RolePermissions)
             .ThenInclude(rp => rp.Permission)
+            .Include(r => r.UserGroupRoles)
+            .ThenInclude(ugr => ugr.UserGroup)
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 

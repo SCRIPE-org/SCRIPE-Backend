@@ -457,7 +457,7 @@ public class UserGroupRoleConfiguration : IEntityTypeConfiguration<UserGroupRole
 
         builder
             .HasOne(ugr => ugr.Role)
-            .WithMany()
+            .WithMany(r => r.UserGroupRoles)
             .HasForeignKey(ugr => ugr.RoleId)
             .OnDelete(DeleteBehavior.Restrict);
     }

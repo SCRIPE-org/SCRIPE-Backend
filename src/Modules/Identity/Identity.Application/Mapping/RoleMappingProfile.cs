@@ -54,7 +54,13 @@ public class RoleMappingProfile : Profile
                         src.Priority,
                         src.IsActive,
                         src.CreatedAt,
-                        ctx.Mapper.Map<IReadOnlyList<RolePermissionResponse>>(src.RolePermissions)
+                        ctx.Mapper.Map<IReadOnlyList<RolePermissionResponse>>(src.RolePermissions),
+                        src.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
+                            .Select(ugr => ugr.UserGroup!.NameEn)
+                            .ToList(),
+                        src.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
+                            .Select(ugr => ugr.UserGroup!.NameAr)
+                            .ToList()
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<RoleIdResolver>())
