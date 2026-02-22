@@ -21,16 +21,16 @@ public static class DevSeeder
     // ═══════════════════════════════════════════════════════════════
     //  CONFIGURABLE CONSTANTS
     // ═══════════════════════════════════════════════════════════════
-    private const int RootTenantCount = 5;
-    private const int AvgChildrenPerRoot = 5;
-    private const int AdminsPerTenant = 5;
-    private const int RolesPerTenant = 5;
-    private const int SystemSuperAdminCount = 5;
-    private const int SystemRoleCount = 5;
-    private const int AuditLogCount = 5;
-    private const int NotificationsPerAdmin = 5;
-    private const int BatchSize = 5;
-    private const int HistoryYears = 5;
+    private const int RootTenantCount = 2;
+    private const int AvgChildrenPerRoot = 2;
+    private const int AdminsPerTenant = 2;
+    private const int RolesPerTenant = 3;
+    private const int SystemSuperAdminCount = 2;
+    private const int SystemRoleCount = 2;
+    private const int AuditLogCount = 2;
+    private const int NotificationsPerAdmin = 2;
+    private const int BatchSize = 2;
+    private const int HistoryYears = 2;
 
     // Churn rates
     private const double TenantDeleteRate = 0.05;
@@ -112,7 +112,7 @@ public static class DevSeeder
         }
 
         logger.LogInformation("══════════════════════════════════════════");
-        logger.LogInformation("  DEV SEEDER — Simulating 10-year enterprise");
+        logger.LogInformation("  DEV SEEDER — Simulating 1-year enterprise");
         logger.LogInformation("══════════════════════════════════════════");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
