@@ -24,6 +24,5 @@ packages/
 
 # Ignore appsettings.json
 # appsettings.json
-**/Migrations/
 *FileHost
 logs/

@@ -90,6 +90,20 @@ public static class BackgroundJobsConfiguration
                         )
                 );
             }
+            else if (
+                provider.StartsWith("Npgsql", StringComparison.OrdinalIgnoreCase)
+                || provider.StartsWith("PostgreSql", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                // To use PostgreSQL, the project needs Hangfire.PostgreSql
+                // For now, if not specifically SqlServer, we fallback to MemoryStorage to avoid crash
+                services.AddHangfire(config =>
+                    config
+                        .UseSimpleAssemblyNameTypeSerializer()
+                        .UseRecommendedSerializerSettings()
+                        .UseMemoryStorage()
+                );
+            }
             else
             {
                 // Fallback for Oracle/Other providers without specific adapter installed

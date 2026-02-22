@@ -81,7 +81,7 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
             .OnDelete(DeleteBehavior.Cascade);
     }
 
-    private static void ConfigureIndexes(ModelBuilder modelBuilder)
+    private void ConfigureIndexes(ModelBuilder modelBuilder)
     {
         // ═══════════════════════════════════════════════════════════════
         // NOTE: Admin, User, Role, RolePermission, AdminRole, Tenant
@@ -230,8 +230,12 @@ public class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDb
                     v =>
                         JsonSerializer.Deserialize<string[]>(v, (JsonSerializerOptions?)null)
                         ?? Array.Empty<string>()
-                )
-                .HasColumnType("NCLOB");
+                );
+
+            if (Database.IsOracle())
+            {
+                entity.Property(s => s.Events).HasColumnType("NCLOB");
+            }
 
             entity.HasIndex(s => s.TenantId);
             entity.HasIndex(s => s.IsActive);

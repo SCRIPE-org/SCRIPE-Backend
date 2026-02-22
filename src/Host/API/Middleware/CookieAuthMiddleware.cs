@@ -234,7 +234,7 @@ public class CookieAuthMiddleware
             {
                 HttpOnly = true,
                 Secure = !_env.IsDevelopment(),
-                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.Strict,
+                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
                 Path = "/", // Must be "/" so Next.js middleware can read it for server-side route guard
                 MaxAge = _options.CookieMaxAge,
             }
@@ -248,7 +248,7 @@ public class CookieAuthMiddleware
             {
                 HttpOnly = false, // JS must read this to send as header
                 Secure = !_env.IsDevelopment(),
-                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.Strict,
+                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
                 Path = "/",
                 MaxAge = _options.CookieMaxAge,
             }
@@ -263,7 +263,7 @@ public class CookieAuthMiddleware
             {
                 HttpOnly = true,
                 Secure = !_env.IsDevelopment(),
-                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.Strict,
+                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
                 Path = "/", // Must match the Set path exactly
             }
         );
@@ -275,7 +275,7 @@ public class CookieAuthMiddleware
             {
                 HttpOnly = false,
                 Secure = !_env.IsDevelopment(),
-                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.Strict,
+                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
                 Path = "/",
             }
         );
