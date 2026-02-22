@@ -121,6 +121,13 @@ public class AdminMappingProfile : Profile
                         src.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                             .Select(ar => ar.Role!.NameAr)
                             .ToList(),
+                        // Get group names from AdminUserGroups navigation property
+                        src.AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
+                            .Select(aug => aug.UserGroup!.NameEn)
+                            .ToList(),
+                        src.AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
+                            .Select(aug => aug.UserGroup!.NameAr)
+                            .ToList(),
                         src.Notes
                     )
             )

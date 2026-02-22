@@ -138,7 +138,8 @@
             "menuOverride": "تعديل القائمة",
             "auditLog": "سجل المراقبة",
             "setting": "الإعداد",
-            "notification": "الإشعار"
+            "notification": "الإشعار",
+            "userGroup": "مجموعة المستخدمين"
       },
       "fields": {
             "username": "اسم المستخدم",
@@ -234,6 +235,9 @@
       "admin": {
             "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
             "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي"
+      },
+      "userGroup": {
+            "tenantRequired": "يجب أن تنتمي إلى مستأجر لتنفيذ هذه العملية"
       },
       "menu": {
             "slugAlreadyExists": "عنصر القائمة بالمعرف '{slug}' موجود بالفعل",

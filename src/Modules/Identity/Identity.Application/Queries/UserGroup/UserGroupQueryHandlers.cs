@@ -103,7 +103,7 @@ public sealed class GetMyTenantUserGroupsQueryHandler
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed, "You must belong to a tenant");
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["userGroup.tenantRequired"]);
 
         var result = await _repo.GetPagedAsync(
             request.Page,

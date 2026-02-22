@@ -205,6 +205,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .ThenInclude(ar => ar.Role) // Needed for RoleNames in AdminListResponse
             .Include(a => a.AdminRoles)
             .ThenInclude(ar => ar.Tenant)
+            .Include(a => a.AdminUserGroups)
+            .ThenInclude(aug => aug.UserGroup) // Needed for GroupNames in AdminListResponse
             .AsQueryable();
 
         // If requesting system admins only (for super admin users)

@@ -98,10 +98,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                "You must belong to a tenant to create a user group"
-            );
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["userGroup.tenantRequired"]);
 
         if (await _repo.CodeExistsInTenantAsync(request.Code, tenantId.Value, ct: ct))
         {

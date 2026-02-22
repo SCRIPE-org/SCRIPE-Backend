@@ -138,7 +138,8 @@
             "menuOverride": "Menu Override",
             "auditLog": "Audit Log",
             "setting": "Setting",
-            "notification": "Notification"
+            "notification": "Notification",
+            "userGroup": "User Group"
       },
       "fields": {
             "username": "Username",
@@ -234,6 +235,9 @@
       "admin": {
             "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
             "cannotDeactivateProtected": "Cannot deactivate a protected admin"
+      },
+      "userGroup": {
+            "tenantRequired": "You must belong to a tenant to perform this operation"
       },
       "menu": {
             "slugAlreadyExists": "Menu item with slug '{slug}' already exists",

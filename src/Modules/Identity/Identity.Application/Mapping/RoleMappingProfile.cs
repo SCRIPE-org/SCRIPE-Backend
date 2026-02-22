@@ -91,7 +91,14 @@ public class RoleMappingProfile : Profile
                         src.IsSystem,
                         src.Priority,
                         src.IsActive,
-                        src.CreatedAt
+                        src.CreatedAt,
+                        // Get group names from UserGroupRoles navigation property
+                        src.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
+                            .Select(ugr => ugr.UserGroup!.NameEn)
+                            .ToList(),
+                        src.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
+                            .Select(ugr => ugr.UserGroup!.NameAr)
+                            .ToList()
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<RoleIdResolver>())

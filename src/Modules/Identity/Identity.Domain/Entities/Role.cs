@@ -62,4 +62,5 @@ public class Role : AuditableEntity<Guid>
     public virtual ICollection<RolePermission> RolePermissions { get; set; } = [];
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
     public virtual ICollection<RoleMenuItem> RoleMenuItems { get; set; } = [];
+    public virtual ICollection<UserGroupRole> UserGroupRoles { get; set; } = [];
 }

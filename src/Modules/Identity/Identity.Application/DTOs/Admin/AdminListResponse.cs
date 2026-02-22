@@ -19,6 +19,8 @@ public sealed record AdminListResponse(
     bool IsSuperAdmin,
     IReadOnlyList<string> RoleNamesEn,
     IReadOnlyList<string> RoleNamesAr,
+    IReadOnlyList<string> GroupNamesEn,
+    IReadOnlyList<string> GroupNamesAr,
     string? Notes = null,
     bool CanModify = true
 );

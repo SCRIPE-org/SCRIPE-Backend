@@ -16,5 +16,7 @@ public sealed record RoleListItemResponse(
     bool IsSystem,
     int Priority,
     bool IsActive,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    IReadOnlyList<string> GroupNamesEn,
+    IReadOnlyList<string> GroupNamesAr
 );
