@@ -16,11 +16,17 @@ public sealed class GetUserGroupsQueryHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IDataScopeService _dataScopeService;
 
-    public GetUserGroupsQueryHandler(IUserGroupRepository repo, IIdEncryptionService idEncryption)
+    public GetUserGroupsQueryHandler(
+        IUserGroupRepository repo,
+        IIdEncryptionService idEncryption,
+        IDataScopeService dataScopeService
+    )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _dataScopeService = dataScopeService;
     }
 
     public async Task<Result<PagedResult<UserGroupListItemResponse>>> Handle(
@@ -36,12 +42,18 @@ public sealed class GetUserGroupsQueryHandler
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID");
         }
 
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "user_groups.view",
+            ct
+        );
+
         var result = await _repo.GetPagedAsync(
             request.Page,
             request.PageSize,
             tenantId,
             request.Search,
             request.IsActive,
+            accessibleTenantIds,
             ct
         );
 
@@ -111,6 +123,7 @@ public sealed class GetMyTenantUserGroupsQueryHandler
             tenantId.Value,
             request.Search,
             request.IsActive,
+            null,
             ct
         );
 

@@ -14,6 +14,7 @@ public sealed record CreateAdminCommand(
     string? PhoneNumber,
     string? Email,
     string? Notes,
-    List<string> RoleIds, // Required - at least one role
+    List<string>? RoleIds,
+    List<string>? UserGroupIds,
     Guid? TenantId = null
 ) : ICommand<string>;

@@ -18,6 +18,7 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
         Guid? tenantId = null,
         string? search = null,
         bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
 

@@ -14,6 +14,7 @@ public sealed record CreateAdminRequest(
     [Phone] [MaxLength(20)] string? PhoneNumber,
     [EmailAddress] [MaxLength(200)] string? Email,
     string? Notes,
-    [Required] [MinLength(1)] List<string> RoleIds, // Required - at least one role
+    List<string>? RoleIds, // Optional - validated by FluentValidation
+    List<string>? UserGroupIds, // Optional - validated by FluentValidation
     string? TenantId = null
 );

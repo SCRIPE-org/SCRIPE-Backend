@@ -17,6 +17,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly IUserGroupRepository _userGroupRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdEncryptionService _idEncryption;
@@ -30,6 +31,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     public CreateAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
+        IUserGroupRepository userGroupRepository,
         ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
         IIdEncryptionService idEncryption,
@@ -43,6 +45,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     {
         _adminRepository = adminRepository;
         _roleRepository = roleRepository;
+        _userGroupRepository = userGroupRepository;
         _tenantRepository = tenantRepository;
         _passwordHasher = passwordHasher;
         _idEncryption = idEncryption;
@@ -56,15 +59,14 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 
     public async Task<Result<string>> Handle(CreateAdminCommand request, CancellationToken ct)
     {
-        // ===== VALIDATE ROLES =====
+        // ===== VALIDATE AT LEAST ONE ROLE OR GROUP =====
 
-        // Must have at least one role
-        if (request.RoleIds == null || request.RoleIds.Count == 0)
+        if (
+            (request.RoleIds == null || request.RoleIds.Count == 0)
+            && (request.UserGroupIds == null || request.UserGroupIds.Count == 0)
+        )
         {
-            return Error.Validation(
-                ErrorCodes.Required,
-                _l["validation.listEmpty", new { field = _l.Entity("role") }]
-            );
+            return Error.Validation(ErrorCodes.Required, _l["validation.atLeastOneRoleOrGroup"]);
         }
 
         // ===== ENFORCE TENANT SETTINGS =====
@@ -110,15 +112,35 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         // ===== VALIDATE ALL ROLES EXIST =====
 
         var roleIds = new List<Guid>();
-        foreach (var encryptedRoleId in request.RoleIds)
+        if (request.RoleIds != null)
         {
-            var roleId = _idEncryption.Decrypt(encryptedRoleId);
-            var role = await _roleRepository.GetByIdAsync(roleId, ct);
-            if (role == null)
+            foreach (var encryptedRoleId in request.RoleIds)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+                var roleId = _idEncryption.Decrypt(encryptedRoleId);
+                var role = await _roleRepository.GetByIdAsync(roleId, ct);
+                if (role == null)
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+                }
+                roleIds.Add(roleId);
             }
-            roleIds.Add(roleId);
+        }
+
+        // ===== VALIDATE ALL GROUPS EXIST =====
+
+        var groupIds = new List<Guid>();
+        if (request.UserGroupIds != null)
+        {
+            foreach (var encryptedGroupId in request.UserGroupIds)
+            {
+                var groupId = _idEncryption.Decrypt(encryptedGroupId);
+                var group = await _userGroupRepository.GetByIdAsync(groupId, ct);
+                if (group == null)
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("userGroup"));
+                }
+                groupIds.Add(groupId);
+            }
         }
 
         // ===== VALIDATE USERNAME =====
@@ -171,6 +193,21 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
                     AdminId = admin.Id,
                     RoleId = roleId,
                     InheritToChildren = true,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                }
+            );
+        }
+
+        // ===== ASSIGN ALL GROUPS =====
+        foreach (var groupId in groupIds)
+        {
+            admin.AdminUserGroups.Add(
+                new AdminUserGroup
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = admin.Id,
+                    UserGroupId = groupId,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
                 }

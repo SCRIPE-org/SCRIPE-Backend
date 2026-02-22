@@ -80,6 +80,7 @@ public sealed record CreateUserGroupRequest(
     [Required] [MaxLength(50)] string Code,
     [MaxLength(500)] string? DescriptionEn,
     [MaxLength(500)] string? DescriptionAr,
+    [Required] [MinLength(1)] IReadOnlyList<string> RoleIds,
     string? TenantId
 );
 
@@ -91,6 +92,7 @@ public sealed record UpdateUserGroupRequest(
     [Required] [MaxLength(100)] string NameAr,
     [MaxLength(500)] string? DescriptionEn,
     [MaxLength(500)] string? DescriptionAr,
+    [Required] [MinLength(1)] IReadOnlyList<string> RoleIds,
     bool IsActive
 );
 

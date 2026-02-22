@@ -20,7 +20,8 @@
             "requireUppercase": "Must contain at least one uppercase letter",
             "requireLowercase": "Must contain at least one lowercase letter",
             "requireNumber": "Must contain at least one number",
-            "atLeastOneRole": "At least one role must be assigned"
+            "atLeastOneRole": "At least one role must be assigned",
+            "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group."
       },
       "entity": {
             "notFound": "{entity} not found",

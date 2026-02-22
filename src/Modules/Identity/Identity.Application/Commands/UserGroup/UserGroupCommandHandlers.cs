@@ -57,6 +57,17 @@ public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGr
         };
 
         await _repo.AddAsync(group, ct);
+
+        // Process roles
+        if (request.RoleIds != null && request.RoleIds.Count > 0)
+        {
+            var roleIds = request
+                .RoleIds.Select(id => _idEncryption.Decrypt(id))
+                .Where(id => id != Guid.Empty)
+                .ToList();
+            await _repo.SetRolesAsync(group.Id, roleIds, ct);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return _idEncryption.Encrypt(group.Id);
@@ -121,6 +132,17 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
         };
 
         await _repo.AddAsync(group, ct);
+
+        // Process roles
+        if (request.RoleIds != null && request.RoleIds.Count > 0)
+        {
+            var roleIds = request
+                .RoleIds.Select(id => _idEncryption.Decrypt(id))
+                .Where(id => id != Guid.Empty)
+                .ToList();
+            await _repo.SetRolesAsync(group.Id, roleIds, ct);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return _idEncryption.Encrypt(group.Id);
@@ -174,6 +196,17 @@ public sealed class UpdateUserGroupCommandHandler : ICommandHandler<UpdateUserGr
         group.IsActive = request.IsActive;
 
         _repo.Update(group);
+
+        // Process roles
+        if (request.RoleIds != null)
+        {
+            var roleIds = request
+                .RoleIds.Select(rid => _idEncryption.Decrypt(rid))
+                .Where(rid => rid != Guid.Empty)
+                .ToList();
+            await _repo.SetRolesAsync(group.Id, roleIds, ct);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

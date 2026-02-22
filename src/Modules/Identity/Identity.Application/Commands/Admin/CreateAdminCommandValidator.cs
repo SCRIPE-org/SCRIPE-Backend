@@ -31,11 +31,12 @@ public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminC
             .Matches("[0-9]")
             .WithMessage(l["validation.requireNumber"]);
 
-        RuleFor(x => x.RoleIds)
-            .NotEmpty()
-            .WithMessage(l["validation.atLeastOneRole"])
-            .Must(x => x != null && x.Count > 0)
-            .WithMessage(l["validation.atLeastOneRole"]);
+        RuleFor(x => x)
+            .Must(x =>
+                (x.RoleIds != null && x.RoleIds.Count > 0)
+                || (x.UserGroupIds != null && x.UserGroupIds.Count > 0)
+            )
+            .WithMessage(l["validation.atLeastOneRoleOrGroup"]);
 
         RuleFor(x => x.FirstName).MaximumLength(100);
         RuleFor(x => x.LastName).MaximumLength(100);

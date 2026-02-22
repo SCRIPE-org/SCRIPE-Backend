@@ -145,6 +145,7 @@ public class UserGroupsController : ControllerBase
             request.Code,
             request.DescriptionEn,
             request.DescriptionAr,
+            request.RoleIds,
             tenantId
         );
 
@@ -181,7 +182,8 @@ public class UserGroupsController : ControllerBase
             request.NameAr,
             request.Code,
             request.DescriptionEn,
-            request.DescriptionAr
+            request.DescriptionAr,
+            request.RoleIds
         );
 
         var result = await _mediator.Send(command);
@@ -220,6 +222,7 @@ public class UserGroupsController : ControllerBase
             request.NameAr,
             request.DescriptionEn,
             request.DescriptionAr,
+            request.RoleIds,
             request.IsActive
         );
 

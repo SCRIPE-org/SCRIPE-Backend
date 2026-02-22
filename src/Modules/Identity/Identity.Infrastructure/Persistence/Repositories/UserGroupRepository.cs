@@ -16,6 +16,7 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
         Guid? tenantId = null,
         string? search = null,
         bool? isActive = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     )
     {
@@ -25,7 +26,15 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             .AsQueryable();
 
         if (tenantId.HasValue)
+        {
             query = query.Where(g => g.TenantId == tenantId.Value);
+        }
+        else if (accessibleTenantIds != null)
+        {
+            // If not system admin, restrict to their accessible tenants + System groups
+            var idList = accessibleTenantIds.ToList();
+            query = query.Where(g => g.TenantId == null || idList.Contains(g.TenantId.Value));
+        }
 
         if (isActive.HasValue)
             query = query.Where(g => g.IsActive == isActive.Value);

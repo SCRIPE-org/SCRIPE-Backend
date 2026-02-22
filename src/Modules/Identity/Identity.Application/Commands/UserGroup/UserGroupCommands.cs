@@ -12,6 +12,7 @@ public sealed record CreateUserGroupCommand(
     string Code,
     string? DescriptionEn,
     string? DescriptionAr,
+    IReadOnlyList<string> RoleIds,
     Guid? TenantId
 ) : ICommand<string>;
 
@@ -23,7 +24,8 @@ public sealed record CreateUserGroupForMyTenantCommand(
     string NameAr,
     string Code,
     string? DescriptionEn,
-    string? DescriptionAr
+    string? DescriptionAr,
+    IReadOnlyList<string> RoleIds
 ) : ICommand<string>;
 
 /// <summary>
@@ -35,6 +37,7 @@ public sealed record UpdateUserGroupCommand(
     string NameAr,
     string? DescriptionEn,
     string? DescriptionAr,
+    IReadOnlyList<string> RoleIds,
     bool IsActive
 ) : ICommand;
 
