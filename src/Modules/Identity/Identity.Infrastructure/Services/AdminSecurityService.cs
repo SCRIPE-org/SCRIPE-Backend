@@ -70,7 +70,8 @@ public sealed class AdminSecurityService : IAdminSecurityService
         {
             foreach (var (permissionCode, restrictedFieldsJson) in admin.GroupRestrictions)
             {
-                var key = permissionCode.ToLowerInvariant();
+                // Extract resource from permission code (e.g., "admins.view" -> "admins")
+                var key = permissionCode.Split('.')[0].ToLowerInvariant();
                 var fields = ParseRestrictedFields(restrictedFieldsJson).ToList();
 
                 if (fields.Count == 0)
