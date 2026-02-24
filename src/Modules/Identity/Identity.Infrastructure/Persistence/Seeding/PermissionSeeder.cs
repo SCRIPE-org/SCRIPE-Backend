@@ -819,8 +819,9 @@ public static class PermissionSeeder
         string descAr,
         string category,
         string nameEn,
-        string nameAr
-    ) => new(resource, action, descEn, descAr, category, nameEn, nameAr);
+        string nameAr,
+        string requiredModule = "Identity"
+    ) => new(resource, action, descEn, descAr, category, nameEn, nameAr, requiredModule);
 }
 
 /// <summary>
