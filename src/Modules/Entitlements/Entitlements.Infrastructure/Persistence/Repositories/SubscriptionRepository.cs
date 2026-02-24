@@ -1,0 +1,67 @@
+using Core.Infrastructure.Persistence;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Entitlements.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// TenantSubscription repository implementation.
+/// </summary>
+public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISubscriptionRepository
+{
+    public SubscriptionRepository(EntitlementsDbContext context)
+        : base(context) { }
+
+    public async Task<TenantSubscription?> GetActiveBaseAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .ThenInclude(e => e.Features)
+            .ThenInclude(ef => ef.Feature)
+            .FirstOrDefaultAsync(
+                s =>
+                    s.TenantId == tenantId
+                    && s.Type == SubscriptionType.Base
+                    && s.Status == SubscriptionStatus.Active
+                    && !s.IsDeleted,
+                ct
+            );
+    }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetActiveForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .ThenInclude(e => e.Features)
+            .ThenInclude(ef => ef.Feature)
+            .Where(s =>
+                s.TenantId == tenantId
+                && (
+                    s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
+                )
+                && !s.IsDeleted
+            )
+            .OrderBy(s => s.Type) // Base first, then Trial, then AddOn
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetAllForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .Where(s => s.TenantId == tenantId && !s.IsDeleted)
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync(ct);
+    }
+}
