@@ -283,7 +283,7 @@ public class CookieAuthMiddleware
             // Inject refresh token from cookie
             if (!bodyDict.ContainsKey("refreshToken") && !bodyDict.ContainsKey("RefreshToken"))
             {
-                bodyDict["refreshToken"] = cookieRefreshToken;
+                bodyDict["refreshToken"] = Uri.UnescapeDataString(cookieRefreshToken);
             }
 
             var modifiedBody = JsonSerializer.SerializeToUtf8Bytes(bodyDict);
