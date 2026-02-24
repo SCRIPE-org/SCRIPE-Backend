@@ -172,6 +172,10 @@ public static class DependencyInjection
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
         services.AddScoped<ITenantQuotaService, TenantQuotaService>();
 
+        // Cross-module permission services (used by Entitlements for edition-based permission sync)
+        services.AddScoped<IPermissionReader, PermissionReader>();
+        services.AddScoped<ITenantPermissionManager, TenantPermissionManager>();
+
         // Register admin security service for token generation
         services.AddScoped<IAdminSecurityService, AdminSecurityService>();
 

@@ -22,4 +22,16 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
         Guid tenantId,
         CancellationToken ct = default
     );
+
+    /// <summary>Get trialing subscriptions past their trial end date (for reconciliation job).</summary>
+    Task<IReadOnlyList<TenantSubscription>> GetExpiredTrialsAsync(
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Get active subscriptions past their grace period end date.</summary>
+    Task<IReadOnlyList<TenantSubscription>> GetExpiredGracePeriodsAsync(
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    );
 }

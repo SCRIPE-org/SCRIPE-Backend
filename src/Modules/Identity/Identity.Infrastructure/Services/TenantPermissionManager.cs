@@ -1,0 +1,132 @@
+using Core.Application.Abstractions;
+using Core.Domain.Abstractions;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+
+namespace Identity.Infrastructure.Services;
+
+/// <summary>
+/// Identity-side implementation of the cross-module ITenantPermissionManager interface.
+/// Syncs a tenant's permission pool based on edition-enabled modules.
+///
+/// Strategy: additive merge — adds missing module perms, removes excess perms from
+/// modules no longer enabled. Manually assigned permissions (no RequiredModule) are preserved.
+/// </summary>
+public sealed class TenantPermissionManager : ITenantPermissionManager
+{
+    private readonly ITenantPermissionRepository _tenantPermRepo;
+    private readonly IPermissionRepository _permissionRepo;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<TenantPermissionManager> _logger;
+
+    public TenantPermissionManager(
+        ITenantPermissionRepository tenantPermRepo,
+        IPermissionRepository permissionRepo,
+        IUnitOfWork unitOfWork,
+        ILogger<TenantPermissionManager> logger
+    )
+    {
+        _tenantPermRepo = tenantPermRepo;
+        _permissionRepo = permissionRepo;
+        _unitOfWork = unitOfWork;
+        _logger = logger;
+    }
+
+    public async Task<(int Added, int Removed)> SyncPermissionsForModulesAsync(
+        Guid tenantId,
+        IEnumerable<string> enabledModules,
+        Guid assignedByAdminId,
+        CancellationToken ct = default
+    )
+    {
+        var moduleList = enabledModules.ToList();
+
+        // 1. Get all permission IDs for enabled modules
+        var targetPermissionIds = new HashSet<Guid>();
+        foreach (var module in moduleList)
+        {
+            var ids = await _permissionRepo.GetIdsByRequiredModuleAsync(module, ct);
+            foreach (var id in ids)
+                targetPermissionIds.Add(id);
+        }
+
+        // 2. Get all module-tagged permission IDs (for all modules, to know what to remove)
+        var allModulePermissionIds = await _permissionRepo.GetAllModuleTaggedIdsAsync(ct);
+        var allModulePermSet = new HashSet<Guid>(allModulePermissionIds);
+
+        // 3. Get currently assigned permission IDs for the tenant
+        var currentPermIds = await _tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, ct);
+        var currentSet = new HashSet<Guid>(currentPermIds);
+
+        // 4. Calculate adds (in target but not in current)
+        var toAdd = targetPermissionIds.Except(currentSet).ToList();
+
+        // 5. Calculate removes (in current AND in allModulePerms but NOT in target)
+        //    We only remove permissions that belong to a module — never touch manually assigned ones
+        var toRemove = currentSet
+            .Where(id => allModulePermSet.Contains(id) && !targetPermissionIds.Contains(id))
+            .ToList();
+
+        // 6. Add missing permissions
+        if (toAdd.Count > 0)
+        {
+            // Check for soft-deleted ones that can be resurrected
+            var allIncludingDeleted = await _tenantPermRepo.GetAllIncludingDeletedAsync(
+                tenantId,
+                ct
+            );
+            var deletedMap = allIncludingDeleted
+                .Where(tp => tp.IsDeleted)
+                .ToDictionary(tp => tp.PermissionId);
+
+            var newPerms = new List<TenantPermission>();
+            foreach (var permId in toAdd)
+            {
+                if (deletedMap.TryGetValue(permId, out var deletedPerm))
+                {
+                    // Resurrect
+                    deletedPerm.IsDeleted = false;
+                    deletedPerm.DeletedAt = null;
+                    deletedPerm.AssignedBy = assignedByAdminId;
+                    deletedPerm.AssignedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    newPerms.Add(
+                        new TenantPermission
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            PermissionId = permId,
+                            AssignedBy = assignedByAdminId,
+                            AssignedAt = DateTime.UtcNow,
+                            IsActive = true,
+                        }
+                    );
+                }
+            }
+
+            if (newPerms.Count > 0)
+                await _tenantPermRepo.AddRangeAsync(newPerms, ct);
+        }
+
+        // 7. Remove excess permissions
+        if (toRemove.Count > 0)
+        {
+            await _tenantPermRepo.HardDeletePermissionsFromTenantsAsync([tenantId], toRemove, ct);
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Permission sync for tenant {TenantId}: +{Added} -{Removed} (modules: {Modules})",
+            tenantId,
+            toAdd.Count,
+            toRemove.Count,
+            string.Join(", ", moduleList)
+        );
+
+        return (toAdd.Count, toRemove.Count);
+    }
+}

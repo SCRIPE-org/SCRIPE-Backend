@@ -17,6 +17,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
+    private readonly ITenantPermissionManager _permissionManager;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public AssignEditionCommandHandler(
@@ -25,6 +27,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IFeatureCache featureCache,
+        ITenantPermissionManager permissionManager,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
@@ -33,6 +37,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
+        _permissionManager = permissionManager;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -80,7 +86,40 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         // Invalidate feature cache for this tenant
         _featureCache.InvalidateTenant(tenantId);
 
+        // Auto-populate tenant permissions based on edition's enabled modules
+        var enabledModules = ExtractEnabledModules(edition);
+        if (enabledModules.Count > 0)
+        {
+            var adminId = _currentUser.Id ?? Guid.Empty;
+            await _permissionManager.SyncPermissionsForModulesAsync(
+                tenantId,
+                enabledModules,
+                adminId,
+                ct
+            );
+        }
+
         return _idEncryption.Encrypt(subscription.Id);
+    }
+
+    /// <summary>Extract module names from enabled Boolean features (*.Enabled = "true").</summary>
+    internal static List<string> ExtractEnabledModules(Edition edition)
+    {
+        var modules = new List<string>();
+        foreach (var ef in edition.Features.Where(f => !f.IsDeleted))
+        {
+            if (
+                ef.Feature != null
+                && ef.Feature.Name.EndsWith(".Enabled", StringComparison.OrdinalIgnoreCase)
+                && ef.Value.Equals("true", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                var moduleName = ef.Feature.Name[..^8]; // Remove ".Enabled"
+                modules.Add(moduleName);
+            }
+        }
+
+        return modules;
     }
 }
 
@@ -92,6 +131,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
+    private readonly ITenantPermissionManager _permissionManager;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public ChangeEditionCommandHandler(
@@ -100,6 +141,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         IIdEncryptionService idEncryption,
         IUnitOfWork unitOfWork,
         IFeatureCache featureCache,
+        ITenantPermissionManager permissionManager,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
@@ -108,6 +151,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
+        _permissionManager = permissionManager;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -145,7 +190,6 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             );
 
         // Cancel old subscription and create new one
-        // (We need tracked entities — re-fetch with tracking)
         var trackedOld = await _subscriptionRepo.GetByIdAsync(currentBase.Id, ct);
         if (trackedOld != null)
         {
@@ -169,6 +213,19 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
 
         // Invalidate feature cache
         _featureCache.InvalidateTenant(tenantId);
+
+        // Re-sync tenant permissions for the new edition's enabled modules
+        var enabledModules = AssignEditionCommandHandler.ExtractEnabledModules(newEdition);
+        if (enabledModules.Count > 0)
+        {
+            var adminId = _currentUser.Id ?? Guid.Empty;
+            await _permissionManager.SyncPermissionsForModulesAsync(
+                tenantId,
+                enabledModules,
+                adminId,
+                ct
+            );
+        }
 
         return Result.Success();
     }

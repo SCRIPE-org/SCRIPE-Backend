@@ -64,4 +64,36 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetExpiredTrialsAsync(
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    )
+    {
+        // Tracked — reconciliation job needs to modify these
+        return await DbSet
+            .Where(s =>
+                s.Status == SubscriptionStatus.Trialing
+                && s.TrialEndsAt.HasValue
+                && s.TrialEndsAt.Value <= asOfUtc
+                && !s.IsDeleted
+            )
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetExpiredGracePeriodsAsync(
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    )
+    {
+        // Tracked — reconciliation job needs to modify these
+        return await DbSet
+            .Where(s =>
+                (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
+                && s.GracePeriodEndsAt.HasValue
+                && s.GracePeriodEndsAt.Value <= asOfUtc
+                && !s.IsDeleted
+            )
+            .ToListAsync(ct);
+    }
 }
