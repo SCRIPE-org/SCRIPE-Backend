@@ -1,0 +1,26 @@
+using Core.Application.Caching;
+using Core.Application.Messaging;
+
+namespace Entitlements.Application.Commands;
+
+/// <summary>Assign an edition to a tenant (creates a base subscription).</summary>
+public sealed record AssignEditionCommand(string TenantId, string EditionId)
+    : ICommand<string>,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}
+
+/// <summary>Change a tenant's base edition to a different one.</summary>
+public sealed record ChangeEditionCommand(string TenantId, string NewEditionId)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}
+
+/// <summary>Revoke (cancel) a subscription.</summary>
+public sealed record RevokeSubscriptionCommand(string SubscriptionId) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}

@@ -901,6 +901,27 @@ public static class PermissionSeeder
                 "تعيين إصدار",
                 "Entitlements"
             ),
+            // ═══ FEATURE OVERRIDE MANAGEMENT (2 permissions) ═══
+            P(
+                "features",
+                "override",
+                "Set or remove per-tenant feature overrides (custom deals).",
+                "تعيين أو إزالة تجاوزات الميزات لكل مستأجر (صفقات مخصصة).",
+                "Feature Management",
+                "Override Features",
+                "تجاوز الميزات",
+                "Entitlements"
+            ),
+            P(
+                "features",
+                "resolve",
+                "View resolved (effective) feature values for a tenant.",
+                "عرض قيم الميزات الفعلية (المحسوبة) للمستأجر.",
+                "Feature Management",
+                "Resolve Features",
+                "حساب الميزات",
+                "Entitlements"
+            ),
         };
 
     // ── Helper ──
