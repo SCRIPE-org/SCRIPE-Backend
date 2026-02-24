@@ -286,6 +286,35 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            // ═══ ENTITLEMENTS ═══
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "editions",
+                NameEn = "Editions",
+                NameAr = "الإصدارات",
+                Href = "/entitlements/editions",
+                Icon = "Crown",
+                Order = 12,
+                ParentMenuItemId = systemGroupId,
+                Resource = "editions",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "features",
+                NameEn = "Features",
+                NameAr = "الميزات",
+                Href = "/entitlements/features",
+                Icon = "ToggleRight",
+                Order = 13,
+                ParentMenuItemId = systemGroupId,
+                Resource = "features",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
         };
 
         await context.MenuItems.AddRangeAsync(menuItems, ct);
