@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -7,37 +8,49 @@ using Identity.Domain.Interfaces;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Enforces tenant quota limits with inheritance from parent tenant.
+/// Enforces tenant quota limits with dual-source resolution:
+///   1. IFeatureChecker (Edition-based limits from Entitlements module)
+///   2. TenantSettings (legacy per-tenant configuration)
+///
+/// Resolution: FeatureChecker limit → TenantSettings limit → Unlimited (-1)
+///
+/// When the Entitlements module is not deployed, IFeatureChecker is NoOp
+/// (returns -1 for all limits), so TenantSettings is the effective source.
 /// </summary>
 public class TenantQuotaService : ITenantQuotaService
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
 
     public TenantQuotaService(
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
+        IFeatureChecker featureChecker,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _adminRepository = adminRepository;
         _roleRepository = roleRepository;
+        _featureChecker = featureChecker;
         _l = localizer;
     }
 
     public async Task<Result> CanCreateAdminAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var settings = await GetEffectiveSettingsAsync(tenantId, ct);
-        var maxAdmins = settings?.MaxAdmins ?? -1;
+        var maxAdmins = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.MaxAdminsPerTenant",
+            s => s?.MaxAdmins ?? -1,
+            ct
+        );
 
         if (maxAdmins == -1)
-        {
-            return Result.Success(); // Unlimited
-        }
+            return Result.Success();
 
         var currentCount = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
         if (currentCount >= maxAdmins)
@@ -61,13 +74,15 @@ public class TenantQuotaService : ITenantQuotaService
 
     public async Task<Result> CanCreateRoleAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var settings = await GetEffectiveSettingsAsync(tenantId, ct);
-        var maxRoles = settings?.MaxRoles ?? -1;
+        var maxRoles = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.MaxRolesPerTenant",
+            s => s?.MaxRoles ?? -1,
+            ct
+        );
 
         if (maxRoles == -1)
-        {
-            return Result.Success(); // Unlimited
-        }
+            return Result.Success();
 
         var currentCount = await _roleRepository.CountByTenantIdAsync(tenantId, ct);
         if (currentCount >= maxRoles)
@@ -94,13 +109,15 @@ public class TenantQuotaService : ITenantQuotaService
         CancellationToken ct = default
     )
     {
-        var settings = await GetEffectiveSettingsAsync(parentTenantId, ct);
-        var maxSubTenants = settings?.MaxSubTenants ?? -1;
+        var maxSubTenants = await GetEffectiveLimitAsync(
+            parentTenantId,
+            "Identity.MaxDirectChildren",
+            s => s?.MaxSubTenants ?? -1,
+            ct
+        );
 
         if (maxSubTenants == -1)
-        {
-            return Result.Success(); // Unlimited
-        }
+            return Result.Success();
 
         var currentCount = await _tenantRepository.CountChildrenAsync(parentTenantId, ct);
         if (currentCount >= maxSubTenants)
@@ -127,7 +144,24 @@ public class TenantQuotaService : ITenantQuotaService
         CancellationToken ct = default
     )
     {
-        var settings = await GetEffectiveSettingsAsync(tenantId, ct);
+        var maxAdmins = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.MaxAdminsPerTenant",
+            s => s?.MaxAdmins ?? -1,
+            ct
+        );
+        var maxRoles = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.MaxRolesPerTenant",
+            s => s?.MaxRoles ?? -1,
+            ct
+        );
+        var maxSubTenants = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.MaxDirectChildren",
+            s => s?.MaxSubTenants ?? -1,
+            ct
+        );
 
         var currentAdmins = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
         var currentRoles = await _roleRepository.CountByTenantIdAsync(tenantId, ct);
@@ -135,12 +169,36 @@ public class TenantQuotaService : ITenantQuotaService
 
         return new TenantQuotaStatus(
             CurrentAdmins: currentAdmins,
-            MaxAdmins: settings?.MaxAdmins ?? -1,
+            MaxAdmins: maxAdmins,
             CurrentRoles: currentRoles,
-            MaxRoles: settings?.MaxRoles ?? -1,
+            MaxRoles: maxRoles,
             CurrentSubTenants: currentSubTenants,
-            MaxSubTenants: settings?.MaxSubTenants ?? -1
+            MaxSubTenants: maxSubTenants
         );
+    }
+
+    /// <summary>
+    /// Resolve the effective quota limit using dual-source:
+    ///   1. IFeatureChecker (Edition-based) — if not -1 (unlimited), this wins
+    ///   2. TenantSettings (legacy) — fallback
+    ///   3. -1 (unlimited) — if neither source has a limit
+    /// </summary>
+    private async Task<int> GetEffectiveLimitAsync(
+        Guid tenantId,
+        string featureName,
+        Func<TenantSettings?, int> settingsSelector,
+        CancellationToken ct
+    )
+    {
+        // 1. Check FeatureChecker first (Edition-based)
+        var featureLimit = await _featureChecker.GetLimitAsync(tenantId, featureName, ct);
+        if (featureLimit != -1)
+            return featureLimit;
+
+        // 2. Fall back to TenantSettings
+        var settings = await GetEffectiveSettingsAsync(tenantId, ct);
+        var settingsLimit = settingsSelector(settings);
+        return settingsLimit;
     }
 
     /// <summary>
@@ -157,21 +215,13 @@ public class TenantQuotaService : ITenantQuotaService
             ct
         );
         if (tenant == null)
-        {
             return null;
-        }
 
-        // If this tenant has settings, use them
         if (tenant.Settings != null)
-        {
             return tenant.Settings;
-        }
 
-        // Otherwise, inherit from parent
         if (tenant.ParentTenantId.HasValue)
-        {
             return await GetEffectiveSettingsAsync(tenant.ParentTenantId.Value, ct);
-        }
 
         return null;
     }
