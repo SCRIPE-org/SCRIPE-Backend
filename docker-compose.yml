@@ -53,6 +53,7 @@ services:
       # SQL Server modules: Windows Auth → SQL Auth via host.docker.internal
       - Database__Modules__Inventory__ConnectionString=Server=host.docker.internal\SEIF;Database=Inventory;User Id=sa;Password=15987412;TrustServerCertificate=True;
       - Database__Modules__Orders__ConnectionString=Server=host.docker.internal\SEIF;Database=Orders;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - ServiceDiscovery__Services__Entitlements=http://entitlements:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -140,6 +141,29 @@ services:
         condition: service_healthy
       aspire-dashboard:
         condition: service_started
+    networks:
+      - nexora-network
+
+
+  # ── Entitlements Module — Port 5004 (uses SQL Server) ──
+  entitlements:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5004:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Entitlements
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      # SQL Server: .\Seif → host.docker.internal\SEIF with SQL Auth
+      - Database__Modules__Entitlements__ConnectionString=Server=host.docker.internal\SEIF;Database=Entitlements;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     networks:
       - nexora-network
 

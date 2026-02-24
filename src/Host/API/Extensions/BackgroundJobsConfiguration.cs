@@ -3,6 +3,7 @@ using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
+using Entitlements.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 
@@ -139,6 +140,16 @@ public static class BackgroundJobsConfiguration
             {
                 services.AddScoped<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>();
             }
+        
+            // Register Entitlements cleanup job when module is loaded
+            {
+                var entitlementsLoaded = string.IsNullOrEmpty(moduleName)
+                    || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
+                if (entitlementsLoaded)
+                {
+                    services.AddScoped<Entitlements.Infrastructure.BackgroundJobs.EntitlementsSoftDeleteCleanupJob>();
+                }
+            }
         } // Close if (settings.UseHangfire)
 
         return services;
@@ -191,6 +202,25 @@ public static class BackgroundJobsConfiguration
                         MisfireHandling = MisfireHandlingMode.Relaxed,
                     }
                 );
+            }
+        
+            // Register Entitlements cleanup job
+            {
+                var entitlementsLoaded = string.IsNullOrEmpty(moduleName)
+                    || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
+                if (entitlementsLoaded)
+                {
+                    RecurringJob.AddOrUpdate<Entitlements.Infrastructure.BackgroundJobs.EntitlementsSoftDeleteCleanupJob>(
+                        "entitlements-soft-delete-cleanup",
+                        job => job.ExecuteAsync(CancellationToken.None),
+                        cleanupOptions.CronExpression,
+                        new RecurringJobOptions
+                        {
+                            TimeZone = TimeZoneInfo.Local,
+                            MisfireHandling = MisfireHandlingMode.Relaxed,
+                        }
+                    );
+                }
             }
         }
 

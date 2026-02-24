@@ -1,0 +1,29 @@
+using Core.Domain.Abstractions;
+using Entitlements.Domain.Entities;
+
+namespace Entitlements.Domain.Interfaces;
+
+using Entity = Entities.Feature;
+
+/// <summary>
+/// Feature repository interface
+/// </summary>
+public interface IFeatureRepository : IRepository<Entity, Guid>
+{
+    /// <summary>Get paginated list of features with optional search.</summary>
+    Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Check if a feature with the given name already exists.</summary>
+    Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>Get a feature by its unique name (e.g. "Identity.MaxAdminsPerTenant").</summary>
+    Task<Entity?> GetByNameAsync(string name, CancellationToken ct = default);
+
+    /// <summary>Get all features for a given module (e.g. "Identity").</summary>
+    Task<IReadOnlyList<Entity>> GetByModuleAsync(string module, CancellationToken ct = default);
+}

@@ -1,0 +1,14 @@
+namespace Entitlements.Domain.Entities;
+
+/// <summary>How a feature's string value should be interpreted.</summary>
+public enum FeatureValueType
+{
+    /// <summary>"true" / "false" — module/feature toggles.</summary>
+    Boolean = 0,
+
+    /// <summary>Integer value — quotas/limits. -1 means unlimited.</summary>
+    Numeric = 1,
+
+    /// <summary>Freeform string — config values like "csv", "pdf,csv,xlsx".</summary>
+    String = 2,
+}

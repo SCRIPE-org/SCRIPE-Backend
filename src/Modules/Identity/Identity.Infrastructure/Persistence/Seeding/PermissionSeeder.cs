@@ -809,6 +809,47 @@ public static class PermissionSeeder
                 "Delete Webhook",
                 "حذف ويب هوك"
             ),
+            // ═══ FEATURE MANAGEMENT (4 permissions) ═══
+            P(
+                "features",
+                "view",
+                "View the list of features and their basic information.",
+                "عرض قائمة Features ومعلوماتهم الأساسية.",
+                "Feature Management",
+                "View Features",
+                "عرض Features",
+                "Entitlements"
+            ),
+            P(
+                "features",
+                "create",
+                "Create new feature records.",
+                "إنشاء سجلات Feature جديدة.",
+                "Feature Management",
+                "Create Feature",
+                "إنشاء Feature",
+                "Entitlements"
+            ),
+            P(
+                "features",
+                "update",
+                "Modify existing feature details.",
+                "تعديل تفاصيل Feature الحالي.",
+                "Feature Management",
+                "Update Feature",
+                "تعديل Feature",
+                "Entitlements"
+            ),
+            P(
+                "features",
+                "delete",
+                "Delete a feature record (soft delete).",
+                "حذف سجل Feature (حذف مؤقت).",
+                "Feature Management",
+                "Delete Feature",
+                "حذف Feature",
+                "Entitlements"
+            ),
         };
 
     // ── Helper ──

@@ -14,6 +14,7 @@ using Identity.Infrastructure;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.ResponseCompression;
 using Serilog;
+using Entitlements.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -75,6 +76,12 @@ if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCa
 {
     mediatRAssemblies.Add(typeof(Identity.Application.DependencyInjection));
     builder.Services.AddIdentityModule(builder.Configuration);
+}
+
+if (isMonolith || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase))
+{
+    mediatRAssemblies.Add(typeof(Entitlements.Application.DependencyInjection));
+    builder.Services.AddEntitlementsModule(builder.Configuration);
 }
 
 // Register Core Application (MediatR, Behaviors, Domain Events, Caching)

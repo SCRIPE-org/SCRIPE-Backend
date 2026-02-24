@@ -1,0 +1,70 @@
+using Core.Domain.Specifications;
+using Core.Infrastructure.Persistence;
+using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Specifications;
+using Entitlements.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Persistence.Repositories;
+
+using Entity = Entitlements.Domain.Entities.Feature;
+
+/// <summary>
+/// Feature repository implementation
+/// </summary>
+public class FeatureRepository : Repository<Entity, Guid>, IFeatureRepository
+{
+    public FeatureRepository(EntitlementsDbContext context)
+        : base(context) { }
+
+    public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
+
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(new FeatureSearchSpec(search));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderByDescending(e => e.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<bool> NameExistsAsync(
+        string name,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
+    }
+
+    public async Task<Entity?> GetByNameAsync(string name, CancellationToken ct = default)
+    {
+        return await AsNoTracking().FirstOrDefaultAsync(e => e.Name == name && !e.IsDeleted, ct);
+    }
+
+    public async Task<IReadOnlyList<Entity>> GetByModuleAsync(
+        string module,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Where(e => e.Module == module && !e.IsDeleted)
+            .OrderBy(e => e.Name)
+            .ToListAsync(ct);
+    }
+}

@@ -1,0 +1,39 @@
+﻿using Core.Application.Abstractions;
+using Core.Infrastructure.Database;
+using Entitlements.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Persistence;
+
+/// <summary>
+/// Entitlements module database context.
+/// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
+/// </summary>
+public abstract class EntitlementsDbContext : BaseDbContext
+{
+    public EntitlementsDbContext(
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
+
+    /// <summary>
+    /// Override schema - null means use provider default (dbo for SQL Server).
+    /// </summary>
+    protected override string? Schema => null;
+
+    // ── DbSets ──────────────────────────────────────────────
+    public DbSet<Feature> Features => Set<Feature>();
+    public DbSet<Edition> Editions => Set<Edition>();
+    public DbSet<EditionFeature> EditionFeatures => Set<EditionFeature>();
+    public DbSet<TenantSubscription> TenantSubscriptions => Set<TenantSubscription>();
+    public DbSet<TenantFeatureOverride> TenantFeatureOverrides => Set<TenantFeatureOverride>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(EntitlementsDbContext).Assembly);
+    }
+}

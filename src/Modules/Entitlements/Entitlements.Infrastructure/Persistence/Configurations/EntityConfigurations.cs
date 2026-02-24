@@ -1,0 +1,126 @@
+using Entitlements.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Entitlements.Infrastructure.Persistence.Configurations;
+
+public class FeatureConfiguration : IEntityTypeConfiguration<Feature>
+{
+    public void Configure(EntityTypeBuilder<Feature> builder)
+    {
+        builder.ToTable("Features");
+        builder.HasKey(f => f.Id);
+
+        builder.Property(f => f.Name).IsRequired().HasMaxLength(200);
+        builder.Property(f => f.DefaultValue).IsRequired().HasMaxLength(500);
+        builder.Property(f => f.Module).IsRequired().HasMaxLength(100);
+        builder.Property(f => f.Description).HasMaxLength(500);
+        builder.Property(f => f.ValueType).HasConversion<string>().HasMaxLength(50);
+
+        builder.HasIndex(f => f.Name).IsUnique();
+        builder.HasIndex(f => f.Module);
+        builder.HasIndex(f => f.IsDeleted);
+
+        builder
+            .HasMany(f => f.EditionFeatures)
+            .WithOne(ef => ef.Feature)
+            .HasForeignKey(ef => ef.FeatureId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class EditionConfiguration : IEntityTypeConfiguration<Edition>
+{
+    public void Configure(EntityTypeBuilder<Edition> builder)
+    {
+        builder.ToTable("Editions");
+        builder.HasKey(e => e.Id);
+
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.DisplayNameEn).HasMaxLength(300);
+        builder.Property(e => e.DisplayNameAr).HasMaxLength(300);
+        builder.Property(e => e.Description).HasMaxLength(1000);
+
+        builder.HasIndex(e => e.Name).IsUnique();
+        builder.HasIndex(e => e.CreatedByTenantId);
+        builder.HasIndex(e => e.IsDeleted);
+        builder.HasIndex(e => e.IsRetired);
+
+        builder
+            .HasMany(e => e.Features)
+            .WithOne(ef => ef.Edition)
+            .HasForeignKey(ef => ef.EditionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasMany(e => e.Subscriptions)
+            .WithOne(s => s.Edition)
+            .HasForeignKey(s => s.EditionId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class EditionFeatureConfiguration : IEntityTypeConfiguration<EditionFeature>
+{
+    public void Configure(EntityTypeBuilder<EditionFeature> builder)
+    {
+        builder.ToTable("EditionFeatures");
+        builder.HasKey(ef => ef.Id);
+
+        builder.Property(ef => ef.Value).IsRequired().HasMaxLength(500);
+
+        // One feature value per edition
+        builder.HasIndex(ef => new { ef.EditionId, ef.FeatureId }).IsUnique();
+        builder.HasIndex(ef => ef.EditionId);
+        builder.HasIndex(ef => ef.FeatureId);
+        builder.HasIndex(ef => ef.IsDeleted);
+    }
+}
+
+public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSubscription>
+{
+    public void Configure(EntityTypeBuilder<TenantSubscription> builder)
+    {
+        builder.ToTable("TenantSubscriptions");
+        builder.HasKey(s => s.Id);
+
+        builder.Property(s => s.Type).HasConversion<string>().HasMaxLength(50);
+        builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(50);
+
+        builder.HasIndex(s => s.TenantId);
+        builder.HasIndex(s => new
+        {
+            s.TenantId,
+            s.Type,
+            s.Status,
+        });
+        builder.HasIndex(s => s.EditionId);
+        builder.HasIndex(s => s.IsDeleted);
+        builder.HasIndex(s => s.TrialEndsAt);
+        builder.HasIndex(s => s.GracePeriodEndsAt);
+    }
+}
+
+public class TenantFeatureOverrideConfiguration : IEntityTypeConfiguration<TenantFeatureOverride>
+{
+    public void Configure(EntityTypeBuilder<TenantFeatureOverride> builder)
+    {
+        builder.ToTable("TenantFeatureOverrides");
+        builder.HasKey(o => o.Id);
+
+        builder.Property(o => o.Value).IsRequired().HasMaxLength(500);
+        builder.Property(o => o.Reason).HasMaxLength(500);
+
+        // One override per tenant per feature
+        builder.HasIndex(o => new { o.TenantId, o.FeatureId }).IsUnique();
+        builder.HasIndex(o => o.TenantId);
+        builder.HasIndex(o => o.FeatureId);
+        builder.HasIndex(o => o.IsDeleted);
+
+        builder
+            .HasOne(o => o.Feature)
+            .WithMany()
+            .HasForeignKey(o => o.FeatureId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

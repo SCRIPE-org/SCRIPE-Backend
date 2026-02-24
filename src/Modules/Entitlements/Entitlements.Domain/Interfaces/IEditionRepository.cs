@@ -1,0 +1,31 @@
+using Core.Domain.Abstractions;
+using Entitlements.Domain.Entities;
+
+namespace Entitlements.Domain.Interfaces;
+
+/// <summary>
+/// Edition repository interface.
+/// </summary>
+public interface IEditionRepository : IRepository<Edition, Guid>
+{
+    /// <summary>Get paginated list of editions with optional search.</summary>
+    Task<(IReadOnlyList<Edition> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        bool includeRetired = false,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Check if an edition with the given name already exists.</summary>
+    Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>Get an edition with all its EditionFeature rows eagerly loaded.</summary>
+    Task<Edition?> GetWithFeaturesAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Get editions created by a specific tenant (retailer editions).</summary>
+    Task<IReadOnlyList<Edition>> GetByCreatorTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
+}
