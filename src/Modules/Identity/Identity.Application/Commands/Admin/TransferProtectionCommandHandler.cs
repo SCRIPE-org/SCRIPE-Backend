@@ -20,7 +20,7 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
     private readonly IRoleRepository _roleRepository;
     private readonly ITenantGuardianService _guardianService;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
@@ -29,7 +29,7 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
         IRoleRepository roleRepository,
         ITenantGuardianService guardianService,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer
     )

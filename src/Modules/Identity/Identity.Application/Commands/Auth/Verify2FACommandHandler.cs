@@ -25,7 +25,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
     private readonly ITfaService _tfaService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IAuditService _auditService;
@@ -38,7 +38,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IAuditService auditService,

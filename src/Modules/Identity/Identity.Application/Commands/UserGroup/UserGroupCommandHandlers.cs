@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -14,13 +15,13 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGroupCommand, string>
 {
     private readonly IUserGroupRepository _repo;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public CreateUserGroupCommandHandler(
         IUserGroupRepository repo,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
@@ -82,14 +83,14 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     : ICommandHandler<CreateUserGroupForMyTenantCommand, string>
 {
     private readonly IUserGroupRepository _repo;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public CreateUserGroupForMyTenantCommandHandler(
         IUserGroupRepository repo,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
@@ -156,13 +157,13 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
 public sealed class UpdateUserGroupCommandHandler : ICommandHandler<UpdateUserGroupCommand>
 {
     private readonly IUserGroupRepository _repo;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
@@ -220,13 +221,13 @@ public sealed class UpdateUserGroupCommandHandler : ICommandHandler<UpdateUserGr
 public sealed class DeleteUserGroupCommandHandler : ICommandHandler<DeleteUserGroupCommand>
 {
     private readonly IUserGroupRepository _repo;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public DeleteUserGroupCommandHandler(
         IUserGroupRepository repo,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )

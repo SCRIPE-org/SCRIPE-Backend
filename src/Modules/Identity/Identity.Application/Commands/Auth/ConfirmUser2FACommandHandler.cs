@@ -11,13 +11,13 @@ public class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FAComman
 {
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public ConfirmUser2FACommandHandler(
         IUserRepository userRepository,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

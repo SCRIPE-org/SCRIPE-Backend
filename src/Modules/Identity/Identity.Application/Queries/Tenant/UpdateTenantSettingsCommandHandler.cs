@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -17,14 +18,14 @@ public sealed class UpdateTenantSettingsCommandHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateTenantSettingsCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

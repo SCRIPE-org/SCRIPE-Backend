@@ -19,7 +19,7 @@ public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand
     private readonly IAdminRepository _adminRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITfaService _tfaService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
@@ -27,7 +27,7 @@ public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )

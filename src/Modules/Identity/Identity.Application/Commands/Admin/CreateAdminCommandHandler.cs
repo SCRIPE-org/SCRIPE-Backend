@@ -21,7 +21,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantPasswordValidator _passwordValidator;
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
@@ -35,7 +35,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ITenantPasswordValidator passwordValidator,
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,

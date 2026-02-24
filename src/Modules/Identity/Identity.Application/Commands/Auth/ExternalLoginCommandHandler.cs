@@ -20,7 +20,7 @@ public sealed class ExternalLoginCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public ExternalLoginCommandHandler(
@@ -28,7 +28,7 @@ public sealed class ExternalLoginCommandHandler
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

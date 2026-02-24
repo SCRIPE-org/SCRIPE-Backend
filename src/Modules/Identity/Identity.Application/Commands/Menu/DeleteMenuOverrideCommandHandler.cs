@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -12,13 +13,13 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public DeleteMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
         ICurrentUser currentUser,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

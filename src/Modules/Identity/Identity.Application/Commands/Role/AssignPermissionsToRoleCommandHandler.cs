@@ -21,7 +21,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
     private readonly IPermissionRepository _permissionRepository;
     private readonly IRolePermissionRepository _rolePermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IRoleAuditService _roleAuditService;
     private readonly ITenantGuardianService _guardianService;
@@ -34,7 +34,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
         IPermissionRepository permissionRepository,
         IRolePermissionRepository rolePermissionRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IRoleAuditService roleAuditService,
         ITenantGuardianService guardianService,

@@ -18,7 +18,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITfaService _tfaService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
@@ -28,7 +28,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
         ILocalizer localizer

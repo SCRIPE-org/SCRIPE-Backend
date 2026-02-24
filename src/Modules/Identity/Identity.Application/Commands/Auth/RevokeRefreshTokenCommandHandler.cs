@@ -13,12 +13,12 @@ namespace Identity.Application.Commands.Auth;
 public sealed class RevokeRefreshTokenCommandHandler : ICommandHandler<RevokeRefreshTokenCommand>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminPermissionCache _permissionCache;
 
     public RevokeRefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAdminPermissionCache permissionCache
     )
     {

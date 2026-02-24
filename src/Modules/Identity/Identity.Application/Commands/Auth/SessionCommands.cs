@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -26,14 +27,14 @@ public sealed class RevokeSessionCommandHandler : ICommandHandler<RevokeSessionC
 {
     private readonly IRefreshTokenRepository _tokenRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
     public RevokeSessionCommandHandler(
         IRefreshTokenRepository tokenRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )
@@ -93,12 +94,12 @@ public sealed class RevokeSessionCommandHandler : ICommandHandler<RevokeSessionC
 public sealed class RevokeAllSessionsCommandHandler : ICommandHandler<RevokeAllSessionsCommand, int>
 {
     private readonly IRefreshTokenRepository _tokenRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
 
     public RevokeAllSessionsCommandHandler(
         IRefreshTokenRepository tokenRepository,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService
     )
     {

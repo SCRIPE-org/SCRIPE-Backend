@@ -15,13 +15,13 @@ public sealed class VerifyPhoneCommandHandler : ICommandHandler<VerifyPhoneComma
 {
     private readonly IOtpService _otpService;
     private readonly IUserRepository _userRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public VerifyPhoneCommandHandler(
         IOtpService otpService,
         IUserRepository userRepository,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

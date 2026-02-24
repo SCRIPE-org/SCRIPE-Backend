@@ -16,7 +16,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
@@ -25,7 +25,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
     public SetAdminActiveCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
         IAdminPermissionCache permissionCache,

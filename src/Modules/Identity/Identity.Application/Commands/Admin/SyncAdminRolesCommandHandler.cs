@@ -21,7 +21,7 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
@@ -32,7 +32,7 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,

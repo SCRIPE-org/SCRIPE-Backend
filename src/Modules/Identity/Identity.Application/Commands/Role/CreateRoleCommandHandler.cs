@@ -18,7 +18,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -28,7 +28,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         ILocalizer localizer

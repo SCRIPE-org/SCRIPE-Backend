@@ -28,7 +28,7 @@ public sealed class ImpersonateAdminCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public ImpersonateAdminCommandHandler(
@@ -40,7 +40,7 @@ public sealed class ImpersonateAdminCommandHandler
         ICurrentUser currentUser,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

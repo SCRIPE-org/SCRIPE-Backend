@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -14,14 +15,14 @@ public sealed class UnlockUserCommandHandler : ICommandHandler<UnlockUserCommand
 {
     private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
     public UnlockUserCommandHandler(
         IUserRepository userRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ILocalizer localizer
     )

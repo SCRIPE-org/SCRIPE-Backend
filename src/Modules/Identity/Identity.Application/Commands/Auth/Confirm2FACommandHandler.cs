@@ -18,14 +18,14 @@ public sealed class Confirm2FACommandHandler : ICommandHandler<Confirm2FACommand
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
     public Confirm2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )

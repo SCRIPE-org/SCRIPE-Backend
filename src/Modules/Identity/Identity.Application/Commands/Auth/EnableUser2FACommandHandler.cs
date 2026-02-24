@@ -15,7 +15,7 @@ public class EnableUser2FACommandHandler
 {
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
@@ -23,7 +23,7 @@ public class EnableUser2FACommandHandler
     public EnableUser2FACommandHandler(
         IUserRepository userRepository,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
         ILocalizer localizer

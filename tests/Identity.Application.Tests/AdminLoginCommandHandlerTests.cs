@@ -29,7 +29,7 @@ public class AdminLoginCommandHandlerTests
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
-    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminSecurityService _adminSecurityService =
         Substitute.For<IAdminSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =

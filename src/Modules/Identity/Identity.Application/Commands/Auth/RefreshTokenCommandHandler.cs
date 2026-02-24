@@ -20,7 +20,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
     private readonly IAdminRepository _adminRepository;
     private readonly IUserRepository _userRepository;
     private readonly IJwtService _jwtService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
@@ -30,7 +30,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         IAdminRepository adminRepository,
         IUserRepository userRepository,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer
@@ -51,10 +51,23 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         CancellationToken ct
     )
     {
+        Console.WriteLine(
+            $"[DEBUG-HANDLER] Received RefreshTokenCommand. Token length: {request.RefreshToken?.Length}, Value: {request.RefreshToken}"
+        );
+
         var token = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
 
         if (token == null)
+        {
+            Console.WriteLine(
+                "[DEBUG-HANDLER] GetByTokenAsync returned NULL. Token not found in DB."
+            );
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
+        }
+
+        Console.WriteLine(
+            $"[DEBUG-HANDLER] DB Token found! RevokedAt: {token.RevokedAt}, ExpiresAt: {token.ExpiresAt}"
+        );
 
         if (token.RevokedAt.HasValue)
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
@@ -80,7 +93,8 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,        };
+            IpAddress = request.IpAddress,
+        };
 
         token.ReplacedByToken = newRefreshTokenValue;
 

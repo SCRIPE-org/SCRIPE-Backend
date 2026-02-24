@@ -12,7 +12,7 @@ public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FAComman
 {
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
@@ -20,7 +20,7 @@ public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FAComman
     public DisableUser2FACommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
         ILocalizer localizer

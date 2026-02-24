@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -15,7 +16,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
@@ -23,7 +24,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
     public RemovePermissionFromRoleCommandHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer

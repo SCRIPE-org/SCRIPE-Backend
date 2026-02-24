@@ -16,7 +16,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
     private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public RegisterUserCommandHandler(
@@ -25,7 +25,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
         ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -20,7 +21,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly IRolePermissionRepository _rolePermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditService _auditService;
@@ -33,7 +34,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
         ITenantPermissionRepository tenantPermissionRepository,
         IRolePermissionRepository rolePermissionRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         IAuditService auditService,

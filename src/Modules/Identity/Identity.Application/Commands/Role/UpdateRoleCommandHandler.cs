@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -15,7 +16,7 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -24,7 +25,7 @@ public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         ILocalizer localizer

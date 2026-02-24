@@ -18,7 +18,7 @@ public class VerifyUser2FACommandHandler
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
     private readonly ITfaService _tfaService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
@@ -28,7 +28,7 @@ public class VerifyUser2FACommandHandler
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
         ITfaService tfaService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer
     )

@@ -51,9 +51,7 @@ public static class DependencyInjection
         >(configuration);
 
         // Register UnitOfWork for Identity context
-        services.AddScoped<IUnitOfWork>(sp => new UnitOfWork(
-            sp.GetRequiredService<IdentityDbContext>()
-        ));
+        services.AddScoped<IIdentityUnitOfWork, IdentityUnitOfWork>();
 
         // Register repositories
         services.AddScoped<IAdminRepository, AdminRepository>();

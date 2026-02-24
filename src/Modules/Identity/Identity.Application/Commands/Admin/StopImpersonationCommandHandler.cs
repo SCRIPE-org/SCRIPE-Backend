@@ -24,7 +24,7 @@ public sealed class StopImpersonationCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
@@ -35,7 +35,7 @@ public sealed class StopImpersonationCommandHandler
         ICurrentUser currentUser,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )

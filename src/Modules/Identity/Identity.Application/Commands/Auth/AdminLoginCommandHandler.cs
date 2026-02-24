@@ -23,7 +23,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly SecurityOptions _securityOptions;
@@ -35,7 +35,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IOptions<SecurityOptions> securityOptions,

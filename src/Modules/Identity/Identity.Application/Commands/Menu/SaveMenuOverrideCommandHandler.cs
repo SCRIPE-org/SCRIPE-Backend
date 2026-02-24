@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -13,14 +14,14 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public SaveMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
         IMenuItemRepository menuItemRepository,
         ICurrentUser currentUser,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

@@ -19,7 +19,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantGuardianService _guardianService;
@@ -31,7 +31,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ICurrentUser currentUser,
         ITenantGuardianService guardianService,

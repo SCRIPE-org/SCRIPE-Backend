@@ -20,7 +20,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
     private readonly IRoleRepository _roleRepository;
     private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
@@ -33,7 +33,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         IRoleRepository roleRepository,
         IUserRepository userRepository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
         ICurrentUser currentUser,

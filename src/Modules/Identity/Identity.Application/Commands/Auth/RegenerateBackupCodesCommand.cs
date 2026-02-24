@@ -26,7 +26,7 @@ public sealed class RegenerateBackupCodesCommandHandler
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
@@ -34,7 +34,7 @@ public sealed class RegenerateBackupCodesCommandHandler
         IAdminRepository adminRepository,
         ITfaService tfaService,
         IPasswordHasher passwordHasher,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )

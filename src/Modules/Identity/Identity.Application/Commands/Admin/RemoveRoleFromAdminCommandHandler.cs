@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -19,7 +20,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
@@ -29,7 +30,7 @@ public sealed class RemoveRoleFromAdminCommandHandler
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer

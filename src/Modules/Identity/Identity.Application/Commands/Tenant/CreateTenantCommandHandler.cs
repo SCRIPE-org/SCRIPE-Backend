@@ -27,7 +27,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -40,7 +40,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         ITenantPermissionRepository tenantPermissionRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         ILocalizer localizer

@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -16,13 +17,13 @@ namespace Identity.Application.Commands.Auth;
 public sealed class UpdateMyProfileCommandHandler : ICommandHandler<UpdateMyProfileCommand>
 {
     private readonly IAdminRepository _adminRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
     public UpdateMyProfileCommandHandler(
         IAdminRepository adminRepository,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )

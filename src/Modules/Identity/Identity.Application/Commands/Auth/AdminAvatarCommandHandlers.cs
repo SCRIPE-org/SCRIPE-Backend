@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -17,14 +18,14 @@ public sealed class UpdateAdminAvatarCommandHandler
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IImageService _imageService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
     public UpdateAdminAvatarCommandHandler(
         IAdminRepository adminRepository,
         IImageService imageService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )
@@ -96,14 +97,14 @@ public sealed class RemoveAdminAvatarCommandHandler : ICommandHandler<RemoveAdmi
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IImageService _imageService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
     public RemoveAdminAvatarCommandHandler(
         IAdminRepository adminRepository,
         IImageService imageService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )

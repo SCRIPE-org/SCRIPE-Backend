@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -10,12 +11,12 @@ namespace Identity.Application.Commands.Menu;
 public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuItemCommand, Guid>
 {
     private readonly IMenuItemRepository _menuItemRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public CreateMenuItemCommandHandler(
         IMenuItemRepository menuItemRepository,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

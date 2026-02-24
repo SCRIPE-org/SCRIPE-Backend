@@ -17,7 +17,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly SecurityOptions _securityOptions;
     private readonly ILocalizer _l;
 
@@ -26,7 +26,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
-        IUnitOfWork unitOfWork,
+        IIdentityUnitOfWork unitOfWork,
         IOptions<SecurityOptions> securityOptions,
         ILocalizer localizer
     )
