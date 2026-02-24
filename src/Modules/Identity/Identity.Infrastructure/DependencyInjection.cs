@@ -53,6 +53,12 @@ public static class DependencyInjection
         // Register UnitOfWork for Identity context
         services.AddScoped<IIdentityUnitOfWork, IdentityUnitOfWork>();
 
+        // Register default IUnitOfWork for Core components (Webhooks, Email, etc.)
+        // This is safe now because Entitlements uses IEntitlementsUnitOfWork and does not overwrite this.
+        services.AddScoped<Core.Domain.Abstractions.IUnitOfWork>(sp => new UnitOfWork(
+            sp.GetRequiredService<IdentityDbContext>()
+        ));
+
         // Register repositories
         services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
