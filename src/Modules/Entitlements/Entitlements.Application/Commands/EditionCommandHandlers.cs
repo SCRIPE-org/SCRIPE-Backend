@@ -45,7 +45,7 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             DisplayNameEn = request.DisplayNameEn,
             DisplayNameAr = request.DisplayNameAr,
             Description = request.Description,
-            IsSystem = true,
+            IsSystem = false, // User-created editions are never system editions
             IsActive = true,
         };
 
