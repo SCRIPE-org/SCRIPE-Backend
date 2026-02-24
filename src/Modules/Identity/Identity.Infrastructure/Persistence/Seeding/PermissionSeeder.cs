@@ -70,6 +70,11 @@ public static class PermissionSeeder
                     existing.Category = def.Category;
                     changed = true;
                 }
+                if (existing.RequiredModule != def.RequiredModule)
+                {
+                    existing.RequiredModule = def.RequiredModule;
+                    changed = true;
+                }
 
                 if (changed)
                     updated++;
@@ -88,6 +93,7 @@ public static class PermissionSeeder
                     NameEn = def.NameEn,
                     NameAr = def.NameAr,
                     Category = def.Category,
+                    RequiredModule = def.RequiredModule,
                     DefaultScope = "own_tenant",
                     IsSystem = true,
                     IsActive = true,
@@ -827,5 +833,6 @@ public sealed record PermissionDef(
     string DescriptionAr,
     string Category,
     string NameEn,
-    string NameAr
+    string NameAr,
+    string RequiredModule = "Identity"
 );

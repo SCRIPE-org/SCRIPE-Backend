@@ -32,6 +32,7 @@ public static class ApplicationServiceExtensions
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
             cfg.AddOpenBehavior(typeof(CachingBehavior<,>)); // Smart caching
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            cfg.AddOpenBehavior(typeof(FeatureCheckBehavior<,>)); // Edition-based feature gating
             // AuditBehavior removed — AuditableEntityInterceptor is the single source of truth
         });
 

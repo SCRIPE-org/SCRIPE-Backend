@@ -98,6 +98,10 @@ public static class DependencyInjection
         // Register Feature Flag Service (configuration-based feature toggles)
         services.AddScoped<IFeatureFlagService, FeatureFlagService>();
 
+        // Register default (no-op) Feature Checker for edition-based feature gating.
+        // The Entitlements module overrides this with the real implementation.
+        services.AddSingleton<IFeatureChecker, Features.NoOpFeatureChecker>();
+
         // Register Dynamic Permission Policy Provider
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

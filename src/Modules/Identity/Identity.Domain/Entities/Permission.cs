@@ -39,6 +39,14 @@ public class Permission : Entity<Guid>
     [MaxLength(100)]
     public string? Category { get; set; }
 
+    /// <summary>
+    /// Module this permission belongs to (e.g. "Identity", "ERP", "Chat").
+    /// Set by each module's seeder at startup. Read by Entitlements for feature gating.
+    /// Identity's business logic NEVER queries or filters by this field.
+    /// </summary>
+    [MaxLength(100)]
+    public string? RequiredModule { get; set; }
+
     public int DisplayOrder { get; set; }
 
     public bool IsSystem { get; set; }
