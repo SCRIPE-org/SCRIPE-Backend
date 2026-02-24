@@ -1,3 +1,4 @@
+using Entitlements.Application.Abstractions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
@@ -15,7 +16,7 @@ namespace Entitlements.Infrastructure.Services;
 ///
 /// Follows the same pattern as AdminPermissionCache.
 /// </summary>
-public sealed class FeatureCache
+public sealed class FeatureCache : IFeatureCache
 {
     private readonly IMemoryCache _cache;
     private readonly ILogger<FeatureCache> _logger;

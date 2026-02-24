@@ -6,6 +6,7 @@ using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Entitlements.Application;
+using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.BackgroundJobs;
 using Entitlements.Infrastructure.Persistence;
@@ -56,6 +57,7 @@ public static class DependencyInjection
         // ── Services ──
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
         services.AddSingleton<FeatureCache>();
+        services.AddSingleton<IFeatureCache>(sp => sp.GetRequiredService<FeatureCache>());
 
         // FeatureChecker: Singleton — REPLACES the Core NoOpFeatureChecker
         // This is the key registration: when the Entitlements module is loaded,
@@ -64,6 +66,9 @@ public static class DependencyInjection
 
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
+
+        // Register startup seeder (FeatureSeeder)
+        services.AddHostedService<EntitlementsStartupSeeder>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new EntitlementsModuleRegistration());

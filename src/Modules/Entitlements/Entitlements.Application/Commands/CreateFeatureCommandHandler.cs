@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands;
@@ -10,47 +11,59 @@ namespace Entitlements.Application.Commands;
 using Entity = Entitlements.Domain.Entities.Feature;
 
 /// <summary>
-      /// Handler for CreateFeatureCommand
-      /// </summary>
+/// Handler for CreateFeatureCommand
+/// </summary>
 public sealed class CreateFeatureCommandHandler : ICommandHandler<CreateFeatureCommand, string>
-      {
-      private readonly IFeatureRepository _repository;
-      private readonly IIdEncryptionService _idEncryption;
-      private readonly IUnitOfWork _unitOfWork;
-      private readonly ILocalizer _l;
+{
+    private readonly IFeatureRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
 
-      public CreateFeatureCommandHandler(
-      IFeatureRepository repository,
-      IIdEncryptionService idEncryption,
-      IUnitOfWork unitOfWork,
-      ILocalizer localizer
-      )
-      {
-      _repository = repository;
-      _idEncryption = idEncryption;
-      _unitOfWork = unitOfWork;
-      _l = localizer;
-      }
+    public CreateFeatureCommandHandler(
+        IFeatureRepository repository,
+        IIdEncryptionService idEncryption,
+        IUnitOfWork unitOfWork,
+        ILocalizer localizer
+    )
+    {
+        _repository = repository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _l = localizer;
+    }
 
-      public async Task<Result<string>> Handle(CreateFeatureCommand request, CancellationToken ct)
-            {
-            // Check name uniqueness
-            if (await _repository.NameExistsAsync(request.Name, null, ct))
-            {
+    public async Task<Result<string>> Handle(CreateFeatureCommand request, CancellationToken ct)
+    {
+        // Check name uniqueness
+        if (await _repository.NameExistsAsync(request.Name, null, ct))
+        {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("feature"));
-            }
+        }
 
-            var entity = new Entity
-            {
+        // Parse ValueType
+        if (!Enum.TryParse<FeatureValueType>(request.ValueType, true, out var valueType))
+        {
+            return Error.Validation(
+                "InvalidValueType",
+                "ValueType must be Boolean, Numeric, or String."
+            );
+        }
+
+        var entity = new Entity
+        {
             Id = Guid.NewGuid(),
             Name = request.Name,
+            ValueType = valueType,
+            DefaultValue = request.DefaultValue,
+            Module = request.Module,
             Description = request.Description,
             IsActive = true,
-            };
+        };
 
-            await _repository.AddAsync(entity, ct);
-            await _unitOfWork.SaveChangesAsync(ct);
+        await _repository.AddAsync(entity, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
 
-            return _idEncryption.Encrypt(entity.Id);
-            }
-            }
+        return _idEncryption.Encrypt(entity.Id);
+    }
+}

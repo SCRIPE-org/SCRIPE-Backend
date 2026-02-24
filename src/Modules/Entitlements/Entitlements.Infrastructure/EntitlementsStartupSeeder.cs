@@ -1,0 +1,34 @@
+using Entitlements.Infrastructure.Persistence.Seeding;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Entitlements.Infrastructure;
+
+/// <summary>
+/// Entitlements module startup seeder — runs FeatureSeeder on application startup.
+/// Registered as IHostedService in DependencyInjection.
+/// </summary>
+public class EntitlementsStartupSeeder : IHostedService
+{
+    private readonly IServiceProvider _serviceProvider;
+    private readonly ILogger<EntitlementsStartupSeeder> _logger;
+
+    public EntitlementsStartupSeeder(
+        IServiceProvider serviceProvider,
+        ILogger<EntitlementsStartupSeeder> logger
+    )
+    {
+        _serviceProvider = serviceProvider;
+        _logger = logger;
+    }
+
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Entitlements module startup: Seeding features...");
+        await FeatureSeeder.SeedAsync(_serviceProvider);
+        _logger.LogInformation("Entitlements module startup complete.");
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}

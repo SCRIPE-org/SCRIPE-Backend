@@ -850,6 +850,57 @@ public static class PermissionSeeder
                 "حذف Feature",
                 "Entitlements"
             ),
+            // ═══ EDITION MANAGEMENT (5 permissions) ═══
+            P(
+                "editions",
+                "view",
+                "View the list of editions and their feature configurations.",
+                "عرض قائمة الإصدارات وتكويناتها.",
+                "Edition Management",
+                "View Editions",
+                "عرض الإصدارات",
+                "Entitlements"
+            ),
+            P(
+                "editions",
+                "create",
+                "Create new editions with feature bundles.",
+                "إنشاء إصدارات جديدة مع حزم الميزات.",
+                "Edition Management",
+                "Create Edition",
+                "إنشاء إصدار",
+                "Entitlements"
+            ),
+            P(
+                "editions",
+                "update",
+                "Modify edition details and feature values.",
+                "تعديل تفاصيل الإصدار وقيم الميزات.",
+                "Edition Management",
+                "Update Edition",
+                "تعديل إصدار",
+                "Entitlements"
+            ),
+            P(
+                "editions",
+                "delete",
+                "Delete an edition (soft delete).",
+                "حذف إصدار (حذف مؤقت).",
+                "Edition Management",
+                "Delete Edition",
+                "حذف إصدار",
+                "Entitlements"
+            ),
+            P(
+                "editions",
+                "assign",
+                "Assign an edition to a tenant subscription.",
+                "تعيين إصدار لاشتراك مستأجر.",
+                "Edition Management",
+                "Assign Edition",
+                "تعيين إصدار",
+                "Entitlements"
+            ),
         };
 
     // ── Helper ──
