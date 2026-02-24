@@ -1,3 +1,4 @@
+using Entitlements.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -14,13 +15,13 @@ public sealed class DeleteFeatureCommandHandler : ICommandHandler<DeleteFeatureC
       {
       private readonly IFeatureRepository _repository;
       private readonly IIdEncryptionService _idEncryption;
-      private readonly IUnitOfWork _unitOfWork;
+      private readonly IEntitlementsUnitOfWork _unitOfWork;
       private readonly ILocalizer _l;
 
       public DeleteFeatureCommandHandler(
       IFeatureRepository repository,
       IIdEncryptionService idEncryption,
-      IUnitOfWork unitOfWork,
+      IEntitlementsUnitOfWork unitOfWork,
       ILocalizer localizer
       )
       {

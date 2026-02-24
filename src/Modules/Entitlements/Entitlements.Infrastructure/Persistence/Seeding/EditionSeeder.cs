@@ -1,3 +1,4 @@
+using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,8 +18,7 @@ public static class EditionSeeder
         using var scope = serviceProvider.CreateScope();
         var editionRepo = scope.ServiceProvider.GetRequiredService<IEditionRepository>();
         var featureRepo = scope.ServiceProvider.GetRequiredService<IFeatureRepository>();
-        var unitOfWork =
-            scope.ServiceProvider.GetRequiredService<Core.Domain.Abstractions.IUnitOfWork>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("EditionSeeder");
 

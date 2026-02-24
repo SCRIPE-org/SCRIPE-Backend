@@ -1,3 +1,4 @@
+using Entitlements.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -15,13 +16,13 @@ public sealed class UpdateFeatureCommandHandler : ICommandHandler<UpdateFeatureC
 {
     private readonly IFeatureRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateFeatureCommandHandler(
         IFeatureRepository repository,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

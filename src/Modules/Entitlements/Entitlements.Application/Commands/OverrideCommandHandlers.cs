@@ -16,7 +16,7 @@ public sealed class SetFeatureOverrideCommandHandler
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IFeatureRepository _featureRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
 
@@ -24,7 +24,7 @@ public sealed class SetFeatureOverrideCommandHandler
         IFeatureOverrideRepository overrideRepo,
         IFeatureRepository featureRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         ILocalizer localizer
     )
@@ -114,14 +114,14 @@ public sealed class RemoveFeatureOverrideCommandHandler
 {
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
 
     public RemoveFeatureOverrideCommandHandler(
         IFeatureOverrideRepository overrideRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         ILocalizer localizer
     )

@@ -15,14 +15,14 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
     private readonly IEditionRepository _editionRepo;
     private readonly IFeatureRepository _featureRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public CreateEditionCommandHandler(
         IEditionRepository editionRepo,
         IFeatureRepository featureRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
@@ -87,13 +87,13 @@ public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionC
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateEditionCommandHandler(
         IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
@@ -135,7 +135,7 @@ public sealed class SetEditionFeatureCommandHandler : ICommandHandler<SetEdition
     private readonly IEditionRepository _editionRepo;
     private readonly IFeatureRepository _featureRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
 
@@ -143,7 +143,7 @@ public sealed class SetEditionFeatureCommandHandler : ICommandHandler<SetEdition
         IEditionRepository editionRepo,
         IFeatureRepository featureRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         ILocalizer localizer
     )
@@ -211,13 +211,13 @@ public sealed class DeleteEditionCommandHandler : ICommandHandler<DeleteEditionC
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public DeleteEditionCommandHandler(
         IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {

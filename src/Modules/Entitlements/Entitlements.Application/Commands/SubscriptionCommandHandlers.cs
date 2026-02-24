@@ -15,7 +15,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ITenantPermissionManager _permissionManager;
     private readonly ICurrentUser _currentUser;
@@ -25,7 +25,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         ISubscriptionRepository subscriptionRepo,
         IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         ITenantPermissionManager permissionManager,
         ICurrentUser currentUser,
@@ -129,7 +129,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ITenantPermissionManager _permissionManager;
     private readonly ICurrentUser _currentUser;
@@ -139,7 +139,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         ISubscriptionRepository subscriptionRepo,
         IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         ITenantPermissionManager permissionManager,
         ICurrentUser currentUser,
@@ -236,14 +236,14 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
 
     public RevokeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         ILocalizer localizer
     )

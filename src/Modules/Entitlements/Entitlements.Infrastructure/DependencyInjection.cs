@@ -44,9 +44,7 @@ public static class DependencyInjection
         >(configuration, "Entitlements");
 
         // Register UnitOfWork for Entitlements context
-        services.AddScoped<IUnitOfWork>(sp => new UnitOfWork(
-            sp.GetRequiredService<EntitlementsDbContext>()
-        ));
+        services.AddScoped<IEntitlementsUnitOfWork, EntitlementsUnitOfWork>();
 
         // ── Repositories ──
         services.AddScoped<IFeatureRepository, FeatureRepository>();

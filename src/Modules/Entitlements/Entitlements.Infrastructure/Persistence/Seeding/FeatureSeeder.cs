@@ -1,3 +1,4 @@
+using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,8 +21,7 @@ public static class FeatureSeeder
         var repo = scope.ServiceProvider.GetRequiredService<IFeatureRepository>();
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("FeatureSeeder");
-        var unitOfWork =
-            scope.ServiceProvider.GetRequiredService<Core.Domain.Abstractions.IUnitOfWork>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
 
         var features = GetFeatureDefinitions();
         var created = 0;
