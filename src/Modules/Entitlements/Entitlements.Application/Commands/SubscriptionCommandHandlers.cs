@@ -3,9 +3,11 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using MediatR;
 
 namespace Entitlements.Application.Commands;
 
@@ -17,8 +19,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
-    private readonly ITenantPermissionManager _permissionManager;
-    private readonly ICurrentUser _currentUser;
+    private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
     public AssignEditionCommandHandler(
@@ -27,8 +28,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ITenantPermissionManager permissionManager,
-        ICurrentUser currentUser,
+        IPublisher publisher,
         ILocalizer localizer
     )
     {
@@ -37,8 +37,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
-        _permissionManager = permissionManager;
-        _currentUser = currentUser;
+        _publisher = publisher;
         _l = localizer;
     }
 
@@ -86,40 +85,41 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         // Invalidate feature cache for this tenant
         _featureCache.InvalidateTenant(tenantId);
 
-        // Auto-populate tenant permissions based on edition's enabled modules
-        var enabledModules = ExtractEnabledModules(edition);
-        if (enabledModules.Count > 0)
-        {
-            var adminId = _currentUser.Id ?? Guid.Empty;
-            await _permissionManager.SyncPermissionsForModulesAsync(
-                tenantId,
-                enabledModules,
-                adminId,
-                ct
-            );
-        }
+        // Auto-populate tenant permissions based on edition
+        // We publish an event and let Identity module handle it to decouple the logic
+        var effectiveFeatures = await GetEffectiveFeaturesAsync(edition, ct);
+
+        await _publisher.Publish(
+            new SubscriptionChangedEvent(
+                TenantId: tenantId,
+                EditionId: editionId,
+                EffectiveFeatures: effectiveFeatures
+            ),
+            ct
+        );
 
         return _idEncryption.Encrypt(subscription.Id);
     }
 
-    /// <summary>Extract module names from enabled Boolean features (*.Enabled = "true").</summary>
-    internal static List<string> ExtractEnabledModules(Edition edition)
+    private async Task<Dictionary<string, string>> GetEffectiveFeaturesAsync(
+        Edition edition,
+        CancellationToken ct = default
+    )
     {
-        var modules = new List<string>();
-        foreach (var ef in edition.Features.Where(f => !f.IsDeleted))
+        // For base assignment, the effective features are exactly the edition's features
+        var editionWithFeatures = await _editionRepo.GetWithFeaturesAsync(edition.Id, ct);
+        var editionFeatures = editionWithFeatures?.Features ?? new List<EditionFeature>();
+
+        var effective = new Dictionary<string, string>();
+        foreach (var ef in editionFeatures)
         {
-            if (
-                ef.Feature != null
-                && ef.Feature.Name.EndsWith(".Enabled", StringComparison.OrdinalIgnoreCase)
-                && ef.Value.Equals("true", StringComparison.OrdinalIgnoreCase)
-            )
+            if (!string.IsNullOrEmpty(ef.Feature?.Name))
             {
-                var moduleName = ef.Feature.Name[..^8]; // Remove ".Enabled"
-                modules.Add(moduleName);
+                effective[ef.Feature.Name] = ef.Value;
             }
         }
 
-        return modules;
+        return effective;
     }
 }
 
@@ -131,8 +131,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
-    private readonly ITenantPermissionManager _permissionManager;
-    private readonly ICurrentUser _currentUser;
+    private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
     public ChangeEditionCommandHandler(
@@ -141,8 +140,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ITenantPermissionManager permissionManager,
-        ICurrentUser currentUser,
+        IPublisher publisher,
         ILocalizer localizer
     )
     {
@@ -151,8 +149,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
-        _permissionManager = permissionManager;
-        _currentUser = currentUser;
+        _publisher = publisher;
         _l = localizer;
     }
 
@@ -214,18 +211,24 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         // Invalidate feature cache
         _featureCache.InvalidateTenant(tenantId);
 
-        // Re-sync tenant permissions for the new edition's enabled modules
-        var enabledModules = AssignEditionCommandHandler.ExtractEnabledModules(newEdition);
-        if (enabledModules.Count > 0)
+        // Publish event to sync permissions
+        var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEdition.Id, ct);
+        var editionFeatures = newEditionWithFeatures?.Features ?? new List<EditionFeature>();
+        var effectiveFeatures = new Dictionary<string, string>();
+        foreach (var ef in editionFeatures)
         {
-            var adminId = _currentUser.Id ?? Guid.Empty;
-            await _permissionManager.SyncPermissionsForModulesAsync(
-                tenantId,
-                enabledModules,
-                adminId,
-                ct
-            );
+            if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                effectiveFeatures[ef.Feature.Name] = ef.Value;
         }
+
+        await _publisher.Publish(
+            new SubscriptionChangedEvent(
+                TenantId: tenantId,
+                EditionId: newEdition.Id,
+                EffectiveFeatures: effectiveFeatures
+            ),
+            ct
+        );
 
         return Result.Success();
     }
@@ -238,6 +241,7 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
     public RevokeSubscriptionCommandHandler(
@@ -245,6 +249,7 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
+        IPublisher publisher,
         ILocalizer localizer
     )
     {
@@ -252,6 +257,7 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
+        _publisher = publisher;
         _l = localizer;
     }
 
@@ -278,6 +284,16 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
 
         // Invalidate feature cache for the tenant
         _featureCache.InvalidateTenant(subscription.TenantId);
+
+        // Publish event to clear permissions
+        await _publisher.Publish(
+            new SubscriptionChangedEvent(
+                TenantId: subscription.TenantId,
+                EditionId: null, // No active edition
+                EffectiveFeatures: new Dictionary<string, string>() // No features
+            ),
+            ct
+        );
 
         return Result.Success();
     }
