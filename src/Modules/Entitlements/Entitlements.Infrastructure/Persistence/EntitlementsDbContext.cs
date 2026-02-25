@@ -30,6 +30,10 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<EditionFeature> EditionFeatures => Set<EditionFeature>();
     public DbSet<TenantSubscription> TenantSubscriptions => Set<TenantSubscription>();
     public DbSet<TenantFeatureOverride> TenantFeatureOverrides => Set<TenantFeatureOverride>();
+    public DbSet<Bundle> Bundles => Set<Bundle>();
+    public DbSet<BundlePermissionRule> BundlePermissionRules => Set<BundlePermissionRule>();
+    public DbSet<BundleFeatureRule> BundleFeatureRules => Set<BundleFeatureRule>();
+    public DbSet<EditionBundle> EditionBundles => Set<EditionBundle>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

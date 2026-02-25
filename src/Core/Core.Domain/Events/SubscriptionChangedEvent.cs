@@ -10,5 +10,18 @@ public sealed record SubscriptionChangedEvent(
     Guid? EditionId,
     string? EditionName,
     DateTime? EndDate,
-    Dictionary<string, string> EffectiveFeatures
+    Dictionary<string, string> EffectiveFeatures,
+    List<BundleExpansionDto>? BundleExpansions = null
 ) : DomainEvent;
+
+/// <summary>
+/// Pre-expanded bundle data carried by <see cref="SubscriptionChangedEvent"/>.
+/// The Entitlements module resolves Bundles → permission codes + feature values
+/// and passes them to Identity for materialization.
+/// </summary>
+public sealed record BundleExpansionDto(
+    string BundleName,
+    List<string> GrantPermissionCodes,
+    List<string> DenyPermissionCodes,
+    Dictionary<string, string> FeatureOverrides
+);

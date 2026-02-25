@@ -1,6 +1,8 @@
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -56,10 +58,34 @@ public static class EditionSeeder
         await editionRepo.AddAsync(standardEdition);
         await unitOfWork.SaveChangesAsync();
 
+        // ── Attach Bundles to Standard Edition ──
+        var dbContext = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+        var bundlesToAttach = new[] { "Packages.AdminFull", "Packages.TenantManagement" };
+        var bundles = await dbContext
+            .Bundles.Where(b => bundlesToAttach.Contains(b.Name) && !b.IsDeleted)
+            .ToListAsync();
+
+        foreach (var bundle in bundles)
+        {
+            await dbContext.EditionBundles.AddAsync(
+                new EditionBundle
+                {
+                    Id = Guid.NewGuid(),
+                    EditionId = standardEdition.Id,
+                    BundleId = bundle.Id,
+                    IsActive = true,
+                }
+            );
+        }
+
+        if (bundles.Count > 0)
+            await dbContext.SaveChangesAsync();
+
         logger.LogInformation(
-            "EditionSeeder: Created 2 default editions (Free: {FreeFeatures} features, Standard: {StandardFeatures} features)",
+            "EditionSeeder: Created 2 default editions (Free: {FreeFeatures} features, Standard: {StandardFeatures} features, {BundleCount} bundles attached to Standard)",
             freeEdition.Features.Count,
-            standardEdition.Features.Count
+            standardEdition.Features.Count,
+            bundles.Count
         );
     }
 
@@ -102,6 +128,11 @@ public static class EditionSeeder
             ["Identity.Require2FA"] = "false",
             ["Identity.AuditRetentionDays"] = "30",
             ["Identity.UserGroups"] = "false",
+            // Granular Identity features (disabled on Free)
+            ["Identity.Impersonation.Enabled"] = "false",
+            ["Identity.DrillDown.Enabled"] = "false",
+            ["Identity.BulkOperations.Enabled"] = "false",
+            ["Identity.CascadeDelete.Enabled"] = "false",
             ["Communication.Enabled"] = "true",
             ["Communication.EmailTemplates"] = "false",
             ["Communication.Webhooks"] = "false",
@@ -127,6 +158,11 @@ public static class EditionSeeder
             ["Identity.Require2FA"] = "false",
             ["Identity.AuditRetentionDays"] = "90",
             ["Identity.UserGroups"] = "true",
+            // Granular Identity features (enabled on Standard)
+            ["Identity.Impersonation.Enabled"] = "true",
+            ["Identity.DrillDown.Enabled"] = "true",
+            ["Identity.BulkOperations.Enabled"] = "true",
+            ["Identity.CascadeDelete.Enabled"] = "false",
             ["Communication.Enabled"] = "true",
             ["Communication.EmailTemplates"] = "true",
             ["Communication.Webhooks"] = "true",

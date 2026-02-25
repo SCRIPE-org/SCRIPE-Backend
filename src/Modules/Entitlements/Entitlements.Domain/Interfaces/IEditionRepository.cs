@@ -39,4 +39,10 @@ public interface IEditionRepository : IRepository<Edition, Guid>
         Guid tenantId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Get an edition with all its EditionBundle → Bundle → Rules eagerly loaded.
+    /// Used for Bundle expansion during provisioning.
+    /// </summary>
+    Task<Edition?> GetWithBundlesAsync(Guid id, CancellationToken ct = default);
 }

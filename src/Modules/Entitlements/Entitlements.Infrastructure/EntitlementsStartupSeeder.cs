@@ -31,6 +31,9 @@ public class EntitlementsStartupSeeder : IHostedService
         _logger.LogInformation("Entitlements module startup: Seeding default editions...");
         await EditionSeeder.SeedAsync(_serviceProvider);
 
+        _logger.LogInformation("Entitlements module startup: Seeding bundles...");
+        await BundleSeeder.SeedAsync(_serviceProvider);
+
         _logger.LogInformation("Entitlements module startup complete.");
     }
 

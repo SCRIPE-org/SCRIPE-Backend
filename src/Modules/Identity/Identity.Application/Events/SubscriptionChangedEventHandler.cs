@@ -78,6 +78,36 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 result.Added,
                 result.Removed
             );
+
+            // ── Bundle Expansion Processing ──
+            if (@event.BundleExpansions?.Count > 0)
+            {
+                var allGrantCodes = @event
+                    .BundleExpansions.SelectMany(b => b.GrantPermissionCodes)
+                    .ToHashSet();
+                var allDenyCodes = @event
+                    .BundleExpansions.SelectMany(b => b.DenyPermissionCodes)
+                    .ToHashSet();
+
+                // Deny trumps grant across all bundles
+                allGrantCodes.ExceptWith(allDenyCodes);
+
+                var bundleResult = await _tenantPermissionManager.SyncBundlePermissionsAsync(
+                    @event.TenantId,
+                    allGrantCodes,
+                    allDenyCodes,
+                    Guid.Empty,
+                    cancellationToken
+                );
+
+                _logger.LogInformation(
+                    "Bundle expansion for Tenant {TenantId}: +{Added} -{Removed} from {BundleCount} bundles",
+                    @event.TenantId,
+                    bundleResult.Added,
+                    bundleResult.Removed,
+                    @event.BundleExpansions.Count
+                );
+            }
         }
         catch (Exception ex)
         {

@@ -129,4 +129,98 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
 
         return (toAdd.Count, toRemove.Count);
     }
+
+    /// <inheritdoc />
+    public async Task<(int Added, int Removed)> SyncBundlePermissionsAsync(
+        Guid tenantId,
+        IReadOnlySet<string> grantCodes,
+        IReadOnlySet<string> denyCodes,
+        Guid assignedByAdminId,
+        CancellationToken ct = default
+    )
+    {
+        // 1. Resolve permission codes to IDs
+        var grantIds =
+            grantCodes.Count > 0
+                ? new HashSet<Guid>(await _permissionRepo.GetIdsByCodesAsync(grantCodes, ct))
+                : new HashSet<Guid>();
+
+        var denyIds =
+            denyCodes.Count > 0
+                ? new HashSet<Guid>(await _permissionRepo.GetIdsByCodesAsync(denyCodes, ct))
+                : new HashSet<Guid>();
+
+        // 2. Deny trumps grant — any permission in both sets is treated as denied
+        grantIds.ExceptWith(denyIds);
+
+        // 3. Get currently assigned permission IDs for the tenant
+        var currentPermIds = await _tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, ct);
+        var currentSet = new HashSet<Guid>(currentPermIds);
+
+        // 4. Calculate adds (in grant set but not already assigned)
+        var toAdd = grantIds.Except(currentSet).ToList();
+
+        // 5. Calculate removes (in deny set AND currently assigned)
+        var toRemove = denyIds.Intersect(currentSet).ToList();
+
+        // 6. Add missing permissions
+        if (toAdd.Count > 0)
+        {
+            var allIncludingDeleted = await _tenantPermRepo.GetAllIncludingDeletedAsync(
+                tenantId,
+                ct
+            );
+            var deletedMap = allIncludingDeleted
+                .Where(tp => tp.IsDeleted)
+                .ToDictionary(tp => tp.PermissionId);
+
+            var newPerms = new List<TenantPermission>();
+            foreach (var permId in toAdd)
+            {
+                if (deletedMap.TryGetValue(permId, out var deletedPerm))
+                {
+                    deletedPerm.IsDeleted = false;
+                    deletedPerm.DeletedAt = null;
+                    deletedPerm.AssignedBy = assignedByAdminId;
+                    deletedPerm.AssignedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    newPerms.Add(
+                        new TenantPermission
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            PermissionId = permId,
+                            AssignedBy = assignedByAdminId,
+                            AssignedAt = DateTime.UtcNow,
+                            IsActive = true,
+                        }
+                    );
+                }
+            }
+
+            if (newPerms.Count > 0)
+                await _tenantPermRepo.AddRangeAsync(newPerms, ct);
+        }
+
+        // 7. Remove denied permissions
+        if (toRemove.Count > 0)
+        {
+            await _tenantPermRepo.HardDeletePermissionsFromTenantsAsync([tenantId], toRemove, ct);
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Bundle permission sync for tenant {TenantId}: +{Added} -{Removed} (grant codes: {GrantCount}, deny codes: {DenyCount})",
+            tenantId,
+            toAdd.Count,
+            toRemove.Count,
+            grantCodes.Count,
+            denyCodes.Count
+        );
+
+        return (toAdd.Count, toRemove.Count);
+    }
 }

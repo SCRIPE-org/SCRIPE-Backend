@@ -27,4 +27,14 @@ public interface IPermissionRepository : IRepository<Permission, Guid>
 
     /// <summary>Get all permission IDs that have a non-null RequiredModule.</summary>
     Task<IReadOnlyList<Guid>> GetAllModuleTaggedIdsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Resolve dot-separated permission codes ("resource.action") to Permission IDs.
+    /// Supports wildcard patterns like "admins.*" which matches all permissions
+    /// where Resource == "admins".
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetIdsByCodesAsync(
+        IEnumerable<string> codes,
+        CancellationToken ct = default
+    );
 }

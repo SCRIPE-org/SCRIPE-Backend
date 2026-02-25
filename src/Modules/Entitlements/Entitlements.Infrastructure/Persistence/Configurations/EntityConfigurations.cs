@@ -57,6 +57,12 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
             .WithOne(s => s.Edition)
             .HasForeignKey(s => s.EditionId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasMany(e => e.Bundles)
+            .WithOne(eb => eb.Edition)
+            .HasForeignKey(eb => eb.EditionId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -122,5 +128,91 @@ public class TenantFeatureOverrideConfiguration : IEntityTypeConfiguration<Tenan
             .WithMany()
             .HasForeignKey(o => o.FeatureId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class BundleConfiguration : IEntityTypeConfiguration<Bundle>
+{
+    public void Configure(EntityTypeBuilder<Bundle> builder)
+    {
+        builder.ToTable("Bundles");
+        builder.HasKey(b => b.Id);
+
+        builder.Property(b => b.Name).IsRequired().HasMaxLength(200);
+        builder.Property(b => b.Description).HasMaxLength(1000);
+        builder.Property(b => b.Scope).IsRequired().HasMaxLength(50);
+
+        builder.HasIndex(b => b.Name).IsUnique();
+        builder.HasIndex(b => b.CreatedByTenantId);
+        builder.HasIndex(b => b.Scope);
+        builder.HasIndex(b => b.IsDeleted);
+        builder.HasIndex(b => b.IsRetired);
+
+        builder
+            .HasMany(b => b.PermissionRules)
+            .WithOne(r => r.Bundle)
+            .HasForeignKey(r => r.BundleId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasMany(b => b.FeatureRules)
+            .WithOne(r => r.Bundle)
+            .HasForeignKey(r => r.BundleId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasMany(b => b.EditionBundles)
+            .WithOne(eb => eb.Bundle)
+            .HasForeignKey(eb => eb.BundleId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class BundlePermissionRuleConfiguration : IEntityTypeConfiguration<BundlePermissionRule>
+{
+    public void Configure(EntityTypeBuilder<BundlePermissionRule> builder)
+    {
+        builder.ToTable("BundlePermissionRules");
+        builder.HasKey(r => r.Id);
+
+        builder.Property(r => r.PermissionCode).IsRequired().HasMaxLength(200);
+        builder.Property(r => r.Mode).IsRequired().HasMaxLength(10);
+
+        // One rule per bundle per permission code
+        builder.HasIndex(r => new { r.BundleId, r.PermissionCode }).IsUnique();
+        builder.HasIndex(r => r.BundleId);
+        builder.HasIndex(r => r.IsDeleted);
+    }
+}
+
+public class BundleFeatureRuleConfiguration : IEntityTypeConfiguration<BundleFeatureRule>
+{
+    public void Configure(EntityTypeBuilder<BundleFeatureRule> builder)
+    {
+        builder.ToTable("BundleFeatureRules");
+        builder.HasKey(r => r.Id);
+
+        builder.Property(r => r.FeatureName).IsRequired().HasMaxLength(200);
+        builder.Property(r => r.Value).IsRequired().HasMaxLength(500);
+
+        // One feature rule per bundle per feature name
+        builder.HasIndex(r => new { r.BundleId, r.FeatureName }).IsUnique();
+        builder.HasIndex(r => r.BundleId);
+        builder.HasIndex(r => r.IsDeleted);
+    }
+}
+
+public class EditionBundleConfiguration : IEntityTypeConfiguration<EditionBundle>
+{
+    public void Configure(EntityTypeBuilder<EditionBundle> builder)
+    {
+        builder.ToTable("EditionBundles");
+        builder.HasKey(eb => eb.Id);
+
+        // One bundle per edition (no duplicates)
+        builder.HasIndex(eb => new { eb.EditionId, eb.BundleId }).IsUnique();
+        builder.HasIndex(eb => eb.EditionId);
+        builder.HasIndex(eb => eb.BundleId);
+        builder.HasIndex(eb => eb.IsDeleted);
     }
 }

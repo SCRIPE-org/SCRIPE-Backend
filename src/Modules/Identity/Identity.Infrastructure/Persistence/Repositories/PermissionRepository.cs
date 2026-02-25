@@ -61,4 +61,42 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .Select(p => p.Id)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetIdsByCodesAsync(
+        IEnumerable<string> codes,
+        CancellationToken ct = default
+    )
+    {
+        var codeList = codes.ToList();
+        if (codeList.Count == 0)
+            return Array.Empty<Guid>();
+
+        // Separate wildcards ("admins.*") from exact codes ("admins.view")
+        var wildcardResources = codeList
+            .Where(c => c.EndsWith(".*"))
+            .Select(c => c[..^2]) // "admins.*" → "admins"
+            .ToHashSet();
+
+        var exactCodes = codeList.Where(c => !c.EndsWith(".*")).ToList();
+
+        // Parse exact codes into (resource, action) pairs
+        var exactPairs = exactCodes
+            .Select(c => c.Split('.', 2))
+            .Where(parts => parts.Length == 2)
+            .Select(parts => new { Resource = parts[0], Action = parts[1] })
+            .ToList();
+
+        var query = AsNoTracking().Where(p => !p.IsDeleted);
+
+        // Build predicate: wildcard matches OR exact matches
+        var ids = await query
+            .Where(p =>
+                wildcardResources.Contains(p.Resource)
+                || exactPairs.Any(ep => ep.Resource == p.Resource && ep.Action == p.Action)
+            )
+            .Select(p => p.Id)
+            .ToListAsync(ct);
+
+        return ids;
+    }
 }

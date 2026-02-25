@@ -108,6 +108,35 @@ public static class FeatureSeeder
                 "Identity",
                 "User groups feature"
             ),
+            // ── Identity Granular Toggles (Dual-gate: typically set via Bundles) ──
+            F(
+                "Identity.Impersonation.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Identity",
+                "Admin impersonation capability"
+            ),
+            F(
+                "Identity.DrillDown.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Identity",
+                "Tenant drill-down capability"
+            ),
+            F(
+                "Identity.BulkOperations.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Identity",
+                "Bulk admin operations (activate/deactivate/delete)"
+            ),
+            F(
+                "Identity.CascadeDelete.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Cascade tenant deletion"
+            ),
             // ── Communication Module ──
             F(
                 "Communication.Enabled",

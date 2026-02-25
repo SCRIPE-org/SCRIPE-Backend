@@ -28,4 +28,17 @@ public interface ITenantPermissionManager
         Guid assignedByAdminId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Process bundle expansion results: grant and deny permission codes for a tenant.
+    /// Codes are dot-separated (e.g. "admins.view"), wildcards supported (e.g. "admins.*").
+    /// Identity resolves codes to Permission IDs. Deny always trumps grant.
+    /// </summary>
+    Task<(int Added, int Removed)> SyncBundlePermissionsAsync(
+        Guid tenantId,
+        IReadOnlySet<string> grantCodes,
+        IReadOnlySet<string> denyCodes,
+        Guid assignedByAdminId,
+        CancellationToken ct = default
+    );
 }

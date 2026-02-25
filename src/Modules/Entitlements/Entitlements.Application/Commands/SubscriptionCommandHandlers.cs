@@ -106,6 +106,11 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         // Auto-populate tenant permissions based on edition
         // We publish an event and let Identity module handle it to decouple the logic
         var effectiveFeatures = await GetEffectiveFeaturesAsync(edition, ct);
+        var bundleExpansions = await BundleExpansionHelper.ExpandBundlesAsync(
+            _editionRepo,
+            editionId,
+            ct
+        );
 
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionChangedEvent>(
@@ -114,7 +119,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                     EditionId: editionId,
                     EditionName: edition.Name,
                     EndDate: request.EndDate,
-                    EffectiveFeatures: effectiveFeatures
+                    EffectiveFeatures: effectiveFeatures,
+                    BundleExpansions: bundleExpansions
                 )
             ),
             ct
@@ -259,6 +265,12 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 effectiveFeatures[ef.Feature.Name] = ef.Value;
         }
 
+        var bundleExpansions = await BundleExpansionHelper.ExpandBundlesAsync(
+            _editionRepo,
+            newEdition.Id,
+            ct
+        );
+
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionChangedEvent>(
                 new SubscriptionChangedEvent(
@@ -266,7 +278,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                     EditionId: newEdition.Id,
                     EditionName: newEdition.Name,
                     EndDate: newSubscription.EndDate,
-                    EffectiveFeatures: effectiveFeatures
+                    EffectiveFeatures: effectiveFeatures,
+                    BundleExpansions: bundleExpansions
                 )
             ),
             ct
@@ -327,7 +340,7 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         // Invalidate feature cache for the tenant
         _featureCache.InvalidateTenant(subscription.TenantId);
 
-        // Publish event to clear permissions
+        // Publish event to clear permissions (no bundles during revoke)
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionChangedEvent>(
                 new SubscriptionChangedEvent(
@@ -335,12 +348,67 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
                     EditionId: null, // No active edition
                     EditionName: null,
                     EndDate: null,
-                    EffectiveFeatures: new Dictionary<string, string>() // No features
+                    EffectiveFeatures: new Dictionary<string, string>(), // No features
+                    BundleExpansions: null // No bundles on revoke
                 )
             ),
             ct
         );
 
         return Result.Success();
+    }
+}
+
+// ── Shared Bundle Expansion Helper ──
+
+file static class BundleExpansionHelper
+{
+    /// <summary>
+    /// Load an edition's bundles and expand them into BundleExpansionDto list.
+    /// Returns null if no bundles are attached.
+    /// </summary>
+    public static async Task<List<BundleExpansionDto>?> ExpandBundlesAsync(
+        IEditionRepository editionRepo,
+        Guid editionId,
+        CancellationToken ct
+    )
+    {
+        var editionWithBundles = await editionRepo.GetWithBundlesAsync(editionId, ct);
+        if (editionWithBundles?.Bundles == null || editionWithBundles.Bundles.Count == 0)
+            return null;
+
+        var expansions = new List<BundleExpansionDto>();
+
+        foreach (var eb in editionWithBundles.Bundles)
+        {
+            var bundle = eb.Bundle;
+            if (bundle == null || bundle.IsDeleted || bundle.IsRetired)
+                continue;
+
+            var grantCodes = bundle
+                .PermissionRules.Where(r => r.Mode == "grant" && !r.IsDeleted)
+                .Select(r => r.PermissionCode)
+                .ToList();
+
+            var denyCodes = bundle
+                .PermissionRules.Where(r => r.Mode == "deny" && !r.IsDeleted)
+                .Select(r => r.PermissionCode)
+                .ToList();
+
+            var featureOverrides = bundle
+                .FeatureRules.Where(r => !r.IsDeleted)
+                .ToDictionary(r => r.FeatureName, r => r.Value);
+
+            expansions.Add(
+                new BundleExpansionDto(
+                    BundleName: bundle.Name,
+                    GrantPermissionCodes: grantCodes,
+                    DenyPermissionCodes: denyCodes,
+                    FeatureOverrides: featureOverrides
+                )
+            );
+        }
+
+        return expansions.Count > 0 ? expansions : null;
     }
 }

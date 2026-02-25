@@ -117,4 +117,16 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .OrderByDescending(e => e.CreatedAt)
             .ToListAsync(ct);
     }
+
+    public async Task<Edition?> GetWithBundlesAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Include(e => e.Bundles)
+            .ThenInclude(eb => eb.Bundle)
+            .ThenInclude(b => b.PermissionRules)
+            .Include(e => e.Bundles)
+            .ThenInclude(eb => eb.Bundle)
+            .ThenInclude(b => b.FeatureRules)
+            .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
+    }
 }
