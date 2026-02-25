@@ -33,6 +33,8 @@ public class TenantMappingProfile : Profile
                         src.Description,
                         src.Address,
                         src.IsActive,
+                        src.IsSuspended,
+                        src.SuspensionReason,
                         src.CreatedAt,
                         src.ChildTenants?.Count ?? 0,
                         src.AdminRoles?.Count ?? 0,
@@ -69,6 +71,7 @@ public class TenantMappingProfile : Profile
             .ForMember(d => d.ParentId, opt => opt.MapFrom<TenantParentIdResolver>())
             .ForMember(d => d.EditionName, opt => opt.MapFrom(src => src.EditionName))
             .ForMember(d => d.EditionEndDate, opt => opt.MapFrom(src => src.EditionEndDate))
+            .ForMember(d => d.IsSuspended, opt => opt.MapFrom(src => src.IsSuspended))
             .ForMember(
                 d => d.Children,
                 opt =>

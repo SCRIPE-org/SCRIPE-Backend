@@ -35,6 +35,28 @@ public class Tenant : AuditableEntity<Guid>
 
     public DateTime? EditionEndDate { get; set; }
 
+    // ===== SUSPENSION =====
+    /// <summary>Whether the tenant is suspended (e.g. subscription expired).</summary>
+    public bool IsSuspended { get; set; }
+
+    /// <summary>Human-readable reason for suspension.</summary>
+    [MaxLength(500)]
+    public string? SuspensionReason { get; set; }
+
+    /// <summary>Marks the tenant as suspended with the given reason.</summary>
+    public void Suspend(string reason)
+    {
+        IsSuspended = true;
+        SuspensionReason = reason;
+    }
+
+    /// <summary>Reactivates a previously suspended tenant.</summary>
+    public void Reactivate()
+    {
+        IsSuspended = false;
+        SuspensionReason = null;
+    }
+
     // Navigation
     public virtual Tenant? ParentTenant { get; set; }
     public virtual ICollection<Tenant> ChildTenants { get; set; } = [];

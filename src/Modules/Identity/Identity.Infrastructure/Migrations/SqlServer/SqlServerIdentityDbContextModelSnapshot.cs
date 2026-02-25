@@ -1727,6 +1727,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
 
+                    b.Property<bool>("IsSuspended")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsSuspended");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("ModifiedAt");
@@ -1749,6 +1753,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("ParentTenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ParentTenantId");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("SuspensionReason");
 
                     b.HasKey("Id");
 

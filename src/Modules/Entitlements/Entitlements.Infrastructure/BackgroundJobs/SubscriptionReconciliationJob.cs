@@ -1,7 +1,11 @@
+using Core.Application.Events;
+using Core.Domain.Abstractions;
+using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -17,21 +21,21 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 ///
 /// Schedule: runs daily at 2:00 AM UTC
 /// </summary>
-public sealed class TrialReconciliationJob : IAutoRegisteredJob
+public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 {
     private readonly IServiceProvider _serviceProvider;
-    private readonly ILogger<TrialReconciliationJob> _logger;
+    private readonly ILogger<SubscriptionReconciliationJob> _logger;
 
-    public TrialReconciliationJob(
+    public SubscriptionReconciliationJob(
         IServiceProvider serviceProvider,
-        ILogger<TrialReconciliationJob> logger
+        ILogger<SubscriptionReconciliationJob> logger
     )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
     }
 
-    public string JobId => "entitlements-trial-reconciliation";
+    public string JobId => "entitlements-subscription-reconciliation";
     public string CronExpression => "0 2 * * *"; // 2:00 AM daily
 
     public async Task ExecuteAsync(CancellationToken ct = default)
@@ -48,9 +52,13 @@ public sealed class TrialReconciliationJob : IAutoRegisteredJob
             var subscriptionRepo =
                 scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
             var featureCache = scope.ServiceProvider.GetRequiredService<IFeatureCache>();
+            var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
 
             // Find all trialing subscriptions that have passed their trial end date
-            var trialingSubscriptions = await subscriptionRepo.GetExpiredTrialsAsync(now, ct);
+            var trialingSubscriptions = await subscriptionRepo.GetExpiredSubscriptionsAsync(
+                now,
+                ct
+            );
 
             foreach (var sub in trialingSubscriptions)
             {
@@ -76,8 +84,21 @@ public sealed class TrialReconciliationJob : IAutoRegisteredJob
                     // Invalidate feature cache — tenant loses edition features
                     featureCache.InvalidateTenant(sub.TenantId);
 
+                    // Publish so other modules (Identity) can react (e.g., suspend tenant)
+                    await publisher.Publish(
+                        new DomainEventNotification<SubscriptionExpiredEvent>(
+                            new SubscriptionExpiredEvent(
+                                TenantId: sub.TenantId,
+                                EditionId: sub.EditionId,
+                                EditionName: sub.Edition?.Name,
+                                ExpiredAt: now
+                            )
+                        ),
+                        ct
+                    );
+
                     _logger.LogInformation(
-                        "Subscription {SubId} for tenant {TenantId}: expired (trial + grace ended)",
+                        "Subscription {SubId} for tenant {TenantId}: expired (trial/subscription + grace ended)",
                         sub.Id,
                         sub.TenantId
                     );
@@ -93,6 +114,18 @@ public sealed class TrialReconciliationJob : IAutoRegisteredJob
                 expired++;
 
                 featureCache.InvalidateTenant(sub.TenantId);
+
+                await publisher.Publish(
+                    new DomainEventNotification<SubscriptionExpiredEvent>(
+                        new SubscriptionExpiredEvent(
+                            TenantId: sub.TenantId,
+                            EditionId: sub.EditionId,
+                            EditionName: sub.Edition?.Name,
+                            ExpiredAt: now
+                        )
+                    ),
+                    ct
+                );
 
                 _logger.LogInformation(
                     "Subscription {SubId} for tenant {TenantId}: grace period expired",

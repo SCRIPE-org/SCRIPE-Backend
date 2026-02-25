@@ -47,7 +47,7 @@ public class MessageTemplate : AuditableEntity<Guid>
     /// <summary>
     /// Whether this template is active and can be used for sending.
     /// </summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     /// <summary>
     /// If null, this is a global/system template.

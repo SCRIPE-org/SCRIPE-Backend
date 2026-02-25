@@ -85,21 +85,12 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 "Tenant already has an active subscription. Use the change endpoint instead."
             );
 
-        // Parse subscription type
-        if (!Enum.TryParse<SubscriptionType>(request.Type, true, out var subType))
-        {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                $"Invalid subscription type: {request.Type}"
-            );
-        }
-
         var subscription = new TenantSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = editionId,
-            Type = subType,
+            Type = request.Type,
             Status = SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
             EndDate = request.EndDate,
@@ -246,7 +237,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = newEditionId,
-            Type = SubscriptionType.Base,
+            Type = SubscriptionType.Lifetime, // Or we could take this from request if added later
             Status = SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
             IsActive = true,

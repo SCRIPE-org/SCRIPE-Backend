@@ -3,12 +3,18 @@ namespace Entitlements.Domain.Entities;
 /// <summary>Type of subscription.</summary>
 public enum SubscriptionType
 {
-    /// <summary>Primary plan subscription.</summary>
-    Base = 0,
+    /// <summary>Lifetime (one-time purchase).</summary>
+    Lifetime = 0,
 
-    /// <summary>Temporary trial (Phase 2).</summary>
-    Trial = 1,
+    /// <summary>Monthly subscription.</summary>
+    Monthly = 1,
 
-    /// <summary>Purchased module add-on (Phase 2).</summary>
-    AddOn = 2,
+    /// <summary>Yearly subscription.</summary>
+    Yearly = 2,
+
+    /// <summary>Temporary trial.</summary>
+    Trial = 3,
+
+    /// <summary>Purchased module add-on.</summary>
+    AddOn = 4,
 }

@@ -1727,6 +1727,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
 
+                    b.Property<bool>("IsSuspended")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISSUSPENDED");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("MODIFIEDAT");
@@ -1749,6 +1753,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("ParentTenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PARENTTENANTID");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SUSPENSIONREASON");
 
                     b.HasKey("Id");
 

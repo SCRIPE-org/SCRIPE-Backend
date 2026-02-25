@@ -1,5 +1,6 @@
 using Core.Application.Caching;
 using Core.Application.Messaging;
+using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands;
 
@@ -7,7 +8,7 @@ namespace Entitlements.Application.Commands;
 public sealed record AssignEditionCommand(
     string TenantId,
     string EditionId,
-    string Type,
+    SubscriptionType Type,
     DateTime? EndDate
 ) : ICommand<string>, IInvalidatesCache
 {

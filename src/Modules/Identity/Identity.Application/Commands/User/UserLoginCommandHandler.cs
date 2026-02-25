@@ -65,6 +65,15 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
+        // Check if tenant is suspended (subscription expired etc.)
+        if (user.Tenant != null && user.Tenant.IsSuspended)
+        {
+            return Error.Unauthorized(
+                ErrorCodes.AccountDeactivated,
+                "Your organization's account is suspended. Please contact your administrator."
+            );
+        }
+
         // Verify password
         if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
@@ -102,7 +111,8 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,        };
+            IpAddress = request.IpAddress,
+        };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 

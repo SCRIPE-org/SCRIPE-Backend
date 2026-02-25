@@ -26,7 +26,11 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .FirstOrDefaultAsync(
                 s =>
                     s.TenantId == tenantId
-                    && s.Type == SubscriptionType.Base
+                    && (
+                        s.Type == SubscriptionType.Lifetime
+                        || s.Type == SubscriptionType.Monthly
+                        || s.Type == SubscriptionType.Yearly
+                    )
                     && s.Status == SubscriptionStatus.Active
                     && !s.IsDeleted,
                 ct
@@ -65,7 +69,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<TenantSubscription>> GetExpiredTrialsAsync(
+    public async Task<IReadOnlyList<TenantSubscription>> GetExpiredSubscriptionsAsync(
         DateTime asOfUtc,
         CancellationToken ct = default
     )
@@ -73,10 +77,19 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         // Tracked — reconciliation job needs to modify these
         return await DbSet
             .Where(s =>
-                s.Status == SubscriptionStatus.Trialing
-                && s.TrialEndsAt.HasValue
-                && s.TrialEndsAt.Value <= asOfUtc
-                && !s.IsDeleted
+                !s.IsDeleted
+                && (
+                    (
+                        s.Status == SubscriptionStatus.Trialing
+                        && s.TrialEndsAt.HasValue
+                        && s.TrialEndsAt.Value <= asOfUtc
+                    )
+                    || (
+                        s.Status == SubscriptionStatus.Active
+                        && s.EndDate.HasValue
+                        && s.EndDate.Value <= asOfUtc
+                    )
+                )
             )
             .ToListAsync(ct);
     }

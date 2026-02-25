@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.DTOs;
 
@@ -8,8 +9,8 @@ public sealed record AssignEditionRequest
     [Required]
     public string EditionId { get; init; } = string.Empty;
 
-    /// <summary>Type of subscription (Base, Trial).</summary>
-    public string Type { get; init; } = "Base";
+    /// <summary>Type of subscription (Lifetime, Monthly, Yearly, Trial).</summary>
+    public SubscriptionType Type { get; init; } = SubscriptionType.Lifetime;
 
     /// <summary>Optional end date for trials or limited subscriptions.</summary>
     public DateTime? EndDate { get; init; }

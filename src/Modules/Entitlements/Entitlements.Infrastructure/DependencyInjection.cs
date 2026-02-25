@@ -66,7 +66,7 @@ public static class DependencyInjection
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
 
         // Register trial reconciliation background job
-        services.AddScoped<TrialReconciliationJob>();
+        services.AddScoped<SubscriptionReconciliationJob>();
 
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();

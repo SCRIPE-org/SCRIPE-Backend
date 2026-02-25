@@ -61,7 +61,8 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
             var enabledModules = @event
                 .EffectiveFeatures.Where(kvp => kvp.Value?.ToLower() == "true")
-                .Select(kvp => kvp.Key)
+                .Select(kvp => kvp.Key.Split('.')[0])
+                .Distinct()
                 .ToList();
 
             var result = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
