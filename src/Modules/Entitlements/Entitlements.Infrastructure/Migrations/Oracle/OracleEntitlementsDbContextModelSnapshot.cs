@@ -54,6 +54,16 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(1000)")
                         .HasColumnName("DESCRIPTION");
 
+                    b.Property<string>("DisplayNameAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAYNAMEAR");
+
+                    b.Property<string>("DisplayNameEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAYNAMEEN");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
@@ -427,6 +437,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CATEGORY");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");
@@ -454,6 +469,16 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("DESCRIPTION");
 
+                    b.Property<string>("DisplayNameAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAYNAMEAR");
+
+                    b.Property<string>("DisplayNameEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAYNAMEEN");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
@@ -465,6 +490,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsSystem")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISSYSTEM");
+
+                    b.Property<bool>("IsVisibleInUI")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISVISIBLEINUI");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -490,6 +519,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORTORDER");
 
                     b.Property<string>("ValueType")
                         .IsRequired()

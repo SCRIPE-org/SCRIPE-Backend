@@ -922,6 +922,57 @@ public static class PermissionSeeder
                 "حساب الميزات",
                 "Entitlements"
             ),
+            // ═══ BUNDLE MANAGEMENT (5 permissions) ═══
+            P(
+                "bundles",
+                "view",
+                "View the list of permission bundles.",
+                "عرض قائمة حزم الصلاحيات.",
+                "Bundle Management",
+                "View Bundles",
+                "عرض الحزم",
+                "Entitlements"
+            ),
+            P(
+                "bundles",
+                "view_details",
+                "View detailed permission and feature rules of a bundle.",
+                "عرض قواعد الصلاحيات والميزات التفصيلية لحزمة.",
+                "Bundle Management",
+                "View Bundle Details",
+                "عرض تفاصيل الحزمة",
+                "Entitlements"
+            ),
+            P(
+                "bundles",
+                "create",
+                "Create a new permission bundle with grant/deny rules.",
+                "إنشاء حزمة صلاحيات جديدة مع قواعد منح/رفض.",
+                "Bundle Management",
+                "Create Bundle",
+                "إنشاء حزمة",
+                "Entitlements"
+            ),
+            P(
+                "bundles",
+                "update",
+                "Modify an existing bundle's rules and settings.",
+                "تعديل قواعد وإعدادات حزمة موجودة.",
+                "Bundle Management",
+                "Update Bundle",
+                "تعديل الحزمة",
+                "Entitlements"
+            ),
+            P(
+                "bundles",
+                "delete",
+                "Soft-delete a permission bundle.",
+                "حذف حزمة الصلاحيات.",
+                "Bundle Management",
+                "Delete Bundle",
+                "حذف الحزمة",
+                "Entitlements"
+            ),
         };
 
     // ── Helper ──

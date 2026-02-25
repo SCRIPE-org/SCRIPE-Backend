@@ -37,6 +37,8 @@ public static class BundleSeeder
             {
                 Id = Guid.NewGuid(),
                 Name = def.Name,
+                DisplayNameEn = def.DisplayNameEn,
+                DisplayNameAr = def.DisplayNameAr,
                 Description = def.Description,
                 Scope = "system",
                 CreatedByTenantId = null,
@@ -97,6 +99,8 @@ public static class BundleSeeder
             // All standard admin permissions EXCEPT impersonation and bulk operations
             new(
                 "Packages.AdminBasic",
+                "Basic Admin Access",
+                "وصول المشرف الأساسي",
                 "Standard admin permissions without impersonation or bulk operations",
                 PermissionRules:
                 [
@@ -123,6 +127,8 @@ public static class BundleSeeder
             // All admin permissions including impersonation and bulk operations
             new(
                 "Packages.AdminFull",
+                "Full Admin Access",
+                "وصول المشرف الكامل",
                 "Full admin permissions including impersonation and bulk operations",
                 PermissionRules: [("admins.*", "grant")],
                 FeatureRules:
@@ -136,6 +142,8 @@ public static class BundleSeeder
             // Tenant management permissions (view, create, drill-down)
             new(
                 "Packages.TenantManagement",
+                "Tenant Management",
+                "إدارة المستأجرين",
                 "Tenant management with drill-down capability",
                 PermissionRules: [("tenants.*", "grant"), ("tenants.cascade_delete", "deny")],
                 FeatureRules:
@@ -148,6 +156,8 @@ public static class BundleSeeder
 
     private sealed record BundleDef(
         string Name,
+        string DisplayNameEn,
+        string DisplayNameAr,
         string Description,
         List<(string Code, string Mode)> PermissionRules,
         List<(string FeatureName, string Value)> FeatureRules

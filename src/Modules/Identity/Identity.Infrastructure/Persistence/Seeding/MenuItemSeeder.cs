@@ -247,6 +247,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "bundles",
+                NameEn = "Bundles",
+                NameAr = "الحزم",
+                Href = "/entitlements/bundles",
+                Icon = "Package",
+                Order = 3,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "bundles",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             // ═══════════════════════════════════════════════════
             //  4. MESSAGING GROUP (email, notifications, webhooks)
             // ═══════════════════════════════════════════════════

@@ -12,9 +12,12 @@ public class FeatureConfiguration : IEntityTypeConfiguration<Feature>
         builder.HasKey(f => f.Id);
 
         builder.Property(f => f.Name).IsRequired().HasMaxLength(200);
+        builder.Property(f => f.DisplayNameEn).HasMaxLength(300);
+        builder.Property(f => f.DisplayNameAr).HasMaxLength(300);
         builder.Property(f => f.DefaultValue).IsRequired().HasMaxLength(500);
         builder.Property(f => f.Module).IsRequired().HasMaxLength(100);
         builder.Property(f => f.Description).HasMaxLength(500);
+        builder.Property(f => f.Category).HasMaxLength(100);
         builder.Property(f => f.ValueType).HasConversion<string>().HasMaxLength(50);
 
         builder.HasIndex(f => f.Name).IsUnique();
@@ -139,6 +142,8 @@ public class BundleConfiguration : IEntityTypeConfiguration<Bundle>
         builder.HasKey(b => b.Id);
 
         builder.Property(b => b.Name).IsRequired().HasMaxLength(200);
+        builder.Property(b => b.DisplayNameEn).HasMaxLength(300);
+        builder.Property(b => b.DisplayNameAr).HasMaxLength(300);
         builder.Property(b => b.Description).HasMaxLength(1000);
         builder.Property(b => b.Scope).IsRequired().HasMaxLength(50);
 

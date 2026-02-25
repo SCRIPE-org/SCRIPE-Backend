@@ -4,14 +4,23 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// Defines a controllable platform feature (boolean toggle, numeric quota, or string config).
-/// Examples: "Chat.Enabled", "Identity.MaxAdminsPerTenant", "ERP.ExportFormat".
+/// Name is the stable SYSTEM KEY (e.g. "Identity.MaxAdminsPerTenant").
+/// DisplayNameEn/Ar are user-facing labels for the UI.
 /// </summary>
 public class Feature : AuditableEntity<Guid>
 {
-    /// <summary>Unique feature name, e.g. "Identity.MaxAdminsPerTenant".</summary>
+    /// <summary>Stable system key, e.g. "Identity.MaxAdminsPerTenant". Never changes.</summary>
     [Required]
     [MaxLength(200)]
     public string Name { get; set; } = null!;
+
+    /// <summary>User-facing label in English, e.g. "Max Admins Per Tenant".</summary>
+    [MaxLength(300)]
+    public string? DisplayNameEn { get; set; }
+
+    /// <summary>User-facing label in Arabic, e.g. "الحد الأقصى للمشرفين لكل مستأجر".</summary>
+    [MaxLength(300)]
+    public string? DisplayNameAr { get; set; }
 
     /// <summary>How the Value string should be interpreted.</summary>
     public FeatureValueType ValueType { get; set; }
@@ -26,9 +35,19 @@ public class Feature : AuditableEntity<Guid>
     [MaxLength(100)]
     public string Module { get; set; } = null!;
 
-    /// <summary>Human-readable description.</summary>
+    /// <summary>Human-readable description (English).</summary>
     [MaxLength(500)]
     public string? Description { get; set; }
+
+    /// <summary>UI grouping, e.g. "Modules", "Quotas", "Security", "Configuration".</summary>
+    [MaxLength(100)]
+    public string? Category { get; set; }
+
+    /// <summary>Sort order within category for UI display.</summary>
+    public int SortOrder { get; set; }
+
+    /// <summary>If false, hidden from edition management UI (internal-only feature).</summary>
+    public bool IsVisibleInUI { get; set; } = true;
 
     /// <summary>If true, managed by FeatureSeeder and not user-editable via API.</summary>
     public bool IsSystem { get; set; }

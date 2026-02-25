@@ -4,15 +4,23 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// A named package that maps to a set of permission grants/denies and feature toggles.
-/// Bundles are attached to Editions via <see cref="EditionBundle"/> and expanded during
-/// tenant provisioning to materialize TenantPermission rows and Feature overrides.
+/// Name is the stable SYSTEM KEY (e.g. "Packages.AdminFull").
+/// DisplayNameEn/Ar are user-facing labels for the UI.
 /// </summary>
 public class Bundle : AuditableEntity<Guid>
 {
-    /// <summary>Unique bundle name, e.g. "Packages.AdminBasic".</summary>
+    /// <summary>Stable system key, e.g. "Packages.AdminFull". Never changes.</summary>
     [Required]
     [MaxLength(200)]
     public string Name { get; set; } = null!;
+
+    /// <summary>User-facing label in English, e.g. "Full Admin Access".</summary>
+    [MaxLength(300)]
+    public string? DisplayNameEn { get; set; }
+
+    /// <summary>User-facing label in Arabic, e.g. "وصول المشرف الكامل".</summary>
+    [MaxLength(300)]
+    public string? DisplayNameAr { get; set; }
 
     /// <summary>Human-readable description of what this bundle grants.</summary>
     [MaxLength(1000)]
