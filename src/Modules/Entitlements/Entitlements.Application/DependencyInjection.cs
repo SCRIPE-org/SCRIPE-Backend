@@ -1,5 +1,6 @@
 using System.Reflection;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Mapping;
 using Entitlements.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +16,19 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddEntitlementsApplication(this IServiceCollection services)
     {
+        // Register AutoMapper ID encryption resolvers
+        services.AddTransient<FeatureIdResolver>();
+        services.AddTransient<EditionIdResolver>();
+        services.AddTransient<EditionTenantIdResolver>();
+        services.AddTransient<EditionFeatureIdResolver>();
+        services.AddTransient<EditionFeatureFeatureIdResolver>();
+        services.AddTransient<SubscriptionIdResolver>();
+        services.AddTransient<SubscriptionTenantIdResolver>();
+        services.AddTransient<SubscriptionEditionIdResolver>();
+        services.AddTransient<OverrideIdResolver>();
+        services.AddTransient<OverrideTenantIdResolver>();
+        services.AddTransient<OverrideFeatureIdResolver>();
+
         // AutoMapper profiles (v16+ API requires configuration delegate)
         services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
 
