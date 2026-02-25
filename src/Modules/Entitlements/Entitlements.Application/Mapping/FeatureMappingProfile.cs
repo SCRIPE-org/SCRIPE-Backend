@@ -25,6 +25,11 @@ public class FeatureMappingProfile : Profile
                     new FeatureResponse(
                         ctx.Mapper.Map<string>(src.Id),
                         src.Name,
+                        src.DisplayNameEn,
+                        src.DisplayNameAr,
+                        src.Category,
+                        src.SortOrder,
+                        src.IsVisibleInUI,
                         src.ValueType.ToString(),
                         src.DefaultValue,
                         src.Module,
@@ -43,6 +48,11 @@ public class FeatureMappingProfile : Profile
                     new FeatureListResponse(
                         ctx.Mapper.Map<string>(src.Id),
                         src.Name,
+                        src.DisplayNameEn,
+                        src.DisplayNameAr,
+                        src.Category,
+                        src.SortOrder,
+                        src.IsVisibleInUI,
                         src.ValueType.ToString(),
                         src.DefaultValue,
                         src.Module,

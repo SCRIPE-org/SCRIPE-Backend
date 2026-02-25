@@ -22,7 +22,10 @@ public class BundleRepository : Repository<Bundle, Guid>, IBundleRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().Where(new NotDeletedSpec<Bundle>());
+        var query = AsNoTracking()
+            .Include(b => b.PermissionRules.Where(r => !r.IsDeleted))
+            .Include(b => b.FeatureRules.Where(r => !r.IsDeleted))
+            .Where(new NotDeletedSpec<Bundle>());
 
         if (!string.IsNullOrEmpty(search))
             query = query.Where(b =>
