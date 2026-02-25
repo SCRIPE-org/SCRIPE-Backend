@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
@@ -106,10 +107,12 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         var effectiveFeatures = await GetEffectiveFeaturesAsync(edition, ct);
 
         await _publisher.Publish(
-            new SubscriptionChangedEvent(
-                TenantId: tenantId,
-                EditionId: editionId,
-                EffectiveFeatures: effectiveFeatures
+            new DomainEventNotification<SubscriptionChangedEvent>(
+                new SubscriptionChangedEvent(
+                    TenantId: tenantId,
+                    EditionId: editionId,
+                    EffectiveFeatures: effectiveFeatures
+                )
             ),
             ct
         );
@@ -254,10 +257,12 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         }
 
         await _publisher.Publish(
-            new SubscriptionChangedEvent(
-                TenantId: tenantId,
-                EditionId: newEdition.Id,
-                EffectiveFeatures: effectiveFeatures
+            new DomainEventNotification<SubscriptionChangedEvent>(
+                new SubscriptionChangedEvent(
+                    TenantId: tenantId,
+                    EditionId: newEdition.Id,
+                    EffectiveFeatures: effectiveFeatures
+                )
             ),
             ct
         );
@@ -319,10 +324,12 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
 
         // Publish event to clear permissions
         await _publisher.Publish(
-            new SubscriptionChangedEvent(
-                TenantId: subscription.TenantId,
-                EditionId: null, // No active edition
-                EffectiveFeatures: new Dictionary<string, string>() // No features
+            new DomainEventNotification<SubscriptionChangedEvent>(
+                new SubscriptionChangedEvent(
+                    TenantId: subscription.TenantId,
+                    EditionId: null, // No active edition
+                    EffectiveFeatures: new Dictionary<string, string>() // No features
+                )
             ),
             ct
         );
