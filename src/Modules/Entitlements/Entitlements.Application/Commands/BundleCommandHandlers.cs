@@ -108,11 +108,16 @@ public sealed class UpdateBundleCommandHandler(
         bundle.DisplayNameAr = request.DisplayNameAr ?? bundle.DisplayNameAr;
         bundle.Description = request.Description ?? bundle.Description;
 
-        // Replace permission rules if provided
+        // Replace permission rules if provided.
+        // IMPORTANT: We physically delete old rules via EF Remove (not soft-delete)
+        // because a UNIQUE index on {BundleId, PermissionCode} prevents having
+        // both a soft-deleted and a new row with the same key combination.
         if (request.PermissionRules is not null)
         {
-            foreach (var existing in bundle.PermissionRules)
-                existing.IsDeleted = true;
+            var oldPermRules = bundle.PermissionRules.ToList();
+            foreach (var rule in oldPermRules)
+                bundleRepo.HardDeleteRule(rule);
+            bundle.PermissionRules.Clear();
 
             foreach (var rule in request.PermissionRules)
             {
@@ -129,11 +134,13 @@ public sealed class UpdateBundleCommandHandler(
             }
         }
 
-        // Replace feature rules if provided
+        // Replace feature rules if provided (same UNIQUE index issue on {BundleId, FeatureName}).
         if (request.FeatureRules is not null)
         {
-            foreach (var existing in bundle.FeatureRules)
-                existing.IsDeleted = true;
+            var oldFeatRules = bundle.FeatureRules.ToList();
+            foreach (var rule in oldFeatRules)
+                bundleRepo.HardDeleteRule(rule);
+            bundle.FeatureRules.Clear();
 
             foreach (var rule in request.FeatureRules)
             {
