@@ -1,3 +1,4 @@
+using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -12,15 +13,12 @@ public sealed class GetEditionsQueryHandler
     : IQueryHandler<GetEditionsQuery, PagedResult<EditionListResponse>>
 {
     private readonly IEditionRepository _editionRepo;
-    private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
-    public GetEditionsQueryHandler(
-        IEditionRepository editionRepo,
-        IIdEncryptionService idEncryption
-    )
+    public GetEditionsQueryHandler(IEditionRepository editionRepo, IMapper mapper)
     {
         _editionRepo = editionRepo;
-        _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<PagedResult<EditionListResponse>>> Handle(
@@ -36,18 +34,7 @@ public sealed class GetEditionsQueryHandler
             ct
         );
 
-        var mapped = items
-            .Select(e => new EditionListResponse(
-                _idEncryption.Encrypt(e.Id),
-                e.Name,
-                e.DisplayNameEn,
-                e.DisplayNameAr,
-                e.IsSystem,
-                e.IsRetired,
-                e.Features?.Count(ef => !ef.IsDeleted) ?? 0,
-                e.CreatedAt
-            ))
-            .ToList();
+        var mapped = _mapper.Map<List<EditionListResponse>>(items);
 
         return new PagedResult<EditionListResponse>(
             mapped,
@@ -63,16 +50,19 @@ public sealed class GetEditionByIdQueryHandler : IQueryHandler<GetEditionByIdQue
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
     public GetEditionByIdQueryHandler(
         IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
+        IMapper mapper,
         ILocalizer localizer
     )
     {
         _editionRepo = editionRepo;
         _idEncryption = idEncryption;
+        _mapper = mapper;
         _l = localizer;
     }
 
@@ -92,28 +82,6 @@ public sealed class GetEditionByIdQueryHandler : IQueryHandler<GetEditionByIdQue
         if (edition == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
-        var features = edition
-            .Features.Where(ef => !ef.IsDeleted)
-            .Select(ef => new EditionFeatureDto(
-                _idEncryption.Encrypt(ef.FeatureId),
-                ef.Feature.Name,
-                ef.Value,
-                ef.Feature.ValueType.ToString()
-            ))
-            .ToList();
-
-        return new EditionResponse(
-            _idEncryption.Encrypt(edition.Id),
-            edition.Name,
-            edition.DisplayNameEn,
-            edition.DisplayNameAr,
-            edition.Description,
-            edition.IsSystem,
-            edition.IsRetired,
-            edition.CreatedByTenantId?.ToString(),
-            features,
-            edition.CreatedAt,
-            edition.ModifiedAt
-        );
+        return _mapper.Map<EditionResponse>(edition);
     }
 }

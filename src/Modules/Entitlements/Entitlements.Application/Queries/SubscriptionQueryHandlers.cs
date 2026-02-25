@@ -1,3 +1,4 @@
+using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -13,14 +14,17 @@ public sealed class GetTenantSubscriptionsQueryHandler
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetTenantSubscriptionsQueryHandler(
         ISubscriptionRepository subscriptionRepo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<List<SubscriptionListResponse>>> Handle(
@@ -34,20 +38,7 @@ public sealed class GetTenantSubscriptionsQueryHandler
 
         var subscriptions = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
 
-        var result = subscriptions
-            .Select(s => new SubscriptionListResponse(
-                _idEncryption.Encrypt(s.Id),
-                _idEncryption.Encrypt(s.TenantId),
-                _idEncryption.Encrypt(s.EditionId),
-                s.Edition?.Name ?? "Unknown",
-                s.Type.ToString(),
-                s.Status.ToString(),
-                s.StartDate,
-                s.CreatedAt
-            ))
-            .ToList();
-
-        return result;
+        return _mapper.Map<List<SubscriptionListResponse>>(subscriptions);
     }
 }
 
@@ -57,14 +48,17 @@ public sealed class GetSubscriptionByIdQueryHandler
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetSubscriptionByIdQueryHandler(
         ISubscriptionRepository subscriptionRepo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<SubscriptionResponse>> Handle(
@@ -84,19 +78,6 @@ public sealed class GetSubscriptionByIdQueryHandler
         var allForTenant = await _subscriptionRepo.GetAllForTenantAsync(subscription.TenantId, ct);
         var full = allForTenant.FirstOrDefault(s => s.Id == id);
 
-        var editionName = full?.Edition?.Name ?? "Unknown";
-
-        return new SubscriptionResponse(
-            _idEncryption.Encrypt(subscription.Id),
-            _idEncryption.Encrypt(subscription.TenantId),
-            _idEncryption.Encrypt(subscription.EditionId),
-            editionName,
-            subscription.Type.ToString(),
-            subscription.Status.ToString(),
-            subscription.StartDate,
-            subscription.EndDate,
-            subscription.CreatedAt,
-            subscription.ModifiedAt
-        );
+        return _mapper.Map<SubscriptionResponse>(full ?? subscription);
     }
 }

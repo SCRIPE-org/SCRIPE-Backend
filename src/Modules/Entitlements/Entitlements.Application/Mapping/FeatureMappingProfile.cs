@@ -34,7 +34,7 @@ public class FeatureMappingProfile : Profile
                         src.ModifiedAt
                     )
             )
-            .ForAllMembers(opt => opt.Ignore());
+            .ForMember(d => d.Id, opt => opt.MapFrom<FeatureIdResolver>());
 
         // Entity -> FeatureListResponse
         CreateMap<Entity, FeatureListResponse>()
@@ -50,6 +50,6 @@ public class FeatureMappingProfile : Profile
                         src.CreatedAt
                     )
             )
-            .ForAllMembers(opt => opt.Ignore());
+            .ForMember(d => d.Id, opt => opt.MapFrom<FeatureIdResolver>());
     }
 }

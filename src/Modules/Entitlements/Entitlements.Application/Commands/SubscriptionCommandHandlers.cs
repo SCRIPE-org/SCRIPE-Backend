@@ -21,6 +21,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly IFeatureCache _featureCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly IEditionConstraintValidator _constraintValidator;
+    private readonly ITenantHierarchyService _hierarchyService;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -29,7 +31,9 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         IPublisher publisher,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IEditionConstraintValidator constraintValidator,
+        ITenantHierarchyService hierarchyService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -39,6 +43,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _featureCache = featureCache;
         _publisher = publisher;
         _l = localizer;
+        _constraintValidator = constraintValidator;
+        _hierarchyService = hierarchyService;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -59,6 +65,16 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 ErrorCodes.ValidationFailed,
                 "Cannot assign a retired edition."
             );
+
+        // Child <= Parent Constraint Logic
+        var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(tenantId, ct);
+        var constraintResult = await _constraintValidator.ValidateEditionAssignmentAsync(
+            parentTenantId,
+            editionId,
+            ct
+        );
+        if (constraintResult.IsFailure)
+            return constraintResult.Error;
 
         // Check no existing active base subscription
         var existingBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
@@ -133,6 +149,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly IFeatureCache _featureCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly IEditionConstraintValidator _constraintValidator;
+    private readonly ITenantHierarchyService _hierarchyService;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -141,7 +159,9 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         IPublisher publisher,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IEditionConstraintValidator constraintValidator,
+        ITenantHierarchyService hierarchyService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -151,6 +171,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _featureCache = featureCache;
         _publisher = publisher;
         _l = localizer;
+        _constraintValidator = constraintValidator;
+        _hierarchyService = hierarchyService;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -171,6 +193,16 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 ErrorCodes.ValidationFailed,
                 "Cannot assign a retired edition."
             );
+
+        // Child <= Parent Constraint Logic
+        var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(tenantId, ct);
+        var constraintResult = await _constraintValidator.ValidateEditionAssignmentAsync(
+            parentTenantId,
+            newEditionId,
+            ct
+        );
+        if (constraintResult.IsFailure)
+            return constraintResult.Error;
 
         // Find current base subscription
         var currentBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);

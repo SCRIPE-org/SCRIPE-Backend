@@ -1,3 +1,4 @@
+using AutoMapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -14,14 +15,17 @@ public sealed class GetTenantOverridesQueryHandler
 {
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
 
     public GetTenantOverridesQueryHandler(
         IFeatureOverrideRepository overrideRepo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IMapper mapper
     )
     {
         _overrideRepo = overrideRepo;
         _idEncryption = idEncryption;
+        _mapper = mapper;
     }
 
     public async Task<Result<List<FeatureOverrideResponse>>> Handle(
@@ -35,21 +39,7 @@ public sealed class GetTenantOverridesQueryHandler
 
         var overrides = await _overrideRepo.GetByTenantAsync(tenantId, ct);
 
-        var result = overrides
-            .Select(o => new FeatureOverrideResponse(
-                _idEncryption.Encrypt(o.Id),
-                _idEncryption.Encrypt(o.TenantId),
-                _idEncryption.Encrypt(o.FeatureId),
-                o.Feature?.Name ?? "Unknown",
-                o.Value,
-                o.Feature?.ValueType.ToString() ?? "String",
-                o.Reason,
-                o.CreatedAt,
-                o.ModifiedAt
-            ))
-            .ToList();
-
-        return result;
+        return _mapper.Map<List<FeatureOverrideResponse>>(overrides);
     }
 }
 

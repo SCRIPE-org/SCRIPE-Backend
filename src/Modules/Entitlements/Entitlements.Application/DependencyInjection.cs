@@ -1,4 +1,6 @@
 using System.Reflection;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Entitlements.Application;
@@ -15,6 +17,9 @@ public static class DependencyInjection
     {
         // AutoMapper profiles (v16+ API requires configuration delegate)
         services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
+
+        // Application Services
+        services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
 
         return services;
     }

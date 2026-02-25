@@ -55,7 +55,10 @@ public class TenantHierarchyService : ITenantHierarchyService
         return tenant.HierarchyPath;
     }
 
-    public async Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(Guid parentTenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(
+        Guid parentTenantId,
+        CancellationToken ct = default
+    )
     {
         var cacheKey = $"tenant_descendants_{parentTenantId}";
 
@@ -73,5 +76,20 @@ public class TenantHierarchyService : ITenantHierarchyService
 
         _cache.Set(cacheKey, (IReadOnlyList<Guid>)descendantIds, CacheDuration);
         return descendantIds;
+    }
+
+    public async Task<Guid?> GetParentTenantIdAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        var cacheKey = $"tenant_parent_{tenantId}";
+
+        if (_cache.TryGetValue(cacheKey, out Guid? cachedParentId))
+            return cachedParentId;
+
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
+        if (tenant == null)
+            return null;
+
+        _cache.Set(cacheKey, tenant.ParentTenantId, CacheDuration);
+        return tenant.ParentTenantId;
     }
 }

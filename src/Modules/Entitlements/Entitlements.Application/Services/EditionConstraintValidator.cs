@@ -1,6 +1,7 @@
 using Core.Application.Common;
-using Core.Application.Localization;
+using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Services;
 
@@ -12,104 +13,145 @@ namespace Entitlements.Application.Services;
 /// - Numeric: child value cannot exceed parent value (-1 = unlimited > any)
 /// - String: no constraint (business-rule specific)
 /// </summary>
-public static class EditionConstraintValidator
+public sealed class EditionConstraintValidator : IEditionConstraintValidator
 {
-    /// <summary>
-    /// Validate that all features in the child edition do not exceed
-    /// the corresponding features in the parent edition.
-    /// </summary>
-    /// <returns>A Result indicating success or the first constraint violation found.</returns>
-    public static Result Validate(
-        IReadOnlyList<EditionFeature> childFeatures,
-        IReadOnlyList<EditionFeature> parentFeatures,
-        IReadOnlyList<Feature> featureCatalog
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionRepository _editionRepo;
+
+    public EditionConstraintValidator(
+        ISubscriptionRepository subscriptionRepo,
+        IEditionRepository editionRepo
     )
     {
-        // Build parent feature map: FeatureId → Value
-        var parentMap = parentFeatures
-            .Where(ef => !ef.IsDeleted)
-            .ToDictionary(ef => ef.FeatureId, ef => ef.Value);
+        _subscriptionRepo = subscriptionRepo;
+        _editionRepo = editionRepo;
+    }
 
-        // Build feature catalog map for value type lookups
-        var featureMap = featureCatalog.ToDictionary(f => f.Id, f => f);
+    public async Task<Result> ValidateEditionAssignmentAsync(
+        Guid? parentTenantId,
+        Guid editionId,
+        CancellationToken ct = default
+    )
+    {
+        if (parentTenantId == null)
+            return Result.Success(); // Root tenants have no constraint
 
-        foreach (var childFeature in childFeatures.Where(ef => !ef.IsDeleted))
+        var edition = await _editionRepo.GetWithFeaturesAsync(editionId, ct);
+        if (edition == null)
+            return Result.Failure(Error.NotFound("Edition.NotFound", "Edition not found."));
+
+        var targetFeatures = edition
+            .Features.Where(f => !string.IsNullOrEmpty(f.Feature?.Name))
+            .ToDictionary(f => f.Feature!.Name, f => f.Value);
+
+        return await ValidateAgainstParentAsync(parentTenantId, targetFeatures, ct);
+    }
+
+    public async Task<Result> ValidateAgainstParentAsync(
+        Guid? parentTenantId,
+        Dictionary<string, string> targetFeatures,
+        CancellationToken ct = default
+    )
+    {
+        if (parentTenantId == null)
+            return Result.Success(); // Root tenants have no constraint
+
+        // Get the parent's active subscription to know what limits they have
+        var parentSubscription = await _subscriptionRepo.GetActiveBaseAsync(
+            parentTenantId.Value,
+            ct
+        );
+
+        // If parent has no active subscription, they effectively have NO features.
+        if (parentSubscription == null)
         {
-            if (!featureMap.TryGetValue(childFeature.FeatureId, out var feature))
-                continue;
+            if (targetFeatures.Any())
+                return Result.Failure(
+                    Error.Validation(
+                        "Constraint.ParentHasNoSubscription",
+                        "Parent tenant has no active subscription, so child cannot be assigned features."
+                    )
+                );
 
-            // Check if parent has this feature configured
-            if (!parentMap.TryGetValue(childFeature.FeatureId, out var parentValue))
+            return Result.Success();
+        }
+
+        // Get parent's features
+        var parentEdition = await _editionRepo.GetWithFeaturesAsync(
+            parentSubscription.EditionId,
+            ct
+        );
+        var parentFeatures =
+            parentEdition
+                ?.Features.Where(f => !string.IsNullOrEmpty(f.Feature?.Name))
+                .ToDictionary(f => f.Feature!.Name, f => f.Value)
+            ?? new Dictionary<string, string>();
+
+        // Check each target feature against parent features
+        foreach (var kvp in targetFeatures)
+        {
+            var key = kvp.Key;
+            var targetValue = kvp.Value;
+
+            parentFeatures.TryGetValue(key, out string? parentValue);
+
+            // Boolean check
+            if (bool.TryParse(targetValue, out bool targetBool))
             {
-                // Parent doesn't have this feature configured.
-                // Fall back to the feature's default value as the parent constraint.
-                parentValue = feature.DefaultValue;
+                if (targetBool)
+                {
+                    // Child wants to enable a feature. Parent MUST have it enabled.
+                    if (!bool.TryParse(parentValue, out bool parentBool) || !parentBool)
+                        return Result.Failure(
+                            Error.Validation(
+                                "Constraint.Violation",
+                                $"Cannot enable feature '{key}' because parent tenant does not have it enabled."
+                            )
+                        );
+                }
             }
-
-            var violation = CheckConstraint(
-                feature.Name,
-                feature.ValueType,
-                childFeature.Value,
-                parentValue
-            );
-
-            if (violation != null)
-                return Error.Validation(ErrorCodes.ValidationFailed, violation);
+            // Numeric check
+            else if (int.TryParse(targetValue, out int targetInt))
+            {
+                // Unrestricted special case: If child wants unlimited, parent MUST be unlimited.
+                if (targetInt == -1)
+                {
+                    if (!int.TryParse(parentValue, out int pInt) || pInt != -1)
+                        return Result.Failure(
+                            Error.Validation(
+                                "Constraint.Violation",
+                                $"Cannot set unlimited (-1) for '{key}' because parent limits it to {parentValue}."
+                            )
+                        );
+                }
+                else
+                {
+                    // Regular number. Must be <= parent's number (unless parent is unlimited)
+                    if (int.TryParse(parentValue, out int parentInt))
+                    {
+                        if (parentInt != -1 && targetInt > parentInt)
+                            return Result.Failure(
+                                Error.Validation(
+                                    "Constraint.Violation",
+                                    $"Value {targetInt} for '{key}' exceeds parent's limit of {parentInt}."
+                                )
+                            );
+                    }
+                    else
+                    {
+                        // Parent doesn't have a valid numeric value, so we treat it as 0
+                        return Result.Failure(
+                            Error.Validation(
+                                "Constraint.Violation",
+                                $"Value {targetInt} for '{key}' exceeds parent's limit (none allocated)."
+                            )
+                        );
+                    }
+                }
+            }
+            // String values are generally configuration rather than quotas
         }
 
         return Result.Success();
-    }
-
-    private static string? CheckConstraint(
-        string featureName,
-        FeatureValueType valueType,
-        string childValue,
-        string parentValue
-    )
-    {
-        return valueType switch
-        {
-            FeatureValueType.Boolean => CheckBoolean(featureName, childValue, parentValue),
-            FeatureValueType.Numeric => CheckNumeric(featureName, childValue, parentValue),
-            _ => null, // String: no automatic constraint
-        };
-    }
-
-    /// <summary>
-    /// Boolean constraint: child can only be "true" if parent is "true".
-    /// Child can always be "false" (disabling is always OK).
-    /// </summary>
-    private static string? CheckBoolean(string featureName, string childValue, string parentValue)
-    {
-        if (childValue == "true" && parentValue != "true")
-        {
-            return $"Cannot enable '{featureName}' — parent edition does not have this feature enabled.";
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Numeric constraint: child value ≤ parent value.
-    /// -1 (unlimited) > any positive number.
-    /// </summary>
-    private static string? CheckNumeric(string featureName, string childValue, string parentValue)
-    {
-        if (!int.TryParse(childValue, out var childInt))
-            return $"Invalid numeric value for '{featureName}': '{childValue}'.";
-        if (!int.TryParse(parentValue, out var parentInt))
-            return null; // Can't validate if parent value is not parseable
-
-        // -1 = unlimited
-        if (parentInt == -1)
-            return null; // Parent is unlimited, child can be anything
-
-        if (childInt == -1)
-            return $"Cannot set '{featureName}' to unlimited — parent edition limits it to {parentInt}.";
-
-        if (childInt > parentInt)
-            return $"Cannot set '{featureName}' to {childInt} — parent edition limits it to {parentInt}.";
-
-        return null;
     }
 }
