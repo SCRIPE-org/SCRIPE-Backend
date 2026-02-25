@@ -70,6 +70,43 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 
+    public async Task<Edition?> GetWithFeaturesTrackedAsync(Guid id, CancellationToken ct = default)
+    {
+        return await DbSet
+            .Include(e => e.Features)
+            .ThenInclude(ef => ef.Feature)
+            .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
+    }
+
+    public async Task UpsertFeatureValueAsync(
+        Guid editionId,
+        Guid featureId,
+        string value,
+        CancellationToken ct = default
+    )
+    {
+        var editionFeatures = Context.Set<EditionFeature>();
+
+        var rowsAffected = await editionFeatures
+            .Where(ef => ef.EditionId == editionId && ef.FeatureId == featureId && !ef.IsDeleted)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Value, value), ct);
+
+        if (rowsAffected == 0)
+        {
+            await editionFeatures.AddAsync(
+                new EditionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    EditionId = editionId,
+                    FeatureId = featureId,
+                    Value = value,
+                    IsActive = true,
+                },
+                ct
+            );
+        }
+    }
+
     public async Task<IReadOnlyList<Edition>> GetByCreatorTenantAsync(
         Guid tenantId,
         CancellationToken ct = default

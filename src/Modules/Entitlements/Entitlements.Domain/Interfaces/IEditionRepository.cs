@@ -23,6 +23,17 @@ public interface IEditionRepository : IRepository<Edition, Guid>
     /// <summary>Get an edition with all its EditionFeature rows eagerly loaded.</summary>
     Task<Edition?> GetWithFeaturesAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Get an edition with all its EditionFeature rows eagerly loaded and tracked for updates.</summary>
+    Task<Edition?> GetWithFeaturesTrackedAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Atomically upsert a feature value for an edition.</summary>
+    Task UpsertFeatureValueAsync(
+        Guid editionId,
+        Guid featureId,
+        string value,
+        CancellationToken ct = default
+    );
+
     /// <summary>Get editions created by a specific tenant (retailer editions).</summary>
     Task<IReadOnlyList<Edition>> GetByCreatorTenantAsync(
         Guid tenantId,

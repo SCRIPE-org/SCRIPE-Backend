@@ -163,40 +163,15 @@ public sealed class SetEditionFeatureCommandHandler : ICommandHandler<SetEdition
         if (editionId == Guid.Empty || featureId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid edition or feature ID.");
 
-        var edition = await _editionRepo.GetWithFeaturesAsync(editionId, ct);
-        if (edition == null)
+        var editionExists = await _editionRepo.ExistsAsync(e => e.Id == editionId, ct);
+        if (!editionExists)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
-        var feature = await _featureRepo.GetByIdAsync(featureId, ct);
-        if (feature == null || feature.IsDeleted)
+        var featureExists = await _featureRepo.ExistsAsync(f => f.Id == featureId, ct);
+        if (!featureExists)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("feature"));
 
-        // Find existing or create new
-        var existing = edition.Features.FirstOrDefault(ef =>
-            ef.FeatureId == featureId && !ef.IsDeleted
-        );
-        if (existing != null)
-        {
-            // Need tracked entity for update
-            var tracked = await _editionRepo.GetByIdAsync(editionId, ct);
-            var trackedEdition = await _editionRepo.GetWithFeaturesAsync(editionId, ct);
-            // Simple approach: update via raw repo
-            existing.Value = request.Value;
-        }
-        else
-        {
-            edition.Features.Add(
-                new EditionFeature
-                {
-                    Id = Guid.NewGuid(),
-                    EditionId = editionId,
-                    FeatureId = featureId,
-                    Value = request.Value,
-                    IsActive = true,
-                }
-            );
-        }
-
+        await _editionRepo.UpsertFeatureValueAsync(editionId, featureId, request.Value, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Invalidate feature cache for all tenants on this edition
