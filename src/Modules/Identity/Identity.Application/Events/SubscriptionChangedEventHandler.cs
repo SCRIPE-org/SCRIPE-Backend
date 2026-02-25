@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Events;
+using Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -13,14 +14,20 @@ namespace Identity.Application.Events;
 public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<SubscriptionChangedEvent>
 {
     private readonly ITenantPermissionManager _tenantPermissionManager;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly Core.Domain.Abstractions.IUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionChangedEventHandler> _logger;
 
     public SubscriptionChangedEventHandler(
         ITenantPermissionManager tenantPermissionManager,
+        ITenantRepository tenantRepository,
+        Core.Domain.Abstractions.IUnitOfWork unitOfWork,
         ILogger<SubscriptionChangedEventHandler> logger
     )
     {
         _tenantPermissionManager = tenantPermissionManager;
+        _tenantRepository = tenantRepository;
+        _unitOfWork = unitOfWork;
         _logger = logger;
     }
 
@@ -39,6 +46,19 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
         try
         {
+            // Update cached Edition info on the Tenant Entity
+            var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
+            if (tenant != null)
+            {
+                tenant.EditionName = @event.EditionName;
+                tenant.EditionEndDate = @event.EndDate;
+                // Since this runs in a MediatR handler during an HTTP request,
+                // the wrapping unit of work might not be active if this is handled asynchronously.
+                // We'll call save directly to be safe.
+                _tenantRepository.Update(tenant);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+
             var enabledModules = @event
                 .EffectiveFeatures.Where(kvp => kvp.Value?.ToLower() == "true")
                 .Select(kvp => kvp.Key)

@@ -8,5 +8,7 @@ namespace Core.Domain.Events;
 public sealed record SubscriptionChangedEvent(
     Guid TenantId,
     Guid? EditionId,
+    string? EditionName,
+    DateTime? EndDate,
     Dictionary<string, string> EffectiveFeatures
 ) : DomainEvent;

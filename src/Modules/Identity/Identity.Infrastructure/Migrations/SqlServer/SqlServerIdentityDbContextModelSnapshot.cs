@@ -1700,6 +1700,15 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Description");
 
+                    b.Property<DateTime?>("EditionEndDate")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("EditionEndDate");
+
+                    b.Property<string>("EditionName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("EditionName");
+
                     b.Property<int>("HierarchyLevel")
                         .HasColumnType("int")
                         .HasColumnName("HierarchyLevel");

@@ -1700,6 +1700,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("DESCRIPTION");
 
+                    b.Property<DateTime?>("EditionEndDate")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EDITIONENDDATE");
+
+                    b.Property<string>("EditionName")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("EDITIONNAME");
+
                     b.Property<int>("HierarchyLevel")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("HIERARCHYLEVEL");

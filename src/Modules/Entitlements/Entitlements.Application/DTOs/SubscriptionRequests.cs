@@ -5,9 +5,14 @@ namespace Entitlements.Application.DTOs;
 /// <summary>Request body for assigning an edition to a tenant.</summary>
 public sealed record AssignEditionRequest
 {
-    /// <summary>Encrypted Edition ID to assign.</summary>
     [Required]
     public string EditionId { get; init; } = string.Empty;
+
+    /// <summary>Type of subscription (Base, Trial).</summary>
+    public string Type { get; init; } = "Base";
+
+    /// <summary>Optional end date for trials or limited subscriptions.</summary>
+    public DateTime? EndDate { get; init; }
 }
 
 /// <summary>Request body for changing a tenant's edition.</summary>

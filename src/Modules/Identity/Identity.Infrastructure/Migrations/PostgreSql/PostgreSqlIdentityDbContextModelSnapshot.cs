@@ -1697,6 +1697,15 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<DateTime?>("EditionEndDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edition_end_date");
+
+                    b.Property<string>("EditionName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("edition_name");
+
                     b.Property<int>("HierarchyLevel")
                         .HasColumnType("integer")
                         .HasColumnName("hierarchy_level");

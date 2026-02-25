@@ -15,5 +15,7 @@ public sealed record TenantResponse(
     bool IsActive,
     DateTime CreatedAt,
     int ChildCount,
-    int AdminCount
+    int AdminCount,
+    string? EditionName,
+    DateTime? EditionEndDate
 );

@@ -13,5 +13,7 @@ public sealed record TenantTreeNode
     public bool IsActive { get; init; }
     public string? Description { get; init; }
     public string? ParentId { get; init; }
+    public string? EditionName { get; init; }
+    public DateTime? EditionEndDate { get; init; }
     public IReadOnlyList<TenantTreeNode> Children { get; init; } = [];
 }

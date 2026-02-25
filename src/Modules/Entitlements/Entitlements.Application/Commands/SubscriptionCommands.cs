@@ -3,10 +3,13 @@ using Core.Application.Messaging;
 
 namespace Entitlements.Application.Commands;
 
-/// <summary>Assign an edition to a tenant (creates a base subscription).</summary>
-public sealed record AssignEditionCommand(string TenantId, string EditionId)
-    : ICommand<string>,
-        IInvalidatesCache
+/// <summary>Assign an edition to a tenant.</summary>
+public sealed record AssignEditionCommand(
+    string TenantId,
+    string EditionId,
+    string Type,
+    DateTime? EndDate
+) : ICommand<string>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
 }

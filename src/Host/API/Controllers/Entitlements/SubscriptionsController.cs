@@ -42,7 +42,12 @@ public class SubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new AssignEditionCommand(tenantId, request.EditionId);
+        var command = new AssignEditionCommand(
+            tenantId,
+            request.EditionId,
+            request.Type,
+            request.EndDate
+        );
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

@@ -85,14 +85,24 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 "Tenant already has an active subscription. Use the change endpoint instead."
             );
 
+        // Parse subscription type
+        if (!Enum.TryParse<SubscriptionType>(request.Type, true, out var subType))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                $"Invalid subscription type: {request.Type}"
+            );
+        }
+
         var subscription = new TenantSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = editionId,
-            Type = SubscriptionType.Base,
+            Type = subType,
             Status = SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
+            EndDate = request.EndDate,
             IsActive = true,
         };
 
@@ -111,6 +121,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 new SubscriptionChangedEvent(
                     TenantId: tenantId,
                     EditionId: editionId,
+                    EditionName: edition.Name,
+                    EndDate: request.EndDate,
                     EffectiveFeatures: effectiveFeatures
                 )
             ),
@@ -261,6 +273,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 new SubscriptionChangedEvent(
                     TenantId: tenantId,
                     EditionId: newEdition.Id,
+                    EditionName: newEdition.Name,
+                    EndDate: newSubscription.EndDate,
                     EffectiveFeatures: effectiveFeatures
                 )
             ),
@@ -328,6 +342,8 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
                 new SubscriptionChangedEvent(
                     TenantId: subscription.TenantId,
                     EditionId: null, // No active edition
+                    EditionName: null,
+                    EndDate: null,
                     EffectiveFeatures: new Dictionary<string, string>() // No features
                 )
             ),

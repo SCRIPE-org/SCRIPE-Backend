@@ -6,11 +6,11 @@ namespace Identity.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for Tenant entity mappings.
-/// 
+///
 /// MAPPING STRATEGY:
 /// - Entity → Response DTO: Used by Query Handlers (AutoMapper)
 /// - Request DTO → Entity: NOT used (Command Handlers use manual mapping for business logic)
-/// 
+///
 /// Uses ConstructUsing for record types (required by AutoMapper v16+).
 /// </summary>
 public class TenantMappingProfile : Profile
@@ -35,7 +35,9 @@ public class TenantMappingProfile : Profile
                         src.IsActive,
                         src.CreatedAt,
                         src.ChildTenants?.Count ?? 0,
-                        src.AdminRoles?.Count ?? 0
+                        src.AdminRoles?.Count ?? 0,
+                        src.EditionName,
+                        src.EditionEndDate
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>())
@@ -65,7 +67,14 @@ public class TenantMappingProfile : Profile
             .ForMember(d => d.IsActive, opt => opt.MapFrom(src => src.IsActive))
             .ForMember(d => d.Description, opt => opt.MapFrom(src => src.Description))
             .ForMember(d => d.ParentId, opt => opt.MapFrom<TenantParentIdResolver>())
-            .ForMember(d => d.Children, opt => opt.MapFrom(src => 
-                src.ChildTenants != null ? src.ChildTenants.ToList() : new List<Tenant>()));
+            .ForMember(d => d.EditionName, opt => opt.MapFrom(src => src.EditionName))
+            .ForMember(d => d.EditionEndDate, opt => opt.MapFrom(src => src.EditionEndDate))
+            .ForMember(
+                d => d.Children,
+                opt =>
+                    opt.MapFrom(src =>
+                        src.ChildTenants != null ? src.ChildTenants.ToList() : new List<Tenant>()
+                    )
+            );
     }
 }

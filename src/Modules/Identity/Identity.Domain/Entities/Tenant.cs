@@ -29,6 +29,12 @@ public class Tenant : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? Address { get; set; }
 
+    // ===== SUBSCRIPTION STATUS (CACHED FROM ENTITLEMENTS) =====
+    [MaxLength(100)]
+    public string? EditionName { get; set; }
+
+    public DateTime? EditionEndDate { get; set; }
+
     // Navigation
     public virtual Tenant? ParentTenant { get; set; }
     public virtual ICollection<Tenant> ChildTenants { get; set; } = [];
