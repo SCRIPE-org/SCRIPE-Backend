@@ -120,78 +120,78 @@ public static class EditionSeeder
         {
             // ── Identity: Admin Management ──
             ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "3",
+            ["Identity.Admins.MaxPerTenant"] = "2",
             ["Identity.Admins.Transfer.Enabled"] = "false",
             ["Identity.Admins.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
             ["Identity.Users.Enabled"] = "true",
-            ["Identity.Users.MaxPerTenant"] = "10",
-            ["Identity.Users.Unlock.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "5",
+            ["Identity.Users.Unlock.Enabled"] = "false",
             // ── Identity: Role Management ──
             ["Identity.Roles.Enabled"] = "true",
-            ["Identity.Roles.MaxPerTenant"] = "3",
+            ["Identity.Roles.MaxPerTenant"] = "2",
             ["Identity.Roles.Clone.Enabled"] = "false",
             // ── Identity: User Groups ──
             ["Identity.UserGroups.Enabled"] = "false",
             ["Identity.UserGroups.MaxPerTenant"] = "0",
             ["Identity.UserGroups.Restrictions.Enabled"] = "false",
-            // ── Identity: Security ──
+            // ── Identity: Security (all off for free) ──
             ["Identity.Impersonation.Enabled"] = "false",
             ["Identity.DrillDown.Enabled"] = "false",
             ["Identity.BulkOperations.Enabled"] = "false",
             ["Identity.CascadeDelete.Enabled"] = "false",
             ["Identity.Require2FA"] = "false",
-            ["Identity.PasswordPolicy.MinLength"] = "6",
-            ["Identity.Login.MaxAttempts"] = "5",
-            ["Identity.Session.TimeoutMinutes"] = "30",
-            ["Identity.Session.MaxConcurrent"] = "2",
-            ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.PasswordPolicy.MinLength"] = "0",
+            ["Identity.Login.MaxAttempts"] = "0",
+            ["Identity.Session.TimeoutMinutes"] = "0",
+            ["Identity.Session.MaxConcurrent"] = "0",
+            ["Identity.SecurityPage.Enabled"] = "false",
             ["Identity.2FA.Enabled"] = "false",
-            ["Identity.ExternalLogin.Enabled"] = "true",
-            // ── Identity: Audit ──
-            ["Identity.Audit.Enabled"] = "true",
-            ["Identity.Audit.RetentionDays"] = "30",
+            ["Identity.ExternalLogin.Enabled"] = "false",
+            // ── Identity: Audit (off for free) ──
+            ["Identity.Audit.Enabled"] = "false",
+            ["Identity.Audit.RetentionDays"] = "0",
             ["Identity.Audit.Export.Enabled"] = "false",
             // ── Identity: RecycleBin ──
-            ["Identity.RecycleBin.Enabled"] = "true",
+            ["Identity.RecycleBin.Enabled"] = "false",
             // ── Identity: Notifications ──
-            ["Identity.Notifications.Enabled"] = "true",
-            ["Identity.Notifications.MaxPerDay"] = "50",
+            ["Identity.Notifications.Enabled"] = "false",
+            ["Identity.Notifications.MaxPerDay"] = "0",
             // ── Identity: Menu & Dashboard ──
             ["Identity.MenuCustomization.Enabled"] = "false",
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "false",
 
-            // ── Tenancy ──
+            // ── Tenancy (minimal — can only exist, no hierarchy) ──
             ["Tenancy.Enabled"] = "true",
             ["Tenancy.MaxDirectChildren"] = "0",
-            ["Tenancy.MaxDepth"] = "1",
+            ["Tenancy.MaxDepth"] = "0",
             ["Tenancy.RetailerEditions"] = "false",
-            ["Tenancy.Settings.Enabled"] = "true",
+            ["Tenancy.Settings.Enabled"] = "false",
             ["Tenancy.PermissionCustomize.Enabled"] = "false",
             ["Tenancy.Logo.Enabled"] = "false",
             ["Tenancy.Branding.Enabled"] = "false",
             ["Tenancy.CustomDomain.Enabled"] = "false",
 
-            // ── Communication ──
-            ["Communication.Enabled"] = "true",
+            // ── Communication (all off) ──
+            ["Communication.Enabled"] = "false",
             ["Communication.EmailTemplates.Enabled"] = "false",
             ["Communication.EmailTemplates.MaxPerTenant"] = "0",
             ["Communication.ManualEmails.Enabled"] = "false",
             ["Communication.ManualEmails.MaxPerDay"] = "0",
             ["Communication.BulkEmails.Enabled"] = "false",
-            ["Communication.Notifications.Enabled"] = "true",
+            ["Communication.Notifications.Enabled"] = "false",
             ["Communication.Webhooks.Enabled"] = "false",
             ["Communication.Webhooks.MaxPerTenant"] = "0",
 
-            // ── Media ──
-            ["Media.Enabled"] = "true",
-            ["Media.MaxStorageMB"] = "256",
-            ["Media.MaxFileSizeMB"] = "10",
+            // ── Media (off) ──
+            ["Media.Enabled"] = "false",
+            ["Media.MaxStorageMB"] = "0",
+            ["Media.MaxFileSizeMB"] = "0",
             ["Media.ImageProcessing.Enabled"] = "false",
-            ["Media.AllowedTypes"] = "image/*,application/pdf",
+            ["Media.AllowedTypes"] = " ",
 
-            // ── Entitlements ──
+            // ── Entitlements (off) ──
             ["Entitlements.Enabled"] = "false",
             ["Entitlements.Editions.Enabled"] = "false",
             ["Entitlements.Features.Enabled"] = "false",

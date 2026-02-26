@@ -24,6 +24,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly ILocalizer _l;
     private readonly IEditionConstraintValidator _constraintValidator;
     private readonly ITenantHierarchyService _hierarchyService;
+    private readonly ICurrentUser _currentUser;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -34,7 +35,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         IPublisher publisher,
         ILocalizer localizer,
         IEditionConstraintValidator constraintValidator,
-        ITenantHierarchyService hierarchyService
+        ITenantHierarchyService hierarchyService,
+        ICurrentUser currentUser
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -46,6 +48,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _l = localizer;
         _constraintValidator = constraintValidator;
         _hierarchyService = hierarchyService;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -115,6 +118,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                     EditionName: edition.Name,
                     EndDate: request.EndDate,
                     EffectiveFeatures: effectiveFeatures,
+                    AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
                     BundleExpansions: null
                 )
             ),
@@ -158,6 +162,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly ILocalizer _l;
     private readonly IEditionConstraintValidator _constraintValidator;
     private readonly ITenantHierarchyService _hierarchyService;
+    private readonly ICurrentUser _currentUser;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -168,7 +173,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         IPublisher publisher,
         ILocalizer localizer,
         IEditionConstraintValidator constraintValidator,
-        ITenantHierarchyService hierarchyService
+        ITenantHierarchyService hierarchyService,
+        ICurrentUser currentUser
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -180,6 +186,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _l = localizer;
         _constraintValidator = constraintValidator;
         _hierarchyService = hierarchyService;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -268,6 +275,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                     EditionName: newEdition.Name,
                     EndDate: newSubscription.EndDate,
                     EffectiveFeatures: effectiveFeatures,
+                    AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
                     BundleExpansions: null
                 )
             ),

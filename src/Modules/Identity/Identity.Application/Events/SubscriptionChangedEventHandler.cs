@@ -68,7 +68,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
             var result = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
                 @event.TenantId,
                 enabledModules,
-                Guid.Empty, // System action
+                @event.AssignedByAdminId, // Admin who assigned the edition
                 cancellationToken
             );
 
@@ -96,7 +96,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                     @event.TenantId,
                     allGrantCodes,
                     allDenyCodes,
-                    Guid.Empty,
+                    @event.AssignedByAdminId, // Admin who assigned the edition
                     cancellationToken
                 );
 

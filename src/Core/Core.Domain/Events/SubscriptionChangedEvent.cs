@@ -11,6 +11,7 @@ public sealed record SubscriptionChangedEvent(
     string? EditionName,
     DateTime? EndDate,
     Dictionary<string, string> EffectiveFeatures,
+    Guid AssignedByAdminId = default,
     List<BundleExpansionDto>? BundleExpansions = null
 ) : DomainEvent;
 
