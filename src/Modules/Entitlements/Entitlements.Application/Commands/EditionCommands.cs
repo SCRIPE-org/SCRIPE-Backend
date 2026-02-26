@@ -49,3 +49,19 @@ public sealed record DeleteEditionCommand(string Id) : ICommand, IInvalidatesCac
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
 }
+
+/// <summary>Attach a bundle to an edition.</summary>
+public sealed record AttachBundleToEditionCommand(string EditionId, string BundleId)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Editions:"];
+}
+
+/// <summary>Detach a bundle from an edition.</summary>
+public sealed record DetachBundleFromEditionCommand(string EditionId, string BundleId)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Editions:"];
+}

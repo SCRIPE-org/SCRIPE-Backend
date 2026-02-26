@@ -175,17 +175,25 @@ public static class EditionSeeder
         return BuildFeatures(features, values);
     }
 
+    /// <summary>
+    /// Build EditionFeature records for ALL features in the catalog.
+    /// Features explicitly listed in <paramref name="overrides"/> get the specified value.
+    /// All other features get the "disabled" default (false / 0 / "").
+    /// This ensures every edition starts with every feature explicitly set — nothing is left undefined.
+    /// </summary>
     private static List<EditionFeature> BuildFeatures(
         Dictionary<string, Feature> features,
-        Dictionary<string, string> values
+        Dictionary<string, string> overrides
     )
     {
         var result = new List<EditionFeature>();
 
-        foreach (var (name, value) in values)
+        foreach (var (name, feature) in features)
         {
-            if (!features.TryGetValue(name, out var feature))
-                continue;
+            // Use the explicit override if provided, otherwise disabled default
+            var value = overrides.TryGetValue(name, out var overrideValue)
+                ? overrideValue
+                : GetDisabledDefault(feature.ValueType);
 
             result.Add(
                 new EditionFeature
@@ -200,4 +208,16 @@ public static class EditionSeeder
 
         return result;
     }
+
+    /// <summary>
+    /// Returns the "disabled" default for each value type:
+    /// Boolean → "false", Numeric → "0", String → ""
+    /// </summary>
+    private static string GetDisabledDefault(FeatureValueType type) =>
+        type switch
+        {
+            FeatureValueType.Boolean => "false",
+            FeatureValueType.Numeric => "0",
+            _ => "",
+        };
 }

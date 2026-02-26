@@ -150,6 +150,51 @@ public class EditionsController : ControllerBase
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
 
+    /// <summary>Attach a bundle to an edition.</summary>
+    [HttpPost("{editionId}/bundles")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AttachBundle(
+        string editionId,
+        [FromBody] AttachBundleRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new AttachBundleToEditionCommand(editionId, request.BundleId);
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>Detach a bundle from an edition.</summary>
+    [HttpDelete("{editionId}/bundles/{bundleId}")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DetachBundle(
+        string editionId,
+        string bundleId,
+        CancellationToken ct = default
+    )
+    {
+        var command = new DetachBundleFromEditionCommand(editionId, bundleId);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
+
     /// <summary>Delete an edition (soft delete).</summary>
     [HttpDelete("{id}")]
     [PermissionRequired("editions.delete")]
@@ -166,3 +211,6 @@ public class EditionsController : ControllerBase
 
 /// <summary>Request body for setting a feature value.</summary>
 public sealed record SetEditionFeatureValueRequest(string Value);
+
+/// <summary>Request body for attaching a bundle.</summary>
+public sealed record AttachBundleRequest(string BundleId);
