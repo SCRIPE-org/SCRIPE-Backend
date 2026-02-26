@@ -24,7 +24,10 @@ public sealed record CreateMessageTemplateCommand(
     string? DesignVariables,
     string? Category = null,
     string? Tags = null
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
+}
 
 public sealed record UpdateMessageTemplateCommand(
     string? Subject,
@@ -41,7 +44,11 @@ public sealed record UpdateMessageTemplateCommand(
 public sealed record DeleteMessageTemplateCommand(string Id = "") : ICommand;
 
 public sealed record CloneMessageTemplateCommand(string? NewKeySuffix = null, string Id = "")
-    : ICommand<string>;
+    : ICommand<string>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
+}
 
 // ═══════════════════════════════════════════════════════════
 // Handlers

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 
@@ -14,7 +15,10 @@ public sealed record CreateUserGroupCommand(
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds,
     Guid? TenantId
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.UserGroups.Enabled";
+}
 
 /// <summary>
 /// Create a user group for the current user's tenant
@@ -26,7 +30,10 @@ public sealed record CreateUserGroupForMyTenantCommand(
     string? DescriptionEn,
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.UserGroups.Enabled";
+}
 
 /// <summary>
 /// Update an existing user group
@@ -68,7 +75,10 @@ public sealed record SetGroupRolesCommand(string GroupId, IReadOnlyList<string> 
 public sealed record SetGroupRestrictionsCommand(
     string GroupId,
     IReadOnlyList<GroupRestrictionInput> Restrictions
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.UserGroups.Restrictions.Enabled";
+}
 
 /// <summary>
 /// Input DTO for a single group restriction

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.User;
@@ -31,4 +32,7 @@ public record SetUserActiveCommand(string Id, bool IsActive) : ICommand;
 /// <summary>
 /// Command to unlock a locked user account
 /// </summary>
-public record UnlockUserCommand(string Id) : ICommand;
+public record UnlockUserCommand(string Id) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Users.Unlock.Enabled";
+}

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Role;
@@ -15,4 +16,7 @@ public sealed record CloneRoleCommand(
     /// <summary>Optional description override.</summary>
     string? DescriptionEn,
     string? DescriptionAr
-) : ICommand<Guid>;
+) : ICommand<Guid>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Roles.Clone.Enabled";
+}

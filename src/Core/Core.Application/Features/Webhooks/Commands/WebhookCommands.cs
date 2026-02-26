@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.DTOs;
 using Core.Application.Messaging;
 
@@ -13,7 +14,10 @@ public sealed record CreateWebhookSubscriptionCommand(
     bool IncludeChildren = false,
     int MaxRetries = 3,
     int MaxConsecutiveFailures = 10
-) : ICommand<WebhookSubscriptionResponse>;
+) : ICommand<WebhookSubscriptionResponse>, IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.Webhooks.Enabled";
+}
 
 /// <summary>
 /// Update an existing webhook subscription.

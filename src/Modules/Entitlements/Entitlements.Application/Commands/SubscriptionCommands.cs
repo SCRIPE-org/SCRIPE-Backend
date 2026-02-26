@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Messaging;
 using Entitlements.Domain.Entities;
@@ -10,9 +11,10 @@ public sealed record AssignEditionCommand(
     string EditionId,
     SubscriptionType Type,
     DateTime? EndDate
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    public string RequiredFeatureName => "Entitlements.Subscriptions.Enabled";
 }
 
 /// <summary>Change a tenant's base edition to a different one.</summary>

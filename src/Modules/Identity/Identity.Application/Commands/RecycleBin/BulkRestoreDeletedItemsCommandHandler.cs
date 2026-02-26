@@ -11,7 +11,12 @@ namespace Identity.Application.Commands.RecycleBin;
 /// Command to bulk-restore soft-deleted items from the recycle bin.
 /// Each item is identified by its entity type and encrypted ID.
 /// </summary>
-public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items) : ICommand<int>;
+public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
+    : ICommand<int>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
+}
 
 public sealed record BulkRestoreItem(string EntityType, string Id, bool RestoreAdmins = false);
 

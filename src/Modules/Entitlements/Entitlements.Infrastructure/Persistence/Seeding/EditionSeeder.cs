@@ -146,6 +146,8 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "30",
             ["Identity.Session.MaxConcurrent"] = "2",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.2FA.Enabled"] = "false",
+            ["Identity.ExternalLogin.Enabled"] = "true",
             // ── Identity: Audit ──
             ["Identity.Audit.Enabled"] = "true",
             ["Identity.Audit.RetentionDays"] = "30",
@@ -177,6 +179,8 @@ public static class EditionSeeder
             ["Communication.EmailTemplates.MaxPerTenant"] = "0",
             ["Communication.ManualEmails.Enabled"] = "false",
             ["Communication.ManualEmails.MaxPerDay"] = "0",
+            ["Communication.BulkEmails.Enabled"] = "false",
+            ["Communication.Notifications.Enabled"] = "true",
             ["Communication.Webhooks.Enabled"] = "false",
             ["Communication.Webhooks.MaxPerTenant"] = "0",
 
@@ -190,6 +194,7 @@ public static class EditionSeeder
             // ── Entitlements ──
             ["Entitlements.Enabled"] = "false",
             ["Entitlements.Editions.Enabled"] = "false",
+            ["Entitlements.Features.Enabled"] = "false",
             ["Entitlements.Subscriptions.Enabled"] = "false",
             ["Entitlements.TenantOverrides.Enabled"] = "false",
         };
@@ -235,6 +240,8 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "60",
             ["Identity.Session.MaxConcurrent"] = "5",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.2FA.Enabled"] = "true",
+            ["Identity.ExternalLogin.Enabled"] = "true",
             // ── Identity: Audit ──
             ["Identity.Audit.Enabled"] = "true",
             ["Identity.Audit.RetentionDays"] = "90",
@@ -266,6 +273,8 @@ public static class EditionSeeder
             ["Communication.EmailTemplates.MaxPerTenant"] = "25",
             ["Communication.ManualEmails.Enabled"] = "true",
             ["Communication.ManualEmails.MaxPerDay"] = "100",
+            ["Communication.BulkEmails.Enabled"] = "true",
+            ["Communication.Notifications.Enabled"] = "true",
             ["Communication.Webhooks.Enabled"] = "true",
             ["Communication.Webhooks.MaxPerTenant"] = "10",
 
@@ -279,6 +288,7 @@ public static class EditionSeeder
             // ── Entitlements ──
             ["Entitlements.Enabled"] = "false",
             ["Entitlements.Editions.Enabled"] = "false",
+            ["Entitlements.Features.Enabled"] = "false",
             ["Entitlements.Subscriptions.Enabled"] = "false",
             ["Entitlements.TenantOverrides.Enabled"] = "false",
         };
@@ -324,6 +334,8 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "120",
             ["Identity.Session.MaxConcurrent"] = "-1",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.2FA.Enabled"] = "true",
+            ["Identity.ExternalLogin.Enabled"] = "true",
             // ── Identity: Audit ──
             ["Identity.Audit.Enabled"] = "true",
             ["Identity.Audit.RetentionDays"] = "365",
@@ -355,6 +367,8 @@ public static class EditionSeeder
             ["Communication.EmailTemplates.MaxPerTenant"] = "-1",
             ["Communication.ManualEmails.Enabled"] = "true",
             ["Communication.ManualEmails.MaxPerDay"] = "-1",
+            ["Communication.BulkEmails.Enabled"] = "true",
+            ["Communication.Notifications.Enabled"] = "true",
             ["Communication.Webhooks.Enabled"] = "true",
             ["Communication.Webhooks.MaxPerTenant"] = "-1",
 
@@ -368,6 +382,7 @@ public static class EditionSeeder
             // ── Entitlements ──
             ["Entitlements.Enabled"] = "true",
             ["Entitlements.Editions.Enabled"] = "true",
+            ["Entitlements.Features.Enabled"] = "true",
             ["Entitlements.Subscriptions.Enabled"] = "true",
             ["Entitlements.TenantOverrides.Enabled"] = "true",
         };

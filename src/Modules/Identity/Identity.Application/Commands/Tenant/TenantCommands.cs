@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Tenant;
@@ -39,4 +40,8 @@ public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false
 /// <param name="TenantId">Encrypted tenant ID</param>
 /// <param name="PermissionIds">List of encrypted permission IDs to assign</param>
 public sealed record UpdateTenantPermissionsCommand(string TenantId, List<string> PermissionIds)
-    : ICommand;
+    : ICommand,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "Tenancy.PermissionCustomize.Enabled";
+}

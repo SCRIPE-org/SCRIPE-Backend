@@ -18,6 +18,7 @@ public class EnableUser2FACommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
 
     public EnableUser2FACommandHandler(
@@ -26,6 +27,7 @@ public class EnableUser2FACommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
+        IFeatureChecker featureChecker,
         ILocalizer localizer
     )
     {
@@ -34,6 +36,7 @@ public class EnableUser2FACommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _featureChecker = featureChecker;
         _l = localizer;
     }
 
@@ -42,6 +45,20 @@ public class EnableUser2FACommandHandler
         CancellationToken ct
     )
     {
+        // Feature gate: 2FA must be enabled for this tenant
+        if (_currentUser.TenantId.HasValue)
+        {
+            var isEnabled = await _featureChecker.IsEnabledAsync(
+                _currentUser.TenantId.Value,
+                "Identity.2FA.Enabled",
+                ct
+            );
+            if (!isEnabled)
+                return Result.Failure<Enable2FAResult>(
+                    Error.Forbidden(ErrorCodes.Forbidden, _l["feature.notAvailable"])
+                );
+        }
+
         var user = await _userRepository.GetByIdAsync(request.UserId, ct);
         if (user == null)
         {

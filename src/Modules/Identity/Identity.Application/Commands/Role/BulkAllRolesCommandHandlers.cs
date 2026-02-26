@@ -6,14 +6,31 @@ using MediatR;
 
 namespace Identity.Application.Commands.Role;
 
-public class BulkDeleteAllRolesCommandHandler(IRoleRepository repository, ICurrentUser currentUser)
-    : IRequestHandler<BulkDeleteAllRolesCommand, int>
+public class BulkDeleteAllRolesCommandHandler(
+    IRoleRepository repository,
+    ICurrentUser currentUser,
+    IFeatureChecker featureChecker
+) : IRequestHandler<BulkDeleteAllRolesCommand, int>
 {
     public async Task<int> Handle(
         BulkDeleteAllRolesCommand request,
         CancellationToken cancellationToken
     )
     {
+        // Feature gate: bulk operations must be enabled for this tenant
+        if (currentUser.TenantId.HasValue)
+        {
+            var isEnabled = await featureChecker.IsEnabledAsync(
+                currentUser.TenantId.Value,
+                "Identity.BulkOperations.Enabled",
+                cancellationToken
+            );
+            if (!isEnabled)
+                throw new UnauthorizedAccessException(
+                    "Bulk operations are not available for your plan."
+                );
+        }
+
         ArgumentNullException.ThrowIfNull(request.Filter);
 
         Guid? tenantId = null;

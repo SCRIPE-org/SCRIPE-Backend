@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Messaging;
 using Entitlements.Application.DTOs;
@@ -11,9 +12,10 @@ public sealed record CreateEditionCommand(
     string? DisplayNameAr,
     string? Description,
     List<SetEditionFeatureRequest>? Features
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
+    public string RequiredFeatureName => "Entitlements.Editions.Enabled";
 }
 
 /// <summary>Update an existing edition's metadata.</summary>

@@ -22,6 +22,7 @@ public class TenantQuotaService : ITenantQuotaService
     private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly IUserGroupRepository _userGroupRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
 
@@ -29,6 +30,7 @@ public class TenantQuotaService : ITenantQuotaService
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
+        IUserGroupRepository userGroupRepository,
         IFeatureChecker featureChecker,
         ILocalizer localizer
     )
@@ -36,6 +38,7 @@ public class TenantQuotaService : ITenantQuotaService
         _tenantRepository = tenantRepository;
         _adminRepository = adminRepository;
         _roleRepository = roleRepository;
+        _userGroupRepository = userGroupRepository;
         _featureChecker = featureChecker;
         _l = localizer;
     }
@@ -44,7 +47,7 @@ public class TenantQuotaService : ITenantQuotaService
     {
         var maxAdmins = await GetEffectiveLimitAsync(
             tenantId,
-            "Identity.MaxAdminsPerTenant",
+            "Identity.Admins.MaxPerTenant",
             s => s?.MaxAdmins ?? -1,
             ct
         );
@@ -76,7 +79,7 @@ public class TenantQuotaService : ITenantQuotaService
     {
         var maxRoles = await GetEffectiveLimitAsync(
             tenantId,
-            "Identity.MaxRolesPerTenant",
+            "Identity.Roles.MaxPerTenant",
             s => s?.MaxRoles ?? -1,
             ct
         );
@@ -111,7 +114,7 @@ public class TenantQuotaService : ITenantQuotaService
     {
         var maxSubTenants = await GetEffectiveLimitAsync(
             parentTenantId,
-            "Identity.MaxDirectChildren",
+            "Tenancy.MaxDirectChildren",
             s => s?.MaxSubTenants ?? -1,
             ct
         );
@@ -139,6 +142,38 @@ public class TenantQuotaService : ITenantQuotaService
         return Result.Success();
     }
 
+    public async Task<Result> CanCreateUserGroupAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        var maxGroups = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.UserGroups.MaxPerTenant",
+            _ => -1, // No legacy TenantSettings field for user groups
+            ct
+        );
+
+        if (maxGroups == -1)
+            return Result.Success();
+
+        var currentCount = await _userGroupRepository.CountByTenantIdAsync(tenantId, ct);
+        if (currentCount >= maxGroups)
+        {
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                _l[
+                    "quota.exceeded",
+                    new
+                    {
+                        resource = _l.Entity("userGroup"),
+                        current = currentCount,
+                        max = maxGroups,
+                    }
+                ]
+            );
+        }
+
+        return Result.Success();
+    }
+
     public async Task<TenantQuotaStatus> GetQuotaStatusAsync(
         Guid tenantId,
         CancellationToken ct = default
@@ -146,26 +181,33 @@ public class TenantQuotaService : ITenantQuotaService
     {
         var maxAdmins = await GetEffectiveLimitAsync(
             tenantId,
-            "Identity.MaxAdminsPerTenant",
+            "Identity.Admins.MaxPerTenant",
             s => s?.MaxAdmins ?? -1,
             ct
         );
         var maxRoles = await GetEffectiveLimitAsync(
             tenantId,
-            "Identity.MaxRolesPerTenant",
+            "Identity.Roles.MaxPerTenant",
             s => s?.MaxRoles ?? -1,
             ct
         );
         var maxSubTenants = await GetEffectiveLimitAsync(
             tenantId,
-            "Identity.MaxDirectChildren",
+            "Tenancy.MaxDirectChildren",
             s => s?.MaxSubTenants ?? -1,
+            ct
+        );
+        var maxUserGroups = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.UserGroups.MaxPerTenant",
+            _ => -1,
             ct
         );
 
         var currentAdmins = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
         var currentRoles = await _roleRepository.CountByTenantIdAsync(tenantId, ct);
         var currentSubTenants = await _tenantRepository.CountChildrenAsync(tenantId, ct);
+        var currentUserGroups = await _userGroupRepository.CountByTenantIdAsync(tenantId, ct);
 
         return new TenantQuotaStatus(
             CurrentAdmins: currentAdmins,
@@ -173,7 +215,9 @@ public class TenantQuotaService : ITenantQuotaService
             CurrentRoles: currentRoles,
             MaxRoles: maxRoles,
             CurrentSubTenants: currentSubTenants,
-            MaxSubTenants: maxSubTenants
+            MaxSubTenants: maxSubTenants,
+            CurrentUserGroups: currentUserGroups,
+            MaxUserGroups: maxUserGroups
         );
     }
 

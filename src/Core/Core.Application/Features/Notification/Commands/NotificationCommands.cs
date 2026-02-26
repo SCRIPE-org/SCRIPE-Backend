@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.DTOs;
 using Core.Application.Messaging;
 using Core.Domain.Enums;
@@ -17,7 +18,10 @@ public sealed record SendNotificationCommand(
     NotificationCategory Category = NotificationCategory.General,
     string? ActionUrl = null,
     string? MetadataJson = null
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Communication.Notifications.Enabled";
+}
 
 /// <summary>
 /// Mark a single notification as read.

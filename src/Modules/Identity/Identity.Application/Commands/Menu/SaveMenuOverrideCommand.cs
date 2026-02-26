@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Messaging;
 using Identity.Domain.Entities;
@@ -17,7 +18,8 @@ public sealed record SaveMenuOverrideCommand(
     int? OrderOverride,
     Guid? ParentMenuItemIdOverride,
     bool IsHidden
-) : ICommand<Guid>, IInvalidatesCache
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:"];
+    public string RequiredFeatureName => "Identity.MenuCustomization.Enabled";
 }

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Admin;
@@ -17,4 +18,7 @@ public sealed record CreateAdminCommand(
     List<string>? RoleIds,
     List<string>? UserGroupIds,
     Guid? TenantId = null
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Admins.Enabled";
+}

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Auth;
@@ -6,9 +7,10 @@ namespace Identity.Application.Commands.Auth;
 /// Command to enable 2FA for the currently logged-in admin.
 /// Returns QR code and backup codes.
 /// </summary>
-public sealed record Enable2FACommand(
-    Guid AdminId
-) : ICommand<Enable2FAResult>;
+public sealed record Enable2FACommand(Guid AdminId) : ICommand<Enable2FAResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.2FA.Enabled";
+}
 
 /// <summary>
 /// Result of enabling 2FA.

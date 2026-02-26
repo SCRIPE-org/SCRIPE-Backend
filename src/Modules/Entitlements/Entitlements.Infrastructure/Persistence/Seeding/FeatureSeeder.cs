@@ -344,6 +344,28 @@ public static class FeatureSeeder
                 "Modules",
                 149
             ),
+            F(
+                "Identity.2FA.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Identity",
+                "Enable two-factor authentication (TOTP enable/disable/confirm)",
+                "Two-Factor Auth",
+                "المصادقة الثنائية",
+                "Security",
+                150
+            ),
+            F(
+                "Identity.ExternalLogin.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Identity",
+                "Allow login via external providers (Google, Microsoft, etc.)",
+                "External Login",
+                "تسجيل دخول خارجي",
+                "Security",
+                151
+            ),
             // ── Audit ──
             F(
                 "Identity.Audit.Enabled",
@@ -354,7 +376,7 @@ public static class FeatureSeeder
                 "Audit Logs",
                 "سجلات التدقيق",
                 "Modules",
-                150
+                160
             ),
             F(
                 "Identity.Audit.RetentionDays",
@@ -365,7 +387,7 @@ public static class FeatureSeeder
                 "Audit Retention Days",
                 "مدة الاحتفاظ بسجلات التدقيق",
                 "Configuration",
-                151
+                161
             ),
             F(
                 "Identity.Audit.Export.Enabled",
@@ -376,7 +398,7 @@ public static class FeatureSeeder
                 "Audit Export",
                 "تصدير سجلات التدقيق",
                 "Modules",
-                152
+                162
             ),
             // ── RecycleBin ──
             F(
@@ -388,7 +410,7 @@ public static class FeatureSeeder
                 "Recycle Bin",
                 "سلة المحذوفات",
                 "Modules",
-                160
+                170
             ),
             // ── Notifications ──
             F(
@@ -400,7 +422,7 @@ public static class FeatureSeeder
                 "Notifications",
                 "الإشعارات",
                 "Modules",
-                170
+                180
             ),
             F(
                 "Identity.Notifications.MaxPerDay",
@@ -411,7 +433,7 @@ public static class FeatureSeeder
                 "Max Notifications/Day",
                 "الحد الأقصى للإشعارات يومياً",
                 "Quotas",
-                171
+                181
             ),
             // ── Menu & Dashboard ──
             F(
@@ -611,6 +633,28 @@ public static class FeatureSeeder
                 304
             ),
             F(
+                "Communication.BulkEmails.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Communication",
+                "Allow sending bulk emails to multiple recipients at once",
+                "Bulk Emails",
+                "البريد الجماعي",
+                "Modules",
+                305
+            ),
+            F(
+                "Communication.Notifications.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Communication",
+                "Enable sending notifications from communication module",
+                "Send Notifications",
+                "إرسال الإشعارات",
+                "Modules",
+                306
+            ),
+            F(
                 "Communication.Webhooks.Enabled",
                 FeatureValueType.Boolean,
                 "true",
@@ -718,6 +762,17 @@ public static class FeatureSeeder
                 "إدارة الإصدارات",
                 "Modules",
                 501
+            ),
+            F(
+                "Entitlements.Features.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Entitlements",
+                "Enable feature catalog management (create/update/delete features)",
+                "Feature Management",
+                "إدارة الميزات",
+                "Modules",
+                502
             ),
             F(
                 "Entitlements.Subscriptions.Enabled",

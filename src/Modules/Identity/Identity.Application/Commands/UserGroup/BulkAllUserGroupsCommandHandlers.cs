@@ -6,14 +6,31 @@ using MediatR;
 
 namespace Identity.Application.Commands.UserGroup;
 
-public class BulkDeleteAllUserGroupsCommandHandler(IUserGroupRepository repository)
-    : IRequestHandler<BulkDeleteAllUserGroupsCommand, int>
+public class BulkDeleteAllUserGroupsCommandHandler(
+    IUserGroupRepository repository,
+    IFeatureChecker featureChecker,
+    ICurrentUser currentUser
+) : IRequestHandler<BulkDeleteAllUserGroupsCommand, int>
 {
     public async Task<int> Handle(
         BulkDeleteAllUserGroupsCommand request,
         CancellationToken cancellationToken
     )
     {
+        // Feature gate: bulk operations must be enabled for this tenant
+        if (currentUser.TenantId.HasValue)
+        {
+            var isEnabled = await featureChecker.IsEnabledAsync(
+                currentUser.TenantId.Value,
+                "Identity.BulkOperations.Enabled",
+                cancellationToken
+            );
+            if (!isEnabled)
+                throw new UnauthorizedAccessException(
+                    "Bulk operations are not available for your plan."
+                );
+        }
+
         ArgumentNullException.ThrowIfNull(request.Filter);
 
         Guid? tenantId = null;
@@ -41,14 +58,31 @@ public class BulkDeleteAllUserGroupsCommandHandler(IUserGroupRepository reposito
     }
 }
 
-public class BulkUpdateAllUserGroupsStatusCommandHandler(IUserGroupRepository repository)
-    : IRequestHandler<BulkUpdateAllUserGroupsStatusCommand, int>
+public class BulkUpdateAllUserGroupsStatusCommandHandler(
+    IUserGroupRepository repository,
+    IFeatureChecker featureChecker,
+    ICurrentUser currentUser
+) : IRequestHandler<BulkUpdateAllUserGroupsStatusCommand, int>
 {
     public async Task<int> Handle(
         BulkUpdateAllUserGroupsStatusCommand request,
         CancellationToken cancellationToken
     )
     {
+        // Feature gate: bulk operations must be enabled for this tenant
+        if (currentUser.TenantId.HasValue)
+        {
+            var isEnabled = await featureChecker.IsEnabledAsync(
+                currentUser.TenantId.Value,
+                "Identity.BulkOperations.Enabled",
+                cancellationToken
+            );
+            if (!isEnabled)
+                throw new UnauthorizedAccessException(
+                    "Bulk operations are not available for your plan."
+                );
+        }
+
         ArgumentNullException.ThrowIfNull(request.Filter);
 
         Guid? tenantId = null;

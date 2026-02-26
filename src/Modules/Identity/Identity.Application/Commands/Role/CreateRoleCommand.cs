@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Messaging;
 
@@ -14,7 +15,8 @@ public sealed record CreateRoleCommand(
     string? DescriptionAr,
     string? TenantId,
     int Priority = 0
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Roles:"];
+    public string RequiredFeatureName => "Identity.Roles.Enabled";
 }

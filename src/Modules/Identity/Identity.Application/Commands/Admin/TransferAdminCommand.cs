@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Admin;
@@ -5,4 +6,11 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Transfer admin to another tenant command
 /// </summary>
-public sealed record TransferAdminCommand(string AdminId, string? TargetTenantId, string TargetRoleId) : ICommand;
+public sealed record TransferAdminCommand(
+    string AdminId,
+    string? TargetTenantId,
+    string TargetRoleId
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Admins.Transfer.Enabled";
+}

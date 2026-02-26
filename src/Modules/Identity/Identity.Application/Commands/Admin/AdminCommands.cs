@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Admin;
@@ -38,4 +39,9 @@ public sealed record ChangeAdminPasswordCommand(
 /// <summary>
 /// Reset admin password (by super admin)
 /// </summary>
-public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword) : ICommand;
+public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword)
+    : ICommand,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Admins.ResetPassword.Enabled";
+}

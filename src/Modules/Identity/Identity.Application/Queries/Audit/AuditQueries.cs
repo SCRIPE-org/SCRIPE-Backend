@@ -20,7 +20,10 @@ public sealed record GetAuditLogsQuery(
     DateTime? DateFrom = null,
     DateTime? DateTo = null,
     bool? IsSuccess = null
-) : IQuery<PagedResult<AuditLogListResponse>>;
+) : IQuery<PagedResult<AuditLogListResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Audit.Enabled";
+}
 
 /// <summary>
 /// Get a single audit log entry with full detail (old/new values).
@@ -42,4 +45,7 @@ public sealed record ExportAuditLogsQuery(
     DateTime? DateFrom = null,
     DateTime? DateTo = null,
     bool? IsSuccess = null
-) : IQuery<ExportResult>;
+) : IQuery<ExportResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Audit.Export.Enabled";
+}

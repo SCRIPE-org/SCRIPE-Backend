@@ -25,6 +25,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
 
     public DeleteTenantCommandHandler(
@@ -38,6 +39,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         IAuditService auditService,
         ICurrentUser currentUser,
         IAdminPermissionCache permissionCache,
+        IFeatureChecker featureChecker,
         ILocalizer localizer
     )
     {
@@ -51,6 +53,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         _auditService = auditService;
         _currentUser = currentUser;
         _permissionCache = permissionCache;
+        _featureChecker = featureChecker;
         _l = localizer;
     }
 
@@ -99,6 +102,20 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
                     ErrorCodes.ValidationFailed,
                     _l["tenant.cannotDeleteWithDescendants", new { count = childCount }]
                 );
+            }
+
+            // Feature gate: cascade delete must be enabled for this tenant's plan
+            if (_currentUser.TenantId.HasValue)
+            {
+                var cascadeEnabled = await _featureChecker.IsEnabledAsync(
+                    _currentUser.TenantId.Value,
+                    "Identity.CascadeDelete.Enabled",
+                    ct
+                );
+                if (!cascadeEnabled)
+                {
+                    return Error.Forbidden(ErrorCodes.Forbidden, _l["feature.notAvailable"]);
+                }
             }
 
             // Permission gate: cascade delete requires separate permission

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.DTOs;
 using Core.Application.Messaging;
 
@@ -11,7 +12,10 @@ public sealed record ExportDashboardOverviewQuery(
     string Format = "csv",
     DateTime? DateFrom = null,
     DateTime? DateTo = null
-) : IQuery<ExportResult>;
+) : IQuery<ExportResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Dashboard.ExportReports.Enabled";
+}
 
 /// <summary>
 /// Export analytics data (tenant metrics, admin distribution, login trends) as CSV/Excel/PDF.
@@ -20,7 +24,10 @@ public sealed record ExportDashboardAnalyticsQuery(
     string Format = "csv",
     DateTime? DateFrom = null,
     DateTime? DateTo = null
-) : IQuery<ExportResult>;
+) : IQuery<ExportResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Dashboard.ExportReports.Enabled";
+}
 
 /// <summary>
 /// Export security data (threats, failed logins, blocked IPs) as CSV/Excel/PDF.
@@ -29,4 +36,7 @@ public sealed record ExportDashboardSecurityQuery(
     string Format = "csv",
     DateTime? DateFrom = null,
     DateTime? DateTo = null
-) : IQuery<ExportResult>;
+) : IQuery<ExportResult>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Dashboard.ExportReports.Enabled";
+}

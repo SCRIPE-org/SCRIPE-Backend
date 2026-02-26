@@ -7,7 +7,9 @@ namespace Identity.Application.Commands.UserGroup;
 
 public class BulkDeleteUserGroupsCommandHandler(
     IUserGroupRepository repository,
-    IIdEncryptionService idEncryption
+    IIdEncryptionService idEncryption,
+    IFeatureChecker featureChecker,
+    ICurrentUser currentUser
 ) : IRequestHandler<BulkDeleteUserGroupsCommand, int>
 {
     public async Task<int> Handle(
@@ -15,6 +17,20 @@ public class BulkDeleteUserGroupsCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        // Feature gate: bulk operations must be enabled for this tenant
+        if (currentUser.TenantId.HasValue)
+        {
+            var isEnabled = await featureChecker.IsEnabledAsync(
+                currentUser.TenantId.Value,
+                "Identity.BulkOperations.Enabled",
+                cancellationToken
+            );
+            if (!isEnabled)
+                throw new UnauthorizedAccessException(
+                    "Bulk operations are not available for your plan."
+                );
+        }
+
         ArgumentNullException.ThrowIfNull(request.Ids);
         if (request.Ids.Count == 0)
             return 0;
@@ -34,7 +50,9 @@ public class BulkDeleteUserGroupsCommandHandler(
 
 public class BulkUpdateUserGroupsStatusCommandHandler(
     IUserGroupRepository repository,
-    IIdEncryptionService idEncryption
+    IIdEncryptionService idEncryption,
+    IFeatureChecker featureChecker,
+    ICurrentUser currentUser
 ) : IRequestHandler<BulkUpdateUserGroupsStatusCommand, int>
 {
     public async Task<int> Handle(
@@ -42,6 +60,20 @@ public class BulkUpdateUserGroupsStatusCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        // Feature gate: bulk operations must be enabled for this tenant
+        if (currentUser.TenantId.HasValue)
+        {
+            var isEnabled = await featureChecker.IsEnabledAsync(
+                currentUser.TenantId.Value,
+                "Identity.BulkOperations.Enabled",
+                cancellationToken
+            );
+            if (!isEnabled)
+                throw new UnauthorizedAccessException(
+                    "Bulk operations are not available for your plan."
+                );
+        }
+
         ArgumentNullException.ThrowIfNull(request.Ids);
         if (request.Ids.Count == 0)
             return 0;
