@@ -60,7 +60,14 @@ public class EditionMappingProfile : Profile
                         src.DisplayNameAr,
                         src.IsSystem,
                         src.IsRetired,
-                        src.Features != null ? src.Features.Count(ef => !ef.IsDeleted) : 0,
+                        src.Features != null
+                            ? src.Features.Count(ef =>
+                                !ef.IsDeleted
+                                && !string.IsNullOrWhiteSpace(ef.Value)
+                                && ef.Value != "false"
+                                && ef.Value != "0"
+                            )
+                            : 0,
                         src.CreatedAt
                     )
             )

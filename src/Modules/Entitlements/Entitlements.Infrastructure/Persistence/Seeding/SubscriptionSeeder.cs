@@ -52,25 +52,69 @@ public static class SubscriptionSeeder
             return;
         }
 
-        // 3. Get tenant IDs using raw SQL (avoids cross-module dependency on Identity)
-        //    Both modules share the same database, so we can query the Tenants table directly.
+        // 3. Get tenant IDs from the IDENTITY database (different schema/user).
+        //    The Tenants table lives in the Identity DB (Database:ConnectionString),
+        //    NOT in the Entitlements DB (Database:Modules:Entitlements:ConnectionString).
+        //    Since IHostedService instances may run concurrently (.NET 8+),
+        //    the Identity module's migration may not have completed yet — retry with delay.
         var tenantIds = new List<Guid>();
-        try
+        const int maxRetries = 5;
+        const int retryDelayMs = 3000; // 3 seconds between retries
+
+        for (int attempt = 1; attempt <= maxRetries; attempt++)
         {
-            var connection = entitlementsDb.Database.GetDbConnection();
-            await connection.OpenAsync();
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT \"Id\" FROM \"Tenants\" WHERE \"IsDeleted\" = false";
-            using var reader = await command.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            try
             {
-                tenantIds.Add(reader.GetGuid(0));
+                var config =
+                    scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+                var identityConnectionString = config["Database:ConnectionString"];
+                if (string.IsNullOrEmpty(identityConnectionString))
+                {
+                    logger.LogWarning(
+                        "SubscriptionSeeder: No Identity connection string found, skipping"
+                    );
+                    return;
+                }
+
+                // Create a direct connection to the Identity database (Oracle)
+                await using var connection = new Oracle.ManagedDataAccess.Client.OracleConnection(
+                    identityConnectionString
+                );
+                await connection.OpenAsync();
+
+                using var command = connection.CreateCommand();
+                // Oracle stores boolean as NUMBER(1): 0 = false
+                command.CommandText = "SELECT \"Id\" FROM \"Tenants\" WHERE \"IsDeleted\" = 0";
+
+                using var reader = await command.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    tenantIds.Add(reader.GetGuid(0));
+                }
+
+                // Success — break out of retry loop
+                break;
             }
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "SubscriptionSeeder: Could not query Tenants table, skipping");
-            return;
+            catch (Exception ex) when (attempt < maxRetries)
+            {
+                logger.LogInformation(
+                    "SubscriptionSeeder: Tenants table not ready (attempt {Attempt}/{Max}), "
+                        + "waiting for Identity module migration... retrying in {Delay}s",
+                    attempt,
+                    maxRetries,
+                    retryDelayMs / 1000
+                );
+                await Task.Delay(retryDelayMs);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "SubscriptionSeeder: Could not query Tenants table after {Max} attempts, skipping",
+                    maxRetries
+                );
+                return;
+            }
         }
 
         if (tenantIds.Count == 0)

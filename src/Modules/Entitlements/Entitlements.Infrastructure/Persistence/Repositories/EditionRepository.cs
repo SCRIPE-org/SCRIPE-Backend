@@ -38,6 +38,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
+            .Include(e => e.Features)
             .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)

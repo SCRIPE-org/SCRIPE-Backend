@@ -498,7 +498,7 @@ public static class FeatureSeeder
             F(
                 "Tenancy.MaxDepth",
                 FeatureValueType.Numeric,
-                "3",
+                "0",
                 "Tenancy",
                 "Maximum tenant hierarchy depth",
                 "Max Hierarchy Depth",
