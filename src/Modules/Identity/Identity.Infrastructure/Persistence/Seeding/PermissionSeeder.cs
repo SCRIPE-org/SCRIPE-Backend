@@ -687,7 +687,8 @@ public static class PermissionSeeder
                 "عرض الإشعارات وعدد الإشعارات غير المقروءة.",
                 "Notification Management",
                 "View Notifications",
-                "عرض الإشعارات"
+                "عرض الإشعارات",
+                "Communication"
             ),
             P(
                 "notifications",
@@ -696,7 +697,8 @@ public static class PermissionSeeder
                 "إرسال إشعارات للمستخدمين أو المجموعات.",
                 "Notification Management",
                 "Send Notifications",
-                "إرسال الإشعارات"
+                "إرسال الإشعارات",
+                "Communication"
             ),
             P(
                 "notifications",
@@ -705,7 +707,8 @@ public static class PermissionSeeder
                 "تحديد الإشعارات كمقروءة وتحديث التفضيلات.",
                 "Notification Management",
                 "Update Notifications",
-                "تحديث الإشعارات"
+                "تحديث الإشعارات",
+                "Communication"
             ),
             P(
                 "notifications",
@@ -714,7 +717,8 @@ public static class PermissionSeeder
                 "حذف الإشعارات نهائياً.",
                 "Notification Management",
                 "Delete Notifications",
-                "حذف الإشعارات"
+                "حذف الإشعارات",
+                "Communication"
             ),
             // ═══ MESSAGE TEMPLATES (4 permissions) ═══
             P(
@@ -724,7 +728,8 @@ public static class PermissionSeeder
                 "عرض قوالب رسائل البريد الإلكتروني/الرسائل القصيرة.",
                 "Messaging",
                 "View Templates",
-                "عرض القوالب"
+                "عرض القوالب",
+                "Communication"
             ),
             P(
                 "message-templates",
@@ -733,7 +738,8 @@ public static class PermissionSeeder
                 "إنشاء قوالب رسائل جديدة.",
                 "Messaging",
                 "Create Template",
-                "إنشاء قالب"
+                "إنشاء قالب",
+                "Communication"
             ),
             P(
                 "message-templates",
@@ -742,7 +748,8 @@ public static class PermissionSeeder
                 "تعديل قوالب الرسائل الحالية.",
                 "Messaging",
                 "Update Template",
-                "تعديل قالب"
+                "تعديل قالب",
+                "Communication"
             ),
             P(
                 "message-templates",
@@ -751,7 +758,8 @@ public static class PermissionSeeder
                 "حذف قوالب الرسائل.",
                 "Messaging",
                 "Delete Template",
-                "حذف قالب"
+                "حذف قالب",
+                "Communication"
             ),
             // ═══ MANUAL EMAILS (2 permissions) ═══
             P(
@@ -761,7 +769,8 @@ public static class PermissionSeeder
                 "عرض سجل البريد المرسل والبحث عن المستلمين.",
                 "Messaging",
                 "View Emails",
-                "عرض الرسائل"
+                "عرض الرسائل",
+                "Communication"
             ),
             P(
                 "emails",
@@ -770,7 +779,8 @@ public static class PermissionSeeder
                 "تأليف وإرسال رسائل بريد إلكتروني يدويًا للمشرفين أو المستخدمين.",
                 "Messaging",
                 "Send Email",
-                "إرسال بريد إلكتروني"
+                "إرسال بريد إلكتروني",
+                "Communication"
             ),
             // ═══ WEBHOOK MANAGEMENT (4 permissions) ═══
             P(
@@ -780,7 +790,8 @@ public static class PermissionSeeder
                 "عرض اشتراكات الويب هوك وسجلات التسليم والأحداث المتاحة.",
                 "Webhooks",
                 "View Webhooks",
-                "عرض الويب هوك"
+                "عرض الويب هوك",
+                "Communication"
             ),
             P(
                 "webhooks",
@@ -789,7 +800,8 @@ public static class PermissionSeeder
                 "إنشاء اشتراكات ويب هوك جديدة لإشعارات الأحداث.",
                 "Webhooks",
                 "Create Webhook",
-                "إنشاء ويب هوك"
+                "إنشاء ويب هوك",
+                "Communication"
             ),
             P(
                 "webhooks",
@@ -798,7 +810,8 @@ public static class PermissionSeeder
                 "تعديل اشتراكات الويب هوك، تبديل الحالة النشطة، تدوير المفاتيح السرية، وإرسال اختبارات.",
                 "Webhooks",
                 "Update Webhook",
-                "تعديل ويب هوك"
+                "تعديل ويب هوك",
+                "Communication"
             ),
             P(
                 "webhooks",
@@ -807,7 +820,8 @@ public static class PermissionSeeder
                 "حذف اشتراكات الويب هوك وجميع سجلات التسليم المرتبطة بها.",
                 "Webhooks",
                 "Delete Webhook",
-                "حذف ويب هوك"
+                "حذف ويب هوك",
+                "Communication"
             ),
             // ═══ FEATURE MANAGEMENT (4 permissions) ═══
             P(
