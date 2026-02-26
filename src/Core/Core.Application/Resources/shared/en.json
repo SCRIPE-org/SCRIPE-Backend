@@ -65,6 +65,11 @@
             "nearLimit": "{resource} is approaching its limit ({current}/{max})",
             "unlimited": "{resource} has no quota limit"
       },
+      "feature": {
+            "notAvailable": "This feature is not available for your current plan. Please upgrade your edition to access this feature",
+            "upgradeRequired": "Feature '{feature}' requires a plan upgrade. Contact your administrator",
+            "bulkNotAvailable": "Bulk operations are not available for your current plan"
+      },
       "tenant": {
             "accessDenied": "You do not have access to this tenant",
             "noSettings": "Tenant settings not found. Please configure your tenant",

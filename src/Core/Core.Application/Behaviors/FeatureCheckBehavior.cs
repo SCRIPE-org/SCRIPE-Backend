@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using MediatR;
 
 namespace Core.Application.Behaviors;
@@ -22,11 +23,17 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
 {
     private readonly IFeatureChecker _featureChecker;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _localizer;
 
-    public FeatureCheckBehavior(IFeatureChecker featureChecker, ICurrentUser currentUser)
+    public FeatureCheckBehavior(
+        IFeatureChecker featureChecker,
+        ICurrentUser currentUser,
+        ILocalizer localizer
+    )
     {
         _featureChecker = featureChecker;
         _currentUser = currentUser;
+        _localizer = localizer;
     }
 
     public async Task<TResponse> Handle(
@@ -58,10 +65,7 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
 
         if (!isEnabled)
         {
-            var error = Error.Forbidden(
-                $"Feature '{featureName}' is not available for your current plan. "
-                    + "Please upgrade your Edition to access this feature."
-            );
+            var error = Error.Forbidden(_localizer["feature.notAvailable"]);
 
             // Create failure result — same pattern as ValidationBehavior
             if (typeof(TResponse) == typeof(Result))

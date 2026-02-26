@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Localization;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -9,7 +10,8 @@ namespace Identity.Application.Commands.Role;
 public class BulkDeleteAllRolesCommandHandler(
     IRoleRepository repository,
     ICurrentUser currentUser,
-    IFeatureChecker featureChecker
+    IFeatureChecker featureChecker,
+    ILocalizer localizer
 ) : IRequestHandler<BulkDeleteAllRolesCommand, int>
 {
     public async Task<int> Handle(
@@ -26,9 +28,7 @@ public class BulkDeleteAllRolesCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(
-                    "Bulk operations are not available for your plan."
-                );
+                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Filter);

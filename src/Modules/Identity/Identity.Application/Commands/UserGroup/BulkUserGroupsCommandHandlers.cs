@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Localization;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Interfaces;
 using MediatR;
@@ -9,7 +10,8 @@ public class BulkDeleteUserGroupsCommandHandler(
     IUserGroupRepository repository,
     IIdEncryptionService idEncryption,
     IFeatureChecker featureChecker,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    ILocalizer localizer
 ) : IRequestHandler<BulkDeleteUserGroupsCommand, int>
 {
     public async Task<int> Handle(
@@ -26,9 +28,7 @@ public class BulkDeleteUserGroupsCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(
-                    "Bulk operations are not available for your plan."
-                );
+                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Ids);
@@ -52,7 +52,8 @@ public class BulkUpdateUserGroupsStatusCommandHandler(
     IUserGroupRepository repository,
     IIdEncryptionService idEncryption,
     IFeatureChecker featureChecker,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    ILocalizer localizer
 ) : IRequestHandler<BulkUpdateUserGroupsStatusCommand, int>
 {
     public async Task<int> Handle(
@@ -69,9 +70,7 @@ public class BulkUpdateUserGroupsStatusCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(
-                    "Bulk operations are not available for your plan."
-                );
+                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Ids);
