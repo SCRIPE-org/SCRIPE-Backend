@@ -90,7 +90,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Admins.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable admin management sub-module",
                 "Admin Management",
@@ -101,9 +101,9 @@ public static class FeatureSeeder
             F(
                 "Identity.Admins.MaxPerTenant",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Identity",
-                "Maximum admins per tenant (-1 = unlimited)",
+                "Maximum admins per tenant (-1 = unlimited, 0 = none)",
                 "Max Admins Per Tenant",
                 "الحد الأقصى للمشرفين",
                 "Quotas",
@@ -123,7 +123,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Admins.ResetPassword.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Allow super admins to reset admin passwords",
                 "Password Reset",
@@ -135,7 +135,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Users.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable user management sub-module",
                 "User Management",
@@ -146,9 +146,9 @@ public static class FeatureSeeder
             F(
                 "Identity.Users.MaxPerTenant",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Identity",
-                "Maximum users per tenant (-1 = unlimited)",
+                "Maximum users per tenant (-1 = unlimited, 0 = none)",
                 "Max Users Per Tenant",
                 "الحد الأقصى للمستخدمين",
                 "Quotas",
@@ -157,7 +157,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Users.Unlock.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Allow unlocking locked user accounts",
                 "User Unlock",
@@ -169,7 +169,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Roles.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable role management sub-module",
                 "Role Management",
@@ -180,9 +180,9 @@ public static class FeatureSeeder
             F(
                 "Identity.Roles.MaxPerTenant",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Identity",
-                "Maximum roles per tenant (-1 = unlimited)",
+                "Maximum roles per tenant (-1 = unlimited, 0 = none)",
                 "Max Roles Per Tenant",
                 "الحد الأقصى للأدوار",
                 "Quotas",
@@ -191,7 +191,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Roles.Clone.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Allow cloning roles with permissions",
                 "Role Cloning",
@@ -203,7 +203,7 @@ public static class FeatureSeeder
             F(
                 "Identity.UserGroups.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable user groups sub-module",
                 "User Groups",
@@ -214,9 +214,9 @@ public static class FeatureSeeder
             F(
                 "Identity.UserGroups.MaxPerTenant",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Identity",
-                "Maximum user groups per tenant (-1 = unlimited)",
+                "Maximum user groups per tenant (-1 = unlimited, 0 = none)",
                 "Max User Groups",
                 "الحد الأقصى لمجموعات المستخدمين",
                 "Quotas",
@@ -225,7 +225,7 @@ public static class FeatureSeeder
             F(
                 "Identity.UserGroups.Restrictions.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Allow setting restrictions on user groups",
                 "Group Restrictions",
@@ -259,7 +259,7 @@ public static class FeatureSeeder
             F(
                 "Identity.BulkOperations.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Allow bulk activate/deactivate/delete operations",
                 "Bulk Operations",
@@ -336,7 +336,7 @@ public static class FeatureSeeder
             F(
                 "Identity.SecurityPage.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable security dashboard page (login history, active sessions)",
                 "Security Page",
@@ -347,7 +347,7 @@ public static class FeatureSeeder
             F(
                 "Identity.2FA.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable two-factor authentication (TOTP enable/disable/confirm)",
                 "Two-Factor Auth",
@@ -358,7 +358,7 @@ public static class FeatureSeeder
             F(
                 "Identity.ExternalLogin.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Allow login via external providers (Google, Microsoft, etc.)",
                 "External Login",
@@ -370,7 +370,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Audit.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable audit logging sub-module",
                 "Audit Logs",
@@ -381,7 +381,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Audit.RetentionDays",
                 FeatureValueType.Numeric,
-                "90",
+                "0",
                 "Identity",
                 "Days to retain audit logs before cleanup",
                 "Audit Retention Days",
@@ -392,7 +392,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Audit.Export.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Allow exporting audit logs as CSV/Excel/PDF",
                 "Audit Export",
@@ -404,7 +404,7 @@ public static class FeatureSeeder
             F(
                 "Identity.RecycleBin.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable recycle bin for soft-deleted entities",
                 "Recycle Bin",
@@ -416,7 +416,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Notifications.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable in-app notification system",
                 "Notifications",
@@ -427,9 +427,9 @@ public static class FeatureSeeder
             F(
                 "Identity.Notifications.MaxPerDay",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Identity",
-                "Maximum notifications per day per tenant (-1 = unlimited)",
+                "Maximum notifications per day per tenant (-1 = unlimited, 0 = none)",
                 "Max Notifications/Day",
                 "الحد الأقصى للإشعارات يومياً",
                 "Quotas",
@@ -439,7 +439,7 @@ public static class FeatureSeeder
             F(
                 "Identity.MenuCustomization.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Allow customizing navigation menu items",
                 "Menu Customization",
@@ -450,7 +450,7 @@ public static class FeatureSeeder
             F(
                 "Identity.Dashboard.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Identity",
                 "Enable dashboard with statistics and analytics",
                 "Dashboard",
@@ -476,7 +476,7 @@ public static class FeatureSeeder
             F(
                 "Tenancy.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Tenancy",
                 "Enable tenant management module",
                 "Tenant Management",
@@ -487,9 +487,9 @@ public static class FeatureSeeder
             F(
                 "Tenancy.MaxDirectChildren",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Tenancy",
-                "Maximum direct child tenants (-1 = unlimited)",
+                "Maximum direct child tenants (-1 = unlimited, 0 = none)",
                 "Max Direct Children",
                 "الحد الأقصى للمستأجرين الفرعيين",
                 "Quotas",
@@ -520,7 +520,7 @@ public static class FeatureSeeder
             F(
                 "Tenancy.Settings.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Tenancy",
                 "Allow tenants to configure their own settings",
                 "Tenant Settings",
@@ -531,7 +531,7 @@ public static class FeatureSeeder
             F(
                 "Tenancy.PermissionCustomize.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Tenancy",
                 "Allow customizing permission pools for child tenants",
                 "Permission Customization",
@@ -542,7 +542,7 @@ public static class FeatureSeeder
             F(
                 "Tenancy.Logo.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Tenancy",
                 "Allow tenants to upload custom logos",
                 "Tenant Logo",
@@ -580,7 +580,7 @@ public static class FeatureSeeder
             F(
                 "Communication.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Communication",
                 "Enable communication module (emails, templates, webhooks)",
                 "Communication Module",
@@ -591,7 +591,7 @@ public static class FeatureSeeder
             F(
                 "Communication.EmailTemplates.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Communication",
                 "Enable custom email/message template management",
                 "Email Templates",
@@ -602,9 +602,9 @@ public static class FeatureSeeder
             F(
                 "Communication.EmailTemplates.MaxPerTenant",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Communication",
-                "Maximum email templates per tenant (-1 = unlimited)",
+                "Maximum email templates per tenant (-1 = unlimited, 0 = none)",
                 "Max Templates",
                 "الحد الأقصى للقوالب",
                 "Quotas",
@@ -613,7 +613,7 @@ public static class FeatureSeeder
             F(
                 "Communication.ManualEmails.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Communication",
                 "Allow sending manual emails to users/admins",
                 "Manual Emails",
@@ -624,9 +624,9 @@ public static class FeatureSeeder
             F(
                 "Communication.ManualEmails.MaxPerDay",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Communication",
-                "Maximum manual emails per day per tenant (-1 = unlimited)",
+                "Maximum manual emails per day per tenant (-1 = unlimited, 0 = none)",
                 "Max Emails/Day",
                 "الحد الأقصى للبريد يومياً",
                 "Quotas",
@@ -646,7 +646,7 @@ public static class FeatureSeeder
             F(
                 "Communication.Notifications.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Communication",
                 "Enable sending notifications from communication module",
                 "Send Notifications",
@@ -657,7 +657,7 @@ public static class FeatureSeeder
             F(
                 "Communication.Webhooks.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Communication",
                 "Enable webhook subscription management",
                 "Webhooks",
@@ -668,9 +668,9 @@ public static class FeatureSeeder
             F(
                 "Communication.Webhooks.MaxPerTenant",
                 FeatureValueType.Numeric,
-                "-1",
+                "0",
                 "Communication",
-                "Maximum webhook subscriptions per tenant (-1 = unlimited)",
+                "Maximum webhook subscriptions per tenant (-1 = unlimited, 0 = none)",
                 "Max Webhooks",
                 "الحد الأقصى للخطافات",
                 "Quotas",
@@ -684,7 +684,7 @@ public static class FeatureSeeder
             F(
                 "Media.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Media",
                 "Enable media/file upload module",
                 "Media Module",
@@ -695,9 +695,9 @@ public static class FeatureSeeder
             F(
                 "Media.MaxStorageMB",
                 FeatureValueType.Numeric,
-                "1024",
+                "0",
                 "Media",
-                "Maximum storage per tenant in MB (-1 = unlimited)",
+                "Maximum storage per tenant in MB (-1 = unlimited, 0 = none)",
                 "Max Storage (MB)",
                 "الحد الأقصى للتخزين (ميجا)",
                 "Quotas",
@@ -706,7 +706,7 @@ public static class FeatureSeeder
             F(
                 "Media.MaxFileSizeMB",
                 FeatureValueType.Numeric,
-                "50",
+                "0",
                 "Media",
                 "Maximum single file upload size in MB",
                 "Max File Size (MB)",
@@ -717,7 +717,7 @@ public static class FeatureSeeder
             F(
                 "Media.ImageProcessing.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Media",
                 "Enable image resizing and thumbnail generation",
                 "Image Processing",
@@ -744,7 +744,7 @@ public static class FeatureSeeder
             F(
                 "Entitlements.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Entitlements",
                 "Enable entitlements management module",
                 "Entitlements Module",
@@ -755,7 +755,7 @@ public static class FeatureSeeder
             F(
                 "Entitlements.Editions.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Entitlements",
                 "Enable edition management",
                 "Edition Management",
@@ -766,7 +766,7 @@ public static class FeatureSeeder
             F(
                 "Entitlements.Features.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Entitlements",
                 "Enable feature catalog management (create/update/delete features)",
                 "Feature Management",
@@ -777,7 +777,7 @@ public static class FeatureSeeder
             F(
                 "Entitlements.Subscriptions.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Entitlements",
                 "Enable subscription assignment to tenants",
                 "Subscription Management",
@@ -788,7 +788,7 @@ public static class FeatureSeeder
             F(
                 "Entitlements.TenantOverrides.Enabled",
                 FeatureValueType.Boolean,
-                "true",
+                "false",
                 "Entitlements",
                 "Enable per-tenant feature overrides beyond edition defaults",
                 "Tenant Feature Overrides",

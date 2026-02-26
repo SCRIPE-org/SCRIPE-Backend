@@ -67,10 +67,21 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
 
         foreach (var feature in allFeatures)
         {
-            // Use the explicit override if provided, otherwise use the "disabled" default
-            var value = overrides.TryGetValue(feature.Id, out var overrideValue)
-                ? overrideValue
-                : GetDisabledDefault(feature.ValueType);
+            // Use the explicit override if provided, otherwise use the feature's default value
+            string value;
+            if (overrides.TryGetValue(feature.Id, out var overrideValue))
+            {
+                value = overrideValue;
+            }
+            else
+            {
+                // Use the feature's own default value from the catalog (set by FeatureSeeder)
+                value = feature.DefaultValue;
+            }
+
+            // Guard: Oracle treats "" as NULL → ensure non-null value for the DB column
+            if (string.IsNullOrEmpty(value))
+                value = GetSafeDefault(feature.ValueType);
 
             edition.Features.Add(
                 new EditionFeature
@@ -91,15 +102,16 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
     }
 
     /// <summary>
-    /// Returns the "disabled" default for each value type:
-    /// Boolean → "false", Numeric → "0", String → ""
+    /// Returns a safe non-null default for each value type.
+    /// Oracle treats "" as NULL, so String types get a space placeholder.
     /// </summary>
-    private static string GetDisabledDefault(FeatureValueType type) =>
+    private static string GetSafeDefault(FeatureValueType type) =>
         type switch
         {
             FeatureValueType.Boolean => "false",
             FeatureValueType.Numeric => "0",
-            _ => "",
+            FeatureValueType.String => " ",
+            _ => "false",
         };
 }
 
