@@ -71,37 +71,59 @@ public class BundleRepository : Repository<Bundle, Guid>, IBundleRepository
     }
 
     /// <summary>
-    /// Get bundle by ID with tracked PermissionRules and FeatureRules loaded.
-    /// Required for UpdateBundleCommandHandler to properly replace rules.
+    /// Atomically replace ALL permission + feature rules for a bundle.
+    /// Uses raw SQL DELETE (bypasses soft-delete interceptor) + EF Add for new rows.
     /// </summary>
-    public override async Task<Bundle?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    public async Task ReplaceRulesAsync(
+        Guid bundleId,
+        IReadOnlyList<(string PermissionCode, string Mode)> permissionRules,
+        IReadOnlyList<(string FeatureName, string Value)> featureRules,
+        CancellationToken ct = default
+    )
     {
-        return await DbSet
-            .Include(b => b.PermissionRules.Where(r => !r.IsDeleted))
-            .Include(b => b.FeatureRules.Where(r => !r.IsDeleted))
-            .Where(e => !e.IsDeleted)
-            .FirstOrDefaultAsync(b => b.Id == id, ct);
-    }
+        // 1. Hard-delete ALL existing rules via raw SQL (bypasses soft-delete interceptor)
+        await Context.Database.ExecuteSqlRawAsync(
+            "DELETE FROM \"BundlePermissionRules\" WHERE \"BundleId\" = {0}",
+            new object[] { bundleId },
+            ct
+        );
+        await Context.Database.ExecuteSqlRawAsync(
+            "DELETE FROM \"BundleFeatureRules\" WHERE \"BundleId\" = {0}",
+            new object[] { bundleId },
+            ct
+        );
 
-    /// <summary>
-    /// Physically hard-delete a child rule entity using raw SQL.
-    /// This bypasses the SaveChanges soft-delete interceptor, which would
-    /// otherwise convert the delete to a soft-delete (IsDeleted=true),
-    /// violating the UNIQUE index on {BundleId, PermissionCode/FeatureName}.
-    /// </summary>
-    public void HardDeleteRule<T>(T rule)
-        where T : class
-    {
-        // Detach so it won't be touched by change tracker / interceptor
-        var entry = Context.Entry(rule);
-        var id = entry.Property("Id").CurrentValue;
-        entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
+        // 2. Insert new rules via EF (gets proper audit fields through SaveChanges interceptor)
+        foreach (var (permCode, mode) in permissionRules)
+        {
+            Context
+                .Set<BundlePermissionRule>()
+                .Add(
+                    new BundlePermissionRule
+                    {
+                        Id = Guid.NewGuid(),
+                        BundleId = bundleId,
+                        PermissionCode = permCode,
+                        Mode = mode,
+                        IsActive = true,
+                    }
+                );
+        }
 
-        var tableName =
-            typeof(T) == typeof(BundlePermissionRule)
-                ? "\"BundlePermissionRules\""
-                : "\"BundleFeatureRules\"";
-
-        Context.Database.ExecuteSqlRaw($"DELETE FROM {tableName} WHERE \"Id\" = {{0}}", id!);
+        foreach (var (featName, value) in featureRules)
+        {
+            Context
+                .Set<BundleFeatureRule>()
+                .Add(
+                    new BundleFeatureRule
+                    {
+                        Id = Guid.NewGuid(),
+                        BundleId = bundleId,
+                        FeatureName = featName,
+                        Value = value,
+                        IsActive = true,
+                    }
+                );
+        }
     }
 }

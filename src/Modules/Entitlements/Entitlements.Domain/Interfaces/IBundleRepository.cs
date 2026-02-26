@@ -22,7 +22,14 @@ public interface IBundleRepository : IRepository<Bundle, Guid>
     /// <summary>Get a bundle with all its rules eagerly loaded.</summary>
     Task<Bundle?> GetWithRulesAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Physically hard-delete a child rule entity from the database (bypasses soft-delete).</summary>
-    void HardDeleteRule<T>(T rule)
-        where T : class;
+    /// <summary>
+    /// Atomically replace ALL permission + feature rules for a bundle using raw SQL.
+    /// Bypasses the EF change tracker and soft-delete interceptor entirely.
+    /// </summary>
+    Task ReplaceRulesAsync(
+        Guid bundleId,
+        IReadOnlyList<(string PermissionCode, string Mode)> permissionRules,
+        IReadOnlyList<(string FeatureName, string Value)> featureRules,
+        CancellationToken ct = default
+    );
 }

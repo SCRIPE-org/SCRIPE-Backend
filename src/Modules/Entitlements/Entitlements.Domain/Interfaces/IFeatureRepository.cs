@@ -26,4 +26,7 @@ public interface IFeatureRepository : IRepository<Entity, Guid>
 
     /// <summary>Get all features for a given module (e.g. "Identity").</summary>
     Task<IReadOnlyList<Entity>> GetByModuleAsync(string module, CancellationToken ct = default);
+
+    /// <summary>Get ALL active (non-deleted) features. Used for edition auto-initialization.</summary>
+    Task<IReadOnlyList<Entity>> GetAllActiveAsync(CancellationToken ct = default);
 }

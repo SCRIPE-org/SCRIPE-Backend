@@ -93,6 +93,7 @@ public sealed class UpdateBundleCommandHandler(
                 l["entity.invalidId", new { entity = l.Entity("bundle") }]
             );
 
+        // Load bundle WITHOUT navigation properties — just the parent entity
         var bundle = await bundleRepo.GetByIdAsync(id, ct);
 
         if (bundle is null || bundle.IsDeleted)
@@ -104,58 +105,18 @@ public sealed class UpdateBundleCommandHandler(
                 l["System bundles cannot be modified."]
             );
 
+        // Update metadata
         bundle.DisplayNameEn = request.DisplayNameEn ?? bundle.DisplayNameEn;
         bundle.DisplayNameAr = request.DisplayNameAr ?? bundle.DisplayNameAr;
         bundle.Description = request.Description ?? bundle.Description;
 
-        // Replace permission rules if provided.
-        // IMPORTANT: We physically delete old rules via EF Remove (not soft-delete)
-        // because a UNIQUE index on {BundleId, PermissionCode} prevents having
-        // both a soft-deleted and a new row with the same key combination.
-        if (request.PermissionRules is not null)
-        {
-            var oldPermRules = bundle.PermissionRules.ToList();
-            foreach (var rule in oldPermRules)
-                bundleRepo.HardDeleteRule(rule);
-            bundle.PermissionRules.Clear();
+        // Replace rules atomically via raw SQL (bypasses soft-delete interceptor)
+        var permRules = (request.PermissionRules ?? [])
+            .Select(r => (r.PermissionCode, r.Mode))
+            .ToList();
+        var featRules = (request.FeatureRules ?? []).Select(r => (r.FeatureName, r.Value)).ToList();
 
-            foreach (var rule in request.PermissionRules)
-            {
-                bundle.PermissionRules.Add(
-                    new BundlePermissionRule
-                    {
-                        Id = Guid.NewGuid(),
-                        BundleId = bundle.Id,
-                        PermissionCode = rule.PermissionCode,
-                        Mode = rule.Mode,
-                        IsActive = true,
-                    }
-                );
-            }
-        }
-
-        // Replace feature rules if provided (same UNIQUE index issue on {BundleId, FeatureName}).
-        if (request.FeatureRules is not null)
-        {
-            var oldFeatRules = bundle.FeatureRules.ToList();
-            foreach (var rule in oldFeatRules)
-                bundleRepo.HardDeleteRule(rule);
-            bundle.FeatureRules.Clear();
-
-            foreach (var rule in request.FeatureRules)
-            {
-                bundle.FeatureRules.Add(
-                    new BundleFeatureRule
-                    {
-                        Id = Guid.NewGuid(),
-                        BundleId = bundle.Id,
-                        FeatureName = rule.FeatureName,
-                        Value = rule.Value,
-                        IsActive = true,
-                    }
-                );
-            }
-        }
+        await bundleRepo.ReplaceRulesAsync(id, permRules, featRules, ct);
 
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

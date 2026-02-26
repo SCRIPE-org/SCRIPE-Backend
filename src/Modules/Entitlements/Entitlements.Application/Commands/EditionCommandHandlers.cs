@@ -45,34 +45,43 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             DisplayNameEn = request.DisplayNameEn,
             DisplayNameAr = request.DisplayNameAr,
             Description = request.Description,
-            IsSystem = false, // User-created editions are never system editions
+            IsSystem = false,
             IsActive = true,
         };
 
-        // Add initial feature values if provided
+        // Auto-initialize ALL features with disabled/zero defaults.
+        // Every edition starts with everything OFF — admin must explicitly enable what they want.
+        var allFeatures = await _featureRepo.GetAllActiveAsync(ct);
+
+        // Build a lookup of explicit overrides from request
+        var overrides = new Dictionary<Guid, string>();
         if (request.Features is { Count: > 0 })
         {
             foreach (var featureReq in request.Features)
             {
                 var featureId = _idEncryption.Decrypt(featureReq.FeatureId);
-                if (featureId == Guid.Empty)
-                    continue;
-
-                var feature = await _featureRepo.GetByIdAsync(featureId, ct);
-                if (feature == null || feature.IsDeleted)
-                    continue;
-
-                edition.Features.Add(
-                    new EditionFeature
-                    {
-                        Id = Guid.NewGuid(),
-                        EditionId = edition.Id,
-                        FeatureId = featureId,
-                        Value = featureReq.Value,
-                        IsActive = true,
-                    }
-                );
+                if (featureId != Guid.Empty)
+                    overrides[featureId] = featureReq.Value;
             }
+        }
+
+        foreach (var feature in allFeatures)
+        {
+            // Use the explicit override if provided, otherwise use the "disabled" default
+            var value = overrides.TryGetValue(feature.Id, out var overrideValue)
+                ? overrideValue
+                : GetDisabledDefault(feature.ValueType);
+
+            edition.Features.Add(
+                new EditionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    EditionId = edition.Id,
+                    FeatureId = feature.Id,
+                    Value = value,
+                    IsActive = true,
+                }
+            );
         }
 
         await _editionRepo.AddAsync(edition, ct);
@@ -80,6 +89,18 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
 
         return _idEncryption.Encrypt(edition.Id);
     }
+
+    /// <summary>
+    /// Returns the "disabled" default for each value type:
+    /// Boolean → "false", Numeric → "0", String → ""
+    /// </summary>
+    private static string GetDisabledDefault(FeatureValueType type) =>
+        type switch
+        {
+            FeatureValueType.Boolean => "false",
+            FeatureValueType.Numeric => "0",
+            _ => "",
+        };
 }
 
 /// <summary>Handler for UpdateEditionCommand.</summary>

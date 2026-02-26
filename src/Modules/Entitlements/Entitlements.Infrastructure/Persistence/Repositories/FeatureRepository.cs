@@ -67,4 +67,12 @@ public class FeatureRepository : Repository<Entity, Guid>, IFeatureRepository
             .OrderBy(e => e.Name)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Entity>> GetAllActiveAsync(CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Where(e => !e.IsDeleted)
+            .OrderBy(e => e.SortOrder)
+            .ToListAsync(ct);
+    }
 }
