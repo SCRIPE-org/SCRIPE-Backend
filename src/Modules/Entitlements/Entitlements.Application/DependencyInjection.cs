@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddTransient<EditionFeatureIdResolver>();
         services.AddTransient<EditionFeatureFeatureIdResolver>();
         services.AddTransient<SubscriptionIdResolver>();
+        services.AddTransient<EditionBundleBundleIdResolver>();
         services.AddTransient<SubscriptionTenantIdResolver>();
         services.AddTransient<SubscriptionEditionIdResolver>();
         services.AddTransient<OverrideIdResolver>();
