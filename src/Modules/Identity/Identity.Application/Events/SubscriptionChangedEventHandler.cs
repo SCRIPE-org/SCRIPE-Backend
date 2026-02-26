@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Events;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -10,23 +11,30 @@ namespace Identity.Application.Events;
 /// <summary>
 /// Handles the SubscriptionChangedEvent emitted by the Entitlements module.
 /// Updates the tenant's permissions in the Identity module based on the new subscription.
+/// Also auto-syncs the tenant's super admin role to have all available permissions.
 /// </summary>
 public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<SubscriptionChangedEvent>
 {
     private readonly ITenantPermissionManager _tenantPermissionManager;
+    private readonly ITenantPermissionRepository _tenantPermissionRepo;
     private readonly ITenantRepository _tenantRepository;
+    private readonly IRoleRepository _roleRepository;
     private readonly Core.Domain.Abstractions.IUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionChangedEventHandler> _logger;
 
     public SubscriptionChangedEventHandler(
         ITenantPermissionManager tenantPermissionManager,
+        ITenantPermissionRepository tenantPermissionRepo,
         ITenantRepository tenantRepository,
+        IRoleRepository roleRepository,
         Core.Domain.Abstractions.IUnitOfWork unitOfWork,
         ILogger<SubscriptionChangedEventHandler> logger
     )
     {
         _tenantPermissionManager = tenantPermissionManager;
+        _tenantPermissionRepo = tenantPermissionRepo;
         _tenantRepository = tenantRepository;
+        _roleRepository = roleRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -52,9 +60,6 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
             {
                 tenant.EditionName = @event.EditionName;
                 tenant.EditionEndDate = @event.EndDate;
-                // Since this runs in a MediatR handler during an HTTP request,
-                // the wrapping unit of work might not be active if this is handled asynchronously.
-                // We'll call save directly to be safe.
                 _tenantRepository.Update(tenant);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
             }
@@ -108,6 +113,13 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                     @event.BundleExpansions.Count
                 );
             }
+
+            // ══════════════════════════════════════════════════════════════════
+            //  AUTO-SYNC SUPER ADMIN ROLE PERMISSIONS
+            //  After syncing TenantPermissions, grant ALL tenant permissions
+            //  to the tenant's super admin role.
+            // ══════════════════════════════════════════════════════════════════
+            await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -120,5 +132,66 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
             // Re-throw to let MediatR or the outbox handle it, depending on the architecture
             throw;
         }
+    }
+
+    /// <summary>
+    /// Auto-syncs the tenant's super admin role to have ALL tenant permissions.
+    /// Pattern: find role → unlock → nuke old perms → add all new → lock.
+    /// </summary>
+    private async Task SyncSuperAdminRolePermissionsAsync(Guid tenantId, CancellationToken ct)
+    {
+        var superAdminRole = await _roleRepository.GetTenantSuperAdminRoleAsync(tenantId, ct);
+        if (superAdminRole == null)
+        {
+            _logger.LogWarning(
+                "No super admin role found for Tenant {TenantId} — skipping role permission sync",
+                tenantId
+            );
+            return;
+        }
+
+        // Get all tenant permission IDs (the full pool)
+        var tenantPermissionIds = await _tenantPermissionRepo.GetPermissionIdsForTenantAsync(
+            tenantId,
+            ct
+        );
+        var permIdList = tenantPermissionIds.ToList();
+
+        // Unlock → Nuke → Add → Lock
+        // 1. Unlock the role so Guardian triggers don't block permission changes
+        var trackedRole = await _roleRepository.GetByIdAsync(superAdminRole.Id, ct);
+        if (trackedRole == null)
+            return;
+
+        trackedRole.IsPermissionLocked = false;
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        // 2. Remove all existing role permissions
+        await _roleRepository.RemoveAllPermissionsDirectAsync(superAdminRole.Id, ct);
+
+        // 3. Add all tenant permissions to the super admin role
+        if (permIdList.Count > 0)
+        {
+            var newRolePermissions = permIdList.Select(permId => new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = superAdminRole.Id,
+                PermissionId = permId,
+                ScopeOverride = "hierarchy", // Super admin sees all children
+                RestrictedFieldsJson = "[]",
+            });
+
+            await _roleRepository.AddPermissionsDirectAsync(newRolePermissions, ct);
+        }
+
+        // 4. Re-lock the role
+        trackedRole.IsPermissionLocked = true;
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Synced super admin role for Tenant {TenantId}: {Count} permissions assigned",
+            tenantId,
+            permIdList.Count
+        );
     }
 }
