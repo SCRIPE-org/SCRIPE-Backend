@@ -78,7 +78,7 @@ public sealed class GetEditionByIdQueryHandler : IQueryHandler<GetEditionByIdQue
                 _l["entity.invalidId", new { entity = _l.Entity("edition") }]
             );
 
-        var edition = await _editionRepo.GetWithFeaturesAndBundlesAsync(id, ct);
+        var edition = await _editionRepo.GetWithFeaturesAsync(id, ct);
         if (edition == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 

@@ -24,26 +24,6 @@ public class EditionMappingProfile : Profile
             )
             .ForMember(d => d.FeatureId, opt => opt.MapFrom<EditionFeatureFeatureIdResolver>());
 
-        // EditionBundle -> EditionBundleDto
-        CreateMap<EditionBundle, EditionBundleDto>()
-            .ConstructUsing(
-                (src, ctx) =>
-                    new EditionBundleDto(
-                        ctx.Mapper.Map<string>(src.BundleId),
-                        src.Bundle.Name,
-                        src.Bundle.DisplayNameEn,
-                        src.Bundle.DisplayNameAr,
-                        src.Bundle.Description,
-                        src.Bundle.PermissionRules != null
-                            ? src.Bundle.PermissionRules.Count(r => !r.IsDeleted)
-                            : 0,
-                        src.Bundle.FeatureRules != null
-                            ? src.Bundle.FeatureRules.Count(r => !r.IsDeleted)
-                            : 0
-                    )
-            )
-            .ForMember(d => d.BundleId, opt => opt.MapFrom<EditionBundleBundleIdResolver>());
-
         // Edition -> EditionResponse
         CreateMap<Edition, EditionResponse>()
             .ConstructUsing(
@@ -61,11 +41,6 @@ public class EditionMappingProfile : Profile
                             : null,
                         ctx.Mapper.Map<List<EditionFeatureDto>>(
                             src.Features.Where(ef => !ef.IsDeleted)
-                        ),
-                        ctx.Mapper.Map<List<EditionBundleDto>>(
-                            src.Bundles != null
-                                ? src.Bundles.Where(eb => !eb.IsDeleted)
-                                : Enumerable.Empty<EditionBundle>()
                         ),
                         src.CreatedAt,
                         src.ModifiedAt

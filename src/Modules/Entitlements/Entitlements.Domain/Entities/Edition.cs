@@ -40,5 +40,4 @@ public class Edition : AuditableEntity<Guid>
     public ICollection<EditionFeature> Features { get; set; } = new List<EditionFeature>();
     public ICollection<TenantSubscription> Subscriptions { get; set; } =
         new List<TenantSubscription>();
-    public ICollection<EditionBundle> Bundles { get; set; } = new List<EditionBundle>();
 }

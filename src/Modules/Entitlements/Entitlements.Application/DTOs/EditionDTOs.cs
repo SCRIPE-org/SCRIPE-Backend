@@ -11,7 +11,6 @@ public sealed record EditionResponse(
     bool IsRetired,
     string? CreatedByTenantId,
     List<EditionFeatureDto> Features,
-    List<EditionBundleDto> Bundles,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );
@@ -34,15 +33,4 @@ public sealed record EditionFeatureDto(
     string FeatureName,
     string Value,
     string ValueType
-);
-
-/// <summary>DTO for a bundle attached to an edition.</summary>
-public sealed record EditionBundleDto(
-    string BundleId,
-    string BundleName,
-    string? DisplayNameEn,
-    string? DisplayNameAr,
-    string? Description,
-    int PermissionRuleCount,
-    int FeatureRuleCount
 );

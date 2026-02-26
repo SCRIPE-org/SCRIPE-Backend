@@ -1,17 +1,24 @@
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Entitlements.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Seeds default editions (Free, Standard) on application startup.
+/// Seeds default editions (Free, Standard, Enterprise) on application startup.
 /// Uses upsert logic — safe to run multiple times (idempotent).
 /// Editions are only created if no editions exist yet.
+///
+/// Feature names MUST match exactly those in FeatureSeeder.
+///
+/// ┌──────────────────────────────────────────────────────────────┐
+/// │  EDITION TIERS — graduated capabilities                      │
+/// │  Free       → trial/evaluation, low quotas, basic modules   │
+/// │  Standard   → production use, generous quotas, most features │
+/// │  Enterprise → unlimited, all modules, all security           │
+/// └──────────────────────────────────────────────────────────────┘
 /// </summary>
 public static class EditionSeeder
 {
@@ -36,56 +43,43 @@ public static class EditionSeeder
         var allFeatures = await featureRepo.GetAllAsync();
         var featureByName = allFeatures.Where(f => !f.IsDeleted).ToDictionary(f => f.Name, f => f);
 
-        // Seed Free edition
+        // ── Seed Free Edition ──
         var freeEdition = CreateEdition(
             "Free",
             "Free",
             "مجاني",
-            "Basic free plan with limited features.",
+            "Basic free plan with limited features and low quotas. Ideal for trial and evaluation.",
             GetFreeFeatureValues(featureByName)
         );
 
-        // Seed Standard edition
+        // ── Seed Standard Edition ──
         var standardEdition = CreateEdition(
             "Standard",
             "Standard",
             "قياسي",
-            "Standard plan with generous feature limits.",
+            "Standard plan with generous quotas, full communication suite, and most security features enabled.",
             GetStandardFeatureValues(featureByName)
+        );
+
+        // ── Seed Enterprise Edition ──
+        var enterpriseEdition = CreateEdition(
+            "Enterprise",
+            "Enterprise",
+            "المؤسسات",
+            "Full-featured enterprise plan with unlimited quotas, all modules, all security features, and multi-level tenancy.",
+            GetEnterpriseFeatureValues(featureByName)
         );
 
         await editionRepo.AddAsync(freeEdition);
         await editionRepo.AddAsync(standardEdition);
+        await editionRepo.AddAsync(enterpriseEdition);
         await unitOfWork.SaveChangesAsync();
 
-        // ── Attach Bundles to Standard Edition ──
-        var dbContext = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
-        var bundlesToAttach = new[] { "Packages.AdminFull", "Packages.TenantManagement" };
-        var bundles = await dbContext
-            .Bundles.Where(b => bundlesToAttach.Contains(b.Name) && !b.IsDeleted)
-            .ToListAsync();
-
-        foreach (var bundle in bundles)
-        {
-            await dbContext.EditionBundles.AddAsync(
-                new EditionBundle
-                {
-                    Id = Guid.NewGuid(),
-                    EditionId = standardEdition.Id,
-                    BundleId = bundle.Id,
-                    IsActive = true,
-                }
-            );
-        }
-
-        if (bundles.Count > 0)
-            await dbContext.SaveChangesAsync();
-
         logger.LogInformation(
-            "EditionSeeder: Created 2 default editions (Free: {FreeFeatures} features, Standard: {StandardFeatures} features, {BundleCount} bundles attached to Standard)",
+            "EditionSeeder: Created 3 default editions — Free ({Free}), Standard ({Standard}), Enterprise ({Enterprise}) features",
             freeEdition.Features.Count,
             standardEdition.Features.Count,
-            bundles.Count
+            enterpriseEdition.Features.Count
         );
     }
 
@@ -99,7 +93,6 @@ public static class EditionSeeder
     {
         var editionId = Guid.NewGuid();
 
-        // Set EditionId on all features
         foreach (var f in features)
             f.EditionId = editionId;
 
@@ -117,33 +110,96 @@ public static class EditionSeeder
         };
     }
 
+    // ═══════════════════════════════════════════════════════════════════════
+    //  FREE TIER  —  Limited modules, low quotas, no advanced security
+    // ═══════════════════════════════════════════════════════════════════════
+
     private static List<EditionFeature> GetFreeFeatureValues(Dictionary<string, Feature> features)
     {
         var values = new Dictionary<string, string>
         {
-            ["Identity.Enabled"] = "true",
-            ["Identity.MaxAdminsPerTenant"] = "5",
-            ["Identity.MaxRolesPerTenant"] = "3",
-            ["Identity.MaxDirectChildren"] = "0",
-            ["Identity.Require2FA"] = "false",
-            ["Identity.AuditRetentionDays"] = "30",
-            ["Identity.UserGroups"] = "false",
-            // Granular Identity features (disabled on Free)
+            // ── Identity: Admin Management ──
+            ["Identity.Admins.Enabled"] = "true",
+            ["Identity.Admins.MaxPerTenant"] = "3",
+            ["Identity.Admins.Transfer.Enabled"] = "false",
+            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            // ── Identity: User Management ──
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "10",
+            ["Identity.Users.Unlock.Enabled"] = "true",
+            // ── Identity: Role Management ──
+            ["Identity.Roles.Enabled"] = "true",
+            ["Identity.Roles.MaxPerTenant"] = "3",
+            ["Identity.Roles.Clone.Enabled"] = "false",
+            // ── Identity: User Groups ──
+            ["Identity.UserGroups.Enabled"] = "false",
+            ["Identity.UserGroups.MaxPerTenant"] = "0",
+            ["Identity.UserGroups.Restrictions.Enabled"] = "false",
+            // ── Identity: Security ──
             ["Identity.Impersonation.Enabled"] = "false",
             ["Identity.DrillDown.Enabled"] = "false",
             ["Identity.BulkOperations.Enabled"] = "false",
             ["Identity.CascadeDelete.Enabled"] = "false",
-            ["Communication.Enabled"] = "true",
-            ["Communication.EmailTemplates"] = "false",
-            ["Communication.Webhooks"] = "false",
-            ["Media.Enabled"] = "true",
-            ["Media.MaxStorageMB"] = "256",
+            ["Identity.Require2FA"] = "false",
+            ["Identity.PasswordPolicy.MinLength"] = "6",
+            ["Identity.Login.MaxAttempts"] = "5",
+            ["Identity.Session.TimeoutMinutes"] = "30",
+            ["Identity.Session.MaxConcurrent"] = "2",
+            ["Identity.SecurityPage.Enabled"] = "true",
+            // ── Identity: Audit ──
+            ["Identity.Audit.Enabled"] = "true",
+            ["Identity.Audit.RetentionDays"] = "30",
+            ["Identity.Audit.Export.Enabled"] = "false",
+            // ── Identity: RecycleBin ──
+            ["Identity.RecycleBin.Enabled"] = "true",
+            // ── Identity: Notifications ──
+            ["Identity.Notifications.Enabled"] = "true",
+            ["Identity.Notifications.MaxPerDay"] = "50",
+            // ── Identity: Menu & Dashboard ──
+            ["Identity.MenuCustomization.Enabled"] = "false",
+            ["Identity.Dashboard.Enabled"] = "true",
+            ["Identity.Dashboard.ExportReports.Enabled"] = "false",
+
+            // ── Tenancy ──
+            ["Tenancy.Enabled"] = "true",
+            ["Tenancy.MaxDirectChildren"] = "0",
             ["Tenancy.MaxDepth"] = "1",
             ["Tenancy.RetailerEditions"] = "false",
+            ["Tenancy.Settings.Enabled"] = "true",
+            ["Tenancy.PermissionCustomize.Enabled"] = "false",
+            ["Tenancy.Logo.Enabled"] = "false",
+            ["Tenancy.Branding.Enabled"] = "false",
+            ["Tenancy.CustomDomain.Enabled"] = "false",
+
+            // ── Communication ──
+            ["Communication.Enabled"] = "true",
+            ["Communication.EmailTemplates.Enabled"] = "false",
+            ["Communication.EmailTemplates.MaxPerTenant"] = "0",
+            ["Communication.ManualEmails.Enabled"] = "false",
+            ["Communication.ManualEmails.MaxPerDay"] = "0",
+            ["Communication.Webhooks.Enabled"] = "false",
+            ["Communication.Webhooks.MaxPerTenant"] = "0",
+
+            // ── Media ──
+            ["Media.Enabled"] = "true",
+            ["Media.MaxStorageMB"] = "256",
+            ["Media.MaxFileSizeMB"] = "10",
+            ["Media.ImageProcessing.Enabled"] = "false",
+            ["Media.AllowedTypes"] = "image/*,application/pdf",
+
+            // ── Entitlements ──
+            ["Entitlements.Enabled"] = "false",
+            ["Entitlements.Editions.Enabled"] = "false",
+            ["Entitlements.Subscriptions.Enabled"] = "false",
+            ["Entitlements.TenantOverrides.Enabled"] = "false",
         };
 
         return BuildFeatures(features, values);
     }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    //  STANDARD TIER  —  Most modules enabled, moderate quotas, core security
+    // ═══════════════════════════════════════════════════════════════════════
 
     private static List<EditionFeature> GetStandardFeatureValues(
         Dictionary<string, Feature> features
@@ -151,25 +207,169 @@ public static class EditionSeeder
     {
         var values = new Dictionary<string, string>
         {
-            ["Identity.Enabled"] = "true",
-            ["Identity.MaxAdminsPerTenant"] = "50",
-            ["Identity.MaxRolesPerTenant"] = "10",
-            ["Identity.MaxDirectChildren"] = "5",
-            ["Identity.Require2FA"] = "false",
-            ["Identity.AuditRetentionDays"] = "90",
-            ["Identity.UserGroups"] = "true",
-            // Granular Identity features (enabled on Standard)
+            // ── Identity: Admin Management ──
+            ["Identity.Admins.Enabled"] = "true",
+            ["Identity.Admins.MaxPerTenant"] = "25",
+            ["Identity.Admins.Transfer.Enabled"] = "false",
+            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            // ── Identity: User Management ──
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "100",
+            ["Identity.Users.Unlock.Enabled"] = "true",
+            // ── Identity: Role Management ──
+            ["Identity.Roles.Enabled"] = "true",
+            ["Identity.Roles.MaxPerTenant"] = "10",
+            ["Identity.Roles.Clone.Enabled"] = "true",
+            // ── Identity: User Groups ──
+            ["Identity.UserGroups.Enabled"] = "true",
+            ["Identity.UserGroups.MaxPerTenant"] = "10",
+            ["Identity.UserGroups.Restrictions.Enabled"] = "true",
+            // ── Identity: Security ──
             ["Identity.Impersonation.Enabled"] = "true",
             ["Identity.DrillDown.Enabled"] = "true",
             ["Identity.BulkOperations.Enabled"] = "true",
             ["Identity.CascadeDelete.Enabled"] = "false",
-            ["Communication.Enabled"] = "true",
-            ["Communication.EmailTemplates"] = "true",
-            ["Communication.Webhooks"] = "true",
-            ["Media.Enabled"] = "true",
-            ["Media.MaxStorageMB"] = "5120",
+            ["Identity.Require2FA"] = "false",
+            ["Identity.PasswordPolicy.MinLength"] = "8",
+            ["Identity.Login.MaxAttempts"] = "5",
+            ["Identity.Session.TimeoutMinutes"] = "60",
+            ["Identity.Session.MaxConcurrent"] = "5",
+            ["Identity.SecurityPage.Enabled"] = "true",
+            // ── Identity: Audit ──
+            ["Identity.Audit.Enabled"] = "true",
+            ["Identity.Audit.RetentionDays"] = "90",
+            ["Identity.Audit.Export.Enabled"] = "true",
+            // ── Identity: RecycleBin ──
+            ["Identity.RecycleBin.Enabled"] = "true",
+            // ── Identity: Notifications ──
+            ["Identity.Notifications.Enabled"] = "true",
+            ["Identity.Notifications.MaxPerDay"] = "500",
+            // ── Identity: Menu & Dashboard ──
+            ["Identity.MenuCustomization.Enabled"] = "true",
+            ["Identity.Dashboard.Enabled"] = "true",
+            ["Identity.Dashboard.ExportReports.Enabled"] = "true",
+
+            // ── Tenancy ──
+            ["Tenancy.Enabled"] = "true",
+            ["Tenancy.MaxDirectChildren"] = "5",
             ["Tenancy.MaxDepth"] = "3",
             ["Tenancy.RetailerEditions"] = "false",
+            ["Tenancy.Settings.Enabled"] = "true",
+            ["Tenancy.PermissionCustomize.Enabled"] = "true",
+            ["Tenancy.Logo.Enabled"] = "true",
+            ["Tenancy.Branding.Enabled"] = "false",
+            ["Tenancy.CustomDomain.Enabled"] = "false",
+
+            // ── Communication ──
+            ["Communication.Enabled"] = "true",
+            ["Communication.EmailTemplates.Enabled"] = "true",
+            ["Communication.EmailTemplates.MaxPerTenant"] = "25",
+            ["Communication.ManualEmails.Enabled"] = "true",
+            ["Communication.ManualEmails.MaxPerDay"] = "100",
+            ["Communication.Webhooks.Enabled"] = "true",
+            ["Communication.Webhooks.MaxPerTenant"] = "10",
+
+            // ── Media ──
+            ["Media.Enabled"] = "true",
+            ["Media.MaxStorageMB"] = "5120",
+            ["Media.MaxFileSizeMB"] = "50",
+            ["Media.ImageProcessing.Enabled"] = "true",
+            ["Media.AllowedTypes"] = "image/*,application/pdf,text/*",
+
+            // ── Entitlements ──
+            ["Entitlements.Enabled"] = "false",
+            ["Entitlements.Editions.Enabled"] = "false",
+            ["Entitlements.Subscriptions.Enabled"] = "false",
+            ["Entitlements.TenantOverrides.Enabled"] = "false",
+        };
+
+        return BuildFeatures(features, values);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    //  ENTERPRISE TIER  —  Everything enabled, unlimited quotas, all security
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private static List<EditionFeature> GetEnterpriseFeatureValues(
+        Dictionary<string, Feature> features
+    )
+    {
+        var values = new Dictionary<string, string>
+        {
+            // ── Identity: Admin Management ──
+            ["Identity.Admins.Enabled"] = "true",
+            ["Identity.Admins.MaxPerTenant"] = "-1",
+            ["Identity.Admins.Transfer.Enabled"] = "true",
+            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            // ── Identity: User Management ──
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "-1",
+            ["Identity.Users.Unlock.Enabled"] = "true",
+            // ── Identity: Role Management ──
+            ["Identity.Roles.Enabled"] = "true",
+            ["Identity.Roles.MaxPerTenant"] = "-1",
+            ["Identity.Roles.Clone.Enabled"] = "true",
+            // ── Identity: User Groups ──
+            ["Identity.UserGroups.Enabled"] = "true",
+            ["Identity.UserGroups.MaxPerTenant"] = "-1",
+            ["Identity.UserGroups.Restrictions.Enabled"] = "true",
+            // ── Identity: Security ──
+            ["Identity.Impersonation.Enabled"] = "true",
+            ["Identity.DrillDown.Enabled"] = "true",
+            ["Identity.BulkOperations.Enabled"] = "true",
+            ["Identity.CascadeDelete.Enabled"] = "true",
+            ["Identity.Require2FA"] = "true",
+            ["Identity.PasswordPolicy.MinLength"] = "12",
+            ["Identity.Login.MaxAttempts"] = "3",
+            ["Identity.Session.TimeoutMinutes"] = "120",
+            ["Identity.Session.MaxConcurrent"] = "-1",
+            ["Identity.SecurityPage.Enabled"] = "true",
+            // ── Identity: Audit ──
+            ["Identity.Audit.Enabled"] = "true",
+            ["Identity.Audit.RetentionDays"] = "365",
+            ["Identity.Audit.Export.Enabled"] = "true",
+            // ── Identity: RecycleBin ──
+            ["Identity.RecycleBin.Enabled"] = "true",
+            // ── Identity: Notifications ──
+            ["Identity.Notifications.Enabled"] = "true",
+            ["Identity.Notifications.MaxPerDay"] = "-1",
+            // ── Identity: Menu & Dashboard ──
+            ["Identity.MenuCustomization.Enabled"] = "true",
+            ["Identity.Dashboard.Enabled"] = "true",
+            ["Identity.Dashboard.ExportReports.Enabled"] = "true",
+
+            // ── Tenancy ──
+            ["Tenancy.Enabled"] = "true",
+            ["Tenancy.MaxDirectChildren"] = "-1",
+            ["Tenancy.MaxDepth"] = "10",
+            ["Tenancy.RetailerEditions"] = "true",
+            ["Tenancy.Settings.Enabled"] = "true",
+            ["Tenancy.PermissionCustomize.Enabled"] = "true",
+            ["Tenancy.Logo.Enabled"] = "true",
+            ["Tenancy.Branding.Enabled"] = "true",
+            ["Tenancy.CustomDomain.Enabled"] = "true",
+
+            // ── Communication ──
+            ["Communication.Enabled"] = "true",
+            ["Communication.EmailTemplates.Enabled"] = "true",
+            ["Communication.EmailTemplates.MaxPerTenant"] = "-1",
+            ["Communication.ManualEmails.Enabled"] = "true",
+            ["Communication.ManualEmails.MaxPerDay"] = "-1",
+            ["Communication.Webhooks.Enabled"] = "true",
+            ["Communication.Webhooks.MaxPerTenant"] = "-1",
+
+            // ── Media ──
+            ["Media.Enabled"] = "true",
+            ["Media.MaxStorageMB"] = "-1",
+            ["Media.MaxFileSizeMB"] = "500",
+            ["Media.ImageProcessing.Enabled"] = "true",
+            ["Media.AllowedTypes"] = "*/*",
+
+            // ── Entitlements ──
+            ["Entitlements.Enabled"] = "true",
+            ["Entitlements.Editions.Enabled"] = "true",
+            ["Entitlements.Subscriptions.Enabled"] = "true",
+            ["Entitlements.TenantOverrides.Enabled"] = "true",
         };
 
         return BuildFeatures(features, values);

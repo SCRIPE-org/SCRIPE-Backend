@@ -39,21 +39,4 @@ public interface IEditionRepository : IRepository<Edition, Guid>
         Guid tenantId,
         CancellationToken ct = default
     );
-
-    /// <summary>
-    /// Get an edition with all its EditionBundle → Bundle → Rules eagerly loaded.
-    /// Used for Bundle expansion during provisioning.
-    /// </summary>
-    Task<Edition?> GetWithBundlesAsync(Guid id, CancellationToken ct = default);
-
-    /// <summary>
-    /// Get an edition with Features AND Bundles (with their rules) eagerly loaded.
-    /// Used by GetEditionByIdQuery for the detail page.
-    /// </summary>
-    Task<Edition?> GetWithFeaturesAndBundlesAsync(Guid id, CancellationToken ct = default);
-
-    /// <summary>
-    /// Get an edition with Bundles tracked for mutation (soft delete).
-    /// </summary>
-    Task<Edition?> GetWithBundlesTrackedAsync(Guid id, CancellationToken ct = default);
 }

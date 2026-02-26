@@ -77,20 +77,6 @@ public class EditionFeatureFeatureIdResolver : BaseIdResolver<EditionFeature>
     ) => EncryptId(src.FeatureId);
 }
 
-// ============ EDITION BUNDLE ============
-public class EditionBundleBundleIdResolver : BaseIdResolver<EditionBundle>
-{
-    public EditionBundleBundleIdResolver(IIdEncryptionService idEncryption)
-        : base(idEncryption) { }
-
-    public override string Resolve(
-        EditionBundle src,
-        object dest,
-        string member,
-        ResolutionContext ctx
-    ) => EncryptId(src.BundleId);
-}
-
 // ============ SUBSCRIPTION ============
 public class SubscriptionIdResolver : BaseIdResolver<TenantSubscription>
 {

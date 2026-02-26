@@ -70,23 +70,6 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 
-    public async Task<Edition?> GetWithFeaturesAndBundlesAsync(
-        Guid id,
-        CancellationToken ct = default
-    )
-    {
-        return await AsNoTracking()
-            .Include(e => e.Features.Where(ef => !ef.IsDeleted))
-            .ThenInclude(ef => ef.Feature)
-            .Include(e => e.Bundles.Where(eb => !eb.IsDeleted))
-            .ThenInclude(eb => eb.Bundle)
-            .ThenInclude(b => b.PermissionRules.Where(r => !r.IsDeleted))
-            .Include(e => e.Bundles.Where(eb => !eb.IsDeleted))
-            .ThenInclude(eb => eb.Bundle)
-            .ThenInclude(b => b.FeatureRules.Where(r => !r.IsDeleted))
-            .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
-    }
-
     public async Task<Edition?> GetWithFeaturesTrackedAsync(Guid id, CancellationToken ct = default)
     {
         return await DbSet
@@ -133,25 +116,5 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .Where(e => e.CreatedByTenantId == tenantId && !e.IsDeleted)
             .OrderByDescending(e => e.CreatedAt)
             .ToListAsync(ct);
-    }
-
-    public async Task<Edition?> GetWithBundlesAsync(Guid id, CancellationToken ct = default)
-    {
-        return await AsNoTracking()
-            .Include(e => e.Bundles)
-            .ThenInclude(eb => eb.Bundle)
-            .ThenInclude(b => b.PermissionRules)
-            .Include(e => e.Bundles)
-            .ThenInclude(eb => eb.Bundle)
-            .ThenInclude(b => b.FeatureRules)
-            .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
-    }
-
-    public async Task<Edition?> GetWithBundlesTrackedAsync(Guid id, CancellationToken ct = default)
-    {
-        return await DbSet
-            .Include(e => e.Bundles.Where(eb => !eb.IsDeleted))
-            .ThenInclude(eb => eb.Bundle)
-            .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 }

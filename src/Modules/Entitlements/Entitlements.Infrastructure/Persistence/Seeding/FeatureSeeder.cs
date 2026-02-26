@@ -13,8 +13,15 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 /// Features are defined by the platform and represent controllable
 /// capabilities/quotas that editions can configure.
 ///
-/// Name = stable system key (e.g. "Identity.MaxAdminsPerTenant").
+/// Name = stable system key (e.g. "Identity.Admins.MaxPerTenant").
 /// DisplayNameEn/Ar = user-facing labels for the UI.
+///
+/// ┌──────────────────────────────────────────────────────────────────┐
+/// │  FEATURE CATALOG — organized by Module → Category → SortOrder   │
+/// │                                                                  │
+/// │  Modules:  Identity, Tenancy, Communication, Media, Entitlements │
+/// │  Categories: Modules, Quotas, Security, Configuration            │
+/// └──────────────────────────────────────────────────────────────────┘
 /// </summary>
 public static class FeatureSeeder
 {
@@ -60,15 +67,26 @@ public static class FeatureSeeder
         if (created > 0)
         {
             await unitOfWork.SaveChangesAsync();
-            logger.LogInformation("FeatureSeeder: Created {Count} new features", created);
+            logger.LogInformation(
+                "FeatureSeeder: Created {Count} new features (total catalog: {Total})",
+                created,
+                features.Count
+            );
         }
     }
 
     private static List<FeatureDef> GetFeatureDefinitions() =>
         [
-            // ═══════════════════════════════════════════════════════════
-            // ── Identity Module — Admin Management ──
-            // ═══════════════════════════════════════════════════════════
+            // ═══════════════════════════════════════════════════════════════
+            //  IDENTITY MODULE
+            //  Controllers: AdminsController, UsersController,
+            //               RolesController, UserGroupsController,
+            //               PermissionsController, AdminAuth, UserAuth
+            //  System:      AuditController, RecycleBinController,
+            //               DashboardController, MenusController
+            // ═══════════════════════════════════════════════════════════════
+
+            // ── Admin Management ──
             F(
                 "Identity.Admins.Enabled",
                 FeatureValueType.Boolean,
@@ -113,7 +131,7 @@ public static class FeatureSeeder
                 "Security",
                 103
             ),
-            // ── Identity Module — User Management ──
+            // ── User Management ──
             F(
                 "Identity.Users.Enabled",
                 FeatureValueType.Boolean,
@@ -147,7 +165,7 @@ public static class FeatureSeeder
                 "Security",
                 112
             ),
-            // ── Identity Module — Role Management ──
+            // ── Role Management ──
             F(
                 "Identity.Roles.Enabled",
                 FeatureValueType.Boolean,
@@ -181,7 +199,7 @@ public static class FeatureSeeder
                 "Modules",
                 122
             ),
-            // ── Identity Module — User Groups ──
+            // ── User Groups ──
             F(
                 "Identity.UserGroups.Enabled",
                 FeatureValueType.Boolean,
@@ -215,7 +233,7 @@ public static class FeatureSeeder
                 "Security",
                 132
             ),
-            // ── Identity Module — Security Features ──
+            // ── Security Features ──
             F(
                 "Identity.Impersonation.Enabled",
                 FeatureValueType.Boolean,
@@ -304,7 +322,29 @@ public static class FeatureSeeder
                 "Configuration",
                 147
             ),
-            // ── Identity Module — Audit ──
+            F(
+                "Identity.Session.MaxConcurrent",
+                FeatureValueType.Numeric,
+                "5",
+                "Identity",
+                "Maximum concurrent sessions per admin (-1 = unlimited)",
+                "Max Concurrent Sessions",
+                "الحد الأقصى للجلسات المتزامنة",
+                "Configuration",
+                148
+            ),
+            F(
+                "Identity.SecurityPage.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Identity",
+                "Enable security dashboard page (login history, active sessions)",
+                "Security Page",
+                "صفحة الأمان",
+                "Modules",
+                149
+            ),
+            // ── Audit ──
             F(
                 "Identity.Audit.Enabled",
                 FeatureValueType.Boolean,
@@ -338,7 +378,7 @@ public static class FeatureSeeder
                 "Modules",
                 152
             ),
-            // ── Identity Module — RecycleBin ──
+            // ── RecycleBin ──
             F(
                 "Identity.RecycleBin.Enabled",
                 FeatureValueType.Boolean,
@@ -350,7 +390,7 @@ public static class FeatureSeeder
                 "Modules",
                 160
             ),
-            // ── Identity Module — Notifications ──
+            // ── Notifications ──
             F(
                 "Identity.Notifications.Enabled",
                 FeatureValueType.Boolean,
@@ -373,7 +413,7 @@ public static class FeatureSeeder
                 "Quotas",
                 171
             ),
-            // ── Identity Module — Menu & Dashboard ──
+            // ── Menu & Dashboard ──
             F(
                 "Identity.MenuCustomization.Enabled",
                 FeatureValueType.Boolean,
@@ -396,9 +436,21 @@ public static class FeatureSeeder
                 "Modules",
                 190
             ),
-            // ═══════════════════════════════════════════════════════════
-            // ── Tenancy Module ──
-            // ═══════════════════════════════════════════════════════════
+            F(
+                "Identity.Dashboard.ExportReports.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow exporting dashboard reports as PDF/Excel",
+                "Export Reports",
+                "تصدير التقارير",
+                "Modules",
+                191
+            ),
+            // ═══════════════════════════════════════════════════════════════
+            //  TENANCY MODULE
+            //  Controllers: TenantsController
+            // ═══════════════════════════════════════════════════════════════
             F(
                 "Tenancy.Enabled",
                 FeatureValueType.Boolean,
@@ -476,9 +528,33 @@ public static class FeatureSeeder
                 "Modules",
                 206
             ),
-            // ═══════════════════════════════════════════════════════════
-            // ── Communication Module ──
-            // ═══════════════════════════════════════════════════════════
+            F(
+                "Tenancy.Branding.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Tenancy",
+                "Allow tenants to customize branding (colors, fonts, themes)",
+                "Custom Branding",
+                "العلامة التجارية المخصصة",
+                "Modules",
+                207
+            ),
+            F(
+                "Tenancy.CustomDomain.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Tenancy",
+                "Allow tenants to use custom domain names",
+                "Custom Domain",
+                "نطاق مخصص",
+                "Modules",
+                208
+            ),
+            // ═══════════════════════════════════════════════════════════════
+            //  COMMUNICATION MODULE
+            //  Controllers: EmailsController, MessageTemplatesController,
+            //               NotificationsController, WebhooksController
+            // ═══════════════════════════════════════════════════════════════
             F(
                 "Communication.Enabled",
                 FeatureValueType.Boolean,
@@ -495,11 +571,22 @@ public static class FeatureSeeder
                 FeatureValueType.Boolean,
                 "true",
                 "Communication",
-                "Enable custom email template management",
+                "Enable custom email/message template management",
                 "Email Templates",
                 "قوالب البريد الإلكتروني",
                 "Modules",
                 301
+            ),
+            F(
+                "Communication.EmailTemplates.MaxPerTenant",
+                FeatureValueType.Numeric,
+                "-1",
+                "Communication",
+                "Maximum email templates per tenant (-1 = unlimited)",
+                "Max Templates",
+                "الحد الأقصى للقوالب",
+                "Quotas",
+                302
             ),
             F(
                 "Communication.ManualEmails.Enabled",
@@ -510,7 +597,18 @@ public static class FeatureSeeder
                 "Manual Emails",
                 "إرسال البريد اليدوي",
                 "Modules",
-                302
+                303
+            ),
+            F(
+                "Communication.ManualEmails.MaxPerDay",
+                FeatureValueType.Numeric,
+                "-1",
+                "Communication",
+                "Maximum manual emails per day per tenant (-1 = unlimited)",
+                "Max Emails/Day",
+                "الحد الأقصى للبريد يومياً",
+                "Quotas",
+                304
             ),
             F(
                 "Communication.Webhooks.Enabled",
@@ -521,7 +619,7 @@ public static class FeatureSeeder
                 "Webhooks",
                 "خطافات الويب",
                 "Modules",
-                303
+                310
             ),
             F(
                 "Communication.Webhooks.MaxPerTenant",
@@ -532,11 +630,13 @@ public static class FeatureSeeder
                 "Max Webhooks",
                 "الحد الأقصى للخطافات",
                 "Quotas",
-                304
+                311
             ),
-            // ═══════════════════════════════════════════════════════════
-            // ── Media Module ──
-            // ═══════════════════════════════════════════════════════════
+            // ═══════════════════════════════════════════════════════════════
+            //  MEDIA MODULE
+            //  Controllers: UploadsController, DownloadsController,
+            //               ImageUploadController
+            // ═══════════════════════════════════════════════════════════════
             F(
                 "Media.Enabled",
                 FeatureValueType.Boolean,
@@ -581,9 +681,22 @@ public static class FeatureSeeder
                 "Modules",
                 403
             ),
-            // ═══════════════════════════════════════════════════════════
-            // ── Entitlements Module ──
-            // ═══════════════════════════════════════════════════════════
+            F(
+                "Media.AllowedTypes",
+                FeatureValueType.String,
+                "image/*,application/pdf,text/*",
+                "Media",
+                "Allowed MIME types for uploads (comma-separated)",
+                "Allowed File Types",
+                "أنواع الملفات المسموحة",
+                "Configuration",
+                404
+            ),
+            // ═══════════════════════════════════════════════════════════════
+            //  ENTITLEMENTS MODULE
+            //  Controllers: EditionsController, FeaturesController,
+            //               SubscriptionsController, TenantFeaturesController
+            // ═══════════════════════════════════════════════════════════════
             F(
                 "Entitlements.Enabled",
                 FeatureValueType.Boolean,
@@ -596,17 +709,6 @@ public static class FeatureSeeder
                 500
             ),
             F(
-                "Entitlements.Bundles.Enabled",
-                FeatureValueType.Boolean,
-                "true",
-                "Entitlements",
-                "Enable bundle management",
-                "Bundle Management",
-                "إدارة الحزم",
-                "Modules",
-                501
-            ),
-            F(
                 "Entitlements.Editions.Enabled",
                 FeatureValueType.Boolean,
                 "true",
@@ -615,7 +717,29 @@ public static class FeatureSeeder
                 "Edition Management",
                 "إدارة الإصدارات",
                 "Modules",
+                501
+            ),
+            F(
+                "Entitlements.Subscriptions.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Entitlements",
+                "Enable subscription assignment to tenants",
+                "Subscription Management",
+                "إدارة الاشتراكات",
+                "Modules",
                 502
+            ),
+            F(
+                "Entitlements.TenantOverrides.Enabled",
+                FeatureValueType.Boolean,
+                "true",
+                "Entitlements",
+                "Enable per-tenant feature overrides beyond edition defaults",
+                "Tenant Feature Overrides",
+                "تجاوزات ميزات المستأجر",
+                "Modules",
+                503
             ),
         ];
 
