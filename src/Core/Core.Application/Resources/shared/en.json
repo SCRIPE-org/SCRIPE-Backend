@@ -272,5 +272,12 @@
             "sendSuccess": "Notification sent successfully",
             "notFoundOrRead": "Notification not found or already read",
             "markedAllRead": "All notifications marked as read"
+      },
+      "subscription": {
+            "renewSuccess": "Subscription renewed successfully",
+            "convertSuccess": "Trial converted to paid subscription",
+            "suspendSuccess": "Subscription suspended",
+            "resumeSuccess": "Subscription resumed",
+            "cancelSuccess": "Subscription canceled"
       }
 }

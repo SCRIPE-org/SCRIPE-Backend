@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.DTOs;
@@ -24,10 +25,12 @@ namespace API.Controllers;
 public class SubscriptionsController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ILocalizer _localizer;
 
-    public SubscriptionsController(IMediator mediator)
+    public SubscriptionsController(IMediator mediator, ILocalizer localizer)
     {
         _mediator = mediator;
+        _localizer = localizer;
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -114,7 +117,7 @@ public class SubscriptionsController : ControllerBase
     /// <summary>Renew (extend) the current subscription period.</summary>
     [HttpPost("tenants/{tenantId}/subscription/renew")]
     [PermissionRequired("editions.assign")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> RenewSubscription(
@@ -126,7 +129,7 @@ public class SubscriptionsController : ControllerBase
         var command = new RenewSubscriptionCommand(tenantId, request.Type);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent()
+        return result.IsSuccess ? Ok(new { message = _localizer["subscription.renewSuccess"] })
             : result.Error.Type == Core.Application.Common.ErrorType.NotFound
                 ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });
@@ -139,7 +142,7 @@ public class SubscriptionsController : ControllerBase
     /// <summary>Convert a trial subscription into a real (paid) plan.</summary>
     [HttpPost("tenants/{tenantId}/subscription/convert")]
     [PermissionRequired("editions.assign")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ConvertTrial(
@@ -151,7 +154,7 @@ public class SubscriptionsController : ControllerBase
         var command = new ConvertTrialCommand(tenantId, request.Type);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent()
+        return result.IsSuccess ? Ok(new { message = _localizer["subscription.convertSuccess"] })
             : result.Error.Type == Core.Application.Common.ErrorType.NotFound
                 ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });
@@ -164,7 +167,7 @@ public class SubscriptionsController : ControllerBase
     /// <summary>Suspend a subscription (admin action for rules violation).</summary>
     [HttpPost("tenants/{tenantId}/subscription/suspend")]
     [PermissionRequired("editions.assign")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SuspendSubscription(
@@ -176,7 +179,7 @@ public class SubscriptionsController : ControllerBase
         var command = new SuspendSubscriptionCommand(tenantId, request.Reason, request.UseFallback);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent()
+        return result.IsSuccess ? Ok(new { message = _localizer["subscription.suspendSuccess"] })
             : result.Error.Type == Core.Application.Common.ErrorType.NotFound
                 ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });
@@ -185,7 +188,7 @@ public class SubscriptionsController : ControllerBase
     /// <summary>Resume a previously suspended subscription.</summary>
     [HttpPost("tenants/{tenantId}/subscription/resume")]
     [PermissionRequired("editions.assign")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResumeSubscription(
@@ -196,7 +199,7 @@ public class SubscriptionsController : ControllerBase
         var command = new ResumeSubscriptionCommand(tenantId);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent()
+        return result.IsSuccess ? Ok(new { message = _localizer["subscription.resumeSuccess"] })
             : result.Error.Type == Core.Application.Common.ErrorType.NotFound
                 ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });
@@ -205,7 +208,7 @@ public class SubscriptionsController : ControllerBase
     /// <summary>Cancel a subscription permanently.</summary>
     [HttpPost("tenants/{tenantId}/subscription/cancel")]
     [PermissionRequired("editions.assign")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CancelSubscription(
@@ -217,7 +220,7 @@ public class SubscriptionsController : ControllerBase
         var command = new CancelSubscriptionCommand(tenantId, request.Reason, request.UseFallback);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent()
+        return result.IsSuccess ? Ok(new { message = _localizer["subscription.cancelSuccess"] })
             : result.Error.Type == Core.Application.Common.ErrorType.NotFound
                 ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });

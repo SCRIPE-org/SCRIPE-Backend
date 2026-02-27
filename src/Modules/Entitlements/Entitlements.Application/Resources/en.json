@@ -10,5 +10,12 @@
     "createSuccess": "{entity} created successfully",
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
+  },
+  "subscription": {
+    "renewSuccess": "Subscription renewed successfully",
+    "convertSuccess": "Trial converted to paid subscription",
+    "suspendSuccess": "Subscription suspended",
+    "resumeSuccess": "Subscription resumed",
+    "cancelSuccess": "Subscription canceled"
   }
 }

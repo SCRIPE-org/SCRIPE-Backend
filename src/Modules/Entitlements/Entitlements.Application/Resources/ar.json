@@ -10,5 +10,12 @@
     "createSuccess": "تم إنشاء {entity} بنجاح",
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
+  },
+  "subscription": {
+    "renewSuccess": "تم تجديد الاشتراك بنجاح",
+    "convertSuccess": "تم تحويل الفترة التجريبية إلى اشتراك مدفوع",
+    "suspendSuccess": "تم تعليق الاشتراك",
+    "resumeSuccess": "تم استئناف الاشتراك",
+    "cancelSuccess": "تم إلغاء الاشتراك"
   }
 }

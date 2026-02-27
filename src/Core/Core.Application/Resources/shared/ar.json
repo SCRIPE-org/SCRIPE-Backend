@@ -272,5 +272,12 @@
             "sendSuccess": "تم إرسال الإشعار بنجاح",
             "notFoundOrRead": "الإشعار غير موجود أو تمت قراءته بالفعل",
             "markedAllRead": "تم وضع علامة مقروءة على جميع الإشعارات"
+      },
+      "subscription": {
+            "renewSuccess": "تم تجديد الاشتراك بنجاح",
+            "convertSuccess": "تم تحويل الفترة التجريبية إلى اشتراك مدفوع",
+            "suspendSuccess": "تم تعليق الاشتراك",
+            "resumeSuccess": "تم استئناف الاشتراك",
+            "cancelSuccess": "تم إلغاء الاشتراك"
       }
 }
