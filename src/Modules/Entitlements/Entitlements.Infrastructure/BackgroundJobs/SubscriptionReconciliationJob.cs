@@ -179,6 +179,11 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     EndDate = null,
                     ExpiryBehavior = ExpiryBehavior.Suspend, // Fallback plan itself suspends on expiry
                     IsActive = true,
+                    // Downgrade tracking (?? preserves original plan through cascading downgrades)
+                    DowngradedFromEditionId = sub.DowngradedFromEditionId ?? sub.EditionId,
+                    DowngradedFromType = sub.DowngradedFromType ?? sub.Type,
+                    DowngradedFromEndDate = sub.DowngradedFromEndDate ?? sub.EndDate,
+                    DowngradedAt = sub.DowngradedAt ?? now,
                 };
 
                 await subscriptionRepo.AddAsync(fallbackSub, ct);

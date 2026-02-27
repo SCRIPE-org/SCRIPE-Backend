@@ -25,6 +25,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .Include(s => s.Edition)
             .ThenInclude(e => e.Features)
             .ThenInclude(ef => ef.Feature)
+            .Include(s => s.DowngradedFromEdition)
             .FirstOrDefaultAsync(
                 s =>
                     s.TenantId == tenantId
@@ -50,6 +51,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .Include(s => s.Edition)
             .ThenInclude(e => e.Features)
             .ThenInclude(ef => ef.Feature)
+            .Include(s => s.DowngradedFromEdition)
             .Where(s =>
                 s.TenantId == tenantId
                 && (
@@ -69,6 +71,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         return await AsNoTracking()
             .Include(s => s.Edition)
             .ThenInclude(e => e.FallbackEdition)
+            .Include(s => s.DowngradedFromEdition)
             .Where(s => s.TenantId == tenantId && !s.IsDeleted)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);

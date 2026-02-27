@@ -278,6 +278,7 @@
             "convertSuccess": "Trial converted to paid subscription",
             "suspendSuccess": "Subscription suspended",
             "resumeSuccess": "Subscription resumed",
-            "cancelSuccess": "Subscription canceled"
+            "cancelSuccess": "Subscription canceled",
+            "restoreSuccess": "Subscription restored to the original plan successfully"
       }
 }

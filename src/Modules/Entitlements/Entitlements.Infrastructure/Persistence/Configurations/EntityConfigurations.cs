@@ -111,6 +111,16 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
         builder.HasIndex(s => s.GracePeriodEndsAt);
 
         builder.Property(s => s.ExpiryBehavior).HasConversion<string>().HasMaxLength(50);
+
+        // Downgrade tracking
+        builder.Property(s => s.DowngradedFromType).HasConversion<string>().HasMaxLength(50);
+
+        builder
+            .HasOne(s => s.DowngradedFromEdition)
+            .WithMany()
+            .HasForeignKey(s => s.DowngradedFromEditionId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

@@ -30,6 +30,10 @@ public class SubscriptionMappingProfile : Profile
                         src.Edition.FallbackEdition != null
                             ? src.Edition.FallbackEdition.Name
                             : null,
+                        src.DowngradedFromEditionId.HasValue,
+                        src.DowngradedFromEdition?.Name,
+                        src.DowngradedFromType?.ToString(),
+                        src.DowngradedAt,
                         src.CreatedAt,
                         src.ModifiedAt
                     )
@@ -55,6 +59,10 @@ public class SubscriptionMappingProfile : Profile
                         src.Edition.FallbackEdition != null
                             ? src.Edition.FallbackEdition.Name
                             : null,
+                        src.DowngradedFromEditionId.HasValue,
+                        src.DowngradedFromEdition?.Name,
+                        src.DowngradedFromType?.ToString(),
+                        src.DowngradedAt,
                         src.CreatedAt
                     )
             )

@@ -54,8 +54,11 @@ public sealed record SuspendSubscriptionCommand(
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
 }
 
-/// <summary>Resume a previously suspended subscription.</summary>
-public sealed record ResumeSubscriptionCommand(string TenantId) : ICommand, IInvalidatesCache
+/// <summary>Resume a previously suspended subscription, or restore from a downgraded fallback plan.</summary>
+public sealed record ResumeSubscriptionCommand(
+    string TenantId,
+    SubscriptionType? OverrideType = null
+) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
 }

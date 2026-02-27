@@ -66,3 +66,10 @@ public sealed record CancelSubscriptionRequest
     /// <summary>If true, downgrade to fallback edition instead of full cancel (if available).</summary>
     public bool UseFallback { get; init; } = false;
 }
+
+/// <summary>Request body for resuming/restoring a subscription.</summary>
+public sealed record ResumeSubscriptionRequest
+{
+    /// <summary>Optional billing cycle override when restoring from downgrade (Monthly, Yearly, Lifetime).</summary>
+    public SubscriptionType? Type { get; init; }
+}

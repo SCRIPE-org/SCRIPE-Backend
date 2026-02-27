@@ -185,7 +185,7 @@ public class SubscriptionsController : ControllerBase
             : BadRequest(new { error = result.Error.Message });
     }
 
-    /// <summary>Resume a previously suspended subscription.</summary>
+    /// <summary>Resume a suspended subscription or restore from a downgraded fallback plan.</summary>
     [HttpPost("tenants/{tenantId}/subscription/resume")]
     [PermissionRequired("editions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -193,10 +193,11 @@ public class SubscriptionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResumeSubscription(
         string tenantId,
+        [FromBody] ResumeSubscriptionRequest? request = null,
         CancellationToken ct = default
     )
     {
-        var command = new ResumeSubscriptionCommand(tenantId);
+        var command = new ResumeSubscriptionCommand(tenantId, request?.Type);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? Ok(new { message = _localizer["subscription.resumeSuccess"] })

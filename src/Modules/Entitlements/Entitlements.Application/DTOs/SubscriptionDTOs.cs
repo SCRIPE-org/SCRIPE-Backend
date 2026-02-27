@@ -14,6 +14,10 @@ public sealed record SubscriptionResponse(
     DateTime? GracePeriodEndsAt,
     string ExpiryBehavior,
     string? FallbackEditionName,
+    bool IsDowngraded,
+    string? DowngradedFromEditionName,
+    string? DowngradedFromType,
+    DateTime? DowngradedAt,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );
@@ -30,5 +34,9 @@ public sealed record SubscriptionListResponse(
     DateTime? EndDate,
     string ExpiryBehavior,
     string? FallbackEditionName,
+    bool IsDowngraded,
+    string? DowngradedFromEditionName,
+    string? DowngradedFromType,
+    DateTime? DowngradedAt,
     DateTime CreatedAt
 );

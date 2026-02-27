@@ -35,6 +35,21 @@ public class TenantSubscription : AuditableEntity<Guid>
     /// <summary>What happens when this subscription expires. Default = use fallback if available.</summary>
     public ExpiryBehavior ExpiryBehavior { get; set; } = ExpiryBehavior.Fallback;
 
+    // ── Downgrade Tracking ──
+
+    /// <summary>If this is a fallback/downgrade sub, the original edition ID.</summary>
+    public Guid? DowngradedFromEditionId { get; set; }
+
+    /// <summary>Original subscription type before downgrade (Monthly, Yearly, etc.).</summary>
+    public SubscriptionType? DowngradedFromType { get; set; }
+
+    /// <summary>Original subscription end date before downgrade.</summary>
+    public DateTime? DowngradedFromEndDate { get; set; }
+
+    /// <summary>When the downgrade occurred.</summary>
+    public DateTime? DowngradedAt { get; set; }
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
+    public Edition? DowngradedFromEdition { get; set; }
 }

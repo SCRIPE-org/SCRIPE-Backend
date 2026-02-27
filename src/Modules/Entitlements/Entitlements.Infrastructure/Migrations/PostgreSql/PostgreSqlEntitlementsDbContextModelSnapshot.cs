@@ -387,6 +387,23 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<DateTime?>("DowngradedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("downgraded_at");
+
+                    b.Property<Guid?>("DowngradedFromEditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("downgraded_from_edition_id");
+
+                    b.Property<DateTime?>("DowngradedFromEndDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("downgraded_from_end_date");
+
+                    b.Property<string>("DowngradedFromType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("downgraded_from_type");
+
                     b.Property<Guid>("EditionId")
                         .HasColumnType("uuid")
                         .HasColumnName("edition_id");
@@ -452,6 +469,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DowngradedFromEditionId");
+
                     b.HasIndex("EditionId");
 
                     b.HasIndex("GracePeriodEndsAt");
@@ -509,11 +528,18 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
                 {
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "DowngradedFromEdition")
+                        .WithMany()
+                        .HasForeignKey("DowngradedFromEditionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
                         .WithMany("Subscriptions")
                         .HasForeignKey("EditionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("DowngradedFromEdition");
 
                     b.Navigation("Edition");
                 });

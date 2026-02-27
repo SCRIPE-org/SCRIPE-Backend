@@ -631,6 +631,13 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                         EndDate = null, // Lifetime = no end
                         IsActive = true,
                         ExpiryBehavior = ExpiryBehavior.Suspend, // Fallback plan suspends on next downgrade
+                        // Downgrade tracking (?? preserves original plan through cascading downgrades)
+                        DowngradedFromEditionId =
+                            subscription.DowngradedFromEditionId ?? subscription.EditionId,
+                        DowngradedFromType = subscription.DowngradedFromType ?? subscription.Type,
+                        DowngradedFromEndDate =
+                            subscription.DowngradedFromEndDate ?? subscription.EndDate,
+                        DowngradedAt = subscription.DowngradedAt ?? DateTime.UtcNow,
                     };
 
                     await _subscriptionRepo.AddAsync(fallbackSub, ct);
@@ -705,28 +712,37 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
     }
 }
 
-/// <summary>Handler for ResumeSubscriptionCommand — lifts suspension.</summary>
+/// <summary>Handler for ResumeSubscriptionCommand — lifts suspension or restores from downgrade.</summary>
 public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSubscriptionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly ILogger<ResumeSubscriptionCommandHandler> _logger;
 
     public ResumeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
+        IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILocalizer localizer
+        IPublisher publisher,
+        ILocalizer localizer,
+        ILogger<ResumeSubscriptionCommandHandler> logger
     )
     {
         _subscriptionRepo = subscriptionRepo;
+        _editionRepo = editionRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
+        _publisher = publisher;
         _l = localizer;
+        _logger = logger;
     }
 
     public async Task<Result> Handle(ResumeSubscriptionCommand request, CancellationToken ct)
@@ -735,10 +751,19 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         if (tenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
 
-        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        // ── PATH 1: RESTORE FROM DOWNGRADE ──
+        // Check if the active subscription is a downgraded fallback (Active + DowngradedFromEditionId)
+        var activeBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (activeBase?.DowngradedFromEditionId != null)
+        {
+            return await RestoreFromDowngradeAsync(activeBase, tenantId, request.OverrideType, ct);
+        }
+
+        // ── PATH 2: RESUME FROM SUSPEND (existing behavior) ──
+        var subscription = activeBase;
         if (subscription == null)
         {
-            // Also look for suspended subscriptions (GetActiveBaseAsync only returns Active/Trialing)
+            // Look for suspended subscriptions (GetActiveBaseAsync only returns Active/Trialing)
             var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
             subscription = allSubs
                 .Where(s => s.Status == SubscriptionStatus.Suspended && !s.IsDeleted)
@@ -752,7 +777,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         if (subscription.Status != SubscriptionStatus.Suspended)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only suspended subscriptions can be resumed."
+                "Only suspended or downgraded subscriptions can be resumed."
             );
 
         var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
@@ -776,6 +801,102 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Restores a tenant from a downgraded fallback plan to their original plan.
+    /// Cancels the fallback sub and creates a new sub on the original edition.
+    /// </summary>
+    private async Task<Result> RestoreFromDowngradeAsync(
+        TenantSubscription fallbackSub,
+        Guid tenantId,
+        SubscriptionType? overrideType,
+        CancellationToken ct
+    )
+    {
+        // Validate original edition still exists and is available
+        var originalEdition = await _editionRepo.GetByIdAsync(
+            fallbackSub.DowngradedFromEditionId!.Value,
+            ct
+        );
+        if (originalEdition == null || originalEdition.IsDeleted || originalEdition.IsRetired)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Original edition is no longer available. Please assign a new plan instead."
+            );
+        }
+
+        var restoreType =
+            overrideType ?? fallbackSub.DowngradedFromType ?? SubscriptionType.Monthly;
+
+        // Calculate end date based on subscription type
+        DateTime? endDate = restoreType switch
+        {
+            SubscriptionType.Monthly => DateTime.UtcNow.AddMonths(1),
+            SubscriptionType.Yearly => DateTime.UtcNow.AddYears(1),
+            SubscriptionType.Lifetime => null,
+            _ => DateTime.UtcNow.AddMonths(1), // Default to monthly
+        };
+
+        // Cancel the fallback subscription
+        var trackedFallback = await _subscriptionRepo.GetByIdAsync(fallbackSub.Id, ct);
+        if (trackedFallback != null)
+        {
+            trackedFallback.Status = SubscriptionStatus.Canceled;
+            trackedFallback.EndDate = DateTime.UtcNow;
+        }
+
+        // Create new subscription on the original edition (clean — no downgrade fields)
+        var restoredSub = new TenantSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EditionId = originalEdition.Id,
+            Type = restoreType,
+            Status = SubscriptionStatus.Active,
+            StartDate = DateTime.UtcNow,
+            EndDate = endDate,
+            IsActive = true,
+            ExpiryBehavior = ExpiryBehavior.Fallback,
+            // NO downgrade fields — clean restoration
+        };
+
+        await _subscriptionRepo.AddAsync(restoredSub, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(tenantId);
+
+        _logger.LogInformation(
+            "Subscription for tenant {TenantId} restored from fallback to original edition {EditionId} ({Type})",
+            tenantId,
+            originalEdition.Id,
+            restoreType
+        );
+
+        // Publish SubscriptionChangedEvent to re-sync permissions with the original edition
+        var editionWithFeatures = await _editionRepo.GetWithFeaturesAsync(originalEdition.Id, ct);
+        var features = new Dictionary<string, string>();
+        foreach (var ef in editionWithFeatures?.Features ?? new List<EditionFeature>())
+        {
+            if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                features[ef.Feature.Name] = ef.Value;
+        }
+
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionChangedEvent>(
+                new SubscriptionChangedEvent(
+                    TenantId: tenantId,
+                    EditionId: originalEdition.Id,
+                    EditionName: originalEdition.Name,
+                    EndDate: endDate,
+                    EffectiveFeatures: features,
+                    BundleExpansions: null
+                )
+            ),
+            ct
+        );
 
         return Result.Success();
     }
@@ -876,6 +997,13 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                         EndDate = null,
                         IsActive = true,
                         ExpiryBehavior = ExpiryBehavior.Suspend,
+                        // Downgrade tracking (?? preserves original plan through cascading downgrades)
+                        DowngradedFromEditionId =
+                            subscription.DowngradedFromEditionId ?? subscription.EditionId,
+                        DowngradedFromType = subscription.DowngradedFromType ?? subscription.Type,
+                        DowngradedFromEndDate =
+                            subscription.DowngradedFromEndDate ?? subscription.EndDate,
+                        DowngradedAt = subscription.DowngradedAt ?? DateTime.UtcNow,
                     };
 
                     await _subscriptionRepo.AddAsync(fallbackSub, ct);
