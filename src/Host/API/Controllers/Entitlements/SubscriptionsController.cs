@@ -50,7 +50,8 @@ public class SubscriptionsController : ControllerBase
             tenantId,
             request.EditionId,
             request.Type,
-            request.EndDate
+            request.EndDate,
+            request.ExpiryBehavior
         );
         var result = await _mediator.Send(command, ct);
 
@@ -172,7 +173,7 @@ public class SubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new SuspendSubscriptionCommand(tenantId, request.Reason);
+        var command = new SuspendSubscriptionCommand(tenantId, request.Reason, request.UseFallback);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent()
@@ -213,7 +214,7 @@ public class SubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new CancelSubscriptionCommand(tenantId, request.Reason);
+        var command = new CancelSubscriptionCommand(tenantId, request.Reason, request.UseFallback);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent()

@@ -36,7 +36,14 @@ public class Edition : AuditableEntity<Guid>
     /// </summary>
     public Guid? CreatedByTenantId { get; set; }
 
+    /// <summary>
+    /// Edition to auto-downgrade to when subscription expires (e.g. Pro → Free).
+    /// Null = suspend tenant on expiry instead of downgrading.
+    /// </summary>
+    public Guid? FallbackEditionId { get; set; }
+
     // ── Navigation ──
+    public Edition? FallbackEdition { get; set; }
     public ICollection<EditionFeature> Features { get; set; } = new List<EditionFeature>();
     public ICollection<TenantSubscription> Subscriptions { get; set; } =
         new List<TenantSubscription>();

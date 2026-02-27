@@ -179,6 +179,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             EndDate = calculatedEndDate,
             TrialEndsAt = request.Type == SubscriptionType.Trial ? calculatedEndDate : null,
             IsActive = true,
+            ExpiryBehavior = request.ExpiryBehavior,
         };
 
         await _subscriptionRepo.AddAsync(subscription, ct);
@@ -590,12 +591,94 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                 "Cannot suspend a canceled or expired subscription."
             );
 
+        // ── FALLBACK DOWNGRADE LOGIC ──
+        if (request.UseFallback)
+        {
+            // Load edition with fallback info
+            var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+            if (edition?.FallbackEditionId != null)
+            {
+                var fallbackEdition = await _editionRepo.GetByIdAsync(
+                    edition.FallbackEditionId.Value,
+                    ct
+                );
+                if (
+                    fallbackEdition != null
+                    && !fallbackEdition.IsDeleted
+                    && !fallbackEdition.IsRetired
+                )
+                {
+                    // Cancel current subscription
+                    var trackedCurrent = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+                    if (trackedCurrent != null)
+                    {
+                        trackedCurrent.Status = SubscriptionStatus.Canceled;
+                        trackedCurrent.EndDate = DateTime.UtcNow;
+                    }
+
+                    // Create new Lifetime subscription on fallback edition
+                    var fallbackSub = new TenantSubscription
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        EditionId = fallbackEdition.Id,
+                        Type = SubscriptionType.Lifetime,
+                        Status = SubscriptionStatus.Active,
+                        StartDate = DateTime.UtcNow,
+                        EndDate = null, // Lifetime = no end
+                        IsActive = true,
+                        ExpiryBehavior = ExpiryBehavior.Suspend, // Fallback plan suspends on next downgrade
+                    };
+
+                    await _subscriptionRepo.AddAsync(fallbackSub, ct);
+                    await _unitOfWork.SaveChangesAsync(ct);
+                    _featureCache.InvalidateTenant(tenantId);
+
+                    _logger.LogInformation(
+                        "Subscription for tenant {TenantId} downgraded to fallback edition {FallbackEditionId}. Reason: {Reason}",
+                        tenantId,
+                        fallbackEdition.Id,
+                        request.Reason
+                    );
+
+                    // Publish event to sync permissions to fallback edition features
+                    var fallbackWithFeatures = await _editionRepo.GetWithFeaturesAsync(
+                        fallbackEdition.Id,
+                        ct
+                    );
+                    var features = new Dictionary<string, string>();
+                    foreach (var ef in fallbackWithFeatures?.Features ?? new List<EditionFeature>())
+                    {
+                        if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                            features[ef.Feature.Name] = ef.Value;
+                    }
+
+                    await _publisher.Publish(
+                        new DomainEventNotification<SubscriptionChangedEvent>(
+                            new SubscriptionChangedEvent(
+                                TenantId: tenantId,
+                                EditionId: fallbackEdition.Id,
+                                EditionName: fallbackEdition.Name,
+                                EndDate: null,
+                                EffectiveFeatures: features,
+                                BundleExpansions: null
+                            )
+                        ),
+                        ct
+                    );
+
+                    return Result.Success();
+                }
+            }
+            // If no valid fallback found, fall through to normal suspend
+        }
+
+        // ── NORMAL SUSPEND (existing behavior) ──
         var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
         tracked.Status = SubscriptionStatus.Suspended;
-        // Note: We preserve the original EndDate so it can be resumed correctly
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
@@ -751,6 +834,88 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                 "Subscription is already canceled."
             );
 
+        // ── FALLBACK DOWNGRADE LOGIC ──
+        if (request.UseFallback)
+        {
+            var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+            if (edition?.FallbackEditionId != null)
+            {
+                var fallbackEdition = await _editionRepo.GetByIdAsync(
+                    edition.FallbackEditionId.Value,
+                    ct
+                );
+                if (
+                    fallbackEdition != null
+                    && !fallbackEdition.IsDeleted
+                    && !fallbackEdition.IsRetired
+                )
+                {
+                    // Cancel current subscription
+                    var trackedCurrent = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+                    if (trackedCurrent != null)
+                    {
+                        trackedCurrent.Status = SubscriptionStatus.Canceled;
+                        trackedCurrent.EndDate = DateTime.UtcNow;
+                    }
+
+                    // Create new Lifetime subscription on fallback edition
+                    var fallbackSub = new TenantSubscription
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        EditionId = fallbackEdition.Id,
+                        Type = SubscriptionType.Lifetime,
+                        Status = SubscriptionStatus.Active,
+                        StartDate = DateTime.UtcNow,
+                        EndDate = null,
+                        IsActive = true,
+                        ExpiryBehavior = ExpiryBehavior.Suspend,
+                    };
+
+                    await _subscriptionRepo.AddAsync(fallbackSub, ct);
+                    await _unitOfWork.SaveChangesAsync(ct);
+                    _featureCache.InvalidateTenant(tenantId);
+
+                    _logger.LogInformation(
+                        "Subscription for tenant {TenantId} canceled and downgraded to fallback edition {FallbackEditionId}. Reason: {Reason}",
+                        tenantId,
+                        fallbackEdition.Id,
+                        request.Reason ?? "No reason"
+                    );
+
+                    // Publish event to sync permissions to fallback edition features
+                    var fallbackWithFeatures = await _editionRepo.GetWithFeaturesAsync(
+                        fallbackEdition.Id,
+                        ct
+                    );
+                    var features = new Dictionary<string, string>();
+                    foreach (var ef in fallbackWithFeatures?.Features ?? new List<EditionFeature>())
+                    {
+                        if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                            features[ef.Feature.Name] = ef.Value;
+                    }
+
+                    await _publisher.Publish(
+                        new DomainEventNotification<SubscriptionChangedEvent>(
+                            new SubscriptionChangedEvent(
+                                TenantId: tenantId,
+                                EditionId: fallbackEdition.Id,
+                                EditionName: fallbackEdition.Name,
+                                EndDate: null,
+                                EffectiveFeatures: features,
+                                BundleExpansions: null
+                            )
+                        ),
+                        ct
+                    );
+
+                    return Result.Success();
+                }
+            }
+            // If no valid fallback found, fall through to normal cancel
+        }
+
+        // ── NORMAL CANCEL (existing behavior) ──
         var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));

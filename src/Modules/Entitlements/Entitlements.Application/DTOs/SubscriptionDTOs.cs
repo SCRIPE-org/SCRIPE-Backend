@@ -10,6 +10,10 @@ public sealed record SubscriptionResponse(
     string Status,
     DateTime StartDate,
     DateTime? EndDate,
+    DateTime? TrialEndsAt,
+    DateTime? GracePeriodEndsAt,
+    string ExpiryBehavior,
+    string? FallbackEditionName,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );
@@ -23,5 +27,6 @@ public sealed record SubscriptionListResponse(
     string Type,
     string Status,
     DateTime StartDate,
+    DateTime? EndDate,
     DateTime CreatedAt
 );

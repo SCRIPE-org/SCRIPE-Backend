@@ -32,6 +32,9 @@ public class TenantSubscription : AuditableEntity<Guid>
     /// <summary>Phase 2: Grace period end after trial/payment failure.</summary>
     public DateTime? GracePeriodEndsAt { get; set; }
 
+    /// <summary>What happens when this subscription expires. Default = use fallback if available.</summary>
+    public ExpiryBehavior ExpiryBehavior { get; set; } = ExpiryBehavior.Fallback;
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
 }

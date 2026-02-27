@@ -10,7 +10,8 @@ public sealed record AssignEditionCommand(
     string TenantId,
     string EditionId,
     SubscriptionType Type,
-    DateTime? EndDate
+    DateTime? EndDate,
+    ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
@@ -43,10 +44,12 @@ public sealed record ConvertTrialCommand(string TenantId, SubscriptionType NewTy
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
 }
 
-/// <summary>Suspend a subscription (admin action for rules violation).</summary>
-public sealed record SuspendSubscriptionCommand(string TenantId, string Reason)
-    : ICommand,
-        IInvalidatesCache
+/// <summary>Suspend a subscription (admin action). UseFallback=true auto-downgrades to fallback edition.</summary>
+public sealed record SuspendSubscriptionCommand(
+    string TenantId,
+    string Reason,
+    bool UseFallback = false
+) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
 }
@@ -57,10 +60,12 @@ public sealed record ResumeSubscriptionCommand(string TenantId) : ICommand, IInv
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
 }
 
-/// <summary>Cancel a subscription permanently.</summary>
-public sealed record CancelSubscriptionCommand(string TenantId, string? Reason)
-    : ICommand,
-        IInvalidatesCache
+/// <summary>Cancel a subscription. UseFallback=true auto-downgrades to fallback edition.</summary>
+public sealed record CancelSubscriptionCommand(
+    string TenantId,
+    string? Reason,
+    bool UseFallback = false
+) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
 }

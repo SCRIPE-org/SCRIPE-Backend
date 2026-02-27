@@ -19,11 +19,17 @@ public class SubscriptionMappingProfile : Profile
                         ctx.Mapper.Map<string>(src.Id),
                         ctx.Mapper.Map<string>(src.TenantId),
                         ctx.Mapper.Map<string>(src.EditionId),
-                        src.Edition.Name, // Navigates to Edition properties
+                        src.Edition.Name,
                         src.Type.ToString(),
                         src.Status.ToString(),
                         src.StartDate,
                         src.EndDate,
+                        src.TrialEndsAt,
+                        src.GracePeriodEndsAt,
+                        src.ExpiryBehavior.ToString(),
+                        src.Edition.FallbackEdition != null
+                            ? src.Edition.FallbackEdition.Name
+                            : null,
                         src.CreatedAt,
                         src.ModifiedAt
                     )
@@ -40,10 +46,11 @@ public class SubscriptionMappingProfile : Profile
                         ctx.Mapper.Map<string>(src.Id),
                         ctx.Mapper.Map<string>(src.TenantId),
                         ctx.Mapper.Map<string>(src.EditionId),
-                        src.Edition.Name, // Navigates to Edition properties
+                        src.Edition.Name,
                         src.Type.ToString(),
                         src.Status.ToString(),
                         src.StartDate,
+                        src.EndDate,
                         src.CreatedAt
                     )
             )

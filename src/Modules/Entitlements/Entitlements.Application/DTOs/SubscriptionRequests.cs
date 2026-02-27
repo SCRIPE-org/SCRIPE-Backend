@@ -14,6 +14,9 @@ public sealed record AssignEditionRequest
 
     /// <summary>Optional end date for trials or limited subscriptions.</summary>
     public DateTime? EndDate { get; init; }
+
+    /// <summary>What happens on expiry (Fallback or Suspend). Default: Fallback.</summary>
+    public ExpiryBehavior ExpiryBehavior { get; init; } = ExpiryBehavior.Fallback;
 }
 
 /// <summary>Request body for changing a tenant's edition.</summary>
@@ -49,6 +52,9 @@ public sealed record SuspendSubscriptionRequest
     [Required]
     [MinLength(3)]
     public string Reason { get; init; } = string.Empty;
+
+    /// <summary>If true, downgrade to fallback edition instead of full suspend (if available).</summary>
+    public bool UseFallback { get; init; } = false;
 }
 
 /// <summary>Request body for canceling a subscription.</summary>
@@ -56,4 +62,7 @@ public sealed record CancelSubscriptionRequest
 {
     /// <summary>Optional reason for cancellation.</summary>
     public string? Reason { get; init; }
+
+    /// <summary>If true, downgrade to fallback edition instead of full cancel (if available).</summary>
+    public bool UseFallback { get; init; } = false;
 }

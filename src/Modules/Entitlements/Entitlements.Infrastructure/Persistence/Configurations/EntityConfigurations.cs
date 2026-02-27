@@ -60,6 +60,14 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
             .WithOne(s => s.Edition)
             .HasForeignKey(s => s.EditionId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Self-referencing fallback edition (Pro → Free)
+        builder
+            .HasOne(e => e.FallbackEdition)
+            .WithMany()
+            .HasForeignKey(e => e.FallbackEditionId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -101,6 +109,8 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
         builder.HasIndex(s => s.IsDeleted);
         builder.HasIndex(s => s.TrialEndsAt);
         builder.HasIndex(s => s.GracePeriodEndsAt);
+
+        builder.Property(s => s.ExpiryBehavior).HasConversion<string>().HasMaxLength(50);
     }
 }
 
