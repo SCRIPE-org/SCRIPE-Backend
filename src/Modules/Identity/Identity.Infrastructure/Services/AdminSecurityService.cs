@@ -36,7 +36,9 @@ public sealed class AdminSecurityService : IAdminSecurityService
             .OrderByDescending(ar => ar.Role.Priority)
             .FirstOrDefault();
 
-        var tenantId = primaryAdminRole?.TenantId;
+        // Primary source: AdminRole.TenantId (role-scoped tenant)
+        // Fallback: Admin.TenantId (for admins created before the TenantId fix)
+        var tenantId = primaryAdminRole?.TenantId ?? admin.TenantId;
 
         // For hierarchy path, find highest priority role with InheritToChildren = true
         string? hierarchyPath = null;

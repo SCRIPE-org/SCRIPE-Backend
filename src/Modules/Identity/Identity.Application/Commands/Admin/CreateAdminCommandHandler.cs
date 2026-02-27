@@ -192,6 +192,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
                     Id = Guid.NewGuid(),
                     AdminId = admin.Id,
                     RoleId = roleId,
+                    TenantId = request.TenantId, // Critical: scopes the role to the tenant
                     InheritToChildren = true,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
