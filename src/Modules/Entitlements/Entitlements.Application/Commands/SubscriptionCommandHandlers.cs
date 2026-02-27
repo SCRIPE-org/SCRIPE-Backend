@@ -545,6 +545,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
     private readonly IFeatureCache _featureCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly IEditionRepository _editionRepo;
     private readonly ILogger<SuspendSubscriptionCommandHandler> _logger;
 
     public SuspendSubscriptionCommandHandler(
@@ -554,6 +555,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         IFeatureCache featureCache,
         IPublisher publisher,
         ILocalizer localizer,
+        IEditionRepository editionRepo,
         ILogger<SuspendSubscriptionCommandHandler> logger
     )
     {
@@ -563,6 +565,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         _featureCache = featureCache;
         _publisher = publisher;
         _l = localizer;
+        _editionRepo = editionRepo;
         _logger = logger;
     }
 
@@ -787,6 +790,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
     private readonly IFeatureCache _featureCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly IEditionRepository _editionRepo;
     private readonly ILogger<CancelSubscriptionCommandHandler> _logger;
 
     public CancelSubscriptionCommandHandler(
@@ -796,6 +800,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         IFeatureCache featureCache,
         IPublisher publisher,
         ILocalizer localizer,
+        IEditionRepository editionRepo,
         ILogger<CancelSubscriptionCommandHandler> logger
     )
     {
@@ -805,6 +810,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         _featureCache = featureCache;
         _publisher = publisher;
         _l = localizer;
+        _editionRepo = editionRepo;
         _logger = logger;
     }
 

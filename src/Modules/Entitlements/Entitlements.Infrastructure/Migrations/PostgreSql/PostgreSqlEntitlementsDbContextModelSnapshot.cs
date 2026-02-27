@@ -64,6 +64,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(300)")
                         .HasColumnName("display_name_en");
 
+                    b.Property<Guid?>("FallbackEditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fallback_edition_id");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -102,6 +106,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByTenantId");
+
+                    b.HasIndex("FallbackEditionId");
 
                     b.HasIndex("IsDeleted");
 
@@ -389,6 +395,12 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("end_date");
 
+                    b.Property<string>("ExpiryBehavior")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("expiry_behavior");
+
                     b.Property<DateTime?>("GracePeriodEndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("grace_period_ends_at");
@@ -453,6 +465,16 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "Type", "Status");
 
                     b.ToTable("TenantSubscriptions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
+                        .WithMany()
+                        .HasForeignKey("FallbackEditionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("FallbackEdition");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>

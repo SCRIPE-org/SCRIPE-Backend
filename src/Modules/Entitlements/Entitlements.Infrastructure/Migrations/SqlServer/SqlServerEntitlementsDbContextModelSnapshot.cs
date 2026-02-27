@@ -64,6 +64,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(300)")
                         .HasColumnName("DisplayNameEn");
 
+                    b.Property<Guid?>("FallbackEditionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("FallbackEditionId");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -102,6 +106,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByTenantId");
+
+                    b.HasIndex("FallbackEditionId");
 
                     b.HasIndex("IsDeleted");
 
@@ -389,6 +395,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("EndDate");
 
+                    b.Property<string>("ExpiryBehavior")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ExpiryBehavior");
+
                     b.Property<DateTime?>("GracePeriodEndsAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("GracePeriodEndsAt");
@@ -453,6 +465,16 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "Type", "Status");
 
                     b.ToTable("TenantSubscriptions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
+                        .WithMany()
+                        .HasForeignKey("FallbackEditionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("FallbackEdition");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>
