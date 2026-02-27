@@ -39,6 +39,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
 
         var items = await query
             .Include(e => e.Features)
+            .Include(e => e.FallbackEdition)
             .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -68,6 +69,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         return await AsNoTracking()
             .Include(e => e.Features)
             .ThenInclude(ef => ef.Feature)
+            .Include(e => e.FallbackEdition)
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 

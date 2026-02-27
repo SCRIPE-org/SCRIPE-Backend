@@ -28,5 +28,7 @@ public sealed record SubscriptionListResponse(
     string Status,
     DateTime StartDate,
     DateTime? EndDate,
+    string ExpiryBehavior,
+    string? FallbackEditionName,
     DateTime CreatedAt
 );

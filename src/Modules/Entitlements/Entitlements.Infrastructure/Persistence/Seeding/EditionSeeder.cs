@@ -75,8 +75,13 @@ public static class EditionSeeder
         await editionRepo.AddAsync(enterpriseEdition);
         await unitOfWork.SaveChangesAsync();
 
+        // Set fallback editions: Standard & Enterprise → Free
+        standardEdition.FallbackEditionId = freeEdition.Id;
+        enterpriseEdition.FallbackEditionId = freeEdition.Id;
+        await unitOfWork.SaveChangesAsync();
+
         logger.LogInformation(
-            "EditionSeeder: Created 3 default editions — Free ({Free}), Standard ({Standard}), Enterprise ({Enterprise}) features",
+            "EditionSeeder: Created 3 default editions — Free ({Free}), Standard ({Standard}), Enterprise ({Enterprise}) features. Fallback: Standard→Free, Enterprise→Free",
             freeEdition.Features.Count,
             standardEdition.Features.Count,
             enterpriseEdition.Features.Count

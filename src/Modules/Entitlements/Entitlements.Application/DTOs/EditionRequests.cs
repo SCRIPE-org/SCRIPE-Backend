@@ -8,6 +8,7 @@ public sealed record CreateEditionRequest(
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
+    string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features
 );
 
@@ -16,7 +17,8 @@ public sealed record UpdateEditionRequest(
     [Required] [MaxLength(200)] string Name,
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
-    [MaxLength(1000)] string? Description
+    [MaxLength(1000)] string? Description,
+    string? FallbackEditionId
 );
 
 /// <summary>Request DTO for setting a feature value on an edition.</summary>

@@ -51,6 +51,10 @@ public class SubscriptionMappingProfile : Profile
                         src.Status.ToString(),
                         src.StartDate,
                         src.EndDate,
+                        src.ExpiryBehavior.ToString(),
+                        src.Edition.FallbackEdition != null
+                            ? src.Edition.FallbackEdition.Name
+                            : null,
                         src.CreatedAt
                     )
             )

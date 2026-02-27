@@ -39,6 +39,10 @@ public class EditionMappingProfile : Profile
                         src.CreatedByTenantId.HasValue
                             ? ctx.Mapper.Map<string>(src.CreatedByTenantId)
                             : null,
+                        src.FallbackEditionId.HasValue
+                            ? ctx.Mapper.Map<string>(src.FallbackEditionId)
+                            : null,
+                        src.FallbackEdition != null ? src.FallbackEdition.Name : null,
                         ctx.Mapper.Map<List<EditionFeatureDto>>(
                             src.Features.Where(ef => !ef.IsDeleted)
                         ),
@@ -47,7 +51,8 @@ public class EditionMappingProfile : Profile
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>())
-            .ForMember(d => d.CreatedByTenantId, opt => opt.MapFrom<EditionTenantIdResolver>());
+            .ForMember(d => d.CreatedByTenantId, opt => opt.MapFrom<EditionTenantIdResolver>())
+            .ForMember(d => d.FallbackEditionId, opt => opt.Ignore());
 
         // Edition -> EditionListResponse
         CreateMap<Edition, EditionListResponse>()
@@ -60,6 +65,7 @@ public class EditionMappingProfile : Profile
                         src.DisplayNameAr,
                         src.IsSystem,
                         src.IsRetired,
+                        src.FallbackEdition != null ? src.FallbackEdition.Name : null,
                         src.Features != null
                             ? src.Features.Count(ef =>
                                 !ef.IsDeleted

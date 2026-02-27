@@ -10,6 +10,8 @@ public sealed record EditionResponse(
     bool IsSystem,
     bool IsRetired,
     string? CreatedByTenantId,
+    string? FallbackEditionId,
+    string? FallbackEditionName,
     List<EditionFeatureDto> Features,
     DateTime CreatedAt,
     DateTime? ModifiedAt
@@ -23,6 +25,7 @@ public sealed record EditionListResponse(
     string? DisplayNameAr,
     bool IsSystem,
     bool IsRetired,
+    string? FallbackEditionName,
     int FeatureCount,
     DateTime CreatedAt
 );

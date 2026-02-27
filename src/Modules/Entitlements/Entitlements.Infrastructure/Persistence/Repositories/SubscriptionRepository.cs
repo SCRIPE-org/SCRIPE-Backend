@@ -81,6 +81,8 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
     {
         // Tracked — reconciliation job needs to modify these
         return await DbSet
+            .Include(s => s.Edition)
+            .ThenInclude(e => e.FallbackEdition)
             .Where(s =>
                 !s.IsDeleted
                 && (
@@ -106,6 +108,8 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
     {
         // Tracked — reconciliation job needs to modify these
         return await DbSet
+            .Include(s => s.Edition)
+            .ThenInclude(e => e.FallbackEdition)
             .Where(s =>
                 (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
                 && s.GracePeriodEndsAt.HasValue

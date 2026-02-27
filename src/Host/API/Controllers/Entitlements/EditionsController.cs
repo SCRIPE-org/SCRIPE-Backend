@@ -81,6 +81,7 @@ public class EditionsController : ControllerBase
             request.DisplayNameEn,
             request.DisplayNameAr,
             request.Description,
+            request.FallbackEditionId,
             request.Features
         );
 
@@ -114,7 +115,8 @@ public class EditionsController : ControllerBase
             request.Name,
             request.DisplayNameEn,
             request.DisplayNameAr,
-            request.Description
+            request.Description,
+            request.FallbackEditionId
         );
 
         var result = await _mediator.Send(command, ct);

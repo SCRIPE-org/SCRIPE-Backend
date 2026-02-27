@@ -11,6 +11,7 @@ public sealed record CreateEditionCommand(
     string? DisplayNameEn,
     string? DisplayNameAr,
     string? Description,
+    string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
@@ -24,7 +25,8 @@ public sealed record UpdateEditionCommand(
     string Name,
     string? DisplayNameEn,
     string? DisplayNameAr,
-    string? Description
+    string? Description,
+    string? FallbackEditionId
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];

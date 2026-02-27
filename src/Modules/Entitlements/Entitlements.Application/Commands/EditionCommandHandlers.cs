@@ -49,6 +49,18 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             IsActive = true,
         };
 
+        // Set fallback edition if provided
+        if (!string.IsNullOrEmpty(request.FallbackEditionId))
+        {
+            var fallbackId = _idEncryption.Decrypt(request.FallbackEditionId);
+            if (fallbackId != Guid.Empty)
+            {
+                var fallback = await _editionRepo.GetByIdAsync(fallbackId, ct);
+                if (fallback != null && !fallback.IsDeleted && !fallback.IsRetired)
+                    edition.FallbackEditionId = fallbackId;
+            }
+        }
+
         // Auto-initialize ALL features with disabled/zero defaults.
         // Every edition starts with everything OFF — admin must explicitly enable what they want.
         var allFeatures = await _featureRepo.GetAllActiveAsync(ct);
@@ -157,6 +169,52 @@ public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionC
         edition.DisplayNameAr = request.DisplayNameAr;
         edition.Description = request.Description;
 
+        // Set fallback edition with circular chain prevention
+        if (request.FallbackEditionId != null)
+        {
+            if (string.IsNullOrEmpty(request.FallbackEditionId))
+            {
+                // Empty string = clear fallback
+                edition.FallbackEditionId = null;
+            }
+            else
+            {
+                var fallbackId = _idEncryption.Decrypt(request.FallbackEditionId);
+                if (fallbackId == Guid.Empty)
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Invalid fallback edition ID."
+                    );
+
+                if (fallbackId == id)
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "An edition cannot be its own fallback."
+                    );
+
+                // Walk the chain to prevent circular references: A→B→C→A
+                var visited = new HashSet<Guid> { id };
+                Guid? walkId = fallbackId;
+                while (walkId.HasValue)
+                {
+                    if (visited.Contains(walkId.Value))
+                        return Error.Validation(
+                            ErrorCodes.ValidationFailed,
+                            "Circular fallback chain detected."
+                        );
+                    visited.Add(walkId.Value);
+                    var walkEdition = await _editionRepo.GetByIdAsync(walkId.Value, ct);
+                    walkId = walkEdition?.FallbackEditionId;
+                }
+
+                var fallback = await _editionRepo.GetByIdAsync(fallbackId, ct);
+                if (fallback == null || fallback.IsDeleted || fallback.IsRetired)
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fallback edition"));
+
+                edition.FallbackEditionId = fallbackId;
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
     }
@@ -247,6 +305,17 @@ public sealed class DeleteEditionCommandHandler : ICommandHandler<DeleteEditionC
         var edition = await _editionRepo.GetByIdAsync(id, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        // Check if this edition is referenced as a fallback by another edition
+        var isReferencedAsFallback = await _editionRepo.ExistsAsync(
+            e => e.FallbackEditionId == id && !e.IsDeleted,
+            ct
+        );
+        if (isReferencedAsFallback)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot delete this edition — it is referenced as a fallback plan by another edition. Remove the fallback reference first."
+            );
 
         edition.IsDeleted = true;
         edition.DeletedAt = DateTime.UtcNow;
