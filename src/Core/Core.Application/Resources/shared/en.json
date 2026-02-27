@@ -46,7 +46,9 @@
             "forbidden": "Access to this resource is forbidden",
             "loginSuccess": "Login successful",
             "logoutSuccess": "Logout successful",
-            "tokenRefreshed": "Token refreshed successfully"
+            "tokenRefreshed": "Token refreshed successfully",
+            "tenantSuspended": "Your organization's subscription has been suspended. Please contact your service provider",
+            "tenantCanceled": "Your organization's subscription has been canceled. A new subscription is required to access the system"
       },
       "password": {
             "minLength": "Password must be at least {min} characters",

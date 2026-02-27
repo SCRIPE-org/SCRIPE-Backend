@@ -542,6 +542,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ILogger<SuspendSubscriptionCommandHandler> _logger;
 
@@ -550,6 +551,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
+        IPublisher publisher,
         ILocalizer localizer,
         ILogger<SuspendSubscriptionCommandHandler> logger
     )
@@ -558,6 +560,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
+        _publisher = publisher;
         _l = localizer;
         _logger = logger;
     }
@@ -602,6 +605,14 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
             tracked.Id,
             tenantId,
             request.Reason
+        );
+
+        // Publish event to deactivate all tenant admins
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionSuspendedEvent>(
+                new SubscriptionSuspendedEvent(TenantId: tenantId, Reason: request.Reason)
+            ),
+            ct
         );
 
         return Result.Success();
@@ -758,6 +769,14 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         );
 
         // Publish event to clear permissions (no edition active anymore)
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionCanceledEvent>(
+                new SubscriptionCanceledEvent(TenantId: tenantId, Reason: request.Reason)
+            ),
+            ct
+        );
+
+        // Publish subscription changed event to clear feature permissions
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionChangedEvent>(
                 new SubscriptionChangedEvent(

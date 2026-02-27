@@ -84,7 +84,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        // Check if tenant is suspended (subscription expired etc.)
+        // Check if tenant is suspended (subscription suspended/canceled)
         if (admin.Tenant != null && admin.Tenant.IsSuspended)
         {
             await _auditService.LogLoginAttemptAsync(
@@ -94,10 +94,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 "Tenant is suspended",
                 ct
             );
-            return Error.Unauthorized(
-                ErrorCodes.AccountDeactivated,
-                "Your organization's account is suspended. Please contact your administrator."
-            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         }
 
         // Check if locked out
