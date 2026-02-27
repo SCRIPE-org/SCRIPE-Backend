@@ -62,6 +62,21 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .ToListAsync(ct);
     }
 
+    public async Task<
+        IReadOnlyList<(Guid Id, string? RequiredFeature)>
+    > GetByModulesWithFeaturesAsync(IEnumerable<string> modules, CancellationToken ct = default)
+    {
+        var moduleList = modules.ToList();
+        var results = await AsNoTracking()
+            .Where(p =>
+                p.RequiredModule != null && moduleList.Contains(p.RequiredModule) && !p.IsDeleted
+            )
+            .Select(p => new { p.Id, p.RequiredFeature })
+            .ToListAsync(ct);
+
+        return results.Select(r => (r.Id, r.RequiredFeature)).ToList();
+    }
+
     public async Task<IReadOnlyList<Guid>> GetIdsByCodesAsync(
         IEnumerable<string> codes,
         CancellationToken ct = default

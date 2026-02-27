@@ -25,6 +25,15 @@ public interface IPermissionRepository : IRepository<Permission, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Get permissions for specified modules with their RequiredFeature tag.
+    /// Used by the feature-level gate to filter permissions before granting.
+    /// </summary>
+    Task<IReadOnlyList<(Guid Id, string? RequiredFeature)>> GetByModulesWithFeaturesAsync(
+        IEnumerable<string> modules,
+        CancellationToken ct = default
+    );
+
     /// <summary>Get all permission IDs that have a non-null RequiredModule.</summary>
     Task<IReadOnlyList<Guid>> GetAllModuleTaggedIdsAsync(CancellationToken ct = default);
 

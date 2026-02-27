@@ -73,6 +73,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
             var result = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
                 @event.TenantId,
                 enabledModules,
+                @event.EffectiveFeatures,
                 @event.AssignedByAdminId, // Admin who assigned the edition
                 cancellationToken
             );

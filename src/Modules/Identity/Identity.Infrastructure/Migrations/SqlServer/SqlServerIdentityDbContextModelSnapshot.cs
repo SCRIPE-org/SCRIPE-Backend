@@ -1289,6 +1289,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<string>("RequiredFeature")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("RequiredFeature");
+
                     b.Property<string>("RequiredModule")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)")

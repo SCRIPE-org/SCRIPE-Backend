@@ -1287,6 +1287,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<string>("RequiredFeature")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("required_feature");
+
                     b.Property<string>("RequiredModule")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")

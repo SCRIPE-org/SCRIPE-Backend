@@ -47,6 +47,14 @@ public class Permission : Entity<Guid>
     [MaxLength(100)]
     public string? RequiredModule { get; set; }
 
+    /// <summary>
+    /// Specific edition feature key that controls this permission (e.g. "Identity.Impersonation.Enabled").
+    /// When set, SyncPermissionsForModulesAsync only grants this permission if the feature value is "true".
+    /// When null, the permission is granted whenever RequiredModule is enabled (backward compat).
+    /// </summary>
+    [MaxLength(200)]
+    public string? RequiredFeature { get; set; }
+
     public int DisplayOrder { get; set; }
 
     public bool IsSystem { get; set; }

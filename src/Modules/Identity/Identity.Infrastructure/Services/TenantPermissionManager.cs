@@ -36,39 +36,54 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
     public async Task<(int Added, int Removed)> SyncPermissionsForModulesAsync(
         Guid tenantId,
         IEnumerable<string> enabledModules,
+        IReadOnlyDictionary<string, string> effectiveFeatures,
         Guid assignedByAdminId,
         CancellationToken ct = default
     )
     {
         var moduleList = enabledModules.ToList();
 
-        // 1. Get all permission IDs for enabled modules
+        // 1. Get all permissions for enabled modules WITH their RequiredFeature tag
+        var permsWithFeatures = await _permissionRepo.GetByModulesWithFeaturesAsync(moduleList, ct);
+
+        // 2. Filter by RequiredFeature — only grant if feature is enabled or RequiredFeature is null
         var targetPermissionIds = new HashSet<Guid>();
-        foreach (var module in moduleList)
+        foreach (var (permId, requiredFeature) in permsWithFeatures)
         {
-            var ids = await _permissionRepo.GetIdsByRequiredModuleAsync(module, ct);
-            foreach (var id in ids)
-                targetPermissionIds.Add(id);
+            if (requiredFeature is null)
+            {
+                // No feature gate — grant if module is enabled (backward compat)
+                targetPermissionIds.Add(permId);
+            }
+            else if (
+                effectiveFeatures.TryGetValue(requiredFeature, out var featureValue)
+                && featureValue.Equals("true", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                // Feature is explicitly enabled
+                targetPermissionIds.Add(permId);
+            }
+            // else: feature is false/missing → do NOT grant this permission
         }
 
-        // 2. Get all module-tagged permission IDs (for all modules, to know what to remove)
+        // 3. Get all module-tagged permission IDs (for all modules, to know what to remove)
         var allModulePermissionIds = await _permissionRepo.GetAllModuleTaggedIdsAsync(ct);
         var allModulePermSet = new HashSet<Guid>(allModulePermissionIds);
 
-        // 3. Get currently assigned permission IDs for the tenant
+        // 4. Get currently assigned permission IDs for the tenant
         var currentPermIds = await _tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, ct);
         var currentSet = new HashSet<Guid>(currentPermIds);
 
-        // 4. Calculate adds (in target but not in current)
+        // 5. Calculate adds (in target but not in current)
         var toAdd = targetPermissionIds.Except(currentSet).ToList();
 
-        // 5. Calculate removes (in current AND in allModulePerms but NOT in target)
+        // 6. Calculate removes (in current AND in allModulePerms but NOT in target)
         //    We only remove permissions that belong to a module — never touch manually assigned ones
         var toRemove = currentSet
             .Where(id => allModulePermSet.Contains(id) && !targetPermissionIds.Contains(id))
             .ToList();
 
-        // 6. Add missing permissions
+        // 7. Add missing permissions
         if (toAdd.Count > 0)
         {
             // Check for soft-deleted ones that can be resurrected
@@ -111,7 +126,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
                 await _tenantPermRepo.AddRangeAsync(newPerms, ct);
         }
 
-        // 7. Remove excess permissions
+        // 8. Remove excess permissions
         if (toRemove.Count > 0)
         {
             await _tenantPermRepo.HardDeletePermissionsFromTenantsAsync([tenantId], toRemove, ct);

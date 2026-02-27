@@ -1289,6 +1289,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<string>("RequiredFeature")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("REQUIREDFEATURE");
+
                     b.Property<string>("RequiredModule")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")

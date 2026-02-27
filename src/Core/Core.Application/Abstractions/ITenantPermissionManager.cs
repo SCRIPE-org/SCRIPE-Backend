@@ -9,22 +9,25 @@ namespace Core.Application.Abstractions;
 public interface ITenantPermissionManager
 {
     /// <summary>
-    /// Set the full permission set for a tenant based on edition-enabled modules.
+    /// Set the full permission set for a tenant based on edition-enabled modules and features.
     /// This replaces the tenant's existing permission pool with the new set.
     ///
     /// Logic:
     ///   1. Get all permission IDs for the specified modules
-    ///   2. Get currently assigned permission IDs for the tenant
-    ///   3. Add missing permissions, remove excess permissions
+    ///   2. Filter permissions by RequiredFeature (only grant if feature is enabled)
+    ///   3. Get currently assigned permission IDs for the tenant
+    ///   4. Add missing permissions, remove excess permissions
     /// </summary>
     /// <param name="tenantId">The tenant to update</param>
     /// <param name="enabledModules">List of enabled module names (e.g., ["Identity", "Communication"])</param>
+    /// <param name="effectiveFeatures">Full effective features dictionary (key→value) for feature-level filtering</param>
     /// <param name="assignedByAdminId">Who is performing this action</param>
     /// <param name="ct">Cancellation token</param>
     /// <returns>Number of permissions added/removed</returns>
     Task<(int Added, int Removed)> SyncPermissionsForModulesAsync(
         Guid tenantId,
         IEnumerable<string> enabledModules,
+        IReadOnlyDictionary<string, string> effectiveFeatures,
         Guid assignedByAdminId,
         CancellationToken ct = default
     );

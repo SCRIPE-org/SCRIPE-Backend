@@ -529,6 +529,17 @@ public static class FeatureSeeder
                 204
             ),
             F(
+                "Tenancy.Management.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Tenancy",
+                "Allow tenant to view, create, and manage child tenants",
+                "Tenant Management",
+                "إدارة المستأجرين الفرعيين",
+                "Modules",
+                205
+            ),
+            F(
                 "Tenancy.PermissionCustomize.Enabled",
                 FeatureValueType.Boolean,
                 "false",

@@ -75,6 +75,11 @@ public static class PermissionSeeder
                     existing.RequiredModule = def.RequiredModule;
                     changed = true;
                 }
+                if (existing.RequiredFeature != def.RequiredFeature)
+                {
+                    existing.RequiredFeature = def.RequiredFeature;
+                    changed = true;
+                }
 
                 if (changed)
                     updated++;
@@ -94,6 +99,7 @@ public static class PermissionSeeder
                     NameAr = def.NameAr,
                     Category = def.Category,
                     RequiredModule = def.RequiredModule,
+                    RequiredFeature = def.RequiredFeature,
                     DefaultScope = "own_tenant",
                     IsSystem = true,
                     IsActive = true,
@@ -143,7 +149,8 @@ public static class PermissionSeeder
                 "عرض قائمة مشرفي النظام ومعلوماتهم الأساسية.",
                 "Admin Management",
                 "View Admins",
-                "عرض المشرفين"
+                "عرض المشرفين",
+                requiredFeature: "Identity.Admins.Enabled"
             ),
             P(
                 "admins",
@@ -152,7 +159,8 @@ public static class PermissionSeeder
                 "عرض الملف الشخصي المفصل وسجلات النشاط والإعدادات الخاصة بالمشرف.",
                 "Admin Management",
                 "View Admin Details",
-                "عرض تفاصيل المشرف"
+                "عرض تفاصيل المشرف",
+                requiredFeature: "Identity.Admins.Enabled"
             ),
             P(
                 "admins",
@@ -161,7 +169,8 @@ public static class PermissionSeeder
                 "إنشاء حسابات مشرفين جديدة وتعيين الأدوار الأولية لهم.",
                 "Admin Management",
                 "Create Admin",
-                "إنشاء مشرف"
+                "إنشاء مشرف",
+                requiredFeature: "Identity.Admins.Enabled"
             ),
             P(
                 "admins",
@@ -170,7 +179,8 @@ public static class PermissionSeeder
                 "تعديل تفاصيل المشرفين الحاليين، بما في ذلك معلومات الاتصال والحالة.",
                 "Admin Management",
                 "Update Admin",
-                "تعديل المشرف"
+                "تعديل المشرف",
+                requiredFeature: "Identity.Admins.Enabled"
             ),
             P(
                 "admins",
@@ -179,7 +189,8 @@ public static class PermissionSeeder
                 "حذف حساب مشرف نهائياً من النظام.",
                 "Admin Management",
                 "Delete Admin",
-                "حذف المشرف"
+                "حذف المشرف",
+                requiredFeature: "Identity.Admins.Enabled"
             ),
             P(
                 "admins",
@@ -188,7 +199,8 @@ public static class PermissionSeeder
                 "منح أو سحب الأدوار من المشرف، مما يغير صلاحياته بشكل فعال.",
                 "Admin Management",
                 "Assign Roles",
-                "تعيين الأدوار"
+                "تعيين الأدوار",
+                requiredFeature: "Identity.Admins.Enabled"
             ),
             P(
                 "admins",
@@ -197,7 +209,8 @@ public static class PermissionSeeder
                 "فرض إعادة تعيين كلمة المرور لحساب المشرف.",
                 "Admin Management",
                 "Reset Password",
-                "إعادة تعيين كلمة المرور"
+                "إعادة تعيين كلمة المرور",
+                requiredFeature: "Identity.Admins.ResetPassword.Enabled"
             ),
             P(
                 "admins",
@@ -206,7 +219,8 @@ public static class PermissionSeeder
                 "تفعيل حسابات مشرفين متعددة في وقت واحد.",
                 "Admin Management",
                 "Bulk Activate",
-                "تفعيل بالجملة"
+                "تفعيل بالجملة",
+                requiredFeature: "Identity.BulkOperations.Enabled"
             ),
             P(
                 "admins",
@@ -215,7 +229,8 @@ public static class PermissionSeeder
                 "إلغاء تفعيل حسابات مشرفين متعددة في وقت واحد (تعليق الوصول).",
                 "Admin Management",
                 "Bulk Deactivate",
-                "إلغاء التفعيل بالجملة"
+                "إلغاء التفعيل بالجملة",
+                requiredFeature: "Identity.BulkOperations.Enabled"
             ),
             P(
                 "admins",
@@ -224,7 +239,8 @@ public static class PermissionSeeder
                 "حذف حسابات مشرفين متعددة في وقت واحد.",
                 "Admin Management",
                 "Bulk Delete",
-                "حذف بالجملة"
+                "حذف بالجملة",
+                requiredFeature: "Identity.BulkOperations.Enabled"
             ),
             P(
                 "admins",
@@ -233,7 +249,8 @@ public static class PermissionSeeder
                 "تسجيل الدخول كمشرف آخر للقيام بإجراءات نيابة عنه.",
                 "Admin Management",
                 "Impersonate Admin",
-                "انتحال صفة مشرف"
+                "انتحال صفة مشرف",
+                requiredFeature: "Identity.Impersonation.Enabled"
             ),
             P(
                 "admins",
@@ -242,7 +259,8 @@ public static class PermissionSeeder
                 "نقل حساب مشرف من مستأجر إلى آخر.",
                 "Admin Management",
                 "Transfer Admin",
-                "نقل مشرف"
+                "نقل مشرف",
+                requiredFeature: "Identity.Admins.Transfer.Enabled"
             ),
             // ═══ ROLE MANAGEMENT (6 permissions) ═══
             P(
@@ -252,7 +270,8 @@ public static class PermissionSeeder
                 "عرض الأدوار المعرفة والصلاحيات المخصصة لها.",
                 "Role Management",
                 "View Roles",
-                "عرض الأدوار"
+                "عرض الأدوار",
+                requiredFeature: "Identity.Roles.Enabled"
             ),
             P(
                 "roles",
@@ -261,7 +280,8 @@ public static class PermissionSeeder
                 "تعريف أدوار جديدة وتحديد مجموعة الصلاحيات الأولية لها.",
                 "Role Management",
                 "Create Role",
-                "إنشاء دور"
+                "إنشاء دور",
+                requiredFeature: "Identity.Roles.Enabled"
             ),
             P(
                 "roles",
@@ -270,7 +290,8 @@ public static class PermissionSeeder
                 "تعديل الأدوار الحالية، وتغيير أسمائها أو وصفها.",
                 "Role Management",
                 "Update Role",
-                "تعديل الدور"
+                "تعديل الدور",
+                requiredFeature: "Identity.Roles.Enabled"
             ),
             P(
                 "roles",
@@ -279,7 +300,8 @@ public static class PermissionSeeder
                 "حذف تعريف الدور بشرط عدم تعيينه لمستخدمين نشطين.",
                 "Role Management",
                 "Delete Role",
-                "حذف الدور"
+                "حذف الدور",
+                requiredFeature: "Identity.Roles.Enabled"
             ),
             P(
                 "roles",
@@ -288,7 +310,8 @@ public static class PermissionSeeder
                 "إضافة أو إزالة صلاحيات محددة من دور موجود.",
                 "Role Management",
                 "Manage Permissions",
-                "إدارة الصلاحيات"
+                "إدارة الصلاحيات",
+                requiredFeature: "Identity.Roles.Enabled"
             ),
             P(
                 "roles",
@@ -297,7 +320,8 @@ public static class PermissionSeeder
                 "إنشاء نسخة من دور موجود لاستخدامه كقالب.",
                 "Role Management",
                 "Clone Role",
-                "نسخ دور"
+                "نسخ دور",
+                requiredFeature: "Identity.Roles.Clone.Enabled"
             ),
             // ═══ USER GROUP MANAGEMENT (4 permissions) ═══
             P(
@@ -307,7 +331,8 @@ public static class PermissionSeeder
                 "عرض مجموعات المستخدمين المعرفة والأدوار والقيود المخصصة لها.",
                 "User Group Management",
                 "View User Groups",
-                "عرض مجموعات المستخدمين"
+                "عرض مجموعات المستخدمين",
+                requiredFeature: "Identity.UserGroups.Enabled"
             ),
             P(
                 "user_groups",
@@ -316,7 +341,8 @@ public static class PermissionSeeder
                 "إنشاء مجموعات مستخدمين جديدة لتعيين الصلاحيات بالجملة.",
                 "User Group Management",
                 "Create User Group",
-                "إنشاء مجموعة مستخدمين"
+                "إنشاء مجموعة مستخدمين",
+                requiredFeature: "Identity.UserGroups.Enabled"
             ),
             P(
                 "user_groups",
@@ -325,7 +351,8 @@ public static class PermissionSeeder
                 "تعديل مجموعات المستخدمين، بما في ذلك الأعضاء والأدوار والقيود.",
                 "User Group Management",
                 "Update User Group",
-                "تعديل مجموعة المستخدمين"
+                "تعديل مجموعة المستخدمين",
+                requiredFeature: "Identity.UserGroups.Enabled"
             ),
             P(
                 "user_groups",
@@ -334,7 +361,8 @@ public static class PermissionSeeder
                 "حذف تعريف مجموعة المستخدمين.",
                 "User Group Management",
                 "Delete User Group",
-                "حذف مجموعة المستخدمين"
+                "حذف مجموعة المستخدمين",
+                requiredFeature: "Identity.UserGroups.Enabled"
             ),
             // ═══ PERMISSION MANAGEMENT (1 permission) ═══
             P(
@@ -344,7 +372,8 @@ public static class PermissionSeeder
                 "عرض القائمة الرئيسية لجميع صلاحيات النظام المتاحة.",
                 "Permission Management",
                 "View Permissions",
-                "عرض الصلاحيات"
+                "عرض الصلاحيات",
+                requiredFeature: "Identity.Roles.Enabled"
             ),
             // ═══ TENANT MANAGEMENT (12 permissions) ═══
             P(
@@ -354,7 +383,8 @@ public static class PermissionSeeder
                 "عرض التسلسل الهرمي وقائمة المستأجرين في النظام.",
                 "Tenant Management",
                 "View Tenants",
-                "عرض المستأجرين"
+                "عرض المستأجرين",
+                requiredFeature: "Tenancy.Management.Enabled"
             ),
             P(
                 "tenants",
@@ -363,7 +393,8 @@ public static class PermissionSeeder
                 "عرض المعلومات التفصيلية والإحصائيات الخاصة بمستأجر معين.",
                 "Tenant Management",
                 "View Tenant Details",
-                "عرض تفاصيل المستأجر"
+                "عرض تفاصيل المستأجر",
+                requiredFeature: "Tenancy.Management.Enabled"
             ),
             P(
                 "tenants",
@@ -372,7 +403,8 @@ public static class PermissionSeeder
                 "عرض قائمة المستأجرين الفرعيين لمستأجر معين.",
                 "Tenant Management",
                 "View Sub-Tenants",
-                "عرض المستأجرين الفرعيين"
+                "عرض المستأجرين الفرعيين",
+                requiredFeature: "Tenancy.Management.Enabled"
             ),
             P(
                 "tenants",
@@ -381,7 +413,8 @@ public static class PermissionSeeder
                 "التبديل إلى سياق مستأجر فرعي (دخول عالم المستأجر). صلاحية حماية - بدون نقطة نهاية.",
                 "Tenant Management",
                 "Drill Down",
-                "الدخول للمستأجر"
+                "الدخول للمستأجر",
+                requiredFeature: "Identity.DrillDown.Enabled"
             ),
             P(
                 "tenants",
@@ -390,7 +423,8 @@ public static class PermissionSeeder
                 "عرض قائمة المشرفين الخاصين بمستأجر معين.",
                 "Tenant Management",
                 "View Tenant Admins",
-                "عرض مشرفي المستأجر"
+                "عرض مشرفي المستأجر",
+                requiredFeature: "Tenancy.Management.Enabled"
             ),
             P(
                 "tenants",
@@ -399,7 +433,8 @@ public static class PermissionSeeder
                 "عرض الأدوار المعرفة بشكل خاص داخل المستأجر.",
                 "Tenant Management",
                 "View Tenant Roles",
-                "عرض أدوار المستأجر"
+                "عرض أدوار المستأجر",
+                requiredFeature: "Tenancy.Management.Enabled"
             ),
             P(
                 "tenants",
@@ -408,7 +443,8 @@ public static class PermissionSeeder
                 "توفير مساحة مستأجر جديدة داخل النظام.",
                 "Tenant Management",
                 "Create Tenant",
-                "إنشاء مستأجر"
+                "إنشاء مستأجر",
+                requiredFeature: "Tenancy.Management.Enabled"
             ),
             P(
                 "tenants",
@@ -417,7 +453,8 @@ public static class PermissionSeeder
                 "تحديث تفاصيل المستأجر، العلامة التجارية، أو معلومات الاتصال.",
                 "Tenant Management",
                 "Update Tenant",
-                "تعديل المستأجر"
+                "تعديل المستأجر",
+                requiredFeature: "Tenancy.Management.Enabled"
             ),
             P(
                 "tenants",
@@ -426,7 +463,8 @@ public static class PermissionSeeder
                 "حذف مستأجر وجميع البيانات المرتبطة به نهائياً.",
                 "Tenant Management",
                 "Delete Tenant",
-                "حذف المستأجر"
+                "حذف المستأجر",
+                requiredFeature: "Tenancy.Management.Enabled"
             ),
             P(
                 "tenants",
@@ -435,7 +473,8 @@ public static class PermissionSeeder
                 "حذف مستأجر مع جميع المستأجرين الفرعيين والمسؤولين والأدوار والمستخدمين.",
                 "Tenant Management",
                 "Cascade Delete Tenant",
-                "حذف متتالي للمستأجر"
+                "حذف متتالي للمستأجر",
+                requiredFeature: "Identity.CascadeDelete.Enabled"
             ),
             P(
                 "tenants",
@@ -444,7 +483,8 @@ public static class PermissionSeeder
                 "تعديل حدود المستخدمين، التخزين، أو الموارد الأخرى للمستأجر.",
                 "Tenant Management",
                 "Manage Quotas",
-                "إدارة الحصص"
+                "إدارة الحصص",
+                requiredFeature: "Tenancy.Settings.Enabled"
             ),
             P(
                 "tenants",
@@ -453,7 +493,8 @@ public static class PermissionSeeder
                 "تكوين إعدادات وتفضيلات النظام الخاصة بالمستأجر.",
                 "Tenant Management",
                 "Manage Settings",
-                "إدارة الإعدادات"
+                "إدارة الإعدادات",
+                requiredFeature: "Tenancy.Settings.Enabled"
             ),
             // ═══ MENU MANAGEMENT (7 permissions) ═══
             P(
@@ -463,7 +504,8 @@ public static class PermissionSeeder
                 "عرض تكوين هيكل قائمة التنقل.",
                 "Menu Management",
                 "View Menus",
-                "عرض القوائم"
+                "عرض القوائم",
+                requiredFeature: "Identity.Dashboard.Enabled"
             ),
             P(
                 "menus",
@@ -472,7 +514,8 @@ public static class PermissionSeeder
                 "إضافة عناصر جديدة إلى قائمة تنقل النظام.",
                 "Menu Management",
                 "Create Menu",
-                "إنشاء قائمة"
+                "إنشاء قائمة",
+                requiredFeature: "Identity.MenuCustomization.Enabled"
             ),
             P(
                 "menus",
@@ -481,7 +524,8 @@ public static class PermissionSeeder
                 "تعديل عناصر القائمة الحالية، بما في ذلك التسميات والروابط.",
                 "Menu Management",
                 "Update Menu",
-                "تعديل القائمة"
+                "تعديل القائمة",
+                requiredFeature: "Identity.MenuCustomization.Enabled"
             ),
             P(
                 "menus",
@@ -490,7 +534,8 @@ public static class PermissionSeeder
                 "إزالة عناصر من قائمة تنقل النظام.",
                 "Menu Management",
                 "Delete Menu",
-                "حذف القائمة"
+                "حذف القائمة",
+                requiredFeature: "Identity.MenuCustomization.Enabled"
             ),
             P(
                 "menus",
@@ -499,7 +544,8 @@ public static class PermissionSeeder
                 "تكوين الروابط الداخلية/الخارجية المرتبطة بعناصر القائمة.",
                 "Menu Management",
                 "Manage Link Pages",
-                "إدارة صفحات الروابط"
+                "إدارة صفحات الروابط",
+                requiredFeature: "Identity.MenuCustomization.Enabled"
             ),
             P(
                 "menus",
@@ -508,7 +554,8 @@ public static class PermissionSeeder
                 "تخصيص تخطيط وأسماء ورؤية القائمة الشخصية.",
                 "Menu Management",
                 "Customize Own Menu",
-                "تخصيص القائمة الخاصة"
+                "تخصيص القائمة الخاصة",
+                requiredFeature: "Identity.Dashboard.Enabled"
             ),
             P(
                 "menus",
@@ -517,7 +564,8 @@ public static class PermissionSeeder
                 "تخصيص تخطيط القائمة لجميع مستخدمي المستأجر.",
                 "Menu Management",
                 "Customize Tenant Menu",
-                "تخصيص قائمة المستأجر"
+                "تخصيص قائمة المستأجر",
+                requiredFeature: "Identity.MenuCustomization.Enabled"
             ),
             // ═══ AUDIT MANAGEMENT (4 permissions) ═══
             P(
@@ -527,7 +575,8 @@ public static class PermissionSeeder
                 "الوصول والبحث في سجلات أمان ونشاط النظام.",
                 "Audit Management",
                 "View Audit Logs",
-                "عرض سجلات التدقيق"
+                "عرض سجلات التدقيق",
+                requiredFeature: "Identity.Audit.Enabled"
             ),
             P(
                 "audit",
@@ -536,7 +585,8 @@ public static class PermissionSeeder
                 "تنزيل سجلات التدقيق للمراجعة الخارجية والامتثال.",
                 "Audit Management",
                 "Export Audit Logs",
-                "تصدير سجلات التدقيق"
+                "تصدير سجلات التدقيق",
+                requiredFeature: "Identity.Audit.Export.Enabled"
             ),
             P(
                 "audit",
@@ -545,7 +595,8 @@ public static class PermissionSeeder
                 "عرض سجلات التدقيق للمستأجرين الفرعيين في التسلسل الهرمي.",
                 "Audit Management",
                 "View Children Audit",
-                "عرض تدقيق الأبناء"
+                "عرض تدقيق الأبناء",
+                requiredFeature: "Identity.Audit.Enabled"
             ),
             P(
                 "audit",
@@ -554,7 +605,8 @@ public static class PermissionSeeder
                 "تصدير سجلات التدقيق كتقارير PDF منسقة.",
                 "Audit Management",
                 "Export Audit PDF",
-                "تصدير تدقيق PDF"
+                "تصدير تدقيق PDF",
+                requiredFeature: "Identity.Audit.Export.Enabled"
             ),
             // ═══ DASHBOARD (2 permissions) ═══
             P(
@@ -564,7 +616,8 @@ public static class PermissionSeeder
                 "الوصول إلى لوحة نظرة عامة على النظام مع بطاقات المؤشرات والرسوم البيانية.",
                 "Dashboard",
                 "View Dashboard",
-                "عرض لوحة التحكم"
+                "عرض لوحة التحكم",
+                requiredFeature: "Identity.Dashboard.Enabled"
             ),
             P(
                 "dashboard",
@@ -573,7 +626,8 @@ public static class PermissionSeeder
                 "الوصول إلى مقاييس لوحة التحكم على مستوى النظام عبر جميع المستأجرين.",
                 "Dashboard",
                 "View System Dashboard",
-                "عرض لوحة التحكم الشاملة"
+                "عرض لوحة التحكم الشاملة",
+                requiredFeature: "Identity.Dashboard.ExportReports.Enabled"
             ),
             // ═══ SECURITY MONITORING (2 permissions) ═══
             P(
@@ -583,7 +637,8 @@ public static class PermissionSeeder
                 "الوصول إلى لوحة الأمان مع خرائط حرارية لتسجيلات الدخول الفاشلة وعناوين IP المحظورة والجداول الزمنية للتهديدات.",
                 "Security Monitoring",
                 "View Security Dashboard",
-                "عرض لوحة الأمان"
+                "عرض لوحة الأمان",
+                requiredFeature: "Identity.SecurityPage.Enabled"
             ),
             P(
                 "security",
@@ -592,7 +647,8 @@ public static class PermissionSeeder
                 "تكوين إعدادات الأمان مثل سياسات القفل وقواعد حظر عناوين IP.",
                 "Security Monitoring",
                 "Manage Security Settings",
-                "إدارة إعدادات الأمان"
+                "إدارة إعدادات الأمان",
+                requiredFeature: "Identity.SecurityPage.Enabled"
             ),
             // ═══ ANALYTICS (3 permissions) ═══
             P(
@@ -602,7 +658,8 @@ public static class PermissionSeeder
                 "الوصول إلى لوحة تحليلات المستأجر مع مقاييس ورسوم بيانية لمستأجرك.",
                 "Analytics",
                 "View Analytics",
-                "عرض التحليلات"
+                "عرض التحليلات",
+                requiredFeature: "Identity.Dashboard.Enabled"
             ),
             P(
                 "analytics",
@@ -611,7 +668,8 @@ public static class PermissionSeeder
                 "عرض تحليلات المستأجرين الفرعيين في التسلسل الهرمي.",
                 "Analytics",
                 "View Children Analytics",
-                "عرض تحليلات الأبناء"
+                "عرض تحليلات الأبناء",
+                requiredFeature: "Identity.Dashboard.ExportReports.Enabled"
             ),
             P(
                 "analytics",
@@ -620,7 +678,8 @@ public static class PermissionSeeder
                 "تصدير بيانات التحليلات كتقارير CSV أو Excel أو PDF.",
                 "Analytics",
                 "Export Analytics",
-                "تصدير التحليلات"
+                "تصدير التحليلات",
+                requiredFeature: "Identity.Dashboard.ExportReports.Enabled"
             ),
             // ═══ SYSTEM MANAGEMENT (2 permissions) ═══
             P(
@@ -630,7 +689,8 @@ public static class PermissionSeeder
                 "الحصول على وصول طارئ للنظام بصفتك مدير النظام الاعلى.",
                 "System Management",
                 "System Impersonation",
-                "انتحال صفة النظام"
+                "انتحال صفة النظام",
+                requiredFeature: "Identity.Impersonation.Enabled"
             ),
             P(
                 "system",
@@ -639,7 +699,8 @@ public static class PermissionSeeder
                 "تكوين معلمات النظام العالمية (SMTP، الأمان، وما إلى ذلك).",
                 "System Management",
                 "System Settings",
-                "إعدادات النظام"
+                "إعدادات النظام",
+                requiredFeature: "Tenancy.Settings.Enabled"
             ),
             // ═══ TENANT SETTINGS (2 permissions) ═══
             P(
@@ -649,7 +710,8 @@ public static class PermissionSeeder
                 "عرض إعدادات التكوين الخاصة بمستأجرك.",
                 "Tenant Settings",
                 "View Tenant Settings",
-                "عرض إعدادات المستأجر"
+                "عرض إعدادات المستأجر",
+                requiredFeature: "Tenancy.Settings.Enabled"
             ),
             P(
                 "tenant_settings",
@@ -658,7 +720,8 @@ public static class PermissionSeeder
                 "تعديل إعدادات التكوين الخاصة بمستأجرك.",
                 "Tenant Settings",
                 "Update Tenant Settings",
-                "تعديل إعدادات المستأجر"
+                "تعديل إعدادات المستأجر",
+                requiredFeature: "Tenancy.Settings.Enabled"
             ),
             // ═══ RECYCLE BIN (2 permissions) ═══
             P(
@@ -668,7 +731,8 @@ public static class PermissionSeeder
                 "عرض العناصر المحذوفة مؤقتاً (المستأجرين، المسؤولين، المستخدمين، الأدوار) في سلة المحذوفات.",
                 "Recycle Bin",
                 "View Recycle Bin",
-                "عرض سلة المحذوفات"
+                "عرض سلة المحذوفات",
+                requiredFeature: "Identity.RecycleBin.Enabled"
             ),
             P(
                 "recycle_bin",
@@ -677,7 +741,8 @@ public static class PermissionSeeder
                 "استعادة العناصر المحذوفة مؤقتاً من سلة المحذوفات إلى الحالة النشطة.",
                 "Recycle Bin",
                 "Restore Deleted Items",
-                "استعادة العناصر المحذوفة"
+                "استعادة العناصر المحذوفة",
+                requiredFeature: "Identity.RecycleBin.Enabled"
             ),
             // ═══ NOTIFICATION MANAGEMENT (4 permissions) ═══
             P(
@@ -688,7 +753,8 @@ public static class PermissionSeeder
                 "Notification Management",
                 "View Notifications",
                 "عرض الإشعارات",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.Notifications.Enabled"
             ),
             P(
                 "notifications",
@@ -698,7 +764,8 @@ public static class PermissionSeeder
                 "Notification Management",
                 "Send Notifications",
                 "إرسال الإشعارات",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.Notifications.Enabled"
             ),
             P(
                 "notifications",
@@ -708,7 +775,8 @@ public static class PermissionSeeder
                 "Notification Management",
                 "Update Notifications",
                 "تحديث الإشعارات",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.Notifications.Enabled"
             ),
             P(
                 "notifications",
@@ -718,7 +786,8 @@ public static class PermissionSeeder
                 "Notification Management",
                 "Delete Notifications",
                 "حذف الإشعارات",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.Notifications.Enabled"
             ),
             // ═══ MESSAGE TEMPLATES (4 permissions) ═══
             P(
@@ -729,7 +798,8 @@ public static class PermissionSeeder
                 "Messaging",
                 "View Templates",
                 "عرض القوالب",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.EmailTemplates.Enabled"
             ),
             P(
                 "message-templates",
@@ -739,7 +809,8 @@ public static class PermissionSeeder
                 "Messaging",
                 "Create Template",
                 "إنشاء قالب",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.EmailTemplates.Enabled"
             ),
             P(
                 "message-templates",
@@ -749,7 +820,8 @@ public static class PermissionSeeder
                 "Messaging",
                 "Update Template",
                 "تعديل قالب",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.EmailTemplates.Enabled"
             ),
             P(
                 "message-templates",
@@ -759,7 +831,8 @@ public static class PermissionSeeder
                 "Messaging",
                 "Delete Template",
                 "حذف قالب",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.EmailTemplates.Enabled"
             ),
             // ═══ MANUAL EMAILS (2 permissions) ═══
             P(
@@ -770,7 +843,8 @@ public static class PermissionSeeder
                 "Messaging",
                 "View Emails",
                 "عرض الرسائل",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.ManualEmails.Enabled"
             ),
             P(
                 "emails",
@@ -780,7 +854,8 @@ public static class PermissionSeeder
                 "Messaging",
                 "Send Email",
                 "إرسال بريد إلكتروني",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.ManualEmails.Enabled"
             ),
             // ═══ WEBHOOK MANAGEMENT (4 permissions) ═══
             P(
@@ -791,7 +866,8 @@ public static class PermissionSeeder
                 "Webhooks",
                 "View Webhooks",
                 "عرض الويب هوك",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.Webhooks.Enabled"
             ),
             P(
                 "webhooks",
@@ -801,7 +877,8 @@ public static class PermissionSeeder
                 "Webhooks",
                 "Create Webhook",
                 "إنشاء ويب هوك",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.Webhooks.Enabled"
             ),
             P(
                 "webhooks",
@@ -811,7 +888,8 @@ public static class PermissionSeeder
                 "Webhooks",
                 "Update Webhook",
                 "تعديل ويب هوك",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.Webhooks.Enabled"
             ),
             P(
                 "webhooks",
@@ -821,7 +899,8 @@ public static class PermissionSeeder
                 "Webhooks",
                 "Delete Webhook",
                 "حذف ويب هوك",
-                "Communication"
+                "Communication",
+                requiredFeature: "Communication.Webhooks.Enabled"
             ),
             // ═══ FEATURE MANAGEMENT (4 permissions) ═══
             P(
@@ -832,7 +911,8 @@ public static class PermissionSeeder
                 "Feature Management",
                 "View Features",
                 "عرض Features",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Features.Enabled"
             ),
             P(
                 "features",
@@ -842,7 +922,8 @@ public static class PermissionSeeder
                 "Feature Management",
                 "Create Feature",
                 "إنشاء Feature",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Features.Enabled"
             ),
             P(
                 "features",
@@ -852,7 +933,8 @@ public static class PermissionSeeder
                 "Feature Management",
                 "Update Feature",
                 "تعديل Feature",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Features.Enabled"
             ),
             P(
                 "features",
@@ -862,7 +944,8 @@ public static class PermissionSeeder
                 "Feature Management",
                 "Delete Feature",
                 "حذف Feature",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Features.Enabled"
             ),
             // ═══ EDITION MANAGEMENT (5 permissions) ═══
             P(
@@ -873,7 +956,8 @@ public static class PermissionSeeder
                 "Edition Management",
                 "View Editions",
                 "عرض الإصدارات",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
             P(
                 "editions",
@@ -883,7 +967,8 @@ public static class PermissionSeeder
                 "Edition Management",
                 "Create Edition",
                 "إنشاء إصدار",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
             P(
                 "editions",
@@ -893,7 +978,8 @@ public static class PermissionSeeder
                 "Edition Management",
                 "Update Edition",
                 "تعديل إصدار",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
             P(
                 "editions",
@@ -903,7 +989,8 @@ public static class PermissionSeeder
                 "Edition Management",
                 "Delete Edition",
                 "حذف إصدار",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
             P(
                 "editions",
@@ -913,7 +1000,8 @@ public static class PermissionSeeder
                 "Edition Management",
                 "Assign Edition",
                 "تعيين إصدار",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Subscriptions.Enabled"
             ),
             // ═══ FEATURE OVERRIDE MANAGEMENT (2 permissions) ═══
             P(
@@ -924,7 +1012,8 @@ public static class PermissionSeeder
                 "Feature Management",
                 "Override Features",
                 "تجاوز الميزات",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantOverrides.Enabled"
             ),
             P(
                 "features",
@@ -934,7 +1023,8 @@ public static class PermissionSeeder
                 "Feature Management",
                 "Resolve Features",
                 "حساب الميزات",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantOverrides.Enabled"
             ),
             // ═══ BUNDLE MANAGEMENT (5 permissions) ═══
             P(
@@ -945,7 +1035,8 @@ public static class PermissionSeeder
                 "Bundle Management",
                 "View Bundles",
                 "عرض الحزم",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
             P(
                 "bundles",
@@ -955,7 +1046,8 @@ public static class PermissionSeeder
                 "Bundle Management",
                 "View Bundle Details",
                 "عرض تفاصيل الحزمة",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
             P(
                 "bundles",
@@ -965,7 +1057,8 @@ public static class PermissionSeeder
                 "Bundle Management",
                 "Create Bundle",
                 "إنشاء حزمة",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
             P(
                 "bundles",
@@ -975,7 +1068,8 @@ public static class PermissionSeeder
                 "Bundle Management",
                 "Update Bundle",
                 "تعديل الحزمة",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
             P(
                 "bundles",
@@ -985,7 +1079,8 @@ public static class PermissionSeeder
                 "Bundle Management",
                 "Delete Bundle",
                 "حذف الحزمة",
-                "Entitlements"
+                "Entitlements",
+                requiredFeature: "Entitlements.Editions.Enabled"
             ),
         };
 
@@ -998,8 +1093,20 @@ public static class PermissionSeeder
         string category,
         string nameEn,
         string nameAr,
-        string requiredModule = "Identity"
-    ) => new(resource, action, descEn, descAr, category, nameEn, nameAr, requiredModule);
+        string requiredModule = "Identity",
+        string? requiredFeature = null
+    ) =>
+        new(
+            resource,
+            action,
+            descEn,
+            descAr,
+            category,
+            nameEn,
+            nameAr,
+            requiredModule,
+            requiredFeature
+        );
 }
 
 /// <summary>
@@ -1013,5 +1120,6 @@ public sealed record PermissionDef(
     string Category,
     string NameEn,
     string NameAr,
-    string RequiredModule = "Identity"
+    string RequiredModule = "Identity",
+    string? RequiredFeature = null
 );
