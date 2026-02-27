@@ -1309,6 +1309,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Category");
 
+                    b.HasIndex("RequiredFeature");
+
                     b.HasIndex("RequiredModule");
 
                     b.HasIndex("Resource", "Action")

@@ -1307,6 +1307,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Category");
 
+                    b.HasIndex("RequiredFeature");
+
                     b.HasIndex("RequiredModule");
 
                     b.HasIndex("Resource", "Action")
