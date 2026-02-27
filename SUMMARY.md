@@ -50,7 +50,7 @@ src/
 | **File Storage** | Chunked uploads, resumable downloads, ETag caching |
 | **Multi-Database** | SQL Server, Oracle, PostgreSQL — config-only switch |
 | **Caching** | Redis with in-memory fallback |
-| **Background Jobs** | Hangfire dashboard & async workers |
+| **Background Jobs** | Multi-Provider (Native, Hangfire, Quartz.NET) switchable via config |
 | **Soft Delete** | All entities soft-deleted, restorable via Recycle Bin |
 | **User Auth** | Registration, email/phone OTP verify, external providers, password reset |
 

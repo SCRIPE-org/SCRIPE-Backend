@@ -63,7 +63,7 @@ src/
 | **User Auth** | Registration, email/phone OTP verify, password reset, external providers (Google/Facebook/Apple/Microsoft) |
 | **Multi-Database** | SQL Server, Oracle, PostgreSQL — just change config |
 | **Caching** | Redis with in-memory fallback |
-| **Background Jobs** | Hangfire dashboard & async workers |
+| **Background Jobs** | Multi-Provider (Native, Hangfire, Quartz.NET) switchable via config |
 | **Security** | Rate limiting, DDoS protection, encrypted IDs, field-level security, strict file validation |
 
 ---
@@ -271,7 +271,7 @@ src/
 
 | Route | Description |
 |-------|-------------|
-| `/hangfire` | Background jobs dashboard |
+| `/hangfire` | Background jobs dashboard (if Hangfire provider enabled) |
 | `/health` | Health check |
 | `/health/ready` | Readiness probe |
 
