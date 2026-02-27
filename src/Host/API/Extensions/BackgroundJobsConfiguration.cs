@@ -1,9 +1,9 @@
 using Core.Infrastructure.BackgroundJobs;
+using Entitlements.Infrastructure.BackgroundJobs;
 using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
-using Entitlements.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 
@@ -29,6 +29,21 @@ public class BackgroundJobsSettings
     /// Polling interval in seconds for checking new jobs.
     /// </summary>
     public int PollingIntervalSeconds { get; set; } = 30;
+}
+
+/// <summary>
+/// Subscription reconciliation / expiration job settings.
+/// Configurable via "BackgroundJobs:SubscriptionReconciliation" in appsettings.json.
+/// </summary>
+public class SubscriptionReconciliationSettings
+{
+    public const string SectionName = "BackgroundJobs:SubscriptionReconciliation";
+
+    /// <summary>Enable/disable the subscription expiration job independently.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>CRON expression for scheduling. Default: 2:00 AM daily.</summary>
+    public string CronExpression { get; set; } = "0 2 * * *";
 }
 
 /// <summary>
@@ -140,14 +155,16 @@ public static class BackgroundJobsConfiguration
             {
                 services.AddScoped<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>();
             }
-        
+
             // Register Entitlements cleanup job when module is loaded
             {
-                var entitlementsLoaded = string.IsNullOrEmpty(moduleName)
+                var entitlementsLoaded =
+                    string.IsNullOrEmpty(moduleName)
                     || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
                 if (entitlementsLoaded)
                 {
                     services.AddScoped<Entitlements.Infrastructure.BackgroundJobs.EntitlementsSoftDeleteCleanupJob>();
+                    services.AddScoped<Entitlements.Infrastructure.BackgroundJobs.SubscriptionReconciliationJob>();
                 }
             }
         } // Close if (settings.UseHangfire)
@@ -203,10 +220,11 @@ public static class BackgroundJobsConfiguration
                     }
                 );
             }
-        
+
             // Register Entitlements cleanup job
             {
-                var entitlementsLoaded = string.IsNullOrEmpty(moduleName)
+                var entitlementsLoaded =
+                    string.IsNullOrEmpty(moduleName)
                     || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
                 if (entitlementsLoaded)
                 {
@@ -221,6 +239,35 @@ public static class BackgroundJobsConfiguration
                         }
                     );
                 }
+            }
+        }
+
+        // ── Subscription Reconciliation / Expiration Job ──
+        var subReconSettings =
+            configuration
+                .GetSection(SubscriptionReconciliationSettings.SectionName)
+                .Get<SubscriptionReconciliationSettings>()
+            ?? new SubscriptionReconciliationSettings();
+
+        if (subReconSettings.Enabled)
+        {
+            var moduleName2 = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+            var entitlementsLoaded2 =
+                string.IsNullOrEmpty(moduleName2)
+                || moduleName2.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
+
+            if (entitlementsLoaded2)
+            {
+                RecurringJob.AddOrUpdate<Entitlements.Infrastructure.BackgroundJobs.SubscriptionReconciliationJob>(
+                    "entitlements-subscription-reconciliation",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    subReconSettings.CronExpression,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
             }
         }
 
