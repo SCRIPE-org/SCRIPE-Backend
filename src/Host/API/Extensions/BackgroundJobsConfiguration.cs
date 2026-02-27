@@ -4,57 +4,81 @@ using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
+using Quartz;
 
 namespace API.Extensions;
 
+// ═══════════════════════════════════════════════════════════════
+//  SETTINGS CLASSES
+// ═══════════════════════════════════════════════════════════════
+
 /// <summary>
-/// Background jobs settings from appsettings.json
+/// Background jobs settings from appsettings.json.
+///
+/// <code>
+/// "BackgroundJobs": {
+///     "Enabled": true,
+///     "Provider": "Hangfire",  // "Native" | "Hangfire" | "Quartz"
+///     "PollingIntervalSeconds": 60
+/// }
+/// </code>
 /// </summary>
 public class BackgroundJobsSettings
 {
     public const string SectionName = "BackgroundJobs";
 
-    /// <summary>
-    /// Enable background jobs processing.
-    /// </summary>
+    /// <summary>Master toggle — enable/disable all background jobs.</summary>
     public bool Enabled { get; set; } = true;
 
     /// <summary>
-    /// Use Hangfire for persistent background jobs.
-    /// When false, uses in-memory queue (simpler but not persistent).
+    /// Provider to use: "Native", "Hangfire", or "Quartz".
+    /// Native = built-in IHostedService (no persistence, dev/testing).
+    /// Hangfire = production-grade with dashboard and DB persistence.
+    /// Quartz = enterprise scheduler with clustering and DB persistence.
     /// </summary>
+    public string Provider { get; set; } = "Native";
+
+    /// <summary>Backward compat — if true and Provider is empty, defaults to Hangfire.</summary>
     public bool UseHangfire { get; set; } = false;
 
-    /// <summary>
-    /// Polling interval in seconds for checking new jobs.
-    /// </summary>
-    public int PollingIntervalSeconds { get; set; } = 30;
+    /// <summary>Polling interval in seconds for Native provider tick loop.</summary>
+    public int PollingIntervalSeconds { get; set; } = 60;
+
+    /// <summary>Resolve the effective provider, honoring backward compatibility.</summary>
+    public string ResolvedProvider =>
+        !string.IsNullOrEmpty(Provider) ? Provider
+        : UseHangfire ? "Hangfire"
+        : "Native";
 }
 
-/// <summary>
-/// Subscription reconciliation / expiration job settings.
-/// Configurable via "BackgroundJobs:SubscriptionReconciliation" in appsettings.json.
-/// </summary>
+/// <summary>Subscription reconciliation / expiration job settings.</summary>
 public class SubscriptionReconciliationSettings
 {
     public const string SectionName = "BackgroundJobs:SubscriptionReconciliation";
-
-    /// <summary>Enable/disable the subscription expiration job independently.</summary>
     public bool Enabled { get; set; } = true;
-
-    /// <summary>CRON expression for scheduling. Default: 2:00 AM daily.</summary>
     public string CronExpression { get; set; } = "0 2 * * *";
 }
 
+// ═══════════════════════════════════════════════════════════════
+//  MAIN CONFIGURATION
+// ═══════════════════════════════════════════════════════════════
+
 /// <summary>
-/// Background jobs configuration with Hangfire support.
-/// Hangfire persists jobs to database - survives application restarts.
+/// Multi-provider background jobs configuration.
+///
+/// Supported providers:
+///   • Native  — .NET BackgroundService + timer (zero deps, in-process)
+///   • Hangfire — DB-backed with dashboard (production-grade)
+///   • Quartz  — Enterprise scheduler with clustering (Quartz.NET)
+///
+/// Switch via appsettings: "BackgroundJobs:Provider": "Native" | "Hangfire" | "Quartz"
 /// </summary>
 public static class BackgroundJobsConfiguration
 {
-    /// <summary>
-    /// Add background jobs services.
-    /// </summary>
+    // ─────────────────────────────────────────────────────
+    //  DI REGISTRATION  (called in Program.cs builder)
+    // ─────────────────────────────────────────────────────
+
     public static IServiceCollection AddBackgroundJobsConfiguration(
         this IServiceCollection services,
         IConfiguration configuration
@@ -69,112 +93,42 @@ public static class BackgroundJobsConfiguration
         services.AddSingleton(settings);
 
         if (!settings.Enabled)
-        {
             return services;
-        }
 
-        if (settings.UseHangfire)
+        var provider = settings.ResolvedProvider;
+
+        // ── Register module jobs (shared across all providers) ──
+        RegisterModuleJobs(services, configuration);
+
+        // ── Provider-specific setup ──
+        switch (provider.ToLowerInvariant())
         {
-            var connectionString = configuration.GetValue<string>("Database:ConnectionString");
-            var provider = configuration.GetValue<string>("Database:Provider") ?? "SqlServer";
+            case "hangfire":
+                ConfigureHangfire(services, configuration);
+                break;
 
-            if (string.IsNullOrEmpty(connectionString))
-            {
-                // Fall back to in-memory if no connection string
-                return services;
-            }
+            case "quartz":
+                ConfigureQuartz(services, configuration);
+                break;
 
-            // Configure Hangfire Storage
-            if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
-            {
-                services.AddHangfire(config =>
-                    config
-                        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-                        .UseSimpleAssemblyNameTypeSerializer()
-                        .UseRecommendedSerializerSettings()
-                        .UseSqlServerStorage(
-                            connectionString,
-                            new SqlServerStorageOptions
-                            {
-                                CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
-                                SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
-                                QueuePollInterval = TimeSpan.Zero,
-                                UseRecommendedIsolationLevel = true,
-                                DisableGlobalLocks = true,
-                                SchemaName = "HangFire",
-                            }
-                        )
-                );
-            }
-            else if (
-                provider.StartsWith("Npgsql", StringComparison.OrdinalIgnoreCase)
-                || provider.StartsWith("PostgreSql", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                // To use PostgreSQL, the project needs Hangfire.PostgreSql
-                // For now, if not specifically SqlServer, we fallback to MemoryStorage to avoid crash
-                services.AddHangfire(config =>
-                    config
-                        .UseSimpleAssemblyNameTypeSerializer()
-                        .UseRecommendedSerializerSettings()
-                        .UseMemoryStorage()
-                );
-            }
-            else
-            {
-                // Fallback for Oracle/Other providers without specific adapter installed
-                // Prevents crash by ensuring IBackgroundJobClient is registered
-                services.AddHangfire(config =>
-                    config
-                        .UseSimpleAssemblyNameTypeSerializer()
-                        .UseRecommendedSerializerSettings()
-                        .UseMemoryStorage()
-                );
-            }
-
-            // Add Hangfire server to process background jobs
-            // Add Hangfire server to process background jobs
-            services.AddHangfireServer(options =>
-            {
-                options.WorkerCount = Environment.ProcessorCount * 2;
-                options.Queues = ["default", "emails", "critical"];
-            });
-
-            // Register shared SoftDeleteCleanupOptions (used by all module cleanup jobs)
-            services.Configure<SoftDeleteCleanupOptions>(
-                configuration.GetSection(SoftDeleteCleanupOptions.SectionName)
-            );
-
-            // Register Identity cleanup job only when Identity module is loaded
-            var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
-            var identityLoaded =
-                string.IsNullOrEmpty(moduleName)
-                || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
-
-            if (identityLoaded)
-            {
-                services.AddScoped<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>();
-            }
-
-            // Register Entitlements cleanup job when module is loaded
-            {
-                var entitlementsLoaded =
-                    string.IsNullOrEmpty(moduleName)
-                    || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
-                if (entitlementsLoaded)
-                {
-                    services.AddScoped<Entitlements.Infrastructure.BackgroundJobs.EntitlementsSoftDeleteCleanupJob>();
-                    services.AddScoped<Entitlements.Infrastructure.BackgroundJobs.SubscriptionReconciliationJob>();
-                }
-            }
-        } // Close if (settings.UseHangfire)
+            case "native":
+            default:
+                ConfigureNative(services);
+                break;
+        }
 
         return services;
     }
 
+    // ─────────────────────────────────────────────────────
+    //  RECURRING JOB REGISTRATION  (called after app.Build())
+    // ─────────────────────────────────────────────────────
+
     /// <summary>
-    /// Register all recurring jobs with Hangfire.
-    /// Call this after app is built, typically in Program.cs.
+    /// Register recurring jobs with the active provider.
+    /// For Hangfire: registers via RecurringJob.AddOrUpdate.
+    /// For Quartz: jobs are registered during ConfigureQuartz via IServiceCollectionQuartzConfigurator.
+    /// For Native: NativeRecurringJobService discovers IAutoRegisteredJob at runtime.
     /// </summary>
     public static void RegisterRecurringJobs(
         this IApplicationBuilder app,
@@ -187,12 +141,160 @@ public static class BackgroundJobsConfiguration
                 .Get<BackgroundJobsSettings>()
             ?? new BackgroundJobsSettings();
 
-        if (!settings.Enabled || !settings.UseHangfire)
-        {
+        if (!settings.Enabled)
             return;
+
+        var provider = settings.ResolvedProvider;
+
+        // Only Hangfire needs explicit job registration at startup.
+        // Native discovers jobs at runtime; Quartz registers during DI setup.
+        if (!provider.Equals("Hangfire", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        RegisterHangfireRecurringJobs(configuration);
+    }
+
+    // ─────────────────────────────────────────────────────
+    //  MIDDLEWARE  (Hangfire dashboard)
+    // ─────────────────────────────────────────────────────
+
+    public static IApplicationBuilder UseBackgroundJobsConfiguration(
+        this IApplicationBuilder app,
+        IConfiguration configuration
+    )
+    {
+        var settings =
+            configuration
+                .GetSection(BackgroundJobsSettings.SectionName)
+                .Get<BackgroundJobsSettings>()
+            ?? new BackgroundJobsSettings();
+
+        if (!settings.Enabled)
+            return app;
+
+        var provider = settings.ResolvedProvider;
+
+        if (provider.Equals("Hangfire", StringComparison.OrdinalIgnoreCase))
+        {
+            app.UseHangfireDashboard(
+                "/hangfire",
+                new DashboardOptions
+                {
+                    Authorization = [new HangfireDashboardAuthorizationFilter()],
+                    DashboardTitle = "NEXORA Background Jobs",
+                    DisplayStorageConnectionString = false,
+                }
+            );
         }
 
-        // ── Soft-Delete Cleanup Jobs ──
+        return app;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  PRIVATE: Provider Setup Methods
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>Register module-specific job classes in DI (shared by all providers).</summary>
+    private static void RegisterModuleJobs(
+        IServiceCollection services,
+        IConfiguration configuration
+    )
+    {
+        // Shared SoftDeleteCleanupOptions
+        services.Configure<SoftDeleteCleanupOptions>(
+            configuration.GetSection(SoftDeleteCleanupOptions.SectionName)
+        );
+
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+
+        // Identity module jobs
+        var identityLoaded =
+            string.IsNullOrEmpty(moduleName)
+            || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
+        if (identityLoaded)
+        {
+            services.AddScoped<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>();
+        }
+
+        // Entitlements module jobs
+        var entitlementsLoaded =
+            string.IsNullOrEmpty(moduleName)
+            || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
+        if (entitlementsLoaded)
+        {
+            services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
+            services.AddScoped<SubscriptionReconciliationJob>();
+
+            // Only SubscriptionReconciliationJob implements IAutoRegisteredJob
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<SubscriptionReconciliationJob>()
+            );
+        }
+    }
+
+    // ── NATIVE ──
+
+    private static void ConfigureNative(IServiceCollection services)
+    {
+        // NativeRecurringJobService is a BackgroundService that runs a timer loop
+        // and discovers all IAutoRegisteredJob implementations from DI.
+        services.AddHostedService<NativeRecurringJobService>();
+    }
+
+    // ── HANGFIRE ──
+
+    private static void ConfigureHangfire(IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetValue<string>("Database:ConnectionString");
+        var dbProvider = configuration.GetValue<string>("Database:Provider") ?? "SqlServer";
+
+        if (
+            dbProvider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrEmpty(connectionString)
+        )
+        {
+            services.AddHangfire(config =>
+                config
+                    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                    .UseSimpleAssemblyNameTypeSerializer()
+                    .UseRecommendedSerializerSettings()
+                    .UseSqlServerStorage(
+                        connectionString,
+                        new SqlServerStorageOptions
+                        {
+                            CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+                            SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+                            QueuePollInterval = TimeSpan.Zero,
+                            UseRecommendedIsolationLevel = true,
+                            DisableGlobalLocks = true,
+                            SchemaName = "HangFire",
+                        }
+                    )
+            );
+        }
+        else
+        {
+            // Fallback to in-memory for non-SqlServer (Oracle, PostgreSQL, etc.)
+            services.AddHangfire(config =>
+                config
+                    .UseSimpleAssemblyNameTypeSerializer()
+                    .UseRecommendedSerializerSettings()
+                    .UseMemoryStorage()
+            );
+        }
+
+        services.AddHangfireServer(options =>
+        {
+            options.WorkerCount = Environment.ProcessorCount * 2;
+            options.Queues = ["default", "emails", "critical"];
+        });
+    }
+
+    private static void RegisterHangfireRecurringJobs(IConfiguration configuration)
+    {
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+
+        // ── Soft-Delete Cleanup ──
         var cleanupOptions =
             configuration
                 .GetSection(SoftDeleteCleanupOptions.SectionName)
@@ -201,12 +303,9 @@ public static class BackgroundJobsConfiguration
 
         if (cleanupOptions.Enabled)
         {
-            // Register Identity cleanup job when Identity module is loaded
-            var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
             var identityLoaded =
                 string.IsNullOrEmpty(moduleName)
                 || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
-
             if (identityLoaded)
             {
                 RecurringJob.AddOrUpdate<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>(
@@ -221,47 +320,42 @@ public static class BackgroundJobsConfiguration
                 );
             }
 
-            // Register Entitlements cleanup job
+            var entitlementsLoaded =
+                string.IsNullOrEmpty(moduleName)
+                || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
+            if (entitlementsLoaded)
             {
-                var entitlementsLoaded =
-                    string.IsNullOrEmpty(moduleName)
-                    || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
-                if (entitlementsLoaded)
-                {
-                    RecurringJob.AddOrUpdate<Entitlements.Infrastructure.BackgroundJobs.EntitlementsSoftDeleteCleanupJob>(
-                        "entitlements-soft-delete-cleanup",
-                        job => job.ExecuteAsync(CancellationToken.None),
-                        cleanupOptions.CronExpression,
-                        new RecurringJobOptions
-                        {
-                            TimeZone = TimeZoneInfo.Local,
-                            MisfireHandling = MisfireHandlingMode.Relaxed,
-                        }
-                    );
-                }
+                RecurringJob.AddOrUpdate<EntitlementsSoftDeleteCleanupJob>(
+                    "entitlements-soft-delete-cleanup",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    cleanupOptions.CronExpression,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Local,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
             }
         }
 
-        // ── Subscription Reconciliation / Expiration Job ──
-        var subReconSettings =
+        // ── Subscription Reconciliation ──
+        var subRecon =
             configuration
                 .GetSection(SubscriptionReconciliationSettings.SectionName)
                 .Get<SubscriptionReconciliationSettings>()
             ?? new SubscriptionReconciliationSettings();
 
-        if (subReconSettings.Enabled)
+        if (subRecon.Enabled)
         {
-            var moduleName2 = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
-            var entitlementsLoaded2 =
-                string.IsNullOrEmpty(moduleName2)
-                || moduleName2.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
-
-            if (entitlementsLoaded2)
+            var entitlementsLoaded =
+                string.IsNullOrEmpty(moduleName)
+                || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
+            if (entitlementsLoaded)
             {
-                RecurringJob.AddOrUpdate<Entitlements.Infrastructure.BackgroundJobs.SubscriptionReconciliationJob>(
+                RecurringJob.AddOrUpdate<SubscriptionReconciliationJob>(
                     "entitlements-subscription-reconciliation",
                     job => job.ExecuteAsync(CancellationToken.None),
-                    subReconSettings.CronExpression,
+                    subRecon.CronExpression,
                     new RecurringJobOptions
                     {
                         TimeZone = TimeZoneInfo.Utc,
@@ -272,8 +366,6 @@ public static class BackgroundJobsConfiguration
         }
 
         // ── Deferred Email Processing ──
-        // Always registered when Hangfire is enabled (not tied to cleanup options)
-        // Polls every 30 seconds for pending emails whose ScheduledAt has passed
         RecurringJob.AddOrUpdate<Core.Infrastructure.Services.EmailJobProcessor>(
             "process-pending-deferred-emails",
             processor => processor.ProcessPendingEmailsAsync(),
@@ -286,57 +378,125 @@ public static class BackgroundJobsConfiguration
         );
     }
 
-    /// <summary>
-    /// Use background jobs middleware (Hangfire dashboard).
-    /// </summary>
-    public static IApplicationBuilder UseBackgroundJobsConfiguration(
-        this IApplicationBuilder app,
-        IConfiguration configuration
-    )
+    // ── QUARTZ.NET ──
+
+    private static void ConfigureQuartz(IServiceCollection services, IConfiguration configuration)
     {
-        var settings =
-            configuration
-                .GetSection(BackgroundJobsSettings.SectionName)
-                .Get<BackgroundJobsSettings>()
-            ?? new BackgroundJobsSettings();
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
 
-        if (!settings.Enabled || !settings.UseHangfire)
+        services.AddQuartz(q =>
         {
-            return app;
-        }
+            q.UseMicrosoftDependencyInjectionJobFactory();
 
-        // Hangfire Dashboard - accessible at /hangfire
-        app.UseHangfireDashboard(
-            "/hangfire",
-            new DashboardOptions
+            // ── Register each recurring job as a Quartz trigger ──
+
+            // Soft-Delete Cleanup
+            var cleanupOptions =
+                configuration
+                    .GetSection(SoftDeleteCleanupOptions.SectionName)
+                    .Get<SoftDeleteCleanupOptions>()
+                ?? new SoftDeleteCleanupOptions();
+
+            if (cleanupOptions.Enabled)
             {
-                Authorization = [new HangfireDashboardAuthorizationFilter()],
-                DashboardTitle = "Background Jobs",
-                DisplayStorageConnectionString = false, // Security: hide connection string
+                var identityLoaded =
+                    string.IsNullOrEmpty(moduleName)
+                    || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase);
+                if (identityLoaded)
+                {
+                    RegisterQuartzJob<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>(
+                        q,
+                        "identity-soft-delete-cleanup",
+                        cleanupOptions.CronExpression
+                    );
+                }
+
+                var entitlementsLoaded =
+                    string.IsNullOrEmpty(moduleName)
+                    || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
+                if (entitlementsLoaded)
+                {
+                    RegisterQuartzJob<EntitlementsSoftDeleteCleanupJob>(
+                        q,
+                        "entitlements-soft-delete-cleanup",
+                        cleanupOptions.CronExpression
+                    );
+                }
             }
+
+            // Subscription Reconciliation
+            var subRecon =
+                configuration
+                    .GetSection(SubscriptionReconciliationSettings.SectionName)
+                    .Get<SubscriptionReconciliationSettings>()
+                ?? new SubscriptionReconciliationSettings();
+
+            if (subRecon.Enabled)
+            {
+                var entitlementsLoaded =
+                    string.IsNullOrEmpty(moduleName)
+                    || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
+                if (entitlementsLoaded)
+                {
+                    RegisterQuartzJob<SubscriptionReconciliationJob>(
+                        q,
+                        "entitlements-subscription-reconciliation",
+                        subRecon.CronExpression
+                    );
+                }
+            }
+        });
+
+        // Quartz hosted service runs the scheduler
+        services.AddQuartzHostedService(options =>
+        {
+            options.WaitForJobsToComplete = true;
+        });
+    }
+
+    /// <summary>
+    /// Register a Quartz job+trigger pair for IAutoRegisteredJob types.
+    /// Uses QuartzRecurringJobAdapter as the IJob, passing the real job type in JobDataMap.
+    /// </summary>
+    private static void RegisterQuartzJob<TJob>(
+        IServiceCollectionQuartzConfigurator q,
+        string jobId,
+        string cronExpression
+    )
+        where TJob : class, IRecurringJob
+    {
+        var jobKey = new JobKey(jobId, "recurring-jobs");
+
+        q.AddJob<QuartzRecurringJobAdapter>(opts =>
+            opts.WithIdentity(jobKey)
+                .UsingJobData(
+                    QuartzRecurringJobAdapter.JobTypeKey,
+                    typeof(TJob).AssemblyQualifiedName!
+                )
         );
 
-        return app;
+        q.AddTrigger(opts =>
+            opts.ForJob(jobKey)
+                .WithIdentity($"{jobId}-trigger", "recurring-triggers")
+                .WithCronSchedule(cronExpression)
+                .WithDescription($"CRON trigger for {jobId}")
+        );
     }
 }
 
-/// <summary>
-/// Hangfire Dashboard Authorization Filter.
-/// Only allows authenticated admins to access the dashboard.
-/// </summary>
+// ═══════════════════════════════════════════════════════════════
+//  HANGFIRE DASHBOARD AUTH
+// ═══════════════════════════════════════════════════════════════
+
 public class HangfireDashboardAuthorizationFilter : IDashboardAuthorizationFilter
 {
     public bool Authorize(DashboardContext context)
     {
         var httpContext = context.GetHttpContext();
 
-        // In development, allow all access for easier debugging
         if (httpContext.RequestServices.GetService<IWebHostEnvironment>()?.IsDevelopment() == true)
-        {
             return true;
-        }
 
-        // In production, require authenticated admin
         return httpContext.User.Identity?.IsAuthenticated == true
             && httpContext.User.IsInRole("SuperAdmin");
     }
