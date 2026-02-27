@@ -22,4 +22,38 @@ public sealed record ChangeEditionRequest
     /// <summary>Encrypted Edition ID to switch to.</summary>
     [Required]
     public string EditionId { get; init; } = string.Empty;
+
+    /// <summary>Type of subscription for the new edition (Monthly, Yearly, Trial, Lifetime).</summary>
+    public SubscriptionType Type { get; init; } = SubscriptionType.Lifetime;
+}
+
+/// <summary>Request body for renewing a subscription.</summary>
+public sealed record RenewSubscriptionRequest
+{
+    /// <summary>New billing cycle type (Monthly, Yearly, or Lifetime to remove end date).</summary>
+    public SubscriptionType Type { get; init; } = SubscriptionType.Monthly;
+}
+
+/// <summary>Request body for converting a trial to a real plan.</summary>
+public sealed record ConvertTrialRequest
+{
+    /// <summary>Target billing cycle type (Monthly, Yearly, or Lifetime). Cannot be Trial.</summary>
+    [Required]
+    public SubscriptionType Type { get; init; } = SubscriptionType.Monthly;
+}
+
+/// <summary>Request body for suspending a subscription.</summary>
+public sealed record SuspendSubscriptionRequest
+{
+    /// <summary>Reason for suspension (e.g. "Payment fraud", "Terms violation").</summary>
+    [Required]
+    [MinLength(3)]
+    public string Reason { get; init; } = string.Empty;
+}
+
+/// <summary>Request body for canceling a subscription.</summary>
+public sealed record CancelSubscriptionRequest
+{
+    /// <summary>Optional reason for cancellation.</summary>
+    public string? Reason { get; init; }
 }

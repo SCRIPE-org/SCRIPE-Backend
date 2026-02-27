@@ -9,8 +9,65 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands;
+
+// ═══════════════════════════════════════════════════════════════
+// SHARED HELPERS
+// ═══════════════════════════════════════════════════════════════
+
+internal static class SubscriptionDateHelper
+{
+    /// <summary>
+    /// Auto-calculate EndDate from SubscriptionType + optional explicit date.
+    /// Monthly→+1mo, Yearly→+1yr, Trial→+14d (or custom), Lifetime→null.
+    /// </summary>
+    public static DateTime? CalculateEndDate(
+        SubscriptionType type,
+        DateTime? explicitEndDate = null
+    )
+    {
+        var now = DateTime.UtcNow;
+        return type switch
+        {
+            SubscriptionType.Monthly => now.AddMonths(1),
+            SubscriptionType.Yearly => now.AddYears(1),
+            SubscriptionType.Trial => explicitEndDate ?? now.AddDays(14),
+            SubscriptionType.Lifetime => null,
+            SubscriptionType.AddOn => explicitEndDate,
+            _ => explicitEndDate,
+        };
+    }
+
+    /// <summary>
+    /// Calculate renewal EndDate: extend from current EndDate (or now if null/past).
+    /// </summary>
+    public static DateTime? CalculateRenewalEndDate(
+        SubscriptionType newType,
+        DateTime? currentEndDate
+    )
+    {
+        if (newType == SubscriptionType.Lifetime)
+            return null; // Lifetime = no end
+
+        var baseDate =
+            (currentEndDate.HasValue && currentEndDate.Value > DateTime.UtcNow)
+                ? currentEndDate.Value
+                : DateTime.UtcNow;
+
+        return newType switch
+        {
+            SubscriptionType.Monthly => baseDate.AddMonths(1),
+            SubscriptionType.Yearly => baseDate.AddYears(1),
+            _ => baseDate.AddMonths(1),
+        };
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ASSIGN EDITION HANDLER
+// ═══════════════════════════════════════════════════════════════
 
 /// <summary>Handler for AssignEditionCommand — creates a base subscription.</summary>
 public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionCommand, string>
@@ -70,6 +127,20 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 "Cannot assign a retired edition."
             );
 
+        // ── Trial-once-per-edition validation ──
+        if (request.Type == SubscriptionType.Trial)
+        {
+            var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+            var alreadyTrialed = history.Any(s =>
+                s.EditionId == editionId && s.Type == SubscriptionType.Trial
+            );
+            if (alreadyTrialed)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "This tenant has already used a trial for this edition. Trials are one-time per edition."
+                );
+        }
+
         // Child <= Parent Constraint Logic
         var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(tenantId, ct);
         var constraintResult = await _constraintValidator.ValidateEditionAssignmentAsync(
@@ -88,15 +159,25 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 "Tenant already has an active subscription. Use the change endpoint instead."
             );
 
+        // ── AUTO-CALCULATE EndDate from Type ──
+        var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(
+            request.Type,
+            request.EndDate
+        );
+
         var subscription = new TenantSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = editionId,
             Type = request.Type,
-            Status = SubscriptionStatus.Active,
+            Status =
+                request.Type == SubscriptionType.Trial
+                    ? SubscriptionStatus.Trialing
+                    : SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
-            EndDate = request.EndDate,
+            EndDate = calculatedEndDate,
+            TrialEndsAt = request.Type == SubscriptionType.Trial ? calculatedEndDate : null,
             IsActive = true,
         };
 
@@ -107,7 +188,6 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _featureCache.InvalidateTenant(tenantId);
 
         // Auto-populate tenant permissions based on edition
-        // We publish an event and let Identity module handle it to decouple the logic
         var effectiveFeatures = await GetEffectiveFeaturesAsync(edition, ct);
 
         await _publisher.Publish(
@@ -116,7 +196,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                     TenantId: tenantId,
                     EditionId: editionId,
                     EditionName: edition.Name,
-                    EndDate: request.EndDate,
+                    EndDate: calculatedEndDate,
                     EffectiveFeatures: effectiveFeatures,
                     AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
                     BundleExpansions: null
@@ -133,7 +213,6 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         CancellationToken ct = default
     )
     {
-        // For base assignment, the effective features are exactly the edition's features
         var editionWithFeatures = await _editionRepo.GetWithFeaturesAsync(edition.Id, ct);
         var editionFeatures = editionWithFeatures?.Features ?? new List<EditionFeature>();
 
@@ -149,6 +228,10 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         return effective;
     }
 }
+
+// ═══════════════════════════════════════════════════════════════
+// CHANGE EDITION HANDLER
+// ═══════════════════════════════════════════════════════════════
 
 /// <summary>Handler for ChangeEditionCommand — swaps the base edition.</summary>
 public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionCommand>
@@ -208,6 +291,20 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 "Cannot assign a retired edition."
             );
 
+        // ── Trial-once-per-edition validation ──
+        if (request.NewType == SubscriptionType.Trial)
+        {
+            var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+            var alreadyTrialed = history.Any(s =>
+                s.EditionId == newEditionId && s.Type == SubscriptionType.Trial
+            );
+            if (alreadyTrialed)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "This tenant has already used a trial for this edition."
+                );
+        }
+
         // Child <= Parent Constraint Logic
         var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(tenantId, ct);
         var constraintResult = await _constraintValidator.ValidateEditionAssignmentAsync(
@@ -232,7 +329,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 "Tenant is already on this edition."
             );
 
-        // Cancel old subscription and create new one
+        // Cancel old subscription
         var trackedOld = await _subscriptionRepo.GetByIdAsync(currentBase.Id, ct);
         if (trackedOld != null)
         {
@@ -240,14 +337,22 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             trackedOld.EndDate = DateTime.UtcNow;
         }
 
+        // ── AUTO-CALCULATE EndDate for the new plan ──
+        var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
+
         var newSubscription = new TenantSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = newEditionId,
-            Type = SubscriptionType.Lifetime, // Or we could take this from request if added later
-            Status = SubscriptionStatus.Active,
+            Type = request.NewType,
+            Status =
+                request.NewType == SubscriptionType.Trial
+                    ? SubscriptionStatus.Trialing
+                    : SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
+            EndDate = calculatedEndDate,
+            TrialEndsAt = request.NewType == SubscriptionType.Trial ? calculatedEndDate : null,
             IsActive = true,
         };
 
@@ -286,7 +391,396 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     }
 }
 
-/// <summary>Handler for RevokeSubscriptionCommand — cancels a subscription.</summary>
+// ═══════════════════════════════════════════════════════════════
+// RENEW SUBSCRIPTION HANDLER
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>Handler for RenewSubscriptionCommand — extends subscription period.</summary>
+public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubscriptionCommand>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly ILocalizer _l;
+
+    public RenewSubscriptionCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        ILocalizer localizer
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(RenewSubscriptionCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Can only renew Active or Trialing subscriptions
+        if (
+            subscription.Status != SubscriptionStatus.Active
+            && subscription.Status != SubscriptionStatus.Trialing
+        )
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot renew a subscription that is not active or trialing."
+            );
+
+        // Get the tracked entity
+        var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (tracked == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Calculate new end date — extend from current EndDate (or now if expired)
+        tracked.EndDate = SubscriptionDateHelper.CalculateRenewalEndDate(
+            request.NewType,
+            tracked.EndDate
+        );
+        tracked.Type = request.NewType;
+        tracked.Status = SubscriptionStatus.Active; // Renewing always makes it Active
+        tracked.TrialEndsAt = null; // Clear trial marker if was trialing
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(tenantId);
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CONVERT TRIAL HANDLER
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>Handler for ConvertTrialCommand — converts trial to a real paid plan.</summary>
+public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCommand>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly ILocalizer _l;
+
+    public ConvertTrialCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        ILocalizer localizer
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(ConvertTrialCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Can only convert Trial subscriptions
+        if (subscription.Type != SubscriptionType.Trial)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Only trial subscriptions can be converted to a paid plan."
+            );
+
+        // Cannot convert to Trial again
+        if (request.NewType == SubscriptionType.Trial)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot convert a trial to another trial."
+            );
+
+        // Get tracked entity
+        var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (tracked == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Convert: new type, new dates calculated from NOW, status becomes Active
+        tracked.Type = request.NewType;
+        tracked.Status = SubscriptionStatus.Active;
+        tracked.StartDate = DateTime.UtcNow; // Restart the clock
+        tracked.EndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
+        tracked.TrialEndsAt = null; // Clear trial marker
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(tenantId);
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SUSPEND / RESUME / CANCEL HANDLERS
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>Handler for SuspendSubscriptionCommand — admin suspends a subscription.</summary>
+public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendSubscriptionCommand>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly ILocalizer _l;
+    private readonly ILogger<SuspendSubscriptionCommandHandler> _logger;
+
+    public SuspendSubscriptionCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        ILocalizer localizer,
+        ILogger<SuspendSubscriptionCommandHandler> logger
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _l = localizer;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(SuspendSubscriptionCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (subscription.Status == SubscriptionStatus.Suspended)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Subscription is already suspended."
+            );
+
+        if (
+            subscription.Status == SubscriptionStatus.Canceled
+            || subscription.Status == SubscriptionStatus.Expired
+        )
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot suspend a canceled or expired subscription."
+            );
+
+        var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (tracked == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        tracked.Status = SubscriptionStatus.Suspended;
+        // Note: We preserve the original EndDate so it can be resumed correctly
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(tenantId);
+
+        _logger.LogWarning(
+            "Subscription {SubscriptionId} for tenant {TenantId} SUSPENDED. Reason: {Reason}",
+            tracked.Id,
+            tenantId,
+            request.Reason
+        );
+
+        return Result.Success();
+    }
+}
+
+/// <summary>Handler for ResumeSubscriptionCommand — lifts suspension.</summary>
+public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSubscriptionCommand>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly ILocalizer _l;
+
+    public ResumeSubscriptionCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        ILocalizer localizer
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(ResumeSubscriptionCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+        {
+            // Also look for suspended subscriptions (GetActiveBaseAsync only returns Active/Trialing)
+            var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+            subscription = allSubs
+                .Where(s => s.Status == SubscriptionStatus.Suspended && !s.IsDeleted)
+                .OrderByDescending(s => s.StartDate)
+                .FirstOrDefault();
+        }
+
+        if (subscription == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (subscription.Status != SubscriptionStatus.Suspended)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Only suspended subscriptions can be resumed."
+            );
+
+        var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (tracked == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Check if subscription has expired while suspended
+        if (tracked.EndDate.HasValue && tracked.EndDate.Value < DateTime.UtcNow)
+        {
+            tracked.Status = SubscriptionStatus.Expired;
+            await _unitOfWork.SaveChangesAsync(ct);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot resume — subscription expired while suspended. Please renew or change plan."
+            );
+        }
+
+        tracked.Status = tracked.TrialEndsAt.HasValue
+            ? SubscriptionStatus.Trialing
+            : SubscriptionStatus.Active;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(tenantId);
+
+        return Result.Success();
+    }
+}
+
+/// <summary>Handler for CancelSubscriptionCommand — permanently cancels.</summary>
+public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSubscriptionCommand>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
+    private readonly ILocalizer _l;
+    private readonly ILogger<CancelSubscriptionCommandHandler> _logger;
+
+    public CancelSubscriptionCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        IPublisher publisher,
+        ILocalizer localizer,
+        ILogger<CancelSubscriptionCommandHandler> logger
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _publisher = publisher;
+        _l = localizer;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(CancelSubscriptionCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+        {
+            // Also look for suspended subscriptions
+            var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+            subscription = allSubs
+                .Where(s => s.Status == SubscriptionStatus.Suspended && !s.IsDeleted)
+                .OrderByDescending(s => s.StartDate)
+                .FirstOrDefault();
+        }
+
+        if (subscription == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (subscription.Status == SubscriptionStatus.Canceled)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Subscription is already canceled."
+            );
+
+        var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (tracked == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        tracked.Status = SubscriptionStatus.Canceled;
+        tracked.EndDate = DateTime.UtcNow;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(tenantId);
+
+        _logger.LogWarning(
+            "Subscription {SubscriptionId} for tenant {TenantId} CANCELED. Reason: {Reason}",
+            tracked.Id,
+            tenantId,
+            request.Reason ?? "No reason provided"
+        );
+
+        // Publish event to clear permissions (no edition active anymore)
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionChangedEvent>(
+                new SubscriptionChangedEvent(
+                    TenantId: tenantId,
+                    EditionId: null,
+                    EditionName: null,
+                    EndDate: null,
+                    EffectiveFeatures: new Dictionary<string, string>(),
+                    BundleExpansions: null
+                )
+            ),
+            ct
+        );
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// REVOKE SUBSCRIPTION HANDLER (legacy — kept for backward compat)
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>Handler for RevokeSubscriptionCommand — cancels a subscription by ID.</summary>
 public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSubscriptionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -337,16 +831,16 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         // Invalidate feature cache for the tenant
         _featureCache.InvalidateTenant(subscription.TenantId);
 
-        // Publish event to clear permissions (no bundles during revoke)
+        // Publish event to clear permissions
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionChangedEvent>(
                 new SubscriptionChangedEvent(
                     TenantId: subscription.TenantId,
-                    EditionId: null, // No active edition
+                    EditionId: null,
                     EditionName: null,
                     EndDate: null,
-                    EffectiveFeatures: new Dictionary<string, string>(), // No features
-                    BundleExpansions: null // No bundles on revoke
+                    EffectiveFeatures: new Dictionary<string, string>(),
+                    BundleExpansions: null
                 )
             ),
             ct

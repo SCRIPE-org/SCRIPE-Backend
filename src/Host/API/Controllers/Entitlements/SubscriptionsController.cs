@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Subscription management endpoints — assign and manage edition subscriptions for tenants.
+/// Subscription management endpoints — full lifecycle: assign, change, renew, convert, suspend, resume, cancel.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -29,6 +29,10 @@ public class SubscriptionsController : ControllerBase
     {
         _mediator = mediator;
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ASSIGN
+    // ═══════════════════════════════════════════════════════════════
 
     /// <summary>Assign an edition to a tenant (creates a base subscription).</summary>
     [HttpPost("tenants/{tenantId}/subscription")]
@@ -67,7 +71,11 @@ public class SubscriptionsController : ControllerBase
         return Created($"/api/v1/subscriptions/{result.Value}", new { id = result.Value });
     }
 
-    /// <summary>Change a tenant's base edition.</summary>
+    // ═══════════════════════════════════════════════════════════════
+    // CHANGE PLAN
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Change a tenant's base edition to a different one.</summary>
     [HttpPut("tenants/{tenantId}/subscription")]
     [PermissionRequired("editions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -78,7 +86,7 @@ public class SubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new ChangeEditionCommand(tenantId, request.EditionId);
+        var command = new ChangeEditionCommand(tenantId, request.EditionId, request.Type);
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -98,7 +106,151 @@ public class SubscriptionsController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Revoke (cancel) a subscription.</summary>
+    // ═══════════════════════════════════════════════════════════════
+    // RENEW
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Renew (extend) the current subscription period.</summary>
+    [HttpPost("tenants/{tenantId}/subscription/renew")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> RenewSubscription(
+        string tenantId,
+        [FromBody] RenewSubscriptionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new RenewSubscriptionCommand(tenantId, request.Type);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent()
+            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // CONVERT TRIAL
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Convert a trial subscription into a real (paid) plan.</summary>
+    [HttpPost("tenants/{tenantId}/subscription/convert")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ConvertTrial(
+        string tenantId,
+        [FromBody] ConvertTrialRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ConvertTrialCommand(tenantId, request.Type);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent()
+            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // SUSPEND / RESUME / CANCEL
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Suspend a subscription (admin action for rules violation).</summary>
+    [HttpPost("tenants/{tenantId}/subscription/suspend")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SuspendSubscription(
+        string tenantId,
+        [FromBody] SuspendSubscriptionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new SuspendSubscriptionCommand(tenantId, request.Reason);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent()
+            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Resume a previously suspended subscription.</summary>
+    [HttpPost("tenants/{tenantId}/subscription/resume")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResumeSubscription(
+        string tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ResumeSubscriptionCommand(tenantId);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent()
+            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Cancel a subscription permanently.</summary>
+    [HttpPost("tenants/{tenantId}/subscription/cancel")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CancelSubscription(
+        string tenantId,
+        [FromBody] CancelSubscriptionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new CancelSubscriptionCommand(tenantId, request.Reason);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent()
+            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // RESYNC PERMISSIONS
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Re-sync tenant permissions from their current edition (data backfill for older tenants).</summary>
+    [HttpPost("tenants/{tenantId}/subscription/resync")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResyncPermissions(
+        string tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ResyncTenantPermissionsCommand(tenantId);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent()
+            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // REVOKE (Legacy)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Revoke (cancel) a subscription by its ID.</summary>
     [HttpDelete("subscriptions/{id}")]
     [PermissionRequired("editions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -110,6 +262,10 @@ public class SubscriptionsController : ControllerBase
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // QUERIES
+    // ═══════════════════════════════════════════════════════════════
 
     /// <summary>Get all subscriptions for a tenant (including history).</summary>
     [HttpGet("tenants/{tenantId}/subscriptions")]

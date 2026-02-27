@@ -5,7 +5,7 @@ using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands;
 
-/// <summary>Assign an edition to a tenant.</summary>
+/// <summary>Assign an edition to a tenant (first-time).</summary>
 public sealed record AssignEditionCommand(
     string TenantId,
     string EditionId,
@@ -18,15 +18,61 @@ public sealed record AssignEditionCommand(
 }
 
 /// <summary>Change a tenant's base edition to a different one.</summary>
-public sealed record ChangeEditionCommand(string TenantId, string NewEditionId)
+public sealed record ChangeEditionCommand(
+    string TenantId,
+    string NewEditionId,
+    SubscriptionType NewType
+) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}
+
+/// <summary>Renew (extend) the current subscription period.</summary>
+public sealed record RenewSubscriptionCommand(string TenantId, SubscriptionType NewType)
     : ICommand,
         IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
 }
 
-/// <summary>Revoke (cancel) a subscription.</summary>
+/// <summary>Convert a trial subscription into a real (paid) plan.</summary>
+public sealed record ConvertTrialCommand(string TenantId, SubscriptionType NewType)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}
+
+/// <summary>Suspend a subscription (admin action for rules violation).</summary>
+public sealed record SuspendSubscriptionCommand(string TenantId, string Reason)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}
+
+/// <summary>Resume a previously suspended subscription.</summary>
+public sealed record ResumeSubscriptionCommand(string TenantId) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}
+
+/// <summary>Cancel a subscription permanently.</summary>
+public sealed record CancelSubscriptionCommand(string TenantId, string? Reason)
+    : ICommand,
+        IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}
+
+/// <summary>Revoke (cancel) a subscription by its ID.</summary>
 public sealed record RevokeSubscriptionCommand(string SubscriptionId) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+}
+
+/// <summary>Re-sync tenant permissions from their current edition (data backfill).</summary>
+public sealed record ResyncTenantPermissionsCommand(string TenantId) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["Permissions:", "Features:"];
 }
