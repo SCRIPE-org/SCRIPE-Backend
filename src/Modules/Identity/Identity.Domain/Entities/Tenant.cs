@@ -39,14 +39,19 @@ public class Tenant : AuditableEntity<Guid>
     /// <summary>Whether the tenant is suspended (e.g. subscription expired).</summary>
     public bool IsSuspended { get; set; }
 
+    /// <summary>Type of suspension: "Suspended" or "Canceled".</summary>
+    [MaxLength(50)]
+    public string? SuspensionType { get; set; }
+
     /// <summary>Human-readable reason for suspension.</summary>
     [MaxLength(500)]
     public string? SuspensionReason { get; set; }
 
     /// <summary>Marks the tenant as suspended with the given reason.</summary>
-    public void Suspend(string reason)
+    public void Suspend(string reason, string type = "Suspended")
     {
         IsSuspended = true;
+        SuspensionType = type;
         SuspensionReason = reason;
     }
 
@@ -54,6 +59,7 @@ public class Tenant : AuditableEntity<Guid>
     public void Reactivate()
     {
         IsSuspended = false;
+        SuspensionType = null;
         SuspensionReason = null;
     }
 

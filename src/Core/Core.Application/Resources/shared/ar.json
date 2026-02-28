@@ -279,6 +279,9 @@
             "suspendSuccess": "تم تعليق الاشتراك",
             "resumeSuccess": "تم استئناف الاشتراك",
             "cancelSuccess": "تم إلغاء الاشتراك",
-            "restoreSuccess": "تمت استعادة الاشتراك إلى الخطة الأصلية بنجاح"
+            "restoreSuccess": "تمت استعادة الاشتراك إلى الخطة الأصلية بنجاح",
+            "alreadyOnEdition": "المستأجر مشترك بالفعل في هذا الإصدار",
+            "alreadyCanceled": "الاشتراك ملغى بالفعل",
+            "cannotAssignRetired": "لا يمكن تعيين إصدار متقاعد"
       }
 }

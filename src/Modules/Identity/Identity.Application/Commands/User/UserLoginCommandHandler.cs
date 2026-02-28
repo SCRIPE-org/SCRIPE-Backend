@@ -64,10 +64,10 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
         // Suspension deactivates users, so show the real reason
         if (user.Tenant != null && user.Tenant.IsSuspended)
         {
+            var isCanceled = user.Tenant.SuspensionType == "Canceled";
             var reason = user.Tenant.SuspensionReason;
-            var message = string.IsNullOrEmpty(reason)
-                ? _l["auth.tenantSuspended"]
-                : $"{_l["auth.tenantSuspended"]} — {reason}";
+            var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+            var message = string.IsNullOrEmpty(reason) ? _l[locKey] : $"{_l[locKey]} — {reason}";
 
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
         }

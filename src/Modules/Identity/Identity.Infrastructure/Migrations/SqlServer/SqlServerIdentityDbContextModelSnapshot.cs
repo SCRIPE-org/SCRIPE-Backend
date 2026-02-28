@@ -1766,6 +1766,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("SuspensionReason");
 
+                    b.Property<string>("SuspensionType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("SuspensionType");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")

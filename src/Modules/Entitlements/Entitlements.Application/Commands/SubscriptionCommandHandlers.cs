@@ -346,27 +346,27 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         if (constraintResult.IsFailure)
             return constraintResult.Error;
 
-        // Find current base subscription
+        // Find current base subscription (may be null after cancel/expiry)
         var currentBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
-        if (currentBase == null)
-            return Error.NotFound(
-                ErrorCodes.NotFound,
-                "Tenant has no active subscription. Use the assign endpoint first."
-            );
 
-        if (currentBase.EditionId == newEditionId)
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                "Tenant is already on this edition."
-            );
-
-        // Cancel old subscription
-        var trackedOld = await _subscriptionRepo.GetByIdAsync(currentBase.Id, ct);
-        if (trackedOld != null)
+        // If there IS an active subscription, validate it and cancel it
+        if (currentBase != null)
         {
-            trackedOld.Status = SubscriptionStatus.Canceled;
-            trackedOld.EndDate = DateTime.UtcNow;
+            if (currentBase.EditionId == newEditionId)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["subscription.alreadyOnEdition"]
+                );
+
+            // Cancel old subscription
+            var trackedOld = await _subscriptionRepo.GetByIdAsync(currentBase.Id, ct);
+            if (trackedOld != null)
+            {
+                trackedOld.Status = SubscriptionStatus.Canceled;
+                trackedOld.EndDate = DateTime.UtcNow;
+            }
         }
+        // If no active subscription (e.g. after cancel), we just assign a fresh one
 
         // ── AUTO-CALCULATE EndDate for the new plan ──
         var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
@@ -435,6 +435,18 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             ),
             ct
         );
+
+        // If there was no active subscription (reassigning after cancel/expiry),
+        // publish a Resume event to reactivate the tenant and all its admins
+        if (currentBase == null)
+        {
+            await _publisher.Publish(
+                new DomainEventNotification<SubscriptionResumedEvent>(
+                    new SubscriptionResumedEvent(TenantId: tenantId)
+                ),
+                ct
+            );
+        }
 
         return Result.Success();
     }
@@ -1016,7 +1028,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         if (subscription.Status == SubscriptionStatus.Canceled)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Subscription is already canceled."
+                _l["subscription.alreadyCanceled"]
             );
 
         // ── FALLBACK DOWNGRADE LOGIC ──
@@ -1196,7 +1208,7 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         if (subscription.Status == SubscriptionStatus.Canceled)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Subscription is already canceled."
+                _l["subscription.alreadyCanceled"]
             );
 
         subscription.Status = SubscriptionStatus.Canceled;

@@ -279,6 +279,9 @@
             "suspendSuccess": "Subscription suspended",
             "resumeSuccess": "Subscription resumed",
             "cancelSuccess": "Subscription canceled",
-            "restoreSuccess": "Subscription restored to the original plan successfully"
+            "restoreSuccess": "Subscription restored to the original plan successfully",
+            "alreadyOnEdition": "Tenant is already on this edition",
+            "alreadyCanceled": "Subscription is already canceled",
+            "cannotAssignRetired": "Cannot assign a retired edition"
       }
 }

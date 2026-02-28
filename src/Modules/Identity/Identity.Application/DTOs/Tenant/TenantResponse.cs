@@ -14,6 +14,7 @@ public sealed record TenantResponse(
     string? Address,
     bool IsActive,
     bool IsSuspended,
+    string? SuspensionType,
     string? SuspensionReason,
     DateTime CreatedAt,
     int ChildCount,

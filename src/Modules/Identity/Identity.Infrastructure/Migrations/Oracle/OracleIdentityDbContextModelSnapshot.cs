@@ -1766,6 +1766,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("SUSPENSIONREASON");
 
+                    b.Property<string>("SuspensionType")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("SUSPENSIONTYPE");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")

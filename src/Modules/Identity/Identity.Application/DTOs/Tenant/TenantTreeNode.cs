@@ -16,5 +16,7 @@ public sealed record TenantTreeNode
     public string? EditionName { get; init; }
     public DateTime? EditionEndDate { get; init; }
     public bool IsSuspended { get; init; }
+    public string? SuspensionType { get; init; }
+    public string? SuspensionReason { get; init; }
     public IReadOnlyList<TenantTreeNode> Children { get; init; } = [];
 }

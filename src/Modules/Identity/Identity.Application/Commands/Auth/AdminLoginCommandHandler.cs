@@ -71,21 +71,21 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-        // Check if tenant is suspended FIRST (before IsActive check)
+        // Check if tenant is suspended/canceled FIRST (before IsActive check)
         // because suspension deactivates all admins, so we want users to see
-        // the real reason ("plan suspended") instead of generic "account deactivated"
+        // the real reason instead of generic "account deactivated"
         if (admin.Tenant != null && admin.Tenant.IsSuspended)
         {
+            var isCanceled = admin.Tenant.SuspensionType == "Canceled";
             var reason = admin.Tenant.SuspensionReason;
-            var message = string.IsNullOrEmpty(reason)
-                ? _l["auth.tenantSuspended"]
-                : $"{_l["auth.tenantSuspended"]} — {reason}";
+            var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+            var message = string.IsNullOrEmpty(reason) ? _l[locKey] : $"{_l[locKey]} — {reason}";
 
             await _auditService.LogLoginAttemptAsync(
                 request.Username,
                 false,
                 true,
-                $"Tenant is suspended: {reason}",
+                $"Tenant is {admin.Tenant.SuspensionType}: {reason}",
                 ct
             );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);

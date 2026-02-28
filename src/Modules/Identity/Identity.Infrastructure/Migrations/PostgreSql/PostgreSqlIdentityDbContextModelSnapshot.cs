@@ -1763,6 +1763,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("suspension_reason");
 
+                    b.Property<string>("SuspensionType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("suspension_type");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")

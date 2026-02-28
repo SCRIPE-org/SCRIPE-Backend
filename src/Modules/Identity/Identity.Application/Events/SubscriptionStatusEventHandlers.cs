@@ -220,11 +220,11 @@ public sealed class SubscriptionCanceledEventHandler
             );
         }
 
-        // 2. Set Tenant.IsSuspended = true with reason
+        // 2. Set Tenant.IsSuspended = true with reason (type = Canceled)
         var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
         if (tenant != null && !tenant.IsSuspended)
         {
-            tenant.Suspend(@event.Reason ?? "Subscription canceled.");
+            tenant.Suspend(@event.Reason ?? "Subscription canceled.", "Canceled");
             _tenantRepository.Update(tenant);
         }
 
