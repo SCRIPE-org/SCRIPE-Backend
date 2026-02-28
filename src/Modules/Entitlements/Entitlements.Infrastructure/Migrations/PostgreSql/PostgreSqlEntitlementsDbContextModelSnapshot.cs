@@ -486,6 +486,86 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.ToTable("TenantSubscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AdminCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("admin_count");
+
+                    b.Property<DateTime>("CapturedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captured_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<int>("RoleCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("role_count");
+
+                    b.Property<int>("SubTenantCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("sub_tenant_count");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subscription_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("UserGroupCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_group_count");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubscriptionId")
+                        .IsUnique();
+
+                    b.ToTable("trial_snapshots");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
@@ -544,6 +624,17 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Navigation("Edition");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantSubscription", "Subscription")
+                        .WithOne("TrialSnapshot")
+                        .HasForeignKey("Entitlements.Domain.Entities.TrialSnapshot", "SubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Subscription");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
                     b.Navigation("Features");
@@ -554,6 +645,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
                 {
                     b.Navigation("EditionFeatures");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
+                {
+                    b.Navigation("TrialSnapshot");
                 });
 #pragma warning restore 612, 618
         }

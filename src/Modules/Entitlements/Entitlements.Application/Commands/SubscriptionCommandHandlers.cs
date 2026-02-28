@@ -82,6 +82,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly IEditionConstraintValidator _constraintValidator;
     private readonly ITenantHierarchyService _hierarchyService;
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantResourceCountProvider _resourceCountProvider;
+    private readonly ITrialSnapshotRepository _snapshotRepo;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -93,7 +95,9 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         ILocalizer localizer,
         IEditionConstraintValidator constraintValidator,
         ITenantHierarchyService hierarchyService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ITenantResourceCountProvider resourceCountProvider,
+        ITrialSnapshotRepository snapshotRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -106,6 +110,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _constraintValidator = constraintValidator;
         _hierarchyService = hierarchyService;
         _currentUser = currentUser;
+        _resourceCountProvider = resourceCountProvider;
+        _snapshotRepo = snapshotRepo;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -183,6 +189,24 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         };
 
         await _subscriptionRepo.AddAsync(subscription, ct);
+
+        // Capture trial snapshot for overflow detection on trial expiry
+        if (request.Type == SubscriptionType.Trial)
+        {
+            var snapshot = new TrialSnapshot
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = subscription.Id,
+                TenantId = tenantId,
+                AdminCount = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+                RoleCount = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
+                SubTenantCount = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
+                UserGroupCount = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),
+                CapturedAt = DateTime.UtcNow,
+            };
+            await _snapshotRepo.AddAsync(snapshot, ct);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Invalidate feature cache for this tenant
@@ -247,6 +271,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly IEditionConstraintValidator _constraintValidator;
     private readonly ITenantHierarchyService _hierarchyService;
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantResourceCountProvider _resourceCountProvider;
+    private readonly ITrialSnapshotRepository _snapshotRepo;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -258,7 +284,9 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         ILocalizer localizer,
         IEditionConstraintValidator constraintValidator,
         ITenantHierarchyService hierarchyService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ITenantResourceCountProvider resourceCountProvider,
+        ITrialSnapshotRepository snapshotRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -271,6 +299,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _constraintValidator = constraintValidator;
         _hierarchyService = hierarchyService;
         _currentUser = currentUser;
+        _resourceCountProvider = resourceCountProvider;
+        _snapshotRepo = snapshotRepo;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -358,6 +388,24 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         };
 
         await _subscriptionRepo.AddAsync(newSubscription, ct);
+
+        // Capture trial snapshot for overflow detection on trial expiry
+        if (request.NewType == SubscriptionType.Trial)
+        {
+            var snapshot = new TrialSnapshot
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = newSubscription.Id,
+                TenantId = tenantId,
+                AdminCount = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+                RoleCount = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
+                SubTenantCount = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
+                UserGroupCount = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),
+                CapturedAt = DateTime.UtcNow,
+            };
+            await _snapshotRepo.AddAsync(snapshot, ct);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Invalidate feature cache

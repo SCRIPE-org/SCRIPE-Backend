@@ -486,6 +486,86 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.ToTable("TenantSubscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<int>("AdminCount")
+                        .HasColumnType("int")
+                        .HasColumnName("AdminCount");
+
+                    b.Property<DateTime>("CapturedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CapturedAt");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<int>("RoleCount")
+                        .HasColumnType("int")
+                        .HasColumnName("RoleCount");
+
+                    b.Property<int>("SubTenantCount")
+                        .HasColumnType("int")
+                        .HasColumnName("SubTenantCount");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SubscriptionId");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<int>("UserGroupCount")
+                        .HasColumnType("int")
+                        .HasColumnName("UserGroupCount");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubscriptionId")
+                        .IsUnique();
+
+                    b.ToTable("TrialSnapshots");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
@@ -544,6 +624,17 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Navigation("Edition");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantSubscription", "Subscription")
+                        .WithOne("TrialSnapshot")
+                        .HasForeignKey("Entitlements.Domain.Entities.TrialSnapshot", "SubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Subscription");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
                     b.Navigation("Features");
@@ -554,6 +645,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
                 {
                     b.Navigation("EditionFeatures");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
+                {
+                    b.Navigation("TrialSnapshot");
                 });
 #pragma warning restore 612, 618
         }

@@ -180,6 +180,9 @@ public static class DependencyInjection
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<ITenantPermissionManager, TenantPermissionManager>();
 
+        // Cross-module resource counting (used by Entitlements for trial snapshots)
+        services.AddScoped<ITenantResourceCountProvider, TenantResourceCountProvider>();
+
         // Register admin security service for token generation
         services.AddScoped<IAdminSecurityService, AdminSecurityService>();
 

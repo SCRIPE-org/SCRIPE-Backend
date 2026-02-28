@@ -52,4 +52,5 @@ public class TenantSubscription : AuditableEntity<Guid>
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
     public Edition? DowngradedFromEdition { get; set; }
+    public TrialSnapshot? TrialSnapshot { get; set; }
 }

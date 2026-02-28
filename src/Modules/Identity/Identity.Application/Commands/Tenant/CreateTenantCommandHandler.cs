@@ -28,6 +28,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -41,6 +42,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
+        ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         ILocalizer localizer
@@ -54,6 +56,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         _idEncryption = idEncryption;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
+        _quotaService = quotaService;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _l = localizer;
@@ -123,6 +126,16 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             tenant.ParentTenantId = resolvedParentId.Value;
             tenant.HierarchyLevel = parent.HierarchyLevel + 1;
             tenant.HierarchyPath = $"{parent.HierarchyPath}{parent.Id}/";
+
+            // Check sub-tenant quota for parent
+            var quotaResult = await _quotaService.CanCreateSubTenantAsync(
+                resolvedParentId.Value,
+                ct
+            );
+            if (quotaResult.IsFailure)
+            {
+                return Error.Validation(quotaResult.Error.Message);
+            }
         }
 
         await _tenantRepository.AddAsync(tenant, ct);
@@ -273,8 +286,8 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
 
         await _adminRepository.AddAsync(superAdminUser, ct);
 
-        // ── Phase 1: Save with permissions UNLOCKED ──
-        await _unitOfWork.BeginTransactionAsync(ct);
+        // ── Phase 1: Save with permissions UNLOCKED (Serializable for quota safety) ──
+        await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);

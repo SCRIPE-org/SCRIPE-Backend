@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -16,18 +16,21 @@ public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGr
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ITenantQuotaService _quotaService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public CreateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IIdentityUnitOfWork unitOfWork,
+        ITenantQuotaService quotaService,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
+        _quotaService = quotaService;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -45,33 +48,54 @@ public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGr
             );
         }
 
-        var group = new Identity.Domain.Entities.UserGroup
+        // ===== QUOTA CHECK + CREATE (Serializable Transaction) =====
+        try
         {
-            Id = Guid.NewGuid(),
-            NameEn = request.NameEn,
-            NameAr = request.NameAr,
-            Code = request.Code,
-            DescriptionEn = request.DescriptionEn,
-            DescriptionAr = request.DescriptionAr,
-            TenantId = tenantId,
-            IsActive = true,
-        };
+            await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
 
-        await _repo.AddAsync(group, ct);
+            if (tenantId.HasValue)
+            {
+                var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, ct);
+                if (quotaResult.IsFailure)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Error.Validation(quotaResult.Error.Message);
+                }
+            }
 
-        // Process roles
-        if (request.RoleIds != null && request.RoleIds.Count > 0)
-        {
-            var roleIds = request
-                .RoleIds.Select(id => _idEncryption.Decrypt(id))
-                .Where(id => id != Guid.Empty)
-                .ToList();
-            await _repo.SetRolesAsync(group.Id, roleIds, ct);
+            var group = new Identity.Domain.Entities.UserGroup
+            {
+                Id = Guid.NewGuid(),
+                NameEn = request.NameEn,
+                NameAr = request.NameAr,
+                Code = request.Code,
+                DescriptionEn = request.DescriptionEn,
+                DescriptionAr = request.DescriptionAr,
+                TenantId = tenantId,
+                IsActive = true,
+            };
+
+            await _repo.AddAsync(group, ct);
+
+            // Process roles
+            if (request.RoleIds != null && request.RoleIds.Count > 0)
+            {
+                var roleIds = request
+                    .RoleIds.Select(id => _idEncryption.Decrypt(id))
+                    .Where(id => id != Guid.Empty)
+                    .ToList();
+                await _repo.SetRolesAsync(group.Id, roleIds, ct);
+            }
+
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            return _idEncryption.Encrypt(group.Id);
         }
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return _idEncryption.Encrypt(group.Id);
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
     }
 }
 
@@ -84,6 +108,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ITenantQuotaService _quotaService;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
@@ -91,6 +116,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     public CreateUserGroupForMyTenantCommandHandler(
         IUserGroupRepository repo,
         IIdentityUnitOfWork unitOfWork,
+        ITenantQuotaService quotaService,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
@@ -98,6 +124,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
+        _quotaService = quotaService;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
@@ -120,33 +147,51 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
             );
         }
 
-        var group = new Identity.Domain.Entities.UserGroup
+        // ===== QUOTA CHECK + CREATE (Serializable Transaction) =====
+        try
         {
-            Id = Guid.NewGuid(),
-            NameEn = request.NameEn,
-            NameAr = request.NameAr,
-            Code = request.Code,
-            DescriptionEn = request.DescriptionEn,
-            DescriptionAr = request.DescriptionAr,
-            TenantId = tenantId.Value,
-            IsActive = true,
-        };
+            await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
 
-        await _repo.AddAsync(group, ct);
+            var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, ct);
+            if (quotaResult.IsFailure)
+            {
+                await _unitOfWork.RollbackTransactionAsync(ct);
+                return Error.Validation(quotaResult.Error.Message);
+            }
 
-        // Process roles
-        if (request.RoleIds != null && request.RoleIds.Count > 0)
-        {
-            var roleIds = request
-                .RoleIds.Select(id => _idEncryption.Decrypt(id))
-                .Where(id => id != Guid.Empty)
-                .ToList();
-            await _repo.SetRolesAsync(group.Id, roleIds, ct);
+            var group = new Identity.Domain.Entities.UserGroup
+            {
+                Id = Guid.NewGuid(),
+                NameEn = request.NameEn,
+                NameAr = request.NameAr,
+                Code = request.Code,
+                DescriptionEn = request.DescriptionEn,
+                DescriptionAr = request.DescriptionAr,
+                TenantId = tenantId.Value,
+                IsActive = true,
+            };
+
+            await _repo.AddAsync(group, ct);
+
+            // Process roles
+            if (request.RoleIds != null && request.RoleIds.Count > 0)
+            {
+                var roleIds = request
+                    .RoleIds.Select(id => _idEncryption.Decrypt(id))
+                    .Where(id => id != Guid.Empty)
+                    .ToList();
+                await _repo.SetRolesAsync(group.Id, roleIds, ct);
+            }
+
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            return _idEncryption.Encrypt(group.Id);
         }
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return _idEncryption.Encrypt(group.Id);
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
     }
 }
 

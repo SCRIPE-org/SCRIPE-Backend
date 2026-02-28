@@ -19,6 +19,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -29,6 +30,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
+        ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         ILocalizer localizer
@@ -39,6 +41,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _quotaService = quotaService;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _l = localizer;
@@ -135,24 +138,46 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }
 
-        var role = new Identity.Domain.Entities.Role
+        // ===== QUOTA CHECK + CREATE (Serializable Transaction) =====
+        try
         {
-            Id = Guid.NewGuid(),
-            NameEn = request.NameEn,
-            NameAr = request.NameAr,
-            Code = code,
-            DescriptionEn = request.DescriptionEn,
-            DescriptionAr = request.DescriptionAr,
-            TenantId = tenantId,
-            Priority = request.Priority,
-            IsActive = true,
-            IsSystem = false,
-            CreatedAt = DateTime.UtcNow,
-        };
+            await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
 
-        await _roleRepository.AddAsync(role, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+            // Check role quota inside transaction
+            if (tenantId.HasValue)
+            {
+                var quotaResult = await _quotaService.CanCreateRoleAsync(tenantId.Value, ct);
+                if (quotaResult.IsFailure)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Error.Validation(quotaResult.Error.Message);
+                }
+            }
 
-        return _idEncryption.Encrypt(role.Id);
+            var role = new Identity.Domain.Entities.Role
+            {
+                Id = Guid.NewGuid(),
+                NameEn = request.NameEn,
+                NameAr = request.NameAr,
+                Code = code,
+                DescriptionEn = request.DescriptionEn,
+                DescriptionAr = request.DescriptionAr,
+                TenantId = tenantId,
+                Priority = request.Priority,
+                IsActive = true,
+                IsSystem = false,
+                CreatedAt = DateTime.UtcNow,
+            };
+
+            await _roleRepository.AddAsync(role, ct);
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            return _idEncryption.Encrypt(role.Id);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
     }
 }

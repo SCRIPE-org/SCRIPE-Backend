@@ -1,3 +1,5 @@
+using System.Data;
+
 namespace Core.Domain.Abstractions;
 
 /// <summary>
@@ -14,6 +16,12 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
     /// Begin a new transaction
     /// </summary>
     Task BeginTransactionAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Begin a new transaction with a specific isolation level.
+    /// Use IsolationLevel.Serializable for quota checks to prevent race conditions.
+    /// </summary>
+    Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken ct = default);
 
     /// <summary>
     /// Commit the current transaction

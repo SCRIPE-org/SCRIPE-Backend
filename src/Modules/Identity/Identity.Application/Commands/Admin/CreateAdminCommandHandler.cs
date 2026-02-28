@@ -100,13 +100,6 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             {
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
-
-            // 2. Check admin quota
-            var quotaResult = await _quotaService.CanCreateAdminAsync(request.TenantId.Value, ct);
-            if (quotaResult.IsFailure)
-            {
-                return Error.Validation(quotaResult.Error.Message);
-            }
         }
 
         // ===== VALIDATE ALL ROLES EXIST =====
@@ -163,61 +156,88 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             );
         }
 
-        // ===== CREATE ADMIN =====
-
-        var admin = new Identity.Domain.Entities.Admin
+        // ===== QUOTA CHECK + CREATE (Serializable Transaction) =====
+        // Wrapping quota check and insert in a serializable transaction prevents
+        // the race condition where two concurrent creates both pass the COUNT check.
+        try
         {
-            Id = Guid.NewGuid(),
-            Username = username, // Already prefixed with tenant code
-            PasswordHash = _passwordHasher.Hash(request.Password),
-            FirstName = request.FirstName,
-            LastName = request.LastName,
-            PhoneNumber = request.PhoneNumber,
-            Email = request.Email,
-            Notes = request.Notes,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow,
-            TenantId = request.TenantId,
-            IsSuperAdmin = request.TenantId == null, // System admin if no tenant
-            PasswordLastChanged = DateTime.UtcNow, // Track for password expiry
-        };
+            await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
 
-        // ===== ASSIGN ALL ROLES =====
-
-        foreach (var roleId in roleIds)
-        {
-            admin.AdminRoles.Add(
-                new AdminRole
+            // 2. Re-check admin quota inside the transaction
+            if (request.TenantId.HasValue)
+            {
+                var quotaResult = await _quotaService.CanCreateAdminAsync(
+                    request.TenantId.Value,
+                    ct
+                );
+                if (quotaResult.IsFailure)
                 {
-                    Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
-                    RoleId = roleId,
-                    TenantId = request.TenantId, // Critical: scopes the role to the tenant
-                    InheritToChildren = true,
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Error.Validation(quotaResult.Error.Message);
                 }
-            );
-        }
+            }
 
-        // ===== ASSIGN ALL GROUPS =====
-        foreach (var groupId in groupIds)
+            // ===== CREATE ADMIN =====
+
+            var admin = new Identity.Domain.Entities.Admin
+            {
+                Id = Guid.NewGuid(),
+                Username = username, // Already prefixed with tenant code
+                PasswordHash = _passwordHasher.Hash(request.Password),
+                FirstName = request.FirstName,
+                LastName = request.LastName,
+                PhoneNumber = request.PhoneNumber,
+                Email = request.Email,
+                Notes = request.Notes,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+                TenantId = request.TenantId,
+                IsSuperAdmin = request.TenantId == null, // System admin if no tenant
+                PasswordLastChanged = DateTime.UtcNow, // Track for password expiry
+            };
+
+            // ===== ASSIGN ALL ROLES =====
+
+            foreach (var roleId in roleIds)
+            {
+                admin.AdminRoles.Add(
+                    new AdminRole
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = admin.Id,
+                        RoleId = roleId,
+                        TenantId = request.TenantId, // Critical: scopes the role to the tenant
+                        InheritToChildren = true,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow,
+                    }
+                );
+            }
+
+            // ===== ASSIGN ALL GROUPS =====
+            foreach (var groupId in groupIds)
+            {
+                admin.AdminUserGroups.Add(
+                    new AdminUserGroup
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = admin.Id,
+                        UserGroupId = groupId,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow,
+                    }
+                );
+            }
+
+            await _adminRepository.AddAsync(admin, ct);
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            return _idEncryption.Encrypt(admin.Id);
+        }
+        catch
         {
-            admin.AdminUserGroups.Add(
-                new AdminUserGroup
-                {
-                    Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
-                    UserGroupId = groupId,
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
-                }
-            );
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
         }
-
-        await _adminRepository.AddAsync(admin, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return _idEncryption.Encrypt(admin.Id);
     }
 }

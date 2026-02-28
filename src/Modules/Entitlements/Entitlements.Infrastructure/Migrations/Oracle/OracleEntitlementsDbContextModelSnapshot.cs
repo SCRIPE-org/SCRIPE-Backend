@@ -486,6 +486,86 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("TenantSubscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<int>("AdminCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ADMINCOUNT");
+
+                    b.Property<DateTime>("CapturedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CAPTUREDAT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("RoleCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ROLECOUNT");
+
+                    b.Property<int>("SubTenantCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SUBTENANTCOUNT");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTIONID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.Property<int>("UserGroupCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("USERGROUPCOUNT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubscriptionId")
+                        .IsUnique();
+
+                    b.ToTable("TRIALSNAPSHOTS");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
@@ -544,6 +624,17 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Edition");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantSubscription", "Subscription")
+                        .WithOne("TrialSnapshot")
+                        .HasForeignKey("Entitlements.Domain.Entities.TrialSnapshot", "SubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Subscription");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
                     b.Navigation("Features");
@@ -554,6 +645,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
                 {
                     b.Navigation("EditionFeatures");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
+                {
+                    b.Navigation("TrialSnapshot");
                 });
 #pragma warning restore 612, 618
         }

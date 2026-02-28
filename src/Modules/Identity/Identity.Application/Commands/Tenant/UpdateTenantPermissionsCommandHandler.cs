@@ -1,11 +1,14 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Events;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using MediatR;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -26,6 +29,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
     public UpdateTenantPermissionsCommandHandler(
@@ -39,6 +43,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
         ICurrentUser currentUser,
         IAuditService auditService,
         IAdminPermissionCache permissionCache,
+        IPublisher publisher,
         ILocalizer localizer
     )
     {
@@ -52,6 +57,7 @@ public sealed class UpdateTenantPermissionsCommandHandler
         _currentUser = currentUser;
         _auditService = auditService;
         _permissionCache = permissionCache;
+        _publisher = publisher;
         _l = localizer;
     }
 
@@ -226,6 +232,31 @@ public sealed class UpdateTenantPermissionsCommandHandler
         // Invalidate all admin permission caches — tenant permission changes
         // affect what permissions are available to all admins in this tenant
         _permissionCache.InvalidateAll();
+
+        // Publish domain event for cross-module integration
+        var addedCodes = requestedPermissionIds
+            .Except(existingPermissionIds)
+            .Select(id => permissionLookup.TryGetValue(id, out var p) ? p.PermissionCode : null)
+            .Where(c => c != null)
+            .Select(c => c!)
+            .ToList();
+        var removedCodes = removedPermissionIds
+            .Select(id => permissionLookup.TryGetValue(id, out var p) ? p.PermissionCode : null)
+            .Where(c => c != null)
+            .Select(c => c!)
+            .ToList();
+
+        await _publisher.Publish(
+            new DomainEventNotification<TenantPermissionsChangedEvent>(
+                new TenantPermissionsChangedEvent(
+                    TenantId: tenantId,
+                    AddedPermissions: addedCodes,
+                    RemovedPermissions: removedCodes,
+                    ChangedByAdminId: _currentUser.Id ?? Guid.Empty
+                )
+            ),
+            ct
+        );
 
         return Result.Success();
     }

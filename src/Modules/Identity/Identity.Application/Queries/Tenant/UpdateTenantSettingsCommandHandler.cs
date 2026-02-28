@@ -1,10 +1,13 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Events;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using MediatR;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -19,6 +22,8 @@ public sealed class UpdateTenantSettingsCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IPublisher _publisher;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public UpdateTenantSettingsCommandHandler(
@@ -26,6 +31,8 @@ public sealed class UpdateTenantSettingsCommandHandler
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
+        IPublisher publisher,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
@@ -33,6 +40,8 @@ public sealed class UpdateTenantSettingsCommandHandler
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
         _unitOfWork = unitOfWork;
+        _publisher = publisher;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -105,6 +114,17 @@ public sealed class UpdateTenantSettingsCommandHandler
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Publish domain event for Entitlements module to react to quota/policy changes
+        await _publisher.Publish(
+            new DomainEventNotification<TenantSettingsChangedEvent>(
+                new TenantSettingsChangedEvent(
+                    TenantId: tenantId,
+                    ChangedByAdminId: _currentUser.Id ?? Guid.Empty
+                )
+            ),
+            ct
+        );
 
         return Result.Success();
     }

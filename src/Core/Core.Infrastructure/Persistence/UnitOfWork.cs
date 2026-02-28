@@ -1,3 +1,4 @@
+using System.Data;
 using Core.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -26,6 +27,14 @@ public class UnitOfWork : IUnitOfWork
     public async Task BeginTransactionAsync(CancellationToken ct = default)
     {
         _transaction = await _context.Database.BeginTransactionAsync(ct);
+    }
+
+    public async Task BeginTransactionAsync(
+        IsolationLevel isolationLevel,
+        CancellationToken ct = default
+    )
+    {
+        _transaction = await _context.Database.BeginTransactionAsync(isolationLevel, ct);
     }
 
     public async Task CommitTransactionAsync(CancellationToken ct = default)

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
@@ -57,6 +58,9 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var editionRepo = scope.ServiceProvider.GetRequiredService<IEditionRepository>();
             var featureCache = scope.ServiceProvider.GetRequiredService<IFeatureCache>();
             var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
+            var featureChecker = scope.ServiceProvider.GetRequiredService<IFeatureChecker>();
+            var resourceCountProvider =
+                scope.ServiceProvider.GetService<ITenantResourceCountProvider>();
 
             // Find all trialing subscriptions that have passed their trial end date
             var trialingSubscriptions = await subscriptionRepo.GetExpiredSubscriptionsAsync(
@@ -87,6 +91,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                         editionRepo,
                         featureCache,
                         publisher,
+                        featureChecker,
+                        resourceCountProvider,
                         ct
                     );
 
@@ -108,6 +114,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     editionRepo,
                     featureCache,
                     publisher,
+                    featureChecker,
+                    resourceCountProvider,
                     ct
                 );
 
@@ -150,6 +158,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         IEditionRepository editionRepo,
         IFeatureCache featureCache,
         IPublisher publisher,
+        IFeatureChecker featureChecker,
+        ITenantResourceCountProvider? resourceCountProvider,
         CancellationToken ct
     )
     {
@@ -227,6 +237,20 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     fallbackEdition.Name
                 );
 
+                // ── OVERFLOW DETECTION ──
+                // Compare current resource counts against the new edition's limits
+                if (resourceCountProvider != null)
+                {
+                    await DetectAndPublishOverflowAsync(
+                        sub.TenantId,
+                        fallbackEdition,
+                        featureChecker,
+                        resourceCountProvider,
+                        publisher,
+                        ct
+                    );
+                }
+
                 return true;
             }
         }
@@ -256,5 +280,93 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         );
 
         return false;
+    }
+
+    /// <summary>
+    /// After a downgrade, checks if the tenant's current resource counts exceed the
+    /// new (fallback) edition's limits. If overflow is detected, publishes OverflowDetectedEvent.
+    /// Resources beyond the limit are NOT deleted — they are "grandfathered" but the tenant
+    /// cannot create NEW resources until they're under the limit (enforced by quota checks).
+    /// </summary>
+    private async Task DetectAndPublishOverflowAsync(
+        Guid tenantId,
+        Edition newEdition,
+        IFeatureChecker featureChecker,
+        ITenantResourceCountProvider resourceCountProvider,
+        IPublisher publisher,
+        CancellationToken ct
+    )
+    {
+        var overflows = new List<OverflowItem>();
+
+        // Feature-to-count mapping
+        var checks = new (string FeatureCode, Func<Task<int>> GetCount)[]
+        {
+            (
+                "Identity.Admins.MaxPerTenant",
+                () => resourceCountProvider.GetAdminCountAsync(tenantId, ct)
+            ),
+            (
+                "Identity.Roles.MaxPerTenant",
+                () => resourceCountProvider.GetRoleCountAsync(tenantId, ct)
+            ),
+            (
+                "Identity.SubTenants.MaxPerTenant",
+                () => resourceCountProvider.GetSubTenantCountAsync(tenantId, ct)
+            ),
+            (
+                "Identity.UserGroups.MaxPerTenant",
+                () => resourceCountProvider.GetUserGroupCountAsync(tenantId, ct)
+            ),
+        };
+
+        foreach (var (featureCode, getCount) in checks)
+        {
+            var limit = await featureChecker.GetLimitAsync(tenantId, featureCode, ct);
+
+            if (limit == -1)
+                continue; // Unlimited — no overflow possible
+
+            var currentCount = await getCount();
+            if (currentCount > limit)
+            {
+                overflows.Add(
+                    new OverflowItem(
+                        FeatureCode: featureCode,
+                        Limit: limit,
+                        CurrentCount: currentCount,
+                        OverflowAmount: currentCount - limit
+                    )
+                );
+            }
+        }
+
+        if (overflows.Count > 0)
+        {
+            _logger.LogWarning(
+                "Tenant {TenantId} has {OverflowCount} resource overflows after downgrade to '{EditionName}': {Overflows}",
+                tenantId,
+                overflows.Count,
+                newEdition.Name,
+                string.Join(
+                    ", ",
+                    overflows.Select(o =>
+                        $"{o.FeatureCode}: {o.CurrentCount}/{o.Limit} (+{o.OverflowAmount})"
+                    )
+                )
+            );
+
+            await publisher.Publish(
+                new DomainEventNotification<OverflowDetectedEvent>(
+                    new OverflowDetectedEvent(
+                        TenantId: tenantId,
+                        NewEditionId: newEdition.Id,
+                        NewEditionName: newEdition.Name,
+                        Overflows: overflows
+                    )
+                ),
+                ct
+            );
+        }
     }
 }
