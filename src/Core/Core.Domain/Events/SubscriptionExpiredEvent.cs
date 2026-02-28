@@ -10,5 +10,6 @@ public sealed record SubscriptionExpiredEvent(
     Guid TenantId,
     Guid? EditionId,
     string? EditionName,
-    DateTime ExpiredAt
+    DateTime ExpiredAt,
+    string? Reason = null
 ) : DomainEvent;
