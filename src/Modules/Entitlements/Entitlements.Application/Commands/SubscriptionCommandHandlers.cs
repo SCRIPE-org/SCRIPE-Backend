@@ -737,6 +737,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
         tracked.Status = SubscriptionStatus.Suspended;
+        tracked.SuspensionReason = request.Reason;
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
@@ -846,9 +847,18 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         tracked.Status = tracked.TrialEndsAt.HasValue
             ? SubscriptionStatus.Trialing
             : SubscriptionStatus.Active;
+        tracked.SuspensionReason = null;
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
+
+        // Publish event to reactivate all tenant admins and clear tenant suspension
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionResumedEvent>(
+                new SubscriptionResumedEvent(TenantId: tenantId)
+            ),
+            ct
+        );
 
         return Result.Success();
     }

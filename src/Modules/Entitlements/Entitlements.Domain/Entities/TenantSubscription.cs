@@ -49,6 +49,12 @@ public class TenantSubscription : AuditableEntity<Guid>
     /// <summary>When the downgrade occurred.</summary>
     public DateTime? DowngradedAt { get; set; }
 
+    // ── Suspension ──
+
+    /// <summary>Human-readable reason for suspension (e.g. "Late payment", "TOS violation").</summary>
+    [MaxLength(500)]
+    public string? SuspensionReason { get; set; }
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
     public Edition? DowngradedFromEdition { get; set; }

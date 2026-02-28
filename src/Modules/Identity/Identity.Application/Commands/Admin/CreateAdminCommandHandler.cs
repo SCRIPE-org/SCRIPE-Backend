@@ -100,6 +100,13 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             {
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
+
+            // 2. Block admin creation if tenant is suspended
+            var targetTenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
+            if (targetTenant != null && targetTenant.IsSuspended)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, _l["auth.tenantSuspended"]);
+            }
         }
 
         // ===== VALIDATE ALL ROLES EXIST =====
