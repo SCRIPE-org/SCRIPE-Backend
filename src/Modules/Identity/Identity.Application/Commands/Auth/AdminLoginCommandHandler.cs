@@ -71,6 +71,26 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
+        // Check if tenant is suspended FIRST (before IsActive check)
+        // because suspension deactivates all admins, so we want users to see
+        // the real reason ("plan suspended") instead of generic "account deactivated"
+        if (admin.Tenant != null && admin.Tenant.IsSuspended)
+        {
+            var reason = admin.Tenant.SuspensionReason;
+            var message = string.IsNullOrEmpty(reason)
+                ? _l["auth.tenantSuspended"]
+                : $"{_l["auth.tenantSuspended"]} — {reason}";
+
+            await _auditService.LogLoginAttemptAsync(
+                request.Username,
+                false,
+                true,
+                $"Tenant is suspended: {reason}",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
+        }
+
         // Block deactivated admins from logging in
         if (!admin.IsActive)
         {
@@ -82,19 +102,6 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 ct
             );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
-        }
-
-        // Check if tenant is suspended (subscription suspended/canceled)
-        if (admin.Tenant != null && admin.Tenant.IsSuspended)
-        {
-            await _auditService.LogLoginAttemptAsync(
-                request.Username,
-                false,
-                true,
-                "Tenant is suspended",
-                ct
-            );
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         }
 
         // Check if locked out

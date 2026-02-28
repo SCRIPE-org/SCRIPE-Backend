@@ -60,18 +60,21 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             );
         }
 
+        // Check tenant suspension FIRST (before IsActive)
+        // Suspension deactivates users, so show the real reason
+        if (user.Tenant != null && user.Tenant.IsSuspended)
+        {
+            var reason = user.Tenant.SuspensionReason;
+            var message = string.IsNullOrEmpty(reason)
+                ? _l["auth.tenantSuspended"]
+                : $"{_l["auth.tenantSuspended"]} — {reason}";
+
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
+        }
+
         if (!user.IsActive)
         {
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
-        }
-
-        // Check if tenant is suspended (subscription expired etc.)
-        if (user.Tenant != null && user.Tenant.IsSuspended)
-        {
-            return Error.Unauthorized(
-                ErrorCodes.AccountDeactivated,
-                "Your organization's account is suspended. Please contact your administrator."
-            );
         }
 
         // Verify password
