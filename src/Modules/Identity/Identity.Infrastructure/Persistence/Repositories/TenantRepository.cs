@@ -221,4 +221,48 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
         return await query.CountAsync(ct);
     }
+
+    /// <inheritdoc />
+    public async Task LockTenantForQuotaAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        // Acquire a row-level lock by loading the entity with tracking.
+        // Inside a transaction, this causes the database to hold a lock on the row
+        // until the transaction commits (Oracle: row-level lock, PG: FOR UPDATE implicit,
+        // SQL Server: shared lock upgraded to exclusive on write).
+        //
+        // For Oracle specifically, we use raw SQL with FOR UPDATE to guarantee
+        // an exclusive row lock that serializes concurrent quota checks per-tenant.
+        var providerName = Context.Database.ProviderName ?? "";
+
+        if (providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase))
+        {
+            // Oracle: SELECT ... FOR UPDATE acquires an exclusive row lock
+            await Context.Database.ExecuteSqlRawAsync(
+                "SELECT \"ID\" FROM \"CQRS\".\"TENANTS\" WHERE \"ID\" = :p0 FOR UPDATE",
+                [tenantId],
+                ct
+            );
+        }
+        else if (
+            providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
+            || providerName.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            // PostgreSQL: SELECT ... FOR UPDATE
+            await Context.Database.ExecuteSqlRawAsync(
+                "SELECT \"Id\" FROM \"Tenants\" WHERE \"Id\" = {0} FOR UPDATE",
+                [tenantId],
+                ct
+            );
+        }
+        else
+        {
+            // SQL Server: Use UPDLOCK hint for row-level locking
+            await Context.Database.ExecuteSqlRawAsync(
+                "SELECT [Id] FROM [Tenants] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}",
+                [tenantId],
+                ct
+            );
+        }
+    }
 }

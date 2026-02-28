@@ -156,12 +156,10 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             );
         }
 
-        // ===== QUOTA CHECK + CREATE (Serializable Transaction) =====
-        // Wrapping quota check and insert in a serializable transaction prevents
-        // the race condition where two concurrent creates both pass the COUNT check.
+        // ===== QUOTA CHECK + CREATE =====
         try
         {
-            await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            await _unitOfWork.BeginTransactionAsync(ct);
 
             // 2. Re-check admin quota inside the transaction
             if (request.TenantId.HasValue)

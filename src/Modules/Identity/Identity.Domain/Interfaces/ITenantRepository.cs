@@ -78,4 +78,11 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
         IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Acquires an exclusive row-level lock on the tenant row (SELECT ... FOR UPDATE).
+    /// Call this inside a transaction BEFORE counting resources for quota checks.
+    /// This serializes concurrent creates for the same tenant without Serializable isolation.
+    /// </summary>
+    Task LockTenantForQuotaAsync(Guid tenantId, CancellationToken ct = default);
 }

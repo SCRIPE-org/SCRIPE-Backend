@@ -138,10 +138,10 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }
 
-        // ===== QUOTA CHECK + CREATE (Serializable Transaction) =====
+        // ===== QUOTA CHECK + CREATE =====
         try
         {
-            await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            await _unitOfWork.BeginTransactionAsync(ct);
 
             // Check role quota inside transaction
             if (tenantId.HasValue)

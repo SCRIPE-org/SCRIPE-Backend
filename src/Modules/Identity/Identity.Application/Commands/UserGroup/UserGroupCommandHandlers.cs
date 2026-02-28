@@ -48,10 +48,10 @@ public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGr
             );
         }
 
-        // ===== QUOTA CHECK + CREATE (Serializable Transaction) =====
+        // ===== QUOTA CHECK + CREATE =====
         try
         {
-            await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            await _unitOfWork.BeginTransactionAsync(ct);
 
             if (tenantId.HasValue)
             {
@@ -147,10 +147,10 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
             );
         }
 
-        // ===== QUOTA CHECK + CREATE (Serializable Transaction) =====
+        // ===== QUOTA CHECK + CREATE =====
         try
         {
-            await _unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            await _unitOfWork.BeginTransactionAsync(ct);
 
             var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, ct);
             if (quotaResult.IsFailure)

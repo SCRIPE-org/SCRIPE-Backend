@@ -19,7 +19,7 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
 
     /// <summary>
     /// Begin a new transaction with a specific isolation level.
-    /// Use IsolationLevel.Serializable for quota checks to prevent race conditions.
+    /// IMPORTANT: Avoid IsolationLevel.Serializable for write-heavy transactions (Oracle ORA-08177).
     /// </summary>
     Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken ct = default);
 

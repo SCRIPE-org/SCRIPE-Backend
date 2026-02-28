@@ -45,6 +45,9 @@ public class TenantQuotaService : ITenantQuotaService
 
     public async Task<Result> CanCreateAdminAsync(Guid tenantId, CancellationToken ct = default)
     {
+        // Acquire row-level lock to serialize concurrent creates for the same tenant
+        await _tenantRepository.LockTenantForQuotaAsync(tenantId, ct);
+
         var maxAdmins = await GetEffectiveLimitAsync(
             tenantId,
             "Identity.Admins.MaxPerTenant",
@@ -77,6 +80,9 @@ public class TenantQuotaService : ITenantQuotaService
 
     public async Task<Result> CanCreateRoleAsync(Guid tenantId, CancellationToken ct = default)
     {
+        // Acquire row-level lock to serialize concurrent creates for the same tenant
+        await _tenantRepository.LockTenantForQuotaAsync(tenantId, ct);
+
         var maxRoles = await GetEffectiveLimitAsync(
             tenantId,
             "Identity.Roles.MaxPerTenant",
@@ -112,6 +118,9 @@ public class TenantQuotaService : ITenantQuotaService
         CancellationToken ct = default
     )
     {
+        // Acquire row-level lock to serialize concurrent creates for the same parent
+        await _tenantRepository.LockTenantForQuotaAsync(parentTenantId, ct);
+
         var maxSubTenants = await GetEffectiveLimitAsync(
             parentTenantId,
             "Tenancy.MaxDirectChildren",
@@ -144,6 +153,9 @@ public class TenantQuotaService : ITenantQuotaService
 
     public async Task<Result> CanCreateUserGroupAsync(Guid tenantId, CancellationToken ct = default)
     {
+        // Acquire row-level lock to serialize concurrent creates for the same tenant
+        await _tenantRepository.LockTenantForQuotaAsync(tenantId, ct);
+
         var maxGroups = await GetEffectiveLimitAsync(
             tenantId,
             "Identity.UserGroups.MaxPerTenant",
