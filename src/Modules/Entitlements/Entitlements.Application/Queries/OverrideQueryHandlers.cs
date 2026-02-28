@@ -143,6 +143,8 @@ public sealed class GetResolvedFeaturesQueryHandler
                 return new ResolvedFeatureDto(
                     _idEncryption.Encrypt(f.Id),
                     f.Name,
+                    f.DisplayNameEn ?? f.Name,
+                    f.DisplayNameAr ?? f.DisplayNameEn ?? f.Name,
                     f.ValueType.ToString(),
                     effectiveValue,
                     source

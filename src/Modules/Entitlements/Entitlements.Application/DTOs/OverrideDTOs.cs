@@ -18,7 +18,9 @@ public sealed record FeatureOverrideResponse(
 /// <summary>DTO showing the resolved (effective) value of a feature for a tenant.</summary>
 public sealed record ResolvedFeatureDto(
     string FeatureId,
-    string Name,
+    string Key,
+    string NameEn,
+    string NameAr,
     string ValueType,
     string EffectiveValue,
     string Source // "Default", "Edition", "Override"
