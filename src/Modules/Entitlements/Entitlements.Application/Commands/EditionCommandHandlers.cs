@@ -19,6 +19,8 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
+    private readonly IEditionConstraintValidator _constraintValidator;
+    private readonly ISubscriptionRepository _subscriptionRepo;
 
     public CreateEditionCommandHandler(
         IEditionRepository editionRepo,
@@ -27,7 +29,9 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
         IEntitlementsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IEditionConstraintValidator constraintValidator,
+        ISubscriptionRepository subscriptionRepo
     )
     {
         _editionRepo = editionRepo;
@@ -37,6 +41,8 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
         _currentUser = currentUser;
         _featureChecker = featureChecker;
         _l = localizer;
+        _constraintValidator = constraintValidator;
+        _subscriptionRepo = subscriptionRepo;
     }
 
     public async Task<Result<string>> Handle(CreateEditionCommand request, CancellationToken ct)
@@ -57,6 +63,32 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
                     ErrorCodes.FeatureDisabled,
                     _l["feature.retailEditionsDisabled"]
                 );
+            }
+
+            // ── MaxRetailEditions Quota ──
+            // Check if the tenant has reached the maximum number of retail editions allowed.
+            var maxRetailEditions = await _featureChecker.GetLimitAsync(
+                _currentUser.ClaimTenantId.Value,
+                "Tenancy.MaxRetailEditions",
+                ct
+            );
+            if (maxRetailEditions != -1) // -1 = unlimited
+            {
+                var existingEditions = await _editionRepo.GetByCreatorTenantAsync(
+                    _currentUser.ClaimTenantId.Value,
+                    ct
+                );
+                var activeCount = existingEditions.Count(e => !e.IsDeleted);
+                if (activeCount >= maxRetailEditions)
+                {
+                    return Error.Validation(
+                        ErrorCodes.QuotaExceeded,
+                        _l[
+                            "quota.maxRetailEditions",
+                            new { current = activeCount, max = maxRetailEditions }
+                        ]
+                    );
+                }
             }
         }
 
@@ -135,6 +167,35 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
         }
 
         await _editionRepo.AddAsync(edition, ct);
+
+        // ── Iron Law Validation (Child ≤ Parent) ──
+        // For retail editions, validate that the features don't exceed the creator's own subscription.
+        // We validate AFTER building the features but BEFORE saving, so we have full feature data.
+        if (_currentUser.ClaimTenantId.HasValue)
+        {
+            var editionFeatures = edition
+                .Features.Where(f =>
+                    f.Feature?.Name != null || allFeatures.Any(af => af.Id == f.FeatureId)
+                )
+                .ToDictionary(
+                    f => allFeatures.First(af => af.Id == f.FeatureId).Name,
+                    f => f.Value
+                );
+
+            var constraintResult = await _constraintValidator.ValidateAgainstParentAsync(
+                _currentUser.ClaimTenantId,
+                editionFeatures,
+                ct
+            );
+            if (!constraintResult.IsSuccess)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["edition.exceedsCreatorLimits"]
+                );
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return _idEncryption.Encrypt(edition.Id);

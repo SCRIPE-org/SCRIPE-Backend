@@ -66,13 +66,17 @@
             "exceeded": "{resource} quota limit reached ({current}/{max}). Contact your administrator to increase the limit",
             "nearLimit": "{resource} is approaching its limit ({current}/{max})",
             "unlimited": "{resource} has no quota limit",
-            "maxHierarchyDepth": "Maximum tenant hierarchy depth reached (current level: {current}, max allowed: {max}). Contact your administrator to increase the limit"
+            "maxHierarchyDepth": "Maximum tenant hierarchy depth reached (current level: {current}, max allowed: {max}). Contact your administrator to increase the limit",
+            "maxRetailEditions": "Maximum number of retail editions reached ({current}/{max}). Delete unused editions or upgrade your plan"
       },
       "feature": {
             "notAvailable": "This feature is not available for your current plan. Please upgrade your edition to access this feature",
             "upgradeRequired": "Feature '{feature}' requires a plan upgrade. Contact your administrator",
             "bulkNotAvailable": "Bulk operations are not available for your current plan",
             "retailEditionsDisabled": "Creating retail editions is not available for your current plan. Please upgrade to an edition that supports retailer features"
+      },
+      "edition": {
+            "exceedsCreatorLimits": "The retail edition features exceed your own subscription limits. A retail edition cannot grant capabilities beyond what your current plan allows"
       },
       "tenant": {
             "accessDenied": "You do not have access to this tenant",

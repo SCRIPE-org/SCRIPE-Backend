@@ -518,6 +518,17 @@ public static class FeatureSeeder
                 203
             ),
             F(
+                "Tenancy.MaxRetailEditions",
+                FeatureValueType.Numeric,
+                "0",
+                "Tenancy",
+                "Maximum number of retail editions a tenant can create",
+                "Max Retail Editions",
+                "الحد الأقصى لإصدارات التجزئة",
+                "Quotas",
+                204
+            ),
+            F(
                 "Tenancy.Settings.Enabled",
                 FeatureValueType.Boolean,
                 "false",
