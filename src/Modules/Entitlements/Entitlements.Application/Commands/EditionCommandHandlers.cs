@@ -16,6 +16,8 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
     private readonly IFeatureRepository _featureRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _l;
 
     public CreateEditionCommandHandler(
@@ -23,6 +25,8 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
         IFeatureRepository featureRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IFeatureChecker featureChecker,
         ILocalizer localizer
     )
     {
@@ -30,11 +34,32 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
         _featureRepo = featureRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _featureChecker = featureChecker;
         _l = localizer;
     }
 
     public async Task<Result<string>> Handle(CreateEditionCommand request, CancellationToken ct)
     {
+        // ── Retail Edition Gate ──
+        // When a tenant admin (non-system) creates an edition, it's a "retail" edition.
+        // Check if their subscription includes the Tenancy.RetailerEditions feature.
+        if (_currentUser.ClaimTenantId.HasValue)
+        {
+            var canRetail = await _featureChecker.IsEnabledAsync(
+                _currentUser.ClaimTenantId.Value,
+                "Tenancy.RetailerEditions",
+                ct
+            );
+            if (!canRetail)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.FeatureDisabled,
+                    _l["feature.retailEditionsDisabled"]
+                );
+            }
+        }
+
         if (await _editionRepo.NameExistsAsync(request.Name, null, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("edition"));
 
@@ -47,6 +72,8 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             Description = request.Description,
             IsSystem = false,
             IsActive = true,
+            // Tenant admin creates retail edition → scope to their tenant
+            CreatedByTenantId = _currentUser.ClaimTenantId,
         };
 
         // Set fallback edition if provided

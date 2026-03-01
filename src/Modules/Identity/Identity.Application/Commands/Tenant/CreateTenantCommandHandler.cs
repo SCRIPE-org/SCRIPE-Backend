@@ -30,6 +30,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IFeatureChecker _featureChecker;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
@@ -44,6 +45,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
+        IFeatureChecker featureChecker,
         ICurrentUser currentUser,
         ILocalizer localizer
     )
@@ -58,6 +60,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         _unitOfWork = unitOfWork;
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
+        _featureChecker = featureChecker;
         _currentUser = currentUser;
         _l = localizer;
     }
@@ -126,6 +129,27 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             tenant.ParentTenantId = resolvedParentId.Value;
             tenant.HierarchyLevel = parent.HierarchyLevel + 1;
             tenant.HierarchyPath = $"{parent.HierarchyPath}{parent.Id}/";
+
+            // ── MaxHierarchyDepth enforcement ──
+            // Check if the new tenant's depth exceeds the limit defined in the parent's Edition.
+            // Depth is measured from the Edition root (the subscription owner).
+            // The feature resolves via FeatureChecker → Edition → fallback.
+            // -1 = unlimited depth, 0 = no children allowed.
+            var maxDepth = await _featureChecker.GetLimitAsync(
+                resolvedParentId.Value,
+                "Tenancy.MaxDepth",
+                ct
+            );
+            if (maxDepth != -1 && tenant.HierarchyLevel > maxDepth)
+            {
+                return Error.Validation(
+                    ErrorCodes.QuotaExceeded,
+                    _l[
+                        "quota.maxHierarchyDepth",
+                        new { current = tenant.HierarchyLevel, max = maxDepth }
+                    ]
+                );
+            }
         }
 
         // === PERMISSION VALIDATION (before transaction — read-only, no lock needed) ===

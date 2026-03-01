@@ -116,6 +116,9 @@ public static class ErrorCodes
     /// <summary>Resource quota has been exceeded</summary>
     public const string QuotaExceeded = "QUOTA_EXCEEDED";
 
+    /// <summary>Required feature is not enabled for this tenant's edition</summary>
+    public const string FeatureDisabled = "FEATURE_DISABLED";
+
     /// <summary>Rate limit exceeded</summary>
     public const string RateLimitExceeded = "RATE_LIMIT_EXCEEDED";
 

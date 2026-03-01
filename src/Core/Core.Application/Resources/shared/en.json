@@ -65,12 +65,14 @@
       "quota": {
             "exceeded": "{resource} quota limit reached ({current}/{max}). Contact your administrator to increase the limit",
             "nearLimit": "{resource} is approaching its limit ({current}/{max})",
-            "unlimited": "{resource} has no quota limit"
+            "unlimited": "{resource} has no quota limit",
+            "maxHierarchyDepth": "Maximum tenant hierarchy depth reached (current level: {current}, max allowed: {max}). Contact your administrator to increase the limit"
       },
       "feature": {
             "notAvailable": "This feature is not available for your current plan. Please upgrade your edition to access this feature",
             "upgradeRequired": "Feature '{feature}' requires a plan upgrade. Contact your administrator",
-            "bulkNotAvailable": "Bulk operations are not available for your current plan"
+            "bulkNotAvailable": "Bulk operations are not available for your current plan",
+            "retailEditionsDisabled": "Creating retail editions is not available for your current plan. Please upgrade to an edition that supports retailer features"
       },
       "tenant": {
             "accessDenied": "You do not have access to this tenant",
