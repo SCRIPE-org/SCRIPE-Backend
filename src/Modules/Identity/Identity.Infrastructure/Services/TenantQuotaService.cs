@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Identity.Infrastructure.Services;
 
@@ -16,6 +17,11 @@ namespace Identity.Infrastructure.Services;
 ///
 /// When the Entitlements module is not deployed, IFeatureChecker is NoOp
 /// (returns -1 for all limits), so TenantSettings is the effective source.
+///
+/// Additionally integrates with IQuotaCounterService for:
+///   - Counter maintenance (increment/decrement on create/delete)
+///   - Pooled quota status (for dashboard display)
+///   - Cached quota reads (30-second TTL)
 /// </summary>
 public class TenantQuotaService : ITenantQuotaService
 {
@@ -24,7 +30,11 @@ public class TenantQuotaService : ITenantQuotaService
     private readonly IRoleRepository _roleRepository;
     private readonly IUserGroupRepository _userGroupRepository;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IQuotaCounterService _quotaCounterService;
+    private readonly IMemoryCache _cache;
     private readonly ILocalizer _l;
+
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(30);
 
     public TenantQuotaService(
         ITenantRepository tenantRepository,
@@ -32,6 +42,8 @@ public class TenantQuotaService : ITenantQuotaService
         IRoleRepository roleRepository,
         IUserGroupRepository userGroupRepository,
         IFeatureChecker featureChecker,
+        IQuotaCounterService quotaCounterService,
+        IMemoryCache cache,
         ILocalizer localizer
     )
     {
@@ -40,6 +52,8 @@ public class TenantQuotaService : ITenantQuotaService
         _roleRepository = roleRepository;
         _userGroupRepository = userGroupRepository;
         _featureChecker = featureChecker;
+        _quotaCounterService = quotaCounterService;
+        _cache = cache;
         _l = localizer;
     }
 
@@ -191,6 +205,11 @@ public class TenantQuotaService : ITenantQuotaService
         CancellationToken ct = default
     )
     {
+        var cacheKey = $"quota_status_{tenantId}";
+
+        if (_cache.TryGetValue(cacheKey, out TenantQuotaStatus? cached) && cached != null)
+            return cached;
+
         var maxAdmins = await GetEffectiveLimitAsync(
             tenantId,
             "Identity.Admins.MaxPerTenant",
@@ -221,7 +240,11 @@ public class TenantQuotaService : ITenantQuotaService
         var currentSubTenants = await _tenantRepository.CountChildrenAsync(tenantId, ct);
         var currentUserGroups = await _userGroupRepository.CountByTenantIdAsync(tenantId, ct);
 
-        return new TenantQuotaStatus(
+        // Get pooled quota status (returns null if pooling not configured)
+        var adminPool = await _quotaCounterService.GetPoolStatusAsync(tenantId, "admin", ct);
+        var tenantPool = await _quotaCounterService.GetPoolStatusAsync(tenantId, "subtenant", ct);
+
+        var status = new TenantQuotaStatus(
             CurrentAdmins: currentAdmins,
             MaxAdmins: maxAdmins,
             CurrentRoles: currentRoles,
@@ -229,8 +252,41 @@ public class TenantQuotaService : ITenantQuotaService
             CurrentSubTenants: currentSubTenants,
             MaxSubTenants: maxSubTenants,
             CurrentUserGroups: currentUserGroups,
-            MaxUserGroups: maxUserGroups
+            MaxUserGroups: maxUserGroups,
+            PooledAdminsUsed: adminPool?.PoolUsed,
+            PooledAdminsMax: adminPool?.PoolMax,
+            PooledTenantsUsed: tenantPool?.PoolUsed,
+            PooledTenantsMax: tenantPool?.PoolMax
         );
+
+        _cache.Set(cacheKey, status, CacheDuration);
+        return status;
+    }
+
+    /// <inheritdoc />
+    public async Task OnResourceCreatedAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    )
+    {
+        await _quotaCounterService.IncrementUsedAsync(tenantId, resourceType, ct);
+
+        // Invalidate cached quota status
+        _cache.Remove($"quota_status_{tenantId}");
+    }
+
+    /// <inheritdoc />
+    public async Task OnResourceDeletedAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    )
+    {
+        await _quotaCounterService.DecrementUsedAsync(tenantId, resourceType, ct);
+
+        // Invalidate cached quota status
+        _cache.Remove($"quota_status_{tenantId}");
     }
 
     /// <summary>

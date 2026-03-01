@@ -237,6 +237,10 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             await _adminRepository.AddAsync(admin, ct);
             await _unitOfWork.CommitTransactionAsync(ct);
 
+            // Notify quota counter system of the new admin
+            if (request.TenantId.HasValue)
+                await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
+
             return _idEncryption.Encrypt(admin.Id);
         }
         catch

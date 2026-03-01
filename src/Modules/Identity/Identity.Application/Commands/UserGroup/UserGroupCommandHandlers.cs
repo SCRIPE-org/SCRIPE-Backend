@@ -89,6 +89,10 @@ public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGr
 
             await _unitOfWork.CommitTransactionAsync(ct);
 
+            // Notify quota counter system of the new user group
+            if (tenantId.HasValue)
+                await _quotaService.OnResourceCreatedAsync(tenantId.Value, "usergroup", ct);
+
             return _idEncryption.Encrypt(group.Id);
         }
         catch
@@ -184,6 +188,9 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
             }
 
             await _unitOfWork.CommitTransactionAsync(ct);
+
+            // Notify quota counter system of the new user group
+            await _quotaService.OnResourceCreatedAsync(tenantId.Value, "usergroup", ct);
 
             return _idEncryption.Encrypt(group.Id);
         }

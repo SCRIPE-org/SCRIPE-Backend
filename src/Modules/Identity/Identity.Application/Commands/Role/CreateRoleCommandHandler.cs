@@ -172,6 +172,10 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             await _roleRepository.AddAsync(role, ct);
             await _unitOfWork.CommitTransactionAsync(ct);
 
+            // Notify quota counter system of the new role
+            if (tenantId.HasValue)
+                await _quotaService.OnResourceCreatedAsync(tenantId.Value, "role", ct);
+
             return _idEncryption.Encrypt(role.Id);
         }
         catch

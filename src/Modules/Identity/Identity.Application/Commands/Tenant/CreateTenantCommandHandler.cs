@@ -305,6 +305,10 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             throw;
         }
 
+        // Notify quota counter system of the new sub-tenant (outside transaction, after commit)
+        if (resolvedParentId.HasValue)
+            await _quotaService.OnResourceCreatedAsync(resolvedParentId.Value, "subtenant", ct);
+
         return _idEncryption.Encrypt(tenant.Id);
     }
 }

@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<IFeatureOverrideRepository, FeatureOverrideRepository>();
         services.AddScoped<ITrialSnapshotRepository, TrialSnapshotRepository>();
+        services.AddScoped<IQuotaCounterRepository, QuotaCounterRepository>();
 
         // ── Services ──
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
@@ -62,6 +63,10 @@ public static class DependencyInjection
         // This is the key registration: when the Entitlements module is loaded,
         // the real FeatureChecker replaces the no-op default from Core.
         services.AddSingleton<IFeatureChecker, FeatureChecker>();
+
+        // QuotaCounterService: Singleton — REPLACES the Core NoOpQuotaCounterService
+        // Backs quota counter operations against the QuotaCounter table.
+        services.AddSingleton<IQuotaCounterService, QuotaCounterService>();
 
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();

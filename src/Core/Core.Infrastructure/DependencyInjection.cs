@@ -102,6 +102,10 @@ public static class DependencyInjection
         // The Entitlements module overrides this with the real implementation.
         services.AddSingleton<IFeatureChecker, Features.NoOpFeatureChecker>();
 
+        // Register default (no-op) Quota Counter Service for resource counting.
+        // The Entitlements module overrides this with the real QuotaCounterService.
+        services.AddSingleton<IQuotaCounterService, Features.NoOpQuotaCounterService>();
+
         // Register Dynamic Permission Policy Provider
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
