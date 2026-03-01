@@ -581,6 +581,85 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("TenantSubscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TrialNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SENTAT");
+
+                    b.Property<string>("SentToEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("VARCHAR2(256)")
+                        .HasColumnName("SENTTOEMAIL");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("STAGE");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTIONID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("SubscriptionId", "Stage")
+                        .IsUnique();
+
+                    b.ToTable("TrialNotifications", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.TrialSnapshot", b =>
                 {
                     b.Property<Guid>("Id")

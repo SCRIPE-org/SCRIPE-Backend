@@ -18,19 +18,22 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     private readonly ILogger<QuotaCounterProvisioner> _logger;
 
     // Mapping: Feature name → ResourceType in QuotaCounter
+    // IMPORTANT: Feature names MUST match FeatureSeeder.cs exactly
+    // IMPORTANT: ResourceType values MUST be lowercase to match Identity module's
+    //            OnResourceCreatedAsync("admin"), GetPoolStatusAsync("admin"), etc.
     private static readonly Dictionary<string, string> QuotaFeatureMap = new()
     {
-        ["Identity.MaxAdmins"] = "Admin",
-        ["Identity.MaxRoles"] = "Role",
-        ["Tenancy.MaxDirectChildren"] = "SubTenant",
-        ["Identity.MaxUserGroups"] = "UserGroup",
+        ["Identity.Admins.MaxPerTenant"] = "admin",
+        ["Identity.Roles.MaxPerTenant"] = "role",
+        ["Tenancy.MaxDirectChildren"] = "subtenant",
+        ["Identity.UserGroups.MaxPerTenant"] = "usergroup",
     };
 
-    // Pool feature names
+    // Pool feature names → resource type (lowercase!)
     private static readonly Dictionary<string, string> PoolFeatureMap = new()
     {
-        ["Identity.TotalAdminPool"] = "Admin",
-        ["Identity.TotalTenantPool"] = "SubTenant",
+        ["Identity.TotalAdminPool"] = "admin",
+        ["Identity.TotalTenantPool"] = "subtenant",
     };
 
     public QuotaCounterProvisioner(
@@ -131,11 +134,11 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
         Dictionary<string, string> effectiveFeatures
     )
     {
-        // Only apply pooling for Admin and SubTenant resource types
+        // Only apply pooling for admin and subtenant resource types
         var poolFeatureName = counter.ResourceType switch
         {
-            "Admin" => "Identity.TotalAdminPool",
-            "SubTenant" => "Identity.TotalTenantPool",
+            "admin" => "Identity.TotalAdminPool",
+            "subtenant" => "Identity.TotalTenantPool",
             _ => null,
         };
 

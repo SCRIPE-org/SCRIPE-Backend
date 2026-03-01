@@ -61,6 +61,10 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var featureChecker = scope.ServiceProvider.GetRequiredService<IFeatureChecker>();
             var resourceCountProvider =
                 scope.ServiceProvider.GetService<ITenantResourceCountProvider>();
+            var quotaProvisioner =
+                scope.ServiceProvider.GetRequiredService<IQuotaCounterProvisioner>();
+            var hierarchyService =
+                scope.ServiceProvider.GetRequiredService<ITenantHierarchyService>();
 
             // Find all trialing subscriptions that have passed their trial end date
             var trialingSubscriptions = await subscriptionRepo.GetExpiredSubscriptionsAsync(
@@ -93,6 +97,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                         publisher,
                         featureChecker,
                         resourceCountProvider,
+                        quotaProvisioner,
+                        hierarchyService,
                         ct
                     );
 
@@ -116,6 +122,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     publisher,
                     featureChecker,
                     resourceCountProvider,
+                    quotaProvisioner,
+                    hierarchyService,
                     ct
                 );
 
@@ -160,6 +168,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         IPublisher publisher,
         IFeatureChecker featureChecker,
         ITenantResourceCountProvider? resourceCountProvider,
+        IQuotaCounterProvisioner quotaProvisioner,
+        ITenantHierarchyService hierarchyService,
         CancellationToken ct
     )
     {
@@ -229,6 +239,13 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     ),
                     ct
                 );
+
+                // Provision QuotaCounter rows for the new fallback edition
+                var parentTenantId = await hierarchyService.GetParentTenantIdAsync(
+                    sub.TenantId,
+                    ct
+                );
+                await quotaProvisioner.ProvisionAsync(sub.TenantId, features, parentTenantId, ct);
 
                 _logger.LogInformation(
                     "Subscription {SubId} for tenant {TenantId}: downgraded to fallback edition '{FallbackEdition}'",
