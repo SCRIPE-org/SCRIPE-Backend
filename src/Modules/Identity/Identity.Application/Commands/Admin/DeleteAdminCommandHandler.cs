@@ -19,6 +19,7 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
     private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
 
     public DeleteAdminCommandHandler(
@@ -28,6 +29,7 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
         IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
+        ITenantQuotaService quotaService,
         ILocalizer localizer
     )
     {
@@ -37,6 +39,7 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
         _dataScopeService = dataScopeService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
+        _quotaService = quotaService;
         _l = localizer;
     }
 
@@ -106,6 +109,10 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
 
         // Recalculate cached flags after deletion
         await _guardianService.RecalculateLastSuperAdminFlags(tenantId, ct);
+
+        // Notify quota counter system of the deleted admin
+        if (tenantId.HasValue)
+            await _quotaService.OnResourceDeletedAsync(tenantId.Value, "admin", ct);
 
         return Result.Success();
     }

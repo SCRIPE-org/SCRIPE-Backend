@@ -21,6 +21,7 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
 
     public DeleteRoleCommandHandler(
@@ -31,6 +32,7 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
+        ITenantQuotaService quotaService,
         ILocalizer localizer
     )
     {
@@ -41,6 +43,7 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
         _dataScopeService = dataScopeService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
+        _quotaService = quotaService;
         _l = localizer;
     }
 
@@ -138,6 +141,10 @@ public sealed class DeleteRoleCommandHandler : ICommandHandler<DeleteRoleCommand
 
         // Invalidate cache for all admins who had this role
         _permissionCache.InvalidateByRole(id);
+
+        // Notify quota counter system of the deleted role
+        if (role.TenantId.HasValue)
+            await _quotaService.OnResourceDeletedAsync(role.TenantId.Value, "role", ct);
 
         return Result.Success();
     }

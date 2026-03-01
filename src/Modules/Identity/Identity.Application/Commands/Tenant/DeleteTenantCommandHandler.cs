@@ -26,6 +26,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
     private readonly ICurrentUser _currentUser;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
 
     public DeleteTenantCommandHandler(
@@ -40,6 +41,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         ICurrentUser currentUser,
         IAdminPermissionCache permissionCache,
         IFeatureChecker featureChecker,
+        ITenantQuotaService quotaService,
         ILocalizer localizer
     )
     {
@@ -54,6 +56,7 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
         _currentUser = currentUser;
         _permissionCache = permissionCache;
         _featureChecker = featureChecker;
+        _quotaService = quotaService;
         _l = localizer;
     }
 
@@ -187,6 +190,14 @@ public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCom
 
         // Invalidate all cached permissions — tenant deletion affects multiple admins
         _permissionCache.InvalidateAll();
+
+        // Notify quota counter system of the deleted sub-tenant
+        if (tenant.ParentTenantId.HasValue)
+            await _quotaService.OnResourceDeletedAsync(
+                tenant.ParentTenantId.Value,
+                "subtenant",
+                ct
+            );
 
         return Result.Success();
     }
