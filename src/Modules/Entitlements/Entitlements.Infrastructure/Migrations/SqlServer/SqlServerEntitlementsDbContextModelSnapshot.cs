@@ -287,6 +287,96 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.ToTable("Features", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.QuotaCounter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<int>("Max")
+                        .HasColumnType("int")
+                        .HasColumnName("Max");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<int>("PoolMax")
+                        .HasColumnType("int")
+                        .HasColumnName("PoolMax");
+
+                    b.Property<Guid?>("PoolRootTenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PoolRootTenantId");
+
+                    b.Property<int>("Reserved")
+                        .HasColumnType("int")
+                        .HasColumnName("Reserved");
+
+                    b.Property<string>("ResourceType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ResourceType");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<int>("Used")
+                        .HasColumnType("int")
+                        .HasColumnName("Used");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("PoolRootTenantId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ResourceType")
+                        .IsUnique();
+
+                    b.HasIndex("PoolRootTenantId", "ResourceType", "IsDeleted");
+
+                    b.ToTable("QuotaCounters", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
                 {
                     b.Property<Guid>("Id")
