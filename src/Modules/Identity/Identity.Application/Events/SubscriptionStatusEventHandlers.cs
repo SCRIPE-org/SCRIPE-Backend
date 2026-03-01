@@ -79,6 +79,47 @@ public sealed class SubscriptionSuspendedEventHandler
             _tenantRepository.Update(tenant);
         }
 
+        // 3. Cascade suspension to ALL descendant tenants
+        var descendantIds = await _tenantRepository.GetDescendantIdsAsync(@event.TenantId, ct);
+        if (descendantIds.Count > 0)
+        {
+            foreach (var childId in descendantIds)
+            {
+                var child = await _tenantRepository.GetByIdAsync(childId, ct);
+                if (child != null && !child.IsSuspended)
+                {
+                    child.Suspend("Parent tenant suspended.", "ParentSuspended");
+                    _tenantRepository.Update(child);
+                }
+            }
+
+            // Deactivate all admins across all descendant tenants
+            var (childAdmins, _) = await _adminRepository.GetPagedAsync(
+                page: 1,
+                pageSize: 100000,
+                isActive: true,
+                accessibleTenantIds: descendantIds.ToArray(),
+                ct: ct
+            );
+
+            if (childAdmins.Count > 0)
+            {
+                var childAdminIds = childAdmins.Select(a => a.Id).ToList();
+                var childAffected = await _adminRepository.BulkUpdateStatusAsync(
+                    ids: childAdminIds,
+                    isActive: false,
+                    ct: ct
+                );
+
+                _logger.LogWarning(
+                    "Cascade: Deactivated {Count} admins across {DescendantCount} descendant tenants of Tenant {TenantId}.",
+                    childAffected,
+                    descendantIds.Count,
+                    @event.TenantId
+                );
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
     }
 }
@@ -151,6 +192,59 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
         {
             tenant.Reactivate();
             _tenantRepository.Update(tenant);
+        }
+
+        // 3. Cascade reactivation to descendants ONLY if they were suspended because of this parent
+        //    Safety guard: independently suspended children (e.g., abuse, billing) stay suspended
+        //    Catches BOTH "ParentSuspended" (from suspend) AND "ParentCanceled" (from cancel+re-subscribe)
+        var parentCausedTypes = new HashSet<string> { "ParentSuspended", "ParentCanceled" };
+        var descendantIds = await _tenantRepository.GetDescendantIdsAsync(@event.TenantId, ct);
+        if (descendantIds.Count > 0)
+        {
+            var reactivatedTenantIds = new HashSet<Guid>();
+            foreach (var childId in descendantIds)
+            {
+                var child = await _tenantRepository.GetByIdAsync(childId, ct);
+                if (
+                    child != null
+                    && child.IsSuspended
+                    && parentCausedTypes.Contains(child.SuspensionType ?? "")
+                )
+                {
+                    child.Reactivate();
+                    _tenantRepository.Update(child);
+                    reactivatedTenantIds.Add(childId);
+                }
+            }
+
+            if (reactivatedTenantIds.Count > 0)
+            {
+                // Reactivate admins ONLY for tenants that were actually reactivated
+                var (childAdmins, _) = await _adminRepository.GetPagedAsync(
+                    page: 1,
+                    pageSize: 100000,
+                    isActive: false,
+                    accessibleTenantIds: reactivatedTenantIds.ToArray(),
+                    ct: ct
+                );
+
+                if (childAdmins.Count > 0)
+                {
+                    var childAdminIds = childAdmins.Select(a => a.Id).ToList();
+                    var childAffected = await _adminRepository.BulkUpdateStatusAsync(
+                        ids: childAdminIds,
+                        isActive: true,
+                        ct: ct
+                    );
+
+                    _logger.LogInformation(
+                        "Cascade: Reactivated {Count} admins across {DescendantCount} descendant tenants of Tenant {TenantId}.",
+                        childAffected,
+                        reactivatedTenantIds.Count,
+                        @event.TenantId
+                    );
+                }
+            }
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -226,6 +320,47 @@ public sealed class SubscriptionCanceledEventHandler
         {
             tenant.Suspend(@event.Reason ?? "Subscription canceled.", "Canceled");
             _tenantRepository.Update(tenant);
+        }
+
+        // 3. Cascade SUSPENSION (not cancellation) to ALL descendant tenants
+        //    Children are suspended, not canceled — admin can later re-assign them
+        var descendantIds = await _tenantRepository.GetDescendantIdsAsync(@event.TenantId, ct);
+        if (descendantIds.Count > 0)
+        {
+            foreach (var childId in descendantIds)
+            {
+                var child = await _tenantRepository.GetByIdAsync(childId, ct);
+                if (child != null && !child.IsSuspended)
+                {
+                    child.Suspend("Parent tenant canceled.", "ParentCanceled");
+                    _tenantRepository.Update(child);
+                }
+            }
+
+            // Deactivate all admins across all descendant tenants
+            var (childAdmins, _) = await _adminRepository.GetPagedAsync(
+                page: 1,
+                pageSize: 100000,
+                accessibleTenantIds: descendantIds.ToArray(),
+                ct: ct
+            );
+
+            if (childAdmins.Count > 0)
+            {
+                var childAdminIds = childAdmins.Select(a => a.Id).ToList();
+                var childAffected = await _adminRepository.BulkUpdateStatusAsync(
+                    ids: childAdminIds,
+                    isActive: false,
+                    ct: ct
+                );
+
+                _logger.LogWarning(
+                    "Cascade: Deactivated {Count} admins across {DescendantCount} descendant tenants of Tenant {TenantId} due to parent cancellation.",
+                    childAffected,
+                    descendantIds.Count,
+                    @event.TenantId
+                );
+            }
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
