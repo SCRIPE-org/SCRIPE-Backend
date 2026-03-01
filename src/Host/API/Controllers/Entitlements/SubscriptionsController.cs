@@ -269,6 +269,27 @@ public class SubscriptionsController : ControllerBase
     }
 
     // ═══════════════════════════════════════════════════════════════
+    // DOWNGRADE IMPACT
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Preview the impact of changing to a different edition — shows which resources would overflow.</summary>
+    [HttpGet("tenants/{tenantId}/subscription/downgrade-impact")]
+    [PermissionRequired("editions.view")]
+    [ProducesResponseType(typeof(DowngradeImpactReport), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetDowngradeImpact(
+        string tenantId,
+        [FromQuery] string targetEditionId,
+        CancellationToken ct = default
+    )
+    {
+        var query = new GetDowngradeImpactQuery(tenantId, targetEditionId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
     // QUERIES
     // ═══════════════════════════════════════════════════════════════
 

@@ -119,6 +119,9 @@ public static class ErrorCodes
     /// <summary>Required feature is not enabled for this tenant's edition</summary>
     public const string FeatureDisabled = "FEATURE_DISABLED";
 
+    /// <summary>Downgrade would cause resource overflow</summary>
+    public const string DowngradeOverflow = "SUBSCRIPTION_DOWNGRADE_OVERFLOW";
+
     /// <summary>Rate limit exceeded</summary>
     public const string RateLimitExceeded = "RATE_LIMIT_EXCEEDED";
 

@@ -74,6 +74,9 @@ public static class DependencyInjection
         // Register trial reconciliation background job
         services.AddScoped<SubscriptionReconciliationJob>();
 
+        // ── Downgrade Pre-Validation ──
+        services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();
+
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();
 

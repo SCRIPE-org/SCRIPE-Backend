@@ -284,6 +284,8 @@
             "restoreSuccess": "تمت استعادة الاشتراك إلى الخطة الأصلية بنجاح",
             "alreadyOnEdition": "المستأجر مشترك بالفعل في هذا الإصدار",
             "alreadyCanceled": "الاشتراك ملغى بالفعل",
-            "cannotAssignRetired": "لا يمكن تعيين إصدار متقاعد"
+            "cannotAssignRetired": "لا يمكن تعيين إصدار متقاعد",
+            "downgradeOverflow": "لا يمكن تخفيض الاشتراك: الموارد الحالية تتجاوز حدود الإصدار المستهدف ({details}). قلل الموارد قبل التخفيض",
+            "downgradeImpactWarning": "سيؤدي التخفيض إلى تقييد الموارد التالية: {details}"
       }
 }

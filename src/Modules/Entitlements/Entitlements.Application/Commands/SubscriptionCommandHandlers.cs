@@ -273,6 +273,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly ICurrentUser _currentUser;
     private readonly ITenantResourceCountProvider _resourceCountProvider;
     private readonly ITrialSnapshotRepository _snapshotRepo;
+    private readonly IDowngradeImpactValidator _downgradeValidator;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -286,7 +287,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         ITenantHierarchyService hierarchyService,
         ICurrentUser currentUser,
         ITenantResourceCountProvider resourceCountProvider,
-        ITrialSnapshotRepository snapshotRepo
+        ITrialSnapshotRepository snapshotRepo,
+        IDowngradeImpactValidator downgradeValidator
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -301,6 +303,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _currentUser = currentUser;
         _resourceCountProvider = resourceCountProvider;
         _snapshotRepo = snapshotRepo;
+        _downgradeValidator = downgradeValidator;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -321,6 +324,24 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 ErrorCodes.ValidationFailed,
                 "Cannot assign a retired edition."
             );
+
+        // ── Downgrade Pre-Validation ──
+        // Compare current resource counts against the new edition's limits.
+        // Block if any resource would exceed the new edition's quotas.
+        var impact = await _downgradeValidator.ValidateAsync(tenantId, newEditionId, ct);
+        if (impact.HasOverflow)
+        {
+            var overflowDetails = string.Join(
+                "; ",
+                impact.Overflows.Select(o =>
+                    $"{_l.Entity(o.ResourceType)}: {o.CurrentCount}/{o.NewLimit}"
+                )
+            );
+            return Error.Validation(
+                ErrorCodes.DowngradeOverflow,
+                _l["subscription.downgradeOverflow", new { details = overflowDetails }]
+            );
+        }
 
         // ── Trial-once-per-edition validation ──
         if (request.NewType == SubscriptionType.Trial)

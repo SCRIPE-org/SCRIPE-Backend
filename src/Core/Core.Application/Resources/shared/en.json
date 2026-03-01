@@ -284,6 +284,8 @@
             "restoreSuccess": "Subscription restored to the original plan successfully",
             "alreadyOnEdition": "Tenant is already on this edition",
             "alreadyCanceled": "Subscription is already canceled",
-            "cannotAssignRetired": "Cannot assign a retired edition"
+            "cannotAssignRetired": "Cannot assign a retired edition",
+            "downgradeOverflow": "Cannot downgrade: current resources exceed the target edition's limits ({details}). Reduce resources before downgrading",
+            "downgradeImpactWarning": "Downgrading will restrict the following resources: {details}"
       }
 }
