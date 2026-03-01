@@ -84,6 +84,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly ICurrentUser _currentUser;
     private readonly ITenantResourceCountProvider _resourceCountProvider;
     private readonly ITrialSnapshotRepository _snapshotRepo;
+    private readonly IQuotaCounterProvisioner _quotaProvisioner;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -97,7 +98,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         ITenantHierarchyService hierarchyService,
         ICurrentUser currentUser,
         ITenantResourceCountProvider resourceCountProvider,
-        ITrialSnapshotRepository snapshotRepo
+        ITrialSnapshotRepository snapshotRepo,
+        IQuotaCounterProvisioner quotaProvisioner
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -112,6 +114,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _currentUser = currentUser;
         _resourceCountProvider = resourceCountProvider;
         _snapshotRepo = snapshotRepo;
+        _quotaProvisioner = quotaProvisioner;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -230,8 +233,13 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             ct
         );
 
+        // Provision QuotaCounter rows based on edition features and AdminPoolMode
+        await _quotaProvisioner.ProvisionAsync(tenantId, effectiveFeatures, parentTenantId, ct);
+
         return _idEncryption.Encrypt(subscription.Id);
     }
+
+    // Note: QuotaCounterProvisioner is called from ChangeEditionCommandHandler's shared path
 
     private async Task<Dictionary<string, string>> GetEffectiveFeaturesAsync(
         Edition edition,
@@ -274,6 +282,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly ITenantResourceCountProvider _resourceCountProvider;
     private readonly ITrialSnapshotRepository _snapshotRepo;
     private readonly IDowngradeImpactValidator _downgradeValidator;
+    private readonly IQuotaCounterProvisioner _quotaProvisioner;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -288,7 +297,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         ICurrentUser currentUser,
         ITenantResourceCountProvider resourceCountProvider,
         ITrialSnapshotRepository snapshotRepo,
-        IDowngradeImpactValidator downgradeValidator
+        IDowngradeImpactValidator downgradeValidator,
+        IQuotaCounterProvisioner quotaProvisioner
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -304,6 +314,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _resourceCountProvider = resourceCountProvider;
         _snapshotRepo = snapshotRepo;
         _downgradeValidator = downgradeValidator;
+        _quotaProvisioner = quotaProvisioner;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -468,6 +479,9 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 ct
             );
         }
+
+        // Provision QuotaCounter rows based on new edition features and AdminPoolMode
+        await _quotaProvisioner.ProvisionAsync(tenantId, effectiveFeatures, parentTenantId, ct);
 
         return Result.Success();
     }

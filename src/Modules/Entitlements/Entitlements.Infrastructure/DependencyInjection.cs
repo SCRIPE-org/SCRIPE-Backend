@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IFeatureOverrideRepository, FeatureOverrideRepository>();
         services.AddScoped<ITrialSnapshotRepository, TrialSnapshotRepository>();
         services.AddScoped<IQuotaCounterRepository, QuotaCounterRepository>();
+        services.AddScoped<ITrialNotificationRepository, TrialNotificationRepository>();
 
         // ── Services ──
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
@@ -68,11 +69,17 @@ public static class DependencyInjection
         // Backs quota counter operations against the QuotaCounter table.
         services.AddSingleton<IQuotaCounterService, QuotaCounterService>();
 
+        // QuotaCounterProvisioner: Singleton — provisions QuotaCounter rows on subscription assign/change
+        services.AddSingleton<IQuotaCounterProvisioner, QuotaCounterProvisioner>();
+
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
 
         // Register trial reconciliation background job
         services.AddScoped<SubscriptionReconciliationJob>();
+
+        // Register trial notification background job
+        services.AddHostedService<TrialNotificationJob>();
 
         // ── Downgrade Pre-Validation ──
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();

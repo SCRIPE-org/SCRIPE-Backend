@@ -34,4 +34,15 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
         DateTime asOfUtc,
         CancellationToken ct = default
     );
+
+    /// <summary>Get all subscriptions in Trialing status (for notification job).</summary>
+    Task<IReadOnlyList<TenantSubscription>> GetTrialSubscriptionsAsync(
+        CancellationToken ct = default
+    );
+
+    /// <summary>Get all expired trial subscriptions within a date range (for re-engagement).</summary>
+    Task<IReadOnlyList<TenantSubscription>> GetExpiredTrialSubscriptionsAsync(
+        DateTime expiredAfter,
+        CancellationToken ct = default
+    );
 }

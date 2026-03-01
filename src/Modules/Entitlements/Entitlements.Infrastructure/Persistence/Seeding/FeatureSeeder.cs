@@ -529,6 +529,39 @@ public static class FeatureSeeder
                 204
             ),
             F(
+                "Identity.AdminPoolMode",
+                FeatureValueType.String,
+                "per_child",
+                "Identity",
+                "Admin quota allocation mode: shared (parent+children share pool), separate (parent independent, children share pool), per_child (each child gets own limit)",
+                "Admin Pool Mode",
+                "وضع تجمع المسؤولين",
+                "Configuration",
+                205
+            ),
+            F(
+                "Identity.TotalAdminPool",
+                FeatureValueType.Numeric,
+                "0",
+                "Identity",
+                "Total admin pool shared across the tenant hierarchy tree (-1 = unlimited)",
+                "Total Admin Pool",
+                "إجمالي تجمع المسؤولين",
+                "Quotas",
+                206
+            ),
+            F(
+                "Identity.TotalTenantPool",
+                FeatureValueType.Numeric,
+                "0",
+                "Identity",
+                "Total tenant pool shared across the tenant hierarchy tree (-1 = unlimited)",
+                "Total Tenant Pool",
+                "إجمالي تجمع المستأجرين",
+                "Quotas",
+                207
+            ),
+            F(
                 "Tenancy.Settings.Enabled",
                 FeatureValueType.Boolean,
                 "false",

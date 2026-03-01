@@ -121,4 +121,31 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             )
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetTrialSubscriptionsAsync(
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .Where(s => s.Status == SubscriptionStatus.Trialing && !s.IsDeleted)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetExpiredTrialSubscriptionsAsync(
+        DateTime expiredAfter,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .Where(s =>
+                s.Type == SubscriptionType.Trial
+                && s.Status != SubscriptionStatus.Trialing
+                && s.TrialEndsAt.HasValue
+                && s.TrialEndsAt.Value >= expiredAfter
+                && !s.IsDeleted
+            )
+            .ToListAsync(ct);
+    }
 }
