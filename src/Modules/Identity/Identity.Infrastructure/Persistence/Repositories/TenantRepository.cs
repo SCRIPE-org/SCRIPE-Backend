@@ -74,7 +74,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         // We know HasIndex(t => t.HierarchyPath) exists.
 
         return await AsNoTracking()
-            .Where(t => t.HierarchyPath.Contains(rootTenantId.ToString()))
+            .Where(t => t.HierarchyPath.Contains($"/{rootTenantId}/"))
             .ToListAsync(ct);
     }
 

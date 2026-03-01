@@ -20,6 +20,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         int pageSize,
         string? search = null,
         bool includeRetired = false,
+        Guid? visibleToTenantId = null,
         CancellationToken ct = default
     )
     {
@@ -27,6 +28,14 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
 
         if (!includeRetired)
             query = query.Where(e => !e.IsRetired);
+
+        // Tenant scoping: show system editions + editions created by this tenant
+        if (visibleToTenantId.HasValue)
+        {
+            query = query.Where(e =>
+                e.CreatedByTenantId == null || e.CreatedByTenantId == visibleToTenantId.Value
+            );
+        }
 
         if (!string.IsNullOrEmpty(search))
             query = query.Where(e =>

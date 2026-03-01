@@ -14,11 +14,17 @@ public sealed class GetEditionsQueryHandler
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IMapper _mapper;
+    private readonly ICurrentUser _currentUser;
 
-    public GetEditionsQueryHandler(IEditionRepository editionRepo, IMapper mapper)
+    public GetEditionsQueryHandler(
+        IEditionRepository editionRepo,
+        IMapper mapper,
+        ICurrentUser currentUser
+    )
     {
         _editionRepo = editionRepo;
         _mapper = mapper;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<EditionListResponse>>> Handle(
@@ -26,11 +32,24 @@ public sealed class GetEditionsQueryHandler
         CancellationToken ct
     )
     {
+        // Determine tenant scoping for edition visibility:
+        // 1. If the query explicitly provides VisibleToTenantId, use it (e.g., creating child for specific parent)
+        // 2. Else if the caller is a tenant admin or super admin in tenant context, scope to their effective tenant
+        // 3. Else (super admin, no context) → show ALL editions (visibleToTenantId = null)
+        var visibleToTenantId =
+            request.VisibleToTenantId
+            ?? (
+                _currentUser.IsSuperAdmin && _currentUser.ContextTenantId == null
+                    ? null
+                    : _currentUser.EffectiveTenantId
+            );
+
         var (items, totalCount) = await _editionRepo.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             request.IncludeRetired,
+            visibleToTenantId,
             ct
         );
 

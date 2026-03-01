@@ -10,7 +10,8 @@ public sealed record GetEditionsQuery(
     int Page = 1,
     int PageSize = 10,
     string? Search = null,
-    bool IncludeRetired = false
+    bool IncludeRetired = false,
+    Guid? VisibleToTenantId = null
 ) : IQuery<PagedResult<EditionListResponse>>;
 
 /// <summary>Get edition details with feature values.</summary>

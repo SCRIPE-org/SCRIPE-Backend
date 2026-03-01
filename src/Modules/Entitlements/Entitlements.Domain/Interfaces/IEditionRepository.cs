@@ -8,12 +8,13 @@ namespace Entitlements.Domain.Interfaces;
 /// </summary>
 public interface IEditionRepository : IRepository<Edition, Guid>
 {
-    /// <summary>Get paginated list of editions with optional search.</summary>
+    /// <summary>Get paginated list of editions with optional search and tenant scoping.</summary>
     Task<(IReadOnlyList<Edition> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         bool includeRetired = false,
+        Guid? visibleToTenantId = null,
         CancellationToken ct = default
     );
 
