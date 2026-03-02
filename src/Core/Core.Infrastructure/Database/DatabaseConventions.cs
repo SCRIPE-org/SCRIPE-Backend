@@ -71,6 +71,70 @@ public static class DatabaseConventions
                 }
             }
         }
+
+        // Fix cascade/setNull conflicts for SQL Server
+        // Must run AFTER all entity configurations are applied
+        if (provider == DatabaseProvider.SqlServer)
+        {
+            FixSqlServerCascadeConflicts(modelBuilder);
+        }
+    }
+
+    /// <summary>
+    /// SQL Server does not allow CASCADE or SET NULL on:
+    ///   1. Self-referencing foreign keys (Table → same Table)
+    ///   2. Multiple cascade paths to the same target table
+    ///
+    /// This method detects both cases and downgrades the delete behavior
+    /// to Restrict (NO ACTION), which works on all providers.
+    ///
+    /// PostgreSQL and Oracle handle these natively, so they keep SetNull/Cascade.
+    /// </summary>
+    private static void FixSqlServerCascadeConflicts(ModelBuilder modelBuilder)
+    {
+        var allForeignKeys = modelBuilder
+            .Model.GetEntityTypes()
+            .SelectMany(e => e.GetForeignKeys())
+            .ToList();
+
+        // ── 1. Self-referencing FKs ────────────────────────────────────
+        foreach (var fk in allForeignKeys)
+        {
+            if (
+                fk.DeclaringEntityType == fk.PrincipalEntityType
+                && fk.DeleteBehavior is DeleteBehavior.Cascade or DeleteBehavior.SetNull
+            )
+            {
+                fk.DeleteBehavior = DeleteBehavior.Restrict;
+            }
+        }
+
+        // ── 2. Multiple cascade paths to the same target table ─────────
+        // Group FKs by (source table, target table) so we can detect
+        // when more than one FK from a source points at the same target
+        // with a cascading action.
+        var grouped = allForeignKeys
+            .GroupBy(fk =>
+                (Source: fk.DeclaringEntityType.Name, Target: fk.PrincipalEntityType.Name)
+            )
+            .Where(g => g.Count() > 1);
+
+        foreach (var group in grouped)
+        {
+            var cascadingFks = group
+                .Where(fk => fk.DeleteBehavior is DeleteBehavior.Cascade or DeleteBehavior.SetNull)
+                .ToList();
+
+            // If there are 2+ cascading actions to the same target, downgrade all but the first
+            if (cascadingFks.Count > 1)
+            {
+                // Keep the first one (likely the "primary" FK), downgrade the rest
+                foreach (var fk in cascadingFks.Skip(1))
+                {
+                    fk.DeleteBehavior = DeleteBehavior.Restrict;
+                }
+            }
+        }
     }
 
     private static string ConvertTableName(string name, DatabaseProvider provider)
