@@ -44,7 +44,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         column: x => x.FallbackEditionId,
                         principalTable: "Editions",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(

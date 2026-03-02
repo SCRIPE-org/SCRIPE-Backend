@@ -45,6 +45,20 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     protected Guid? CurrentUserId => _currentUser?.Id;
 
+    /// <summary>
+    /// Register model finalizing conventions.
+    /// SQL Server cascade/SetNull fix runs AFTER all entity configurations.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+
+        if (Provider == DatabaseProvider.SqlServer)
+        {
+            configurationBuilder.Conventions.Add(_ => new SqlServerCascadeFixConvention());
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

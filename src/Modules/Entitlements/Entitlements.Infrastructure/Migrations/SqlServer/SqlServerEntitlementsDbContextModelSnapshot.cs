@@ -863,7 +863,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
                         .WithMany()
                         .HasForeignKey("FallbackEditionId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("FallbackEdition");
                 });
