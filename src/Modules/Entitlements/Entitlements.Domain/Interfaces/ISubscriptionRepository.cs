@@ -45,4 +45,10 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
         DateTime expiredAfter,
         CancellationToken ct = default
     );
+
+    /// <summary>Get all active subscriptions for a given edition (for version rollout sync).</summary>
+    Task<IReadOnlyList<TenantSubscription>> GetActiveSubscriptionsByEditionAsync(
+        Guid editionId,
+        CancellationToken ct = default
+    );
 }

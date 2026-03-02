@@ -1,7 +1,10 @@
+using System.Text.Json;
+using Core.Application.Events;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -12,7 +15,7 @@ namespace Entitlements.Infrastructure.Services;
 /// Background job that processes scheduled and staged edition version rollouts.
 ///
 /// Runs every 5 minutes to:
-/// 1. Find Pending versions with ScheduledAt <= now → apply and mark Completed
+/// 1. Find Pending versions with ScheduledAt &lt;= now → apply and mark Completed
 /// 2. Find Rolling versions → expand canary to remaining tenants (Phase 2)
 ///
 /// Note: AtRenewal versions are handled by the SubscriptionReconciliationJob
@@ -53,6 +56,9 @@ public sealed class EditionRolloutJob : BackgroundService
     {
         using var scope = _scopeFactory.CreateScope();
         var editionRepo = scope.ServiceProvider.GetRequiredService<IEditionRepository>();
+        var subscriptionRepo = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+        var featureCache = scope.ServiceProvider.GetRequiredService<IFeatureCache>();
+        var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
 
         // Find all editions with pending scheduled versions
@@ -73,17 +79,14 @@ public sealed class EditionRolloutJob : BackgroundService
                 try
                 {
                     // Apply version features to edition
+                    // Snapshot stores RAW GUIDs (not encrypted)
                     var snapshot =
-                        System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(
+                        JsonSerializer.Deserialize<Dictionary<string, string>>(
                             version.FeatureValuesJson
-                        )
-                        ?? new Dictionary<string, string>();
+                        ) ?? new Dictionary<string, string>();
 
                     foreach (var (featureIdStr, value) in snapshot)
                     {
-                        // Note: feature IDs in snapshot are encrypted — need decryption
-                        // But since this is a background job without IIdEncryptionService,
-                        // we store raw GUIDs in the snapshot instead for internal use.
                         if (Guid.TryParse(featureIdStr, out var featureId))
                         {
                             await editionRepo.UpsertFeatureValueAsync(
@@ -98,6 +101,18 @@ public sealed class EditionRolloutJob : BackgroundService
                     version.Status = RolloutStatus.Completed;
                     version.CompletedAt = DateTime.UtcNow;
                     edition.CurrentVersion = version.VersionNumber;
+
+                    await unitOfWork.SaveChangesAsync(ct);
+
+                    // Sync all tenants on this edition — publish SubscriptionChangedEvent
+                    await SyncTenantsOnEditionAsync(
+                        edition,
+                        editionRepo,
+                        subscriptionRepo,
+                        featureCache,
+                        publisher,
+                        ct
+                    );
 
                     _logger.LogInformation(
                         "Scheduled rollout completed: Edition {EditionId} → Version {Version}",
@@ -116,7 +131,70 @@ public sealed class EditionRolloutJob : BackgroundService
                 }
             }
         }
+    }
 
-        await unitOfWork.SaveChangesAsync(ct);
+    /// <summary>
+    /// After applying version features, find all tenants subscribed to this edition
+    /// and publish SubscriptionChangedEvent so Identity syncs their permissions.
+    /// </summary>
+    private async Task SyncTenantsOnEditionAsync(
+        Edition edition,
+        IEditionRepository editionRepo,
+        ISubscriptionRepository subscriptionRepo,
+        IFeatureCache featureCache,
+        IPublisher publisher,
+        CancellationToken ct
+    )
+    {
+        var activeSubscriptions = await subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
+            edition.Id,
+            ct
+        );
+
+        if (activeSubscriptions.Count == 0)
+        {
+            _logger.LogInformation(
+                "No active subscriptions for edition {EditionId} — skipping tenant sync",
+                edition.Id
+            );
+            return;
+        }
+
+        // Re-fetch edition with features loaded (the tracked entity may not have Feature nav loaded)
+        var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(edition.Id, ct);
+        var effectiveFeatures = new Dictionary<string, string>();
+        if (editionWithFeatures != null)
+        {
+            foreach (var ef in editionWithFeatures.Features.Where(f => !f.IsDeleted))
+            {
+                if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                    effectiveFeatures[ef.Feature.Name] = ef.Value;
+            }
+        }
+
+        foreach (var sub in activeSubscriptions)
+        {
+            featureCache.InvalidateTenant(sub.TenantId);
+
+            await publisher.Publish(
+                new DomainEventNotification<SubscriptionChangedEvent>(
+                    new SubscriptionChangedEvent(
+                        TenantId: sub.TenantId,
+                        EditionId: edition.Id,
+                        EditionName: edition.Name,
+                        EndDate: sub.EndDate,
+                        EffectiveFeatures: effectiveFeatures,
+                        AssignedByAdminId: Guid.Empty, // Background job — no admin context
+                        BundleExpansions: null
+                    )
+                ),
+                ct
+            );
+
+            _logger.LogInformation(
+                "Published SubscriptionChangedEvent for tenant {TenantId} after scheduled rollout",
+                sub.TenantId
+            );
+        }
     }
 }

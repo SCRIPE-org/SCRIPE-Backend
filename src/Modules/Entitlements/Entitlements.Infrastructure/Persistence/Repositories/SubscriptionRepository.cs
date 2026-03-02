@@ -148,4 +148,23 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             )
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetActiveSubscriptionsByEditionAsync(
+        Guid editionId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .ThenInclude(e => e.Features)
+            .ThenInclude(ef => ef.Feature)
+            .Where(s =>
+                s.EditionId == editionId
+                && (
+                    s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
+                )
+                && !s.IsDeleted
+            )
+            .ToListAsync(ct);
+    }
 }

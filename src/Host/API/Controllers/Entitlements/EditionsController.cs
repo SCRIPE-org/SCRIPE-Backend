@@ -190,7 +190,11 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new CreateEditionVersionCommand(editionId, request.ChangeNotes);
+        var command = new CreateEditionVersionCommand(
+            editionId,
+            request.ChangeNotes,
+            request.FeatureValues
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess
@@ -239,13 +243,33 @@ public class EditionsController : ControllerBase
 
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>Direct-apply feature changes without versioning.</summary>
+    [HttpPost("{editionId}/features/apply")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DirectApplyFeatures(
+        string editionId,
+        [FromBody] DirectApplyFeaturesRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new DirectApplyEditionFeaturesCommand(editionId, request.FeatureValues);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
 }
 
 /// <summary>Request body for setting a feature value.</summary>
 public sealed record SetEditionFeatureValueRequest(string Value);
 
 /// <summary>Request body for creating a version.</summary>
-public sealed record CreateEditionVersionRequest(string? ChangeNotes);
+public sealed record CreateEditionVersionRequest(
+    string? ChangeNotes,
+    Dictionary<string, string>? FeatureValues = null
+);
 
 /// <summary>Request body for publishing a version.</summary>
 public sealed record PublishEditionVersionRequest(
@@ -253,3 +277,6 @@ public sealed record PublishEditionVersionRequest(
     DateTime? ScheduledAt,
     int? CanaryPercentage
 );
+
+/// <summary>Request body for direct-apply features.</summary>
+public sealed record DirectApplyFeaturesRequest(Dictionary<string, string> FeatureValues);

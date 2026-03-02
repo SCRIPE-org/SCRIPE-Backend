@@ -1,16 +1,19 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Application.Messaging;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands;
 
-/// <summary>Handler for CreateEditionVersionCommand — snapshots current features.</summary>
+/// <summary>Handler for CreateEditionVersionCommand — creates a draft version with feature snapshot.</summary>
 public sealed class CreateEditionVersionCommandHandler
     : ICommandHandler<CreateEditionVersionCommand, string>
 {
@@ -51,10 +54,34 @@ public sealed class CreateEditionVersionCommandHandler
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
-        // Snapshot current feature values as JSON
-        var featureSnapshot = edition
-            .Features.Where(f => !f.IsDeleted)
-            .ToDictionary(f => _idEncryption.Encrypt(f.FeatureId), f => f.Value);
+        // Build feature snapshot: featureId (raw GUID) → value
+        Dictionary<string, string> featureSnapshot;
+
+        if (request.FeatureValues != null && request.FeatureValues.Count > 0)
+        {
+            // Frontend sends featureName → value. We resolve to featureId → value
+            // using the edition's current feature list (which has Feature nav loaded).
+            var nameToId = edition
+                .Features.Where(f => !f.IsDeleted && f.Feature != null)
+                .ToDictionary(f => f.Feature.Name, f => f.FeatureId);
+
+            featureSnapshot = new Dictionary<string, string>();
+            foreach (var (featureName, value) in request.FeatureValues)
+            {
+                if (nameToId.TryGetValue(featureName, out var featureId))
+                {
+                    featureSnapshot[featureId.ToString()] = value;
+                }
+            }
+        }
+        else
+        {
+            // Fallback: snapshot current edition features (backward compat)
+            featureSnapshot = edition
+                .Features.Where(f => !f.IsDeleted)
+                .ToDictionary(f => f.FeatureId.ToString(), f => f.Value);
+        }
+
         var snapshotJson = JsonSerializer.Serialize(featureSnapshot);
 
         // Determine next version number
@@ -72,7 +99,6 @@ public sealed class CreateEditionVersionCommandHandler
             PublishedBy = _currentUser.Id,
         };
 
-        // Add version directly via repository (edition is loaded AsNoTracking)
         await _editionRepo.AddVersionAsync(version, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -85,23 +111,35 @@ public sealed class PublishEditionVersionCommandHandler
     : ICommandHandler<PublishEditionVersionCommand>
 {
     private readonly IEditionRepository _editionRepo;
+    private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
     private readonly ILogger<PublishEditionVersionCommandHandler> _logger;
 
     public PublishEditionVersionCommandHandler(
         IEditionRepository editionRepo,
+        ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        IPublisher publisher,
         ILocalizer localizer,
+        ICurrentUser currentUser,
         ILogger<PublishEditionVersionCommandHandler> logger
     )
     {
         _editionRepo = editionRepo;
+        _subscriptionRepo = subscriptionRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _publisher = publisher;
         _l = localizer;
+        _currentUser = currentUser;
         _logger = logger;
     }
 
@@ -146,8 +184,7 @@ public sealed class PublishEditionVersionCommandHandler
         switch (strategy)
         {
             case RolloutStrategy.Immediate:
-                // Apply immediately: restore features from snapshot
-                await ApplyVersionToEditionAsync(edition, version, ct);
+                ApplyVersionToEdition(edition, version);
                 version.Status = RolloutStatus.Completed;
                 version.CompletedAt = DateTime.UtcNow;
                 edition.CurrentVersion = version.VersionNumber;
@@ -182,6 +219,12 @@ public sealed class PublishEditionVersionCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
+        // If strategy was immediate, sync all tenants on this edition
+        if (strategy == RolloutStrategy.Immediate)
+        {
+            await SyncTenantsOnEditionAsync(edition, ct);
+        }
+
         _logger.LogInformation(
             "Edition version {VersionNumber} published for edition {EditionId} with strategy {Strategy}",
             version.VersionNumber,
@@ -192,25 +235,83 @@ public sealed class PublishEditionVersionCommandHandler
         return Result.Success();
     }
 
-    /// <summary>Apply a version's feature snapshot back to the edition's live features.</summary>
-    private async Task ApplyVersionToEditionAsync(
-        Edition edition,
-        EditionVersion version,
-        CancellationToken ct
-    )
+    private void ApplyVersionToEdition(Edition edition, EditionVersion version)
     {
         var snapshot =
             JsonSerializer.Deserialize<Dictionary<string, string>>(version.FeatureValuesJson)
             ?? new Dictionary<string, string>();
 
-        foreach (var (encryptedFeatureId, value) in snapshot)
+        foreach (var (featureIdStr, value) in snapshot)
         {
-            var featureId = _idEncryption.Decrypt(encryptedFeatureId);
-            if (featureId == Guid.Empty)
+            if (!Guid.TryParse(featureIdStr, out var featureId))
                 continue;
 
-            await _editionRepo.UpsertFeatureValueAsync(edition.Id, featureId, value, ct);
+            var existingFeature = edition.Features.FirstOrDefault(f =>
+                f.FeatureId == featureId && !f.IsDeleted
+            );
+
+            if (existingFeature != null)
+            {
+                existingFeature.Value = value;
+            }
+            else
+            {
+                edition.Features.Add(
+                    new EditionFeature
+                    {
+                        Id = Guid.NewGuid(),
+                        EditionId = edition.Id,
+                        FeatureId = featureId,
+                        Value = value,
+                        IsActive = true,
+                    }
+                );
+            }
         }
+    }
+
+    private async Task SyncTenantsOnEditionAsync(Edition edition, CancellationToken ct)
+    {
+        var activeSubscriptions = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
+            edition.Id,
+            ct
+        );
+
+        if (activeSubscriptions.Count == 0)
+            return;
+
+        var effectiveFeatures = new Dictionary<string, string>();
+        foreach (var ef in edition.Features.Where(f => !f.IsDeleted))
+        {
+            if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                effectiveFeatures[ef.Feature.Name] = ef.Value;
+        }
+
+        foreach (var sub in activeSubscriptions)
+        {
+            _featureCache.InvalidateTenant(sub.TenantId);
+
+            await _publisher.Publish(
+                new DomainEventNotification<SubscriptionChangedEvent>(
+                    new SubscriptionChangedEvent(
+                        TenantId: sub.TenantId,
+                        EditionId: edition.Id,
+                        EditionName: edition.Name,
+                        EndDate: sub.EndDate,
+                        EffectiveFeatures: effectiveFeatures,
+                        AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                        BundleExpansions: null
+                    )
+                ),
+                ct
+            );
+        }
+
+        _logger.LogInformation(
+            "Synced {Count} tenants after edition version rollout for edition {EditionId}",
+            activeSubscriptions.Count,
+            edition.Id
+        );
     }
 }
 
@@ -270,6 +371,125 @@ public sealed class CancelEditionVersionCommandHandler
         version.CanceledAt = DateTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}
+
+/// <summary>
+/// Handler for DirectApplyEditionFeaturesCommand — applies feature changes immediately
+/// without versioning, then syncs all affected tenants.
+/// </summary>
+public sealed class DirectApplyEditionFeaturesCommandHandler
+    : ICommandHandler<DirectApplyEditionFeaturesCommand>
+{
+    private readonly IEditionRepository _editionRepo;
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
+    private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILogger<DirectApplyEditionFeaturesCommandHandler> _logger;
+
+    public DirectApplyEditionFeaturesCommandHandler(
+        IEditionRepository editionRepo,
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        IPublisher publisher,
+        ILocalizer localizer,
+        ICurrentUser currentUser,
+        ILogger<DirectApplyEditionFeaturesCommandHandler> logger
+    )
+    {
+        _editionRepo = editionRepo;
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _publisher = publisher;
+        _l = localizer;
+        _currentUser = currentUser;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(
+        DirectApplyEditionFeaturesCommand request,
+        CancellationToken ct
+    )
+    {
+        var editionId = _idEncryption.Decrypt(request.EditionId);
+        if (editionId == Guid.Empty)
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("edition") }]
+            );
+
+        var edition = await _editionRepo.GetWithFeaturesAndVersionsTrackedAsync(editionId, ct);
+        if (edition == null || edition.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        // Resolve featureName → featureId from loaded features
+        var nameToFeature = edition
+            .Features.Where(f => !f.IsDeleted && f.Feature != null)
+            .ToDictionary(f => f.Feature.Name, f => f);
+
+        // Apply each feature change
+        foreach (var (featureName, value) in request.FeatureValues)
+        {
+            if (nameToFeature.TryGetValue(featureName, out var ef))
+            {
+                ef.Value = value;
+            }
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        // Sync all tenants on this edition
+        var activeSubscriptions = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
+            editionId,
+            ct
+        );
+
+        if (activeSubscriptions.Count > 0)
+        {
+            // Build effective features from updated edition
+            var effectiveFeatures = new Dictionary<string, string>();
+            foreach (var ef in edition.Features.Where(f => !f.IsDeleted))
+            {
+                if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                    effectiveFeatures[ef.Feature.Name] = ef.Value;
+            }
+
+            foreach (var sub in activeSubscriptions)
+            {
+                _featureCache.InvalidateTenant(sub.TenantId);
+
+                await _publisher.Publish(
+                    new DomainEventNotification<SubscriptionChangedEvent>(
+                        new SubscriptionChangedEvent(
+                            TenantId: sub.TenantId,
+                            EditionId: editionId,
+                            EditionName: edition.Name,
+                            EndDate: sub.EndDate,
+                            EffectiveFeatures: effectiveFeatures,
+                            AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                            BundleExpansions: null
+                        )
+                    ),
+                    ct
+                );
+            }
+
+            _logger.LogInformation(
+                "Direct-applied features to edition {EditionId} and synced {Count} tenants",
+                editionId,
+                activeSubscriptions.Count
+            );
+        }
 
         return Result.Success();
     }
