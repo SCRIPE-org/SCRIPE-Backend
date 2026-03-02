@@ -26,7 +26,8 @@ public sealed record UpdateEditionCommand(
     string? DisplayNameEn,
     string? DisplayNameAr,
     string? Description,
-    string? FallbackEditionId
+    string? FallbackEditionId,
+    string? OverflowPolicy
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];

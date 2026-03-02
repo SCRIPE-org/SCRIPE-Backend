@@ -41,6 +41,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATEDBYTENANTID");
 
+                    b.Property<int>("CurrentVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CURRENTVERSION");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETEDAT");
@@ -102,6 +106,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<string>("OverflowPolicy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasDefaultValue("Block")
+                        .HasColumnName("OVERFLOWPOLICY");
 
                     b.HasKey("Id");
 
@@ -173,6 +185,112 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .IsUnique();
 
                     b.ToTable("EditionFeatures", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<int?>("CanaryPercentage")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CANARYPERCENTAGE");
+
+                    b.Property<DateTime?>("CanceledAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CANCELEDAT");
+
+                    b.Property<string>("ChangeNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("CHANGENOTES");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COMPLETEDAT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITIONID");
+
+                    b.Property<string>("FeatureValuesJson")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("FEATUREVALUESJSON");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PUBLISHEDBY");
+
+                    b.Property<string>("RolloutStrategy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("ROLLOUTSTRATEGY");
+
+                    b.Property<DateTime?>("ScheduledAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SCHEDULEDAT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("VERSIONNUMBER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("EditionId", "VersionNumber")
+                        .IsUnique();
+
+                    b.ToTable("EditionVersions", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
@@ -769,6 +887,17 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Feature");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
+                        .WithMany("Versions")
+                        .HasForeignKey("EditionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Edition");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.Feature", "Feature")
@@ -814,6 +943,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Features");
 
                     b.Navigation("Subscriptions");
+
+                    b.Navigation("Versions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>

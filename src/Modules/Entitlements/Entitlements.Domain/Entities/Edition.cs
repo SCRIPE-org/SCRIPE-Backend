@@ -42,9 +42,19 @@ public class Edition : AuditableEntity<Guid>
     /// </summary>
     public Guid? FallbackEditionId { get; set; }
 
+    /// <summary>
+    /// What happens when a tenant downgrades to this edition and their resources
+    /// exceed the new limits. Default = Block (reject the change).
+    /// </summary>
+    public OverflowPolicy OverflowPolicy { get; set; } = OverflowPolicy.Block;
+
+    /// <summary>Current published version number. Starts at 1.</summary>
+    public int CurrentVersion { get; set; } = 1;
+
     // ── Navigation ──
     public Edition? FallbackEdition { get; set; }
     public ICollection<EditionFeature> Features { get; set; } = new List<EditionFeature>();
     public ICollection<TenantSubscription> Subscriptions { get; set; } =
         new List<TenantSubscription>();
+    public ICollection<EditionVersion> Versions { get; set; } = new List<EditionVersion>();
 }

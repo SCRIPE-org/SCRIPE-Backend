@@ -33,6 +33,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<TrialSnapshot> TrialSnapshots => Set<TrialSnapshot>();
     public DbSet<QuotaCounter> QuotaCounters => Set<QuotaCounter>();
     public DbSet<TrialNotification> TrialNotifications => Set<TrialNotification>();
+    public DbSet<EditionVersion> EditionVersions => Set<EditionVersion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

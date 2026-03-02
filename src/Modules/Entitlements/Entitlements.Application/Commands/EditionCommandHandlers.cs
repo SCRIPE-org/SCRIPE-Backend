@@ -257,6 +257,19 @@ public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionC
         edition.DisplayNameAr = request.DisplayNameAr;
         edition.Description = request.Description;
 
+        // Parse and set overflow policy if provided
+        if (!string.IsNullOrEmpty(request.OverflowPolicy))
+        {
+            if (
+                Enum.TryParse<OverflowPolicy>(
+                    request.OverflowPolicy,
+                    ignoreCase: true,
+                    out var policy
+                )
+            )
+                edition.OverflowPolicy = policy;
+        }
+
         // Set fallback edition with circular chain prevention
         if (request.FallbackEditionId != null)
         {

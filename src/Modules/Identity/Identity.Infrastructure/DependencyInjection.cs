@@ -183,6 +183,9 @@ public static class DependencyInjection
         // Cross-module resource counting (used by Entitlements for trial snapshots)
         services.AddScoped<ITenantResourceCountProvider, TenantResourceCountProvider>();
 
+        // Cross-module overflow deactivation (used by Entitlements for edition downgrade overflow policies)
+        services.AddScoped<IOverflowResourceDeactivator, OverflowResourceDeactivator>();
+
         // Register admin security service for token generation
         services.AddScoped<IAdminSecurityService, AdminSecurityService>();
 

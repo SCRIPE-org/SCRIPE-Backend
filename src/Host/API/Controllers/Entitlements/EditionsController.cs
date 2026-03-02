@@ -116,7 +116,8 @@ public class EditionsController : ControllerBase
             request.DisplayNameEn,
             request.DisplayNameAr,
             request.Description,
-            request.FallbackEditionId
+            request.FallbackEditionId,
+            request.OverflowPolicy
         );
 
         var result = await _mediator.Send(command, ct);
@@ -164,7 +165,91 @@ public class EditionsController : ControllerBase
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
+
+    // ── Edition Versioning Endpoints ──
+
+    /// <summary>Get all versions for an edition.</summary>
+    [HttpGet("{editionId}/versions")]
+    [PermissionRequired("editions.view")]
+    [ProducesResponseType(typeof(List<EditionVersionListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetVersions(string editionId, CancellationToken ct = default)
+    {
+        var query = new GetEditionVersionsQuery(editionId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>Create a new draft version (snapshots current features).</summary>
+    [HttpPost("{editionId}/versions")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    public async Task<IActionResult> CreateVersion(
+        string editionId,
+        [FromBody] CreateEditionVersionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new CreateEditionVersionCommand(editionId, request.ChangeNotes);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess
+            ? Created(
+                $"/api/v1/editions/{editionId}/versions/{result.Value}",
+                new { id = result.Value }
+            )
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Publish a draft version with a rollout strategy.</summary>
+    [HttpPost("{editionId}/versions/{versionId}/publish")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> PublishVersion(
+        string editionId,
+        string versionId,
+        [FromBody] PublishEditionVersionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new PublishEditionVersionCommand(
+            editionId,
+            versionId,
+            request.RolloutStrategy,
+            request.ScheduledAt,
+            request.CanaryPercentage
+        );
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Cancel a pending/rolling version.</summary>
+    [HttpPost("{editionId}/versions/{versionId}/cancel")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> CancelVersion(
+        string editionId,
+        string versionId,
+        CancellationToken ct = default
+    )
+    {
+        var command = new CancelEditionVersionCommand(editionId, versionId);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
 }
 
 /// <summary>Request body for setting a feature value.</summary>
 public sealed record SetEditionFeatureValueRequest(string Value);
+
+/// <summary>Request body for creating a version.</summary>
+public sealed record CreateEditionVersionRequest(string? ChangeNotes);
+
+/// <summary>Request body for publishing a version.</summary>
+public sealed record PublishEditionVersionRequest(
+    string RolloutStrategy,
+    DateTime? ScheduledAt,
+    int? CanaryPercentage
+);

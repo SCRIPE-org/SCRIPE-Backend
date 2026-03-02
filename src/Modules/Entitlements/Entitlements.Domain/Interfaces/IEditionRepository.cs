@@ -40,4 +40,9 @@ public interface IEditionRepository : IRepository<Edition, Guid>
         Guid tenantId,
         CancellationToken ct = default
     );
+
+    /// <summary>Get editions that have pending/rolling versions (for rollout job).</summary>
+    Task<IReadOnlyList<Edition>> GetEditionsWithPendingVersionsAsync(
+        CancellationToken ct = default
+    );
 }

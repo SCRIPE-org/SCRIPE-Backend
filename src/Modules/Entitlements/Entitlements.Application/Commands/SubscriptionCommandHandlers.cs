@@ -283,6 +283,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly ITrialSnapshotRepository _snapshotRepo;
     private readonly IDowngradeImpactValidator _downgradeValidator;
     private readonly IQuotaCounterProvisioner _quotaProvisioner;
+    private readonly IOverflowPolicyExecutor _overflowExecutor;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -298,7 +299,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         ITenantResourceCountProvider resourceCountProvider,
         ITrialSnapshotRepository snapshotRepo,
         IDowngradeImpactValidator downgradeValidator,
-        IQuotaCounterProvisioner quotaProvisioner
+        IQuotaCounterProvisioner quotaProvisioner,
+        IOverflowPolicyExecutor overflowExecutor
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -315,6 +317,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _snapshotRepo = snapshotRepo;
         _downgradeValidator = downgradeValidator;
         _quotaProvisioner = quotaProvisioner;
+        _overflowExecutor = overflowExecutor;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -338,20 +341,26 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
 
         // ── Downgrade Pre-Validation ──
         // Compare current resource counts against the new edition's limits.
-        // Block if any resource would exceed the new edition's quotas.
         var impact = await _downgradeValidator.ValidateAsync(tenantId, newEditionId, ct);
         if (impact.HasOverflow)
         {
-            var overflowDetails = string.Join(
-                "; ",
-                impact.Overflows.Select(o =>
-                    $"{_l.Entity(o.ResourceType)}: {o.CurrentCount}/{o.NewLimit}"
-                )
-            );
-            return Error.Validation(
-                ErrorCodes.DowngradeOverflow,
-                _l["subscription.downgradeOverflow", new { details = overflowDetails }]
-            );
+            if (newEdition.OverflowPolicy == OverflowPolicy.Block)
+            {
+                // Block mode: reject the change (original behavior)
+                var overflowDetails = string.Join(
+                    "; ",
+                    impact.Overflows.Select(o =>
+                        $"{_l.Entity(o.ResourceType)}: {o.CurrentCount}/{o.NewLimit}"
+                    )
+                );
+                return Error.Validation(
+                    ErrorCodes.DowngradeOverflow,
+                    _l["subscription.downgradeOverflow", new { details = overflowDetails }]
+                );
+            }
+
+            // Auto-execute the overflow policy (SoftDeactivate or GracefulFreeze)
+            await _overflowExecutor.ExecuteAsync(tenantId, impact, newEdition.OverflowPolicy, ct);
         }
 
         // ── Trial-once-per-edition validation ──

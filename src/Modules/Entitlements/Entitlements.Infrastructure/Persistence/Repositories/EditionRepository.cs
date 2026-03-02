@@ -79,6 +79,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .Include(e => e.Features)
             .ThenInclude(ef => ef.Feature)
             .Include(e => e.FallbackEdition)
+            .Include(e => e.Versions.Where(v => !v.IsDeleted))
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 
@@ -127,6 +128,28 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         return await AsNoTracking()
             .Where(e => e.CreatedByTenantId == tenantId && !e.IsDeleted)
             .OrderByDescending(e => e.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Edition>> GetEditionsWithPendingVersionsAsync(
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet
+            .Include(e => e.Features)
+            .Include(e =>
+                e.Versions.Where(v =>
+                    !v.IsDeleted
+                    && (v.Status == RolloutStatus.Pending || v.Status == RolloutStatus.Rolling)
+                )
+            )
+            .Where(e =>
+                !e.IsDeleted
+                && e.Versions.Any(v =>
+                    !v.IsDeleted
+                    && (v.Status == RolloutStatus.Pending || v.Status == RolloutStatus.Rolling)
+                )
+            )
             .ToListAsync(ct);
     }
 }

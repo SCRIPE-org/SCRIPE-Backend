@@ -18,7 +18,8 @@ public sealed record UpdateEditionRequest(
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
-    string? FallbackEditionId
+    string? FallbackEditionId,
+    string? OverflowPolicy
 );
 
 /// <summary>Request DTO for setting a feature value on an edition.</summary>

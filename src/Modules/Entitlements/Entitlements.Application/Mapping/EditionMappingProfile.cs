@@ -43,6 +43,7 @@ public class EditionMappingProfile : Profile
                             ? ctx.Mapper.Map<string>(src.FallbackEditionId)
                             : null,
                         src.FallbackEdition != null ? src.FallbackEdition.Name : null,
+                        src.OverflowPolicy.ToString(),
                         ctx.Mapper.Map<List<EditionFeatureDto>>(
                             src.Features.Where(ef => !ef.IsDeleted)
                         ),

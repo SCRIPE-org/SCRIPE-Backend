@@ -81,8 +81,12 @@ public static class DependencyInjection
         // Register trial notification background job
         services.AddHostedService<TrialNotificationJob>();
 
+        // Register edition rollout background job
+        services.AddHostedService<EditionRolloutJob>();
+
         // ── Downgrade Pre-Validation ──
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();
+        services.AddScoped<IOverflowPolicyExecutor, OverflowPolicyExecutor>();
 
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();

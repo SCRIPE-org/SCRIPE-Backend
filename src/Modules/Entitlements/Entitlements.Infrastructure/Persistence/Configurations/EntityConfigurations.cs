@@ -68,6 +68,13 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
             .HasForeignKey(e => e.FallbackEditionId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // Overflow policy for downgrades (stored as string for readability)
+        builder
+            .Property(e => e.OverflowPolicy)
+            .HasConversion<string>()
+            .HasMaxLength(50)
+            .HasDefaultValue(OverflowPolicy.Block);
     }
 }
 
@@ -187,5 +194,32 @@ public class TrialNotificationConfiguration : IEntityTypeConfiguration<TrialNoti
         builder.HasIndex(n => new { n.SubscriptionId, n.Stage }).IsUnique();
         builder.HasIndex(n => n.TenantId);
         builder.HasIndex(n => n.IsDeleted);
+    }
+}
+
+public class EditionVersionConfiguration : IEntityTypeConfiguration<EditionVersion>
+{
+    public void Configure(EntityTypeBuilder<EditionVersion> builder)
+    {
+        builder.ToTable("EditionVersions");
+        builder.HasKey(v => v.Id);
+
+        builder.Property(v => v.VersionNumber).IsRequired();
+        builder.Property(v => v.ChangeNotes).HasMaxLength(2000);
+        builder.Property(v => v.RolloutStrategy).HasConversion<string>().HasMaxLength(50);
+        builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(50);
+        builder.Property(v => v.FeatureValuesJson).IsRequired();
+
+        // Indexes
+        builder.HasIndex(v => new { v.EditionId, v.VersionNumber }).IsUnique();
+        builder.HasIndex(v => v.Status);
+        builder.HasIndex(v => v.IsDeleted);
+
+        // Navigation
+        builder
+            .HasOne(v => v.Edition)
+            .WithMany(e => e.Versions)
+            .HasForeignKey(v => v.EditionId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

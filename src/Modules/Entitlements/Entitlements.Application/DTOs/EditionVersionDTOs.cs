@@ -1,0 +1,31 @@
+using Entitlements.Domain.Entities;
+
+namespace Entitlements.Application.DTOs;
+
+/// <summary>Response DTO for edition version details.</summary>
+public sealed record EditionVersionResponse(
+    string Id,
+    string EditionId,
+    int VersionNumber,
+    string? ChangeNotes,
+    string RolloutStrategy,
+    string Status,
+    DateTime? ScheduledAt,
+    int? CanaryPercentage,
+    DateTime? CompletedAt,
+    DateTime? CanceledAt,
+    string? PublishedBy,
+    DateTime CreatedAt
+);
+
+/// <summary>Response DTO for edition version list items.</summary>
+public sealed record EditionVersionListResponse(
+    string Id,
+    int VersionNumber,
+    string? ChangeNotes,
+    string RolloutStrategy,
+    string Status,
+    DateTime? ScheduledAt,
+    DateTime? CompletedAt,
+    DateTime CreatedAt
+);

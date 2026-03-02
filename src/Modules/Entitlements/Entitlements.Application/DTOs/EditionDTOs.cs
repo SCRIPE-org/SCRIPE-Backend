@@ -12,6 +12,7 @@ public sealed record EditionResponse(
     string? CreatedByTenantId,
     string? FallbackEditionId,
     string? FallbackEditionName,
+    string OverflowPolicy,
     List<EditionFeatureDto> Features,
     DateTime CreatedAt,
     DateTime? ModifiedAt
