@@ -91,6 +91,18 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 
+    public async Task<Edition?> GetWithFeaturesAndVersionsTrackedAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet
+            .Include(e => e.Features)
+            .ThenInclude(ef => ef.Feature)
+            .Include(e => e.Versions.Where(v => !v.IsDeleted))
+            .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
+    }
+
     public async Task UpsertFeatureValueAsync(
         Guid editionId,
         Guid featureId,
@@ -151,5 +163,11 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
                 )
             )
             .ToListAsync(ct);
+    }
+
+    public async Task AddVersionAsync(EditionVersion version, CancellationToken ct = default)
+    {
+        var context = (EntitlementsDbContext)Context;
+        await context.EditionVersions.AddAsync(version, ct);
     }
 }

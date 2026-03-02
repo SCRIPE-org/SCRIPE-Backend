@@ -27,6 +27,9 @@ public interface IEditionRepository : IRepository<Edition, Guid>
     /// <summary>Get an edition with all its EditionFeature rows eagerly loaded and tracked for updates.</summary>
     Task<Edition?> GetWithFeaturesTrackedAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Get an edition with features AND versions, tracked for updates.</summary>
+    Task<Edition?> GetWithFeaturesAndVersionsTrackedAsync(Guid id, CancellationToken ct = default);
+
     /// <summary>Atomically upsert a feature value for an edition.</summary>
     Task UpsertFeatureValueAsync(
         Guid editionId,
@@ -45,4 +48,7 @@ public interface IEditionRepository : IRepository<Edition, Guid>
     Task<IReadOnlyList<Edition>> GetEditionsWithPendingVersionsAsync(
         CancellationToken ct = default
     );
+
+    /// <summary>Add a new EditionVersion directly (avoids AsNoTracking navigation issues).</summary>
+    Task AddVersionAsync(EditionVersion version, CancellationToken ct = default);
 }

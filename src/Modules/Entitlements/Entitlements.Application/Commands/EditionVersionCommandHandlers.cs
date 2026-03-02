@@ -72,7 +72,8 @@ public sealed class CreateEditionVersionCommandHandler
             PublishedBy = _currentUser.Id,
         };
 
-        edition.Versions.Add(version);
+        // Add version directly via repository (edition is loaded AsNoTracking)
+        await _editionRepo.AddVersionAsync(version, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return _idEncryption.Encrypt(version.Id);
@@ -114,7 +115,7 @@ public sealed class PublishEditionVersionCommandHandler
                 _l["entity.invalidId", new { entity = _l.Entity("edition version") }]
             );
 
-        var edition = await _editionRepo.GetWithFeaturesAsync(editionId, ct);
+        var edition = await _editionRepo.GetWithFeaturesAndVersionsTrackedAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
@@ -245,7 +246,7 @@ public sealed class CancelEditionVersionCommandHandler
                 _l["entity.invalidId", new { entity = _l.Entity("edition version") }]
             );
 
-        var edition = await _editionRepo.GetWithFeaturesAsync(editionId, ct);
+        var edition = await _editionRepo.GetWithFeaturesAndVersionsTrackedAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
