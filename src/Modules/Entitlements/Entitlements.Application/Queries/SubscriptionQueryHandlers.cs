@@ -81,3 +81,51 @@ public sealed class GetSubscriptionByIdQueryHandler
         return _mapper.Map<SubscriptionResponse>(full ?? subscription);
     }
 }
+
+/// <summary>Handler for GetAllSubscriptionsQuery — returns all active subscriptions across all tenants.</summary>
+public sealed class GetAllSubscriptionsQueryHandler
+    : IQueryHandler<GetAllSubscriptionsQuery, List<GlobalSubscriptionItem>>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public GetAllSubscriptionsQueryHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result<List<GlobalSubscriptionItem>>> Handle(
+        GetAllSubscriptionsQuery request,
+        CancellationToken ct
+    )
+    {
+        var subscriptions = await _subscriptionRepo.GetAllActiveAsync(ct);
+
+        var items = subscriptions
+            .Select(s => new GlobalSubscriptionItem(
+                Id: _idEncryption.Encrypt(s.Id),
+                TenantId: _idEncryption.Encrypt(s.TenantId),
+                EditionId: _idEncryption.Encrypt(s.EditionId),
+                EditionName: s.Edition?.Name ?? "Unknown",
+                Type: s.Type.ToString(),
+                Status: s.Status.ToString(),
+                StartDate: s.StartDate,
+                EndDate: s.EndDate,
+                ExpiryBehavior: s.ExpiryBehavior.ToString(),
+                IsDowngraded: s.DowngradedFromEditionId != null,
+                CreatedAt: s.CreatedAt,
+                Currency: s.Currency.ToString(),
+                TotalAmount: s.TotalAmount,
+                TotalAmountUsd: s.TotalAmountUsd,
+                BaseAmount: s.BaseAmount,
+                AdjustmentAmount: s.AdjustmentAmount
+            ))
+            .ToList();
+
+        return items;
+    }
+}

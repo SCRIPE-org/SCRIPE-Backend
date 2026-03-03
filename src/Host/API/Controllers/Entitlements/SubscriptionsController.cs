@@ -40,7 +40,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Assign an edition to a tenant (creates a base subscription).</summary>
     [HttpPost("tenants/{tenantId}/subscription")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -83,7 +83,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Change a tenant's base edition to a different one.</summary>
     [HttpPut("tenants/{tenantId}/subscription")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChangeEdition(
@@ -123,7 +123,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Renew (extend) the current subscription period.</summary>
     [HttpPost("tenants/{tenantId}/subscription/renew")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -148,7 +148,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Convert a trial subscription into a real (paid) plan.</summary>
     [HttpPost("tenants/{tenantId}/subscription/convert")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -173,7 +173,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Suspend a subscription (admin action for rules violation).</summary>
     [HttpPost("tenants/{tenantId}/subscription/suspend")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -194,7 +194,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Resume a suspended subscription or restore from a downgraded fallback plan.</summary>
     [HttpPost("tenants/{tenantId}/subscription/resume")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -215,7 +215,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Cancel a subscription permanently.</summary>
     [HttpPost("tenants/{tenantId}/subscription/cancel")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -240,7 +240,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Re-sync tenant permissions from their current edition (data backfill for older tenants).</summary>
     [HttpPost("tenants/{tenantId}/subscription/resync")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -264,7 +264,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Revoke (cancel) a subscription by its ID.</summary>
     [HttpDelete("subscriptions/{id}")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RevokeSubscription(string id, CancellationToken ct = default)
@@ -302,7 +302,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Get all subscriptions for a tenant (including history).</summary>
     [HttpGet("tenants/{tenantId}/subscriptions")]
-    [PermissionRequired("editions.view")]
+    [PermissionRequired("subscriptions.view")]
     [ProducesResponseType(typeof(List<SubscriptionListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTenantSubscriptions(
         string tenantId,
@@ -317,7 +317,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Get a specific subscription by ID.</summary>
     [HttpGet("subscriptions/{id}")]
-    [PermissionRequired("editions.view")]
+    [PermissionRequired("subscriptions.view")]
     [ProducesResponseType(typeof(SubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetSubscription(string id, CancellationToken ct = default)
@@ -328,13 +328,27 @@ public class SubscriptionsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
+    /// <summary>Get all active subscriptions across all tenants (for subscriptions overview).</summary>
+    [HttpGet("subscriptions")]
+    [PermissionRequired("subscriptions.view")]
+    [ProducesResponseType(typeof(List<GlobalSubscriptionItem>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllSubscriptions(CancellationToken ct = default)
+    {
+        var query = new GetAllSubscriptionsQuery();
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // PRICING OPERATIONS
     // ═══════════════════════════════════════════════════════════════
 
     /// <summary>Change the billing currency for a tenant's active subscription. Recalculates all pricing.</summary>
     [HttpPost("tenants/{tenantId}/subscription/change-currency")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChangeCurrency(
@@ -354,7 +368,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Set a cost adjustment on a tenant feature override.</summary>
     [HttpPut("overrides/{overrideId}/cost")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SetOverrideCost(
@@ -371,7 +385,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Remove the cost adjustment from a tenant feature override.</summary>
     [HttpDelete("overrides/{overrideId}/cost")]
-    [PermissionRequired("editions.assign")]
+    [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RemoveOverrideCost(
         string overrideId,

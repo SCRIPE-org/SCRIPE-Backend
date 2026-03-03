@@ -1082,6 +1082,29 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.Editions.Enabled"
             ),
+            // ═══ SUBSCRIPTION MANAGEMENT (2 permissions) ═══
+            P(
+                "subscriptions",
+                "view",
+                "View all tenant subscriptions, pricing, and MRR overview.",
+                "عرض جميع اشتراكات المستأجرين والتسعير ونظرة عامة على الإيرادات الشهرية.",
+                "Subscription Management",
+                "View Subscriptions",
+                "عرض الاشتراكات",
+                "Entitlements",
+                requiredFeature: "Entitlements.Subscriptions.Enabled"
+            ),
+            P(
+                "subscriptions",
+                "assign",
+                "Assign, change, renew, suspend, or cancel tenant subscriptions.",
+                "تعيين أو تغيير أو تجديد أو تعليق أو إلغاء اشتراكات المستأجرين.",
+                "Subscription Management",
+                "Manage Subscriptions",
+                "إدارة الاشتراكات",
+                "Entitlements",
+                requiredFeature: "Entitlements.Subscriptions.Enabled"
+            ),
         };
 
     // ── Helper ──

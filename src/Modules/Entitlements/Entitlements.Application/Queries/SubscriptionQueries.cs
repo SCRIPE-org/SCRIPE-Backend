@@ -10,3 +10,26 @@ public sealed record GetTenantSubscriptionsQuery(string TenantId)
 
 /// <summary>Get a specific subscription by ID.</summary>
 public sealed record GetSubscriptionByIdQuery(string Id) : IQuery<SubscriptionResponse>;
+
+/// <summary>Get all active subscriptions across all tenants (for subscriptions overview).</summary>
+public sealed record GetAllSubscriptionsQuery() : IQuery<List<GlobalSubscriptionItem>>;
+
+/// <summary>DTO for global subscription list items — includes TenantId (string) for frontend resolution.</summary>
+public sealed record GlobalSubscriptionItem(
+    string Id,
+    string TenantId,
+    string EditionId,
+    string EditionName,
+    string Type,
+    string Status,
+    DateTime StartDate,
+    DateTime? EndDate,
+    string ExpiryBehavior,
+    bool IsDowngraded,
+    DateTime CreatedAt,
+    string Currency,
+    decimal TotalAmount,
+    decimal TotalAmountUsd,
+    decimal BaseAmount,
+    decimal AdjustmentAmount
+);
