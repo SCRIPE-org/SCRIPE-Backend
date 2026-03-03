@@ -1,3 +1,4 @@
+using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -80,11 +81,182 @@ public static class EditionSeeder
         enterpriseEdition.FallbackEditionId = freeEdition.Id;
         await unitOfWork.SaveChangesAsync();
 
+        // ── Seed Base Prices (USD) ──
+        // Free edition: no price records (absence = free)
+        // Standard edition: competitive SaaS pricing
+        // Enterprise edition: premium pricing with yearly savings
+        var priceRepo = scope.ServiceProvider.GetRequiredService<IEditionPriceRepository>();
+
+        var standardPrices = new List<EditionPrice>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 49.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Yearly,
+                Amount = 490.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Lifetime,
+                Amount = 990.00m,
+            },
+            // EUR pricing
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.EUR,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 45.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.EUR,
+                BillingCycle = BillingCycle.Yearly,
+                Amount = 450.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.EUR,
+                BillingCycle = BillingCycle.Lifetime,
+                Amount = 910.00m,
+            },
+            // SAR pricing
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.SAR,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 184.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.SAR,
+                BillingCycle = BillingCycle.Yearly,
+                Amount = 1840.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = standardEdition.Id,
+                Currency = Currency.SAR,
+                BillingCycle = BillingCycle.Lifetime,
+                Amount = 3710.00m,
+            },
+        };
+
+        var enterprisePrices = new List<EditionPrice>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 99.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Yearly,
+                Amount = 990.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.USD,
+                BillingCycle = BillingCycle.Lifetime,
+                Amount = 1990.00m,
+            },
+            // EUR pricing
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.EUR,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 89.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.EUR,
+                BillingCycle = BillingCycle.Yearly,
+                Amount = 890.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.EUR,
+                BillingCycle = BillingCycle.Lifetime,
+                Amount = 1790.00m,
+            },
+            // SAR pricing
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.SAR,
+                BillingCycle = BillingCycle.Monthly,
+                Amount = 371.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.SAR,
+                BillingCycle = BillingCycle.Yearly,
+                Amount = 3710.00m,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EditionId = enterpriseEdition.Id,
+                Currency = Currency.SAR,
+                BillingCycle = BillingCycle.Lifetime,
+                Amount = 7460.00m,
+            },
+        };
+
+        foreach (var price in standardPrices)
+            await priceRepo.UpsertAsync(price);
+        foreach (var price in enterprisePrices)
+            await priceRepo.UpsertAsync(price);
+        await unitOfWork.SaveChangesAsync();
+
         logger.LogInformation(
-            "EditionSeeder: Created 3 default editions — Free ({Free}), Standard ({Standard}), Enterprise ({Enterprise}) features. Fallback: Standard→Free, Enterprise→Free",
+            "EditionSeeder: Created 3 default editions — Free ({Free}), Standard ({Standard}), Enterprise ({Enterprise}) features. "
+                + "Seeded {StdPrices} Standard prices + {EntPrices} Enterprise prices (USD/EUR/SAR × Monthly/Yearly/Lifetime). Fallback: Standard→Free, Enterprise→Free",
             freeEdition.Features.Count,
             standardEdition.Features.Count,
-            enterpriseEdition.Features.Count
+            enterpriseEdition.Features.Count,
+            standardPrices.Count,
+            enterprisePrices.Count
         );
     }
 
