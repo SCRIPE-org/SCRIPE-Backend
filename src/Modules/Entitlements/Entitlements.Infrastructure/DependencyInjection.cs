@@ -7,6 +7,7 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Entitlements.Application;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.BackgroundJobs;
 using Entitlements.Infrastructure.Persistence;
@@ -54,6 +55,8 @@ public static class DependencyInjection
         services.AddScoped<ITrialSnapshotRepository, TrialSnapshotRepository>();
         services.AddScoped<IQuotaCounterRepository, QuotaCounterRepository>();
         services.AddScoped<ITrialNotificationRepository, TrialNotificationRepository>();
+        services.AddScoped<IEditionPriceRepository, EditionPriceRepository>();
+        services.AddScoped<IOverrideCostRepository, OverrideCostRepository>();
 
         // ── Services ──
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
@@ -71,6 +74,17 @@ public static class DependencyInjection
 
         // QuotaCounterProvisioner: Singleton — provisions QuotaCounter rows on subscription assign/change
         services.AddSingleton<IQuotaCounterProvisioner, QuotaCounterProvisioner>();
+
+        // ── Pricing Services ──
+        // SubscriptionPricingService: Scoped — calculates pricing for subscriptions
+        services.AddScoped<ISubscriptionPricingService, SubscriptionPricingService>();
+
+        // SubscriptionPricingSummary: Scoped — REPLACES Core NoOp for tenant pricing data
+        // Same pattern as IFeatureChecker: provides pricing data to Identity module
+        services.AddScoped<ISubscriptionPricingSummary, SubscriptionPricingSummaryImpl>();
+
+        // SubscriptionDashboardProvider: Scoped — REPLACES Core NoOp for dashboard KPIs
+        services.AddScoped<ISubscriptionDashboardProvider, SubscriptionDashboardProviderImpl>();
 
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();

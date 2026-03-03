@@ -18,13 +18,15 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
     private readonly IMapper _mapper;
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionPricingSummary _pricingSummary;
 
     public GetTenantByIdQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
         IDataScopeService dataScopeService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionPricingSummary pricingSummary
     )
     {
         _tenantRepository = tenantRepository;
@@ -32,6 +34,7 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
         _mapper = mapper;
         _dataScopeService = dataScopeService;
         _l = localizer;
+        _pricingSummary = pricingSummary;
     }
 
     public async Task<Result<TenantResponse>> Handle(
@@ -71,6 +74,23 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
             }
         }
 
-        return _mapper.Map<TenantResponse>(tenant);
+        var response = _mapper.Map<TenantResponse>(tenant);
+
+        // Enrich with pricing data from Entitlements (via Core interface)
+        var pricing = await _pricingSummary.GetForTenantAsync(tenant.Id, ct);
+        if (pricing != null)
+        {
+            response = response with
+            {
+                SubscriptionCurrency = pricing.SubscriptionCurrency,
+                SubscriptionAmount = pricing.TotalAmount,
+                SubscriptionAmountUsd = pricing.TotalAmountUsd,
+                SubscriptionBillingCycle = pricing.BillingCycle,
+                SubscriptionStatus = pricing.SubscriptionStatus,
+                HasOverrideAdjustments = pricing.HasOverrideAdjustments,
+            };
+        }
+
+        return response;
     }
 }

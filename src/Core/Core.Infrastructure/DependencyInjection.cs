@@ -106,6 +106,19 @@ public static class DependencyInjection
         // The Entitlements module overrides this with the real QuotaCounterService.
         services.AddSingleton<IQuotaCounterService, Features.NoOpQuotaCounterService>();
 
+        // Register Currency Exchange Service (HTTP client for open.er-api.com)
+        services
+            .AddHttpClient<ICurrencyExchangeService, CurrencyExchangeService>()
+            .ConfigureHttpClient(c => c.Timeout = TimeSpan.FromSeconds(10));
+
+        // Register default (no-op) Subscription Pricing Summary.
+        // The Entitlements module overrides this with the real implementation.
+        services.AddScoped<ISubscriptionPricingSummary, NoOpSubscriptionPricingSummary>();
+
+        // Register default (no-op) Subscription Dashboard Provider.
+        // The Entitlements module overrides this with the real implementation.
+        services.AddScoped<ISubscriptionDashboardProvider, NoOpSubscriptionDashboardProvider>();
+
         // Register Dynamic Permission Policy Provider
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

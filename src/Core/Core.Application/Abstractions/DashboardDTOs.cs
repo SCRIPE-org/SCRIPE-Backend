@@ -12,7 +12,11 @@ public sealed record DashboardSummaryResponse(
     int ActiveTenants,
     int TotalRoles,
     int LoginsToday,
-    int FailedLogins24h
+    int FailedLogins24h,
+    // ── Subscription KPIs (from Entitlements via ISubscriptionDashboardProvider) ──
+    decimal TotalMrrUsd = 0m,
+    int TotalActiveSubscriptions = 0,
+    int TrialSubscriptions = 0
 );
 
 /// <summary>

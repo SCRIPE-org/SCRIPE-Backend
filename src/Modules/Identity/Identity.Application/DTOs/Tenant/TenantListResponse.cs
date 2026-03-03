@@ -9,5 +9,10 @@ public sealed record TenantListResponse(
     string Code,
     string? ParentTenantName,
     int HierarchyLevel,
-    bool IsActive
+    bool IsActive,
+    // ── Subscription quick-view ──
+    string? EditionName = null,
+    string? SubscriptionCurrency = null,
+    decimal? SubscriptionAmount = null,
+    string? SubscriptionStatus = null
 );

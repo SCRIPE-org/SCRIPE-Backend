@@ -75,6 +75,13 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
             .HasConversion<string>()
             .HasMaxLength(50)
             .HasDefaultValue(OverflowPolicy.Block);
+
+        // Prices relationship
+        builder
+            .HasMany(e => e.Prices)
+            .WithOne(p => p.Edition)
+            .HasForeignKey(p => p.EditionId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -128,6 +135,14 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
             .HasForeignKey(s => s.DowngradedFromEditionId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // Pricing fields
+        builder.Property(s => s.Currency).HasConversion<string>().HasMaxLength(10);
+        builder.Property(s => s.BaseAmount).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.AdjustmentAmount).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.TotalAmount).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.TotalAmountUsd).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.ExchangeRateToUsd).HasColumnType("decimal(18,6)");
     }
 }
 
@@ -151,6 +166,13 @@ public class TenantFeatureOverrideConfiguration : IEntityTypeConfiguration<Tenan
             .HasOne(o => o.Feature)
             .WithMany()
             .HasForeignKey(o => o.FeatureId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // 1:1 optional cost adjustment
+        builder
+            .HasOne(o => o.CostAdjustment)
+            .WithOne(c => c.Override)
+            .HasForeignKey<OverrideCostAdjustment>(c => c.OverrideId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -221,5 +243,46 @@ public class EditionVersionConfiguration : IEntityTypeConfiguration<EditionVersi
             .WithMany(e => e.Versions)
             .HasForeignKey(v => v.EditionId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class EditionPriceConfiguration : IEntityTypeConfiguration<EditionPrice>
+{
+    public void Configure(EntityTypeBuilder<EditionPrice> builder)
+    {
+        builder.ToTable("EditionPrices");
+        builder.HasKey(p => p.Id);
+
+        builder.Property(p => p.Currency).HasConversion<string>().HasMaxLength(10);
+        builder.Property(p => p.BillingCycle).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.Amount).HasColumnType("decimal(18,2)");
+
+        // Composite unique: one price per edition per currency per billing cycle
+        builder
+            .HasIndex(p => new
+            {
+                p.EditionId,
+                p.Currency,
+                p.BillingCycle,
+            })
+            .IsUnique();
+        builder.HasIndex(p => p.EditionId);
+        builder.HasIndex(p => p.IsDeleted);
+    }
+}
+
+public class OverrideCostAdjustmentConfiguration : IEntityTypeConfiguration<OverrideCostAdjustment>
+{
+    public void Configure(EntityTypeBuilder<OverrideCostAdjustment> builder)
+    {
+        builder.ToTable("OverrideCostAdjustments");
+        builder.HasKey(a => a.Id);
+
+        builder.Property(a => a.AmountUsd).HasColumnType("decimal(18,2)");
+        builder.Property(a => a.Reason).HasMaxLength(500);
+
+        // 1:1 with TenantFeatureOverride
+        builder.HasIndex(a => a.OverrideId).IsUnique();
+        builder.HasIndex(a => a.IsDeleted);
     }
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.DTOs;
@@ -17,6 +18,9 @@ public sealed record AssignEditionRequest
 
     /// <summary>What happens on expiry (Fallback or Suspend). Default: Fallback.</summary>
     public ExpiryBehavior ExpiryBehavior { get; init; } = ExpiryBehavior.Fallback;
+
+    /// <summary>Billing currency for this subscription. Default: USD.</summary>
+    public Currency Currency { get; init; } = Currency.USD;
 }
 
 /// <summary>Request body for changing a tenant's edition.</summary>
@@ -28,6 +32,9 @@ public sealed record ChangeEditionRequest
 
     /// <summary>Type of subscription for the new edition (Monthly, Yearly, Trial, Lifetime).</summary>
     public SubscriptionType Type { get; init; } = SubscriptionType.Lifetime;
+
+    /// <summary>Optional currency override. If null, keeps the current subscription currency.</summary>
+    public Currency? Currency { get; init; }
 }
 
 /// <summary>Request body for renewing a subscription.</summary>

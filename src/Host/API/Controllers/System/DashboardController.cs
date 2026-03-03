@@ -226,4 +226,29 @@ public class DashboardController : ControllerBase
 
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
+
+    // ──────────────────────────────────────────────────────────
+    //  Subscription Analytics
+    // ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Get full subscription analytics dashboard (MRR, ARR, revenue breakdowns, churn).
+    /// Requires Entitlements module to be deployed (returns empty data if not).
+    /// </summary>
+    [HttpGet("subscriptions")]
+    [PermissionRequired("dashboard.view")]
+    [ProducesResponseType(
+        typeof(Entitlements.Application.DTOs.SubscriptionDashboardResponse),
+        StatusCodes.Status200OK
+    )]
+    [ResponseCache(Duration = 60, VaryByHeader = "Authorization")]
+    public async Task<IActionResult> GetSubscriptionDashboard(CancellationToken ct = default)
+    {
+        var query = new Entitlements.Application.Queries.GetSubscriptionDashboardQuery();
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
 }

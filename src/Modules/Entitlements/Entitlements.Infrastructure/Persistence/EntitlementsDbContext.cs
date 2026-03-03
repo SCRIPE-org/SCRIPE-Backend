@@ -34,6 +34,8 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<QuotaCounter> QuotaCounters => Set<QuotaCounter>();
     public DbSet<TrialNotification> TrialNotifications => Set<TrialNotification>();
     public DbSet<EditionVersion> EditionVersions => Set<EditionVersion>();
+    public DbSet<EditionPrice> EditionPrices => Set<EditionPrice>();
+    public DbSet<OverrideCostAdjustment> OverrideCostAdjustments => Set<OverrideCostAdjustment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

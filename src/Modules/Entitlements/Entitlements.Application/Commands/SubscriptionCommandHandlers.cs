@@ -85,6 +85,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly ITenantResourceCountProvider _resourceCountProvider;
     private readonly ITrialSnapshotRepository _snapshotRepo;
     private readonly IQuotaCounterProvisioner _quotaProvisioner;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -99,7 +100,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         ICurrentUser currentUser,
         ITenantResourceCountProvider resourceCountProvider,
         ITrialSnapshotRepository snapshotRepo,
-        IQuotaCounterProvisioner quotaProvisioner
+        IQuotaCounterProvisioner quotaProvisioner,
+        ISubscriptionPricingService pricingService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -115,6 +117,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _resourceCountProvider = resourceCountProvider;
         _snapshotRepo = snapshotRepo;
         _quotaProvisioner = quotaProvisioner;
+        _pricingService = pricingService;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -174,6 +177,15 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             request.EndDate
         );
 
+        // ── CALCULATE PRICING ──
+        var pricing = await _pricingService.CalculateAsync(
+            editionId,
+            request.Currency,
+            request.Type,
+            tenantId,
+            ct
+        );
+
         var subscription = new TenantSubscription
         {
             Id = Guid.NewGuid(),
@@ -189,6 +201,13 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             TrialEndsAt = request.Type == SubscriptionType.Trial ? calculatedEndDate : null,
             IsActive = true,
             ExpiryBehavior = request.ExpiryBehavior,
+            // ── Pricing fields ──
+            Currency = pricing.Currency,
+            BaseAmount = pricing.BaseAmount,
+            AdjustmentAmount = pricing.AdjustmentAmount,
+            TotalAmount = pricing.TotalAmount,
+            TotalAmountUsd = pricing.TotalAmountUsd,
+            ExchangeRateToUsd = pricing.ExchangeRateToUsd,
         };
 
         await _subscriptionRepo.AddAsync(subscription, ct);

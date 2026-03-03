@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using Core.Domain.Enums;
 
 namespace Entitlements.Domain.Entities;
 
@@ -54,6 +56,31 @@ public class TenantSubscription : AuditableEntity<Guid>
     /// <summary>Human-readable reason for suspension (e.g. "Late payment", "TOS violation").</summary>
     [MaxLength(500)]
     public string? SuspensionReason { get; set; }
+
+    // ── Pricing ──
+
+    /// <summary>Billing currency for this subscription.</summary>
+    public Currency Currency { get; set; } = Currency.USD;
+
+    /// <summary>Edition base price in the subscription currency (locked at subscription time).</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal BaseAmount { get; set; }
+
+    /// <summary>Sum of all override cost adjustments, converted to subscription currency.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal AdjustmentAmount { get; set; }
+
+    /// <summary>Final billed amount = BaseAmount + AdjustmentAmount.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal TotalAmount { get; set; }
+
+    /// <summary>TotalAmount converted to USD at subscription time. Used for dashboard normalization.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal TotalAmountUsd { get; set; }
+
+    /// <summary>Exchange rate from subscription Currency → USD at time of creation. Audit trail.</summary>
+    [Column(TypeName = "decimal(18,6)")]
+    public decimal ExchangeRateToUsd { get; set; } = 1.0m;
 
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;

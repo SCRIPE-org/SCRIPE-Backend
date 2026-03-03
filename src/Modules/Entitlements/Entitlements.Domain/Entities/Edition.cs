@@ -54,6 +54,7 @@ public class Edition : AuditableEntity<Guid>
     // ── Navigation ──
     public Edition? FallbackEdition { get; set; }
     public ICollection<EditionFeature> Features { get; set; } = new List<EditionFeature>();
+    public ICollection<EditionPrice> Prices { get; set; } = new List<EditionPrice>();
     public ICollection<TenantSubscription> Subscriptions { get; set; } =
         new List<TenantSubscription>();
     public ICollection<EditionVersion> Versions { get; set; } = new List<EditionVersion>();

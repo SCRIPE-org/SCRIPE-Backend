@@ -27,4 +27,7 @@ public class TenantFeatureOverride : AuditableEntity<Guid>
 
     // ── Navigation ──
     public Feature Feature { get; set; } = null!;
+
+    /// <summary>Optional cost impact for this override (1:1). May be null if override has no cost.</summary>
+    public OverrideCostAdjustment? CostAdjustment { get; set; }
 }

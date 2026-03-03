@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Messaging;
+using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands;
@@ -11,7 +12,8 @@ public sealed record AssignEditionCommand(
     string EditionId,
     SubscriptionType Type,
     DateTime? EndDate,
-    ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback
+    ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback,
+    Currency Currency = Currency.USD
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
@@ -22,7 +24,8 @@ public sealed record AssignEditionCommand(
 public sealed record ChangeEditionCommand(
     string TenantId,
     string NewEditionId,
-    SubscriptionType NewType
+    SubscriptionType NewType,
+    Currency? Currency = null
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];

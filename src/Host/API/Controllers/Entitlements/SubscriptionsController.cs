@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Localization;
+using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.DTOs;
@@ -54,7 +55,8 @@ public class SubscriptionsController : ControllerBase
             request.EditionId,
             request.Type,
             request.EndDate,
-            request.ExpiryBehavior
+            request.ExpiryBehavior,
+            request.Currency
         );
         var result = await _mediator.Send(command, ct);
 
@@ -90,7 +92,12 @@ public class SubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new ChangeEditionCommand(tenantId, request.EditionId, request.Type);
+        var command = new ChangeEditionCommand(
+            tenantId,
+            request.EditionId,
+            request.Type,
+            request.Currency
+        );
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -320,4 +327,66 @@ public class SubscriptionsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // PRICING OPERATIONS
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Change the billing currency for a tenant's active subscription. Recalculates all pricing.</summary>
+    [HttpPost("tenants/{tenantId}/subscription/change-currency")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChangeCurrency(
+        string tenantId,
+        [FromBody] ChangeCurrencyRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ChangeCurrencyCommand(tenantId, request.Currency);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent()
+            : result.Error.Type == Core.Application.Common.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Set a cost adjustment on a tenant feature override.</summary>
+    [HttpPut("overrides/{overrideId}/cost")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SetOverrideCost(
+        string overrideId,
+        [FromBody] SetOverrideCostRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new SetOverrideCostCommand(overrideId, request.AmountUsd, request.Reason);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Remove the cost adjustment from a tenant feature override.</summary>
+    [HttpDelete("overrides/{overrideId}/cost")]
+    [PermissionRequired("editions.assign")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RemoveOverrideCost(
+        string overrideId,
+        CancellationToken ct = default
+    )
+    {
+        var command = new RemoveOverrideCostCommand(overrideId);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+    }
 }
+
+/// <summary>Request body for changing billing currency.</summary>
+public sealed record ChangeCurrencyRequest(Currency Currency);
+
+/// <summary>Request body for setting override cost adjustment.</summary>
+public sealed record SetOverrideCostRequest(decimal AmountUsd, string? Reason);

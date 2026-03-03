@@ -167,4 +167,40 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             )
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetActiveBaseForTenantsAsync(
+        IEnumerable<Guid> tenantIds,
+        CancellationToken ct = default
+    )
+    {
+        var ids = tenantIds.ToList();
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .Where(s =>
+                ids.Contains(s.TenantId)
+                && (
+                    s.Type == SubscriptionType.Lifetime
+                    || s.Type == SubscriptionType.Monthly
+                    || s.Type == SubscriptionType.Yearly
+                )
+                && (
+                    s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
+                )
+                && !s.IsDeleted
+            )
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetAllActiveAsync(
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .Where(s =>
+                (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
+                && !s.IsDeleted
+            )
+            .ToListAsync(ct);
+    }
 }

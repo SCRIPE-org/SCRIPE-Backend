@@ -20,6 +20,7 @@ public sealed class GetTenantStatsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionPricingSummary _pricingSummary;
 
     public GetTenantStatsQueryHandler(
         ITenantRepository tenantRepository,
@@ -27,7 +28,8 @@ public sealed class GetTenantStatsQueryHandler
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionPricingSummary pricingSummary
     )
     {
         _tenantRepository = tenantRepository;
@@ -36,6 +38,7 @@ public sealed class GetTenantStatsQueryHandler
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
         _l = localizer;
+        _pricingSummary = pricingSummary;
     }
 
     public async Task<Result<TenantStatsResponse>> Handle(
@@ -75,12 +78,23 @@ public sealed class GetTenantStatsQueryHandler
         var subTenantsCount = await _tenantRepository.CountChildrenAsync(tenantId, ct);
         var permissionsCount = await _tenantRepository.CountAvailablePermissionsAsync(tenantId, ct);
 
+        // Fetch pricing data from Entitlements (via Core interface)
+        var pricing = await _pricingSummary.GetForTenantAsync(tenantId, ct);
+
         return new TenantStatsResponse
         {
             AdminsCount = adminsCount,
             RolesCount = rolesCount,
             SubTenantsCount = subTenantsCount,
             PermissionsCount = permissionsCount,
+            // Pricing fields (null if Entitlements module not deployed)
+            SubscriptionCurrency = pricing?.SubscriptionCurrency,
+            SubscriptionAmount = pricing?.TotalAmount,
+            SubscriptionAmountUsd = pricing?.TotalAmountUsd,
+            SubscriptionBillingCycle = pricing?.BillingCycle,
+            SubscriptionStatus = pricing?.SubscriptionStatus,
+            SubscriptionEndDate = pricing?.SubscriptionEndDate,
+            OverrideCount = pricing?.HasOverrideAdjustments == true ? 1 : 0,
         };
     }
 }

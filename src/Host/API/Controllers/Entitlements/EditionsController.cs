@@ -260,6 +260,86 @@ public class EditionsController : ControllerBase
 
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
+
+    // ── Edition Pricing Endpoints ──
+
+    /// <summary>Get all prices for an edition (all currencies and billing cycles).</summary>
+    [HttpGet("{editionId}/prices")]
+    [PermissionRequired("editions.view")]
+    [ProducesResponseType(
+        typeof(Entitlements.Application.DTOs.EditionPriceListResponse),
+        StatusCodes.Status200OK
+    )]
+    public async Task<IActionResult> GetEditionPrices(
+        string editionId,
+        CancellationToken ct = default
+    )
+    {
+        var query = new Entitlements.Application.Queries.GetEditionPricesQuery(editionId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>Batch set prices for an edition (replaces all existing).</summary>
+    [HttpPut("{editionId}/prices")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SetEditionPrices(
+        string editionId,
+        [FromBody] Entitlements.Application.DTOs.SetEditionPricesRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var priceEntries = request
+            .Prices.Select(p => new Entitlements.Application.Commands.EditionPriceEntry(
+                p.Currency,
+                p.BillingCycle,
+                p.Amount
+            ))
+            .ToList();
+
+        var command = new Entitlements.Application.Commands.SetEditionPricesCommand(
+            editionId,
+            priceEntries
+        );
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Preview price for an edition in a specific currency.</summary>
+    [HttpGet("{editionId}/prices/preview")]
+    [PermissionRequired("editions.view")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    public async Task<IActionResult> PreviewPrice(
+        string editionId,
+        [FromQuery] Core.Domain.Enums.Currency currency = Core.Domain.Enums.Currency.USD,
+        [FromQuery]
+            Entitlements.Domain.Entities.SubscriptionType type =
+            Entitlements.Domain.Entities.SubscriptionType.Monthly,
+        CancellationToken ct = default
+    )
+    {
+        var query = new Entitlements.Application.Queries.PreviewPriceQuery(
+            editionId,
+            currency,
+            type
+        );
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(
+                new
+                {
+                    amount = result.Value,
+                    currency = currency.ToString(),
+                    billingCycle = type.ToString(),
+                }
+            )
+            : NotFound(new { error = result.Error.Message });
+    }
 }
 
 /// <summary>Request body for setting a feature value.</summary>

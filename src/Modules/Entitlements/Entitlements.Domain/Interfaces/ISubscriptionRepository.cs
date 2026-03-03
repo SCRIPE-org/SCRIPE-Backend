@@ -51,4 +51,19 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
         Guid editionId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Get active base subscriptions for multiple tenants in one query (avoids N+1).
+    /// Used by ISubscriptionPricingSummary.GetForTenantsAsync for tenant list pages.
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetActiveBaseForTenantsAsync(
+        IEnumerable<Guid> tenantIds,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get ALL active subscriptions across all tenants (Active + Trialing).
+    /// Used for dashboard KPI calculations (MRR, subscriber counts).
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetAllActiveAsync(CancellationToken ct = default);
 }

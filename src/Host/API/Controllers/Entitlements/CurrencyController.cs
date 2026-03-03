@@ -1,0 +1,81 @@
+using Asp.Versioning;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Domain.Enums;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Queries;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers;
+
+/// <summary>
+/// Currency exchange rate endpoints — provides live rates for multi-currency pricing.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
+[BelongsToModule("Entitlements")]
+[Authorize]
+[AdminOnly]
+[EnableRateLimiting("per-user")]
+public class CurrencyController : ControllerBase
+{
+    private readonly IMediator _mediator;
+    private readonly ICurrencyExchangeService _exchangeService;
+
+    public CurrencyController(IMediator mediator, ICurrencyExchangeService exchangeService)
+    {
+        _mediator = mediator;
+        _exchangeService = exchangeService;
+    }
+
+    /// <summary>Get all exchange rates relative to a base currency.</summary>
+    [HttpGet("rates")]
+    [ProducesResponseType(typeof(Dictionary<string, decimal>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRates(
+        [FromQuery] Currency baseCurrency = Currency.USD,
+        CancellationToken ct = default
+    )
+    {
+        var query = new GetExchangeRatesQuery(baseCurrency);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Get the last time exchange rates were updated.</summary>
+    [HttpGet("rates/last-updated")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetLastUpdated()
+    {
+        var lastUpdated = await _exchangeService.GetLastUpdateTimeAsync();
+        return Ok(new { lastUpdated });
+    }
+
+    /// <summary>Force refresh exchange rates from external API.</summary>
+    [HttpPost("rates/refresh")]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RefreshRates()
+    {
+        await _exchangeService.RefreshRatesAsync();
+        return NoContent();
+    }
+
+    /// <summary>Get list of all supported currencies.</summary>
+    [HttpGet("supported")]
+    [ProducesResponseType(typeof(List<object>), StatusCodes.Status200OK)]
+    public IActionResult GetSupportedCurrencies()
+    {
+        var currencies = Enum.GetValues<Currency>()
+            .Select(c => new { code = c.ToString(), value = (int)c })
+            .ToList();
+
+        return Ok(currencies);
+    }
+}

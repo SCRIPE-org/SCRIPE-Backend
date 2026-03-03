@@ -20,5 +20,12 @@ public sealed record TenantResponse(
     int ChildCount,
     int AdminCount,
     string? EditionName,
-    DateTime? EditionEndDate
+    DateTime? EditionEndDate,
+    // ── Pricing (from Entitlements via ISubscriptionPricingSummary in Core) ──
+    string? SubscriptionCurrency = null,
+    decimal? SubscriptionAmount = null,
+    decimal? SubscriptionAmountUsd = null,
+    string? SubscriptionBillingCycle = null,
+    string? SubscriptionStatus = null,
+    bool HasOverrideAdjustments = false
 );
