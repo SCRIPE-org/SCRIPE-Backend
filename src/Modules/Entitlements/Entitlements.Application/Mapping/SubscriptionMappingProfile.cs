@@ -35,7 +35,14 @@ public class SubscriptionMappingProfile : Profile
                         src.DowngradedFromType?.ToString(),
                         src.DowngradedAt,
                         src.CreatedAt,
-                        src.ModifiedAt
+                        src.ModifiedAt,
+                        // ── Pricing ──
+                        src.Currency.ToString(),
+                        src.BaseAmount,
+                        src.AdjustmentAmount,
+                        src.TotalAmount,
+                        src.TotalAmountUsd,
+                        src.ExchangeRateToUsd
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<SubscriptionIdResolver>())
@@ -63,7 +70,11 @@ public class SubscriptionMappingProfile : Profile
                         src.DowngradedFromEdition?.Name,
                         src.DowngradedFromType?.ToString(),
                         src.DowngradedAt,
-                        src.CreatedAt
+                        src.CreatedAt,
+                        // ── Pricing ──
+                        src.Currency.ToString(),
+                        src.TotalAmount,
+                        src.TotalAmountUsd
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<SubscriptionIdResolver>())

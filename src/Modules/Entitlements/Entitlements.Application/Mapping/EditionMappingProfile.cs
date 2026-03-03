@@ -1,4 +1,5 @@
 using AutoMapper;
+using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 
@@ -75,7 +76,17 @@ public class EditionMappingProfile : Profile
                                 && ef.Value != "0"
                             )
                             : 0,
-                        src.CreatedAt
+                        src.CreatedAt,
+                        // BaseMonthlyPriceUsd: look up USD Monthly price from Prices nav
+                        src.Prices != null
+                            ? src
+                                .Prices.Where(p =>
+                                    p.Currency == Currency.USD
+                                    && p.BillingCycle == BillingCycle.Monthly
+                                )
+                                .Select(p => (decimal?)p.Amount)
+                                .FirstOrDefault()
+                            : null
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>());

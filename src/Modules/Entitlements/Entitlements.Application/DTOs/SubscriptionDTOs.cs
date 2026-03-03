@@ -19,7 +19,14 @@ public sealed record SubscriptionResponse(
     string? DowngradedFromType,
     DateTime? DowngradedAt,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    // ── Pricing ──
+    string Currency,
+    decimal BaseAmount,
+    decimal AdjustmentAmount,
+    decimal TotalAmount,
+    decimal TotalAmountUsd,
+    decimal ExchangeRateToUsd
 );
 
 /// <summary>Response DTO for subscription list items.</summary>
@@ -38,5 +45,9 @@ public sealed record SubscriptionListResponse(
     string? DowngradedFromEditionName,
     string? DowngradedFromType,
     DateTime? DowngradedAt,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    // ── Pricing ──
+    string Currency,
+    decimal TotalAmount,
+    decimal TotalAmountUsd
 );

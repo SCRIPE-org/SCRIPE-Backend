@@ -28,7 +28,8 @@ public sealed record EditionListResponse(
     bool IsRetired,
     string? FallbackEditionName,
     int FeatureCount,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    decimal? BaseMonthlyPriceUsd
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>

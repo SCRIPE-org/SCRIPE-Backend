@@ -187,6 +187,66 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.ToTable("EditionFeatures", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("Amount");
+
+                    b.Property<string>("BillingCycle")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("BillingCycle");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("Currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EditionId");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EditionId");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("EditionId", "Currency", "BillingCycle")
+                        .IsUnique();
+
+                    b.ToTable("EditionPrices", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -405,6 +465,73 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.ToTable("Features", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<decimal>("AmountUsd")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("AmountUsd");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<Guid>("OverrideId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OverrideId");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("OverrideId")
+                        .IsUnique();
+
+                    b.ToTable("OverrideCostAdjustments", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.QuotaCounter", b =>
                 {
                     b.Property<Guid>("Id")
@@ -579,6 +706,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<decimal>("AdjustmentAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("AdjustmentAmount");
+
+                    b.Property<decimal>("BaseAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("BaseAmount");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -586,6 +721,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("Currency");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
@@ -619,6 +760,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<DateTime?>("EndDate")
                         .HasColumnType("datetime2")
                         .HasColumnName("EndDate");
+
+                    b.Property<decimal>("ExchangeRateToUsd")
+                        .HasColumnType("decimal(18,6)")
+                        .HasColumnName("ExchangeRateToUsd");
 
                     b.Property<string>("ExpiryBehavior")
                         .IsRequired()
@@ -669,6 +814,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("TotalAmount");
+
+                    b.Property<decimal>("TotalAmountUsd")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("TotalAmountUsd");
 
                     b.Property<DateTime?>("TrialEndsAt")
                         .HasColumnType("datetime2")
@@ -887,6 +1040,17 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Navigation("Feature");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionPrice", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
+                        .WithMany("Prices")
+                        .HasForeignKey("EditionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Edition");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
@@ -896,6 +1060,17 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .IsRequired();
 
                     b.Navigation("Edition");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantFeatureOverride", "Override")
+                        .WithOne("CostAdjustment")
+                        .HasForeignKey("Entitlements.Domain.Entities.OverrideCostAdjustment", "OverrideId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Override");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
@@ -942,6 +1117,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                 {
                     b.Navigation("Features");
 
+                    b.Navigation("Prices");
+
                     b.Navigation("Subscriptions");
 
                     b.Navigation("Versions");
@@ -950,6 +1127,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
                 {
                     b.Navigation("EditionFeatures");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
+                {
+                    b.Navigation("CostAdjustment");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>

@@ -187,6 +187,66 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("EditionFeatures", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<string>("BillingCycle")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("BILLINGCYCLE");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITIONID");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EditionId");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("EditionId", "Currency", "BillingCycle")
+                        .IsUnique();
+
+                    b.ToTable("EditionPrices", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -405,6 +465,73 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("Features", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("AmountUsd")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("AMOUNTUSD");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("OverrideId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OVERRIDEID");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REASON");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("OverrideId")
+                        .IsUnique();
+
+                    b.ToTable("OverrideCostAdjustments", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.QuotaCounter", b =>
                 {
                     b.Property<Guid>("Id")
@@ -579,6 +706,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<decimal>("AdjustmentAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("ADJUSTMENTAMOUNT");
+
+                    b.Property<decimal>("BaseAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("BASEAMOUNT");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");
@@ -586,6 +721,12 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATEDBY");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
@@ -619,6 +760,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<DateTime?>("EndDate")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("ENDDATE");
+
+                    b.Property<decimal>("ExchangeRateToUsd")
+                        .HasColumnType("decimal(18,6)")
+                        .HasColumnName("EXCHANGERATETOUSD");
 
                     b.Property<string>("ExpiryBehavior")
                         .IsRequired()
@@ -669,6 +814,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANTID");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("TOTALAMOUNT");
+
+                    b.Property<decimal>("TotalAmountUsd")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("TOTALAMOUNTUSD");
 
                     b.Property<DateTime?>("TrialEndsAt")
                         .HasColumnType("TIMESTAMP")
@@ -887,6 +1040,17 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Feature");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionPrice", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
+                        .WithMany("Prices")
+                        .HasForeignKey("EditionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Edition");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
@@ -896,6 +1060,17 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("Edition");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.OverrideCostAdjustment", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantFeatureOverride", "Override")
+                        .WithOne("CostAdjustment")
+                        .HasForeignKey("Entitlements.Domain.Entities.OverrideCostAdjustment", "OverrideId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Override");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
@@ -942,6 +1117,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                 {
                     b.Navigation("Features");
 
+                    b.Navigation("Prices");
+
                     b.Navigation("Subscriptions");
 
                     b.Navigation("Versions");
@@ -950,6 +1127,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>
                 {
                     b.Navigation("EditionFeatures");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
+                {
+                    b.Navigation("CostAdjustment");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>

@@ -303,6 +303,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly IDowngradeImpactValidator _downgradeValidator;
     private readonly IQuotaCounterProvisioner _quotaProvisioner;
     private readonly IOverflowPolicyExecutor _overflowExecutor;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -319,7 +320,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         ITrialSnapshotRepository snapshotRepo,
         IDowngradeImpactValidator downgradeValidator,
         IQuotaCounterProvisioner quotaProvisioner,
-        IOverflowPolicyExecutor overflowExecutor
+        IOverflowPolicyExecutor overflowExecutor,
+        ISubscriptionPricingService pricingService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -337,6 +339,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _downgradeValidator = downgradeValidator;
         _quotaProvisioner = quotaProvisioner;
         _overflowExecutor = overflowExecutor;
+        _pricingService = pricingService;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -431,6 +434,17 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         // ── AUTO-CALCULATE EndDate for the new plan ──
         var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
 
+        // ── CALCULATE PRICING ──
+        var effectiveCurrency =
+            request.Currency ?? currentBase?.Currency ?? Core.Domain.Enums.Currency.USD;
+        var pricing = await _pricingService.CalculateAsync(
+            newEditionId,
+            effectiveCurrency,
+            request.NewType,
+            tenantId,
+            ct
+        );
+
         var newSubscription = new TenantSubscription
         {
             Id = Guid.NewGuid(),
@@ -445,6 +459,13 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             EndDate = calculatedEndDate,
             TrialEndsAt = request.NewType == SubscriptionType.Trial ? calculatedEndDate : null,
             IsActive = true,
+            // ── Pricing fields ──
+            Currency = pricing.Currency,
+            BaseAmount = pricing.BaseAmount,
+            AdjustmentAmount = pricing.AdjustmentAmount,
+            TotalAmount = pricing.TotalAmount,
+            TotalAmountUsd = pricing.TotalAmountUsd,
+            ExchangeRateToUsd = pricing.ExchangeRateToUsd,
         };
 
         await _subscriptionRepo.AddAsync(newSubscription, ct);
@@ -596,13 +617,15 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public ConvertTrialCommandHandler(
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionPricingService pricingService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -610,6 +633,7 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
         _l = localizer;
+        _pricingService = pricingService;
     }
 
     public async Task<Result> Handle(ConvertTrialCommand request, CancellationToken ct)
@@ -641,12 +665,29 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
+        // ── CALCULATE PRICING (trials had $0 pricing, now we need real pricing) ──
+        var pricing = await _pricingService.CalculateAsync(
+            subscription.EditionId,
+            subscription.Currency,
+            request.NewType,
+            tenantId,
+            ct
+        );
+
         // Convert: new type, new dates calculated from NOW, status becomes Active
         tracked.Type = request.NewType;
         tracked.Status = SubscriptionStatus.Active;
         tracked.StartDate = DateTime.UtcNow; // Restart the clock
         tracked.EndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
         tracked.TrialEndsAt = null; // Clear trial marker
+
+        // ── Pricing fields ──
+        tracked.Currency = pricing.Currency;
+        tracked.BaseAmount = pricing.BaseAmount;
+        tracked.AdjustmentAmount = pricing.AdjustmentAmount;
+        tracked.TotalAmount = pricing.TotalAmount;
+        tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+        tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);

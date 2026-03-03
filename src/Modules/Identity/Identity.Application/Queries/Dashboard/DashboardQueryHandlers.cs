@@ -18,6 +18,7 @@ public sealed class GetDashboardSummaryQueryHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ISubscriptionDashboardProvider _subscriptionDashboard;
 
     public GetDashboardSummaryQueryHandler(
         IAdminRepository adminRepository,
@@ -25,7 +26,8 @@ public sealed class GetDashboardSummaryQueryHandler
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
         IAuditLogRepository auditLogRepository,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        ISubscriptionDashboardProvider subscriptionDashboard
     )
     {
         _adminRepository = adminRepository;
@@ -34,6 +36,7 @@ public sealed class GetDashboardSummaryQueryHandler
         _roleRepository = roleRepository;
         _auditLogRepository = auditLogRepository;
         _dataScopeService = dataScopeService;
+        _subscriptionDashboard = subscriptionDashboard;
     }
 
     public async Task<Result<DashboardSummaryResponse>> Handle(
@@ -61,6 +64,9 @@ public sealed class GetDashboardSummaryQueryHandler
             .Where(s => s.EventType == AuditEventTypes.LoginFailed)
             .Sum(s => s.Count);
 
+        // ── Subscription KPIs (from Entitlements via Core interface) ──
+        var subKpis = await _subscriptionDashboard.GetKpisAsync(ct);
+
         return new DashboardSummaryResponse(
             TotalAdmins: totalAdmins,
             ActiveAdmins: activeAdmins,
@@ -70,7 +76,10 @@ public sealed class GetDashboardSummaryQueryHandler
             ActiveTenants: activeTenants,
             TotalRoles: totalRoles,
             LoginsToday: loginsToday,
-            FailedLogins24h: failedLogins24h
+            FailedLogins24h: failedLogins24h,
+            TotalMrrUsd: subKpis.TotalMrrUsd,
+            TotalActiveSubscriptions: subKpis.TotalActiveSubscriptions,
+            TrialSubscriptions: subKpis.TrialSubscriptions
         );
     }
 }
