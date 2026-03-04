@@ -103,6 +103,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "subscriptions-overview",
+                NameEn = "Subscriptions",
+                NameAr = "الاشتراكات",
+                Href = "/entitlements/subscriptions",
+                Icon = "CreditCard",
+                Order = 5,
+                ParentMenuItemId = dashboardGroupId,
+                Resource = "subscriptions",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             // ═══════════════════════════════════════════════════
             //  2. MAIN GROUP (identity, access & tenancy)
             // ═══════════════════════════════════════════════════
@@ -244,34 +258,6 @@ public static class MenuItemSeeder
                 Order = 2,
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "features",
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "pricing",
-                NameEn = "Pricing",
-                NameAr = "التسعير",
-                Href = "/entitlements/editions",
-                Icon = "DollarSign",
-                Order = 3,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "editions",
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "subscriptions-overview",
-                NameEn = "Subscriptions",
-                NameAr = "الاشتراكات",
-                Href = "/entitlements/subscriptions",
-                Icon = "CreditCard",
-                Order = 4,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "subscriptions",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
