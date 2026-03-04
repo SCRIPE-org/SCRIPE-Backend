@@ -27,5 +27,7 @@ public sealed record EditionVersionListResponse(
     string Status,
     DateTime? ScheduledAt,
     DateTime? CompletedAt,
+    int? CanaryPercentage,
+    string? PricingSnapshotJson,
     DateTime CreatedAt
 );

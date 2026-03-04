@@ -122,7 +122,9 @@ public sealed class GetAllSubscriptionsQueryHandler
                 TotalAmount: s.TotalAmount,
                 TotalAmountUsd: s.TotalAmountUsd,
                 BaseAmount: s.BaseAmount,
-                AdjustmentAmount: s.AdjustmentAmount
+                AdjustmentAmount: s.AdjustmentAmount,
+                AppliedPromoCode: s.AppliedPromoCode,
+                PromotionDiscount: s.PromotionDiscount
             ))
             .ToList();
 

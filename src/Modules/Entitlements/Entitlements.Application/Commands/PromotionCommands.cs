@@ -1,0 +1,49 @@
+using Core.Application.Messaging;
+
+namespace Entitlements.Application.Commands;
+
+/// <summary>Create a new promotion for an edition.</summary>
+public sealed record CreateEditionPromotionCommand(
+    string EditionId,
+    string Name,
+    string? Description,
+    string Type, // "Percentage" or "FixedAmount"
+    decimal DiscountValue,
+    string? DiscountCurrency, // Required for FixedAmount
+    int DurationDays,
+    string? ApplicableCycle, // "Monthly", "Yearly", etc. or null for all
+    string? PromoCode,
+    bool RequiresCode,
+    DateTime? ValidFrom,
+    DateTime? ValidUntil,
+    int? MaxRedemptions,
+    bool FirstTimeOnly
+) : ICommand<string>;
+
+/// <summary>Update a promotion.</summary>
+public sealed record UpdateEditionPromotionCommand(
+    string PromotionId,
+    string? Name,
+    string? Description,
+    bool? IsActive,
+    DateTime? ValidUntil,
+    int? MaxRedemptions
+) : ICommand;
+
+/// <summary>Delete a promotion (soft delete).</summary>
+public sealed record DeleteEditionPromotionCommand(string PromotionId) : ICommand;
+
+/// <summary>Validate a promo code for an edition (check existence, validity, limits).</summary>
+public sealed record ValidatePromoCodeCommand(string EditionId, string PromoCode)
+    : ICommand<PromoCodeValidationResult>;
+
+/// <summary>Result of promo code validation.</summary>
+public sealed record PromoCodeValidationResult(
+    bool IsValid,
+    string? ErrorMessage,
+    string? PromotionName,
+    string? DiscountType,
+    decimal DiscountValue,
+    string? DiscountCurrency,
+    int DurationDays
+);

@@ -21,11 +21,12 @@ internal static class SubscriptionDateHelper
 {
     /// <summary>
     /// Auto-calculate EndDate from SubscriptionType + optional explicit date.
-    /// Monthly→+1mo, Yearly→+1yr, Trial→+14d (or custom), Lifetime→null.
+    /// Monthly→+1mo, Yearly→+1yr, Trial→+trialDuration (or custom), Lifetime→null.
     /// </summary>
     public static DateTime? CalculateEndDate(
         SubscriptionType type,
-        DateTime? explicitEndDate = null
+        DateTime? explicitEndDate = null,
+        int trialDurationDays = 14
     )
     {
         var now = DateTime.UtcNow;
@@ -33,7 +34,7 @@ internal static class SubscriptionDateHelper
         {
             SubscriptionType.Monthly => now.AddMonths(1),
             SubscriptionType.Yearly => now.AddYears(1),
-            SubscriptionType.Trial => explicitEndDate ?? now.AddDays(14),
+            SubscriptionType.Trial => explicitEndDate ?? now.AddDays(trialDurationDays),
             SubscriptionType.Lifetime => null,
             SubscriptionType.AddOn => explicitEndDate,
             _ => explicitEndDate,
@@ -63,6 +64,31 @@ internal static class SubscriptionDateHelper
             _ => baseDate.AddMonths(1),
         };
     }
+
+    /// <summary>Validates that the requested billing type is allowed for this edition.</summary>
+    public static Error? ValidateBillingTypeAllowed(Edition edition, SubscriptionType type)
+    {
+        return type switch
+        {
+            SubscriptionType.Monthly when !edition.AllowMonthly => Error.Validation(
+                "BILLING_TYPE_NOT_ALLOWED",
+                "Monthly subscriptions are not available for this edition."
+            ),
+            SubscriptionType.Yearly when !edition.AllowYearly => Error.Validation(
+                "BILLING_TYPE_NOT_ALLOWED",
+                "Yearly subscriptions are not available for this edition."
+            ),
+            SubscriptionType.Lifetime when !edition.AllowLifetime => Error.Validation(
+                "BILLING_TYPE_NOT_ALLOWED",
+                "Lifetime subscriptions are not available for this edition."
+            ),
+            SubscriptionType.Trial when !edition.AllowTrial => Error.Validation(
+                "BILLING_TYPE_NOT_ALLOWED",
+                "Trial subscriptions are not available for this edition."
+            ),
+            _ => null,
+        };
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -86,6 +112,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly ITrialSnapshotRepository _snapshotRepo;
     private readonly IQuotaCounterProvisioner _quotaProvisioner;
     private readonly ISubscriptionPricingService _pricingService;
+    private readonly IEditionPromotionRepository _promoRepo;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -101,7 +128,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         ITenantResourceCountProvider resourceCountProvider,
         ITrialSnapshotRepository snapshotRepo,
         IQuotaCounterProvisioner quotaProvisioner,
-        ISubscriptionPricingService pricingService
+        ISubscriptionPricingService pricingService,
+        IEditionPromotionRepository promoRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -118,6 +146,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _snapshotRepo = snapshotRepo;
         _quotaProvisioner = quotaProvisioner;
         _pricingService = pricingService;
+        _promoRepo = promoRepo;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -138,6 +167,14 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 ErrorCodes.ValidationFailed,
                 "Cannot assign a retired edition."
             );
+
+        // ── Billing Type Validation (per-edition controls) ──
+        var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
+            edition,
+            request.Type
+        );
+        if (billingTypeError != null)
+            return billingTypeError;
 
         // ── Trial-once-per-edition validation ──
         if (request.Type == SubscriptionType.Trial)
@@ -174,7 +211,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         // ── AUTO-CALCULATE EndDate from Type ──
         var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(
             request.Type,
-            request.EndDate
+            request.EndDate,
+            edition.TrialDurationDays
         );
 
         // ── CALCULATE PRICING ──
@@ -185,6 +223,82 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             tenantId,
             ct
         );
+
+        // ── APPLY PROMO CODE (if provided) ──
+        Guid? appliedPromoId = null;
+        string? appliedPromoCode = null;
+        decimal promoDiscount = 0;
+
+        if (!string.IsNullOrWhiteSpace(request.PromoCode))
+        {
+            var promo = await _promoRepo.GetByPromoCodeAsync(editionId, request.PromoCode, ct);
+            if (promo == null)
+                return Error.Validation("INVALID_PROMO_CODE", "Invalid or expired promo code.");
+
+            var now = DateTime.UtcNow;
+            if (promo.ValidFrom.HasValue && now < promo.ValidFrom.Value)
+                return Error.Validation("PROMO_NOT_STARTED", "This promotion has not started yet.");
+            if (promo.ValidUntil.HasValue && now > promo.ValidUntil.Value)
+                return Error.Validation("PROMO_EXPIRED", "This promotion has expired.");
+            if (
+                promo.MaxRedemptions.HasValue
+                && promo.CurrentRedemptions >= promo.MaxRedemptions.Value
+            )
+                return Error.Validation(
+                    "PROMO_LIMIT_REACHED",
+                    "Promotion redemption limit reached."
+                );
+            if (promo.ApplicableCycle.HasValue)
+            {
+                var subBillingCycle = request.Type switch
+                {
+                    SubscriptionType.Monthly => BillingCycle.Monthly,
+                    SubscriptionType.Yearly => BillingCycle.Yearly,
+                    _ => (BillingCycle?)null,
+                };
+                if (subBillingCycle != promo.ApplicableCycle.Value)
+                    return Error.Validation(
+                        "PROMO_CYCLE_MISMATCH",
+                        $"This promotion only applies to {promo.ApplicableCycle} subscriptions."
+                    );
+            }
+
+            // ── FirstTimeOnly: only tenants with NO prior subs on this edition ──
+            if (promo.FirstTimeOnly)
+            {
+                var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+                var hasPriorSub = history.Any(s => s.EditionId == editionId);
+                if (hasPriorSub)
+                    return Error.Validation(
+                        "PROMO_FIRST_TIME_ONLY",
+                        "This promotion is only available for first-time subscribers to this edition."
+                    );
+            }
+
+            // ── Per-tenant duplicate: prevent same promo being used twice by same tenant ──
+            {
+                var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+                var alreadyUsed = history.Any(s => s.AppliedPromotionId == promo.Id);
+                if (alreadyUsed)
+                    return Error.Validation(
+                        "PROMO_ALREADY_USED",
+                        "This promotion has already been used on this tenant."
+                    );
+            }
+
+            // Calculate discount
+            if (promo.Type == PromotionType.Percentage)
+                promoDiscount = pricing.TotalAmount * (promo.DiscountValue / 100m);
+            else // FixedAmount
+                promoDiscount = Math.Min(promo.DiscountValue, pricing.TotalAmount);
+
+            promoDiscount = Math.Round(promoDiscount, 2);
+            appliedPromoId = promo.Id;
+            appliedPromoCode = promo.PromoCode;
+
+            // Increment redemption counter
+            promo.CurrentRedemptions++;
+        }
 
         var subscription = new TenantSubscription
         {
@@ -199,15 +313,23 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             StartDate = DateTime.UtcNow,
             EndDate = calculatedEndDate,
             TrialEndsAt = request.Type == SubscriptionType.Trial ? calculatedEndDate : null,
+            GracePeriodEndsAt =
+                calculatedEndDate.HasValue && edition.GracePeriodDays > 0
+                    ? calculatedEndDate.Value.AddDays(edition.GracePeriodDays)
+                    : null,
             IsActive = true,
             ExpiryBehavior = request.ExpiryBehavior,
             // ── Pricing fields ──
             Currency = pricing.Currency,
             BaseAmount = pricing.BaseAmount,
             AdjustmentAmount = pricing.AdjustmentAmount,
-            TotalAmount = pricing.TotalAmount,
-            TotalAmountUsd = pricing.TotalAmountUsd,
+            TotalAmount = pricing.TotalAmount - promoDiscount,
+            TotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd),
             ExchangeRateToUsd = pricing.ExchangeRateToUsd,
+            // ── Promotion tracking ──
+            AppliedPromotionId = appliedPromoId,
+            AppliedPromoCode = appliedPromoCode,
+            PromotionDiscount = promoDiscount,
         };
 
         await _subscriptionRepo.AddAsync(subscription, ct);
@@ -304,6 +426,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly IQuotaCounterProvisioner _quotaProvisioner;
     private readonly IOverflowPolicyExecutor _overflowExecutor;
     private readonly ISubscriptionPricingService _pricingService;
+    private readonly IEditionPromotionRepository _promoRepo;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -321,7 +444,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         IDowngradeImpactValidator downgradeValidator,
         IQuotaCounterProvisioner quotaProvisioner,
         IOverflowPolicyExecutor overflowExecutor,
-        ISubscriptionPricingService pricingService
+        ISubscriptionPricingService pricingService,
+        IEditionPromotionRepository promoRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -340,6 +464,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _quotaProvisioner = quotaProvisioner;
         _overflowExecutor = overflowExecutor;
         _pricingService = pricingService;
+        _promoRepo = promoRepo;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -360,6 +485,14 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 ErrorCodes.ValidationFailed,
                 "Cannot assign a retired edition."
             );
+
+        // ── Billing Type Validation (per-edition controls) ──
+        var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
+            newEdition,
+            request.NewType
+        );
+        if (billingTypeError != null)
+            return billingTypeError;
 
         // ── Downgrade Pre-Validation ──
         // Compare current resource counts against the new edition's limits.
@@ -432,7 +565,10 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         // If no active subscription (e.g. after cancel), we just assign a fresh one
 
         // ── AUTO-CALCULATE EndDate for the new plan ──
-        var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
+        var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(
+            request.NewType,
+            trialDurationDays: newEdition.TrialDurationDays
+        );
 
         // ── CALCULATE PRICING ──
         var effectiveCurrency =
@@ -444,6 +580,79 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             tenantId,
             ct
         );
+
+        // ── APPLY PROMO CODE (if provided) ──
+        Guid? appliedPromoId = null;
+        string? appliedPromoCode = null;
+        decimal promoDiscount = 0;
+
+        if (!string.IsNullOrWhiteSpace(request.PromoCode))
+        {
+            var promo = await _promoRepo.GetByPromoCodeAsync(newEditionId, request.PromoCode, ct);
+            if (promo == null)
+                return Error.Validation("INVALID_PROMO_CODE", "Invalid or expired promo code.");
+
+            var now = DateTime.UtcNow;
+            if (promo.ValidFrom.HasValue && now < promo.ValidFrom.Value)
+                return Error.Validation("PROMO_NOT_STARTED", "This promotion has not started yet.");
+            if (promo.ValidUntil.HasValue && now > promo.ValidUntil.Value)
+                return Error.Validation("PROMO_EXPIRED", "This promotion has expired.");
+            if (
+                promo.MaxRedemptions.HasValue
+                && promo.CurrentRedemptions >= promo.MaxRedemptions.Value
+            )
+                return Error.Validation(
+                    "PROMO_LIMIT_REACHED",
+                    "Promotion redemption limit reached."
+                );
+            if (promo.ApplicableCycle.HasValue)
+            {
+                var subBillingCycle = request.NewType switch
+                {
+                    SubscriptionType.Monthly => BillingCycle.Monthly,
+                    SubscriptionType.Yearly => BillingCycle.Yearly,
+                    _ => (BillingCycle?)null,
+                };
+                if (subBillingCycle != promo.ApplicableCycle.Value)
+                    return Error.Validation(
+                        "PROMO_CYCLE_MISMATCH",
+                        $"This promotion only applies to {promo.ApplicableCycle} subscriptions."
+                    );
+            }
+
+            // ── FirstTimeOnly: only tenants with NO prior subs on this edition ──
+            if (promo.FirstTimeOnly)
+            {
+                var promoHistory = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+                var hasPriorSub = promoHistory.Any(s => s.EditionId == newEditionId);
+                if (hasPriorSub)
+                    return Error.Validation(
+                        "PROMO_FIRST_TIME_ONLY",
+                        "This promotion is only available for first-time subscribers to this edition."
+                    );
+            }
+
+            // ── Per-tenant duplicate: prevent same promo being used twice by same tenant ──
+            {
+                var promoHistory = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+                var alreadyUsed = promoHistory.Any(s => s.AppliedPromotionId == promo.Id);
+                if (alreadyUsed)
+                    return Error.Validation(
+                        "PROMO_ALREADY_USED",
+                        "This promotion has already been used on this tenant."
+                    );
+            }
+
+            if (promo.Type == PromotionType.Percentage)
+                promoDiscount = pricing.TotalAmount * (promo.DiscountValue / 100m);
+            else
+                promoDiscount = Math.Min(promo.DiscountValue, pricing.TotalAmount);
+
+            promoDiscount = Math.Round(promoDiscount, 2);
+            appliedPromoId = promo.Id;
+            appliedPromoCode = promo.PromoCode;
+            promo.CurrentRedemptions++;
+        }
 
         var newSubscription = new TenantSubscription
         {
@@ -458,14 +667,22 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             StartDate = DateTime.UtcNow,
             EndDate = calculatedEndDate,
             TrialEndsAt = request.NewType == SubscriptionType.Trial ? calculatedEndDate : null,
+            GracePeriodEndsAt =
+                calculatedEndDate.HasValue && newEdition.GracePeriodDays > 0
+                    ? calculatedEndDate.Value.AddDays(newEdition.GracePeriodDays)
+                    : null,
             IsActive = true,
             // ── Pricing fields ──
             Currency = pricing.Currency,
             BaseAmount = pricing.BaseAmount,
             AdjustmentAmount = pricing.AdjustmentAmount,
-            TotalAmount = pricing.TotalAmount,
-            TotalAmountUsd = pricing.TotalAmountUsd,
+            TotalAmount = pricing.TotalAmount - promoDiscount,
+            TotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd),
             ExchangeRateToUsd = pricing.ExchangeRateToUsd,
+            // ── Promotion tracking ──
+            AppliedPromotionId = appliedPromoId,
+            AppliedPromoCode = appliedPromoCode,
+            PromotionDiscount = promoDiscount,
         };
 
         await _subscriptionRepo.AddAsync(newSubscription, ct);
@@ -544,6 +761,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
 public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubscriptionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
@@ -551,6 +769,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
 
     public RenewSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
+        IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
@@ -558,6 +777,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
     )
     {
         _subscriptionRepo = subscriptionRepo;
+        _editionRepo = editionRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
@@ -598,6 +818,13 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
         tracked.Status = SubscriptionStatus.Active; // Renewing always makes it Active
         tracked.TrialEndsAt = null; // Clear trial marker if was trialing
 
+        // Recalculate GracePeriodEndsAt based on new EndDate
+        var edition = await _editionRepo.GetByIdAsync(tracked.EditionId, ct);
+        tracked.GracePeriodEndsAt =
+            tracked.EndDate.HasValue && edition != null && edition.GracePeriodDays > 0
+                ? tracked.EndDate.Value.AddDays(edition.GracePeriodDays)
+                : null;
+
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
 
@@ -613,6 +840,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
 public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
@@ -621,6 +849,7 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
 
     public ConvertTrialCommandHandler(
         ISubscriptionRepository subscriptionRepo,
+        IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
@@ -629,6 +858,7 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
     )
     {
         _subscriptionRepo = subscriptionRepo;
+        _editionRepo = editionRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
@@ -688,6 +918,13 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
         tracked.TotalAmount = pricing.TotalAmount;
         tracked.TotalAmountUsd = pricing.TotalAmountUsd;
         tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
+
+        // Recalculate GracePeriodEndsAt for the paid plan
+        var edition = await _editionRepo.GetByIdAsync(tracked.EditionId, ct);
+        tracked.GracePeriodEndsAt =
+            tracked.EndDate.HasValue && edition != null && edition.GracePeriodDays > 0
+                ? tracked.EndDate.Value.AddDays(edition.GracePeriodDays)
+                : null;
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
@@ -1035,6 +1272,10 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             EndDate = endDate,
             IsActive = true,
             ExpiryBehavior = ExpiryBehavior.Fallback,
+            GracePeriodEndsAt =
+                endDate.HasValue && originalEdition.GracePeriodDays > 0
+                    ? endDate.Value.AddDays(originalEdition.GracePeriodDays)
+                    : null,
             // NO downgrade fields — clean restoration
         };
 

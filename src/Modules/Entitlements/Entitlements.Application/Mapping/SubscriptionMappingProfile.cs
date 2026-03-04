@@ -42,7 +42,10 @@ public class SubscriptionMappingProfile : Profile
                         src.AdjustmentAmount,
                         src.TotalAmount,
                         src.TotalAmountUsd,
-                        src.ExchangeRateToUsd
+                        src.ExchangeRateToUsd,
+                        // ── Promotion ──
+                        src.AppliedPromoCode,
+                        src.PromotionDiscount
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<SubscriptionIdResolver>())
@@ -74,7 +77,10 @@ public class SubscriptionMappingProfile : Profile
                         // ── Pricing ──
                         src.Currency.ToString(),
                         src.TotalAmount,
-                        src.TotalAmountUsd
+                        src.TotalAmountUsd,
+                        // ── Promotion ──
+                        src.AppliedPromoCode,
+                        src.PromotionDiscount
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<SubscriptionIdResolver>())

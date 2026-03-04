@@ -82,7 +82,15 @@ public class EditionsController : ControllerBase
             request.DisplayNameAr,
             request.Description,
             request.FallbackEditionId,
-            request.Features
+            request.Features,
+            request.AllowMonthly,
+            request.AllowYearly,
+            request.AllowLifetime,
+            request.AllowTrial,
+            request.TrialDurationDays,
+            request.TrialIsFree,
+            request.TrialDiscountPercent,
+            request.GracePeriodDays
         );
 
         var result = await _mediator.Send(command, ct);
@@ -117,7 +125,15 @@ public class EditionsController : ControllerBase
             request.DisplayNameAr,
             request.Description,
             request.FallbackEditionId,
-            request.OverflowPolicy
+            request.OverflowPolicy,
+            request.AllowMonthly,
+            request.AllowYearly,
+            request.AllowLifetime,
+            request.AllowTrial,
+            request.TrialDurationDays,
+            request.TrialIsFree,
+            request.TrialDiscountPercent,
+            request.GracePeriodDays
         );
 
         var result = await _mediator.Send(command, ct);
@@ -193,7 +209,8 @@ public class EditionsController : ControllerBase
         var command = new CreateEditionVersionCommand(
             editionId,
             request.ChangeNotes,
-            request.FeatureValues
+            request.FeatureValues,
+            request.PricingSnapshot
         );
         var result = await _mediator.Send(command, ct);
 
@@ -348,7 +365,8 @@ public sealed record SetEditionFeatureValueRequest(string Value);
 /// <summary>Request body for creating a version.</summary>
 public sealed record CreateEditionVersionRequest(
     string? ChangeNotes,
-    Dictionary<string, string>? FeatureValues = null
+    Dictionary<string, string>? FeatureValues = null,
+    List<PricingSnapshotItem>? PricingSnapshot = null
 );
 
 /// <summary>Request body for publishing a version.</summary>

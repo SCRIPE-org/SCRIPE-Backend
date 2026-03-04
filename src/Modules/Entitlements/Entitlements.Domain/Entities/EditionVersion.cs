@@ -37,6 +37,13 @@ public class EditionVersion : AuditableEntity<Guid>
     /// </summary>
     public string FeatureValuesJson { get; set; } = "{}";
 
+    /// <summary>
+    /// JSON snapshot of pricing at publish time. Null = no pricing change (keep current).
+    /// Format: [{ "currency": "USD", "billingCycle": "Monthly", "amount": 29.99 }, ...]
+    /// Follows Stripe's immutable Price pattern — existing subs keep old pricing (grandfathered).
+    /// </summary>
+    public string? PricingSnapshotJson { get; set; }
+
     /// <summary>When the rollout was completed (all tenants updated).</summary>
     public DateTime? CompletedAt { get; set; }
 

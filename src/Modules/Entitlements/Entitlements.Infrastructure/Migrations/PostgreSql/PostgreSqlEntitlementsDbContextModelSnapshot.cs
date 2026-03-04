@@ -29,6 +29,22 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AllowLifetime")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_lifetime");
+
+                    b.Property<bool>("AllowMonthly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_monthly");
+
+                    b.Property<bool>("AllowTrial")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_trial");
+
+                    b.Property<bool>("AllowYearly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_yearly");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -72,6 +88,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("fallback_edition_id");
 
+                    b.Property<int>("GracePeriodDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("grace_period_days");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -114,6 +134,18 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasDefaultValue("Block")
                         .HasColumnName("overflow_policy");
+
+                    b.Property<int>("TrialDiscountPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_discount_percent");
+
+                    b.Property<int>("TrialDurationDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_duration_days");
+
+                    b.Property<bool>("TrialIsFree")
+                        .HasColumnType("boolean")
+                        .HasColumnName("trial_is_free");
 
                     b.HasKey("Id");
 
@@ -247,6 +279,133 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.ToTable("EditionPrices", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApplicableCycle")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("applicable_cycle");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("CurrentRedemptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("current_redemptions");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DiscountCurrency")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("discount_currency");
+
+                    b.Property<decimal>("DiscountValue")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("discount_value");
+
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_days");
+
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edition_id");
+
+                    b.Property<bool>("FirstTimeOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("first_time_only");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<int?>("MaxRedemptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_redemptions");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("PromoCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("promo_code");
+
+                    b.Property<bool>("RequiresCode")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_code");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime?>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateTime?>("ValidUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EditionId");
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("EditionId", "PromoCode")
+                        .IsUnique()
+                        .HasFilter("[PromoCode] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.ToTable("EditionPromotions", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -316,6 +475,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<string>("PricingSnapshotJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("pricing_snapshot_json");
 
                     b.Property<Guid?>("PublishedBy")
                         .HasColumnType("uuid")
@@ -710,6 +874,15 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("adjustment_amount");
 
+                    b.Property<string>("AppliedPromoCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("applied_promo_code");
+
+                    b.Property<Guid?>("AppliedPromotionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("applied_promotion_id");
+
                     b.Property<decimal>("BaseAmount")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("base_amount");
@@ -795,6 +968,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<decimal>("PromotionDiscount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("promotion_discount");
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("timestamp with time zone")
@@ -1051,6 +1228,17 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Navigation("Edition");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
+                        .WithMany("Promotions")
+                        .HasForeignKey("EditionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Edition");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
@@ -1118,6 +1306,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Navigation("Features");
 
                     b.Navigation("Prices");
+
+                    b.Navigation("Promotions");
 
                     b.Navigation("Subscriptions");
 

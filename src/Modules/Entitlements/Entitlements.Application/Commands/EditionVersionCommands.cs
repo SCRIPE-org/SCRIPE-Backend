@@ -8,7 +8,9 @@ namespace Entitlements.Application.Commands;
 public sealed record CreateEditionVersionCommand(
     string EditionId,
     string? ChangeNotes,
-    Dictionary<string, string>? FeatureValues = null
+    Dictionary<string, string>? FeatureValues = null,
+    /// <summary>Optional pricing to attach to this version. Null = no pricing change.</summary>
+    List<PricingSnapshotItem>? PricingSnapshot = null
 ) : ICommand<string>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
@@ -45,3 +47,6 @@ public sealed record DirectApplyEditionFeaturesCommand(
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
 }
+
+/// <summary>DTO for pricing snapshot items attached to a version.</summary>
+public sealed record PricingSnapshotItem(string Currency, string BillingCycle, decimal Amount);

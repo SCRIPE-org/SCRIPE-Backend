@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<ITrialNotificationRepository, TrialNotificationRepository>();
         services.AddScoped<IEditionPriceRepository, EditionPriceRepository>();
         services.AddScoped<IOverrideCostRepository, OverrideCostRepository>();
+        services.AddScoped<IEditionPromotionRepository, EditionPromotionRepository>();
 
         // ── Services ──
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)

@@ -48,6 +48,51 @@ public class Edition : AuditableEntity<Guid>
     /// </summary>
     public OverflowPolicy OverflowPolicy { get; set; } = OverflowPolicy.Block;
 
+    // ── Billing Type Controls ──
+    // Per-edition toggles for allowed subscription types (like Stripe per-product Prices).
+
+    /// <summary>Whether Monthly subscriptions are allowed for this edition.</summary>
+    public bool AllowMonthly { get; set; } = true;
+
+    /// <summary>Whether Yearly subscriptions are allowed for this edition.</summary>
+    public bool AllowYearly { get; set; } = true;
+
+    /// <summary>Whether Lifetime (one-time purchase) is allowed for this edition.</summary>
+    public bool AllowLifetime { get; set; } = true;
+
+    /// <summary>Whether Trial subscriptions are allowed for this edition.</summary>
+    public bool AllowTrial { get; set; } = true;
+
+    // ── Trial Configuration ──
+    // Like Stripe trial_period_days (up to 730) + Chargebee end-of-trial action.
+
+    /// <summary>Trial duration in days (1–730). Default 14.</summary>
+    [Range(1, 730)]
+    public int TrialDurationDays { get; set; } = 14;
+
+    /// <summary>
+    /// If true, trial is completely free ($0).
+    /// If false, trial uses discounted pricing (see TrialDiscountPercent).
+    /// </summary>
+    public bool TrialIsFree { get; set; } = true;
+
+    /// <summary>
+    /// Discount percentage for paid trials (0–100). Only used when TrialIsFree=false.
+    /// E.g., 50 = "50% off during trial" (like Google's intro offers).
+    /// </summary>
+    [Range(0, 100)]
+    public int TrialDiscountPercent { get; set; } = 100;
+
+    // ── Grace Period ──
+    // Like Chargebee/Recurly dunning grace period.
+
+    /// <summary>
+    /// Days of grace after subscription expires before suspension/downgrade.
+    /// Default 0 = immediate action.
+    /// </summary>
+    [Range(0, 365)]
+    public int GracePeriodDays { get; set; } = 0;
+
     /// <summary>Current published version number. Starts at 1.</summary>
     public int CurrentVersion { get; set; } = 1;
 
@@ -58,4 +103,5 @@ public class Edition : AuditableEntity<Guid>
     public ICollection<TenantSubscription> Subscriptions { get; set; } =
         new List<TenantSubscription>();
     public ICollection<EditionVersion> Versions { get; set; } = new List<EditionVersion>();
+    public ICollection<EditionPromotion> Promotions { get; set; } = new List<EditionPromotion>();
 }

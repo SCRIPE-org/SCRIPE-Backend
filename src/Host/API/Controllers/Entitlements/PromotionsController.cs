@@ -1,0 +1,154 @@
+using Core.Application.Authorization;
+using Entitlements.Application.Commands;
+using Entitlements.Application.Queries;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers;
+
+/// <summary>
+/// Promotions management — Stripe-style Coupon + Promo Code pattern.
+/// Endpoints nested under editions: /api/v1/editions/{editionId}/promotions
+/// </summary>
+[ApiController]
+[Route("api/v1/editions/{editionId}/promotions")]
+[Authorize]
+public class PromotionsController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public PromotionsController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>Get all promotions for an edition.</summary>
+    [HttpGet]
+    [PermissionRequired("editions.view")]
+    [ProducesResponseType(typeof(List<EditionPromotionResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPromotions(string editionId, CancellationToken ct = default)
+    {
+        var query = new GetEditionPromotionsQuery(editionId);
+        var result = await _mediator.Send(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>Create a new promotion.</summary>
+    [HttpPost]
+    [PermissionRequired("editions.update")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    public async Task<IActionResult> CreatePromotion(
+        string editionId,
+        [FromBody] CreatePromotionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new CreateEditionPromotionCommand(
+            EditionId: editionId,
+            Name: request.Name,
+            Description: request.Description,
+            Type: request.Type,
+            DiscountValue: request.DiscountValue,
+            DiscountCurrency: request.DiscountCurrency,
+            DurationDays: request.DurationDays,
+            ApplicableCycle: request.ApplicableCycle,
+            PromoCode: request.PromoCode,
+            RequiresCode: request.RequiresCode,
+            ValidFrom: request.ValidFrom,
+            ValidUntil: request.ValidUntil,
+            MaxRedemptions: request.MaxRedemptions,
+            FirstTimeOnly: request.FirstTimeOnly
+        );
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess
+            ? Created(
+                $"/api/v1/editions/{editionId}/promotions/{result.Value}",
+                new { id = result.Value }
+            )
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Update a promotion (partial).</summary>
+    [HttpPut("{promotionId}")]
+    [PermissionRequired("editions.update")]
+    public async Task<IActionResult> UpdatePromotion(
+        string editionId,
+        string promotionId,
+        [FromBody] UpdatePromotionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new UpdateEditionPromotionCommand(
+            PromotionId: promotionId,
+            Name: request.Name,
+            Description: request.Description,
+            IsActive: request.IsActive,
+            ValidUntil: request.ValidUntil,
+            MaxRedemptions: request.MaxRedemptions
+        );
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Delete a promotion.</summary>
+    [HttpDelete("{promotionId}")]
+    [PermissionRequired("editions.update")]
+    public async Task<IActionResult> DeletePromotion(
+        string editionId,
+        string promotionId,
+        CancellationToken ct = default
+    )
+    {
+        var command = new DeleteEditionPromotionCommand(promotionId);
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Validate a promo code (before applying to subscription).</summary>
+    [HttpPost("validate-code")]
+    [PermissionRequired("editions.view")]
+    [ProducesResponseType(typeof(PromoCodeValidationResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ValidatePromoCode(
+        string editionId,
+        [FromBody] ValidatePromoCodeRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ValidatePromoCodeCommand(editionId, request.PromoCode);
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+}
+
+// ── Request DTOs ──
+
+public sealed record CreatePromotionRequest(
+    string Name,
+    string? Description,
+    string Type,
+    decimal DiscountValue,
+    string? DiscountCurrency,
+    int DurationDays,
+    string? ApplicableCycle,
+    string? PromoCode,
+    bool RequiresCode,
+    DateTime? ValidFrom,
+    DateTime? ValidUntil,
+    int? MaxRedemptions,
+    bool FirstTimeOnly
+);
+
+public sealed record UpdatePromotionRequest(
+    string? Name,
+    string? Description,
+    bool? IsActive,
+    DateTime? ValidUntil,
+    int? MaxRedemptions
+);
+
+public sealed record ValidatePromoCodeRequest(string PromoCode);

@@ -31,5 +31,8 @@ public sealed record GlobalSubscriptionItem(
     decimal TotalAmount,
     decimal TotalAmountUsd,
     decimal BaseAmount,
-    decimal AdjustmentAmount
+    decimal AdjustmentAmount,
+    // ── Promotion ──
+    string? AppliedPromoCode,
+    decimal PromotionDiscount
 );

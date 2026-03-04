@@ -9,7 +9,16 @@ public sealed record CreateEditionRequest(
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
     string? FallbackEditionId,
-    List<SetEditionFeatureRequest>? Features
+    List<SetEditionFeatureRequest>? Features,
+    // ── Billing Controls ──
+    bool AllowMonthly = true,
+    bool AllowYearly = true,
+    bool AllowLifetime = true,
+    bool AllowTrial = true,
+    int TrialDurationDays = 14,
+    bool TrialIsFree = true,
+    int TrialDiscountPercent = 100,
+    int GracePeriodDays = 0
 );
 
 /// <summary>Request DTO for updating an edition.</summary>
@@ -19,7 +28,16 @@ public sealed record UpdateEditionRequest(
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
     string? FallbackEditionId,
-    string? OverflowPolicy
+    string? OverflowPolicy,
+    // ── Billing Controls ──
+    bool? AllowMonthly = null,
+    bool? AllowYearly = null,
+    bool? AllowLifetime = null,
+    bool? AllowTrial = null,
+    int? TrialDurationDays = null,
+    bool? TrialIsFree = null,
+    int? TrialDiscountPercent = null,
+    int? GracePeriodDays = null
 );
 
 /// <summary>Request DTO for setting a feature value on an edition.</summary>

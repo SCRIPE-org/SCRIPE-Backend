@@ -106,6 +106,15 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             IsActive = true,
             // Tenant admin creates retail edition → scope to their tenant
             CreatedByTenantId = _currentUser.ClaimTenantId,
+            // ── Billing Controls ──
+            AllowMonthly = request.AllowMonthly,
+            AllowYearly = request.AllowYearly,
+            AllowLifetime = request.AllowLifetime,
+            AllowTrial = request.AllowTrial,
+            TrialDurationDays = request.TrialDurationDays,
+            TrialIsFree = request.TrialIsFree,
+            TrialDiscountPercent = request.TrialDiscountPercent,
+            GracePeriodDays = request.GracePeriodDays,
         };
 
         // Set fallback edition if provided
@@ -315,6 +324,24 @@ public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionC
                 edition.FallbackEditionId = fallbackId;
             }
         }
+
+        // ── Billing Controls (patch only if provided) ──
+        if (request.AllowMonthly.HasValue)
+            edition.AllowMonthly = request.AllowMonthly.Value;
+        if (request.AllowYearly.HasValue)
+            edition.AllowYearly = request.AllowYearly.Value;
+        if (request.AllowLifetime.HasValue)
+            edition.AllowLifetime = request.AllowLifetime.Value;
+        if (request.AllowTrial.HasValue)
+            edition.AllowTrial = request.AllowTrial.Value;
+        if (request.TrialDurationDays.HasValue)
+            edition.TrialDurationDays = request.TrialDurationDays.Value;
+        if (request.TrialIsFree.HasValue)
+            edition.TrialIsFree = request.TrialIsFree.Value;
+        if (request.TrialDiscountPercent.HasValue)
+            edition.TrialDiscountPercent = request.TrialDiscountPercent.Value;
+        if (request.GracePeriodDays.HasValue)
+            edition.GracePeriodDays = request.GracePeriodDays.Value;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

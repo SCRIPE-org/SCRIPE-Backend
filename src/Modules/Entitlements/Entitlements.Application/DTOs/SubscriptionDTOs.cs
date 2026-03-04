@@ -26,7 +26,10 @@ public sealed record SubscriptionResponse(
     decimal AdjustmentAmount,
     decimal TotalAmount,
     decimal TotalAmountUsd,
-    decimal ExchangeRateToUsd
+    decimal ExchangeRateToUsd,
+    // ── Promotion ──
+    string? AppliedPromoCode,
+    decimal PromotionDiscount
 );
 
 /// <summary>Response DTO for subscription list items.</summary>
@@ -49,5 +52,8 @@ public sealed record SubscriptionListResponse(
     // ── Pricing ──
     string Currency,
     decimal TotalAmount,
-    decimal TotalAmountUsd
+    decimal TotalAmountUsd,
+    // ── Promotion ──
+    string? AppliedPromoCode,
+    decimal PromotionDiscount
 );

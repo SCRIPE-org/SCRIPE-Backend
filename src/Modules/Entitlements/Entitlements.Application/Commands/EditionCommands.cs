@@ -12,7 +12,16 @@ public sealed record CreateEditionCommand(
     string? DisplayNameAr,
     string? Description,
     string? FallbackEditionId,
-    List<SetEditionFeatureRequest>? Features
+    List<SetEditionFeatureRequest>? Features,
+    // ── Billing Controls ──
+    bool AllowMonthly = true,
+    bool AllowYearly = true,
+    bool AllowLifetime = true,
+    bool AllowTrial = true,
+    int TrialDurationDays = 14,
+    bool TrialIsFree = true,
+    int TrialDiscountPercent = 100,
+    int GracePeriodDays = 0
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
@@ -27,7 +36,16 @@ public sealed record UpdateEditionCommand(
     string? DisplayNameAr,
     string? Description,
     string? FallbackEditionId,
-    string? OverflowPolicy
+    string? OverflowPolicy,
+    // ── Billing Controls ──
+    bool? AllowMonthly = null,
+    bool? AllowYearly = null,
+    bool? AllowLifetime = null,
+    bool? AllowTrial = null,
+    int? TrialDurationDays = null,
+    bool? TrialIsFree = null,
+    int? TrialDiscountPercent = null,
+    int? GracePeriodDays = null
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];

@@ -82,6 +82,19 @@ public class TenantSubscription : AuditableEntity<Guid>
     [Column(TypeName = "decimal(18,6)")]
     public decimal ExchangeRateToUsd { get; set; } = 1.0m;
 
+    // ── Promotion Tracking ──
+
+    /// <summary>ID of the promotion applied at subscription time (null = no promotion).</summary>
+    public Guid? AppliedPromotionId { get; set; }
+
+    /// <summary>Promo code used (for audit trail, preserved even if promotion is later deleted).</summary>
+    [MaxLength(50)]
+    public string? AppliedPromoCode { get; set; }
+
+    /// <summary>Discount amount from promotion (already factored into TotalAmount).</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal PromotionDiscount { get; set; }
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
     public Edition? DowngradedFromEdition { get; set; }

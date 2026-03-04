@@ -96,6 +96,11 @@ public sealed class CreateEditionVersionCommandHandler
             RolloutStrategy = RolloutStrategy.Immediate,
             Status = RolloutStatus.Draft,
             FeatureValuesJson = snapshotJson,
+            // ── Pricing Snapshot (Stripe-style immutable price versioning) ──
+            PricingSnapshotJson =
+                request.PricingSnapshot != null && request.PricingSnapshot.Count > 0
+                    ? JsonSerializer.Serialize(request.PricingSnapshot)
+                    : null,
             PublishedBy = _currentUser.Id,
         };
 
@@ -112,6 +117,7 @@ public sealed class PublishEditionVersionCommandHandler
 {
     private readonly IEditionRepository _editionRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionPriceRepository _priceRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
@@ -123,6 +129,7 @@ public sealed class PublishEditionVersionCommandHandler
     public PublishEditionVersionCommandHandler(
         IEditionRepository editionRepo,
         ISubscriptionRepository subscriptionRepo,
+        IEditionPriceRepository priceRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
@@ -134,6 +141,7 @@ public sealed class PublishEditionVersionCommandHandler
     {
         _editionRepo = editionRepo;
         _subscriptionRepo = subscriptionRepo;
+        _priceRepo = priceRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
@@ -185,6 +193,7 @@ public sealed class PublishEditionVersionCommandHandler
         {
             case RolloutStrategy.Immediate:
                 ApplyVersionToEdition(edition, version);
+                await ApplyPricingSnapshotAsync(edition.Id, version, ct);
                 version.Status = RolloutStatus.Completed;
                 version.CompletedAt = DateTime.UtcNow;
                 edition.CurrentVersion = version.VersionNumber;
@@ -268,6 +277,64 @@ public sealed class PublishEditionVersionCommandHandler
                 );
             }
         }
+    }
+
+    /// <summary>
+    /// If the version includes a pricing snapshot, replace the edition's current prices.
+    /// Existing active subscriptions are grandfathered (their BaseAmount is already locked on the TenantSubscription entity).
+    /// </summary>
+    private async Task ApplyPricingSnapshotAsync(
+        Guid editionId,
+        EditionVersion version,
+        CancellationToken ct
+    )
+    {
+        if (string.IsNullOrWhiteSpace(version.PricingSnapshotJson))
+            return;
+
+        var pricingItems = JsonSerializer.Deserialize<List<PricingSnapshotItem>>(
+            version.PricingSnapshotJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+        );
+        if (pricingItems == null || pricingItems.Count == 0)
+            return;
+
+        // Delete existing prices for this edition (they are replaced by the new version's pricing)
+        await _priceRepo.DeleteByEditionAsync(editionId, ct);
+
+        // Create new prices from the snapshot
+        foreach (var item in pricingItems)
+        {
+            if (
+                !Enum.TryParse<Core.Domain.Enums.Currency>(
+                    item.Currency,
+                    ignoreCase: true,
+                    out var currency
+                )
+            )
+                continue;
+            if (!Enum.TryParse<BillingCycle>(item.BillingCycle, ignoreCase: true, out var cycle))
+                continue;
+
+            await _priceRepo.UpsertAsync(
+                new EditionPrice
+                {
+                    Id = Guid.NewGuid(),
+                    EditionId = editionId,
+                    Currency = currency,
+                    BillingCycle = cycle,
+                    Amount = item.Amount,
+                },
+                ct
+            );
+        }
+
+        _logger.LogInformation(
+            "Applied pricing snapshot ({Count} prices) from version {VersionNumber} for edition {EditionId}",
+            pricingItems.Count,
+            version.VersionNumber,
+            editionId
+        );
     }
 
     private async Task SyncTenantsOnEditionAsync(Edition edition, CancellationToken ct)

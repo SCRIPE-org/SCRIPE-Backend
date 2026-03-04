@@ -143,6 +143,10 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
         builder.Property(s => s.TotalAmount).HasColumnType("decimal(18,2)");
         builder.Property(s => s.TotalAmountUsd).HasColumnType("decimal(18,2)");
         builder.Property(s => s.ExchangeRateToUsd).HasColumnType("decimal(18,6)");
+
+        // Promotion tracking
+        builder.Property(s => s.AppliedPromoCode).HasMaxLength(50);
+        builder.Property(s => s.PromotionDiscount).HasColumnType("decimal(18,2)");
     }
 }
 
@@ -231,6 +235,7 @@ public class EditionVersionConfiguration : IEntityTypeConfiguration<EditionVersi
         builder.Property(v => v.RolloutStrategy).HasConversion<string>().HasMaxLength(50);
         builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(50);
         builder.Property(v => v.FeatureValuesJson).IsRequired();
+        builder.Property(v => v.PricingSnapshotJson).HasMaxLength(8000);
 
         // Indexes
         builder.HasIndex(v => new { v.EditionId, v.VersionNumber }).IsUnique();
@@ -284,5 +289,40 @@ public class OverrideCostAdjustmentConfiguration : IEntityTypeConfiguration<Over
         // 1:1 with TenantFeatureOverride
         builder.HasIndex(a => a.OverrideId).IsUnique();
         builder.HasIndex(a => a.IsDeleted);
+    }
+}
+
+public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPromotion>
+{
+    public void Configure(EntityTypeBuilder<EditionPromotion> builder)
+    {
+        builder.ToTable("EditionPromotions");
+        builder.HasKey(p => p.Id);
+
+        builder.Property(p => p.Name).IsRequired().HasMaxLength(200);
+        builder.Property(p => p.Description).HasMaxLength(500);
+        builder.Property(p => p.Type).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.DiscountValue).HasColumnType("decimal(18,2)");
+        builder.Property(p => p.DiscountCurrency).HasConversion<string>().HasMaxLength(10);
+        builder.Property(p => p.ApplicableCycle).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.PromoCode).HasMaxLength(50);
+
+        // FK: Edition → Promotions
+        builder
+            .HasOne(p => p.Edition)
+            .WithMany(e => e.Promotions)
+            .HasForeignKey(p => p.EditionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Indexes
+        builder.HasIndex(p => p.EditionId);
+        builder.HasIndex(p => p.IsActive);
+        builder.HasIndex(p => p.IsDeleted);
+
+        // Unique promo code per edition (filtered — only non-null codes)
+        builder
+            .HasIndex(p => new { p.EditionId, p.PromoCode })
+            .IsUnique()
+            .HasFilter("[PromoCode] IS NOT NULL AND [IsDeleted] = 0");
     }
 }

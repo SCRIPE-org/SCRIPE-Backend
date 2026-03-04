@@ -29,6 +29,22 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<bool>("AllowLifetime")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOWLIFETIME");
+
+                    b.Property<bool>("AllowMonthly")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOWMONTHLY");
+
+                    b.Property<bool>("AllowTrial")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOWTRIAL");
+
+                    b.Property<bool>("AllowYearly")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOWYEARLY");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");
@@ -72,6 +88,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("FALLBACKEDITIONID");
 
+                    b.Property<int>("GracePeriodDays")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("GRACEPERIODDAYS");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
@@ -114,6 +134,18 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NVARCHAR2(50)")
                         .HasDefaultValue("Block")
                         .HasColumnName("OVERFLOWPOLICY");
+
+                    b.Property<int>("TrialDiscountPercent")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIALDISCOUNTPERCENT");
+
+                    b.Property<int>("TrialDurationDays")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIALDURATIONDAYS");
+
+                    b.Property<bool>("TrialIsFree")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("TRIALISFREE");
 
                     b.HasKey("Id");
 
@@ -247,6 +279,133 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("EditionPrices", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("ApplicableCycle")
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("APPLICABLECYCLE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<int>("CurrentRedemptions")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CURRENTREDEMPTIONS");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<string>("DiscountCurrency")
+                        .HasMaxLength(10)
+                        .HasColumnType("NVARCHAR2(10)")
+                        .HasColumnName("DISCOUNTCURRENCY");
+
+                    b.Property<decimal>("DiscountValue")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("DISCOUNTVALUE");
+
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("DURATIONDAYS");
+
+                    b.Property<Guid>("EditionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITIONID");
+
+                    b.Property<bool>("FirstTimeOnly")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("FIRSTTIMEONLY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<int?>("MaxRedemptions")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAXREDEMPTIONS");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("PromoCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("PROMOCODE");
+
+                    b.Property<bool>("RequiresCode")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("REQUIRESCODE");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("TYPE");
+
+                    b.Property<DateTime?>("ValidFrom")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("VALIDFROM");
+
+                    b.Property<DateTime?>("ValidUntil")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("VALIDUNTIL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EditionId");
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("EditionId", "PromoCode")
+                        .IsUnique()
+                        .HasFilter("[PromoCode] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.ToTable("EditionPromotions", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -316,6 +475,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<string>("PricingSnapshotJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("PRICINGSNAPSHOTJSON");
 
                     b.Property<Guid?>("PublishedBy")
                         .HasColumnType("RAW(16)")
@@ -710,6 +874,15 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("ADJUSTMENTAMOUNT");
 
+                    b.Property<string>("AppliedPromoCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("APPLIEDPROMOCODE");
+
+                    b.Property<Guid?>("AppliedPromotionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("APPLIEDPROMOTIONID");
+
                     b.Property<decimal>("BaseAmount")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("BASEAMOUNT");
@@ -795,6 +968,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<decimal>("PromotionDiscount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("PROMOTIONDISCOUNT");
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("TIMESTAMP")
@@ -1051,6 +1228,17 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Edition");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionPromotion", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
+                        .WithMany("Promotions")
+                        .HasForeignKey("EditionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Edition");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionVersion", b =>
                 {
                     b.HasOne("Entitlements.Domain.Entities.Edition", "Edition")
@@ -1118,6 +1306,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Features");
 
                     b.Navigation("Prices");
+
+                    b.Navigation("Promotions");
 
                     b.Navigation("Subscriptions");
 

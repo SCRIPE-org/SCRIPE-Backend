@@ -21,6 +21,9 @@ public sealed record AssignEditionRequest
 
     /// <summary>Billing currency for this subscription. Default: USD.</summary>
     public Currency Currency { get; init; } = Currency.USD;
+
+    /// <summary>Optional promo code to apply a discount at subscription time.</summary>
+    public string? PromoCode { get; init; }
 }
 
 /// <summary>Request body for changing a tenant's edition.</summary>
@@ -35,6 +38,9 @@ public sealed record ChangeEditionRequest
 
     /// <summary>Optional currency override. If null, keeps the current subscription currency.</summary>
     public Currency? Currency { get; init; }
+
+    /// <summary>Optional promo code to apply a discount at subscription time.</summary>
+    public string? PromoCode { get; init; }
 }
 
 /// <summary>Request body for renewing a subscription.</summary>

@@ -36,6 +36,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<EditionVersion> EditionVersions => Set<EditionVersion>();
     public DbSet<EditionPrice> EditionPrices => Set<EditionPrice>();
     public DbSet<OverrideCostAdjustment> OverrideCostAdjustments => Set<OverrideCostAdjustment>();
+    public DbSet<EditionPromotion> EditionPromotions => Set<EditionPromotion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

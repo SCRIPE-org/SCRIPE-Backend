@@ -49,7 +49,16 @@ public class EditionMappingProfile : Profile
                             src.Features.Where(ef => !ef.IsDeleted)
                         ),
                         src.CreatedAt,
-                        src.ModifiedAt
+                        src.ModifiedAt,
+                        // ── Billing Controls ──
+                        src.AllowMonthly,
+                        src.AllowYearly,
+                        src.AllowLifetime,
+                        src.AllowTrial,
+                        src.TrialDurationDays,
+                        src.TrialIsFree,
+                        src.TrialDiscountPercent,
+                        src.GracePeriodDays
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>())
@@ -86,7 +95,12 @@ public class EditionMappingProfile : Profile
                                 )
                                 .Select(p => (decimal?)p.Amount)
                                 .FirstOrDefault()
-                            : null
+                            : null,
+                        // Billing Controls
+                        src.AllowMonthly,
+                        src.AllowYearly,
+                        src.AllowLifetime,
+                        src.AllowTrial
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>());

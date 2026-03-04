@@ -56,7 +56,8 @@ public class SubscriptionsController : ControllerBase
             request.Type,
             request.EndDate,
             request.ExpiryBehavior,
-            request.Currency
+            request.Currency,
+            request.PromoCode
         );
         var result = await _mediator.Send(command, ct);
 
@@ -96,7 +97,8 @@ public class SubscriptionsController : ControllerBase
             tenantId,
             request.EditionId,
             request.Type,
-            request.Currency
+            request.Currency,
+            request.PromoCode
         );
         var result = await _mediator.Send(command, ct);
 

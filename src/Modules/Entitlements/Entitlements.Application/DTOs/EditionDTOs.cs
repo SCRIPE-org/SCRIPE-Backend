@@ -15,7 +15,16 @@ public sealed record EditionResponse(
     string OverflowPolicy,
     List<EditionFeatureDto> Features,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    // ── Billing Controls ──
+    bool AllowMonthly,
+    bool AllowYearly,
+    bool AllowLifetime,
+    bool AllowTrial,
+    int TrialDurationDays,
+    bool TrialIsFree,
+    int TrialDiscountPercent,
+    int GracePeriodDays
 );
 
 /// <summary>Response DTO for edition list items.</summary>
@@ -29,7 +38,12 @@ public sealed record EditionListResponse(
     string? FallbackEditionName,
     int FeatureCount,
     DateTime CreatedAt,
-    decimal? BaseMonthlyPriceUsd
+    decimal? BaseMonthlyPriceUsd,
+    // ── Billing Controls ──
+    bool AllowMonthly,
+    bool AllowYearly,
+    bool AllowLifetime,
+    bool AllowTrial
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>

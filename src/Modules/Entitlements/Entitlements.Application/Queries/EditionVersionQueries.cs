@@ -56,6 +56,8 @@ public sealed class GetEditionVersionsQueryHandler
                 v.Status.ToString(),
                 v.ScheduledAt,
                 v.CompletedAt,
+                v.CanaryPercentage,
+                v.PricingSnapshotJson,
                 v.CreatedAt
             ))
             .ToList();
