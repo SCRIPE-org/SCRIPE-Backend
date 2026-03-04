@@ -18,6 +18,7 @@ public sealed record GetAllSubscriptionsQuery() : IQuery<List<GlobalSubscription
 public sealed record GlobalSubscriptionItem(
     string Id,
     string TenantId,
+    string TenantName,
     string EditionId,
     string EditionName,
     string Type,

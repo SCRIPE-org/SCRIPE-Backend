@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
+using Identity.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries;
 
@@ -87,14 +88,17 @@ public sealed class GetAllSubscriptionsQueryHandler
     : IQueryHandler<GetAllSubscriptionsQuery, List<GlobalSubscriptionItem>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ITenantRepository _tenantRepo;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetAllSubscriptionsQueryHandler(
         ISubscriptionRepository subscriptionRepo,
+        ITenantRepository tenantRepo,
         IIdEncryptionService idEncryption
     )
     {
         _subscriptionRepo = subscriptionRepo;
+        _tenantRepo = tenantRepo;
         _idEncryption = idEncryption;
     }
 
@@ -105,10 +109,16 @@ public sealed class GetAllSubscriptionsQueryHandler
     {
         var subscriptions = await _subscriptionRepo.GetAllActiveAsync(ct);
 
+        // Batch-resolve tenant names to avoid N+1
+        var tenantIds = subscriptions.Select(s => s.TenantId).Distinct().ToList();
+        var tenants = await _tenantRepo.FindAsync(t => tenantIds.Contains(t.Id), ct);
+        var tenantNameMap = tenants.ToDictionary(t => t.Id, t => t.Name);
+
         var items = subscriptions
             .Select(s => new GlobalSubscriptionItem(
                 Id: _idEncryption.Encrypt(s.Id),
                 TenantId: _idEncryption.Encrypt(s.TenantId),
+                TenantName: tenantNameMap.GetValueOrDefault(s.TenantId, "Unknown"),
                 EditionId: _idEncryption.Encrypt(s.EditionId),
                 EditionName: s.Edition?.Name ?? "Unknown",
                 Type: s.Type.ToString(),

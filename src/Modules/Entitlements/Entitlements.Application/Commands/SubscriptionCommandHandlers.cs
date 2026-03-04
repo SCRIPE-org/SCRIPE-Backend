@@ -254,6 +254,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 {
                     SubscriptionType.Monthly => BillingCycle.Monthly,
                     SubscriptionType.Yearly => BillingCycle.Yearly,
+                    SubscriptionType.Lifetime => BillingCycle.Lifetime,
                     _ => (BillingCycle?)null,
                 };
                 if (subBillingCycle != promo.ApplicableCycle.Value)
@@ -611,6 +612,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 {
                     SubscriptionType.Monthly => BillingCycle.Monthly,
                     SubscriptionType.Yearly => BillingCycle.Yearly,
+                    SubscriptionType.Lifetime => BillingCycle.Lifetime,
                     _ => (BillingCycle?)null,
                 };
                 if (subBillingCycle != promo.ApplicableCycle.Value)
