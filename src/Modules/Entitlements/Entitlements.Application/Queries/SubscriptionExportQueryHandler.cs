@@ -1,0 +1,185 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.DTOs;
+using Core.Application.Messaging;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Interfaces;
+using Identity.Domain.Interfaces;
+
+namespace Entitlements.Application.Queries;
+
+/// <summary>
+/// Handler for ExportSubscriptionsQuery — builds export data and delegates to ISubscriptionExportService.
+/// </summary>
+public sealed class ExportSubscriptionsQueryHandler
+    : IQueryHandler<ExportSubscriptionsQuery, ExportResult>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ITenantRepository _tenantRepo;
+    private readonly ISubscriptionExportService _exportService;
+    private readonly ICurrentUser _currentUser;
+
+    public ExportSubscriptionsQueryHandler(
+        ISubscriptionRepository subscriptionRepo,
+        ITenantRepository tenantRepo,
+        ISubscriptionExportService exportService,
+        ICurrentUser currentUser
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _tenantRepo = tenantRepo;
+        _exportService = exportService;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<ExportResult>> Handle(
+        ExportSubscriptionsQuery request,
+        CancellationToken ct
+    )
+    {
+        var format = (request.Format ?? "excel").ToLowerInvariant();
+        if (format is not ("csv" or "excel" or "pdf"))
+            return Result.Failure<ExportResult>(
+                new Error("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
+            );
+
+        // Fetch all active subscriptions
+        var subscriptions = await _subscriptionRepo.GetAllActiveAsync(ct);
+
+        // Apply optional filters
+        var filtered = subscriptions.AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(request.StatusFilter) && request.StatusFilter != "all")
+        {
+            filtered = filtered.Where(s =>
+                s.Status.ToString().Equals(request.StatusFilter, StringComparison.OrdinalIgnoreCase)
+            );
+        }
+        if (!string.IsNullOrWhiteSpace(request.TypeFilter) && request.TypeFilter != "all")
+        {
+            filtered = filtered.Where(s =>
+                s.Type.ToString().Equals(request.TypeFilter, StringComparison.OrdinalIgnoreCase)
+            );
+        }
+        var filteredList = filtered.ToList();
+
+        // Batch-resolve tenant names
+        var tenantIds = filteredList.Select(s => s.TenantId).Distinct().ToList();
+        var tenants = await _tenantRepo.FindAsync(t => tenantIds.Contains(t.Id), ct);
+        var tenantNameMap = tenants.ToDictionary(t => t.Id, t => t.Name);
+
+        // Build export rows
+        var rows = filteredList
+            .Select(
+                (s, idx) =>
+                    new SubscriptionExportRow(
+                        Index: idx + 1,
+                        TenantName: tenantNameMap.GetValueOrDefault(s.TenantId, "Unknown"),
+                        EditionName: s.Edition?.Name ?? "Unknown",
+                        Status: s.Status.ToString(),
+                        Type: s.Type.ToString(),
+                        Currency: s.Currency.ToString(),
+                        TotalAmount: s.TotalAmount,
+                        TotalAmountUsd: s.TotalAmountUsd,
+                        BaseAmount: s.BaseAmount,
+                        AdjustmentAmount: s.AdjustmentAmount,
+                        PromoCode: s.AppliedPromoCode,
+                        PromotionDiscount: s.PromotionDiscount,
+                        StartDate: s.StartDate,
+                        EndDate: s.EndDate,
+                        IsDowngraded: s.DowngradedFromEditionId != null,
+                        ExpiryBehavior: s.ExpiryBehavior.ToString(),
+                        CreatedAt: s.CreatedAt
+                    )
+            )
+            .ToList();
+
+        // Compute MRR helper
+        static decimal CalcMrr(SubscriptionExportRow r)
+        {
+            if (r.Type == "Lifetime")
+                return 0;
+            if (r.Type == "Yearly")
+                return r.TotalAmountUsd / 12;
+            return r.TotalAmountUsd;
+        }
+
+        // Compute KPIs
+        var activeCount = rows.Count(r => r.Status == "Active");
+        var trialingCount = rows.Count(r => r.Status == "Trialing");
+        var suspendedCount = rows.Count(r => r.Status == "Suspended");
+        var canceledCount = rows.Count(r => r.Status == "Canceled");
+        var totalMrr = rows.Sum(CalcMrr);
+        var totalRevenue = rows.Sum(r => r.TotalAmountUsd);
+
+        // Distributions
+        var statusDist = rows.GroupBy(r => r.Status)
+            .Select(g => new StatusDistribution(
+                g.Key,
+                g.Count(),
+                rows.Count > 0 ? Math.Round(g.Count() * 100.0 / rows.Count, 1) : 0
+            ))
+            .OrderByDescending(d => d.Count)
+            .ToList();
+
+        var typeDist = rows.GroupBy(r => r.Type)
+            .Select(g => new TypeDistribution(
+                g.Key,
+                g.Count(),
+                rows.Count > 0 ? Math.Round(g.Count() * 100.0 / rows.Count, 1) : 0
+            ))
+            .OrderByDescending(d => d.Count)
+            .ToList();
+
+        var currencyDist = rows.GroupBy(r => r.Currency)
+            .Select(g => new CurrencyDistribution(g.Key, g.Count(), g.Sum(r => r.TotalAmount)))
+            .OrderByDescending(d => d.Count)
+            .ToList();
+
+        var editionDist = rows.GroupBy(r => r.EditionName)
+            .Select(g => new EditionDistribution(g.Key, g.Count(), g.Sum(r => r.TotalAmountUsd)))
+            .OrderByDescending(d => d.TotalRevenue)
+            .ToList();
+
+        var exportData = new SubscriptionExportData
+        {
+            FilterStatus = request.StatusFilter,
+            FilterType = request.TypeFilter,
+            DisplayCurrency = request.DisplayCurrency,
+            GeneratedAt = DateTime.UtcNow,
+            GeneratedBy = _currentUser.Username,
+            Rows = rows,
+            TotalSubscriptions = rows.Count,
+            ActiveCount = activeCount,
+            TrialingCount = trialingCount,
+            SuspendedCount = suspendedCount,
+            CanceledCount = canceledCount,
+            TotalMRR = totalMrr,
+            TotalRevenue = totalRevenue,
+            StatusDistribution = statusDist,
+            TypeDistribution = typeDist,
+            CurrencyDistribution = currencyDist,
+            EditionDistribution = editionDist,
+        };
+
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+        return format switch
+        {
+            "excel" => new ExportResult(
+                await _exportService.GenerateExcelAsync(exportData, ct),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"subscriptions-export-{timestamp}.xlsx"
+            ),
+            "pdf" => new ExportResult(
+                await _exportService.GeneratePdfAsync(exportData, ct),
+                "text/html",
+                $"subscriptions-export-{timestamp}.html"
+            ),
+            _ => new ExportResult(
+                await _exportService.GenerateCsvAsync(exportData, ct),
+                "text/csv",
+                $"subscriptions-export-{timestamp}.csv"
+            ),
+        };
+    }
+}

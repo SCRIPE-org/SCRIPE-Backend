@@ -103,6 +103,9 @@ public static class DependencyInjection
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();
         services.AddScoped<IOverflowPolicyExecutor, OverflowPolicyExecutor>();
 
+        // ── Export Service ──
+        services.AddScoped<ISubscriptionExportService, SubscriptionExportService>();
+
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();
 

@@ -344,6 +344,27 @@ public class SubscriptionsController : ControllerBase
             : BadRequest(new { error = result.Error.Message });
     }
 
+    /// <summary>Export subscriptions as Excel/CSV/PDF with optional filters.</summary>
+    [HttpGet("subscriptions/export")]
+    [PermissionRequired("subscriptions.view")]
+    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportSubscriptions(
+        [FromQuery] string format = "excel",
+        [FromQuery] string? status = null,
+        [FromQuery] string? type = null,
+        [FromQuery] string? currency = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = new ExportSubscriptionsQuery(format, status, type, currency);
+        var result = await _mediator.Send(query, ct);
+
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // PRICING OPERATIONS
     // ═══════════════════════════════════════════════════════════════
