@@ -39,6 +39,20 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
+    /// <summary>
+    /// Get display symbol for a currency code.
+    /// </summary>
+    private static string CurrencySymbol(string? currencyCode) =>
+        (currencyCode ?? "USD") switch
+        {
+            "USD" => "$",
+            "EUR" => "€",
+            "GBP" => "£",
+            "TRY" => "₺",
+            "INR" => "₹",
+            _ => currencyCode ?? "$",
+        };
+
     // ════════════════════════════════════════════════════════════════
     //  EXCEL
     // ════════════════════════════════════════════════════════════════
@@ -136,14 +150,15 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         ws.Range(r, 2, r, 7).Style.Border.BottomBorderColor = XLColor.FromHtml(PrimaryL);
         r++;
 
+        var dc = data.DisplayCurrency ?? "USD";
         var kpis = new (string Label, string Value, string Color)[]
         {
             ("Total Subscriptions", data.TotalSubscriptions.ToString("N0"), PrimaryL),
             ("Active", data.ActiveCount.ToString("N0"), GreenC),
             ("Trialing", data.TrialingCount.ToString("N0"), AmberC),
             ("Suspended", data.SuspendedCount.ToString("N0"), RedC),
-            ("MRR (USD)", $"${data.TotalMRR:N2}", PurpleC),
-            ("Revenue (USD)", $"${data.TotalRevenue:N2}", CyanC),
+            ($"MRR ({dc})", $"{data.TotalMRR:N2}", PurpleC),
+            ($"Revenue ({dc})", $"{data.TotalRevenue:N2}", CyanC),
         };
 
         // KPI labels
@@ -195,7 +210,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ("Active Rate", $"{activeRate:F1}%"),
             ("Trial Rate", $"{trialRate:F1}%"),
             ("Churn Rate", $"{churnRate:F1}%"),
-            ("Avg Revenue/Sub", $"${avgRevenue:N2}"),
+            ("Avg Revenue/Sub", $"{CurrencySymbol(data.DisplayCurrency)}{avgRevenue:N2}"),
             ("Canceled", data.CanceledCount.ToString("N0")),
             ("Editions Used", data.EditionDistribution.Count.ToString()),
         };
@@ -268,9 +283,14 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             row,
             2,
             "EDITION DISTRIBUTION",
-            new[] { "Edition", "Subs", "Revenue (USD)" },
+            new[] { "Edition", "Subs", $"Revenue ({data.DisplayCurrency ?? "USD"})" },
             data.EditionDistribution.Select(e =>
-                    new[] { e.EditionName, e.Count.ToString("N0"), $"${e.TotalRevenue:N2}" }
+                    new[]
+                    {
+                        e.EditionName,
+                        e.Count.ToString("N0"),
+                        $"{CurrencySymbol(data.DisplayCurrency)}{e.TotalRevenue:N2}",
+                    }
                 )
                 .ToList(),
             data.EditionDistribution.Select(_ => PurpleC).ToList()
@@ -386,7 +406,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "Type",
             "Currency",
             "Amount",
-            "Amount (USD)",
+            $"Amount ({data.DisplayCurrency ?? "USD"})",
             "Base",
             "Adjustment",
             "Promo Code",
@@ -426,7 +446,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(row, 7).Value = r.TotalAmount;
             ws.Cell(row, 7).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 8).Value = r.TotalAmountUsd;
-            ws.Cell(row, 8).Style.NumberFormat.Format = "$#,##0.00";
+            ws.Cell(row, 8).Style.NumberFormat.Format =
+                $"\"{CurrencySymbol(data.DisplayCurrency)}\"#,##0.00";
             ws.Cell(row, 9).Value = r.BaseAmount;
             ws.Cell(row, 9).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 10).Value = r.AdjustmentAmount;
@@ -488,8 +509,10 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(row, 7).FormulaA1 = $"SUM(G2:G{row - 1})";
             ws.Cell(row, 7).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 8).FormulaA1 = $"SUM(H2:H{row - 1})";
-            ws.Cell(row, 8).Style.NumberFormat.Format = "$#,##0.00";
-            ws.Cell(row, 8).Style.NumberFormat.Format = "$#,##0.00";
+            ws.Cell(row, 8).Style.NumberFormat.Format =
+                $"\"{CurrencySymbol(data.DisplayCurrency)}\"#,##0.00";
+            ws.Cell(row, 8).Style.NumberFormat.Format =
+                $"\"{CurrencySymbol(data.DisplayCurrency)}\"#,##0.00";
             var tot = ws.Range(row, 1, row, headers.Length);
             tot.Style.Font.Bold = true;
             tot.Style.Fill.BackgroundColor = XLColor.FromHtml("#f0f9ff");
@@ -526,10 +549,11 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         );
         sb.AppendLine($"# Suspended:    {data.SuspendedCount}");
         sb.AppendLine($"# Canceled:     {data.CanceledCount}");
-        sb.AppendLine($"# MRR (USD):    ${data.TotalMRR:N2}");
-        sb.AppendLine($"# Revenue:      ${data.TotalRevenue:N2}");
+        var csvSym = CurrencySymbol(data.DisplayCurrency);
+        sb.AppendLine($"# MRR ({data.DisplayCurrency ?? "USD"}):    {csvSym}{data.TotalMRR:N2}");
+        sb.AppendLine($"# Revenue:      {csvSym}{data.TotalRevenue:N2}");
         sb.AppendLine(
-            $"# Avg Revenue:  ${(data.TotalSubscriptions > 0 ? data.TotalRevenue / data.TotalSubscriptions : 0):N2}"
+            $"# Avg Revenue:  {csvSym}{(data.TotalSubscriptions > 0 ? data.TotalRevenue / data.TotalSubscriptions : 0):N2}"
         );
 
         if (!string.IsNullOrWhiteSpace(data.FilterStatus) && data.FilterStatus != "all")
@@ -550,7 +574,9 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         sb.AppendLine("#");
         sb.AppendLine("# Edition Breakdown:");
         foreach (var ed in data.EditionDistribution)
-            sb.AppendLine($"#   {ed.EditionName}: {ed.Count} subs, ${ed.TotalRevenue:N2} revenue");
+            sb.AppendLine(
+                $"#   {ed.EditionName}: {ed.Count} subs, {CurrencySymbol(data.DisplayCurrency)}{ed.TotalRevenue:N2} revenue"
+            );
         sb.AppendLine("#");
         sb.AppendLine("# Currency Breakdown:");
         foreach (var c in data.CurrencyDistribution)
@@ -863,8 +889,14 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                 CoverKpi(row, data.TotalSubscriptions.ToString("N0"), "Total", Colors.Blue.Darken1);
                 CoverKpi(row, data.ActiveCount.ToString("N0"), "Active", Colors.Green.Darken1);
                 CoverKpi(row, data.TrialingCount.ToString("N0"), "Trialing", Colors.Orange.Darken1);
-                CoverKpi(row, $"${data.TotalMRR:N2}", "MRR", Colors.DeepPurple.Darken1);
-                CoverKpi(row, $"${data.TotalRevenue:N2}", "Revenue", Colors.Teal.Darken1);
+                var coverSym = CurrencySymbol(data.DisplayCurrency);
+                CoverKpi(
+                    row,
+                    $"{coverSym}{data.TotalMRR:N2}",
+                    $"MRR ({data.DisplayCurrency ?? "USD"})",
+                    Colors.DeepPurple.Darken1
+                );
+                CoverKpi(row, $"{coverSym}{data.TotalRevenue:N2}", "Revenue", Colors.Teal.Darken1);
                 CoverKpi(row, $"{activeRate:F0}%", "Active Rate", Colors.Green.Medium);
             });
     }
@@ -892,8 +924,14 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                 KpiCard(row, "Active", data.ActiveCount.ToString("N0"), Colors.Green.Darken1);
                 KpiCard(row, "Trialing", data.TrialingCount.ToString("N0"), Colors.Orange.Darken1);
                 KpiCard(row, "Suspended", data.SuspendedCount.ToString("N0"), Colors.Red.Darken1);
-                KpiCard(row, "MRR (USD)", $"${data.TotalMRR:N2}", Colors.DeepPurple.Darken1);
-                KpiCard(row, "Revenue", $"${data.TotalRevenue:N2}", Colors.Teal.Darken1);
+                var pdfSym = CurrencySymbol(data.DisplayCurrency);
+                KpiCard(
+                    row,
+                    $"MRR ({data.DisplayCurrency ?? "USD"})",
+                    $"{pdfSym}{data.TotalMRR:N2}",
+                    Colors.DeepPurple.Darken1
+                );
+                KpiCard(row, "Revenue", $"{pdfSym}{data.TotalRevenue:N2}", Colors.Teal.Darken1);
             });
 
         // Calculated metrics row
@@ -907,7 +945,12 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             .PaddingBottom(10)
             .Row(row =>
             {
-                KpiCard(row, "Avg Revenue/Sub", $"${avgRev:N2}", Colors.Blue.Medium);
+                KpiCard(
+                    row,
+                    "Avg Revenue/Sub",
+                    $"{CurrencySymbol(data.DisplayCurrency)}{avgRev:N2}",
+                    Colors.Blue.Medium
+                );
                 KpiCard(row, "Active Rate", $"{activeRate:F1}%", Colors.Green.Medium);
                 KpiCard(row, "Churn Rate", $"{churnRate:F1}%", Colors.Red.Medium);
                 KpiCard(row, "Canceled", data.CanceledCount.ToString("N0"), Colors.Red.Darken2);
@@ -980,7 +1023,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                                     .ToList(),
                                 440,
                                 240,
-                                "USD"
+                                data.DisplayCurrency ?? "USD"
                             );
                             if (bar.Length > 0)
                                 inner.Item().AlignCenter().Width(360).Image(bar);
@@ -1132,7 +1175,10 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                                         true
                                     );
                                     PdfTableCell(table, e.Count.ToString());
-                                    PdfTableCell(table, $"${e.TotalRevenue:N2}");
+                                    PdfTableCell(
+                                        table,
+                                        $"{CurrencySymbol(data.DisplayCurrency)}{e.TotalRevenue:N2}"
+                                    );
                                 }
                             });
                     });
@@ -1246,7 +1292,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                             "Type",
                             "Cur",
                             "Amount",
-                            "USD",
+                            data.DisplayCurrency ?? "USD",
                             "Base",
                             "Adj",
                             "Promo",
@@ -1288,7 +1334,11 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     DCell(table, r.Type, bg);
                     DCell(table, r.Currency, bg);
                     DCell(table, $"{r.TotalAmount:N2}", bg);
-                    DCell(table, $"${r.TotalAmountUsd:N2}", bg);
+                    DCell(
+                        table,
+                        $"{CurrencySymbol(data.DisplayCurrency)}{r.TotalAmountUsd:N2}",
+                        bg
+                    );
                     DCell(table, $"{r.BaseAmount:N2}", bg);
                     DCell(table, $"{r.AdjustmentAmount:N2}", bg);
                     DCell(table, string.IsNullOrEmpty(r.PromotionName) ? "—" : r.PromotionName, bg);

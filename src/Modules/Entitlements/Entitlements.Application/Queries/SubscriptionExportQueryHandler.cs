@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Messaging;
+using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
@@ -20,18 +21,21 @@ public sealed class ExportSubscriptionsQueryHandler
     private readonly ITenantRepository _tenantRepo;
     private readonly ISubscriptionExportService _exportService;
     private readonly ICurrentUser _currentUser;
+    private readonly ICurrencyExchangeService _exchangeService;
 
     public ExportSubscriptionsQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         ITenantRepository tenantRepo,
         ISubscriptionExportService exportService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ICurrencyExchangeService exchangeService
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _tenantRepo = tenantRepo;
         _exportService = exportService;
         _currentUser = currentUser;
+        _exchangeService = exchangeService;
     }
 
     public async Task<Result<ExportResult>> Handle(
@@ -135,6 +139,55 @@ public sealed class ExportSubscriptionsQueryHandler
                     )
             )
             .ToList();
+
+        // ── Currency conversion when DisplayCurrency is specified ──
+        Currency? displayCurrency = null;
+        decimal usdToDisplayRate = 1m;
+        if (
+            !string.IsNullOrWhiteSpace(request.DisplayCurrency)
+            && Enum.TryParse<Currency>(
+                request.DisplayCurrency,
+                ignoreCase: true,
+                out var parsedCurrency
+            )
+            && parsedCurrency != Currency.USD
+        )
+        {
+            displayCurrency = parsedCurrency;
+            usdToDisplayRate = await _exchangeService.GetExchangeRateAsync(
+                Currency.USD,
+                parsedCurrency
+            );
+
+            // Convert all rows: USD → display currency with proportional base/adjustment
+            rows = rows.Select(
+                    (r, idx) =>
+                    {
+                        var original = filteredList[idx];
+                        var convertedTotal = Math.Round(
+                            original.TotalAmountUsd * usdToDisplayRate,
+                            2
+                        );
+                        var convertedBase =
+                            original.TotalAmount > 0
+                                ? Math.Round(
+                                    original.BaseAmount / original.TotalAmount * convertedTotal,
+                                    2
+                                )
+                                : 0;
+                        var convertedAdj = convertedTotal - convertedBase;
+                        return r with
+                        {
+                            Currency = parsedCurrency.ToString(),
+                            TotalAmount = convertedTotal,
+                            TotalAmountUsd = convertedTotal,
+                            BaseAmount = convertedBase,
+                            AdjustmentAmount = convertedAdj,
+                        };
+                    }
+                )
+                .ToList();
+        }
 
         // Compute MRR helper
         static decimal CalcMrr(SubscriptionExportRow r)
