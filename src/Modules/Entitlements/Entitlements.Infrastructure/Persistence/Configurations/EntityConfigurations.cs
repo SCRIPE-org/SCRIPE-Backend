@@ -146,6 +146,7 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
 
         // Promotion tracking
         builder.Property(s => s.AppliedPromoCode).HasMaxLength(50);
+        builder.Property(s => s.AppliedPromotionName).HasMaxLength(200);
         builder.Property(s => s.PromotionDiscount).HasColumnType("decimal(18,2)");
     }
 }

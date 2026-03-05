@@ -883,6 +883,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("AppliedPromotionId");
 
+                    b.Property<string>("AppliedPromotionName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("AppliedPromotionName");
+
                     b.Property<decimal>("BaseAmount")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("BaseAmount");

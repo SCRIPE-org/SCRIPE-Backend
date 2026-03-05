@@ -50,7 +50,7 @@ public sealed record SubscriptionExportRow(
     decimal TotalAmountUsd,
     decimal BaseAmount,
     decimal AdjustmentAmount,
-    string? PromoCode,
+    string? PromotionName,
     decimal PromotionDiscount,
     DateTime StartDate,
     DateTime? EndDate,

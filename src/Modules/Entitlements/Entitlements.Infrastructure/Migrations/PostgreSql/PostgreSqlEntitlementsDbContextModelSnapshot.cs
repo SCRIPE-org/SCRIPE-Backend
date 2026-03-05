@@ -883,6 +883,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("applied_promotion_id");
 
+                    b.Property<string>("AppliedPromotionName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("applied_promotion_name");
+
                     b.Property<decimal>("BaseAmount")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("base_amount");

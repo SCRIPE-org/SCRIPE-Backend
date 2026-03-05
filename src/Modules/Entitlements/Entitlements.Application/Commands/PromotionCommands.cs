@@ -40,6 +40,7 @@ public sealed record ValidatePromoCodeCommand(string EditionId, string PromoCode
 /// <summary>Result of promo code validation.</summary>
 public sealed record PromoCodeValidationResult(
     bool IsValid,
+    string? ErrorCode,
     string? ErrorMessage,
     string? PromotionName,
     string? DiscountType,

@@ -28,7 +28,7 @@ public sealed record SubscriptionResponse(
     decimal TotalAmountUsd,
     decimal ExchangeRateToUsd,
     // ── Promotion ──
-    string? AppliedPromoCode,
+    string? AppliedPromotionName,
     decimal PromotionDiscount
 );
 
@@ -54,6 +54,6 @@ public sealed record SubscriptionListResponse(
     decimal TotalAmount,
     decimal TotalAmountUsd,
     // ── Promotion ──
-    string? AppliedPromoCode,
+    string? AppliedPromotionName,
     decimal PromotionDiscount
 );

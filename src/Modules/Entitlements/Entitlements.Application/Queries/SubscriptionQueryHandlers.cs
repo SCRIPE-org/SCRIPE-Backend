@@ -133,7 +133,7 @@ public sealed class GetAllSubscriptionsQueryHandler
                 TotalAmountUsd: s.TotalAmountUsd,
                 BaseAmount: s.BaseAmount,
                 AdjustmentAmount: s.AdjustmentAmount,
-                AppliedPromoCode: s.AppliedPromoCode,
+                AppliedPromotionName: s.AppliedPromotionName,
                 PromotionDiscount: s.PromotionDiscount
             ))
             .ToList();

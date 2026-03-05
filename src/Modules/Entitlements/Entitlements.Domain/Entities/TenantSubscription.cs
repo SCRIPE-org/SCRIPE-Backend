@@ -87,9 +87,13 @@ public class TenantSubscription : AuditableEntity<Guid>
     /// <summary>ID of the promotion applied at subscription time (null = no promotion).</summary>
     public Guid? AppliedPromotionId { get; set; }
 
-    /// <summary>Promo code used (for audit trail, preserved even if promotion is later deleted).</summary>
+    /// <summary>Promo code used (internal audit trail only — NEVER exposed to frontend).</summary>
     [MaxLength(50)]
     public string? AppliedPromoCode { get; set; }
+
+    /// <summary>Promotion name at time of application (denormalized for display — safe to expose).</summary>
+    [MaxLength(200)]
+    public string? AppliedPromotionName { get; set; }
 
     /// <summary>Discount amount from promotion (already factored into TotalAmount).</summary>
     [Column(TypeName = "decimal(18,2)")]

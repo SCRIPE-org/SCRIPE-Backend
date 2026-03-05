@@ -122,7 +122,7 @@ public sealed class ExportSubscriptionsQueryHandler
                         TotalAmountUsd: s.TotalAmountUsd,
                         BaseAmount: s.BaseAmount,
                         AdjustmentAmount: s.AdjustmentAmount,
-                        PromoCode: s.AppliedPromoCode,
+                        PromotionName: s.AppliedPromotionName,
                         PromotionDiscount: s.PromotionDiscount,
                         StartDate: s.StartDate,
                         EndDate: s.EndDate,

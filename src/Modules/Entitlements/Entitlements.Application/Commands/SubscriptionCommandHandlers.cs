@@ -226,7 +226,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
 
         // ── APPLY PROMOTION (by ID or by PromoCode) ──
         Guid? appliedPromoId = null;
-        string? appliedPromoCode = null;
+        string? appliedPromotionName = null;
         decimal promoDiscount = 0;
 
         EditionPromotion? promo = null;
@@ -239,6 +239,27 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 promo = await _promoRepo.GetByIdAsync(promoIdGuid, ct);
             if (promo == null || promo.IsDeleted || !promo.IsActive)
                 return Error.Validation("INVALID_PROMOTION", "Invalid or inactive promotion.");
+
+            // Validate promo code if the promotion requires one
+            if (promo.RequiresCode)
+            {
+                if (string.IsNullOrWhiteSpace(request.PromoCode))
+                    return Error.Validation(
+                        "PROMO_CODE_REQUIRED",
+                        "This promotion requires a promo code."
+                    );
+                if (
+                    !string.Equals(
+                        promo.PromoCode,
+                        request.PromoCode?.Trim(),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                    return Error.Validation(
+                        "INVALID_PROMO_CODE",
+                        "The promo code entered is incorrect."
+                    );
+            }
         }
         // Path 2: PromoCode provided (manual entry)
         else if (!string.IsNullOrWhiteSpace(request.PromoCode))
@@ -311,7 +332,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
 
             promoDiscount = Math.Round(promoDiscount, 2);
             appliedPromoId = promo.Id;
-            appliedPromoCode = promo.PromoCode;
+            appliedPromotionName = promo.Name;
 
             // Increment redemption counter
             promo.CurrentRedemptions++;
@@ -345,7 +366,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             ExchangeRateToUsd = pricing.ExchangeRateToUsd,
             // ── Promotion tracking ──
             AppliedPromotionId = appliedPromoId,
-            AppliedPromoCode = appliedPromoCode,
+            AppliedPromoCode = promo?.PromoCode,
+            AppliedPromotionName = appliedPromotionName,
             PromotionDiscount = promoDiscount,
         };
 
@@ -600,7 +622,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
 
         // ── APPLY PROMOTION (by ID or by PromoCode) ──
         Guid? appliedPromoId = null;
-        string? appliedPromoCode = null;
+        string? appliedPromotionName = null;
         decimal promoDiscount = 0;
 
         EditionPromotion? promo = null;
@@ -613,6 +635,27 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 promo = await _promoRepo.GetByIdAsync(promoIdGuid, ct);
             if (promo == null || promo.IsDeleted || !promo.IsActive)
                 return Error.Validation("INVALID_PROMOTION", "Invalid or inactive promotion.");
+
+            // Validate promo code if the promotion requires one
+            if (promo.RequiresCode)
+            {
+                if (string.IsNullOrWhiteSpace(request.PromoCode))
+                    return Error.Validation(
+                        "PROMO_CODE_REQUIRED",
+                        "This promotion requires a promo code."
+                    );
+                if (
+                    !string.Equals(
+                        promo.PromoCode,
+                        request.PromoCode?.Trim(),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                    return Error.Validation(
+                        "INVALID_PROMO_CODE",
+                        "The promo code entered is incorrect."
+                    );
+            }
         }
         // Path 2: PromoCode provided (manual entry)
         else if (!string.IsNullOrWhiteSpace(request.PromoCode))
@@ -681,7 +724,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
 
             promoDiscount = Math.Round(promoDiscount, 2);
             appliedPromoId = promo.Id;
-            appliedPromoCode = promo.PromoCode;
+            appliedPromotionName = promo.Name;
             promo.CurrentRedemptions++;
         }
 
@@ -712,7 +755,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             ExchangeRateToUsd = pricing.ExchangeRateToUsd,
             // ── Promotion tracking ──
             AppliedPromotionId = appliedPromoId,
-            AppliedPromoCode = appliedPromoCode,
+            AppliedPromoCode = promo?.PromoCode,
+            AppliedPromotionName = appliedPromotionName,
             PromotionDiscount = promoDiscount,
         };
 

@@ -431,7 +431,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(row, 9).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 10).Value = r.AdjustmentAmount;
             ws.Cell(row, 10).Style.NumberFormat.Format = "#,##0.00";
-            ws.Cell(row, 11).Value = r.PromoCode ?? "—";
+            ws.Cell(row, 11).Value = r.PromotionName ?? "—";
             ws.Cell(row, 12).Value = r.PromotionDiscount > 0 ? r.PromotionDiscount : 0;
             ws.Cell(row, 12).Style.NumberFormat.Format = "0.0%";
             ws.Cell(row, 13).Value = r.StartDate.ToString("yyyy-MM-dd");
@@ -598,7 +598,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                         Esc(r.TotalAmountUsd.ToString("F2")),
                         Esc(r.BaseAmount.ToString("F2")),
                         Esc(r.AdjustmentAmount.ToString("F2")),
-                        Esc(r.PromoCode ?? ""),
+                        Esc(r.PromotionName ?? ""),
                         Esc(r.PromotionDiscount > 0 ? $"{r.PromotionDiscount}%" : ""),
                         Esc(r.StartDate.ToString("yyyy-MM-dd")),
                         Esc(r.EndDate?.ToString("yyyy-MM-dd") ?? ""),
@@ -1291,7 +1291,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     DCell(table, $"${r.TotalAmountUsd:N2}", bg);
                     DCell(table, $"{r.BaseAmount:N2}", bg);
                     DCell(table, $"{r.AdjustmentAmount:N2}", bg);
-                    DCell(table, string.IsNullOrEmpty(r.PromoCode) ? "—" : r.PromoCode, bg);
+                    DCell(table, string.IsNullOrEmpty(r.PromotionName) ? "—" : r.PromotionName, bg);
                     DCell(table, r.PromotionDiscount > 0 ? $"{r.PromotionDiscount}%" : "—", bg);
                     DCell(table, r.StartDate.ToString("yyyy-MM-dd"), bg);
                     DCell(table, r.EndDate?.ToString("yyyy-MM-dd") ?? "∞", bg);

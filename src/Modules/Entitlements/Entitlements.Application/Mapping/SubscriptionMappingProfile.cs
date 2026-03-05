@@ -44,7 +44,7 @@ public class SubscriptionMappingProfile : Profile
                         src.TotalAmountUsd,
                         src.ExchangeRateToUsd,
                         // ── Promotion ──
-                        src.AppliedPromoCode,
+                        src.AppliedPromotionName,
                         src.PromotionDiscount
                     )
             )
@@ -79,7 +79,7 @@ public class SubscriptionMappingProfile : Profile
                         src.TotalAmount,
                         src.TotalAmountUsd,
                         // ── Promotion ──
-                        src.AppliedPromoCode,
+                        src.AppliedPromotionName,
                         src.PromotionDiscount
                     )
             )

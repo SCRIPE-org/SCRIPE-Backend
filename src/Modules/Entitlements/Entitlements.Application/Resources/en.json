@@ -17,5 +17,11 @@
     "suspendSuccess": "Subscription suspended",
     "resumeSuccess": "Subscription resumed",
     "cancelSuccess": "Subscription canceled"
+  },
+  "PromoCode": {
+    "Invalid": "The promo code you entered is invalid.",
+    "NotStarted": "This promotion has not started yet.",
+    "Expired": "This promo code has expired.",
+    "LimitReached": "This promo code has reached its maximum redemption limit."
   }
 }

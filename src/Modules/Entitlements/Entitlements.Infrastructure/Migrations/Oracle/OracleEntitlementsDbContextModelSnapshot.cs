@@ -883,6 +883,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("APPLIEDPROMOTIONID");
 
+                    b.Property<string>("AppliedPromotionName")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("APPLIEDPROMOTIONNAME");
+
                     b.Property<decimal>("BaseAmount")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("BASEAMOUNT");
