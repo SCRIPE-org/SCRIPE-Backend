@@ -97,15 +97,30 @@ public sealed class CreateEditionPromotionCommandHandler
             applicableCycle = cycle;
         }
 
-        // Validate unique promo code per edition
+        // Validate unique promo code per edition (including soft-deleted — Oracle doesn't support filtered unique indexes)
         if (!string.IsNullOrEmpty(request.PromoCode))
         {
-            var existing = await _promoRepo.GetByPromoCodeAsync(editionId, request.PromoCode, ct);
+            var existing = await _promoRepo.GetByPromoCodeIncludingDeletedAsync(
+                editionId,
+                request.PromoCode,
+                ct
+            );
             if (existing != null)
-                return Error.Conflict(
-                    ErrorCodes.AlreadyExists,
-                    $"Promo code '{request.PromoCode}' already exists for this edition."
-                );
+            {
+                if (existing.IsDeleted)
+                {
+                    // Hard-delete the soft-deleted conflict to allow re-creation
+                    await _promoRepo.HardDeleteAsync(existing.Id, ct);
+                    await _unitOfWork.SaveChangesAsync(ct);
+                }
+                else
+                {
+                    return Error.Conflict(
+                        ErrorCodes.AlreadyExists,
+                        $"Promo code '{request.PromoCode}' already exists for this edition."
+                    );
+                }
+            }
         }
 
         var promotion = new EditionPromotion

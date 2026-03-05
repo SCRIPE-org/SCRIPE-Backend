@@ -26,4 +26,14 @@ public interface IEditionPromotionRepository
 
     /// <summary>Delete a promotion (soft delete via IsDeleted).</summary>
     Task DeleteAsync(Guid promotionId, CancellationToken ct = default);
+
+    /// <summary>Find a promotion by promo code including soft-deleted records (for constraint conflict resolution).</summary>
+    Task<Entities.EditionPromotion?> GetByPromoCodeIncludingDeletedAsync(
+        Guid editionId,
+        string promoCode,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Physically remove a promotion record (hard delete — used to clear soft-deleted conflicts).</summary>
+    Task HardDeleteAsync(Guid promotionId, CancellationToken ct = default);
 }

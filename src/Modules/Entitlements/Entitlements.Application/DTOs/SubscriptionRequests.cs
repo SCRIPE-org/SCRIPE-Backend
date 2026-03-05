@@ -24,6 +24,9 @@ public sealed record AssignEditionRequest
 
     /// <summary>Optional promo code to apply a discount at subscription time.</summary>
     public string? PromoCode { get; init; }
+
+    /// <summary>Optional promotion ID (for auto-applied promotions selected from UI).</summary>
+    public string? PromotionId { get; init; }
 }
 
 /// <summary>Request body for changing a tenant's edition.</summary>
@@ -41,6 +44,9 @@ public sealed record ChangeEditionRequest
 
     /// <summary>Optional promo code to apply a discount at subscription time.</summary>
     public string? PromoCode { get; init; }
+
+    /// <summary>Optional promotion ID (for auto-applied promotions selected from UI).</summary>
+    public string? PromotionId { get; init; }
 }
 
 /// <summary>Request body for renewing a subscription.</summary>

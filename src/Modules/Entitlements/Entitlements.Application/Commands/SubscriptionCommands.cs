@@ -14,7 +14,8 @@ public sealed record AssignEditionCommand(
     DateTime? EndDate,
     ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback,
     Currency Currency = Currency.USD,
-    string? PromoCode = null
+    string? PromoCode = null,
+    string? PromotionId = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
@@ -27,7 +28,8 @@ public sealed record ChangeEditionCommand(
     string NewEditionId,
     SubscriptionType NewType,
     Currency? Currency = null,
-    string? PromoCode = null
+    string? PromoCode = null,
+    string? PromotionId = null
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];

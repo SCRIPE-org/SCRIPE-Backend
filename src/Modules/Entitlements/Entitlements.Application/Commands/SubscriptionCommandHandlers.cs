@@ -224,17 +224,33 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             ct
         );
 
-        // ── APPLY PROMO CODE (if provided) ──
+        // ── APPLY PROMOTION (by ID or by PromoCode) ──
         Guid? appliedPromoId = null;
         string? appliedPromoCode = null;
         decimal promoDiscount = 0;
 
-        if (!string.IsNullOrWhiteSpace(request.PromoCode))
+        EditionPromotion? promo = null;
+
+        // Path 1: PromotionId provided (auto-applied from dropdown)
+        if (!string.IsNullOrWhiteSpace(request.PromotionId))
         {
-            var promo = await _promoRepo.GetByPromoCodeAsync(editionId, request.PromoCode, ct);
+            var promoIdGuid = _idEncryption.Decrypt(request.PromotionId);
+            if (promoIdGuid != Guid.Empty)
+                promo = await _promoRepo.GetByIdAsync(promoIdGuid, ct);
+            if (promo == null || promo.IsDeleted || !promo.IsActive)
+                return Error.Validation("INVALID_PROMOTION", "Invalid or inactive promotion.");
+        }
+        // Path 2: PromoCode provided (manual entry)
+        else if (!string.IsNullOrWhiteSpace(request.PromoCode))
+        {
+            promo = await _promoRepo.GetByPromoCodeAsync(editionId, request.PromoCode, ct);
             if (promo == null)
                 return Error.Validation("INVALID_PROMO_CODE", "Invalid or expired promo code.");
+        }
 
+        if (promo != null)
+        {
+            // Validate promotion constraints
             var now = DateTime.UtcNow;
             if (promo.ValidFrom.HasValue && now < promo.ValidFrom.Value)
                 return Error.Validation("PROMO_NOT_STARTED", "This promotion has not started yet.");
@@ -264,7 +280,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                     );
             }
 
-            // ── FirstTimeOnly: only tenants with NO prior subs on this edition ──
+            // FirstTimeOnly check
             if (promo.FirstTimeOnly)
             {
                 var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
@@ -276,7 +292,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                     );
             }
 
-            // ── Per-tenant duplicate: prevent same promo being used twice by same tenant ──
+            // Per-tenant duplicate check
             {
                 var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
                 var alreadyUsed = history.Any(s => s.AppliedPromotionId == promo.Id);
@@ -582,17 +598,32 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             ct
         );
 
-        // ── APPLY PROMO CODE (if provided) ──
+        // ── APPLY PROMOTION (by ID or by PromoCode) ──
         Guid? appliedPromoId = null;
         string? appliedPromoCode = null;
         decimal promoDiscount = 0;
 
-        if (!string.IsNullOrWhiteSpace(request.PromoCode))
+        EditionPromotion? promo = null;
+
+        // Path 1: PromotionId provided (auto-applied from dropdown)
+        if (!string.IsNullOrWhiteSpace(request.PromotionId))
         {
-            var promo = await _promoRepo.GetByPromoCodeAsync(newEditionId, request.PromoCode, ct);
+            var promoIdGuid = _idEncryption.Decrypt(request.PromotionId);
+            if (promoIdGuid != Guid.Empty)
+                promo = await _promoRepo.GetByIdAsync(promoIdGuid, ct);
+            if (promo == null || promo.IsDeleted || !promo.IsActive)
+                return Error.Validation("INVALID_PROMOTION", "Invalid or inactive promotion.");
+        }
+        // Path 2: PromoCode provided (manual entry)
+        else if (!string.IsNullOrWhiteSpace(request.PromoCode))
+        {
+            promo = await _promoRepo.GetByPromoCodeAsync(newEditionId, request.PromoCode, ct);
             if (promo == null)
                 return Error.Validation("INVALID_PROMO_CODE", "Invalid or expired promo code.");
+        }
 
+        if (promo != null)
+        {
             var now = DateTime.UtcNow;
             if (promo.ValidFrom.HasValue && now < promo.ValidFrom.Value)
                 return Error.Validation("PROMO_NOT_STARTED", "This promotion has not started yet.");
@@ -622,7 +653,6 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                     );
             }
 
-            // ── FirstTimeOnly: only tenants with NO prior subs on this edition ──
             if (promo.FirstTimeOnly)
             {
                 var promoHistory = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
@@ -634,7 +664,6 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                     );
             }
 
-            // ── Per-tenant duplicate: prevent same promo being used twice by same tenant ──
             {
                 var promoHistory = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
                 var alreadyUsed = promoHistory.Any(s => s.AppliedPromotionId == promo.Id);

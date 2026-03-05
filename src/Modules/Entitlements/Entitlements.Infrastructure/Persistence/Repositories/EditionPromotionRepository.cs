@@ -73,4 +73,32 @@ public class EditionPromotionRepository : IEditionPromotionRepository
             promo.IsDeleted = true;
         }
     }
+
+    public async Task<EditionPromotion?> GetByPromoCodeIncludingDeletedAsync(
+        Guid editionId,
+        string promoCode,
+        CancellationToken ct = default
+    )
+    {
+        return await _context.EditionPromotions.FirstOrDefaultAsync(
+            p =>
+                p.EditionId == editionId
+                && p.PromoCode != null
+                && p.PromoCode.ToLower() == promoCode.ToLower(),
+            ct
+        );
+    }
+
+    public async Task HardDeleteAsync(Guid promotionId, CancellationToken ct = default)
+    {
+        var promo = await _context.EditionPromotions.FirstOrDefaultAsync(
+            p => p.Id == promotionId,
+            ct
+        );
+
+        if (promo != null)
+        {
+            _context.EditionPromotions.Remove(promo);
+        }
+    }
 }
