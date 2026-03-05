@@ -344,7 +344,7 @@ public class SubscriptionsController : ControllerBase
             : BadRequest(new { error = result.Error.Message });
     }
 
-    /// <summary>Export subscriptions as Excel/CSV/PDF with optional filters.</summary>
+    /// <summary>Export subscriptions as Excel/CSV/PDF with comprehensive filters.</summary>
     [HttpGet("subscriptions/export")]
     [PermissionRequired("subscriptions.view")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
@@ -353,10 +353,23 @@ public class SubscriptionsController : ControllerBase
         [FromQuery] string? status = null,
         [FromQuery] string? type = null,
         [FromQuery] string? currency = null,
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] int? expiringInDays = null,
+        [FromQuery] string? edition = null,
         CancellationToken ct = default
     )
     {
-        var query = new ExportSubscriptionsQuery(format, status, type, currency);
+        var query = new ExportSubscriptionsQuery(
+            format,
+            status,
+            type,
+            currency,
+            dateFrom,
+            dateTo,
+            expiringInDays,
+            edition
+        );
         var result = await _mediator.Send(query, ct);
 
         if (!result.IsSuccess)

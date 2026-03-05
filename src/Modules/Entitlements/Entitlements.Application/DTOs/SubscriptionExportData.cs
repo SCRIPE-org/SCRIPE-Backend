@@ -11,7 +11,11 @@ public sealed class SubscriptionExportData
     // ─── Filter Metadata ──────────────────────────────────
     public string? FilterStatus { get; init; }
     public string? FilterType { get; init; }
+    public string? FilterEdition { get; init; }
     public string? DisplayCurrency { get; init; }
+    public DateTime? FilterDateFrom { get; init; }
+    public DateTime? FilterDateTo { get; init; }
+    public int? FilterExpiringInDays { get; init; }
     public DateTime GeneratedAt { get; init; } = DateTime.UtcNow;
     public string? GeneratedBy { get; init; }
 
@@ -52,7 +56,8 @@ public sealed record SubscriptionExportRow(
     DateTime? EndDate,
     bool IsDowngraded,
     string ExpiryBehavior,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    int? DaysUntilExpiry
 );
 
 public sealed record StatusDistribution(string Status, int Count, double Percentage);

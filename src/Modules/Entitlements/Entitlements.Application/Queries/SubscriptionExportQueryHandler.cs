@@ -11,6 +11,7 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>
 /// Handler for ExportSubscriptionsQuery — builds export data and delegates to ISubscriptionExportService.
+/// Supports comprehensive filters: status, type, edition, date range, expiring-soon.
 /// </summary>
 public sealed class ExportSubscriptionsQueryHandler
     : IQueryHandler<ExportSubscriptionsQuery, ExportResult>
@@ -47,26 +48,64 @@ public sealed class ExportSubscriptionsQueryHandler
         // Fetch all active subscriptions
         var subscriptions = await _subscriptionRepo.GetAllActiveAsync(ct);
 
-        // Apply optional filters
+        // ── Apply filters ────────────────────────────────────────
         var filtered = subscriptions.AsEnumerable();
+
+        // Status filter
         if (!string.IsNullOrWhiteSpace(request.StatusFilter) && request.StatusFilter != "all")
         {
             filtered = filtered.Where(s =>
                 s.Status.ToString().Equals(request.StatusFilter, StringComparison.OrdinalIgnoreCase)
             );
         }
+
+        // Type filter
         if (!string.IsNullOrWhiteSpace(request.TypeFilter) && request.TypeFilter != "all")
         {
             filtered = filtered.Where(s =>
                 s.Type.ToString().Equals(request.TypeFilter, StringComparison.OrdinalIgnoreCase)
             );
         }
+
+        // Edition filter
+        if (!string.IsNullOrWhiteSpace(request.EditionFilter) && request.EditionFilter != "all")
+        {
+            filtered = filtered.Where(s =>
+                s.Edition != null
+                && s.Edition.Name.Equals(request.EditionFilter, StringComparison.OrdinalIgnoreCase)
+            );
+        }
+
+        // Date range filter (by subscription creation date)
+        if (request.DateFrom.HasValue)
+        {
+            var from = request.DateFrom.Value.Date;
+            filtered = filtered.Where(s => s.CreatedAt >= from);
+        }
+        if (request.DateTo.HasValue)
+        {
+            var to = request.DateTo.Value.Date.AddDays(1); // inclusive end
+            filtered = filtered.Where(s => s.CreatedAt < to);
+        }
+
+        // Expiring soon filter (subscriptions ending within N days from now)
+        if (request.ExpiringInDays.HasValue && request.ExpiringInDays.Value > 0)
+        {
+            var now = DateTime.UtcNow;
+            var cutoff = now.AddDays(request.ExpiringInDays.Value);
+            filtered = filtered.Where(s =>
+                s.EndDate.HasValue && s.EndDate.Value >= now && s.EndDate.Value <= cutoff
+            );
+        }
+
         var filteredList = filtered.ToList();
 
         // Batch-resolve tenant names
         var tenantIds = filteredList.Select(s => s.TenantId).Distinct().ToList();
         var tenants = await _tenantRepo.FindAsync(t => tenantIds.Contains(t.Id), ct);
         var tenantNameMap = tenants.ToDictionary(t => t.Id, t => t.Name);
+
+        var now2 = DateTime.UtcNow;
 
         // Build export rows
         var rows = filteredList
@@ -89,7 +128,10 @@ public sealed class ExportSubscriptionsQueryHandler
                         EndDate: s.EndDate,
                         IsDowngraded: s.DowngradedFromEditionId != null,
                         ExpiryBehavior: s.ExpiryBehavior.ToString(),
-                        CreatedAt: s.CreatedAt
+                        CreatedAt: s.CreatedAt,
+                        DaysUntilExpiry: s.EndDate.HasValue
+                            ? (int)Math.Ceiling((s.EndDate.Value - now2).TotalDays)
+                            : null
                     )
             )
             .ToList();
@@ -145,7 +187,11 @@ public sealed class ExportSubscriptionsQueryHandler
         {
             FilterStatus = request.StatusFilter,
             FilterType = request.TypeFilter,
+            FilterEdition = request.EditionFilter,
             DisplayCurrency = request.DisplayCurrency,
+            FilterDateFrom = request.DateFrom,
+            FilterDateTo = request.DateTo,
+            FilterExpiringInDays = request.ExpiringInDays,
             GeneratedAt = DateTime.UtcNow,
             GeneratedBy = _currentUser.Username,
             Rows = rows,
@@ -172,8 +218,8 @@ public sealed class ExportSubscriptionsQueryHandler
             ),
             "pdf" => new ExportResult(
                 await _exportService.GeneratePdfAsync(exportData, ct),
-                "text/html",
-                $"subscriptions-export-{timestamp}.html"
+                "application/pdf",
+                $"subscriptions-export-{timestamp}.pdf"
             ),
             _ => new ExportResult(
                 await _exportService.GenerateCsvAsync(exportData, ct),

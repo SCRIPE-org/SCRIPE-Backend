@@ -114,6 +114,14 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             Meta("Status Filter", data.FilterStatus!);
         if (!string.IsNullOrWhiteSpace(data.FilterType) && data.FilterType != "all")
             Meta("Type Filter", data.FilterType!);
+        if (!string.IsNullOrWhiteSpace(data.FilterEdition) && data.FilterEdition != "all")
+            Meta("Edition Filter", data.FilterEdition!);
+        if (data.FilterDateFrom.HasValue)
+            Meta("Date From", data.FilterDateFrom.Value.ToString("yyyy-MM-dd"));
+        if (data.FilterDateTo.HasValue)
+            Meta("Date To", data.FilterDateTo.Value.ToString("yyyy-MM-dd"));
+        if (data.FilterExpiringInDays.HasValue)
+            Meta("Expiring Within", $"{data.FilterExpiringInDays.Value} days");
 
         // ── KPI Section (row 11) ────────────────────────
         r = Math.Max(r + 1, 11);
@@ -428,9 +436,10 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(row, 12).Style.NumberFormat.Format = "0.0%";
             ws.Cell(row, 13).Value = r.StartDate.ToString("yyyy-MM-dd");
             ws.Cell(row, 14).Value = r.EndDate?.ToString("yyyy-MM-dd") ?? "∞";
-            ws.Cell(row, 15).Value = r.IsDowngraded ? "Yes" : "No";
-            ws.Cell(row, 16).Value = r.ExpiryBehavior;
-            ws.Cell(row, 17).Value = r.CreatedAt.ToString("yyyy-MM-dd HH:mm");
+            ws.Cell(row, 15).Value = r.DaysUntilExpiry?.ToString() ?? "∞";
+            ws.Cell(row, 16).Value = r.IsDowngraded ? "Yes" : "No";
+            ws.Cell(row, 17).Value = r.ExpiryBehavior;
+            ws.Cell(row, 18).Value = r.CreatedAt.ToString("yyyy-MM-dd HH:mm");
 
             // Status colors
             var (bg, fg) = r.Status switch
@@ -448,14 +457,25 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                 ws.Cell(row, 4).Style.Font.Bold = true;
                 ws.Cell(row, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             }
+            // Days left warning coloring
+            if (r.DaysUntilExpiry.HasValue && r.DaysUntilExpiry.Value <= 7)
+            {
+                ws.Cell(row, 15).Style.Font.FontColor = XLColor.FromHtml(RedC);
+                ws.Cell(row, 15).Style.Font.Bold = true;
+            }
+            else if (r.DaysUntilExpiry.HasValue && r.DaysUntilExpiry.Value <= 30)
+            {
+                ws.Cell(row, 15).Style.Font.FontColor = XLColor.FromHtml(AmberC);
+                ws.Cell(row, 15).Style.Font.Bold = true;
+            }
             if (row % 2 == 0)
                 for (int c = 1; c <= headers.Length; c++)
                     if (c != 4)
                         ws.Cell(row, c).Style.Fill.BackgroundColor = XLColor.FromHtml(Surface);
             if (r.IsDowngraded)
             {
-                ws.Cell(row, 15).Style.Font.FontColor = XLColor.FromHtml(RedC);
-                ws.Cell(row, 15).Style.Font.Bold = true;
+                ws.Cell(row, 16).Style.Font.FontColor = XLColor.FromHtml(RedC);
+                ws.Cell(row, 16).Style.Font.Bold = true;
             }
             row++;
         }
@@ -468,6 +488,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(row, 7).FormulaA1 = $"SUM(G2:G{row - 1})";
             ws.Cell(row, 7).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 8).FormulaA1 = $"SUM(H2:H{row - 1})";
+            ws.Cell(row, 8).Style.NumberFormat.Format = "$#,##0.00";
             ws.Cell(row, 8).Style.NumberFormat.Format = "$#,##0.00";
             var tot = ws.Range(row, 1, row, headers.Length);
             tot.Style.Font.Bold = true;
@@ -515,6 +536,16 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             sb.AppendLine($"# Filter:       Status = {data.FilterStatus}");
         if (!string.IsNullOrWhiteSpace(data.FilterType) && data.FilterType != "all")
             sb.AppendLine($"# Filter:       Type = {data.FilterType}");
+        if (!string.IsNullOrWhiteSpace(data.FilterEdition) && data.FilterEdition != "all")
+            sb.AppendLine($"# Filter:       Edition = {data.FilterEdition}");
+        if (data.FilterDateFrom.HasValue)
+            sb.AppendLine($"# Filter:       From = {data.FilterDateFrom.Value:yyyy-MM-dd}");
+        if (data.FilterDateTo.HasValue)
+            sb.AppendLine($"# Filter:       To = {data.FilterDateTo.Value:yyyy-MM-dd}");
+        if (data.FilterExpiringInDays.HasValue)
+            sb.AppendLine(
+                $"# Filter:       Expiring within {data.FilterExpiringInDays.Value} days"
+            );
 
         sb.AppendLine("#");
         sb.AppendLine("# Edition Breakdown:");
@@ -542,6 +573,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "Discount %",
             "Start",
             "End",
+            "Days Left",
             "Downgraded",
             "On Expiry",
             "Created",
@@ -570,6 +602,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                         Esc(r.PromotionDiscount > 0 ? $"{r.PromotionDiscount}%" : ""),
                         Esc(r.StartDate.ToString("yyyy-MM-dd")),
                         Esc(r.EndDate?.ToString("yyyy-MM-dd") ?? ""),
+                        Esc(r.DaysUntilExpiry?.ToString() ?? "∞"),
                         Esc(r.IsDowngraded ? "Yes" : "No"),
                         Esc(r.ExpiryBehavior),
                         Esc(r.CreatedAt.ToString("yyyy-MM-dd HH:mm")),
@@ -777,6 +810,37 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                             .PaddingTop(3)
                             .AlignCenter()
                             .Text($"Type: {data.FilterType}")
+                            .FontSize(9);
+                    if (
+                        !string.IsNullOrWhiteSpace(data.FilterEdition)
+                        && data.FilterEdition != "all"
+                    )
+                        inner
+                            .Item()
+                            .PaddingTop(3)
+                            .AlignCenter()
+                            .Text($"Edition: {data.FilterEdition}")
+                            .FontSize(9);
+                    if (data.FilterDateFrom.HasValue)
+                        inner
+                            .Item()
+                            .PaddingTop(3)
+                            .AlignCenter()
+                            .Text($"From: {data.FilterDateFrom.Value:yyyy-MM-dd}")
+                            .FontSize(9);
+                    if (data.FilterDateTo.HasValue)
+                        inner
+                            .Item()
+                            .PaddingTop(3)
+                            .AlignCenter()
+                            .Text($"To: {data.FilterDateTo.Value:yyyy-MM-dd}")
+                            .FontSize(9);
+                    if (data.FilterExpiringInDays.HasValue)
+                        inner
+                            .Item()
+                            .PaddingTop(3)
+                            .AlignCenter()
+                            .Text($"Expiring within: {data.FilterExpiringInDays.Value} days")
                             .FontSize(9);
                 }
             });
@@ -1164,6 +1228,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     columns.ConstantColumn(28); // Disc
                     columns.ConstantColumn(46); // Start
                     columns.ConstantColumn(46); // End
+                    columns.ConstantColumn(30); // Days Left
                     columns.ConstantColumn(18); // ↓
                     columns.ConstantColumn(40); // On Expiry
                 });
@@ -1188,6 +1253,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                             "Disc",
                             "Start",
                             "End",
+                            "Days",
                             "↓",
                             "Expiry",
                         }
@@ -1229,6 +1295,17 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     DCell(table, r.PromotionDiscount > 0 ? $"{r.PromotionDiscount}%" : "—", bg);
                     DCell(table, r.StartDate.ToString("yyyy-MM-dd"), bg);
                     DCell(table, r.EndDate?.ToString("yyyy-MM-dd") ?? "∞", bg);
+                    DCell(
+                        table,
+                        r.DaysUntilExpiry?.ToString() ?? "∞",
+                        bg,
+                        true,
+                        r.DaysUntilExpiry.HasValue && r.DaysUntilExpiry.Value <= 7
+                                ? Colors.Red.Darken1
+                            : r.DaysUntilExpiry.HasValue && r.DaysUntilExpiry.Value <= 30
+                                ? Colors.Orange.Darken1
+                            : (Color?)null
+                    );
                     DCell(
                         table,
                         r.IsDowngraded ? "▼" : "",
@@ -1322,7 +1399,11 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
 
     private static bool HasFilters(SubscriptionExportData data) =>
         (!string.IsNullOrWhiteSpace(data.FilterStatus) && data.FilterStatus != "all")
-        || (!string.IsNullOrWhiteSpace(data.FilterType) && data.FilterType != "all");
+        || (!string.IsNullOrWhiteSpace(data.FilterType) && data.FilterType != "all")
+        || (!string.IsNullOrWhiteSpace(data.FilterEdition) && data.FilterEdition != "all")
+        || data.FilterDateFrom.HasValue
+        || data.FilterDateTo.HasValue
+        || data.FilterExpiringInDays.HasValue;
 
     private static string Trunc(string v, int max) => v.Length <= max ? v : v[..(max - 1)] + "…";
 }
