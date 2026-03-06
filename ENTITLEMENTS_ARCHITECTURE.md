@@ -1,6 +1,6 @@
 # Entitlements Module — Architecture Reference
 
-> **Last updated**: 2026-02-24  
+> **Last updated**: 2026-03-06  
 > **Status**: Production-ready (Phases 1-4 complete)  
 > **Total endpoints**: 19 across 4 controllers
 
@@ -12,14 +12,15 @@
 2. [Entity Model](#entity-model)
 3. [Resolution Chain](#resolution-chain)
 4. [API Endpoints](#api-endpoints)
-5. [Feature Catalog](#feature-catalog)
-6. [Default Editions](#default-editions)
-7. [Permission Auto-Population](#permission-auto-population)
-8. [Background Jobs](#background-jobs)
-9. [Cross-Module Integration](#cross-module-integration)
-10. [Caching Strategy](#caching-strategy)
-11. [Permissions](#permissions)
-12. [File Map](#file-map)
+5. [Context-Aware Frontend Scoping](#context-aware-frontend-scoping)
+6. [Feature Catalog](#feature-catalog)
+7. [Default Editions](#default-editions)
+8. [Permission Auto-Population](#permission-auto-population)
+9. [Background Jobs](#background-jobs)
+10. [Cross-Module Integration](#cross-module-integration)
+11. [Caching Strategy](#caching-strategy)
+12. [Permissions](#permissions)
+13. [File Map](#file-map)
 
 ---
 
@@ -190,7 +191,42 @@ For numeric features, `-1` means **unlimited** (no limit enforced). When `GetLim
 
 ---
 
-## 5. Feature Catalog (Seeded)
+## 5. Context-Aware Frontend Scoping
+
+The frontend ViewModels detect user context and call different backend endpoints accordingly.
+All scoping is **backend-driven** — the frontend only chooses which endpoint to call.
+
+### Detection Pattern
+
+```typescript
+const userTenantId = useAppStore(s => s.user?.tenantId);       // null for system admin
+const { currentTenant, isInTenantWorld } = useTenantContext(); // drill-down state
+const isSystemCatalogMode = !userTenantId && !isInTenantWorld;
+const effectiveTenantId = isInTenantWorld ? currentTenant?.id : userTenantId;
+```
+
+### Scoping per Module
+
+| Module | System Admin (no drill-down) | Tenant Admin | Drill-Down |
+|--------|------------------------------|--------------|------------|
+| **Features** | `GET /features` (full catalog, CRUD) | `GET /features/effective` (effective features, read-only) | `GET /features/effective` (tenant's effective) |
+| **Editions** | `GET /editions` (all editions, CRUD) | `GET /editions` (system + own retail, scoped by backend) | `GET /editions` (drilled-down tenant's editions only) |
+| **Permissions** | `GET /permissions` (full catalog, read-only) | `GET /tenants/{id}/permissions` (tenant's assigned permissions) | `GET /tenants/{id}/permissions` (drilled-down tenant's) |
+
+### Edition Drill-Down Scoping
+
+The `GetEditionsQueryHandler` uses `X-Tenant-Context` header to scope:
+- **No tenant context**: Returns all editions (system + retail from all tenants)
+- **With tenant context**: Returns only system editions + retail editions created by that tenant (`excludeSystemEditions = visibleToTenantId.HasValue`)
+
+### Permission Scoping
+
+Permissions use the `TenantPermission` join table to track which permissions are assigned to each tenant.
+The `GetTenantPermissionsQueryHandler` returns only permissions from that table for the given tenant ID.
+
+---
+
+## 6. Feature Catalog (Seeded)
 
 14 features seeded on startup via `FeatureSeeder`:
 
@@ -213,7 +249,7 @@ For numeric features, `-1` means **unlimited** (no limit enforced). When `GetLim
 
 ---
 
-## 6. Default Editions (Seeded)
+## 7. Default Editions (Seeded)
 
 `EditionSeeder` creates two system editions if none exist:
 
@@ -257,7 +293,7 @@ For numeric features, `-1` means **unlimited** (no limit enforced). When `GetLim
 
 ---
 
-## 7. Permission Auto-Population
+## 8. Permission Auto-Population
 
 When a tenant is assigned an edition (or changes edition), the system automatically syncs their permission pool:
 
@@ -298,7 +334,7 @@ AssignEdition/ChangeEdition → extract enabled modules →
 
 ---
 
-## 8. Background Jobs
+## 9. Background Jobs
 
 ### Trial Reconciliation (`TrialReconciliationJob`)
 
@@ -323,7 +359,7 @@ AssignEdition/ChangeEdition → extract enabled modules →
 
 ---
 
-## 9. Cross-Module Integration
+## 10. Cross-Module Integration
 
 ### Boundary Rules (Inviolable)
 
@@ -354,7 +390,7 @@ When not deployed, `NoOpFeatureChecker` returns -1, so `TenantSettings` is the e
 
 ---
 
-## 10. Caching Strategy
+## 11. Caching Strategy
 
 ### FeatureCache (Singleton)
 
@@ -381,7 +417,7 @@ Request → FeatureCheckBehavior → FeatureChecker
 
 ---
 
-## 11. Permissions (Seeded)
+## 12. Permissions (Seeded)
 
 | Permission | Resource | Action | Description |
 |-----------|----------|--------|-------------|
@@ -400,7 +436,7 @@ Request → FeatureCheckBehavior → FeatureChecker
 
 ---
 
-## 12. File Map
+## 13. File Map
 
 ```
 src/Modules/Entitlements/
