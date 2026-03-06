@@ -2,6 +2,7 @@ using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Oracle.EntityFrameworkCore.Infrastructure;
 
 namespace Core.Infrastructure.Database;
@@ -86,20 +87,11 @@ public static class DatabaseExtensions
             options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
-        // Resolve module-specific connection string and schema
+        // Resolve module-specific connection string, schema, and provider.
+        // In single-DB mode, these all return the shared values (module overrides are ignored).
         var connectionString = options.GetConnectionString(moduleName);
         var schema = options.GetSchema(moduleName);
-        var provider = options.GetProvider();
-
-        // Check if module has its own provider override
-        if (
-            options.Modules.TryGetValue(moduleName, out var moduleOpts)
-            && !string.IsNullOrEmpty(moduleOpts.Provider)
-            && Enum.TryParse<DatabaseProvider>(moduleOpts.Provider, true, out var moduleProvider)
-        )
-        {
-            provider = moduleProvider;
-        }
+        var provider = options.GetModuleProvider(moduleName);
 
         // Create module-specific options with resolved values
         var resolvedOptions = new DatabaseOptions
@@ -223,20 +215,11 @@ public static class DatabaseExtensions
             options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
-        // Resolve module-specific connection string and schema
+        // Resolve module-specific connection string, schema, and provider.
+        // In single-DB mode, these all return the shared values (module overrides are ignored).
         var connectionString = options.GetConnectionString(moduleName);
         var schema = options.GetSchema(moduleName);
-        var provider = options.GetProvider();
-
-        // Check if module has its own provider override
-        if (
-            options.Modules.TryGetValue(moduleName, out var moduleOpts)
-            && !string.IsNullOrEmpty(moduleOpts.Provider)
-            && Enum.TryParse<DatabaseProvider>(moduleOpts.Provider, true, out var moduleProvider)
-        )
-        {
-            provider = moduleProvider;
-        }
+        var provider = options.GetModuleProvider(moduleName);
 
         // Create module-specific options with resolved values
         var resolvedOptions = new DatabaseOptions
@@ -259,6 +242,10 @@ public static class DatabaseExtensions
 
         // 2. Register resolved options keyed by module name
         services.AddKeyedSingleton(moduleName, resolvedOptions);
+
+        // Also register as non-keyed fallback if not already registered
+        // (first module wins — needed because DbContext constructors inject non-keyed DatabaseOptions)
+        services.TryAddSingleton(resolvedOptions);
 
         // 3. Register TBase as an alias for the resolved derived type
         services.AddScoped<TBase>(sp =>

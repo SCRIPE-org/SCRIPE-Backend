@@ -11,11 +11,28 @@ public enum DatabaseProvider
 }
 
 /// <summary>
-/// Database configuration - single source of truth
+/// Database configuration - single source of truth.
+/// Supports two modes:
+///   "Multi"  (default) — modules can have their own databases via Database.Modules overrides
+///   "Single" — all modules share the shared ConnectionString (module overrides are ignored)
 /// </summary>
 public class DatabaseOptions
 {
     public const string SectionName = "Database";
+
+    /// <summary>
+    /// Database isolation mode:
+    ///   "Single" — all modules share one database (module overrides are ignored)
+    ///   "Multi"  — modules can have their own databases (default, backward-compatible)
+    /// </summary>
+    public string Mode { get; set; } = "Multi";
+
+    /// <summary>
+    /// Whether single-database mode is active.
+    /// When true, all modules use the shared ConnectionString/Schema/Provider.
+    /// </summary>
+    public bool IsSingleDatabase =>
+        Mode.Equals("Single", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Database provider (SqlServer, Oracle, PostgreSql)
@@ -63,10 +80,15 @@ public class DatabaseOptions
 
     /// <summary>
     /// Get the connection string for a specific module.
-    /// Falls back to the shared connection string if no module-specific override exists.
+    /// In Single mode, always returns the shared connection string.
+    /// In Multi mode, falls back to the shared connection string if no module-specific override exists.
     /// </summary>
     public string GetConnectionString(string? moduleName = null)
     {
+        // Single-DB mode: always use the shared connection string
+        if (IsSingleDatabase)
+            return ConnectionString;
+
         if (
             !string.IsNullOrEmpty(moduleName)
             && Modules.TryGetValue(moduleName, out var moduleOpts)
@@ -81,10 +103,15 @@ public class DatabaseOptions
 
     /// <summary>
     /// Get the schema for a specific module.
-    /// Falls back to the shared schema if no module-specific override exists.
+    /// In Single mode, always returns the shared schema.
+    /// In Multi mode, falls back to the shared schema if no module-specific override exists.
     /// </summary>
     public string? GetSchema(string? moduleName = null)
     {
+        // Single-DB mode: always use the shared schema
+        if (IsSingleDatabase)
+            return Schema;
+
         if (
             !string.IsNullOrEmpty(moduleName)
             && Modules.TryGetValue(moduleName, out var moduleOpts)
@@ -98,7 +125,7 @@ public class DatabaseOptions
     }
 
     /// <summary>
-    /// Get the resolved database provider
+    /// Get the resolved database provider (shared/global).
     /// </summary>
     public DatabaseProvider GetProvider()
     {
@@ -109,6 +136,30 @@ public class DatabaseOptions
 
         // Auto-detect from connection string
         return DetectProvider(ConnectionString);
+    }
+
+    /// <summary>
+    /// Get the resolved provider for a specific module.
+    /// In Single mode, always returns the shared provider.
+    /// In Multi mode, checks for a module-specific provider override first.
+    /// </summary>
+    public DatabaseProvider GetModuleProvider(string? moduleName = null)
+    {
+        // Single-DB mode: always use the shared provider
+        if (IsSingleDatabase)
+            return GetProvider();
+
+        if (
+            !string.IsNullOrEmpty(moduleName)
+            && Modules.TryGetValue(moduleName, out var moduleOpts)
+            && !string.IsNullOrEmpty(moduleOpts.Provider)
+            && Enum.TryParse<DatabaseProvider>(moduleOpts.Provider, true, out var moduleProvider)
+        )
+        {
+            return moduleProvider;
+        }
+
+        return GetProvider();
     }
 
     /// <summary>

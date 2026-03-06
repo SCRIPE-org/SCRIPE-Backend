@@ -42,13 +42,13 @@ public static class DependencyInjection
         services.AddIdentityApplication();
 
         // Register DbContext using flexible database configuration
-        // Just change appsettings.json - no code changes needed!
-        services.AddMultiProviderDatabase<
+        // Uses module-specific config (Database.Modules.Identity) with fallback to shared config
+        services.AddModuleMultiProviderDatabase<
             IdentityDbContext,
             SqlServerIdentityDbContext,
             OracleIdentityDbContext,
             PostgreSqlIdentityDbContext
-        >(configuration);
+        >(configuration, "Identity");
 
         // Register UnitOfWork for Identity context
         services.AddScoped<IIdentityUnitOfWork, IdentityUnitOfWork>();

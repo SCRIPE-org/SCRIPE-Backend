@@ -31,11 +31,13 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
                 configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
+        var connectionString = databaseOptions.GetConnectionString("Identity");
+
         var resolvedOptions = new DatabaseOptions
         {
             Provider = ProviderName,
-            ConnectionString = databaseOptions.ConnectionString,
-            Schema = databaseOptions.Schema,
+            ConnectionString = connectionString,
+            Schema = databaseOptions.GetSchema("Identity"),
             EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
             MaxRetryCount = databaseOptions.MaxRetryCount,
             CommandTimeout = databaseOptions.CommandTimeout,
@@ -43,7 +45,7 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
 
         var optionsBuilder = new DbContextOptionsBuilder<TContext>();
 
-        ConfigureOptions(optionsBuilder, databaseOptions.ConnectionString);
+        ConfigureOptions(optionsBuilder, connectionString);
 
         return (TContext)
             Activator.CreateInstance(
