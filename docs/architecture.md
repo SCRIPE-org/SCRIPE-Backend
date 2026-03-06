@@ -19,7 +19,7 @@
 │                      Core (Shared Kernel)                       │
 │  ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐   │
 │  │ Core.Application│ │ Core.Domain     │ │Core.Infra       │   │
-│  │ - CQRS          │ │ - Entity        │ │ - Repository    │   │
+│  │ - NEXORA          │ │ - Entity        │ │ - Repository    │   │
 │  │ - Behaviors     │ │ - Interfaces    │ │ - UnitOfWork    │   │
 │  │ - Authorization │ │ - Primitives    │ │ - DbContext     │   │
 │  │ - Caching       │ │ - Result<T>     │ │ - Audit         │   │
@@ -39,7 +39,7 @@ Host → Module.Infrastructure → Module.Application → Module.Domain
 
 ---
 
-## CQRS Pattern
+## NEXORA Pattern
 
 ### Commands (Write Operations)
 

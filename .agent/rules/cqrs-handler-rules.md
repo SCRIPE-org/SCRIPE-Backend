@@ -1,4 +1,4 @@
-# CQRS Handler Rules
+# NEXORA Handler Rules
 
 > **MANDATORY** for ALL command and query handlers. These rules ensure architecture compliance.
 

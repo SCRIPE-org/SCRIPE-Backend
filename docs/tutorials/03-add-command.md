@@ -1,4 +1,4 @@
-# Add a Command (CQRS)
+# Add a Command (NEXORA)
 
 Commands are write operations that change state. This tutorial shows how to add a new command.
 

@@ -16,19 +16,23 @@ public sealed class TfaService : ITfaService
     private const int SecretLength = 20; // 160 bits for TOTP
 
     /// <inheritdoc />
-    public TfaSetupResult GenerateSetupInfo(string email, string issuer = "Template.CQRS")
+    public TfaSetupResult GenerateSetupInfo(string email, string issuer = "Template.NEXORA")
     {
         // Generate random secret
         var secretBytes = KeyGeneration.GenerateRandomKey(SecretLength);
         var secret = Base32Encoding.ToString(secretBytes);
 
         // Create provisioning URI for authenticator apps
-        var provisioningUri = $"otpauth://totp/{Uri.EscapeDataString(issuer)}:{Uri.EscapeDataString(email)}" +
-                              $"?secret={secret}&issuer={Uri.EscapeDataString(issuer)}&digits=6&period=30";
+        var provisioningUri =
+            $"otpauth://totp/{Uri.EscapeDataString(issuer)}:{Uri.EscapeDataString(email)}"
+            + $"?secret={secret}&issuer={Uri.EscapeDataString(issuer)}&digits=6&period=30";
 
         // Generate QR code as Data URI (base64 PNG)
         using var qrGenerator = new QRCodeGenerator();
-        using var qrCodeData = qrGenerator.CreateQrCode(provisioningUri, QRCodeGenerator.ECCLevel.Q);
+        using var qrCodeData = qrGenerator.CreateQrCode(
+            provisioningUri,
+            QRCodeGenerator.ECCLevel.Q
+        );
         using var qrCode = new PngByteQRCode(qrCodeData);
         var qrCodeBytes = qrCode.GetGraphic(5);
         var qrCodeDataUri = $"data:image/png;base64,{Convert.ToBase64String(qrCodeBytes)}";

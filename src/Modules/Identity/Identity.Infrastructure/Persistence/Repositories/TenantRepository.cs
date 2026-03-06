@@ -238,7 +238,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         {
             // Oracle: SELECT ... FOR UPDATE acquires an exclusive row lock
             await Context.Database.ExecuteSqlRawAsync(
-                "SELECT \"ID\" FROM \"CQRS\".\"TENANTS\" WHERE \"ID\" = :p0 FOR UPDATE",
+                "SELECT \"ID\" FROM \"NEXORA\".\"TENANTS\" WHERE \"ID\" = :p0 FOR UPDATE",
                 [tenantId],
                 ct
             );

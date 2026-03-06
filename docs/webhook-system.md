@@ -380,7 +380,7 @@ public sealed record WebhookSubscriptionResponse(
 | `CreateWebhookRequest` | `Url`, `Description`, `Events`, `IncludeChildren` (default false), `MaxRetries` (default 3), `MaxConsecutiveFailures` (default 10) |
 | `UpdateWebhookRequest` | `Url?`, `Description?`, `Events?`, `IncludeChildren?`, `MaxRetries?`, `MaxConsecutiveFailures?` |
 
-### Commands (CQRS)
+### Commands (NEXORA)
 
 **File**: `Core.Application/Features/Webhooks/Commands/WebhookCommands.cs`
 
@@ -407,7 +407,7 @@ private static string GetScope(WebhookSubscription sub) =>
 // - Tenant Admin: TenantId = currentUser.TenantId → Tenant or Hierarchy scope
 ```
 
-### Queries (CQRS)
+### Queries (NEXORA)
 
 **File**: `Core.Application/Features/Webhooks/Queries/WebhookQueries.cs`
 

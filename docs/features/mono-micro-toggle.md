@@ -165,7 +165,7 @@ Modules can use their own database provider and connection string:
   "Database": {
     "Provider": "Oracle",
     "ConnectionString": "Data Source=//localhost:1521/XEPDB1;...",
-    "Schema": "CQRS",
+    "Schema": "NEXORA",
     "Modules": {
       "Inventory": {
         "Provider": "SqlServer",

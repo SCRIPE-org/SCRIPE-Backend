@@ -1,7 +1,7 @@
 # Deep Analysis & Internal Architecture Reference
 
 > **Level**: Technical Architect / Senior Developer
-> **Purpose**: Complete internal breakdown of the Template.CQRS system logic, patterns, and trade-offs.
+> **Purpose**: Complete internal breakdown of the Template.NEXORA system logic, patterns, and trade-offs.
 
 ---
 

@@ -12,8 +12,8 @@ public class JwtOptions
 {
     public const string SectionName = "Jwt";
     public string Secret { get; set; } = "change-this-to-a-secure-secret-key-min-32-chars";
-    public string Issuer { get; set; } = "TemplateCQRS";
-    public string Audience { get; set; } = "TemplateCQRS";
+    public string Issuer { get; set; } = "TemplateNEXORA";
+    public string Audience { get; set; } = "TemplateNEXORA";
     public int ExpiryMinutes { get; set; } = 60;
     public int RefreshExpiryDays { get; set; } = 7;
 }

@@ -568,6 +568,6 @@ services.AddScoped<SagaOrchestrator>();
 
 ## Related Features
 
-- [Architecture Overview](../architecture.md) — CQRS, DDD, layers
+- [Architecture Overview](../architecture.md) — NEXORA, DDD, layers
 - [Technical Reference](../TECHNICAL_REFERENCE.md) — Pipeline, tenancy, security
 - [Audit Logging](audit-logging.md) — Events integrated with audit pipeline

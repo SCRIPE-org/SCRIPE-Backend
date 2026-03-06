@@ -1191,13 +1191,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("PURPOSE");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("RAW(8)")
-                        .HasColumnName("ROWVERSION");
-
                     b.Property<Guid?>("UserId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("USERID");

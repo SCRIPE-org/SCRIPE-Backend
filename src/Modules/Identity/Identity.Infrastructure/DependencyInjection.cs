@@ -216,8 +216,8 @@ public static class DependencyInjection
                     ValidateAudience = true,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer = configuration["Jwt:Issuer"] ?? "TemplateCQRS",
-                    ValidAudience = configuration["Jwt:Audience"] ?? "TemplateCQRS",
+                    ValidIssuer = configuration["Jwt:Issuer"] ?? "TemplateNEXORA",
+                    ValidAudience = configuration["Jwt:Audience"] ?? "TemplateNEXORA",
                     IssuerSigningKey = key,
                     ClockSkew = TimeSpan.Zero,
                 };

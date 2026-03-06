@@ -827,7 +827,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     max_attempts = table.Column<int>(type: "integer", nullable: false),
                     is_used = table.Column<bool>(type: "boolean", nullable: false),
                     email = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    row_version = table.Column<byte[]>(type: "bytea", rowVersion: true, nullable: false),
                     is_deleted = table.Column<bool>(type: "boolean", nullable: false),
                     is_active = table.Column<bool>(type: "boolean", nullable: false),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),

@@ -220,7 +220,7 @@ Key fields: `Timestamp`, `EventType`, `Action`, `EntityType`, `EntityId`, `Admin
 
 1. **Define Entity**: In `Core.Domain` or `Modules/X/Domain`.
 2. **Migration**: `dotnet ef migrations add Name`.
-3. **CQRS**: Create `Command`, `CommandHandler`, `Validator`.
+3. **NEXORA**: Create `Command`, `CommandHandler`, `Validator`.
 4. **Endpoint**: Add Controller with `[ProducesResponseType]`.
 5. **Permissions**: Add to `DatabaseSeeder.cs` permission seed.
 6. **Localization**: Add keys to `.resx`.

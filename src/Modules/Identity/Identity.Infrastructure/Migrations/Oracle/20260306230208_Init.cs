@@ -827,7 +827,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     MAXATTEMPTS = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     ISUSED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     EMAIL = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
-                    ROWVERSION = table.Column<byte[]>(type: "RAW(8)", rowVersion: true, nullable: false),
                     ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),

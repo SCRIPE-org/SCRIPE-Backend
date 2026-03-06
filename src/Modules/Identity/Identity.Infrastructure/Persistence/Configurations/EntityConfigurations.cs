@@ -291,8 +291,6 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
             .WithMany()
             .HasForeignKey(o => o.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
-
-        builder.Property(o => o.RowVersion).IsRowVersion();
     }
 }
 

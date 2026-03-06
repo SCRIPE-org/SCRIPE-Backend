@@ -88,7 +88,7 @@ NEXORA-Backend/
 ├── src/
 │   ├── Core/                          # Shared Kernel (no business logic)
 │   │   ├── Core.Domain/              # Base entities, value objects, interfaces
-│   │   ├── Core.Application/         # CQRS abstractions, pipeline behaviors, validation
+│   │   ├── Core.Application/         # NEXORA abstractions, pipeline behaviors, validation
 │   │   └── Core.Infrastructure/      # EF Core, caching, email, storage, resilience
 │   ├── Modules/
 │   │   └── Identity/                 # Identity & Access Management module
@@ -108,7 +108,7 @@ NEXORA-Backend/
 
 ## Key Architecture Concepts
 
-### CQRS Pattern
+### NEXORA Pattern
 
 Every operation is either a **Command** (write) or **Query** (read):
 

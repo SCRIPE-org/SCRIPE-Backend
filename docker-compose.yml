@@ -47,7 +47,7 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
-      - Database__ConnectionString=Data Source=//host.docker.internal:1521/XEPDB1;User Id=CQRS;Password=cqrs;
+      - Database__ConnectionString=Data Source=//host.docker.internal:1521/XEPDB1;User Id=NEXORA;Password=NEXORA;
       
       - ServiceDiscovery__Services__Entitlements=http://entitlements:8080
       # Observability: send telemetry to Aspire Dashboard
@@ -75,7 +75,7 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
-      - Database__ConnectionString=Data Source=//host.docker.internal:1521/XEPDB1;User Id=CQRS;Password=cqrs;
+      - Database__ConnectionString=Data Source=//host.docker.internal:1521/XEPDB1;User Id=NEXORA;Password=NEXORA;
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:

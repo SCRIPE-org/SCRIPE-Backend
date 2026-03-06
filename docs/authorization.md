@@ -6,7 +6,7 @@
 
 ## Overview
 
-Template.CQRS uses **Dynamic Role-Based Access Control (RBAC)** with tenant hierarchy support. Permissions are **NOT stored in JWT claims** — instead, they are cached server-side in Redis/memory at login time and resolved per-request.
+Template.NEXORA uses **Dynamic Role-Based Access Control (RBAC)** with tenant hierarchy support. Permissions are **NOT stored in JWT claims** — instead, they are cached server-side in Redis/memory at login time and resolved per-request.
 
 ```
 Admin ──→ AdminRole ──→ Role ──→ RolePermission ──→ Permission

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Template.CQRS supports multiple databases with zero code changes. Just update `appsettings.json`.
+Template.NEXORA supports multiple databases with zero code changes. Just update `appsettings.json`.
 
 ## Configuration
 
@@ -27,7 +27,7 @@ Template.CQRS supports multiple databases with zero code changes. Just update `a
 {
   "Database": {
     "Provider": "SqlServer",
-    "ConnectionString": "Server=.;Database=TemplateCQRS;Trusted_Connection=True;TrustServerCertificate=True"
+    "ConnectionString": "Server=.;Database=TemplateNEXORA;Trusted_Connection=True;TrustServerCertificate=True"
   }
 }
 ```
@@ -38,8 +38,8 @@ Template.CQRS supports multiple databases with zero code changes. Just update `a
 {
   "Database": {
     "Provider": "Oracle",
-    "ConnectionString": "Data Source=//localhost:1521/XE;User Id=CQRS;Password=cqrs;",
-    "Schema": "CQRS"
+    "ConnectionString": "Data Source=//localhost:1521/XE;User Id=NEXORA;Password=NEXORA;",
+    "Schema": "NEXORA"
   }
 }
 ```
@@ -50,7 +50,7 @@ Template.CQRS supports multiple databases with zero code changes. Just update `a
 {
   "Database": {
     "Provider": "PostgreSql",
-    "ConnectionString": "Host=localhost;Port=5432;Database=templatecqrs;Username=postgres;Password=postgres"
+    "ConnectionString": "Host=localhost;Port=5432;Database=templateNEXORA;Username=postgres;Password=postgres"
   }
 }
 ```
