@@ -187,7 +187,12 @@ public class SubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new SuspendSubscriptionCommand(tenantId, request.Reason, request.UseFallback);
+        var command = new SuspendSubscriptionCommand(
+            tenantId,
+            request.Reason,
+            request.UseFallback,
+            request.RefundType
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? Ok(new { message = _localizer["subscription.suspendSuccess"] })
@@ -229,7 +234,12 @@ public class SubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new CancelSubscriptionCommand(tenantId, request.Reason, request.UseFallback);
+        var command = new CancelSubscriptionCommand(
+            tenantId,
+            request.Reason,
+            request.UseFallback,
+            request.RefundType
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? Ok(new { message = _localizer["subscription.cancelSuccess"] })

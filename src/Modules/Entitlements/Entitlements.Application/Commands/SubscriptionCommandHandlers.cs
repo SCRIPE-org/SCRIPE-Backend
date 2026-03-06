@@ -4,6 +4,7 @@ using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -88,6 +89,18 @@ internal static class SubscriptionDateHelper
             ),
             _ => null,
         };
+    }
+
+    /// <summary>Calculate pro-rata refund: (remaining days / total days) × TotalAmount.</summary>
+    public static decimal CalculateProRataRefund(TenantSubscription sub)
+    {
+        if (!sub.EndDate.HasValue || sub.Type == SubscriptionType.Lifetime)
+            return 0;
+        var totalDays = (sub.EndDate.Value - sub.StartDate).TotalDays;
+        if (totalDays <= 0)
+            return 0;
+        var remainingDays = Math.Max(0, (sub.EndDate.Value - DateTime.UtcNow).TotalDays);
+        return Math.Round(sub.TotalAmount * (decimal)(remainingDays / totalDays), 2);
     }
 }
 
@@ -841,6 +854,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public RenewSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -848,7 +862,8 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionPricingService pricingService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -857,6 +872,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
         _l = localizer;
+        _pricingService = pricingService;
     }
 
     public async Task<Result> Handle(RenewSubscriptionCommand request, CancellationToken ct)
@@ -892,6 +908,25 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
         tracked.Type = request.NewType;
         tracked.Status = SubscriptionStatus.Active; // Renewing always makes it Active
         tracked.TrialEndsAt = null; // Clear trial marker if was trialing
+
+        // ── RECALCULATE PRICING at current edition rates ──
+        var pricing = await _pricingService.CalculateAsync(
+            tracked.EditionId,
+            tracked.Currency,
+            request.NewType,
+            tenantId,
+            ct
+        );
+        tracked.BaseAmount = pricing.BaseAmount;
+        tracked.AdjustmentAmount = pricing.AdjustmentAmount;
+        tracked.TotalAmount = pricing.TotalAmount;
+        tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+        tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
+        // Clear old promotion — renewal is a fresh billing period
+        tracked.AppliedPromotionId = null;
+        tracked.AppliedPromoCode = null;
+        tracked.AppliedPromotionName = null;
+        tracked.PromotionDiscount = 0;
 
         // Recalculate GracePeriodEndsAt based on new EndDate
         var edition = await _editionRepo.GetByIdAsync(tracked.EditionId, ct);
@@ -1023,6 +1058,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
     private readonly ILocalizer _l;
     private readonly IEditionRepository _editionRepo;
     private readonly ILogger<SuspendSubscriptionCommandHandler> _logger;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public SuspendSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -1032,7 +1068,8 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         IPublisher publisher,
         ILocalizer localizer,
         IEditionRepository editionRepo,
-        ILogger<SuspendSubscriptionCommandHandler> logger
+        ILogger<SuspendSubscriptionCommandHandler> logger,
+        ISubscriptionPricingService pricingService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -1043,6 +1080,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         _l = localizer;
         _editionRepo = editionRepo;
         _logger = logger;
+        _pricingService = pricingService;
     }
 
     public async Task<Result> Handle(SuspendSubscriptionCommand request, CancellationToken ct)
@@ -1093,7 +1131,28 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                     {
                         trackedCurrent.Status = SubscriptionStatus.Canceled;
                         trackedCurrent.EndDate = DateTime.UtcNow;
+
+                        // Track refund on the original subscription being canceled
+                        if (request.RefundType != RefundType.None)
+                        {
+                            trackedCurrent.RefundType = request.RefundType;
+                            trackedCurrent.RefundedAt = DateTime.UtcNow;
+                            trackedCurrent.RefundReason = request.Reason;
+                            trackedCurrent.RefundAmount =
+                                request.RefundType == RefundType.Full
+                                    ? trackedCurrent.TotalAmount
+                                    : SubscriptionDateHelper.CalculateProRataRefund(trackedCurrent);
+                        }
                     }
+
+                    // Calculate pricing for the fallback edition
+                    var fbPricing = await _pricingService.CalculateAsync(
+                        fallbackEdition.Id,
+                        subscription.Currency,
+                        SubscriptionType.Lifetime,
+                        tenantId,
+                        ct
+                    );
 
                     // Create new Lifetime subscription on fallback edition
                     var fallbackSub = new TenantSubscription
@@ -1107,6 +1166,13 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                         EndDate = null, // Lifetime = no end
                         IsActive = true,
                         ExpiryBehavior = ExpiryBehavior.Suspend, // Fallback plan suspends on next downgrade
+                        // Pricing
+                        Currency = fbPricing.Currency,
+                        BaseAmount = fbPricing.BaseAmount,
+                        AdjustmentAmount = fbPricing.AdjustmentAmount,
+                        TotalAmount = fbPricing.TotalAmount,
+                        TotalAmountUsd = fbPricing.TotalAmountUsd,
+                        ExchangeRateToUsd = fbPricing.ExchangeRateToUsd,
                         // Downgrade tracking (?? preserves original plan through cascading downgrades)
                         DowngradedFromEditionId =
                             subscription.DowngradedFromEditionId ?? subscription.EditionId,
@@ -1167,6 +1233,18 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         tracked.Status = SubscriptionStatus.Suspended;
         tracked.SuspensionReason = request.Reason;
 
+        // ── Track refund ──
+        if (request.RefundType != RefundType.None)
+        {
+            tracked.RefundType = request.RefundType;
+            tracked.RefundedAt = DateTime.UtcNow;
+            tracked.RefundReason = request.Reason;
+            tracked.RefundAmount =
+                request.RefundType == RefundType.Full
+                    ? tracked.TotalAmount
+                    : SubscriptionDateHelper.CalculateProRataRefund(tracked);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
 
@@ -1200,6 +1278,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ILogger<ResumeSubscriptionCommandHandler> _logger;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public ResumeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -1209,7 +1288,8 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         IFeatureCache featureCache,
         IPublisher publisher,
         ILocalizer localizer,
-        ILogger<ResumeSubscriptionCommandHandler> logger
+        ILogger<ResumeSubscriptionCommandHandler> logger,
+        ISubscriptionPricingService pricingService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -1220,6 +1300,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         _publisher = publisher;
         _l = localizer;
         _logger = logger;
+        _pricingService = pricingService;
     }
 
     public async Task<Result> Handle(ResumeSubscriptionCommand request, CancellationToken ct)
@@ -1335,6 +1416,15 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             trackedFallback.EndDate = DateTime.UtcNow;
         }
 
+        // ── CALCULATE PRICING for the restored edition ──
+        var restorePricing = await _pricingService.CalculateAsync(
+            originalEdition.Id,
+            fallbackSub.Currency,
+            restoreType,
+            tenantId,
+            ct
+        );
+
         // Create new subscription on the original edition (clean — no downgrade fields)
         var restoredSub = new TenantSubscription
         {
@@ -1351,6 +1441,13 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
                 endDate.HasValue && originalEdition.GracePeriodDays > 0
                     ? endDate.Value.AddDays(originalEdition.GracePeriodDays)
                     : null,
+            // Pricing
+            Currency = restorePricing.Currency,
+            BaseAmount = restorePricing.BaseAmount,
+            AdjustmentAmount = restorePricing.AdjustmentAmount,
+            TotalAmount = restorePricing.TotalAmount,
+            TotalAmountUsd = restorePricing.TotalAmountUsd,
+            ExchangeRateToUsd = restorePricing.ExchangeRateToUsd,
             // NO downgrade fields — clean restoration
         };
 
@@ -1403,6 +1500,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
     private readonly ILocalizer _l;
     private readonly IEditionRepository _editionRepo;
     private readonly ILogger<CancelSubscriptionCommandHandler> _logger;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public CancelSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -1412,7 +1510,8 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         IPublisher publisher,
         ILocalizer localizer,
         IEditionRepository editionRepo,
-        ILogger<CancelSubscriptionCommandHandler> logger
+        ILogger<CancelSubscriptionCommandHandler> logger,
+        ISubscriptionPricingService pricingService
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -1423,6 +1522,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         _l = localizer;
         _editionRepo = editionRepo;
         _logger = logger;
+        _pricingService = pricingService;
     }
 
     public async Task<Result> Handle(CancelSubscriptionCommand request, CancellationToken ct)
@@ -1473,7 +1573,28 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                     {
                         trackedCurrent.Status = SubscriptionStatus.Canceled;
                         trackedCurrent.EndDate = DateTime.UtcNow;
+
+                        // Track refund on the original subscription
+                        if (request.RefundType != RefundType.None)
+                        {
+                            trackedCurrent.RefundType = request.RefundType;
+                            trackedCurrent.RefundedAt = DateTime.UtcNow;
+                            trackedCurrent.RefundReason = request.Reason;
+                            trackedCurrent.RefundAmount =
+                                request.RefundType == RefundType.Full
+                                    ? trackedCurrent.TotalAmount
+                                    : SubscriptionDateHelper.CalculateProRataRefund(trackedCurrent);
+                        }
                     }
+
+                    // Calculate pricing for the fallback edition
+                    var cfbPricing = await _pricingService.CalculateAsync(
+                        fallbackEdition.Id,
+                        subscription.Currency,
+                        SubscriptionType.Lifetime,
+                        tenantId,
+                        ct
+                    );
 
                     // Create new Lifetime subscription on fallback edition
                     var fallbackSub = new TenantSubscription
@@ -1487,6 +1608,13 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                         EndDate = null,
                         IsActive = true,
                         ExpiryBehavior = ExpiryBehavior.Suspend,
+                        // Pricing
+                        Currency = cfbPricing.Currency,
+                        BaseAmount = cfbPricing.BaseAmount,
+                        AdjustmentAmount = cfbPricing.AdjustmentAmount,
+                        TotalAmount = cfbPricing.TotalAmount,
+                        TotalAmountUsd = cfbPricing.TotalAmountUsd,
+                        ExchangeRateToUsd = cfbPricing.ExchangeRateToUsd,
                         // Downgrade tracking (?? preserves original plan through cascading downgrades)
                         DowngradedFromEditionId =
                             subscription.DowngradedFromEditionId ?? subscription.EditionId,
@@ -1546,6 +1674,18 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
 
         tracked.Status = SubscriptionStatus.Canceled;
         tracked.EndDate = DateTime.UtcNow;
+
+        // ── Track refund ──
+        if (request.RefundType != RefundType.None)
+        {
+            tracked.RefundType = request.RefundType;
+            tracked.RefundedAt = DateTime.UtcNow;
+            tracked.RefundReason = request.Reason;
+            tracked.RefundAmount =
+                request.RefundType == RefundType.Full
+                    ? tracked.TotalAmount
+                    : SubscriptionDateHelper.CalculateProRataRefund(tracked);
+        }
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);

@@ -978,6 +978,23 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("PROMOTIONDISCOUNT");
 
+                    b.Property<decimal>("RefundAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("REFUNDAMOUNT");
+
+                    b.Property<string>("RefundReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REFUNDREASON");
+
+                    b.Property<int>("RefundType")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("REFUNDTYPE");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REFUNDEDAT");
+
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("STARTDATE");

@@ -978,6 +978,23 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("promotion_discount");
 
+                    b.Property<decimal>("RefundAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("refund_amount");
+
+                    b.Property<string>("RefundReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("refund_reason");
+
+                    b.Property<int>("RefundType")
+                        .HasColumnType("integer")
+                        .HasColumnName("refund_type");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
+
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_date");

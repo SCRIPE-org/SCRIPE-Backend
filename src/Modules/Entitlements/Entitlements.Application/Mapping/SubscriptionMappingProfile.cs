@@ -45,7 +45,12 @@ public class SubscriptionMappingProfile : Profile
                         src.ExchangeRateToUsd,
                         // ── Promotion ──
                         src.AppliedPromotionName,
-                        src.PromotionDiscount
+                        src.PromotionDiscount,
+                        // ── Refund ──
+                        src.RefundType.ToString(),
+                        src.RefundAmount,
+                        src.RefundedAt,
+                        src.RefundReason
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<SubscriptionIdResolver>())
@@ -80,7 +85,12 @@ public class SubscriptionMappingProfile : Profile
                         src.TotalAmountUsd,
                         // ── Promotion ──
                         src.AppliedPromotionName,
-                        src.PromotionDiscount
+                        src.PromotionDiscount,
+                        // ── Refund ──
+                        src.RefundType.ToString(),
+                        src.RefundAmount,
+                        src.RefundedAt,
+                        src.RefundReason
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<SubscriptionIdResolver>())

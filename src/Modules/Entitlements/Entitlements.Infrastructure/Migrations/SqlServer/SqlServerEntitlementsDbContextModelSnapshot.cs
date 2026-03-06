@@ -978,6 +978,23 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("PromotionDiscount");
 
+                    b.Property<decimal>("RefundAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("RefundAmount");
+
+                    b.Property<string>("RefundReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("RefundReason");
+
+                    b.Property<int>("RefundType")
+                        .HasColumnType("int")
+                        .HasColumnName("RefundType");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("RefundedAt");
+
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("datetime2")
                         .HasColumnName("StartDate");

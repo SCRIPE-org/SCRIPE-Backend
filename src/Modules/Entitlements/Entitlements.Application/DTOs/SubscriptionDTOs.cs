@@ -29,7 +29,12 @@ public sealed record SubscriptionResponse(
     decimal ExchangeRateToUsd,
     // ── Promotion ──
     string? AppliedPromotionName,
-    decimal PromotionDiscount
+    decimal PromotionDiscount,
+    // ── Refund ──
+    string RefundType,
+    decimal RefundAmount,
+    DateTime? RefundedAt,
+    string? RefundReason
 );
 
 /// <summary>Response DTO for subscription list items.</summary>
@@ -55,5 +60,10 @@ public sealed record SubscriptionListResponse(
     decimal TotalAmountUsd,
     // ── Promotion ──
     string? AppliedPromotionName,
-    decimal PromotionDiscount
+    decimal PromotionDiscount,
+    // ── Refund ──
+    string RefundType,
+    decimal RefundAmount,
+    DateTime? RefundedAt,
+    string? RefundReason
 );

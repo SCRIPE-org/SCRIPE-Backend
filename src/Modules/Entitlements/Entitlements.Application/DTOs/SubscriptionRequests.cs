@@ -74,6 +74,9 @@ public sealed record SuspendSubscriptionRequest
 
     /// <summary>If true, downgrade to fallback edition instead of full suspend (if available).</summary>
     public bool UseFallback { get; init; } = false;
+
+    /// <summary>Refund type to apply: None, Full, or ProRata.</summary>
+    public RefundType RefundType { get; init; } = RefundType.None;
 }
 
 /// <summary>Request body for canceling a subscription.</summary>
@@ -84,6 +87,9 @@ public sealed record CancelSubscriptionRequest
 
     /// <summary>If true, downgrade to fallback edition instead of full cancel (if available).</summary>
     public bool UseFallback { get; init; } = false;
+
+    /// <summary>Refund type to apply: None, Full, or ProRata.</summary>
+    public RefundType RefundType { get; init; } = RefundType.None;
 }
 
 /// <summary>Request body for resuming/restoring a subscription.</summary>

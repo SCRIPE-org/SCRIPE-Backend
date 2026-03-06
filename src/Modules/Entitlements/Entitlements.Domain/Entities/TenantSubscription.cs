@@ -99,6 +99,22 @@ public class TenantSubscription : AuditableEntity<Guid>
     [Column(TypeName = "decimal(18,2)")]
     public decimal PromotionDiscount { get; set; }
 
+    // ── Refund Tracking ──
+
+    /// <summary>Type of refund applied (None, Full, ProRata).</summary>
+    public RefundType RefundType { get; set; } = RefundType.None;
+
+    /// <summary>Refund amount in the subscription currency.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal RefundAmount { get; set; }
+
+    /// <summary>When the refund was issued.</summary>
+    public DateTime? RefundedAt { get; set; }
+
+    /// <summary>Reason for the refund (mirrors cancel/suspend reason).</summary>
+    [MaxLength(500)]
+    public string? RefundReason { get; set; }
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
     public Edition? DowngradedFromEdition { get; set; }

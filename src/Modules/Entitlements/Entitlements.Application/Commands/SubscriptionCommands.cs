@@ -55,7 +55,8 @@ public sealed record ConvertTrialCommand(string TenantId, SubscriptionType NewTy
 public sealed record SuspendSubscriptionCommand(
     string TenantId,
     string Reason,
-    bool UseFallback = false
+    bool UseFallback = false,
+    RefundType RefundType = RefundType.None
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
@@ -74,7 +75,8 @@ public sealed record ResumeSubscriptionCommand(
 public sealed record CancelSubscriptionCommand(
     string TenantId,
     string? Reason,
-    bool UseFallback = false
+    bool UseFallback = false,
+    RefundType RefundType = RefundType.None
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
