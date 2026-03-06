@@ -1456,4 +1456,540 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         || data.FilterExpiringInDays.HasValue;
 
     private static string Trunc(string v, int max) => v.Length <= max ? v : v[..(max - 1)] + "…";
+
+    // ════════════════════════════════════════════════════════════════
+    //  RECEIPT PDF  ·  QuestPDF  ·  Portrait A4
+    //  Professional subscription invoice / receipt
+    // ════════════════════════════════════════════════════════════════
+
+    public Task<byte[]> GenerateReceiptPdfAsync(
+        SubscriptionReceiptData data,
+        CancellationToken ct = default
+    )
+    {
+        var sym = CurrencySymbol(data.Currency);
+
+        var document = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(40);
+                page.DefaultTextStyle(x => x.FontSize(10));
+
+                page.Header().Element(e => ReceiptHeader(e, data));
+                page.Content().Element(e => ReceiptContent(e, data, sym));
+                page.Footer().Element(e => ReceiptFooter(e, data));
+            });
+        });
+
+        return Task.FromResult(document.GeneratePdf());
+    }
+
+    // ── Receipt Header ──────────────────────────────────────────
+
+    private static void ReceiptHeader(IContainer container, SubscriptionReceiptData data)
+    {
+        container
+            .PaddingBottom(15)
+            .BorderBottom(2)
+            .BorderColor(Color.FromHex(Primary))
+            .Row(row =>
+            {
+                // Left: Logo / Brand
+                row.RelativeItem()
+                    .Column(col =>
+                    {
+                        col.Item()
+                            .Text("NEXORA")
+                            .Bold()
+                            .FontSize(24)
+                            .FontColor(Color.FromHex(Primary));
+                        col.Item()
+                            .Text("Entitlements Platform")
+                            .FontSize(9)
+                            .FontColor(Colors.Grey.Medium);
+                    });
+
+                // Right: Document title
+                row.ConstantItem(200)
+                    .AlignRight()
+                    .Column(col =>
+                    {
+                        col.Item()
+                            .AlignRight()
+                            .Text("SUBSCRIPTION INVOICE")
+                            .Bold()
+                            .FontSize(16)
+                            .FontColor(Color.FromHex(Dark));
+                        col.Item()
+                            .PaddingTop(4)
+                            .AlignRight()
+                            .Text(data.GeneratedAt.ToString("dd MMM yyyy"))
+                            .FontSize(9)
+                            .FontColor(Colors.Grey.Darken1);
+                    });
+            });
+    }
+
+    // ── Receipt Content ─────────────────────────────────────────
+
+    private static void ReceiptContent(
+        IContainer container,
+        SubscriptionReceiptData data,
+        string sym
+    )
+    {
+        container.Column(col =>
+        {
+            // ── Billing Details ──
+            col.Item()
+                .PaddingTop(20)
+                .Row(row =>
+                {
+                    // Left: Billed To
+                    row.RelativeItem()
+                        .Background(Color.FromHex(Surface))
+                        .Border(1)
+                        .BorderColor(Color.FromHex(Border))
+                        .Padding(12)
+                        .Column(inner =>
+                        {
+                            inner
+                                .Item()
+                                .Text("BILLED TO")
+                                .Bold()
+                                .FontSize(8)
+                                .FontColor(Color.FromHex(PrimaryL));
+                            inner.Item().PaddingTop(6).Text(data.TenantName).Bold().FontSize(12);
+                            inner
+                                .Item()
+                                .Text(data.TenantCode)
+                                .FontSize(9)
+                                .FontColor(Colors.Grey.Darken1);
+                        });
+
+                    row.ConstantItem(20); // spacer
+
+                    // Right: Subscription Details
+                    row.RelativeItem()
+                        .Background(Color.FromHex(Surface))
+                        .Border(1)
+                        .BorderColor(Color.FromHex(Border))
+                        .Padding(12)
+                        .Column(inner =>
+                        {
+                            inner
+                                .Item()
+                                .Text("SUBSCRIPTION DETAILS")
+                                .Bold()
+                                .FontSize(8)
+                                .FontColor(Color.FromHex(PrimaryL));
+
+                            inner
+                                .Item()
+                                .PaddingTop(6)
+                                .Row(r =>
+                                {
+                                    r.RelativeItem()
+                                        .Text("Plan:")
+                                        .FontSize(9)
+                                        .FontColor(Colors.Grey.Darken1);
+                                    r.RelativeItem()
+                                        .AlignRight()
+                                        .Text(data.EditionName)
+                                        .Bold()
+                                        .FontSize(9);
+                                });
+                            inner
+                                .Item()
+                                .PaddingTop(2)
+                                .Row(r =>
+                                {
+                                    r.RelativeItem()
+                                        .Text("Cycle:")
+                                        .FontSize(9)
+                                        .FontColor(Colors.Grey.Darken1);
+                                    r.RelativeItem().AlignRight().Text(data.Type).FontSize(9);
+                                });
+                            inner
+                                .Item()
+                                .PaddingTop(2)
+                                .Row(r =>
+                                {
+                                    r.RelativeItem()
+                                        .Text("Status:")
+                                        .FontSize(9)
+                                        .FontColor(Colors.Grey.Darken1);
+                                    r.RelativeItem()
+                                        .AlignRight()
+                                        .Text(data.Status)
+                                        .Bold()
+                                        .FontSize(9)
+                                        .FontColor(StatusPdfColor(data.Status));
+                                });
+                            inner
+                                .Item()
+                                .PaddingTop(2)
+                                .Row(r =>
+                                {
+                                    r.RelativeItem()
+                                        .Text("Period:")
+                                        .FontSize(9)
+                                        .FontColor(Colors.Grey.Darken1);
+                                    r.RelativeItem()
+                                        .AlignRight()
+                                        .Text(
+                                            $"{data.StartDate:dd MMM yyyy} → {(data.EndDate.HasValue ? data.EndDate.Value.ToString("dd MMM yyyy") : "∞")}"
+                                        )
+                                        .FontSize(9);
+                                });
+                        });
+                });
+
+            // ── Line Items Table ──
+            col.Item().PaddingTop(25).Element(e => ReceiptLineItems(e, data, sym));
+
+            // ── Totals ──
+            col.Item().PaddingTop(15).Element(e => ReceiptTotals(e, data, sym));
+
+            // ── Additional Info ──
+            col.Item().PaddingTop(25).Element(e => ReceiptAdditionalInfo(e, data, sym));
+        });
+    }
+
+    // ── Line Items Table ────────────────────────────────────────
+
+    private static void ReceiptLineItems(
+        IContainer container,
+        SubscriptionReceiptData data,
+        string sym
+    )
+    {
+        container.Table(table =>
+        {
+            // Columns: Description | Details | Amount
+            table.ColumnsDefinition(columns =>
+            {
+                columns.RelativeColumn(4); // Description
+                columns.RelativeColumn(2); // Details
+                columns.RelativeColumn(2); // Amount
+            });
+
+            // ── Table Header ──
+            table.Header(header =>
+            {
+                static void HeaderCell(IContainer c, string text)
+                {
+                    c.Background(Color.FromHex(Dark))
+                        .Padding(8)
+                        .Text(text)
+                        .Bold()
+                        .FontSize(9)
+                        .FontColor(Colors.White);
+                }
+
+                header.Cell().Element(c => HeaderCell(c, "DESCRIPTION"));
+                header.Cell().Element(c => HeaderCell(c, "DETAILS"));
+                header
+                    .Cell()
+                    .Element(c =>
+                    {
+                        c.Background(Color.FromHex(Dark))
+                            .Padding(8)
+                            .AlignRight()
+                            .Text("AMOUNT")
+                            .Bold()
+                            .FontSize(9)
+                            .FontColor(Colors.White);
+                    });
+            });
+
+            // ── Base Plan Row ──
+            var rowIdx = 0;
+            void DataRow(
+                string desc,
+                string detail,
+                string amount,
+                bool isBold = false,
+                string? color = null
+            )
+            {
+                var bg = rowIdx % 2 == 0 ? Colors.White : Color.FromHex(Surface);
+                table
+                    .Cell()
+                    .Background(bg)
+                    .BorderBottom(1)
+                    .BorderColor(Color.FromHex(Border))
+                    .Padding(8)
+                    .Text(t =>
+                    {
+                        var span = t.Span(desc).FontSize(9);
+                        if (isBold)
+                            span.Bold();
+                    });
+                table
+                    .Cell()
+                    .Background(bg)
+                    .BorderBottom(1)
+                    .BorderColor(Color.FromHex(Border))
+                    .Padding(8)
+                    .Text(detail)
+                    .FontSize(9)
+                    .FontColor(Colors.Grey.Darken1);
+                table
+                    .Cell()
+                    .Background(bg)
+                    .BorderBottom(1)
+                    .BorderColor(Color.FromHex(Border))
+                    .Padding(8)
+                    .AlignRight()
+                    .Text(t =>
+                    {
+                        var span = t.Span(amount).FontSize(9);
+                        if (isBold)
+                            span.Bold();
+                        if (color != null)
+                            span.FontColor(Color.FromHex(color));
+                    });
+                rowIdx++;
+            }
+
+            DataRow(
+                $"Base Plan — {data.EditionName}",
+                $"{data.Type} billing",
+                $"{sym}{data.BaseAmount:N2}",
+                isBold: true
+            );
+
+            // ── Override Line Items ──
+            if (data.OverrideLineItems.Count > 0)
+            {
+                // Section header row
+                table
+                    .Cell()
+                    .ColumnSpan(3)
+                    .Background(Color.FromHex("#f0f9ff"))
+                    .Padding(6)
+                    .Text("FEATURE OVERRIDES")
+                    .Bold()
+                    .FontSize(8)
+                    .FontColor(Color.FromHex(PrimaryL));
+
+                foreach (var item in data.OverrideLineItems)
+                {
+                    var sign = item.CostInBillingCurrency >= 0 ? "+" : "";
+                    DataRow(
+                        $"  {item.FeatureName}",
+                        $"{item.OriginalValue} → {item.OverrideValue}",
+                        $"{sign}{sym}{item.CostInBillingCurrency:N2}",
+                        color: item.CostInBillingCurrency >= 0 ? "#059669" : RedC
+                    );
+                }
+
+                // Override subtotal
+                DataRow(
+                    "",
+                    "Override Subtotal",
+                    $"{(data.OverrideSubtotal >= 0 ? "+" : "")}{sym}{data.OverrideSubtotal:N2}",
+                    isBold: true,
+                    color: data.OverrideSubtotal >= 0 ? "#059669" : RedC
+                );
+            }
+
+            // ── Promotion Discount ──
+            if (data.PromotionDiscount > 0)
+            {
+                table
+                    .Cell()
+                    .ColumnSpan(3)
+                    .Background(Color.FromHex("#fef3c7"))
+                    .Padding(6)
+                    .Text("PROMOTION DISCOUNT")
+                    .Bold()
+                    .FontSize(8)
+                    .FontColor(Color.FromHex("#92400e"));
+
+                DataRow(
+                    $"  {data.PromotionName ?? "Applied Promotion"}",
+                    "Discount",
+                    $"-{sym}{data.PromotionDiscount:N2}",
+                    isBold: true,
+                    color: RedC
+                );
+            }
+        });
+    }
+
+    // ── Totals Section ──────────────────────────────────────────
+
+    private static void ReceiptTotals(
+        IContainer container,
+        SubscriptionReceiptData data,
+        string sym
+    )
+    {
+        container
+            .AlignRight()
+            .Width(280)
+            .Column(col =>
+            {
+                // Separator
+                col.Item().LineHorizontal(2).LineColor(Color.FromHex(Primary));
+
+                col.Item()
+                    .PaddingTop(10)
+                    .Row(row =>
+                    {
+                        row.RelativeItem()
+                            .Text("TOTAL")
+                            .Bold()
+                            .FontSize(14)
+                            .FontColor(Color.FromHex(Dark));
+                        row.RelativeItem()
+                            .AlignRight()
+                            .Text($"{sym}{data.TotalAmount:N2}")
+                            .Bold()
+                            .FontSize(14)
+                            .FontColor(Color.FromHex(Primary));
+                    });
+
+                if (data.Currency != "USD")
+                {
+                    col.Item()
+                        .PaddingTop(2)
+                        .AlignRight()
+                        .Row(row =>
+                        {
+                            row.RelativeItem()
+                                .AlignRight()
+                                .Text($"≈ ${data.TotalAmountUsd:N2} USD")
+                                .FontSize(9)
+                                .FontColor(Colors.Grey.Darken1);
+                        });
+                }
+
+                // Refund info
+                if (data.RefundType != "None" && data.RefundAmount > 0)
+                {
+                    col.Item()
+                        .PaddingTop(8)
+                        .Row(row =>
+                        {
+                            row.RelativeItem()
+                                .Text($"Refund ({data.RefundType})")
+                                .FontSize(9)
+                                .FontColor(Colors.Grey.Darken1);
+                            row.RelativeItem()
+                                .AlignRight()
+                                .Text($"-{sym}{data.RefundAmount:N2}")
+                                .FontSize(9)
+                                .FontColor(Color.FromHex(RedC));
+                        });
+                }
+            });
+    }
+
+    // ── Additional Info ─────────────────────────────────────────
+
+    private static void ReceiptAdditionalInfo(
+        IContainer container,
+        SubscriptionReceiptData data,
+        string sym
+    )
+    {
+        container
+            .Background(Color.FromHex(Surface))
+            .Border(1)
+            .BorderColor(Color.FromHex(Border))
+            .Padding(12)
+            .Row(row =>
+            {
+                row.RelativeItem()
+                    .Column(col =>
+                    {
+                        col.Item()
+                            .Text("BILLING DETAILS")
+                            .Bold()
+                            .FontSize(8)
+                            .FontColor(Color.FromHex(PrimaryL));
+                        col.Item()
+                            .PaddingTop(4)
+                            .Text(t =>
+                            {
+                                t.Span("Currency: ").FontSize(8).FontColor(Colors.Grey.Darken1);
+                                t.Span(data.Currency).FontSize(8).Bold();
+                            });
+                        if (data.Currency != "USD")
+                        {
+                            col.Item()
+                                .PaddingTop(2)
+                                .Text(t =>
+                                {
+                                    t.Span("Exchange Rate: ")
+                                        .FontSize(8)
+                                        .FontColor(Colors.Grey.Darken1);
+                                    t.Span($"1 {data.Currency} = {data.ExchangeRateToUsd:F4} USD")
+                                        .FontSize(8);
+                                });
+                        }
+                    });
+
+                row.RelativeItem()
+                    .AlignRight()
+                    .Column(col =>
+                    {
+                        col.Item()
+                            .AlignRight()
+                            .Text("GENERATED")
+                            .Bold()
+                            .FontSize(8)
+                            .FontColor(Color.FromHex(PrimaryL));
+                        col.Item()
+                            .PaddingTop(4)
+                            .AlignRight()
+                            .Text(t =>
+                            {
+                                t.Span("By: ").FontSize(8).FontColor(Colors.Grey.Darken1);
+                                t.Span(data.GeneratedBy ?? "System").FontSize(8);
+                            });
+                        col.Item()
+                            .PaddingTop(2)
+                            .AlignRight()
+                            .Text(t =>
+                            {
+                                t.Span("Date: ").FontSize(8).FontColor(Colors.Grey.Darken1);
+                                t.Span(data.GeneratedAt.ToString("dd MMM yyyy HH:mm UTC"))
+                                    .FontSize(8);
+                            });
+                    });
+            });
+    }
+
+    // ── Receipt Footer ──────────────────────────────────────────
+
+    private static void ReceiptFooter(IContainer container, SubscriptionReceiptData data)
+    {
+        container
+            .PaddingTop(10)
+            .BorderTop(1)
+            .BorderColor(Colors.Grey.Lighten2)
+            .PaddingTop(5)
+            .Row(row =>
+            {
+                row.RelativeItem()
+                    .Text("NEXORA Entitlements Platform — This is an auto-generated receipt.")
+                    .FontSize(7)
+                    .FontColor(Colors.Grey.Medium);
+                row.ConstantItem(100)
+                    .AlignRight()
+                    .Text(t =>
+                    {
+                        t.Span("Page ").FontSize(7);
+                        t.CurrentPageNumber().FontSize(7);
+                        t.Span(" / ").FontSize(7);
+                        t.TotalPages().FontSize(7);
+                    });
+            });
+    }
 }

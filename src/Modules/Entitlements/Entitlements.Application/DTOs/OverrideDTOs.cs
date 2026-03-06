@@ -12,7 +12,10 @@ public sealed record FeatureOverrideResponse(
     string ValueType,
     string? Reason,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    // ── Cost adjustment (from OverrideCostAdjustment, if any) ──
+    decimal? CostAmountUsd,
+    string? CostReason
 );
 
 /// <summary>DTO showing the resolved (effective) value of a feature for a tenant.</summary>

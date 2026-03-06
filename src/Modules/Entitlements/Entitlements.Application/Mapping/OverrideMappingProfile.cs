@@ -24,7 +24,9 @@ public class OverrideMappingProfile : Profile
                         src.Feature != null ? src.Feature.ValueType.ToString() : "String",
                         src.Reason,
                         src.CreatedAt,
-                        src.ModifiedAt
+                        src.ModifiedAt,
+                        src.CostAdjustment?.AmountUsd,
+                        src.CostAdjustment?.Reason
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<OverrideIdResolver>())

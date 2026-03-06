@@ -922,11 +922,15 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
         tracked.TotalAmount = pricing.TotalAmount;
         tracked.TotalAmountUsd = pricing.TotalAmountUsd;
         tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
-        // Clear old promotion — renewal is a fresh billing period
-        tracked.AppliedPromotionId = null;
-        tracked.AppliedPromoCode = null;
-        tracked.AppliedPromotionName = null;
-        tracked.PromotionDiscount = 0;
+
+        // ── PRESERVE existing promotion — carry forward the discount ──
+        // Renewal extends the same subscription terms; the promotion persists.
+        // Admins can use "Change Plan" (which supports promo codes) for a new promotion.
+        if (tracked.PromotionDiscount > 0)
+        {
+            tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);
+            tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
+        }
 
         // Recalculate GracePeriodEndsAt based on new EndDate
         var edition = await _editionRepo.GetByIdAsync(tracked.EditionId, ct);

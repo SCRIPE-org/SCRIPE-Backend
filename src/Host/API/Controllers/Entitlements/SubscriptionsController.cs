@@ -445,6 +445,25 @@ public class SubscriptionsController : ControllerBase
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
+
+    /// <summary>Download a professional subscription receipt/invoice PDF for a tenant.</summary>
+    [HttpGet("tenants/{tenantId}/subscription/receipt")]
+    [PermissionRequired("subscriptions.view")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetSubscriptionReceipt(
+        string tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var query = new Entitlements.Application.Queries.GenerateSubscriptionReceiptQuery(tenantId);
+        var result = await _mediator.Send(query, ct);
+
+        if (result.IsFailure)
+            return NotFound(new { error = result.Error.Message });
+
+        return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
+    }
 }
 
 /// <summary>Request body for changing billing currency.</summary>

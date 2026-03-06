@@ -81,6 +81,8 @@ public class SubscriptionMappingProfile : Profile
                         src.CreatedAt,
                         // ── Pricing ──
                         src.Currency.ToString(),
+                        src.BaseAmount,
+                        src.AdjustmentAmount,
                         src.TotalAmount,
                         src.TotalAmountUsd,
                         // ── Promotion ──

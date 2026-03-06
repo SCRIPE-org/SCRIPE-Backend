@@ -23,6 +23,7 @@ public class FeatureOverrideRepository
     {
         return await AsNoTracking()
             .Include(o => o.Feature)
+            .Include(o => o.CostAdjustment)
             .Where(o => o.TenantId == tenantId && !o.IsDeleted)
             .OrderBy(o => o.Feature.Name)
             .ToListAsync(ct);

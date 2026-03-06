@@ -22,4 +22,13 @@ public interface ISubscriptionExportService
     /// Generate a professional PDF report (HTML-based for browser print).
     /// </summary>
     Task<byte[]> GeneratePdfAsync(SubscriptionExportData data, CancellationToken ct = default);
+
+    /// <summary>
+    /// Generate a professional subscription receipt/invoice PDF for a single tenant.
+    /// Shows plan base price, override line items, promotion discount, and total.
+    /// </summary>
+    Task<byte[]> GenerateReceiptPdfAsync(
+        SubscriptionReceiptData data,
+        CancellationToken ct = default
+    );
 }

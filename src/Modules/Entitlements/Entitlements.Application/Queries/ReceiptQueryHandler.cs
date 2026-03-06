@@ -1,0 +1,158 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.DTOs;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Interfaces;
+using Identity.Domain.Interfaces;
+
+namespace Entitlements.Application.Queries;
+
+/// <summary>
+/// Handler for GenerateSubscriptionReceiptQuery — gathers subscription + override data
+/// and generates a professional PDF receipt via the export service.
+/// </summary>
+public sealed class GenerateSubscriptionReceiptQueryHandler
+    : IQueryHandler<GenerateSubscriptionReceiptQuery, ExportResult>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IFeatureOverrideRepository _overrideRepo;
+    private readonly ITenantRepository _tenantRepo;
+    private readonly ISubscriptionExportService _exportService;
+    private readonly ICurrencyExchangeService _exchangeService;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
+
+    public GenerateSubscriptionReceiptQueryHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IFeatureOverrideRepository overrideRepo,
+        ITenantRepository tenantRepo,
+        ISubscriptionExportService exportService,
+        ICurrencyExchangeService exchangeService,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _overrideRepo = overrideRepo;
+        _tenantRepo = tenantRepo;
+        _exportService = exportService;
+        _exchangeService = exchangeService;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<ExportResult>> Handle(
+        GenerateSubscriptionReceiptQuery request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+
+        // ── 1. Fetch subscription ──
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+            return Error.NotFound(ErrorCodes.NotFound, "No active subscription found.");
+
+        // ── 2. Fetch tenant ──
+        var tenant = await _tenantRepo.GetByIdAsync(tenantId, ct);
+        if (tenant == null)
+            return Error.NotFound(ErrorCodes.NotFound, "Tenant not found.");
+
+        // ── 3. Fetch overrides with costs (eagerly loaded via Include) ──
+        var overrides = await _overrideRepo.GetByTenantAsync(tenantId, ct);
+
+        // ── 4. Build edition feature map for original values ──
+        var editionFeatureMap = new Dictionary<Guid, string>();
+        if (subscription.Edition?.Features != null)
+        {
+            foreach (var ef in subscription.Edition.Features.Where(f => !f.IsDeleted))
+                editionFeatureMap[ef.FeatureId] = ef.Value;
+        }
+
+        // ── 5. Convert override costs to billing currency ──
+        var billingCurrency = subscription.Currency;
+        var overrideLineItems = new List<OverrideCostLineItem>();
+
+        foreach (var ov in overrides)
+        {
+            if (ov.CostAdjustment == null)
+                continue; // Skip overrides without cost
+
+            var costUsd = ov.CostAdjustment.AmountUsd;
+            var costInCurrency =
+                billingCurrency == Currency.USD
+                    ? costUsd
+                    : await _exchangeService.ConvertAsync(costUsd, Currency.USD, billingCurrency);
+
+            editionFeatureMap.TryGetValue(ov.FeatureId, out var originalValue);
+
+            overrideLineItems.Add(
+                new OverrideCostLineItem(
+                    FeatureName: ov.Feature?.Name ?? "Unknown",
+                    OriginalValue: originalValue ?? "—",
+                    OverrideValue: ov.Value,
+                    CostAmountUsd: costUsd,
+                    CostInBillingCurrency: Math.Round(costInCurrency, 2),
+                    Reason: ov.CostAdjustment.Reason
+                )
+            );
+        }
+
+        var overrideSubtotal = overrideLineItems.Sum(i => i.CostInBillingCurrency);
+
+        // ── 6. Compute grand total (base + overrides − promotion) ──
+        var grandTotal =
+            subscription.BaseAmount + overrideSubtotal - subscription.PromotionDiscount;
+        var grandTotalUsd =
+            subscription.Currency == Currency.USD
+                ? grandTotal
+                : await _exchangeService.ConvertAsync(
+                    grandTotal,
+                    subscription.Currency,
+                    Currency.USD
+                );
+
+        // ── 7. Build receipt data ──
+        var receiptData = new SubscriptionReceiptData
+        {
+            TenantName = tenant.Name,
+            TenantCode = tenant.Code,
+            EditionName = subscription.Edition?.Name ?? "Unknown",
+            Type = subscription.Type.ToString(),
+            Status = subscription.Status.ToString(),
+            Currency = billingCurrency.ToString(),
+            StartDate = subscription.StartDate,
+            EndDate = subscription.EndDate,
+            BaseAmount = subscription.BaseAmount,
+            OverrideLineItems = overrideLineItems,
+            OverrideSubtotal = overrideSubtotal,
+            PromotionName = subscription.AppliedPromotionName,
+            PromotionDiscount = subscription.PromotionDiscount,
+            TotalAmount = grandTotal,
+            TotalAmountUsd = Math.Round(grandTotalUsd, 2),
+            ExchangeRateToUsd = subscription.ExchangeRateToUsd,
+            RefundType = subscription.RefundType.ToString(),
+            RefundAmount = subscription.RefundAmount,
+            GeneratedAt = DateTime.UtcNow,
+            GeneratedBy = _currentUser.Username,
+        };
+
+        // ── 7. Generate PDF ──
+        var pdfBytes = await _exportService.GenerateReceiptPdfAsync(receiptData, ct);
+
+        var tenantSlug = tenant.Code.Replace(" ", "-");
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+
+        return new ExportResult(
+            pdfBytes,
+            "application/pdf",
+            $"subscription-receipt-{tenantSlug}-{timestamp}.pdf"
+        );
+    }
+}

@@ -56,6 +56,8 @@ public sealed record SubscriptionListResponse(
     DateTime CreatedAt,
     // ── Pricing ──
     string Currency,
+    decimal BaseAmount,
+    decimal AdjustmentAmount,
     decimal TotalAmount,
     decimal TotalAmountUsd,
     // ── Promotion ──
