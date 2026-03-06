@@ -272,8 +272,8 @@ END;
         // Trigger 1: Prevent deletion of protected admins or last super admin
         await context.Database.ExecuteSqlRawAsync(
             @"
-CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ADMIN_DELETE
-BEFORE DELETE ON CQRS.ADMINS
+CREATE OR REPLACE TRIGGER TR_GUARDIAN_ADMIN_DELETE
+BEFORE DELETE ON ADMINS
 FOR EACH ROW
 BEGIN
     -- Block protected admins
@@ -292,8 +292,8 @@ END;",
         // Trigger 2: Prevent deletion of protected roles (super admin, default)
         await context.Database.ExecuteSqlRawAsync(
             @"
-CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLE_DELETE
-BEFORE DELETE ON CQRS.ROLES
+CREATE OR REPLACE TRIGGER TR_GUARDIAN_ROLE_DELETE
+BEFORE DELETE ON ROLES
 FOR EACH ROW
 BEGIN
     -- Block non-deletable roles
@@ -317,14 +317,14 @@ END;",
         // Trigger 3: Prevent permission changes on locked roles (INSERT)
         await context.Database.ExecuteSqlRawAsync(
             @"
-CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLEPERM_INSERT
-BEFORE INSERT ON CQRS.ROLEPERMISSIONS
+CREATE OR REPLACE TRIGGER TR_GUARDIAN_ROLEPERM_INSERT
+BEFORE INSERT ON ROLEPERMISSIONS
 FOR EACH ROW
 DECLARE
     v_is_locked NUMBER(1);
 BEGIN
     SELECT ISPERMISSIONLOCKED INTO v_is_locked 
-    FROM CQRS.ROLES WHERE ID = :NEW.ROLEID;
+    FROM ROLES WHERE ID = :NEW.ROLEID;
     
     IF v_is_locked = 1 THEN
         RAISE_APPLICATION_ERROR(-20006, 'GUARDIAN_ERROR: Cannot add permissions to locked role');
@@ -336,14 +336,14 @@ END;",
         // Trigger 4: Prevent permission changes on locked roles (DELETE)
         await context.Database.ExecuteSqlRawAsync(
             @"
-CREATE OR REPLACE TRIGGER CQRS.TR_GUARDIAN_ROLEPERM_DELETE
-BEFORE DELETE ON CQRS.ROLEPERMISSIONS
+CREATE OR REPLACE TRIGGER TR_GUARDIAN_ROLEPERM_DELETE
+BEFORE DELETE ON ROLEPERMISSIONS
 FOR EACH ROW
 DECLARE
     v_is_locked NUMBER(1);
 BEGIN
     SELECT ISPERMISSIONLOCKED INTO v_is_locked 
-    FROM CQRS.ROLES WHERE ID = :OLD.ROLEID;
+    FROM ROLES WHERE ID = :OLD.ROLEID;
     
     IF v_is_locked = 1 THEN
         RAISE_APPLICATION_ERROR(-20007, 'GUARDIAN_ERROR: Cannot remove permissions from locked role');
