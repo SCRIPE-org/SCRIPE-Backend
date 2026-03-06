@@ -15,6 +15,7 @@ public interface IEditionRepository : IRepository<Edition, Guid>
         string? search = null,
         bool includeRetired = false,
         Guid? visibleToTenantId = null,
+        bool excludeSystemEditions = false,
         CancellationToken ct = default
     );
 

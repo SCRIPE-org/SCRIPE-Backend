@@ -51,6 +51,33 @@ public class FeaturesController : ControllerBase
             : BadRequest(new { error = result.Error.Message });
     }
 
+    /// <summary>Get effective features for a tenant (resolved edition values + overrides).</summary>
+    [HttpGet("effective")]
+    [PermissionRequired("features.view")]
+    [ProducesResponseType(typeof(List<TenantEffectiveFeatureResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetEffectiveFeatures(
+        [FromQuery] string? tenantId = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = new GetTenantEffectiveFeaturesQuery(tenantId);
+        var result = await _mediator.Send(query, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.Forbidden => StatusCode(
+                    StatusCodes.Status403Forbidden,
+                    new { error = result.Error.Message }
+                ),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(result.Value);
+    }
+
     /// <summary>Get feature by ID.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("features.view")]

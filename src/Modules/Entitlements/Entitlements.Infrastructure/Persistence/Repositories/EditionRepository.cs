@@ -21,6 +21,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         string? search = null,
         bool includeRetired = false,
         Guid? visibleToTenantId = null,
+        bool excludeSystemEditions = false,
         CancellationToken ct = default
     )
     {
@@ -29,12 +30,26 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         if (!includeRetired)
             query = query.Where(e => !e.IsRetired);
 
-        // Tenant scoping: show system editions + editions created by this tenant
+        // Tenant scoping
         if (visibleToTenantId.HasValue)
         {
-            query = query.Where(e =>
-                e.CreatedByTenantId == null || e.CreatedByTenantId == visibleToTenantId.Value
-            );
+            if (excludeSystemEditions)
+            {
+                // Tenant admin: own retail editions only (no system editions)
+                query = query.Where(e => e.CreatedByTenantId == visibleToTenantId.Value);
+            }
+            else
+            {
+                // Super admin drill-down: system editions + that tenant's retail editions
+                query = query.Where(e =>
+                    e.CreatedByTenantId == null || e.CreatedByTenantId == visibleToTenantId.Value
+                );
+            }
+        }
+        else
+        {
+            // No context → super admin sees system editions only
+            query = query.Where(e => e.CreatedByTenantId == null);
         }
 
         if (!string.IsNullOrEmpty(search))
