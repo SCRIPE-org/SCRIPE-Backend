@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -22,11 +23,17 @@ public class OAuthApplicationsController : ControllerBase
 {
     private readonly IOAuthApplicationRepository _repository;
     private readonly IMediator _mediator;
+    private readonly ILocalizer _l;
 
-    public OAuthApplicationsController(IOAuthApplicationRepository repository, IMediator mediator)
+    public OAuthApplicationsController(
+        IOAuthApplicationRepository repository,
+        IMediator mediator,
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _mediator = mediator;
+        _l = localizer;
     }
 
     /// <summary>
@@ -68,7 +75,7 @@ public class OAuthApplicationsController : ControllerBase
     {
         var app = await _repository.GetByIdAsync(id);
         if (app == null)
-            return NotFound(new { error = "OAuth application not found" });
+            return NotFound(new { error = _l.NotFound("oauthApplication") });
 
         return Ok(MapToResponse(app));
     }
@@ -147,7 +154,7 @@ public class OAuthApplicationsController : ControllerBase
     {
         var app = await _repository.GetByIdAsync(id);
         if (app == null)
-            return NotFound(new { error = "OAuth application not found" });
+            return NotFound(new { error = _l.NotFound("oauthApplication") });
 
         if (request.DisplayName != null)
             app.DisplayName = request.DisplayName;
@@ -188,7 +195,7 @@ public class OAuthApplicationsController : ControllerBase
     {
         var app = await _repository.GetByIdAsync(id);
         if (app == null)
-            return NotFound(new { error = "OAuth application not found" });
+            return NotFound(new { error = _l.NotFound("oauthApplication") });
 
         _repository.Delete(app);
 
@@ -208,10 +215,10 @@ public class OAuthApplicationsController : ControllerBase
     {
         var app = await _repository.GetByIdAsync(id);
         if (app == null)
-            return NotFound(new { error = "OAuth application not found" });
+            return NotFound(new { error = _l.NotFound("oauthApplication") });
 
         if (app.ClientType != "confidential")
-            return BadRequest(new { error = "Public clients do not have a client secret" });
+            return BadRequest(new { error = _l["oauthApplication.publicClientNoSecret"] });
 
         var newSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         app.ClientSecretHash = BCrypt.Net.BCrypt.HashPassword(newSecret);
@@ -222,7 +229,7 @@ public class OAuthApplicationsController : ControllerBase
             new
             {
                 clientSecret = newSecret, // Shown only once!
-                message = "Client secret regenerated. Store it securely — it will not be shown again.",
+                message = _l["oauthApplication.secretRegenerated"],
             }
         );
     }

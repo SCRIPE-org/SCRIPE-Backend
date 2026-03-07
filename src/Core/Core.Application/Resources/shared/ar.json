@@ -153,7 +153,9 @@
             "auditLog": "سجل المراقبة",
             "setting": "الإعداد",
             "notification": "الإشعار",
-            "userGroup": "مجموعة المستخدمين"
+            "userGroup": "مجموعة المستخدمين",
+            "identityProvider": "موفر الهوية",
+            "oauthApplication": "تطبيق OAuth"
       },
       "fields": {
             "username": "اسم المستخدم",
@@ -252,6 +254,21 @@
       },
       "userGroup": {
             "tenantRequired": "يجب أن تنتمي إلى مستأجر لتنفيذ هذه العملية"
+      },
+      "identityProvider": {
+            "slugAlreadyExists": "يوجد موفر هوية بهذا المعرّف بالفعل",
+            "authorityNotConfigured": "رابط السلطة غير مكوّن",
+            "connectionSuccess": "الاتصال ناجح",
+            "connectionFailed": "فشل الاتصال: HTTP {statusCode}",
+            "connectionError": "فشل الاتصال: {error}"
+      },
+      "oauthApplication": {
+            "publicClientNoSecret": "العملاء العامّون لا يملكون سر عميل",
+            "secretRegenerated": "تم تجديد سر العميل. احفظه بأمان — لن يتم عرضه مرة أخرى"
+      },
+      "sso": {
+            "noLinkedAccount": "لا يوجد حساب مرتبط بهذه الهوية الخارجية. يرجى ربط حسابك أولاً من إعدادات الملف الشخصي",
+            "invalidExternalLogin": "سجل تسجيل دخول خارجي غير صالح"
       },
       "menu": {
             "slugAlreadyExists": "عنصر القائمة بالمعرف '{slug}' موجود بالفعل",

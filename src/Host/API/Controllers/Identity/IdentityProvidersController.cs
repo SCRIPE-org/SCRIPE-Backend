@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -21,11 +22,13 @@ public class IdentityProvidersController : ControllerBase
 {
     private readonly IIdentityProviderRepository _repository;
     private readonly IMediator _mediator;
+    private readonly ILocalizer _l;
 
-    public IdentityProvidersController(IIdentityProviderRepository repository, IMediator mediator)
+    public IdentityProvidersController(IIdentityProviderRepository repository, IMediator mediator, ILocalizer localizer)
     {
         _repository = repository;
         _mediator = mediator;
+        _l = localizer;
     }
 
     /// <summary>
@@ -68,7 +71,7 @@ public class IdentityProvidersController : ControllerBase
     {
         var provider = await _repository.GetByIdAsync(id);
         if (provider == null)
-            return NotFound(new { error = "Identity provider not found" });
+            return NotFound(new { error = _l.NotFound("identityProvider") });
 
         return Ok(MapToResponse(provider));
     }
@@ -88,7 +91,7 @@ public class IdentityProvidersController : ControllerBase
 
         // Check slug uniqueness within tenant
         if (await _repository.SlugExistsAsync(request.Slug, tenantId))
-            return BadRequest(new { error = "A provider with this slug already exists" });
+            return BadRequest(new { error = _l["identityProvider.slugAlreadyExists"] });
 
         var provider = new IdentityProvider
         {
@@ -129,7 +132,7 @@ public class IdentityProvidersController : ControllerBase
     {
         var provider = await _repository.GetByIdAsync(id);
         if (provider == null)
-            return NotFound(new { error = "Identity provider not found" });
+            return NotFound(new { error = _l.NotFound("identityProvider") });
 
         // Check slug uniqueness (excluding self)
         if (
@@ -138,7 +141,7 @@ public class IdentityProvidersController : ControllerBase
             && await _repository.SlugExistsAsync(request.Slug, provider.TenantId, id)
         )
         {
-            return BadRequest(new { error = "A provider with this slug already exists" });
+            return BadRequest(new { error = _l["identityProvider.slugAlreadyExists"] });
         }
 
         // Update fields
@@ -189,7 +192,7 @@ public class IdentityProvidersController : ControllerBase
     {
         var provider = await _repository.GetByIdAsync(id);
         if (provider == null)
-            return NotFound(new { error = "Identity provider not found" });
+            return NotFound(new { error = _l.NotFound("identityProvider") });
 
         _repository.Delete(provider);
 
@@ -207,10 +210,10 @@ public class IdentityProvidersController : ControllerBase
     {
         var provider = await _repository.GetByIdAsync(id);
         if (provider == null)
-            return NotFound(new { error = "Identity provider not found" });
+            return NotFound(new { error = _l.NotFound("identityProvider") });
 
         if (string.IsNullOrEmpty(provider.Authority))
-            return BadRequest(new { error = "Authority URL is not configured" });
+            return BadRequest(new { error = _l["identityProvider.authorityNotConfigured"] });
 
         try
         {
@@ -226,20 +229,20 @@ public class IdentityProvidersController : ControllerBase
                     new
                     {
                         success = true,
-                        message = "Connection successful",
+                        message = _l["identityProvider.connectionSuccess"],
                         discoveryDocument = content,
                     }
                 );
             }
 
             return BadRequest(
-                new { success = false, message = $"Failed to connect: HTTP {response.StatusCode}" }
+                new { success = false, message = _l["identityProvider.connectionFailed", new { statusCode = response.StatusCode }] }
             );
         }
         catch (Exception ex)
         {
             return BadRequest(
-                new { success = false, message = $"Connection failed: {ex.Message}" }
+                new { success = false, message = _l["identityProvider.connectionError", new { error = ex.Message }] }
             );
         }
     }

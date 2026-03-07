@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -20,16 +21,19 @@ public class OidcClientController : ControllerBase
     private readonly IOidcClientService _oidcClientService;
     private readonly IIdentityProviderRepository _idpRepository;
     private readonly IExternalLoginRepository _externalLoginRepository;
+    private readonly ILocalizer _l;
 
     public OidcClientController(
         IOidcClientService oidcClientService,
         IIdentityProviderRepository idpRepository,
-        IExternalLoginRepository externalLoginRepository
+        IExternalLoginRepository externalLoginRepository,
+        ILocalizer localizer
     )
     {
         _oidcClientService = oidcClientService;
         _idpRepository = idpRepository;
         _externalLoginRepository = externalLoginRepository;
+        _l = localizer;
     }
 
     /// <summary>
@@ -153,7 +157,7 @@ public class OidcClientController : ControllerBase
                     new
                     {
                         error = "no_linked_account",
-                        message = "No account is linked to this external identity. Please link your account first in your profile settings.",
+                        message = _l["sso.noLinkedAccount"],
                         providerName = userInfo.ProviderName,
                         email = userInfo.Email,
                         name = userInfo.Name,
@@ -189,7 +193,7 @@ public class OidcClientController : ControllerBase
                 );
             }
 
-            return BadRequest(new { error = "Invalid external login record" });
+            return BadRequest(new { error = _l["sso.invalidExternalLogin"] });
         }
         catch (InvalidOperationException ex)
         {
