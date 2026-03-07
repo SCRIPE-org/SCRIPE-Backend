@@ -377,6 +377,34 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "identity-providers",
+                NameEn = "Identity Providers",
+                NameAr = "موفرو الهوية",
+                Href = "/settings/identity-providers",
+                Icon = "Fingerprint",
+                Order = 3,
+                ParentMenuItemId = systemGroupId,
+                Resource = "identity_providers",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "oauth-apps",
+                NameEn = "OAuth Apps",
+                NameAr = "تطبيقات OAuth",
+                Href = "/settings/oauth-apps",
+                Icon = "KeyRound",
+                Order = 4,
+                ParentMenuItemId = systemGroupId,
+                Resource = "oauth_apps",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
         };
 
         await context.MenuItems.AddRangeAsync(menuItems, ct);
