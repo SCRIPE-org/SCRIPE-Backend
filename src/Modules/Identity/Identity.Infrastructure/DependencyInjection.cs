@@ -17,7 +17,9 @@ using Identity.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Validation.AspNetCore;
 
 namespace Identity.Infrastructure;
 
@@ -31,7 +33,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddIdentityModule(
         this IServiceCollection services,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IHostEnvironment environment
     )
     {
         // NOTE: Core infrastructure (ICurrentUser, Audit, Cache, etc.) is registered
@@ -91,6 +94,11 @@ public static class DependencyInjection
                 client.DefaultRequestHeaders.Add("Accept", "application/json");
             }
         );
+
+        // Unified Identity System repositories
+        services.AddScoped<IExternalLoginRepository, ExternalLoginRepository>();
+        services.AddScoped<IIdentityProviderRepository, IdentityProviderRepository>();
+        services.AddScoped<IOAuthApplicationRepository, OAuthApplicationRepository>();
 
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
@@ -165,6 +173,9 @@ public static class DependencyInjection
 
         // Register External Auth service
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
+
+        // Register OIDC Client service for SSO (Unified Identity System)
+        services.AddHttpClient<IOidcClientService, OidcClientService>();
 
         // Register tenant hierarchy service for permission checking
         services.AddScoped<
@@ -303,6 +314,62 @@ public static class DependencyInjection
             });
 
         services.AddAuthorization();
+
+        // ─── OpenIddict (OIDC Server) ───────────────────────────
+        services
+            .AddOpenIddict()
+            .AddCore(options =>
+            {
+                options.UseEntityFrameworkCore().UseDbContext<Persistence.IdentityDbContext>();
+            })
+            .AddServer(options =>
+            {
+                // Enable standard OIDC endpoints
+                options
+                    .SetAuthorizationEndpointUris("/connect/authorize")
+                    .SetTokenEndpointUris("/connect/token")
+                    .SetIntrospectionEndpointUris("/connect/introspect");
+
+                // Enable Auth Code + PKCE + Refresh Token + Client Credentials flows
+                options
+                    .AllowAuthorizationCodeFlow()
+                    .AllowRefreshTokenFlow()
+                    .AllowClientCredentialsFlow();
+
+                // Require PKCE for all auth code flows (security best practice)
+                options.RequireProofKeyForCodeExchange();
+
+                // Register signing + encryption credentials
+                if (environment.IsDevelopment())
+                {
+                    options
+                        .AddDevelopmentEncryptionCertificate()
+                        .AddDevelopmentSigningCertificate();
+                }
+                else
+                {
+                    // Production: use symmetric key derived from JWT secret for simplicity
+                    // (upgrade to X.509 certificates for maximum security)
+                    var signingKey = new SymmetricSecurityKey(
+                        Encoding.UTF8.GetBytes(
+                            configuration["Jwt:Secret"]
+                                ?? "change-this-to-a-secure-secret-key-min-32-chars"
+                        )
+                    );
+                    options.AddSigningKey(signingKey);
+                    options.AddEncryptionKey(signingKey);
+                }
+
+                options
+                    .UseAspNetCore()
+                    .EnableAuthorizationEndpointPassthrough()
+                    .EnableTokenEndpointPassthrough();
+            })
+            .AddValidation(options =>
+            {
+                options.UseLocalServer();
+                options.UseAspNetCore();
+            });
 
         // Note: AutoMapper is registered in Identity.Application.AddIdentityApplication()
 

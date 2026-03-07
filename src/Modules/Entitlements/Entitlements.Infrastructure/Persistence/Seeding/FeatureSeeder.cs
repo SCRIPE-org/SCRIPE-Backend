@@ -366,6 +366,52 @@ public static class FeatureSeeder
                 "Security",
                 151
             ),
+            // ── Identity Providers (SSO / OIDC Client) ──
+            F(
+                "Identity.IdentityProviders.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Enable configuring external OIDC/SAML identity providers for SSO login",
+                "Identity Providers (SSO)",
+                "موفرو الهوية (SSO)",
+                "Modules",
+                152
+            ),
+            F(
+                "Identity.IdentityProviders.MaxPerTenant",
+                FeatureValueType.Numeric,
+                "0",
+                "Identity",
+                "Maximum identity providers per tenant (-1 = unlimited, 0 = none)",
+                "Max Identity Providers",
+                "الحد الأقصى لموفري الهوية",
+                "Quotas",
+                153
+            ),
+            // ── OAuth Applications (OIDC Server) ──
+            F(
+                "Identity.OAuthApps.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Enable registering third-party OAuth/OIDC applications that authenticate via NEXORA",
+                "OAuth Applications (OIDC Server)",
+                "تطبيقات OAuth (خادم OIDC)",
+                "Modules",
+                154
+            ),
+            F(
+                "Identity.OAuthApps.MaxPerTenant",
+                FeatureValueType.Numeric,
+                "0",
+                "Identity",
+                "Maximum OAuth applications per tenant (-1 = unlimited, 0 = none)",
+                "Max OAuth Apps",
+                "الحد الأقصى لتطبيقات OAuth",
+                "Quotas",
+                155
+            ),
             // ── Audit ──
             F(
                 "Identity.Audit.Enabled",

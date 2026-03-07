@@ -447,4 +447,133 @@ public class UserAuthController : ControllerBase
     }
 
     #endregion
+
+    #region External Account Linking
+
+    /// <summary>
+    /// List all external accounts linked to the current user
+    /// </summary>
+    [HttpGet("external-logins")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetExternalLogins(
+        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo
+    )
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+            return Unauthorized();
+
+        var logins = await externalLoginRepo.GetByUserIdAsync(id);
+
+        return Ok(
+            logins.Select(el => new
+            {
+                el.Id,
+                el.ProviderName,
+                providerKey = el.ProviderKey,
+                email = el.Email,
+                displayName = el.DisplayName,
+                el.LinkedAt,
+                lastUsedAt = el.LastUsedAt,
+            })
+        );
+    }
+
+    /// <summary>
+    /// Link an external identity provider to the current user account
+    /// </summary>
+    [HttpPost("external-logins/link")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> LinkExternalAccount(
+        [FromBody] LinkExternalAccountRequest request,
+        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
+        [FromServices] Identity.Domain.Interfaces.IIdentityProviderRepository idpRepo,
+        [FromServices] Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+    )
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+            return Unauthorized();
+
+        var idp = await idpRepo.GetByIdAsync(request.IdentityProviderId);
+        if (idp == null)
+            return BadRequest(new { error = "Identity provider not found" });
+
+        if (!idp.EnabledForUsers)
+            return BadRequest(
+                new { error = "This identity provider is not enabled for user accounts" }
+            );
+
+        var existing = await externalLoginRepo.GetByProviderAsync(
+            request.ProviderName,
+            request.ProviderKey
+        );
+        if (existing != null)
+        {
+            if (existing.UserId == id)
+                return Conflict(
+                    new { error = "This external identity is already linked to your account" }
+                );
+            return Conflict(
+                new { error = "This external identity is already linked to another account" }
+            );
+        }
+
+        var externalLogin = new Identity.Domain.Entities.ExternalLogin
+        {
+            ProviderName = request.ProviderName,
+            ProviderKey = request.ProviderKey,
+            Email = request.Email,
+            DisplayName = request.DisplayName,
+            UserId = id,
+            IdentityProviderId = request.IdentityProviderId,
+            LinkedAt = DateTime.UtcNow,
+        };
+
+        await externalLoginRepo.AddAsync(externalLogin);
+        await unitOfWork.SaveChangesAsync();
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            new
+            {
+                externalLogin.Id,
+                externalLogin.ProviderName,
+                externalLogin.Email,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Unlink an external identity provider from the current user account
+    /// </summary>
+    [HttpDelete("external-logins/{externalLoginId}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UnlinkExternalAccount(
+        Guid externalLoginId,
+        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
+        [FromServices] Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+    )
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+            return Unauthorized();
+
+        var login = await externalLoginRepo.GetByIdAsync(externalLoginId);
+        if (login == null || login.UserId != id)
+            return NotFound(new { error = "External login not found or does not belong to you" });
+
+        externalLoginRepo.Delete(login);
+        await unitOfWork.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    #endregion
 }

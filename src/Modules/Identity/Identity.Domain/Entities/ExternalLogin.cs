@@ -1,0 +1,74 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Identity.Domain.Entities;
+
+/// <summary>
+/// Links an external identity (from any provider) to an Admin or User.
+/// One admin/user can have multiple external logins (e.g., both Google and Azure AD).
+/// Uses polymorphic FK: AdminId OR UserId — never both.
+/// An external login linked to an Admin CANNOT be used to authenticate as a User, and vice versa.
+/// </summary>
+public class ExternalLogin : Entity<Guid>
+{
+    /// <summary>
+    /// FK → Admin. Mutually exclusive with UserId.
+    /// </summary>
+    public Guid? AdminId { get; set; }
+
+    /// <summary>
+    /// FK → User. Mutually exclusive with AdminId.
+    /// </summary>
+    public Guid? UserId { get; set; }
+
+    /// <summary>
+    /// Provider identifier: "google", "facebook", "apple", "microsoft", "azure-ad", "okta", etc.
+    /// For built-in social providers, matches the lowercase provider name.
+    /// For custom OIDC providers, matches the IdentityProvider.Slug.
+    /// </summary>
+    [Required]
+    [MaxLength(50)]
+    public string ProviderName { get; set; } = null!;
+
+    /// <summary>
+    /// The user's unique ID in the external system (the "sub" claim in OIDC).
+    /// Combined with ProviderName, this uniquely identifies an external identity.
+    /// </summary>
+    [Required]
+    [MaxLength(500)]
+    public string ProviderKey { get; set; } = null!;
+
+    /// <summary>
+    /// Email address from the external provider. Used for initial matching
+    /// against pre-provisioned Admin/User accounts.
+    /// </summary>
+    [MaxLength(200)]
+    public string? Email { get; set; }
+
+    /// <summary>
+    /// Display name from the external provider (for UI display purposes).
+    /// </summary>
+    [MaxLength(200)]
+    public string? DisplayName { get; set; }
+
+    /// <summary>
+    /// FK → IdentityProvider configuration.
+    /// Null for built-in social providers (Google, Facebook, Apple, Microsoft).
+    /// Set for custom OIDC/SAML providers configured per-tenant.
+    /// </summary>
+    public Guid? IdentityProviderId { get; set; }
+
+    /// <summary>
+    /// When this external identity was linked to the Admin/User.
+    /// </summary>
+    public DateTime LinkedAt { get; set; }
+
+    /// <summary>
+    /// When this external identity was last used to authenticate.
+    /// </summary>
+    public DateTime? LastUsedAt { get; set; }
+
+    // Navigation
+    public virtual Admin? Admin { get; set; }
+    public virtual User? User { get; set; }
+    public virtual IdentityProvider? IdentityProvider { get; set; }
+}

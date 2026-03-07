@@ -9,12 +9,12 @@ using Core.Infrastructure;
 using Core.Infrastructure.Observability;
 using Core.Infrastructure.Settings;
 using Core.Infrastructure.Storage;
+using Entitlements.Infrastructure;
 using Identity.Application;
 using Identity.Infrastructure;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.ResponseCompression;
 using Serilog;
-using Entitlements.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -75,7 +75,7 @@ var mediatRAssemblies = new List<Type>();
 if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
 {
     mediatRAssemblies.Add(typeof(Identity.Application.DependencyInjection));
-    builder.Services.AddIdentityModule(builder.Configuration);
+    builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 }
 
 if (isMonolith || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase))

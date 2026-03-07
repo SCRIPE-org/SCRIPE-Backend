@@ -5,6 +5,7 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Services;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using OpenIddict.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence;
 
@@ -62,6 +63,11 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
     public DbSet<WebhookDeliveryLog> WebhookDeliveryLogs => Set<WebhookDeliveryLog>();
 
+    // Unified Identity System
+    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
+    public DbSet<IdentityProvider> IdentityProviders => Set<IdentityProvider>();
+    public DbSet<OAuthApplication> OAuthApplications => Set<OAuthApplication>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -79,6 +85,51 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             .WithOne(s => s.Tenant)
             .HasForeignKey<TenantSettings>(s => s.TenantId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Configure ExternalLogin relationships
+        modelBuilder.Entity<ExternalLogin>(entity =>
+        {
+            entity
+                .HasOne(e => e.Admin)
+                .WithMany()
+                .HasForeignKey(e => e.AdminId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity
+                .HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity
+                .HasOne(e => e.IdentityProvider)
+                .WithMany(ip => ip.ExternalLogins)
+                .HasForeignKey(e => e.IdentityProviderId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Configure IdentityProvider → Tenant relationship
+        modelBuilder.Entity<IdentityProvider>(entity =>
+        {
+            entity
+                .HasOne(ip => ip.Tenant)
+                .WithMany()
+                .HasForeignKey(ip => ip.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure OAuthApplication → Tenant relationship
+        modelBuilder.Entity<OAuthApplication>(entity =>
+        {
+            entity
+                .HasOne(oa => oa.Tenant)
+                .WithMany()
+                .HasForeignKey(oa => oa.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // OpenIddict EF Core stores
+        modelBuilder.UseOpenIddict();
     }
 
     private void ConfigureIndexes(ModelBuilder modelBuilder)
@@ -260,6 +311,44 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
                 .WithMany()
                 .HasForeignKey(l => l.SubscriptionId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ─── ExternalLogin indexes ───────────────────────────────
+        modelBuilder.Entity<ExternalLogin>(entity =>
+        {
+            // Primary lookup: find linked account by external provider + key
+            entity.HasIndex(e => new { e.ProviderName, e.ProviderKey }).IsUnique();
+
+            // Admin's linked accounts
+            entity.HasIndex(e => e.AdminId);
+
+            // User's linked accounts
+            entity.HasIndex(e => e.UserId);
+
+            // Look up by provider config
+            entity.HasIndex(e => e.IdentityProviderId);
+        });
+
+        // ─── IdentityProvider indexes ────────────────────────────
+        modelBuilder.Entity<IdentityProvider>(entity =>
+        {
+            // Slug must be unique within tenant scope
+            entity.HasIndex(ip => new { ip.Slug, ip.TenantId }).IsUnique();
+
+            // Query providers for login page
+            entity.HasIndex(ip => ip.TenantId);
+            entity.HasIndex(ip => ip.EnabledForAdmins);
+            entity.HasIndex(ip => ip.EnabledForUsers);
+        });
+
+        // ─── OAuthApplication indexes ────────────────────────────
+        modelBuilder.Entity<OAuthApplication>(entity =>
+        {
+            // client_id must be globally unique
+            entity.HasIndex(oa => oa.ClientId).IsUnique();
+
+            // Tenant-scoped queries
+            entity.HasIndex(oa => oa.TenantId);
         });
     }
 

@@ -1,0 +1,126 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Identity.Domain.Entities;
+
+/// <summary>
+/// Tenant-scoped configuration for external identity providers (OIDC, OAuth2, SAML).
+/// Each tenant can configure their own IdPs. Null TenantId means system-wide (built-in social providers).
+/// Admin and User authentication are completely isolated via EnabledForAdmins/EnabledForUsers flags.
+/// </summary>
+public class IdentityProvider : AuditableEntity<Guid>
+{
+    /// <summary>
+    /// Human-readable name, e.g. "Corporate Azure AD", "Partner Okta".
+    /// </summary>
+    [Required]
+    [MaxLength(100)]
+    public string Name { get; set; } = null!;
+
+    /// <summary>
+    /// URL-safe identifier used in API routes and provider matching, e.g. "azure-ad", "okta-prod".
+    /// Must be unique within a tenant.
+    /// </summary>
+    [Required]
+    [MaxLength(50)]
+    public string Slug { get; set; } = null!;
+
+    /// <summary>
+    /// Authentication protocol: "oidc", "oauth2", "saml" (future).
+    /// </summary>
+    [Required]
+    [MaxLength(30)]
+    public string Protocol { get; set; } = "oidc";
+
+    /// <summary>
+    /// The tenant this provider is configured for.
+    /// Null means system-wide (e.g., built-in Google/Facebook/Apple/Microsoft).
+    /// </summary>
+    public Guid? TenantId { get; set; }
+
+    // ═══════ OIDC Configuration ═══════
+
+    /// <summary>
+    /// OIDC Authority URL (issuer), e.g. "https://login.microsoftonline.com/{tenant-id}/v2.0".
+    /// Used to discover the OIDC configuration document automatically.
+    /// </summary>
+    [MaxLength(500)]
+    public string? Authority { get; set; }
+
+    /// <summary>
+    /// OAuth2 client_id registered with the external provider.
+    /// </summary>
+    [MaxLength(200)]
+    public string? ClientId { get; set; }
+
+    /// <summary>
+    /// OAuth2 client_secret, AES encrypted at rest.
+    /// NEVER returned to the frontend — only used server-side during token exchange.
+    /// </summary>
+    [MaxLength(500)]
+    public string? ClientSecretEncrypted { get; set; }
+
+    /// <summary>
+    /// OAuth2 scopes to request, space-separated.
+    /// Default: "openid profile email".
+    /// </summary>
+    [MaxLength(1000)]
+    public string? Scopes { get; set; } = "openid profile email";
+
+    /// <summary>
+    /// Override redirect URI if needed. Defaults to the system callback URL.
+    /// </summary>
+    [MaxLength(500)]
+    public string? RedirectUri { get; set; }
+
+    // ═══════ Claim Mapping ═══════
+
+    /// <summary>
+    /// JSON object mapping external claim names to NEXORA expected names.
+    /// Example: {"sub":"oid", "email":"preferred_username", "name":"display_name"}
+    /// Null means use standard OIDC claim names.
+    /// </summary>
+    [MaxLength(2000)]
+    public string? ClaimMappingJson { get; set; }
+
+    // ═══════ Admin/User Targeting (Complete Isolation) ═══════
+
+    /// <summary>
+    /// Whether this provider appears on the Admin login page.
+    /// </summary>
+    public bool EnabledForAdmins { get; set; }
+
+    /// <summary>
+    /// Whether this provider appears on the User login page.
+    /// </summary>
+    public bool EnabledForUsers { get; set; }
+
+    // ═══════ Branding ═══════
+
+    /// <summary>
+    /// URL to the provider's icon/logo for the login page button.
+    /// </summary>
+    [MaxLength(500)]
+    public string? IconUrl { get; set; }
+
+    /// <summary>
+    /// CSS color for the login button, e.g. "#0078d4" for Microsoft blue.
+    /// </summary>
+    [MaxLength(50)]
+    public string? ButtonColor { get; set; }
+
+    /// <summary>
+    /// Custom label for the login button, e.g. "Sign in with Corporate SSO".
+    /// If null, defaults to "Sign in with {Name}".
+    /// </summary>
+    [MaxLength(200)]
+    public string? ButtonLabel { get; set; }
+
+    /// <summary>
+    /// Sort order on the login page. Lower values appear first.
+    /// </summary>
+    public int DisplayOrder { get; set; }
+
+    // Navigation
+    public virtual Tenant? Tenant { get; set; }
+    public virtual ICollection<ExternalLogin> ExternalLogins { get; set; } = [];
+}

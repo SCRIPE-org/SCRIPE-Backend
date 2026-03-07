@@ -1105,6 +1105,88 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.Subscriptions.Enabled"
             ),
+            // ═══ IDENTITY PROVIDER MANAGEMENT (4 permissions) ═══
+            P(
+                "identity_providers",
+                "view",
+                "View configured external identity providers (OIDC, OAuth2, SAML).",
+                "عرض موفري الهوية الخارجيين المكونين (OIDC, OAuth2, SAML).",
+                "Identity Provider Management",
+                "View Identity Providers",
+                "عرض موفري الهوية",
+                requiredFeature: "Identity.IdentityProviders.Enabled"
+            ),
+            P(
+                "identity_providers",
+                "create",
+                "Configure a new external identity provider for SSO login.",
+                "تكوين موفر هوية خارجي جديد لتسجيل الدخول الأحادي.",
+                "Identity Provider Management",
+                "Create Identity Provider",
+                "إنشاء موفر هوية",
+                requiredFeature: "Identity.IdentityProviders.Enabled"
+            ),
+            P(
+                "identity_providers",
+                "update",
+                "Modify identity provider configuration, claim mappings, and branding.",
+                "تعديل تكوين موفر الهوية وتعيينات المطالبات والعلامة التجارية.",
+                "Identity Provider Management",
+                "Update Identity Provider",
+                "تعديل موفر الهوية",
+                requiredFeature: "Identity.IdentityProviders.Enabled"
+            ),
+            P(
+                "identity_providers",
+                "delete",
+                "Remove an identity provider configuration from the system.",
+                "إزالة تكوين موفر هوية من النظام.",
+                "Identity Provider Management",
+                "Delete Identity Provider",
+                "حذف موفر الهوية",
+                requiredFeature: "Identity.IdentityProviders.Enabled"
+            ),
+            // ═══ OAUTH APPLICATION MANAGEMENT (4 permissions) ═══
+            P(
+                "oauth_apps",
+                "view",
+                "View registered third-party OAuth applications (OIDC Server clients).",
+                "عرض تطبيقات OAuth المسجلة من أطراف ثالثة (عملاء خادم OIDC).",
+                "OAuth Application Management",
+                "View OAuth Apps",
+                "عرض تطبيقات OAuth",
+                requiredFeature: "Identity.OAuthApps.Enabled"
+            ),
+            P(
+                "oauth_apps",
+                "create",
+                "Register a new third-party application to authenticate via NEXORA.",
+                "تسجيل تطبيق جديد من طرف ثالث للمصادقة عبر NEXORA.",
+                "OAuth Application Management",
+                "Create OAuth App",
+                "إنشاء تطبيق OAuth",
+                requiredFeature: "Identity.OAuthApps.Enabled"
+            ),
+            P(
+                "oauth_apps",
+                "update",
+                "Modify OAuth application settings, redirect URIs, and secret regeneration.",
+                "تعديل إعدادات تطبيق OAuth وعناوين URI للتحويل وإعادة إنشاء المفتاح السري.",
+                "OAuth Application Management",
+                "Update OAuth App",
+                "تعديل تطبيق OAuth",
+                requiredFeature: "Identity.OAuthApps.Enabled"
+            ),
+            P(
+                "oauth_apps",
+                "delete",
+                "Remove a registered OAuth application.",
+                "إزالة تطبيق OAuth مسجل.",
+                "OAuth Application Management",
+                "Delete OAuth App",
+                "حذف تطبيق OAuth",
+                requiredFeature: "Identity.OAuthApps.Enabled"
+            ),
         };
 
     // ── Helper ──
