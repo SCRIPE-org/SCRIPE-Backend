@@ -161,6 +161,8 @@ public class OidcClientController : ControllerBase
                         providerName = userInfo.ProviderName,
                         email = userInfo.Email,
                         name = userInfo.Name,
+                        providerKey = userInfo.Subject,
+                        identityProviderId = request.ProviderId,
                     }
                 );
             }
