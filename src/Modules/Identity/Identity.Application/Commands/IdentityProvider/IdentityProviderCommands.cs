@@ -1,0 +1,51 @@
+using Core.Application.Messaging;
+
+namespace Identity.Application.Commands.IdentityProvider;
+
+/// <summary>
+/// Create a new identity provider. Returns encrypted ID.
+/// </summary>
+public sealed record CreateIdentityProviderCommand(
+    string Name,
+    string Slug,
+    string? Protocol,
+    string? Authority,
+    string? ClientId,
+    string? ClientSecret,
+    string? Scopes,
+    string? RedirectUri,
+    string? ClaimMappingJson,
+    bool EnabledForAdmins,
+    bool EnabledForUsers,
+    string? IconUrl,
+    string? ButtonColor,
+    string? ButtonLabel,
+    int DisplayOrder
+) : ICommand<string>;
+
+/// <summary>
+/// Update an existing identity provider (partial update).
+/// </summary>
+public sealed record UpdateIdentityProviderCommand(
+    string Id,
+    string? Name,
+    string? Slug,
+    string? Protocol,
+    string? Authority,
+    string? ClientId,
+    string? ClientSecret,
+    string? Scopes,
+    string? RedirectUri,
+    string? ClaimMappingJson,
+    bool? EnabledForAdmins,
+    bool? EnabledForUsers,
+    string? IconUrl,
+    string? ButtonColor,
+    string? ButtonLabel,
+    int? DisplayOrder
+) : ICommand;
+
+/// <summary>
+/// Delete an identity provider.
+/// </summary>
+public sealed record DeleteIdentityProviderCommand(string Id) : ICommand;
