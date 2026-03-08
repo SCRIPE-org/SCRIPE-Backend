@@ -9,6 +9,7 @@ namespace Identity.Domain.Interfaces;
 public interface IAdminRepository : IRepository<Admin, Guid>
 {
     Task<Admin?> GetByUsernameAsync(string username, CancellationToken ct = default);
+    Task<Admin?> GetByEmailAsync(string email, CancellationToken ct = default);
 
     Task<bool> UsernameExistsAsync(
         string username,

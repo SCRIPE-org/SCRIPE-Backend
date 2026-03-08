@@ -20,6 +20,13 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(a => a.Username == username, ct);
     }
 
+    public async Task<Admin?> GetByEmailAsync(string email, CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .Include(a => a.Tenant)
+            .FirstOrDefaultAsync(a => a.Email == email, ct);
+    }
+
     public async Task<bool> UsernameExistsAsync(
         string username,
         Guid? excludeId = null,

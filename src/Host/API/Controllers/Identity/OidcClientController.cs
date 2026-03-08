@@ -23,6 +23,9 @@ public class OidcClientController : ControllerBase
     private readonly IOidcClientService _oidcClientService;
     private readonly IIdentityProviderRepository _idpRepository;
     private readonly IExternalLoginRepository _externalLoginRepository;
+    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
@@ -30,6 +33,9 @@ public class OidcClientController : ControllerBase
         IOidcClientService oidcClientService,
         IIdentityProviderRepository idpRepository,
         IExternalLoginRepository externalLoginRepository,
+        IAdminRepository adminRepository,
+        IUserRepository userRepository,
+        IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
@@ -37,6 +43,9 @@ public class OidcClientController : ControllerBase
         _oidcClientService = oidcClientService;
         _idpRepository = idpRepository;
         _externalLoginRepository = externalLoginRepository;
+        _adminRepository = adminRepository;
+        _userRepository = userRepository;
+        _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -162,21 +171,52 @@ public class OidcClientController : ControllerBase
 
             if (externalLogin == null)
             {
-                // No linked account found — return user info for the frontend
-                // The frontend should prompt the user to link their account
-                // or show an error if no matching account exists
-                return NotFound(
-                    new
+                // Auto-link: check if an Admin exists with this email
+                var existingAdmin = await _adminRepository.GetByEmailAsync(userInfo.Email);
+                if (existingAdmin != null)
+                {
+                    externalLogin = new Identity.Domain.Entities.ExternalLogin
                     {
-                        error = "no_linked_account",
-                        message = _l["sso.noLinkedAccount"],
-                        providerName = userInfo.ProviderName,
-                        email = userInfo.Email,
-                        name = userInfo.Name,
-                        providerKey = userInfo.Subject,
-                        identityProviderId = request.ProviderId,
+                        AdminId = existingAdmin.Id,
+                        ProviderName = userInfo.ProviderName,
+                        ProviderKey = userInfo.Subject,
+                    };
+                    await _externalLoginRepository.AddAsync(externalLogin);
+                    await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
+                }
+                else
+                {
+                    // Auto-link: check if a User exists with this email
+                    var existingUser = await _userRepository.GetByEmailAsync(userInfo.Email);
+                    if (existingUser != null)
+                    {
+                        externalLogin = new Identity.Domain.Entities.ExternalLogin
+                        {
+                            UserId = existingUser.Id,
+                            ProviderName = userInfo.ProviderName,
+                            ProviderKey = userInfo.Subject,
+                        };
+                        await _externalLoginRepository.AddAsync(externalLogin);
+                        await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
                     }
-                );
+                }
+
+                // If still null, return explicit error to Prompt standard registration routing
+                if (externalLogin == null)
+                {
+                    return NotFound(
+                        new
+                        {
+                            error = "no_linked_account",
+                            message = _l["sso.noLinkedAccount"],
+                            providerName = userInfo.ProviderName,
+                            email = userInfo.Email,
+                            name = userInfo.Name,
+                            providerKey = userInfo.Subject,
+                            identityProviderId = request.ProviderId,
+                        }
+                    );
+                }
             }
 
             // External login found — determine if it's admin or user
