@@ -49,3 +49,9 @@ public sealed record UpdateIdentityProviderCommand(
 /// Delete an identity provider.
 /// </summary>
 public sealed record DeleteIdentityProviderCommand(string Id) : ICommand;
+
+/// <summary>
+/// Test the connection to an identity provider's authority.
+/// </summary>
+public sealed record TestIdentityProviderConnectionCommand(string Id)
+    : ICommand<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>;

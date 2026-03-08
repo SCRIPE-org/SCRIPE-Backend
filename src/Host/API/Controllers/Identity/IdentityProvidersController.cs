@@ -178,4 +178,29 @@ public class IdentityProvidersController : ControllerBase
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Test connection to an identity provider's authority.
+    /// </summary>
+    [HttpPost("{id}/test-connection")]
+    [PermissionRequired("identity_providers.update")]
+    [ProducesResponseType(typeof(TestConnectionResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> TestConnection(string id, CancellationToken ct = default)
+    {
+        var command = new TestIdentityProviderConnectionCommand(id);
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(result.Value);
+    }
 }

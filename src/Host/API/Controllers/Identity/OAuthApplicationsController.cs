@@ -166,7 +166,7 @@ public class OAuthApplicationsController : ControllerBase
     /// </summary>
     [HttpPost("{id}/regenerate-secret")]
     [PermissionRequired("oauth_apps.update")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(RegenerateOAuthSecretResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RegenerateSecret(string id, CancellationToken ct = default)
@@ -183,6 +183,6 @@ public class OAuthApplicationsController : ControllerBase
             };
         }
 
-        return Ok(new { clientSecret = result.Value });
+        return Ok(result.Value);
     }
 }
