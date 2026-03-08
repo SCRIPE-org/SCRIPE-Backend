@@ -189,55 +189,21 @@ app.UseRequestLocalization(
     }
 );
 
-// Serve Tenant Logos
-var tenantLogoSettings = builder.Configuration.GetSection("TenantLogoSettings").Get<FileSettings>();
-if (tenantLogoSettings != null && !string.IsNullOrEmpty(tenantLogoSettings.StoragePath))
+// Serve all files from FileHost centrally under /api/files/
+var fileHostPath = Path.Combine(builder.Environment.ContentRootPath, "FileHost");
+if (!Directory.Exists(fileHostPath))
 {
-    var tenantLogosPath = Path.Combine(
-        builder.Environment.ContentRootPath,
-        tenantLogoSettings.StoragePath
-    );
-    if (!Directory.Exists(tenantLogosPath))
-    {
-        Directory.CreateDirectory(tenantLogosPath);
-    }
-
-    app.UseStaticFiles(
-        new StaticFileOptions
-        {
-            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
-                tenantLogosPath
-            ),
-            RequestPath = tenantLogoSettings.RequestPath,
-            // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
-        }
-    );
+    Directory.CreateDirectory(fileHostPath);
 }
 
-// Serve Admin Images
-var adminImageSettings = builder.Configuration.GetSection("AdminImageSettings").Get<FileSettings>();
-if (adminImageSettings != null && !string.IsNullOrEmpty(adminImageSettings.StoragePath))
-{
-    var adminImagesPath = Path.Combine(
-        builder.Environment.ContentRootPath,
-        adminImageSettings.StoragePath
-    );
-    if (!Directory.Exists(adminImagesPath))
+app.UseStaticFiles(
+    new StaticFileOptions
     {
-        Directory.CreateDirectory(adminImagesPath);
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(fileHostPath),
+        RequestPath = "/api/files",
+        // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
     }
-
-    app.UseStaticFiles(
-        new StaticFileOptions
-        {
-            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
-                adminImagesPath
-            ),
-            RequestPath = adminImageSettings.RequestPath,
-            // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
-        }
-    );
-}
+);
 
 // Use environment-aware CORS policy
 app.UseCorsConfiguration(app.Environment);
