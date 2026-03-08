@@ -25,6 +25,10 @@ public class OidcClientController : ControllerBase
     private readonly IExternalLoginRepository _externalLoginRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IUserRepository _userRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IJwtService _jwtService;
+    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
@@ -35,6 +39,10 @@ public class OidcClientController : ControllerBase
         IExternalLoginRepository externalLoginRepository,
         IAdminRepository adminRepository,
         IUserRepository userRepository,
+        IRefreshTokenRepository refreshTokenRepository,
+        IJwtService jwtService,
+        IAdminSecurityService adminSecurityService,
+        IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
@@ -45,6 +53,10 @@ public class OidcClientController : ControllerBase
         _externalLoginRepository = externalLoginRepository;
         _adminRepository = adminRepository;
         _userRepository = userRepository;
+        _refreshTokenRepository = refreshTokenRepository;
+        _jwtService = jwtService;
+        _adminSecurityService = adminSecurityService;
+        _permissionCache = permissionCache;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _l = localizer;
@@ -220,15 +232,62 @@ public class OidcClientController : ControllerBase
             }
 
             // External login found — determine if it's admin or user
-            // The actual JWT generation is handled by the respective auth command handler
-            // We just return the linked account info so the frontend can complete login
+            // We now generate the actual JWT session tokens directly instead of returning IDs
             if (externalLogin.AdminId.HasValue)
             {
+                var admin = await _adminRepository.GetWithRolesAsync(
+                    externalLogin.AdminId.Value,
+                    HttpContext.RequestAborted
+                );
+                if (admin == null)
+                    return BadRequest(new { error = _l["auth.accountDeactivated"] });
+
+                if (admin.Tenant != null && admin.Tenant.IsSuspended)
+                    return BadRequest(new { error = _l["auth.tenantSuspended"] });
+
+                if (!admin.IsActive)
+                    return BadRequest(new { error = _l["auth.accountDeactivated"] });
+
+                var tokenData = _adminSecurityService.ExtractTokenData(admin);
+
+                _permissionCache.PrimeCache(
+                    admin.Id,
+                    tokenData.Roles,
+                    tokenData.Permissions,
+                    tokenData.RestrictedFields,
+                    tokenData.PermissionScopes
+                );
+
+                var accessToken = _jwtService.GenerateAdminToken(
+                    admin.Id,
+                    admin.Username,
+                    tokenData.TenantId,
+                    tokenData.HierarchyPath
+                );
+                var refreshTokenValue = _jwtService.GenerateRefreshToken();
+
+                var refreshToken = new Identity.Domain.Entities.RefreshToken
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = admin.Id,
+                    Token = refreshTokenValue,
+                    CreatedAt = DateTime.UtcNow,
+                    ExpiresAt = DateTime.UtcNow.AddDays(7),
+                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                };
+
+                await _refreshTokenRepository.AddAsync(refreshToken);
+
+                admin.LastLoginAt = DateTime.UtcNow;
+                await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
+
                 return Ok(
                     new
                     {
                         type = "admin",
-                        adminId = externalLogin.AdminId.Value,
+                        accessToken = accessToken,
+                        refreshToken = refreshTokenValue,
+                        expiresAt = DateTime.UtcNow.AddHours(1),
                         providerName = userInfo.ProviderName,
                         email = userInfo.Email,
                     }
@@ -236,11 +295,38 @@ public class OidcClientController : ControllerBase
             }
             else if (externalLogin.UserId.HasValue)
             {
+                var user = await _userRepository.GetByIdAsync(
+                    externalLogin.UserId.Value,
+                    HttpContext.RequestAborted
+                );
+                if (user == null || !user.IsActive)
+                    return BadRequest(new { error = _l["auth.accountDeactivated"] });
+
+                var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+                var refreshTokenValue = _jwtService.GenerateRefreshToken();
+
+                var refreshToken = new Identity.Domain.Entities.RefreshToken
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = user.Id,
+                    Token = refreshTokenValue,
+                    CreatedAt = DateTime.UtcNow,
+                    ExpiresAt = DateTime.UtcNow.AddDays(7),
+                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                };
+
+                await _refreshTokenRepository.AddAsync(refreshToken);
+
+                user.LastLoginAt = DateTime.UtcNow;
+                await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
+
                 return Ok(
                     new
                     {
                         type = "user",
-                        userId = externalLogin.UserId.Value,
+                        accessToken = accessToken,
+                        refreshToken = refreshTokenValue,
+                        expiresAt = DateTime.UtcNow.AddHours(1),
                         providerName = userInfo.ProviderName,
                         email = userInfo.Email,
                     }
