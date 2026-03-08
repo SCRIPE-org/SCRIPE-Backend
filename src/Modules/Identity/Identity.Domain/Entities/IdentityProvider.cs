@@ -47,6 +47,24 @@ public class IdentityProvider : AuditableEntity<Guid>
     public string? Authority { get; set; }
 
     /// <summary>
+    /// OAuth2 Authorization Endpoint (Required if pure OAuth2 and no Authority discovery).
+    /// </summary>
+    [MaxLength(500)]
+    public string? AuthorizationEndpoint { get; set; }
+
+    /// <summary>
+    /// OAuth2 Token Endpoint (Required if pure OAuth2 and no Authority discovery).
+    /// </summary>
+    [MaxLength(500)]
+    public string? TokenEndpoint { get; set; }
+
+    /// <summary>
+    /// OAuth2 User Information Endpoint (Optional, used if pure OAuth2 and no Authority discovery).
+    /// </summary>
+    [MaxLength(500)]
+    public string? UserInformationEndpoint { get; set; }
+
+    /// <summary>
     /// OAuth2 client_id registered with the external provider.
     /// </summary>
     [MaxLength(200)]
@@ -71,6 +89,25 @@ public class IdentityProvider : AuditableEntity<Guid>
     /// </summary>
     [MaxLength(500)]
     public string? RedirectUri { get; set; }
+
+    // ═══════ SAML Configuration ═══════
+
+    /// <summary>
+    /// The external SAML Identity Provider's Entity ID / Issuer URI.
+    /// </summary>
+    [MaxLength(500)]
+    public string? SamlIdpEntityId { get; set; }
+
+    /// <summary>
+    /// The external SAML Identity Provider's Single Sign-On (SSO) URL.
+    /// </summary>
+    [MaxLength(500)]
+    public string? SamlSsoUrl { get; set; }
+
+    /// <summary>
+    /// The external SAML Identity Provider's public X.509 certificate for validating signatures.
+    /// </summary>
+    public string? SamlCertificate { get; set; }
 
     // ═══════ Claim Mapping ═══════
 

@@ -853,6 +853,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("\"EMAIL\" IS NOT NULL");
+
                     b.HasIndex("IsActive");
 
                     b.HasIndex("IsDeleted");
@@ -1116,6 +1120,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("AUTHORITY");
 
+                    b.Property<string>("AuthorizationEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("AUTHORIZATIONENDPOINT");
+
                     b.Property<string>("ButtonColor")
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
@@ -1212,6 +1221,20 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("REDIRECTURI");
 
+                    b.Property<string>("SamlCertificate")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("SAMLCERTIFICATE");
+
+                    b.Property<string>("SamlIdpEntityId")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SAMLIDPENTITYID");
+
+                    b.Property<string>("SamlSsoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SAMLSSOURL");
+
                     b.Property<string>("Scopes")
                         .HasMaxLength(1000)
                         .HasColumnType("VARCHAR2(1000)")
@@ -1226,6 +1249,16 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANTID");
+
+                    b.Property<string>("TokenEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("TOKENENDPOINT");
+
+                    b.Property<string>("UserInformationEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("USERINFORMATIONENDPOINT");
 
                     b.HasKey("Id");
 
@@ -1448,6 +1481,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("POSTLOGOUTREDIRECTURISJSON");
 
+                    b.Property<string>("Protocol")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("VARCHAR2(30)")
+                        .HasColumnName("PROTOCOL");
+
                     b.Property<string>("RedirectUrisJson")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -1465,6 +1504,20 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("RequirePkce")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("REQUIREPKCE");
+
+                    b.Property<string>("SamlAcsUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SAMLACSURL");
+
+                    b.Property<string>("SamlSpCertificate")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("SAMLSPCERTIFICATE");
+
+                    b.Property<string>("SamlSpEntityId")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("SAMLSPENTITYID");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")

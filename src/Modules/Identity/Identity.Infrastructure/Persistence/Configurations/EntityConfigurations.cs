@@ -24,6 +24,7 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.LastTwoFactorCodeUsed).HasMaxLength(100);
 
         builder.HasIndex(a => a.Username).IsUnique();
+        builder.HasIndex(a => a.Email).IsUnique();
         builder.HasIndex(a => a.IsDeleted);
         builder.HasIndex(a => a.TenantId);
         builder.HasIndex(a => a.IsActive);

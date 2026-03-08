@@ -852,6 +852,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique();
+
                     b.HasIndex("IsActive");
 
                     b.HasIndex("IsDeleted");
@@ -1114,6 +1117,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("authority");
 
+                    b.Property<string>("AuthorizationEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("authorization_endpoint");
+
                     b.Property<string>("ButtonColor")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -1210,6 +1218,20 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("redirect_uri");
 
+                    b.Property<string>("SamlCertificate")
+                        .HasColumnType("text")
+                        .HasColumnName("saml_certificate");
+
+                    b.Property<string>("SamlIdpEntityId")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("saml_idp_entity_id");
+
+                    b.Property<string>("SamlSsoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("saml_sso_url");
+
                     b.Property<string>("Scopes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -1224,6 +1246,16 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<string>("TokenEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("token_endpoint");
+
+                    b.Property<string>("UserInformationEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("user_information_endpoint");
 
                     b.HasKey("Id");
 
@@ -1445,6 +1477,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("post_logout_redirect_uris_json");
 
+                    b.Property<string>("Protocol")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("protocol");
+
                     b.Property<string>("RedirectUrisJson")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -1462,6 +1500,20 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("RequirePkce")
                         .HasColumnType("boolean")
                         .HasColumnName("require_pkce");
+
+                    b.Property<string>("SamlAcsUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("saml_acs_url");
+
+                    b.Property<string>("SamlSpCertificate")
+                        .HasColumnType("text")
+                        .HasColumnName("saml_sp_certificate");
+
+                    b.Property<string>("SamlSpEntityId")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("saml_sp_entity_id");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")

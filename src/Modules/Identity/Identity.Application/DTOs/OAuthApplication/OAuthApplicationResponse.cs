@@ -6,6 +6,10 @@ namespace Identity.Application.DTOs.OAuthApplication;
 public sealed record OAuthApplicationResponse(
     string Id,
     string DisplayName,
+    string Protocol,
+    string? SamlSpEntityId,
+    string? SamlAcsUrl,
+    string? SamlSpCertificate,
     string ClientId,
     bool HasClientSecret,
     string ClientType,

@@ -84,6 +84,32 @@ public sealed class IdEncryptionService : IIdEncryptionService
         return BitConverter.ToInt32(decrypted, 0);
     }
 
+    public string EncryptString(string plainText)
+    {
+        if (string.IsNullOrEmpty(plainText))
+            return plainText;
+        var plainBytes = Encoding.UTF8.GetBytes(plainText);
+        var encrypted = EncryptBytes(plainBytes);
+        return ToUrlSafeBase64(encrypted);
+    }
+
+    public string DecryptString(string encryptedText)
+    {
+        if (string.IsNullOrEmpty(encryptedText))
+            return encryptedText;
+        try
+        {
+            var encrypted = FromUrlSafeBase64(encryptedText);
+            var decrypted = DecryptBytes(encrypted);
+            return Encoding.UTF8.GetString(decrypted);
+        }
+        catch
+        {
+            // Fallback for legacy unencrypted secrets
+            return encryptedText;
+        }
+    }
+
     /// <summary>
     /// AES-GCM encrypt. Output: [Nonce 12B][Tag 16B][Ciphertext].
     /// Each encryption generates a random nonce for semantic security.

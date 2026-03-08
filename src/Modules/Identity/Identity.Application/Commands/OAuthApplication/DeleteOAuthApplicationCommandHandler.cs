@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using OpenIddict.Abstractions;
 
 namespace Identity.Application.Commands.OAuthApplication;
 
@@ -13,20 +14,17 @@ namespace Identity.Application.Commands.OAuthApplication;
 public sealed class DeleteOAuthApplicationCommandHandler
     : ICommandHandler<DeleteOAuthApplicationCommand>
 {
-    private readonly IOAuthApplicationRepository _repository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public DeleteOAuthApplicationCommandHandler(
-        IOAuthApplicationRepository repository,
-        IIdentityUnitOfWork unitOfWork,
+        IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
-        _repository = repository;
-        _unitOfWork = unitOfWork;
+        _applicationManager = applicationManager;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -37,12 +35,11 @@ public sealed class DeleteOAuthApplicationCommandHandler
         if (id == Guid.Empty)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
 
-        var app = await _repository.GetByIdAsync(id, ct);
-        if (app == null)
+        var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
+        if (application == null)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
 
-        _repository.Delete(app);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _applicationManager.DeleteAsync(application, ct);
 
         return Result.Success();
     }

@@ -1,33 +1,33 @@
 using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using OpenIddict.Abstractions;
 
 namespace Identity.Application.Commands.OAuthApplication;
 
 /// <summary>
 /// Handler for CreateOAuthApplicationCommand.
-/// Generates client credentials and creates an OAuth application.
+/// Generates client credentials and creates an OAuth application synchronized with OpenIddict.
 /// </summary>
 public sealed class CreateOAuthApplicationCommandHandler
     : ICommandHandler<CreateOAuthApplicationCommand, CreateOAuthApplicationResult>
 {
-    private readonly IOAuthApplicationRepository _repository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
 
     public CreateOAuthApplicationCommandHandler(
-        IOAuthApplicationRepository repository,
-        IIdentityUnitOfWork unitOfWork,
+        IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser
     )
     {
-        _repository = repository;
-        _unitOfWork = unitOfWork;
+        _applicationManager = applicationManager;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
     }
@@ -44,38 +44,128 @@ public sealed class CreateOAuthApplicationCommandHandler
 
         // Generate client secret for confidential clients
         string? plainSecret = null;
-        string? secretHash = null;
 
-        if ((request.ClientType ?? "confidential") == "confidential")
+        if ((request.ClientType ?? "confidential") == "confidential" && request.Protocol != "saml")
         {
             plainSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-            secretHash = BCrypt.Net.BCrypt.HashPassword(plainSecret);
         }
 
-        var app = new Identity.Domain.Entities.OAuthApplication
+        var descriptor = new OpenIddictApplicationDescriptor
         {
-            DisplayName = request.DisplayName,
             ClientId = clientId,
-            ClientSecretHash = secretHash,
+            ClientSecret = plainSecret,
             ClientType = request.ClientType ?? "confidential",
-            RedirectUrisJson = request.RedirectUrisJson ?? "[]",
-            PostLogoutRedirectUrisJson = request.PostLogoutRedirectUrisJson ?? "[]",
-            AllowedScopes = request.AllowedScopes ?? "openid profile email",
-            AllowedGrantTypes = request.AllowedGrantTypes ?? "authorization_code",
-            TenantId = tenantId,
-            RequireConsent = request.RequireConsent ?? true,
-            RequirePkce = request.RequirePkce ?? true,
-            LogoUri = request.LogoUri,
-            Description = request.Description,
-            AccessTokenLifetimeMinutes = request.AccessTokenLifetimeMinutes ?? 60,
-            RefreshTokenLifetimeDays = request.RefreshTokenLifetimeDays ?? 14,
+            DisplayName = request.DisplayName,
+            Permissions =
+            {
+                OpenIddictConstants.Permissions.Endpoints.Authorization,
+                OpenIddictConstants.Permissions.Endpoints.Token,
+                OpenIddictConstants.Permissions.Endpoints.EndSession,
+                OpenIddictConstants.Permissions.Endpoints.Revocation,
+                OpenIddictConstants.Permissions.Endpoints.Introspection,
+            },
         };
 
-        await _repository.AddAsync(app, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        // Add explicit Grant Types matching selection
+        var grantTypes = (request.AllowedGrantTypes ?? "authorization_code").Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries
+        );
+        foreach (var gt in grantTypes)
+        {
+            if (gt == "authorization_code")
+                descriptor.Permissions.Add(
+                    OpenIddictConstants.Permissions.GrantTypes.AuthorizationCode
+                );
+            else if (gt == "client_credentials")
+                descriptor.Permissions.Add(
+                    OpenIddictConstants.Permissions.GrantTypes.ClientCredentials
+                );
+            else if (gt == "password")
+                descriptor.Permissions.Add(OpenIddictConstants.Permissions.GrantTypes.Password);
+            else if (gt == "refresh_token")
+                descriptor.Permissions.Add(OpenIddictConstants.Permissions.GrantTypes.RefreshToken);
+        }
+
+        // Add implicit response types required for certain flows
+        if (grantTypes.Contains("authorization_code"))
+            descriptor.Permissions.Add(OpenIddictConstants.Permissions.ResponseTypes.Code);
+
+        var scopes = (request.AllowedScopes ?? "openid profile email").Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries
+        );
+        foreach (var scope in scopes)
+        {
+            descriptor.Permissions.Add(OpenIddictConstants.Permissions.Prefixes.Scope + scope);
+        }
+
+        var redirectUris = System.Text.Json.JsonSerializer.Deserialize<string[]>(
+            request.RedirectUrisJson ?? "[]"
+        );
+        if (redirectUris != null)
+        {
+            foreach (var uri in redirectUris)
+            {
+                descriptor.RedirectUris.Add(new Uri(uri));
+            }
+        }
+
+        var postLogoutUris = System.Text.Json.JsonSerializer.Deserialize<string[]>(
+            request.PostLogoutRedirectUrisJson ?? "[]"
+        );
+        if (postLogoutUris != null)
+        {
+            foreach (var uri in postLogoutUris)
+            {
+                descriptor.PostLogoutRedirectUris.Add(new Uri(uri));
+            }
+        }
+
+        // Add extended properties mapped to our Identity entity additions
+        descriptor.Properties["TenantId"] = System.Text.Json.JsonSerializer.SerializeToElement(
+            tenantId?.ToString() ?? ""
+        );
+        descriptor.Properties["Protocol"] = System.Text.Json.JsonSerializer.SerializeToElement(
+            request.Protocol ?? "oidc"
+        );
+        descriptor.Properties["SamlSpEntityId"] =
+            System.Text.Json.JsonSerializer.SerializeToElement(request.SamlSpEntityId ?? "");
+        descriptor.Properties["SamlAcsUrl"] = System.Text.Json.JsonSerializer.SerializeToElement(
+            request.SamlAcsUrl ?? ""
+        );
+        descriptor.Properties["SamlSpCertificate"] =
+            System.Text.Json.JsonSerializer.SerializeToElement(request.SamlSpCertificate ?? "");
+        descriptor.Properties["RequireConsent"] =
+            System.Text.Json.JsonSerializer.SerializeToElement(
+                (request.RequireConsent ?? true).ToString()
+            );
+        descriptor.Properties["RequirePkce"] = System.Text.Json.JsonSerializer.SerializeToElement(
+            (request.RequirePkce ?? true).ToString()
+        );
+        descriptor.Properties["LogoUri"] = System.Text.Json.JsonSerializer.SerializeToElement(
+            request.LogoUri ?? ""
+        );
+        descriptor.Properties["Description"] = System.Text.Json.JsonSerializer.SerializeToElement(
+            request.Description ?? ""
+        );
+        descriptor.Properties["AccessTokenLifetimeMinutes"] =
+            System.Text.Json.JsonSerializer.SerializeToElement(
+                (request.AccessTokenLifetimeMinutes ?? 60).ToString()
+            );
+        descriptor.Properties["RefreshTokenLifetimeDays"] =
+            System.Text.Json.JsonSerializer.SerializeToElement(
+                (request.RefreshTokenLifetimeDays ?? 14).ToString()
+            );
+
+        // Let OpenIddict create the application (it maps the entity and hash internally)
+        var application = await _applicationManager.CreateAsync(descriptor, ct);
+
+        // Use reflection or the manager to extract the unencrypted entity ID to return
+        var appId = await _applicationManager.GetIdAsync(application, ct);
 
         return new CreateOAuthApplicationResult(
-            Id: _idEncryption.Encrypt(app.Id),
+            Id: _idEncryption.Encrypt(Guid.Parse(appId!)),
             ClientId: clientId,
             ClientSecret: plainSecret
         );

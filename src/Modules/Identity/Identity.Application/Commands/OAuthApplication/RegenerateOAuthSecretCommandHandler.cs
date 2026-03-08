@@ -5,31 +5,29 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using OpenIddict.Abstractions;
 
 namespace Identity.Application.Commands.OAuthApplication;
 
 /// <summary>
 /// Handler for RegenerateOAuthSecretCommand.
-/// Regenerates the client secret for a confidential OAuth application.
+/// Regenerates the client secret for a confidential OAuth application in OpenIddict.
 /// Returns the clientId and new plain secret (shown only once).
 /// </summary>
 public sealed class RegenerateOAuthSecretCommandHandler
     : ICommandHandler<RegenerateOAuthSecretCommand, RegenerateOAuthSecretResult>
 {
-    private readonly IOAuthApplicationRepository _repository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public RegenerateOAuthSecretCommandHandler(
-        IOAuthApplicationRepository repository,
-        IIdentityUnitOfWork unitOfWork,
+        IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
-        _repository = repository;
-        _unitOfWork = unitOfWork;
+        _applicationManager = applicationManager;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -45,23 +43,26 @@ public sealed class RegenerateOAuthSecretCommandHandler
                 Error.NotFound("NotFound", _l.NotFound("oauthApplication"))
             );
 
-        var app = await _repository.GetByIdAsync(id, ct);
-        if (app == null)
+        var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
+        if (application == null)
             return Result.Failure<RegenerateOAuthSecretResult>(
                 Error.NotFound("NotFound", _l.NotFound("oauthApplication"))
             );
 
-        if (app.ClientType != "confidential")
+        // We must fetch the descriptor to check the client type and update the secret
+        var descriptor = new OpenIddictApplicationDescriptor();
+        await _applicationManager.PopulateAsync(descriptor, application, ct);
+
+        if (descriptor.ClientType != "confidential")
             return Result.Failure<RegenerateOAuthSecretResult>(
                 Error.Validation("InvalidOperation", _l["oauthApplication.publicClientNoSecret"])
             );
 
         var newSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        app.ClientSecretHash = BCrypt.Net.BCrypt.HashPassword(newSecret);
+        descriptor.ClientSecret = newSecret; // OpenIddict hashes this automatically
 
-        _repository.Update(app);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _applicationManager.UpdateAsync(application, descriptor, ct);
 
-        return new RegenerateOAuthSecretResult(app.ClientId, newSecret);
+        return new RegenerateOAuthSecretResult(descriptor.ClientId!, newSecret);
     }
 }

@@ -7,6 +7,7 @@ namespace Identity.Application.DTOs.OAuthApplication;
 public sealed record OAuthApplicationListResponse(
     string Id,
     string DisplayName,
+    string Protocol,
     string ClientId,
     string ClientType,
     string AllowedScopes,

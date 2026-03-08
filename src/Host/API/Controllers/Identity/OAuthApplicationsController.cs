@@ -82,6 +82,10 @@ public class OAuthApplicationsController : ControllerBase
     {
         var command = new CreateOAuthApplicationCommand(
             request.DisplayName,
+            request.Protocol,
+            request.SamlSpEntityId,
+            request.SamlAcsUrl,
+            request.SamlSpCertificate,
             request.ClientType,
             request.RedirectUrisJson,
             request.PostLogoutRedirectUrisJson,
@@ -119,6 +123,10 @@ public class OAuthApplicationsController : ControllerBase
         var command = new UpdateOAuthApplicationCommand(
             id,
             request.DisplayName,
+            request.Protocol,
+            request.SamlSpEntityId,
+            request.SamlAcsUrl,
+            request.SamlSpCertificate,
             request.RedirectUrisJson,
             request.PostLogoutRedirectUrisJson,
             request.AllowedScopes,

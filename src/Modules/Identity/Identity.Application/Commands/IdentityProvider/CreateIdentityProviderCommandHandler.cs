@@ -57,10 +57,18 @@ public sealed class CreateIdentityProviderCommandHandler
             Protocol = request.Protocol ?? "oidc",
             TenantId = tenantId,
             Authority = request.Authority,
+            AuthorizationEndpoint = request.AuthorizationEndpoint,
+            TokenEndpoint = request.TokenEndpoint,
+            UserInformationEndpoint = request.UserInformationEndpoint,
             ClientId = request.ClientId,
-            ClientSecretEncrypted = request.ClientSecret, // TODO: Encrypt with AES
+            ClientSecretEncrypted = _idEncryption.EncryptString(
+                request.ClientSecret ?? string.Empty
+            ),
             Scopes = request.Scopes ?? "openid profile email",
             RedirectUri = request.RedirectUri,
+            SamlIdpEntityId = request.SamlIdpEntityId,
+            SamlSsoUrl = request.SamlSsoUrl,
+            SamlCertificate = request.SamlCertificate,
             ClaimMappingJson = request.ClaimMappingJson,
             EnabledForAdmins = request.EnabledForAdmins,
             EnabledForUsers = request.EnabledForUsers,

@@ -48,6 +48,10 @@ public sealed class GetOAuthApplicationByIdQueryHandler
         var response = new OAuthApplicationResponse(
             Id: _idEncryption.Encrypt(app.Id),
             DisplayName: app.DisplayName,
+            Protocol: app.Protocol,
+            SamlSpEntityId: app.SamlSpEntityId,
+            SamlAcsUrl: app.SamlAcsUrl,
+            SamlSpCertificate: app.SamlSpCertificate,
             ClientId: app.ClientId,
             HasClientSecret: !string.IsNullOrEmpty(app.ClientSecretHash),
             ClientType: app.ClientType,

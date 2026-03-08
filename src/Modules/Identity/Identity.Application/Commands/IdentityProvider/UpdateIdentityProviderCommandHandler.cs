@@ -62,14 +62,26 @@ public sealed class UpdateIdentityProviderCommandHandler
             provider.Protocol = request.Protocol;
         if (request.Authority != null)
             provider.Authority = request.Authority;
+        if (request.AuthorizationEndpoint != null)
+            provider.AuthorizationEndpoint = request.AuthorizationEndpoint;
+        if (request.TokenEndpoint != null)
+            provider.TokenEndpoint = request.TokenEndpoint;
+        if (request.UserInformationEndpoint != null)
+            provider.UserInformationEndpoint = request.UserInformationEndpoint;
         if (request.ClientId != null)
             provider.ClientId = request.ClientId;
         if (request.ClientSecret != null)
-            provider.ClientSecretEncrypted = request.ClientSecret;
+            provider.ClientSecretEncrypted = _idEncryption.EncryptString(request.ClientSecret);
         if (request.Scopes != null)
             provider.Scopes = request.Scopes;
         if (request.RedirectUri != null)
             provider.RedirectUri = request.RedirectUri;
+        if (request.SamlIdpEntityId != null)
+            provider.SamlIdpEntityId = request.SamlIdpEntityId;
+        if (request.SamlSsoUrl != null)
+            provider.SamlSsoUrl = request.SamlSsoUrl;
+        if (request.SamlCertificate != null)
+            provider.SamlCertificate = request.SamlCertificate;
         if (request.ClaimMappingJson != null)
             provider.ClaimMappingJson = request.ClaimMappingJson;
         if (request.EnabledForAdmins.HasValue)

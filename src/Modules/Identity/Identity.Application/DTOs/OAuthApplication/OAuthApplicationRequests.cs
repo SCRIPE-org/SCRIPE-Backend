@@ -5,6 +5,10 @@ namespace Identity.Application.DTOs.OAuthApplication;
 /// </summary>
 public sealed record CreateOAuthApplicationRequest(
     string DisplayName,
+    string? Protocol,
+    string? SamlSpEntityId,
+    string? SamlAcsUrl,
+    string? SamlSpCertificate,
     string? ClientType,
     string? RedirectUrisJson,
     string? PostLogoutRedirectUrisJson,
@@ -23,6 +27,10 @@ public sealed record CreateOAuthApplicationRequest(
 /// </summary>
 public sealed record UpdateOAuthApplicationRequest(
     string? DisplayName = null,
+    string? Protocol = null,
+    string? SamlSpEntityId = null,
+    string? SamlAcsUrl = null,
+    string? SamlSpCertificate = null,
     string? RedirectUrisJson = null,
     string? PostLogoutRedirectUrisJson = null,
     string? AllowedScopes = null,

@@ -30,4 +30,14 @@ public interface IIdEncryptionService
     /// Decrypt a public string back to integer
     /// </summary>
     int DecryptInt(string encryptedId);
+
+    /// <summary>
+    /// Encrypt a plain text string to a public string
+    /// </summary>
+    string EncryptString(string plainText);
+
+    /// <summary>
+    /// Decrypt a public string back to plain text
+    /// </summary>
+    string DecryptString(string encryptedText);
 }

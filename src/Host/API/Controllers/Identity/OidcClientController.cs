@@ -1,8 +1,10 @@
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -21,18 +23,21 @@ public class OidcClientController : ControllerBase
     private readonly IOidcClientService _oidcClientService;
     private readonly IIdentityProviderRepository _idpRepository;
     private readonly IExternalLoginRepository _externalLoginRepository;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public OidcClientController(
         IOidcClientService oidcClientService,
         IIdentityProviderRepository idpRepository,
         IExternalLoginRepository externalLoginRepository,
+        IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
     {
         _oidcClientService = oidcClientService;
         _idpRepository = idpRepository;
         _externalLoginRepository = externalLoginRepository;
+        _idEncryption = idEncryption;
         _l = localizer;
     }
 
@@ -42,6 +47,7 @@ public class OidcClientController : ControllerBase
     /// No secrets or internal configuration are exposed.
     /// </summary>
     [HttpGet("providers/admin")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdminProviders([FromQuery] Guid? tenantId = null)
     {
@@ -49,7 +55,7 @@ public class OidcClientController : ControllerBase
 
         var result = providers.Select(p => new
         {
-            p.Id,
+            Id = _idEncryption.Encrypt(p.Id),
             p.Name,
             p.Slug,
             p.Protocol,
@@ -67,6 +73,7 @@ public class OidcClientController : ControllerBase
     /// Returns providers enabled for users in the current tenant scope.
     /// </summary>
     [HttpGet("providers/user")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserProviders([FromQuery] Guid? tenantId = null)
     {
@@ -74,7 +81,7 @@ public class OidcClientController : ControllerBase
 
         var result = providers.Select(p => new
         {
-            p.Id,
+            Id = _idEncryption.Encrypt(p.Id),
             p.Name,
             p.Slug,
             p.Protocol,
@@ -92,18 +99,19 @@ public class OidcClientController : ControllerBase
     /// The frontend should redirect the user to the returned URL.
     /// </summary>
     [HttpPost("challenge")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Challenge([FromBody] OidcChallengeRequest request)
     {
         try
         {
-            var callbackUrl = $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+            var providerIdGuid = _idEncryption.Decrypt(request.ProviderId);
+            var callbackUrl =
+                request.RedirectUri
+                ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
 
-            var result = await _oidcClientService.CreateChallengeAsync(
-                request.ProviderId,
-                callbackUrl
-            );
+            var result = await _oidcClientService.CreateChallengeAsync(providerIdGuid, callbackUrl);
 
             return Ok(
                 new
@@ -125,6 +133,7 @@ public class OidcClientController : ControllerBase
     /// finds or links the admin/user, and generates a JWT session.
     /// </summary>
     [HttpPost("callback")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -132,11 +141,14 @@ public class OidcClientController : ControllerBase
     {
         try
         {
-            var callbackUrl = $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+            var providerIdGuid = _idEncryption.Decrypt(request.ProviderId);
+            var callbackUrl =
+                request.RedirectUri
+                ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
 
             // Exchange auth code for user info from external IdP
             var userInfo = await _oidcClientService.HandleCallbackAsync(
-                request.ProviderId,
+                providerIdGuid,
                 request.Code,
                 request.CodeVerifier,
                 callbackUrl
@@ -206,6 +218,12 @@ public class OidcClientController : ControllerBase
 
 // ─── Request DTOs ────────────────────────────────────────
 
-public record OidcChallengeRequest(Guid ProviderId);
+public record OidcChallengeRequest(string ProviderId, string? RedirectUri);
 
-public record OidcCallbackRequest(Guid ProviderId, string Code, string CodeVerifier, string State);
+public record OidcCallbackRequest(
+    string ProviderId,
+    string Code,
+    string CodeVerifier,
+    string State,
+    string? RedirectUri
+);

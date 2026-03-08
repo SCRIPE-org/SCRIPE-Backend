@@ -853,6 +853,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("[Email] IS NOT NULL");
+
                     b.HasIndex("IsActive");
 
                     b.HasIndex("IsDeleted");
@@ -1116,6 +1120,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Authority");
 
+                    b.Property<string>("AuthorizationEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("AuthorizationEndpoint");
+
                     b.Property<string>("ButtonColor")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
@@ -1212,6 +1221,20 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("RedirectUri");
 
+                    b.Property<string>("SamlCertificate")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SamlCertificate");
+
+                    b.Property<string>("SamlIdpEntityId")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("SamlIdpEntityId");
+
+                    b.Property<string>("SamlSsoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("SamlSsoUrl");
+
                     b.Property<string>("Scopes")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)")
@@ -1226,6 +1249,16 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
+
+                    b.Property<string>("TokenEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("TokenEndpoint");
+
+                    b.Property<string>("UserInformationEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("UserInformationEndpoint");
 
                     b.HasKey("Id");
 
@@ -1448,6 +1481,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(2000)")
                         .HasColumnName("PostLogoutRedirectUrisJson");
 
+                    b.Property<string>("Protocol")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("Protocol");
+
                     b.Property<string>("RedirectUrisJson")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -1465,6 +1504,20 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("RequirePkce")
                         .HasColumnType("bit")
                         .HasColumnName("RequirePkce");
+
+                    b.Property<string>("SamlAcsUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("SamlAcsUrl");
+
+                    b.Property<string>("SamlSpCertificate")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SamlSpCertificate");
+
+                    b.Property<string>("SamlSpEntityId")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("SamlSpEntityId");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")

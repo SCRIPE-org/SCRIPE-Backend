@@ -46,6 +46,7 @@ public sealed class GetOAuthApplicationsQueryHandler
             .Select(a => new OAuthApplicationListResponse(
                 Id: _idEncryption.Encrypt(a.Id),
                 DisplayName: a.DisplayName,
+                Protocol: a.Protocol,
                 ClientId: a.ClientId,
                 ClientType: a.ClientType,
                 AllowedScopes: a.AllowedScopes,

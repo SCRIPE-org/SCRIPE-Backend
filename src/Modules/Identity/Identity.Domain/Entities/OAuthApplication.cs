@@ -64,10 +64,39 @@ public class OAuthApplication : AuditableEntity<Guid>
     public string AllowedGrantTypes { get; set; } = "authorization_code";
 
     /// <summary>
+    /// Authentication protocol: "oidc" (handles OAuth2 and OpenID Connect) or "saml".
+    /// Default: "oidc".
+    /// </summary>
+    [Required]
+    [MaxLength(30)]
+    public string Protocol { get; set; } = "oidc";
+
+    /// <summary>
     /// Scope to specific tenant. Null means system-wide.
     /// When set, the application can only authenticate users from this tenant.
     /// </summary>
     public Guid? TenantId { get; set; }
+
+    // ═══════ SAML Identity Provider Configuration ═══════
+
+    /// <summary>
+    /// The external SAML Service Provider's Entity ID / Client ID.
+    /// </summary>
+    [MaxLength(500)]
+    public string? SamlSpEntityId { get; set; }
+
+    /// <summary>
+    /// The external SAML Service Provider's Assertion Consumer Service (ACS) URL to POST tokens to.
+    /// </summary>
+    [MaxLength(500)]
+    public string? SamlAcsUrl { get; set; }
+
+    /// <summary>
+    /// Optional public X.509 certificate of the SAML Service Provider for validating signed requests.
+    /// </summary>
+    public string? SamlSpCertificate { get; set; }
+
+    // ═══════ OIDC/OAuth2 Specifics ═══════
 
     /// <summary>
     /// Whether to show a consent screen before issuing tokens to this application.

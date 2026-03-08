@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -17,16 +18,19 @@ public sealed class OidcClientService : IOidcClientService
 {
     private readonly IIdentityProviderRepository _idpRepository;
     private readonly HttpClient _httpClient;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<OidcClientService> _logger;
 
     public OidcClientService(
         IIdentityProviderRepository idpRepository,
         HttpClient httpClient,
+        IIdEncryptionService idEncryption,
         ILogger<OidcClientService> logger
     )
     {
         _idpRepository = idpRepository;
         _httpClient = httpClient;
+        _idEncryption = idEncryption;
         _logger = logger;
     }
 
@@ -64,15 +68,21 @@ public sealed class OidcClientService : IOidcClientService
         var scopes = idp.Scopes ?? "openid profile email";
         var redirectUri = idp.RedirectUri ?? callbackUrl;
 
-        var authUrl =
-            $"{oidcConfig.AuthorizationEndpoint}"
-            + $"?client_id={Uri.EscapeDataString(idp.ClientId)}"
-            + $"&response_type=code"
-            + $"&scope={Uri.EscapeDataString(scopes)}"
-            + $"&redirect_uri={Uri.EscapeDataString(redirectUri)}"
-            + $"&state={Uri.EscapeDataString(state)}"
-            + $"&code_challenge={Uri.EscapeDataString(codeChallenge)}"
-            + $"&code_challenge_method=S256";
+        var queryParameters = new Dictionary<string, string?>
+        {
+            ["client_id"] = idp.ClientId,
+            ["response_type"] = "code",
+            ["scope"] = scopes,
+            ["redirect_uri"] = redirectUri,
+            ["state"] = state,
+            ["code_challenge"] = codeChallenge,
+            ["code_challenge_method"] = "S256",
+        };
+
+        var authUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+            oidcConfig.AuthorizationEndpoint,
+            queryParameters
+        );
 
         _logger.LogInformation(
             "Created OIDC challenge for provider {ProviderId} ({ProviderName})",
@@ -126,8 +136,8 @@ public sealed class OidcClientService : IOidcClientService
         // Add client secret if configured (confidential client)
         if (!string.IsNullOrEmpty(idp.ClientSecretEncrypted))
         {
-            // TODO: Decrypt the client secret using AES
-            tokenRequest["client_secret"] = idp.ClientSecretEncrypted;
+            var decryptedSecret = _idEncryption.DecryptString(idp.ClientSecretEncrypted);
+            tokenRequest["client_secret"] = decryptedSecret;
         }
 
         var tokenResponse = await _httpClient.PostAsync(
@@ -275,10 +285,19 @@ public sealed class OidcClientService : IOidcClientService
 
     private sealed class OidcDiscoveryDocument
     {
+        [System.Text.Json.Serialization.JsonPropertyName("authorization_endpoint")]
         public string AuthorizationEndpoint { get; set; } = null!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("token_endpoint")]
         public string TokenEndpoint { get; set; } = null!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("userinfo_endpoint")]
         public string? UserinfoEndpoint { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("jwks_uri")]
         public string? JwksUri { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("issuer")]
         public string? Issuer { get; set; }
     }
 }

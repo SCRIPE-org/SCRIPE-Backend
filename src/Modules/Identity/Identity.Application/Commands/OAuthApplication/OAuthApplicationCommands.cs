@@ -7,6 +7,10 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// </summary>
 public sealed record CreateOAuthApplicationCommand(
     string DisplayName,
+    string? Protocol,
+    string? SamlSpEntityId,
+    string? SamlAcsUrl,
+    string? SamlSpCertificate,
     string? ClientType,
     string? RedirectUrisJson,
     string? PostLogoutRedirectUrisJson,
@@ -35,6 +39,10 @@ public sealed record CreateOAuthApplicationResult(
 public sealed record UpdateOAuthApplicationCommand(
     string Id,
     string? DisplayName,
+    string? Protocol,
+    string? SamlSpEntityId,
+    string? SamlAcsUrl,
+    string? SamlSpCertificate,
     string? RedirectUrisJson,
     string? PostLogoutRedirectUrisJson,
     string? AllowedScopes,
