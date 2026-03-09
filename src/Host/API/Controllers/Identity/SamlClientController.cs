@@ -66,17 +66,20 @@ public class SamlClientController : ControllerBase
     /// <summary>
     /// Initiates the SAML SSO flow by generating an AuthnRequest and redirecting the user to the IdP.
     /// </summary>
-    [HttpPost("login")]
+    [HttpGet("login")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Login([FromBody] SamlLoginRequest request)
+    public async Task<IActionResult> Login(
+        [FromQuery] string providerId,
+        [FromQuery] string? redirectUri
+    )
     {
-        if (string.IsNullOrEmpty(request.ProviderId))
+        if (string.IsNullOrEmpty(providerId))
             return BadRequest(new { error = _l.Required("providerId") });
 
-        Guid? id = _idEncryption.TryDecrypt(request.ProviderId);
+        Guid? id = _idEncryption.TryDecrypt(providerId);
         if (id == null)
             return BadRequest(new { error = _l["sso.invalidProviderId"] });
 
@@ -88,7 +91,7 @@ public class SamlClientController : ControllerBase
             return BadRequest(new { error = _l["sso.providerNotOidc"] });
 
         // Generate SAML binding (redirect) and execute it
-        return await _samlClientService.CreateLoginRequestAsync(provider, request.RedirectUri);
+        return await _samlClientService.CreateLoginRequestAsync(provider, redirectUri);
     }
 
     /// <summary>

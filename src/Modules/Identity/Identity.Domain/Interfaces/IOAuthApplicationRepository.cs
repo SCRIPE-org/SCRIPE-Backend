@@ -16,6 +16,15 @@ public interface IOAuthApplicationRepository : IRepository<OAuthApplication, Gui
     Task<OAuthApplication?> GetByClientIdAsync(string clientId, CancellationToken ct = default);
 
     /// <summary>
+    /// Get an OAuth application by its SAML SP Entity ID (Issuer).
+    /// Used during SAML IdP flows to identify the calling Service Provider.
+    /// </summary>
+    Task<OAuthApplication?> GetBySamlSpEntityIdAsync(
+        string entityId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Check if a client_id already exists.
     /// </summary>
     Task<bool> ClientIdExistsAsync(string clientId, CancellationToken ct = default);

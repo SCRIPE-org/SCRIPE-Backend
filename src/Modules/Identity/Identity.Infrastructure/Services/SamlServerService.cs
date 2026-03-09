@@ -24,6 +24,32 @@ public class SamlServerService : ISamlServerService
         _httpContextAccessor = httpContextAccessor;
     }
 
+    public Task<string?> ExtractIssuerAsync(HttpRequest request)
+    {
+        var dummyConfig = new Saml2Configuration();
+        var saml2AuthnRequest = new Saml2AuthnRequest(dummyConfig);
+
+        try
+        {
+            var redirectBinding = new Saml2RedirectBinding();
+            redirectBinding.ReadSamlRequest(request.ToGenericHttpRequest(), saml2AuthnRequest);
+            return Task.FromResult<string?>(saml2AuthnRequest.Issuer?.ToString());
+        }
+        catch
+        {
+            try
+            {
+                var postBinding = new Saml2PostBinding();
+                postBinding.ReadSamlRequest(request.ToGenericHttpRequest(), saml2AuthnRequest);
+                return Task.FromResult<string?>(saml2AuthnRequest.Issuer?.ToString());
+            }
+            catch
+            {
+                return Task.FromResult<string?>(null);
+            }
+        }
+    }
+
     public Task<SamlAuthnRequestContext> ProcessAuthnRequestAsync(
         OAuthApplication application,
         HttpRequest request

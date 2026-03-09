@@ -1,0 +1,122 @@
+using System.Security.Claims;
+using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers;
+
+/// <summary>
+/// SAML Server endpoints — NEXORA as Identity Provider (IdP).
+/// Handles incoming AuthnRequests from external Service Providers (SPs)
+/// and generates signed SAML Assertions asserting identity.
+/// </summary>
+[ApiController]
+[Route("api/v{version:apiVersion}/auth/saml")]
+[Core.Infrastructure.Architecture.BelongsToModule("Identity")]
+public class SamlServerController : ControllerBase
+{
+    private readonly ISamlServerService _samlServerService;
+    private readonly Identity.Domain.Interfaces.IOAuthApplicationRepository _appRepository;
+    private readonly Identity.Application.Abstractions.IJwtService _jwtService;
+
+    public SamlServerController(
+        ISamlServerService samlServerService,
+        Identity.Domain.Interfaces.IOAuthApplicationRepository appRepository,
+        Identity.Application.Abstractions.IJwtService jwtService
+    )
+    {
+        _samlServerService = samlServerService;
+        _appRepository = appRepository;
+        _jwtService = jwtService;
+    }
+
+    /// <summary>
+    /// Single Sign-On Service (SSO) Endpoint.
+    /// External SPs send their SAML AuthnRequest here (HTTP Redirect or POST).
+    /// </summary>
+    [HttpGet("sso")]
+    [HttpPost("sso")]
+    public async Task<IActionResult> SingleSignOnService()
+    {
+        // 1. Extract Issuer (SamlSpEntityId) from incoming request to map to our OAuthApplication
+        string? issuer = await _samlServerService.ExtractIssuerAsync(Request);
+
+        if (string.IsNullOrEmpty(issuer))
+        {
+            return BadRequest(new { error = "Invalid SAML Request: Missing Issuer" });
+        }
+
+        var application = await _appRepository.GetBySamlSpEntityIdAsync(issuer);
+        if (application == null)
+        {
+            return BadRequest(new { error = $"Unregistered SAML SP: {issuer}" });
+        }
+
+        // 2. Validate Authentication
+        if (User.Identity?.IsAuthenticated != true)
+        {
+            var frontendUrl =
+                Environment.GetEnvironmentVariable("FRONTEND_URL") ?? "http://localhost:3000";
+            var returnUrl = Uri.EscapeDataString(
+                $"{Request.Scheme}://{Request.Host}{Request.Path}{Request.QueryString}"
+            );
+            return Redirect($"{frontendUrl}/login?redirect={returnUrl}");
+        }
+
+        // 3. Process the fully validated request and generate assertion
+        try
+        {
+            var context = await _samlServerService.ProcessAuthnRequestAsync(application, Request);
+
+            var userId =
+                User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+            var email =
+                User.FindFirst(ClaimTypes.Email)?.Value
+                ?? User.FindFirst("email")?.Value
+                ?? User.FindFirst(ClaimTypes.Name)?.Value;
+
+            if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(email))
+                return Unauthorized();
+
+            var claims = new Dictionary<string, string> { { "email", email } };
+
+            var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+            if (roles.Any())
+            {
+                claims.Add("roles", string.Join(",", roles));
+            }
+
+            var result = await _samlServerService.GenerateAssertionAsync(
+                application,
+                context,
+                email,
+                claims
+            );
+            return result;
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// SAML Metadata Endpoint.
+    /// External SPs use this XML to automatically configure trust with NEXORA IdP.
+    /// </summary>
+    [HttpGet("metadata")]
+    [AllowAnonymous]
+    public IActionResult Metadata()
+    {
+        try
+        {
+            var result = _samlServerService.GetMetadata();
+            return result;
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+}

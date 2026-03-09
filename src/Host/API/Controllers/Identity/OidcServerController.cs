@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
@@ -39,20 +40,47 @@ public class OidcServerController : ControllerBase
     /// </summary>
     [HttpGet("~/connect/authorize")]
     [HttpPost("~/connect/authorize")]
-    public IActionResult Authorize()
+    public async Task<IActionResult> Authorize()
     {
-        // If the user is already authenticated (has valid JWT), create OIDC principal
+        AuthenticateResult? authResult = null;
+
+        // 1. Standard API authentication (Bearer token in header or Cookie)
         if (User.Identity?.IsAuthenticated == true)
         {
+            authResult = AuthenticateResult.Success(new AuthenticationTicket(User, "Bearer"));
+        }
+        // 2. Form POST authentication (SPA Consent Screen bridging)
+        else if (HttpMethods.IsPost(Request.Method) && Request.HasFormContentType)
+        {
+            var accessToken = Request.Form["access_token"].FirstOrDefault();
+            if (!string.IsNullOrEmpty(accessToken))
+            {
+                // Temporarily inject the token into the headers for the authentication handler
+                Request.Headers.Authorization = $"Bearer {accessToken}";
+                authResult = await HttpContext.AuthenticateAsync(
+                    JwtBearerDefaults.AuthenticationScheme
+                );
+            }
+        }
+
+        // If the user is authentically verified, create OIDC principal
+        if (
+            authResult?.Succeeded == true
+            && authResult.Principal?.Identity?.IsAuthenticated == true
+        )
+        {
+            var principal = authResult.Principal;
             var claims = new List<Claim>();
 
             // Map NEXORA JWT claims to OIDC standard claims
             var userId =
-                User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+                principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? principal.FindFirst("sub")?.Value;
             var username =
-                User.FindFirst(ClaimTypes.Name)?.Value ?? User.FindFirst("username")?.Value;
-            var isAdmin = User.FindFirst("admin")?.Value;
-            var tenantId = User.FindFirst("tenantId")?.Value;
+                principal.FindFirst(ClaimTypes.Name)?.Value
+                ?? principal.FindFirst("username")?.Value;
+            var isAdmin = principal.FindFirst("admin")?.Value;
+            var tenantId = principal.FindFirst("tenantId")?.Value;
 
             if (userId != null)
                 claims.Add(new Claim(OpenIddictConstants.Claims.Subject, userId));
@@ -70,9 +98,9 @@ public class OidcServerController : ControllerBase
                 OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
             );
 
-            var principal = new ClaimsPrincipal(identity);
+            var oidcPrincipal = new ClaimsPrincipal(identity);
 
-            return SignIn(principal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            return SignIn(oidcPrincipal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
         // User is not authenticated — redirect to login page

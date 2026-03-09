@@ -12,6 +12,11 @@ public interface ISamlServerService
     /// <summary>
     /// Processes an incoming SAML AuthnRequest from an external Service Provider (OAuthApplication).
     /// </summary>
+    Task<string?> ExtractIssuerAsync(HttpRequest request);
+
+    /// <summary>
+    /// Processes an incoming SAML AuthnRequest from an external Service Provider (OAuthApplication).
+    /// </summary>
     /// <param name="application">The registered application configuring the SP</param>
     /// <param name="request">The incoming HTTP request containing the SAML payload</param>
     /// <returns>A validation context holding the parsed request and any relay state</returns>

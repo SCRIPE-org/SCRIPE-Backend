@@ -180,6 +180,9 @@ public static class DependencyInjection
         // Register SAML Client service
         services.AddScoped<ISamlClientService, SamlClientService>();
 
+        // Register SAML Server service (IdP)
+        services.AddScoped<ISamlServerService, SamlServerService>();
+
         // Register tenant hierarchy service for permission checking
         services.AddScoped<
             Core.Application.Abstractions.ITenantHierarchyService,

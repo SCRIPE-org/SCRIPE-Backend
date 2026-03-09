@@ -25,6 +25,14 @@ public class OAuthApplicationRepository
         return await AsNoTracking().FirstOrDefaultAsync(oa => oa.ClientId == clientId, ct);
     }
 
+    public async Task<OAuthApplication?> GetBySamlSpEntityIdAsync(
+        string entityId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking().FirstOrDefaultAsync(oa => oa.SamlSpEntityId == entityId, ct);
+    }
+
     public async Task<bool> ClientIdExistsAsync(string clientId, CancellationToken ct = default)
     {
         return await AsNoTracking().AnyAsync(oa => oa.ClientId == clientId, ct);
