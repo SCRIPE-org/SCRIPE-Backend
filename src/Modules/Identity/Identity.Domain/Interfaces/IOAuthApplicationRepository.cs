@@ -39,4 +39,9 @@ public interface IOAuthApplicationRepository : IRepository<OAuthApplication, Gui
         string? search = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Gets the total number of OAuth applications for a specific tenant.
+    /// </summary>
+    Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
 }

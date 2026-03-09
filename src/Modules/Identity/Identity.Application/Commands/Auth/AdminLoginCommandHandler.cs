@@ -58,7 +58,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     public async Task<Result<TokenResponse>> Handle(AdminLoginCommand request, CancellationToken ct)
     {
         // Find admin by username
-        var admin = await _adminRepository.GetByUsernameAsync(request.Username, ct);
+        var admin = await _adminRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (admin == null)
         {
             await _auditService.LogLoginAttemptAsync(

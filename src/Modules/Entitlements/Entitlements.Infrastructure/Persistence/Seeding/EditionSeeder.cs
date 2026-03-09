@@ -325,6 +325,11 @@ public static class EditionSeeder
             ["Identity.SecurityPage.Enabled"] = "false",
             ["Identity.2FA.Enabled"] = "false",
             ["Identity.ExternalLogin.Enabled"] = "false",
+            // ── Identity: External Providers & OAuth Apps ──
+            ["Identity.IdentityProviders.Enabled"] = "false",
+            ["Identity.IdentityProviders.MaxPerTenant"] = "0",
+            ["Identity.OAuthApps.Enabled"] = "false",
+            ["Identity.OAuthApps.MaxPerTenant"] = "0",
             // ── Identity: Audit (off for free) ──
             ["Identity.Audit.Enabled"] = "false",
             ["Identity.Audit.RetentionDays"] = "0",
@@ -424,6 +429,11 @@ public static class EditionSeeder
             ["Identity.SecurityPage.Enabled"] = "true",
             ["Identity.2FA.Enabled"] = "true",
             ["Identity.ExternalLogin.Enabled"] = "true",
+            // ── Identity: External Providers & OAuth Apps ──
+            ["Identity.IdentityProviders.Enabled"] = "true",
+            ["Identity.IdentityProviders.MaxPerTenant"] = "2",
+            ["Identity.OAuthApps.Enabled"] = "true",
+            ["Identity.OAuthApps.MaxPerTenant"] = "5",
             // ── Identity: Audit ──
             ["Identity.Audit.Enabled"] = "true",
             ["Identity.Audit.RetentionDays"] = "90",
@@ -523,6 +533,11 @@ public static class EditionSeeder
             ["Identity.SecurityPage.Enabled"] = "true",
             ["Identity.2FA.Enabled"] = "true",
             ["Identity.ExternalLogin.Enabled"] = "true",
+            // ── Identity: External Providers & OAuth Apps ──
+            ["Identity.IdentityProviders.Enabled"] = "true",
+            ["Identity.IdentityProviders.MaxPerTenant"] = "-1",
+            ["Identity.OAuthApps.Enabled"] = "true",
+            ["Identity.OAuthApps.MaxPerTenant"] = "-1",
             // ── Identity: Audit ──
             ["Identity.Audit.Enabled"] = "true",
             ["Identity.Audit.RetentionDays"] = "365",

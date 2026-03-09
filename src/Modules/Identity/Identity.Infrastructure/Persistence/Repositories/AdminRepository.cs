@@ -12,12 +12,12 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public AdminRepository(IdentityDbContext context)
         : base(context) { }
 
-    public async Task<Admin?> GetByUsernameAsync(string username, CancellationToken ct = default)
+    public async Task<Admin?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default)
     {
         // Do NOT use AsNoTracking here - the login handler needs to update FailedLoginAttempts
         return await AsQueryable()
             .Include(a => a.Tenant)
-            .FirstOrDefaultAsync(a => a.Username == username, ct);
+            .FirstOrDefaultAsync(a => a.Username == identifier || a.Email == identifier, ct);
     }
 
     public async Task<Admin?> GetByEmailAsync(string email, CancellationToken ct = default)

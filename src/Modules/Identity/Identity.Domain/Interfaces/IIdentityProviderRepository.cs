@@ -58,4 +58,9 @@ public interface IIdentityProviderRepository : IRepository<IdentityProvider, Gui
         string? search = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Gets the total number of identity providers for a specific tenant.
+    /// </summary>
+    Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
 }

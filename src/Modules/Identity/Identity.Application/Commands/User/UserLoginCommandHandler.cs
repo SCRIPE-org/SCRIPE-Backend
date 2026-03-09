@@ -42,7 +42,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
 
     public async Task<Result<TokenResponse>> Handle(UserLoginCommand request, CancellationToken ct)
     {
-        var user = await _userRepository.GetByUsernameAsync(request.Username, ct);
+        var user = await _userRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (user == null)
         {
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);

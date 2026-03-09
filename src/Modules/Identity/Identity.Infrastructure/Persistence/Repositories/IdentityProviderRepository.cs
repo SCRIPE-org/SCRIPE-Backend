@@ -113,4 +113,9 @@ public class IdentityProviderRepository
 
         return (items, totalCount);
     }
+
+    public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await AsNoTracking().CountAsync(ip => ip.TenantId == tenantId, ct);
+    }
 }

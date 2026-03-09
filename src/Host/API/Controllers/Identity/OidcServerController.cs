@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
+using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -93,12 +94,44 @@ public class OidcServerController : ControllerBase
             if (tenantId != null)
                 claims.Add(new Claim("tenant_id", tenantId));
 
+            // Set destinations so they are included in access/identity tokens
+            foreach (var claim in claims)
+            {
+                claim.SetDestinations(
+                    claim.Type switch
+                    {
+                        OpenIddictConstants.Claims.Name or OpenIddictConstants.Claims.Subject =>
+                        [
+                            OpenIddictConstants.Destinations.AccessToken,
+                            OpenIddictConstants.Destinations.IdentityToken,
+                        ],
+                        "admin" or "tenant_id" =>
+                        [
+                            OpenIddictConstants.Destinations.AccessToken,
+                            OpenIddictConstants.Destinations.IdentityToken,
+                        ],
+                        _ => [OpenIddictConstants.Destinations.AccessToken],
+                    }
+                );
+            }
+
             var identity = new ClaimsIdentity(
                 claims,
                 OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
             );
 
             var oidcPrincipal = new ClaimsPrincipal(identity);
+
+            // Important: Set scopes to all requested scopes
+            var request = HttpContext.GetOpenIddictServerRequest();
+            if (request != null)
+            {
+                oidcPrincipal.SetScopes(request.GetScopes());
+            }
+            else
+            {
+                oidcPrincipal.SetScopes("openid", "profile");
+            }
 
             return SignIn(oidcPrincipal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }

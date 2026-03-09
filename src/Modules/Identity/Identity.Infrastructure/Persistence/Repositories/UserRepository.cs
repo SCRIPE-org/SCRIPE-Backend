@@ -12,12 +12,15 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
     public UserRepository(IdentityDbContext context)
         : base(context) { }
 
-    public async Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default)
+    public async Task<User?> GetByUsernameOrEmailAsync(
+        string identifier,
+        CancellationToken ct = default
+    )
     {
         // Do NOT use AsNoTracking here - the login handler needs to update FailedLoginAttempts
         return await AsQueryable()
             .Include(u => u.Tenant)
-            .FirstOrDefaultAsync(u => u.Username == username, ct);
+            .FirstOrDefaultAsync(u => u.Username == identifier || u.Email == identifier, ct);
     }
 
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)

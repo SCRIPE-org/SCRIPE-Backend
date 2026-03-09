@@ -29,6 +29,8 @@ public class TenantQuotaService : ITenantQuotaService
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IUserGroupRepository _userGroupRepository;
+    private readonly IIdentityProviderRepository _identityProviderRepository;
+    private readonly IOAuthApplicationRepository _oauthAppRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly IQuotaCounterService _quotaCounterService;
     private readonly IMemoryCache _cache;
@@ -41,6 +43,8 @@ public class TenantQuotaService : ITenantQuotaService
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
         IUserGroupRepository userGroupRepository,
+        IIdentityProviderRepository identityProviderRepository,
+        IOAuthApplicationRepository oauthAppRepository,
         IFeatureChecker featureChecker,
         IQuotaCounterService quotaCounterService,
         IMemoryCache cache,
@@ -51,6 +55,8 @@ public class TenantQuotaService : ITenantQuotaService
         _adminRepository = adminRepository;
         _roleRepository = roleRepository;
         _userGroupRepository = userGroupRepository;
+        _identityProviderRepository = identityProviderRepository;
+        _oauthAppRepository = oauthAppRepository;
         _featureChecker = featureChecker;
         _quotaCounterService = quotaCounterService;
         _cache = cache;
@@ -192,6 +198,80 @@ public class TenantQuotaService : ITenantQuotaService
                         resource = _l.Entity("userGroup"),
                         current = currentCount,
                         max = maxGroups,
+                    }
+                ]
+            );
+        }
+
+        return Result.Success();
+    }
+
+    public async Task<Result> CanCreateIdentityProviderAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        await _tenantRepository.LockTenantForQuotaAsync(tenantId, ct);
+
+        var maxProviders = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.IdentityProviders.MaxPerTenant",
+            _ => -1, // No legacy setting for this
+            ct
+        );
+
+        if (maxProviders == -1)
+            return Result.Success();
+
+        var currentCount = await _identityProviderRepository.CountByTenantIdAsync(tenantId, ct);
+        if (currentCount >= maxProviders)
+        {
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                _l[
+                    "quota.exceeded",
+                    new
+                    {
+                        resource = "Identity Provider",
+                        current = currentCount,
+                        max = maxProviders,
+                    }
+                ]
+            );
+        }
+
+        return Result.Success();
+    }
+
+    public async Task<Result> CanCreateOAuthApplicationAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        await _tenantRepository.LockTenantForQuotaAsync(tenantId, ct);
+
+        var maxApps = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.OAuthApps.MaxPerTenant",
+            _ => -1, // No legacy setting for this
+            ct
+        );
+
+        if (maxApps == -1)
+            return Result.Success();
+
+        var currentCount = await _oauthAppRepository.CountByTenantIdAsync(tenantId, ct);
+        if (currentCount >= maxApps)
+        {
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                _l[
+                    "quota.exceeded",
+                    new
+                    {
+                        resource = "OAuth App",
+                        current = currentCount,
+                        max = maxApps,
                     }
                 ]
             );

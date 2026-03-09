@@ -49,7 +49,7 @@ public class VerifyUser2FACommandHandler
     )
     {
         // 1. Validate Credentials First (Prevent probing)
-        var user = await _userRepository.GetByUsernameAsync(request.Username, ct);
+        var user = await _userRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (user == null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
             return Result.Failure<TokenResponse>(

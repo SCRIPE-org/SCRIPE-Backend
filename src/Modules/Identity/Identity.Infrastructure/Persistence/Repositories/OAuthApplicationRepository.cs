@@ -73,4 +73,9 @@ public class OAuthApplicationRepository
 
         return (items, totalCount);
     }
+
+    public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await AsNoTracking().CountAsync(oa => oa.TenantId == tenantId, ct);
+    }
 }

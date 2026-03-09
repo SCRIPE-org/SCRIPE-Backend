@@ -20,16 +20,22 @@ public sealed class CreateOAuthApplicationCommandHandler
     private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantQuotaService _quotaService;
+    private readonly IOAuthApplicationRepository _repository;
 
     public CreateOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ITenantQuotaService quotaService,
+        IOAuthApplicationRepository repository
     )
     {
         _applicationManager = applicationManager;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _quotaService = quotaService;
+        _repository = repository;
     }
 
     public async Task<Result<CreateOAuthApplicationResult>> Handle(
@@ -38,6 +44,15 @@ public sealed class CreateOAuthApplicationCommandHandler
     )
     {
         var tenantId = _currentUser.TenantId;
+
+        if (tenantId.HasValue)
+        {
+            var quotaCheck = await _quotaService.CanCreateOAuthApplicationAsync(tenantId.Value, ct);
+            if (quotaCheck.IsFailure)
+            {
+                return Result.Failure<CreateOAuthApplicationResult>(quotaCheck.Error);
+            }
+        }
 
         // Generate unique client_id
         var clientId = $"nexora_{Guid.NewGuid():N}"[..32];

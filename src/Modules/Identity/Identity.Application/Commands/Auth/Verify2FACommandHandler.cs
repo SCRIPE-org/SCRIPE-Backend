@@ -65,7 +65,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
     )
     {
         // Find admin by username
-        var admin = await _adminRepository.GetByUsernameAsync(request.Username, ct);
+        var admin = await _adminRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (admin == null)
         {
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);

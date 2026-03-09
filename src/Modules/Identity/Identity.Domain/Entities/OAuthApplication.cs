@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -7,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Third-party apps register here to use NEXORA as their identity provider.
 /// Syncs to OpenIddict's application store via a domain mapper.
 /// </summary>
-public class OAuthApplication : AuditableEntity<Guid>
+public class OAuthApplication : AuditableEntity<Guid>, ITenantAwareEntity
 {
     /// <summary>
     /// Human-readable application name, e.g. "Mobile App", "Partner Portal".

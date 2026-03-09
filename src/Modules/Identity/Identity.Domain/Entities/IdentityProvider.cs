@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -7,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Each tenant can configure their own IdPs. Null TenantId means system-wide (built-in social providers).
 /// Admin and User authentication are completely isolated via EnabledForAdmins/EnabledForUsers flags.
 /// </summary>
-public class IdentityProvider : AuditableEntity<Guid>
+public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity
 {
     /// <summary>
     /// Human-readable name, e.g. "Corporate Azure AD", "Partner Okta".

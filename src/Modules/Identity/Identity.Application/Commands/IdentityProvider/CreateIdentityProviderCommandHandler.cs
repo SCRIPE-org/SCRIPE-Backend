@@ -19,13 +19,15 @@ public sealed class CreateIdentityProviderCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly ITenantQuotaService _quotaService;
 
     public CreateIdentityProviderCommandHandler(
         IIdentityProviderRepository repository,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantQuotaService quotaService
     )
     {
         _repository = repository;
@@ -33,6 +35,7 @@ public sealed class CreateIdentityProviderCommandHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _l = localizer;
+        _quotaService = quotaService;
     }
 
     public async Task<Result<string>> Handle(
@@ -41,6 +44,15 @@ public sealed class CreateIdentityProviderCommandHandler
     )
     {
         var tenantId = _currentUser.TenantId;
+
+        if (tenantId.HasValue)
+        {
+            var quotaCheck = await _quotaService.CanCreateIdentityProviderAsync(tenantId.Value, ct);
+            if (quotaCheck.IsFailure)
+            {
+                return Result.Failure<string>(quotaCheck.Error);
+            }
+        }
 
         // Check slug uniqueness within tenant
         if (await _repository.SlugExistsAsync(request.Slug, tenantId, ct: ct))
