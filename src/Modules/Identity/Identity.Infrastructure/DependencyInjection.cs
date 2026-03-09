@@ -177,6 +177,9 @@ public static class DependencyInjection
         // Register OIDC Client service for SSO (Unified Identity System)
         services.AddHttpClient<IOidcClientService, OidcClientService>();
 
+        // Register SAML Client service
+        services.AddScoped<ISamlClientService, SamlClientService>();
+
         // Register tenant hierarchy service for permission checking
         services.AddScoped<
             Core.Application.Abstractions.ITenantHierarchyService,
