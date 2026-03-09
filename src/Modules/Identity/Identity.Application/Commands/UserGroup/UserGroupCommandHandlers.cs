@@ -139,11 +139,11 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
         CancellationToken ct
     )
     {
+        // Super admins (tenantId = null) create system-level groups.
+        // Tenant admins create groups scoped to their own tenant.
         var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["userGroup.tenantRequired"]);
 
-        if (await _repo.CodeExistsInTenantAsync(request.Code, tenantId.Value, ct: ct))
+        if (await _repo.CodeExistsInTenantAsync(request.Code, tenantId, ct: ct))
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
@@ -156,11 +156,15 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
         {
             await _unitOfWork.BeginTransactionAsync(ct);
 
-            var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, ct);
-            if (quotaResult.IsFailure)
+            // Only enforce quota for tenant-scoped groups
+            if (tenantId.HasValue)
             {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Validation(quotaResult.Error.Message);
+                var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, ct);
+                if (quotaResult.IsFailure)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Error.Validation(quotaResult.Error.Message);
+                }
             }
 
             var group = new Identity.Domain.Entities.UserGroup
@@ -171,7 +175,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
                 Code = request.Code,
                 DescriptionEn = request.DescriptionEn,
                 DescriptionAr = request.DescriptionAr,
-                TenantId = tenantId.Value,
+                TenantId = tenantId,
                 IsActive = true,
             };
 
@@ -190,7 +194,8 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
             await _unitOfWork.CommitTransactionAsync(ct);
 
             // Notify quota counter system of the new user group
-            await _quotaService.OnResourceCreatedAsync(tenantId.Value, "usergroup", ct);
+            if (tenantId.HasValue)
+                await _quotaService.OnResourceCreatedAsync(tenantId.Value, "usergroup", ct);
 
             return _idEncryption.Encrypt(group.Id);
         }

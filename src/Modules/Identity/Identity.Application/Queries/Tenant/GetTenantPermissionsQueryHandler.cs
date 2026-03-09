@@ -47,8 +47,21 @@ public sealed class GetTenantPermissionsQueryHandler
         CancellationToken ct
     )
     {
-        // Decrypt tenant ID
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        // Resolve tenant ID — supports both encrypted IDs and raw GUIDs
+        var decrypted = _idEncryption.TryDecrypt(request.TenantId);
+        Guid tenantId;
+        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+        {
+            tenantId = decrypted.Value;
+        }
+        else if (Guid.TryParse(request.TenantId, out var rawGuid))
+        {
+            tenantId = rawGuid;
+        }
+        else
+        {
+            return Error.Validation(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+        }
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);

@@ -4,6 +4,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
@@ -229,16 +230,25 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         // Inside a transaction, this causes the database to hold a lock on the row
         // until the transaction commits (Oracle: row-level lock, PG: FOR UPDATE implicit,
         // SQL Server: shared lock upgraded to exclusive on write).
-        //
-        // For Oracle specifically, we use raw SQL with FOR UPDATE to guarantee
-        // an exclusive row lock that serializes concurrent quota checks per-tenant.
         var providerName = Context.Database.ProviderName ?? "";
+
+        // Dynamically resolve table/column names from EF model metadata
+        // so we never hardcode schema, table, or column names.
+        var entityType = Context.Model.FindEntityType(typeof(Tenant))!;
+        var schema = entityType.GetSchema();
+        var tableName = entityType.GetTableName()!;
+        var idColumn = entityType
+            .FindProperty(nameof(Tenant.Id))!
+            .GetColumnName(StoreObjectIdentifier.Table(tableName, schema));
 
         if (providerName.Contains("Oracle", StringComparison.OrdinalIgnoreCase))
         {
             // Oracle: SELECT ... FOR UPDATE acquires an exclusive row lock
+            var qualifiedTable = string.IsNullOrEmpty(schema)
+                ? $"\"{tableName}\""
+                : $"\"{schema}\".\"{tableName}\"";
             await Context.Database.ExecuteSqlRawAsync(
-                "SELECT \"ID\" FROM \"NEXORA\".\"TENANTS\" WHERE \"ID\" = :p0 FOR UPDATE",
+                $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = :p0 FOR UPDATE",
                 [tenantId],
                 ct
             );
@@ -249,8 +259,11 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         )
         {
             // PostgreSQL: SELECT ... FOR UPDATE
+            var qualifiedTable = string.IsNullOrEmpty(schema)
+                ? $"\"{tableName}\""
+                : $"\"{schema}\".\"{tableName}\"";
             await Context.Database.ExecuteSqlRawAsync(
-                "SELECT \"Id\" FROM \"Tenants\" WHERE \"Id\" = {0} FOR UPDATE",
+                $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = {{0}} FOR UPDATE",
                 [tenantId],
                 ct
             );
@@ -258,8 +271,11 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         else
         {
             // SQL Server: Use UPDLOCK hint for row-level locking
+            var qualifiedTable = string.IsNullOrEmpty(schema)
+                ? $"[{tableName}]"
+                : $"[{schema}].[{tableName}]";
             await Context.Database.ExecuteSqlRawAsync(
-                "SELECT [Id] FROM [Tenants] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}",
+                $"SELECT [{idColumn}] FROM {qualifiedTable} WITH (UPDLOCK, ROWLOCK) WHERE [{idColumn}] = {{0}}",
                 [tenantId],
                 ct
             );
