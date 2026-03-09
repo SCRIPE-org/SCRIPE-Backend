@@ -1,6 +1,4 @@
 using System.Text.Json;
-using System.Text.Json;
-using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -21,16 +19,22 @@ public sealed class UpdateOAuthApplicationCommandHandler
     private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IOAuthApplicationRepository _repository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
 
     public UpdateOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOAuthApplicationRepository repository,
+        IIdentityUnitOfWork unitOfWork
     )
     {
         _applicationManager = applicationManager;
         _idEncryption = idEncryption;
         _l = localizer;
+        _repository = repository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result> Handle(UpdateOAuthApplicationCommand request, CancellationToken ct)
@@ -181,6 +185,46 @@ public sealed class UpdateOAuthApplicationCommandHandler
 
         // Let OpenIddict update the application
         await _applicationManager.UpdateAsync(application, descriptor, ct);
+
+        // Sync with domain entity
+        var customApp = await _repository.GetByIdAsync(id, ct);
+        if (customApp != null)
+        {
+            if (request.DisplayName != null)
+                customApp.DisplayName = request.DisplayName;
+            if (request.RedirectUrisJson != null)
+                customApp.RedirectUrisJson = request.RedirectUrisJson;
+            if (request.PostLogoutRedirectUrisJson != null)
+                customApp.PostLogoutRedirectUrisJson = request.PostLogoutRedirectUrisJson;
+            if (request.AllowedScopes != null)
+                customApp.AllowedScopes = request.AllowedScopes;
+            if (request.AllowedGrantTypes != null)
+                customApp.AllowedGrantTypes = request.AllowedGrantTypes;
+            if (request.Protocol != null)
+                customApp.Protocol = request.Protocol;
+            if (request.RequireConsent.HasValue)
+                customApp.RequireConsent = request.RequireConsent.Value;
+            if (request.RequirePkce.HasValue)
+                customApp.RequirePkce = request.RequirePkce.Value;
+            if (request.LogoUri != null)
+                customApp.LogoUri = request.LogoUri;
+            if (request.Description != null)
+                customApp.Description = request.Description;
+            if (request.AccessTokenLifetimeMinutes.HasValue)
+                customApp.AccessTokenLifetimeMinutes = request.AccessTokenLifetimeMinutes.Value;
+            if (request.RefreshTokenLifetimeDays.HasValue)
+                customApp.RefreshTokenLifetimeDays = request.RefreshTokenLifetimeDays.Value;
+            if (request.SamlSpEntityId != null)
+                customApp.SamlSpEntityId = request.SamlSpEntityId;
+            if (request.SamlAcsUrl != null)
+                customApp.SamlAcsUrl = request.SamlAcsUrl;
+            if (request.SamlSpCertificate != null)
+                customApp.SamlSpCertificate = request.SamlSpCertificate;
+
+            _repository.Update(customApp);
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();
     }

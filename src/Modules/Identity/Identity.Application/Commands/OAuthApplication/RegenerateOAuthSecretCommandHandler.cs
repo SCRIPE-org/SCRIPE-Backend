@@ -20,16 +20,22 @@ public sealed class RegenerateOAuthSecretCommandHandler
     private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IOAuthApplicationRepository _repository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
 
     public RegenerateOAuthSecretCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOAuthApplicationRepository repository,
+        IIdentityUnitOfWork unitOfWork
     )
     {
         _applicationManager = applicationManager;
         _idEncryption = idEncryption;
         _l = localizer;
+        _repository = repository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result<RegenerateOAuthSecretResult>> Handle(
@@ -61,7 +67,17 @@ public sealed class RegenerateOAuthSecretCommandHandler
         var newSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         descriptor.ClientSecret = newSecret; // OpenIddict hashes this automatically
 
+        // Sync with domain entity
+        var customApp = await _repository.GetByIdAsync(id, ct);
+        if (customApp != null)
+        {
+            customApp.ClientSecretHash = BCrypt.Net.BCrypt.HashPassword(newSecret);
+            _repository.Update(customApp);
+        }
+
         await _applicationManager.UpdateAsync(application, descriptor, ct);
+
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return new RegenerateOAuthSecretResult(descriptor.ClientId!, newSecret);
     }

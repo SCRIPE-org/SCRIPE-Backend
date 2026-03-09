@@ -17,16 +17,22 @@ public sealed class DeleteOAuthApplicationCommandHandler
     private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IOAuthApplicationRepository _repository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
 
     public DeleteOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOAuthApplicationRepository repository,
+        IIdentityUnitOfWork unitOfWork
     )
     {
         _applicationManager = applicationManager;
         _idEncryption = idEncryption;
         _l = localizer;
+        _repository = repository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result> Handle(DeleteOAuthApplicationCommand request, CancellationToken ct)
@@ -40,6 +46,14 @@ public sealed class DeleteOAuthApplicationCommandHandler
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
 
         await _applicationManager.DeleteAsync(application, ct);
+
+        var customApp = await _repository.GetByIdAsync(id, ct);
+        if (customApp != null)
+        {
+            _repository.Delete(customApp);
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();
     }

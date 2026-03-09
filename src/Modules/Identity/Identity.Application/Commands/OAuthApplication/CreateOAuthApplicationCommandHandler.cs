@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
@@ -22,13 +21,15 @@ public sealed class CreateOAuthApplicationCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ITenantQuotaService _quotaService;
     private readonly IOAuthApplicationRepository _repository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
 
     public CreateOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ITenantQuotaService quotaService,
-        IOAuthApplicationRepository repository
+        IOAuthApplicationRepository repository,
+        IIdentityUnitOfWork unitOfWork
     )
     {
         _applicationManager = applicationManager;
@@ -36,6 +37,7 @@ public sealed class CreateOAuthApplicationCommandHandler
         _currentUser = currentUser;
         _quotaService = quotaService;
         _repository = repository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Result<CreateOAuthApplicationResult>> Handle(
@@ -178,6 +180,36 @@ public sealed class CreateOAuthApplicationCommandHandler
 
         // Use reflection or the manager to extract the unencrypted entity ID to return
         var appId = await _applicationManager.GetIdAsync(application, ct);
+
+        // Mirror the creation in our custom domain table so the UI and queries can see it
+        var customApp = new Identity.Domain.Entities.OAuthApplication
+        {
+            Id = Guid.Parse(appId!),
+            DisplayName = request.DisplayName,
+            ClientId = clientId,
+            ClientSecretHash =
+                plainSecret != null ? BCrypt.Net.BCrypt.HashPassword(plainSecret) : null,
+            ClientType = request.ClientType ?? "confidential",
+            RedirectUrisJson = request.RedirectUrisJson ?? "[]",
+            PostLogoutRedirectUrisJson = request.PostLogoutRedirectUrisJson ?? "[]",
+            AllowedScopes = request.AllowedScopes ?? "openid profile email",
+            AllowedGrantTypes = request.AllowedGrantTypes ?? "authorization_code",
+            Protocol = request.Protocol ?? "oidc",
+            TenantId = tenantId,
+            RequireConsent = request.RequireConsent ?? true,
+            RequirePkce = request.RequirePkce ?? true,
+            LogoUri = request.LogoUri,
+            Description = request.Description,
+            AccessTokenLifetimeMinutes = request.AccessTokenLifetimeMinutes ?? 60,
+            RefreshTokenLifetimeDays = request.RefreshTokenLifetimeDays ?? 14,
+            SamlSpEntityId = request.SamlSpEntityId,
+            SamlAcsUrl = request.SamlAcsUrl,
+            SamlSpCertificate = request.SamlSpCertificate,
+        };
+        await _repository.AddAsync(customApp, ct);
+
+        // Commit the transaction to the database
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return new CreateOAuthApplicationResult(
             Id: _idEncryption.Encrypt(Guid.Parse(appId!)),
