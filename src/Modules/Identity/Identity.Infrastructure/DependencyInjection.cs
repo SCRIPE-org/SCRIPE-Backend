@@ -15,6 +15,7 @@ using Identity.Infrastructure.Repositories;
 using Identity.Infrastructure.Services;
 using Identity.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -319,6 +320,23 @@ public static class DependencyInjection
                     },
                 };
             });
+
+        // ─── OIDC Session Cookie Authentication ───────────────────
+        // Used exclusively by the /connect/authorize endpoint for OpenIddict
+        services
+            .AddAuthentication()
+            .AddCookie(
+                "OidcSession",
+                options =>
+                {
+                    options.LoginPath = "/oidc/login";
+                    options.Cookie.Name = "nexora.oidc.session";
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SameSite = SameSiteMode.None;
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+                }
+            );
 
         services.AddAuthorization();
 

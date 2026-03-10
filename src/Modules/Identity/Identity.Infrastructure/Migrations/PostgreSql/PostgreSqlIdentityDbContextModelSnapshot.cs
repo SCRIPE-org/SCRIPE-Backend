@@ -142,7 +142,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Timestamp");
 
-                    b.ToTable("audit_logs");
+                    b.ToTable("audit_logs", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -264,7 +264,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Key", "Language", "TenantId")
                         .IsUnique();
 
-                    b.ToTable("message_templates");
+                    b.ToTable("message_templates", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
@@ -307,7 +307,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("UserId", "Channel", "Category")
                         .IsUnique();
 
-                    b.ToTable("notification_preferences");
+                    b.ToTable("notification_preferences", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -438,7 +438,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("SentByAdminId");
 
-                    b.ToTable("sent_email_logs");
+                    b.ToTable("sent_email_logs", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.UserNotification", b =>
@@ -507,7 +507,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("UserId", "IsRead", "CreatedAt");
 
-                    b.ToTable("user_notifications");
+                    b.ToTable("user_notifications", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
@@ -1102,7 +1102,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("ProviderName", "ProviderKey")
                         .IsUnique();
 
-                    b.ToTable("external_logins");
+                    b.ToTable("external_logins", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.IdentityProvider", b =>
@@ -1268,7 +1268,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("Slug", "TenantId")
                         .IsUnique();
 
-                    b.ToTable("identity_providers");
+                    b.ToTable("identity_providers", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>
@@ -1526,7 +1526,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("o_auth_applications");
+                    b.ToTable("o_auth_applications", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OtpCode", b =>
@@ -2277,7 +2277,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("MenuItemId", "TenantId", "AdminId")
                         .IsUnique();
 
-                    b.ToTable("tenant_menu_overrides");
+                    b.ToTable("tenant_menu_overrides", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantPermission", b =>
@@ -2472,7 +2472,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("tenant_settings");
+                    b.ToTable("tenant_settings", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.User", b =>

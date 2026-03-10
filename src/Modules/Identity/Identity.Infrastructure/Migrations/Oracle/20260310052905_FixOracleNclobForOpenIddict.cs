@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Payload",
@@ -26,7 +27,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Resources",
@@ -35,7 +37,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Properties",
@@ -44,7 +47,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Scopes",
@@ -53,7 +57,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Properties",
@@ -62,7 +67,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Requirements",
@@ -71,7 +77,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "RedirectUris",
@@ -80,7 +87,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Properties",
@@ -89,7 +97,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "PostLogoutRedirectUris",
@@ -98,7 +107,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Permissions",
@@ -107,7 +117,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NVARCHAR2(2000)",
-                oldNullable: true);
+                oldNullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -120,7 +131,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Payload",
@@ -129,7 +141,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Resources",
@@ -138,7 +151,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Properties",
@@ -147,7 +161,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Scopes",
@@ -156,7 +171,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Properties",
@@ -165,7 +181,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Requirements",
@@ -174,7 +191,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "RedirectUris",
@@ -183,7 +201,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Properties",
@@ -192,7 +211,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "PostLogoutRedirectUris",
@@ -201,7 +221,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "Permissions",
@@ -210,7 +231,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "NCLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
         }
     }
 }

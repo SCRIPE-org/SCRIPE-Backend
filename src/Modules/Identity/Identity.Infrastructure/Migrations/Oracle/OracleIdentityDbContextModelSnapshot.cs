@@ -142,7 +142,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Timestamp");
 
-                    b.ToTable("AUDITLOGS");
+                    b.ToTable("AUDITLOGS", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -265,7 +265,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANTID\" IS NOT NULL");
 
-                    b.ToTable("MESSAGETEMPLATES");
+                    b.ToTable("MESSAGETEMPLATES", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
@@ -308,7 +308,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("UserId", "Channel", "Category")
                         .IsUnique();
 
-                    b.ToTable("NOTIFICATIONPREFERENCES");
+                    b.ToTable("NOTIFICATIONPREFERENCES", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -439,7 +439,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("SentByAdminId");
 
-                    b.ToTable("SENTEMAILLOGS");
+                    b.ToTable("SENTEMAILLOGS", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.UserNotification", b =>
@@ -508,7 +508,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("UserId", "IsRead", "CreatedAt");
 
-                    b.ToTable("USERNOTIFICATIONS");
+                    b.ToTable("USERNOTIFICATIONS", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
@@ -1105,7 +1105,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("ProviderName", "ProviderKey")
                         .IsUnique();
 
-                    b.ToTable("EXTERNALLOGINS");
+                    b.ToTable("EXTERNALLOGINS", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.IdentityProvider", b =>
@@ -1272,7 +1272,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANTID\" IS NOT NULL");
 
-                    b.ToTable("IDENTITYPROVIDERS");
+                    b.ToTable("IDENTITYPROVIDERS", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>
@@ -1530,7 +1530,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("OAUTHAPPLICATIONS");
+                    b.ToTable("OAUTHAPPLICATIONS", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OtpCode", b =>
@@ -2283,7 +2283,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANTID\" IS NOT NULL AND \"ADMINID\" IS NOT NULL");
 
-                    b.ToTable("TENANTMENUOVERRIDES");
+                    b.ToTable("TENANTMENUOVERRIDES", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantPermission", b =>
@@ -2478,7 +2478,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TENANTSETTINGS");
+                    b.ToTable("TENANTSETTINGS", (string)null);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.User", b =>
