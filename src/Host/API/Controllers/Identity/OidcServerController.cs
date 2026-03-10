@@ -147,85 +147,41 @@ public class OidcServerController : ControllerBase
                 var submittedTicket = Request.Form["consent_ticket"].ToString();
                 if (string.IsNullOrEmpty(submittedTicket))
                 {
-                    _logger.LogWarning("OIDC Consent POST: consent_ticket is missing or empty.");
                     return Forbid("OidcSession"); // CSRF Attack or Missing Ticket
                 }
 
                 try
                 {
-                    _logger.LogInformation("OIDC Consent POST: Validating ticket.");
                     var decrypted = _protector.Unprotect(submittedTicket);
                     var parts = decrypted.Split('|');
 
                     if (parts.Length != 4)
-                    {
-                        _logger.LogWarning(
-                            "OIDC Consent POST: Decrypted ticket does not have 4 parts. Found {PartCount}",
-                            parts.Length
-                        );
                         return Forbid("OidcSession");
-                    }
 
                     var ticketUserId = parts[0];
                     var ticketClientId = parts[1];
                     var ticketScope = parts[2];
                     var ticketTimestamp = long.Parse(parts[3]);
 
-                    _logger.LogInformation(
-                        "OIDC Consent POST Ticket Data -> User: {UserId}, Client: {ClientId}, Scope: {Scope}",
-                        ticketUserId,
-                        ticketClientId,
-                        ticketScope
-                    );
-                    _logger.LogInformation(
-                        "OIDC Consent POST Request Data -> User: {UserId}, Client: {ClientId}, Scope: {Scope}",
-                        userId,
-                        clientId,
-                        request.Scope
-                    );
-
                     // Verify the ticket belongs to the current user, client, and request scopes
-                    if (ticketUserId != userId)
+                    if (
+                        ticketUserId != userId
+                        || ticketClientId != clientId
+                        || ticketScope != request.Scope
+                    )
                     {
-                        _logger.LogWarning(
-                            "OIDC Consent POST: UserId mismatch. Ticket: '{TicketUserId}', Request: '{UserId}'",
-                            ticketUserId,
-                            userId
-                        );
-                        return Forbid("OidcSession");
-                    }
-                    if (ticketClientId != clientId)
-                    {
-                        _logger.LogWarning(
-                            "OIDC Consent POST: ClientId mismatch. Ticket: '{TicketClientId}', Request: '{ClientId}'",
-                            ticketClientId,
-                            clientId
-                        );
-                        return Forbid("OidcSession");
-                    }
-                    if (ticketScope != request.Scope)
-                    {
-                        _logger.LogWarning(
-                            "OIDC Consent POST: Scope mismatch. Ticket: '{TicketScope}', Request: '{RequestScope}'",
-                            ticketScope,
-                            request.Scope
-                        );
-                        return Forbid("OidcSession");
+                        return Forbid("OidcSession"); // Ticket tampered with or used for different user/app
                     }
 
                     // Ticket expires after 15 minutes to prevent replay attacks window
                     if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ticketTimestamp > 900)
                     {
-                        _logger.LogWarning("OIDC Consent POST: Ticket expired by 15 minutes.");
                         return Forbid("OidcSession"); // Ticket expired
                     }
                 }
-                catch (Exception ex)
+                catch
                 {
-                    _logger.LogWarning(
-                        ex,
-                        "OIDC Consent POST: Decryption of consent_ticket failed. Ticket tampered or keys mismatched."
-                    );
+                    // Decryption failed -> Tampered ticket
                     return Forbid("OidcSession");
                 }
             }

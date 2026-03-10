@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
-using Identity.Domain.Interfaces;
+using Identity.Application.Queries.GetOidcIdentity;
+using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 
@@ -25,21 +26,12 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class OidcLoginController : ControllerBase
 {
-    private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ISender _mediator;
     private readonly IConfiguration _configuration;
 
-    public OidcLoginController(
-        IRefreshTokenRepository refreshTokenRepository,
-        IAdminRepository adminRepository,
-        IUserRepository userRepository,
-        IConfiguration configuration
-    )
+    public OidcLoginController(ISender mediator, IConfiguration configuration)
     {
-        _refreshTokenRepository = refreshTokenRepository;
-        _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _mediator = mediator;
         _configuration = configuration;
     }
 
@@ -59,62 +51,46 @@ public class OidcLoginController : ControllerBase
 
         if (!string.IsNullOrEmpty(refreshTokenValue))
         {
-            // Look up the refresh token in the database
-            var refreshToken = await _refreshTokenRepository.GetByTokenAsync(refreshTokenValue);
+            // Execute CQRS Query to validate token and fetch claims
+            var result = await _mediator.Send(new GetOidcIdentityQuery(refreshTokenValue));
 
-            if (refreshToken != null && refreshToken.IsActive)
+            if (result.IsSuccess && result.Value != null)
             {
-                // ─── Step 2: Build claims from the token's associated user ───
-                var claims = new List<Claim>();
+                var identityData = result.Value;
 
-                if (refreshToken.AdminId.HasValue)
+                // ─── Step 2: Build Claims Identity ───
+                var claims = new List<Claim>
                 {
-                    var admin = await _adminRepository.GetByIdAsync(refreshToken.AdminId.Value);
-                    if (admin != null && !admin.IsDeleted && admin.IsActive)
-                    {
-                        claims.Add(new Claim(ClaimTypes.NameIdentifier, admin.Id.ToString()));
-                        claims.Add(new Claim(ClaimTypes.Name, admin.Username));
-                        claims.Add(new Claim("admin", "true"));
-                        if (admin.TenantId.HasValue)
-                            claims.Add(new Claim("tenantId", admin.TenantId.Value.ToString()));
-                    }
-                }
-                else if (refreshToken.UserId.HasValue)
+                    new Claim(ClaimTypes.NameIdentifier, identityData.Id.ToString()),
+                    new Claim(ClaimTypes.Name, identityData.Username),
+                    new Claim("admin", identityData.IsAdmin ? "true" : "false"),
+                };
+
+                if (identityData.TenantId.HasValue)
                 {
-                    var user = await _userRepository.GetByIdAsync(refreshToken.UserId.Value);
-                    if (user != null && !user.IsDeleted && user.IsActive)
-                    {
-                        claims.Add(new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()));
-                        claims.Add(new Claim(ClaimTypes.Name, user.Username));
-                        claims.Add(new Claim("admin", "false"));
-                        if (user.TenantId.HasValue)
-                            claims.Add(new Claim("tenantId", user.TenantId.Value.ToString()));
-                    }
+                    claims.Add(new Claim("tenantId", identityData.TenantId.Value.ToString()));
                 }
 
-                if (claims.Count > 0)
-                {
-                    // ─── Step 3: Sign in with OidcSession cookie ───
-                    var identity = new ClaimsIdentity(claims, "OidcSession");
-                    var principal = new ClaimsPrincipal(identity);
+                // ─── Step 3: Sign in with OidcSession cookie ───
+                var identity = new ClaimsIdentity(claims, "OidcSession");
+                var principal = new ClaimsPrincipal(identity);
 
-                    await HttpContext.SignInAsync(
-                        "OidcSession",
-                        principal,
-                        new AuthenticationProperties
-                        {
-                            IsPersistent = false,
-                            ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(30),
-                        }
-                    );
-
-                    // ─── Step 4: Redirect back to /connect/authorize ───
-                    if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                await HttpContext.SignInAsync(
+                    "OidcSession",
+                    principal,
+                    new AuthenticationProperties
                     {
-                        return Redirect(returnUrl);
+                        IsPersistent = false, // Ephemeral session cookie
+                        ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(30),
                     }
-                    return Redirect("/");
+                );
+
+                // ─── Step 4: Redirect back to /connect/authorize ───
+                if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                {
+                    return Redirect(returnUrl);
                 }
+                return Redirect("/");
             }
         }
 
