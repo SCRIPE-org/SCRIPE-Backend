@@ -191,7 +191,8 @@ public class SubscriptionsController : ControllerBase
             tenantId,
             request.Reason,
             request.UseFallback,
-            request.RefundType
+            request.RefundType,
+            request.CustomRefundAmount
         );
         var result = await _mediator.Send(command, ct);
 
@@ -238,7 +239,8 @@ public class SubscriptionsController : ControllerBase
             tenantId,
             request.Reason,
             request.UseFallback,
-            request.RefundType
+            request.RefundType,
+            request.CustomRefundAmount
         );
         var result = await _mediator.Send(command, ct);
 

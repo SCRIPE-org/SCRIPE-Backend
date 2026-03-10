@@ -32,4 +32,11 @@ public interface IFeatureOverrideRepository : IRepository<TenantFeatureOverride,
         bool includeDeleted = false,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Soft-deletes ALL overrides (and their cost adjustments) for a tenant.
+    /// Loads entities as TRACKED so IsDeleted mutation persists via SaveChanges.
+    /// Returns the number of overrides that were soft-deleted.
+    /// </summary>
+    Task<int> SoftDeleteByTenantAsync(Guid tenantId, CancellationToken ct = default);
 }

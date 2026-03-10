@@ -69,4 +69,30 @@ public class FeatureOverrideRepository
             .Include(o => o.CostAdjustment)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
     }
+
+    /// <inheritdoc />
+    public async Task<int> SoftDeleteByTenantAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        // IMPORTANT: Do NOT use AsNoTracking — we need EF to track the changes
+        var overrides = await DbSet
+            .Include(o => o.CostAdjustment)
+            .Where(o => o.TenantId == tenantId && !o.IsDeleted)
+            .ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        foreach (var ovr in overrides)
+        {
+            ovr.IsDeleted = true;
+            ovr.DeletedAt = now;
+
+            // Also soft-delete the linked cost adjustment if it exists
+            if (ovr.CostAdjustment != null && !ovr.CostAdjustment.IsDeleted)
+            {
+                ovr.CostAdjustment.IsDeleted = true;
+                ovr.CostAdjustment.DeletedAt = now;
+            }
+        }
+
+        return overrides.Count;
+    }
 }

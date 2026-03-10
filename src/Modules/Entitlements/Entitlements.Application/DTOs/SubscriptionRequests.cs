@@ -77,6 +77,9 @@ public sealed record SuspendSubscriptionRequest
 
     /// <summary>Refund type to apply: None, Full, or ProRata.</summary>
     public RefundType RefundType { get; init; } = RefundType.None;
+
+    /// <summary>Optional custom refund amount (used when RefundType = ProRata). If null, auto-calculates pro-rata.</summary>
+    public decimal? CustomRefundAmount { get; init; }
 }
 
 /// <summary>Request body for canceling a subscription.</summary>
@@ -90,6 +93,9 @@ public sealed record CancelSubscriptionRequest
 
     /// <summary>Refund type to apply: None, Full, or ProRata.</summary>
     public RefundType RefundType { get; init; } = RefundType.None;
+
+    /// <summary>Optional custom refund amount (used when RefundType = ProRata). If null, auto-calculates pro-rata.</summary>
+    public decimal? CustomRefundAmount { get; init; }
 }
 
 /// <summary>Request body for resuming/restoring a subscription.</summary>

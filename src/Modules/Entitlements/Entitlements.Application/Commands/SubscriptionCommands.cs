@@ -56,7 +56,8 @@ public sealed record SuspendSubscriptionCommand(
     string TenantId,
     string Reason,
     bool UseFallback = false,
-    RefundType RefundType = RefundType.None
+    RefundType RefundType = RefundType.None,
+    decimal? CustomRefundAmount = null
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
@@ -76,7 +77,8 @@ public sealed record CancelSubscriptionCommand(
     string TenantId,
     string? Reason,
     bool UseFallback = false,
-    RefundType RefundType = RefundType.None
+    RefundType RefundType = RefundType.None,
+    decimal? CustomRefundAmount = null
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];

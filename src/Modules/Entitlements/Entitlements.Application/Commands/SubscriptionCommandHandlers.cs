@@ -92,15 +92,48 @@ internal static class SubscriptionDateHelper
     }
 
     /// <summary>Calculate pro-rata refund: (remaining days / total days) × TotalAmount.</summary>
-    public static decimal CalculateProRataRefund(TenantSubscription sub)
+    /// <param name="sub">The subscription to calculate refund for.</param>
+    /// <param name="originalEndDate">The original end date BEFORE any mutation (e.g. setting EndDate = UtcNow on cancel).</param>
+    public static decimal CalculateProRataRefund(TenantSubscription sub, DateTime? originalEndDate = null)
     {
-        if (!sub.EndDate.HasValue || sub.Type == SubscriptionType.Lifetime)
+        var endDate = originalEndDate ?? sub.EndDate;
+        if (!endDate.HasValue || sub.Type == SubscriptionType.Lifetime)
             return 0;
-        var totalDays = (sub.EndDate.Value - sub.StartDate).TotalDays;
+        var totalDays = (endDate.Value - sub.StartDate).TotalDays;
         if (totalDays <= 0)
             return 0;
-        var remainingDays = Math.Max(0, (sub.EndDate.Value - DateTime.UtcNow).TotalDays);
+        var remainingDays = Math.Max(0, (endDate.Value - DateTime.UtcNow).TotalDays);
         return Math.Round(sub.TotalAmount * (decimal)(remainingDays / totalDays), 2);
+    }
+
+    /// <summary>
+    /// Resolves the final refund amount based on RefundType, custom amount, and auto-calculated pro-rata.
+    /// Must be called BEFORE mutating EndDate on cancel.
+    /// </summary>
+    /// <param name="sub">The subscription.</param>
+    /// <param name="refundType">None, Full, or ProRata.</param>
+    /// <param name="customAmount">Optional custom refund amount (overrides pro-rata auto-calc).</param>
+    /// <param name="originalEndDate">The subscription's original EndDate before any mutation.</param>
+    public static decimal ResolveRefundAmount(
+        TenantSubscription sub,
+        RefundType refundType,
+        decimal? customAmount = null,
+        DateTime? originalEndDate = null)
+    {
+        if (refundType == RefundType.None)
+            return 0;
+
+        if (refundType == RefundType.Full)
+            return sub.TotalAmount;
+
+        // ProRata: use custom amount if provided, otherwise auto-calculate
+        if (customAmount.HasValue && customAmount.Value > 0)
+        {
+            // Clamp to TotalAmount — can never refund more than what was paid
+            return Math.Min(Math.Round(customAmount.Value, 2), sub.TotalAmount);
+        }
+
+        return CalculateProRataRefund(sub, originalEndDate);
     }
 }
 
@@ -1063,6 +1096,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
     private readonly IEditionRepository _editionRepo;
     private readonly ILogger<SuspendSubscriptionCommandHandler> _logger;
     private readonly ISubscriptionPricingService _pricingService;
+    private readonly IFeatureOverrideRepository _overrideRepo;
 
     public SuspendSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -1073,7 +1107,8 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         ILocalizer localizer,
         IEditionRepository editionRepo,
         ILogger<SuspendSubscriptionCommandHandler> logger,
-        ISubscriptionPricingService pricingService
+        ISubscriptionPricingService pricingService,
+        IFeatureOverrideRepository overrideRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -1085,6 +1120,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         _editionRepo = editionRepo;
         _logger = logger;
         _pricingService = pricingService;
+        _overrideRepo = overrideRepo;
     }
 
     public async Task<Result> Handle(SuspendSubscriptionCommand request, CancellationToken ct)
@@ -1133,6 +1169,9 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                     var trackedCurrent = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
                     if (trackedCurrent != null)
                     {
+                        // ── Save original EndDate BEFORE mutation for pro-rata calc ──
+                        var originalEndDate = trackedCurrent.EndDate;
+
                         trackedCurrent.Status = SubscriptionStatus.Canceled;
                         trackedCurrent.EndDate = DateTime.UtcNow;
 
@@ -1142,12 +1181,13 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                             trackedCurrent.RefundType = request.RefundType;
                             trackedCurrent.RefundedAt = DateTime.UtcNow;
                             trackedCurrent.RefundReason = request.Reason;
-                            trackedCurrent.RefundAmount =
-                                request.RefundType == RefundType.Full
-                                    ? trackedCurrent.TotalAmount
-                                    : SubscriptionDateHelper.CalculateProRataRefund(trackedCurrent);
+                            trackedCurrent.RefundAmount = SubscriptionDateHelper.ResolveRefundAmount(
+                                trackedCurrent, request.RefundType, request.CustomRefundAmount, originalEndDate);
                         }
                     }
+
+                    // ── Soft-delete overrides AND cost adjustments (fallback = new edition, old overrides invalid) ──
+                    await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
                     // Calculate pricing for the fallback edition
                     var fbPricing = await _pricingService.CalculateAsync(
@@ -1243,10 +1283,8 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
             tracked.RefundType = request.RefundType;
             tracked.RefundedAt = DateTime.UtcNow;
             tracked.RefundReason = request.Reason;
-            tracked.RefundAmount =
-                request.RefundType == RefundType.Full
-                    ? tracked.TotalAmount
-                    : SubscriptionDateHelper.CalculateProRataRefund(tracked);
+            tracked.RefundAmount = SubscriptionDateHelper.ResolveRefundAmount(
+                tracked, request.RefundType, request.CustomRefundAmount);
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -1505,6 +1543,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
     private readonly IEditionRepository _editionRepo;
     private readonly ILogger<CancelSubscriptionCommandHandler> _logger;
     private readonly ISubscriptionPricingService _pricingService;
+    private readonly IFeatureOverrideRepository _overrideRepo;
 
     public CancelSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -1515,7 +1554,8 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         ILocalizer localizer,
         IEditionRepository editionRepo,
         ILogger<CancelSubscriptionCommandHandler> logger,
-        ISubscriptionPricingService pricingService
+        ISubscriptionPricingService pricingService,
+        IFeatureOverrideRepository overrideRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -1527,6 +1567,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         _editionRepo = editionRepo;
         _logger = logger;
         _pricingService = pricingService;
+        _overrideRepo = overrideRepo;
     }
 
     public async Task<Result> Handle(CancelSubscriptionCommand request, CancellationToken ct)
@@ -1575,6 +1616,9 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                     var trackedCurrent = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
                     if (trackedCurrent != null)
                     {
+                        // ── Save original EndDate BEFORE mutation for pro-rata calc ──
+                        var fbOriginalEndDate = trackedCurrent.EndDate;
+
                         trackedCurrent.Status = SubscriptionStatus.Canceled;
                         trackedCurrent.EndDate = DateTime.UtcNow;
 
@@ -1584,12 +1628,13 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                             trackedCurrent.RefundType = request.RefundType;
                             trackedCurrent.RefundedAt = DateTime.UtcNow;
                             trackedCurrent.RefundReason = request.Reason;
-                            trackedCurrent.RefundAmount =
-                                request.RefundType == RefundType.Full
-                                    ? trackedCurrent.TotalAmount
-                                    : SubscriptionDateHelper.CalculateProRataRefund(trackedCurrent);
+                            trackedCurrent.RefundAmount = SubscriptionDateHelper.ResolveRefundAmount(
+                                trackedCurrent, request.RefundType, request.CustomRefundAmount, fbOriginalEndDate);
                         }
                     }
+
+                    // ── Soft-delete overrides AND their cost adjustments (tracked, not AsNoTracking) ──
+                    await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
                     // Calculate pricing for the fallback edition
                     var cfbPricing = await _pricingService.CalculateAsync(
@@ -1676,6 +1721,9 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
+        // ── Save original EndDate BEFORE mutation for pro-rata calc ──
+        var originalEndDate = tracked.EndDate;
+
         tracked.Status = SubscriptionStatus.Canceled;
         tracked.EndDate = DateTime.UtcNow;
 
@@ -1685,20 +1733,22 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
             tracked.RefundType = request.RefundType;
             tracked.RefundedAt = DateTime.UtcNow;
             tracked.RefundReason = request.Reason;
-            tracked.RefundAmount =
-                request.RefundType == RefundType.Full
-                    ? tracked.TotalAmount
-                    : SubscriptionDateHelper.CalculateProRataRefund(tracked);
+            tracked.RefundAmount = SubscriptionDateHelper.ResolveRefundAmount(
+                tracked, request.RefundType, request.CustomRefundAmount, originalEndDate);
         }
+
+        // ── Soft-delete all tenant overrides AND their cost adjustments (tracked, not AsNoTracking) ──
+        var deletedCount = await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
 
         _logger.LogWarning(
-            "Subscription {SubscriptionId} for tenant {TenantId} CANCELED. Reason: {Reason}",
+            "Subscription {SubscriptionId} for tenant {TenantId} CANCELED. Reason: {Reason}. {OverrideCount} override(s) soft-deleted.",
             tracked.Id,
             tenantId,
-            request.Reason ?? "No reason provided"
+            request.Reason ?? "No reason provided",
+            deletedCount
         );
 
         // Publish event to clear permissions (no edition active anymore)
