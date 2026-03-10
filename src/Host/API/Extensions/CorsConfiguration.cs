@@ -52,6 +52,7 @@ public static class CorsConfiguration
                             "https://localhost:3000",
                             "http://localhost:3001",
                             "https://localhost:3001",
+                            "http://127.0.0.1:8080",
                             "http://192.168.1.10:3000",
                             "http://192.168.137.205:3000"
                         )

@@ -67,11 +67,11 @@ public sealed class RegenerateOAuthSecretCommandHandler
         var newSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         descriptor.ClientSecret = newSecret; // OpenIddict hashes this automatically
 
-        // Sync with domain entity
+        // Sync with domain entity — store only a masked hint (OpenIddict handles the actual hash)
         var customApp = await _repository.GetByIdAsync(id, ct);
         if (customApp != null)
         {
-            customApp.ClientSecretHash = BCrypt.Net.BCrypt.HashPassword(newSecret);
+            customApp.ClientSecretHash = $"****{newSecret[^8..]}"; // Last 8 chars for display hint
             _repository.Update(customApp);
         }
 

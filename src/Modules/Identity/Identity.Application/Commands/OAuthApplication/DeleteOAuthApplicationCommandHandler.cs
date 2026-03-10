@@ -15,6 +15,8 @@ public sealed class DeleteOAuthApplicationCommandHandler
     : ICommandHandler<DeleteOAuthApplicationCommand>
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
+    private readonly IOpenIddictAuthorizationManager _authorizationManager;
+    private readonly IOpenIddictTokenManager _tokenManager;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IOAuthApplicationRepository _repository;
@@ -22,6 +24,8 @@ public sealed class DeleteOAuthApplicationCommandHandler
 
     public DeleteOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
+        IOpenIddictAuthorizationManager authorizationManager,
+        IOpenIddictTokenManager tokenManager,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IOAuthApplicationRepository repository,
@@ -29,6 +33,8 @@ public sealed class DeleteOAuthApplicationCommandHandler
     )
     {
         _applicationManager = applicationManager;
+        _authorizationManager = authorizationManager;
+        _tokenManager = tokenManager;
         _idEncryption = idEncryption;
         _l = localizer;
         _repository = repository;
@@ -44,6 +50,22 @@ public sealed class DeleteOAuthApplicationCommandHandler
         var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
         if (application == null)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
+
+        // Revoke all authorizations and tokens BEFORE deleting the application
+        var appId = await _applicationManager.GetIdAsync(application, ct);
+        if (!string.IsNullOrEmpty(appId))
+        {
+            await foreach (
+                var authorization in _authorizationManager.FindByApplicationIdAsync(appId, ct)
+            )
+            {
+                await _authorizationManager.DeleteAsync(authorization, ct);
+            }
+            await foreach (var token in _tokenManager.FindByApplicationIdAsync(appId, ct))
+            {
+                await _tokenManager.DeleteAsync(token, ct);
+            }
+        }
 
         await _applicationManager.DeleteAsync(application, ct);
 

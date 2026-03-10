@@ -108,7 +108,7 @@ public sealed class CreateOAuthApplicationCommandHandler
         if (grantTypes.Contains("authorization_code"))
             descriptor.Permissions.Add(OpenIddictConstants.Permissions.ResponseTypes.Code);
 
-        var scopes = (request.AllowedScopes ?? "openid profile email").Split(
+        var scopes = (request.AllowedScopes ?? "openid profile email roles").Split(
             ' ',
             StringSplitOptions.RemoveEmptyEntries
         );
@@ -187,12 +187,11 @@ public sealed class CreateOAuthApplicationCommandHandler
             Id = Guid.Parse(appId!),
             DisplayName = request.DisplayName,
             ClientId = clientId,
-            ClientSecretHash =
-                plainSecret != null ? BCrypt.Net.BCrypt.HashPassword(plainSecret) : null,
+            ClientSecretHash = plainSecret != null ? $"****{plainSecret[^8..]}" : null, // Masked hint (OpenIddict stores the real hash)
             ClientType = request.ClientType ?? "confidential",
             RedirectUrisJson = request.RedirectUrisJson ?? "[]",
             PostLogoutRedirectUrisJson = request.PostLogoutRedirectUrisJson ?? "[]",
-            AllowedScopes = request.AllowedScopes ?? "openid profile email",
+            AllowedScopes = request.AllowedScopes ?? "openid profile email roles",
             AllowedGrantTypes = request.AllowedGrantTypes ?? "authorization_code",
             Protocol = request.Protocol ?? "oidc",
             TenantId = tenantId,

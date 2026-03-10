@@ -19,6 +19,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Abstractions;
 using OpenIddict.Validation.AspNetCore;
 
 namespace Identity.Infrastructure;
@@ -342,6 +343,15 @@ public static class DependencyInjection
                     .AllowRefreshTokenFlow()
                     .AllowClientCredentialsFlow();
 
+                // Register standard scopes supported by the server
+                options.RegisterScopes(
+                    OpenIddictConstants.Scopes.OpenId,
+                    OpenIddictConstants.Scopes.Email,
+                    OpenIddictConstants.Scopes.Profile,
+                    OpenIddictConstants.Scopes.Roles,
+                    OpenIddictConstants.Scopes.OfflineAccess
+                );
+
                 // Require PKCE for all auth code flows (security best practice)
                 options.RequireProofKeyForCodeExchange();
 
@@ -366,10 +376,17 @@ public static class DependencyInjection
                     options.AddEncryptionKey(signingKey);
                 }
 
-                options
+                var aspNetCoreBuilder = options
                     .UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()
                     .EnableTokenEndpointPassthrough();
+
+                if (environment.IsDevelopment())
+                {
+                    // Allow HTTP in development (disable HTTPS requirement)
+                    // Without this, OpenIddict rejects all HTTP requests with error ID2085
+                    aspNetCoreBuilder.DisableTransportSecurityRequirement();
+                }
             })
             .AddValidation(options =>
             {

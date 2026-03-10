@@ -111,7 +111,7 @@ public sealed class UpdateOAuthApplicationCommandHandler
             }
 
             // Re-apply scopes
-            string scopesStr = request.AllowedScopes ?? "openid profile email";
+            string scopesStr = request.AllowedScopes ?? "openid profile email roles";
             var scopes = scopesStr.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             foreach (var scope in scopes)
             {

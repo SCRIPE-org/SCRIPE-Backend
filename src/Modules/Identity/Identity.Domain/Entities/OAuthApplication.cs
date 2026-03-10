@@ -55,7 +55,7 @@ public class OAuthApplication : AuditableEntity<Guid>, ITenantAwareEntity
     /// Default: "openid profile email".
     /// </summary>
     [MaxLength(500)]
-    public string AllowedScopes { get; set; } = "openid profile email";
+    public string AllowedScopes { get; set; } = "openid profile email roles";
 
     /// <summary>
     /// Allowed OAuth2 grant types, space-separated.
