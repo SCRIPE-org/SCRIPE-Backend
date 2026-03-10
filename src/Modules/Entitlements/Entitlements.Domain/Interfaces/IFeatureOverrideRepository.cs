@@ -15,9 +15,21 @@ public interface IFeatureOverrideRepository : IRepository<TenantFeatureOverride,
     );
 
     /// <summary>Get a specific override for a tenant + feature combination.</summary>
+    /// <param name="includeDeleted">If true, also returns soft-deleted overrides (for upsert/undelete).</param>
     Task<TenantFeatureOverride?> GetByTenantAndFeatureAsync(
         Guid tenantId,
         Guid featureId,
+        bool includeDeleted = false,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get a tracked entity by ID, optionally including soft-deleted records.
+    /// Used when you need to mutate a previously soft-deleted entity (undelete).
+    /// </summary>
+    Task<TenantFeatureOverride?> GetTrackedByIdAsync(
+        Guid id,
+        bool includeDeleted = false,
         CancellationToken ct = default
     );
 }

@@ -112,18 +112,27 @@ public sealed class SetEditionPricesCommandHandler : ICommandHandler<SetEditionP
 public sealed class SetOverrideCostCommandHandler : ICommandHandler<SetOverrideCostCommand>
 {
     private readonly IOverrideCostRepository _costRepo;
+    private readonly IFeatureOverrideRepository _overrideRepo;
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ISubscriptionPricingService _pricingService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public SetOverrideCostCommandHandler(
         IOverrideCostRepository costRepo,
+        IFeatureOverrideRepository overrideRepo,
+        ISubscriptionRepository subscriptionRepo,
+        ISubscriptionPricingService pricingService,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
         _costRepo = costRepo;
+        _overrideRepo = overrideRepo;
+        _subscriptionRepo = subscriptionRepo;
+        _pricingService = pricingService;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -154,7 +163,39 @@ public sealed class SetOverrideCostCommandHandler : ICommandHandler<SetOverrideC
             await _costRepo.UpsertAsync(adjustment, ct);
         }
 
+        // Save changes to apply the override cost adjustment first
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Fetch the corresponding feature override to get the TenantId
+        var overrideEntity = await _overrideRepo.GetByIdAsync(overrideId, ct);
+        if (overrideEntity != null)
+        {
+            var subscription = await _subscriptionRepo.GetActiveBaseAsync(
+                overrideEntity.TenantId,
+                ct
+            );
+            if (subscription != null)
+            {
+                // Recalculate pricing now that the override cost is updated
+                var pricing = await _pricingService.CalculateAsync(
+                    subscription.EditionId,
+                    subscription.Currency,
+                    subscription.Type,
+                    overrideEntity.TenantId,
+                    ct
+                );
+
+                var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+                if (tracked != null)
+                {
+                    tracked.AdjustmentAmount = pricing.AdjustmentAmount;
+                    tracked.TotalAmount = pricing.TotalAmount;
+                    tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+                    await _unitOfWork.SaveChangesAsync(ct);
+                }
+            }
+        }
+
         return Result.Success();
     }
 }
@@ -167,16 +208,25 @@ public sealed class SetOverrideCostCommandHandler : ICommandHandler<SetOverrideC
 public sealed class RemoveOverrideCostCommandHandler : ICommandHandler<RemoveOverrideCostCommand>
 {
     private readonly IOverrideCostRepository _costRepo;
+    private readonly IFeatureOverrideRepository _overrideRepo;
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ISubscriptionPricingService _pricingService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
 
     public RemoveOverrideCostCommandHandler(
         IOverrideCostRepository costRepo,
+        IFeatureOverrideRepository overrideRepo,
+        ISubscriptionRepository subscriptionRepo,
+        ISubscriptionPricingService pricingService,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork
     )
     {
         _costRepo = costRepo;
+        _overrideRepo = overrideRepo;
+        _subscriptionRepo = subscriptionRepo;
+        _pricingService = pricingService;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
     }
@@ -187,8 +237,40 @@ public sealed class RemoveOverrideCostCommandHandler : ICommandHandler<RemoveOve
         if (overrideId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid override ID.");
 
+        // Need the feature override entity to find the TenantId BEFORE we delete the cost
+        var overrideEntity = await _overrideRepo.GetByIdAsync(overrideId, ct);
+
         await _costRepo.DeleteAsync(overrideId, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (overrideEntity != null)
+        {
+            var subscription = await _subscriptionRepo.GetActiveBaseAsync(
+                overrideEntity.TenantId,
+                ct
+            );
+            if (subscription != null)
+            {
+                // Recalculate pricing now that the override cost is deleted
+                var pricing = await _pricingService.CalculateAsync(
+                    subscription.EditionId,
+                    subscription.Currency,
+                    subscription.Type,
+                    overrideEntity.TenantId,
+                    ct
+                );
+
+                var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+                if (tracked != null)
+                {
+                    tracked.AdjustmentAmount = pricing.AdjustmentAmount;
+                    tracked.TotalAmount = pricing.TotalAmount;
+                    tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+                    await _unitOfWork.SaveChangesAsync(ct);
+                }
+            }
+        }
+
         return Result.Success();
     }
 }

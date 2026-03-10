@@ -32,14 +32,41 @@ public class FeatureOverrideRepository
     public async Task<TenantFeatureOverride?> GetByTenantAndFeatureAsync(
         Guid tenantId,
         Guid featureId,
+        bool includeDeleted = false,
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        // When includeDeleted we must bypass the base AsNoTracking() which pre-filters IsDeleted.
+        // Go straight to DbSet so soft-deleted rows are visible for upsert/undelete logic.
+        IQueryable<TenantFeatureOverride> query = includeDeleted
+            ? DbSet.AsNoTracking()
+            : DbSet.Where(e => !e.IsDeleted).AsNoTracking();
+
+        return await query
             .Include(o => o.Feature)
+            .Include(o => o.CostAdjustment)
             .FirstOrDefaultAsync(
-                o => o.TenantId == tenantId && o.FeatureId == featureId && !o.IsDeleted,
+                o => o.TenantId == tenantId && o.FeatureId == featureId,
                 ct
             );
+    }
+
+    /// <summary>
+    /// Get a tracked entity by ID, optionally including soft-deleted records.
+    /// The base GetByIdAsync filters IsDeleted, so this bypasses that when needed.
+    /// </summary>
+    public async Task<TenantFeatureOverride?> GetTrackedByIdAsync(
+        Guid id,
+        bool includeDeleted = false,
+        CancellationToken ct = default
+    )
+    {
+        if (!includeDeleted)
+            return await GetByIdAsync(id, ct);
+
+        // Bypass the base IsDeleted filter — we need to update soft-deleted records
+        return await DbSet
+            .Include(o => o.CostAdjustment)
+            .FirstOrDefaultAsync(o => o.Id == id, ct);
     }
 }

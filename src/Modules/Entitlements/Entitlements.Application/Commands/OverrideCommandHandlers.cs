@@ -19,6 +19,8 @@ public sealed class SetFeatureOverrideCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public SetFeatureOverrideCommandHandler(
         IFeatureOverrideRepository overrideRepo,
@@ -26,7 +28,9 @@ public sealed class SetFeatureOverrideCommandHandler
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionRepository subscriptionRepo,
+        ISubscriptionPricingService pricingService
     )
     {
         _overrideRepo = overrideRepo;
@@ -35,6 +39,8 @@ public sealed class SetFeatureOverrideCommandHandler
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
         _l = localizer;
+        _subscriptionRepo = subscriptionRepo;
+        _pricingService = pricingService;
     }
 
     public async Task<Result<string>> Handle(
@@ -58,25 +64,50 @@ public sealed class SetFeatureOverrideCommandHandler
         if (validationError != null)
             return Error.Validation(ErrorCodes.ValidationFailed, validationError);
 
-        // Check for existing override (upsert)
-        var existing = await _overrideRepo.GetByTenantAndFeatureAsync(tenantId, featureId, ct);
+        // ── Check for existing override (including soft-deleted for upsert/undelete) ──
+        var existing = await _overrideRepo.GetByTenantAndFeatureAsync(
+            tenantId, featureId, includeDeleted: true, ct
+        );
+
         if (existing != null)
         {
-            // Update existing — need tracked entity
-            var tracked = await _overrideRepo.GetByIdAsync(existing.Id, ct);
+            // Get a TRACKED entity — must include deleted since the record may be soft-deleted
+            var tracked = await _overrideRepo.GetTrackedByIdAsync(
+                existing.Id, includeDeleted: true, ct
+            );
+
             if (tracked != null)
             {
                 tracked.Value = request.Value;
                 tracked.Reason = request.Reason;
+                tracked.IsActive = true;
+
+                // Undelete if it was previously soft-deleted (the key fix for the unique constraint bug)
+                if (tracked.IsDeleted)
+                {
+                    tracked.IsDeleted = false;
+                    tracked.DeletedAt = null;
+                }
+
+                // Also undelete the linked CostAdjustment if it exists
+                // (it was cascade-soft-deleted when the override was removed)
+                if (tracked.CostAdjustment != null && tracked.CostAdjustment.IsDeleted)
+                {
+                    tracked.CostAdjustment.IsDeleted = false;
+                    tracked.CostAdjustment.DeletedAt = null;
+                }
             }
 
             await _unitOfWork.SaveChangesAsync(ct);
             _featureCache.InvalidateTenant(tenantId);
 
+            // Recalculate subscription pricing (override may have a cost adjustment)
+            await RecalculateSubscriptionAsync(tenantId, ct);
+
             return _idEncryption.Encrypt(existing.Id);
         }
 
-        // Create new override
+        // ── Create brand-new override ──
         var newOverride = new TenantFeatureOverride
         {
             Id = Guid.NewGuid(),
@@ -92,7 +123,35 @@ public sealed class SetFeatureOverrideCommandHandler
 
         _featureCache.InvalidateTenant(tenantId);
 
+        // Recalculate subscription pricing
+        await RecalculateSubscriptionAsync(tenantId, ct);
+
         return _idEncryption.Encrypt(newOverride.Id);
+    }
+
+    /// <summary>Recalculate the active subscription's totals after an override change.</summary>
+    private async Task RecalculateSubscriptionAsync(Guid tenantId, CancellationToken ct)
+    {
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+            return;
+
+        var pricing = await _pricingService.CalculateAsync(
+            subscription.EditionId,
+            subscription.Currency,
+            subscription.Type,
+            tenantId,
+            ct
+        );
+
+        var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (tracked != null)
+        {
+            tracked.AdjustmentAmount = pricing.AdjustmentAmount;
+            tracked.TotalAmount = pricing.TotalAmount;
+            tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
     }
 
     private static string? ValidateValue(string value, FeatureValueType valueType)
@@ -117,13 +176,17 @@ public sealed class RemoveFeatureOverrideCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ISubscriptionPricingService _pricingService;
 
     public RemoveFeatureOverrideCommandHandler(
         IFeatureOverrideRepository overrideRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionRepository subscriptionRepo,
+        ISubscriptionPricingService pricingService
     )
     {
         _overrideRepo = overrideRepo;
@@ -131,6 +194,8 @@ public sealed class RemoveFeatureOverrideCommandHandler
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
         _l = localizer;
+        _subscriptionRepo = subscriptionRepo;
+        _pricingService = pricingService;
     }
 
     public async Task<Result> Handle(RemoveFeatureOverrideCommand request, CancellationToken ct)
@@ -141,21 +206,60 @@ public sealed class RemoveFeatureOverrideCommandHandler
         if (tenantId == Guid.Empty || featureId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or feature ID.");
 
-        var existing = await _overrideRepo.GetByTenantAndFeatureAsync(tenantId, featureId, ct);
+        var existing = await _overrideRepo.GetByTenantAndFeatureAsync(
+            tenantId, featureId, false, ct
+        );
         if (existing == null)
             return Error.NotFound(ErrorCodes.NotFound, "Override not found.");
 
-        // Soft delete via tracked entity
-        var tracked = await _overrideRepo.GetByIdAsync(existing.Id, ct);
+        // Get tracked entity (with its CostAdjustment loaded)
+        var tracked = await _overrideRepo.GetTrackedByIdAsync(existing.Id, false, ct);
         if (tracked != null)
         {
+            // Soft-delete the override
             tracked.IsDeleted = true;
             tracked.DeletedAt = DateTime.UtcNow;
+
+            // Cascade soft-delete the linked CostAdjustment (if any)
+            // This ensures CalculateAsync won't pick up a ghost cost for a deleted override
+            if (tracked.CostAdjustment != null && !tracked.CostAdjustment.IsDeleted)
+            {
+                tracked.CostAdjustment.IsDeleted = true;
+                tracked.CostAdjustment.DeletedAt = DateTime.UtcNow;
+            }
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
 
+        // Recalculate subscription pricing (cost adjustment was just removed)
+        await RecalculateSubscriptionAsync(tenantId, ct);
+
         return Result.Success();
+    }
+
+    /// <summary>Recalculate the active subscription's totals after an override change.</summary>
+    private async Task RecalculateSubscriptionAsync(Guid tenantId, CancellationToken ct)
+    {
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+            return;
+
+        var pricing = await _pricingService.CalculateAsync(
+            subscription.EditionId,
+            subscription.Currency,
+            subscription.Type,
+            tenantId,
+            ct
+        );
+
+        var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (tracked != null)
+        {
+            tracked.AdjustmentAmount = pricing.AdjustmentAmount;
+            tracked.TotalAmount = pricing.TotalAmount;
+            tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
     }
 }

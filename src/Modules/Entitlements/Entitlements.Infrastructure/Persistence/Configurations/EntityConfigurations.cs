@@ -161,8 +161,10 @@ public class TenantFeatureOverrideConfiguration : IEntityTypeConfiguration<Tenan
         builder.Property(o => o.Value).IsRequired().HasMaxLength(500);
         builder.Property(o => o.Reason).HasMaxLength(500);
 
-        // One override per tenant per feature
-        builder.HasIndex(o => new { o.TenantId, o.FeatureId }).IsUnique();
+        // One override per tenant per feature (ignoring deleted ones)
+        builder.HasIndex(o => new { o.TenantId, o.FeatureId })
+               .IsUnique()
+               .HasFilter("[IsDeleted] = 0");
         builder.HasIndex(o => o.TenantId);
         builder.HasIndex(o => o.FeatureId);
         builder.HasIndex(o => o.IsDeleted);
@@ -287,8 +289,10 @@ public class OverrideCostAdjustmentConfiguration : IEntityTypeConfiguration<Over
         builder.Property(a => a.AmountUsd).HasColumnType("decimal(18,2)");
         builder.Property(a => a.Reason).HasMaxLength(500);
 
-        // 1:1 with TenantFeatureOverride
-        builder.HasIndex(a => a.OverrideId).IsUnique();
+        // 1:1 with TenantFeatureOverride (ignoring deleted ones)
+        builder.HasIndex(a => a.OverrideId)
+               .IsUnique()
+               .HasFilter("[IsDeleted] = 0");
         builder.HasIndex(a => a.IsDeleted);
     }
 }

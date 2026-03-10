@@ -691,7 +691,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("OverrideId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("OverrideCostAdjustments", (string)null);
                 });
@@ -858,7 +859,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "FeatureId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("TenantFeatureOverrides", (string)null);
                 });

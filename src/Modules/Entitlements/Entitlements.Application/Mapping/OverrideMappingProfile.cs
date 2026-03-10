@@ -25,8 +25,13 @@ public class OverrideMappingProfile : Profile
                         src.Reason,
                         src.CreatedAt,
                         src.ModifiedAt,
-                        src.CostAdjustment?.AmountUsd,
-                        src.CostAdjustment?.Reason
+                        // Only map cost if it exists AND is not soft-deleted
+                        src.CostAdjustment != null && !src.CostAdjustment.IsDeleted
+                            ? src.CostAdjustment.AmountUsd
+                            : null,
+                        src.CostAdjustment != null && !src.CostAdjustment.IsDeleted
+                            ? src.CostAdjustment.Reason
+                            : null
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<OverrideIdResolver>())
