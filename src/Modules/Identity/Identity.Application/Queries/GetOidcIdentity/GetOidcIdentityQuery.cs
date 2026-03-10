@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Domain.Interfaces;
 using MediatR;
 
@@ -14,16 +15,19 @@ public class GetOidcIdentityQueryHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ILocalizer _l;
 
     public GetOidcIdentityQueryHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAdminRepository adminRepository,
-        IUserRepository userRepository
+        IUserRepository userRepository,
+        ILocalizer localizer
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
         _adminRepository = adminRepository;
         _userRepository = userRepository;
+        _l = localizer;
     }
 
     public async Task<Result<OidcIdentityDto>> Handle(
@@ -35,7 +39,7 @@ public class GetOidcIdentityQueryHandler
 
         if (refreshToken == null || !refreshToken.IsActive)
         {
-            return Error.Problem("Invalid refresh token");
+            return Error.Problem(_l["auth.invalidRefreshToken"] ?? "Invalid refresh token");
         }
 
         if (refreshToken.AdminId.HasValue)
@@ -43,7 +47,9 @@ public class GetOidcIdentityQueryHandler
             var admin = await _adminRepository.GetByIdAsync(refreshToken.AdminId.Value);
             if (admin == null || admin.IsDeleted || !admin.IsActive)
             {
-                return Error.Problem("Admin user not found or inactive");
+                return Error.Problem(
+                    _l["auth.accountDeactivated"] ?? "Admin user not found or inactive"
+                );
             }
 
             return Result<OidcIdentityDto>.Success(
@@ -55,7 +61,7 @@ public class GetOidcIdentityQueryHandler
             var user = await _userRepository.GetByIdAsync(refreshToken.UserId.Value);
             if (user == null || user.IsDeleted || !user.IsActive)
             {
-                return Error.Problem("User not found or inactive");
+                return Error.Problem(_l["auth.accountDeactivated"] ?? "User not found or inactive");
             }
 
             return Result<OidcIdentityDto>.Success(
@@ -63,6 +69,8 @@ public class GetOidcIdentityQueryHandler
             );
         }
 
-        return Error.Problem("Invalid refresh token user association");
+        return Error.Problem(
+            _l["auth.invalidRefreshToken"] ?? "Invalid refresh token user association"
+        );
     }
 }

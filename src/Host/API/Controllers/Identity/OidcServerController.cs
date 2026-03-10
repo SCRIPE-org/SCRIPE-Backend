@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
+using Identity.Application.Queries.GetOidcProfileClaims;
 using Identity.Domain.Interfaces;
+using MediatR;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
@@ -24,28 +26,28 @@ namespace API.Controllers;
 public class OidcServerController : ControllerBase
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
-    private readonly IUserRepository _userRepository;
     private readonly IOAuthApplicationRepository _oauthAppRepository;
     private readonly IConfiguration _configuration;
     private readonly IDataProtector _protector;
     private readonly ILogger<OidcServerController> _logger;
+    private readonly ISender _mediator;
 
     public OidcServerController(
         IOpenIddictApplicationManager applicationManager,
-        IUserRepository userRepository,
         IOAuthApplicationRepository oauthAppRepository,
         IConfiguration configuration,
         IDataProtectionProvider dataProtectionProvider,
-        ILogger<OidcServerController> logger
+        ILogger<OidcServerController> logger,
+        ISender mediator
     )
     {
         _applicationManager = applicationManager;
-        _userRepository = userRepository;
         _oauthAppRepository = oauthAppRepository;
         _configuration = configuration;
         // Create a dedicated protector for Consent CSRF tickets with a 15-minute expiration intent (handled manually)
         _protector = dataProtectionProvider.CreateProtector("OidcConsent.Ticket");
         _logger = logger;
+        _mediator = mediator;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -301,11 +303,14 @@ public class OidcServerController : ControllerBase
         var isAdmin = sourcePrincipal.FindFirst("admin")?.Value;
         var tenantId = sourcePrincipal.FindFirst("tenantId")?.Value;
 
-        // Always add sub and name
+        // Always add sub, name, and preferred_username
         if (userId != null)
             claims.Add(new Claim(OpenIddictConstants.Claims.Subject, userId));
         if (username != null)
+        {
             claims.Add(new Claim(OpenIddictConstants.Claims.Name, username));
+            claims.Add(new Claim(OpenIddictConstants.Claims.PreferredUsername, username));
+        }
 
         // Add NEXORA custom claims
         if (isAdmin != null)
@@ -313,25 +318,30 @@ public class OidcServerController : ControllerBase
         if (tenantId != null)
             claims.Add(new Claim("tenant_id", tenantId));
 
-        // ─── Look up user entity for rich profile/email claims ───
+        // ─── Look up user or admin entity for rich profile/email claims ───
         var requestedScopes = request.GetScopes();
 
         if (userId != null && Guid.TryParse(userId, out var userGuid))
         {
-            var user = await _userRepository.GetByIdAsync(userGuid);
-            if (user != null)
+            var profileResult = await _mediator.Send(
+                new GetOidcProfileClaimsQuery(userGuid, isAdmin == "true", requestedScopes)
+            );
+
+            if (profileResult.IsSuccess && profileResult.Value != null)
             {
+                var profile = profileResult.Value;
+
                 // email scope → email claim
                 if (
                     requestedScopes.Contains(OpenIddictConstants.Scopes.Email)
-                    && !string.IsNullOrEmpty(user.Email)
+                    && !string.IsNullOrEmpty(profile.Email)
                 )
                 {
-                    claims.Add(new Claim(OpenIddictConstants.Claims.Email, user.Email));
+                    claims.Add(new Claim(OpenIddictConstants.Claims.Email, profile.Email));
                     claims.Add(
                         new Claim(
                             OpenIddictConstants.Claims.EmailVerified,
-                            user.IsEmailVerified.ToString().ToLower()
+                            profile.IsEmailVerified.ToString().ToLower()
                         )
                     );
                 }
@@ -339,15 +349,19 @@ public class OidcServerController : ControllerBase
                 // profile scope → given_name, family_name, picture
                 if (requestedScopes.Contains(OpenIddictConstants.Scopes.Profile))
                 {
-                    if (!string.IsNullOrEmpty(user.FirstName))
-                        claims.Add(new Claim(OpenIddictConstants.Claims.GivenName, user.FirstName));
-                    if (!string.IsNullOrEmpty(user.LastName))
-                        claims.Add(new Claim(OpenIddictConstants.Claims.FamilyName, user.LastName));
-                    if (!string.IsNullOrEmpty(user.ImagePath))
-                        claims.Add(new Claim(OpenIddictConstants.Claims.Picture, user.ImagePath));
-                    if (!string.IsNullOrEmpty(user.PhoneNumber))
+                    if (!string.IsNullOrEmpty(profile.FirstName))
                         claims.Add(
-                            new Claim(OpenIddictConstants.Claims.PhoneNumber, user.PhoneNumber)
+                            new Claim(OpenIddictConstants.Claims.GivenName, profile.FirstName)
+                        );
+                    if (!string.IsNullOrEmpty(profile.LastName))
+                        claims.Add(
+                            new Claim(OpenIddictConstants.Claims.FamilyName, profile.LastName)
+                        );
+                    if (!string.IsNullOrEmpty(profile.Picture))
+                        claims.Add(new Claim(OpenIddictConstants.Claims.Picture, profile.Picture));
+                    if (!string.IsNullOrEmpty(profile.PhoneNumber))
+                        claims.Add(
+                            new Claim(OpenIddictConstants.Claims.PhoneNumber, profile.PhoneNumber)
                         );
                 }
 
@@ -369,6 +383,7 @@ public class OidcServerController : ControllerBase
                     // Identity claims → both access and ID tokens
                     OpenIddictConstants.Claims.Subject
                     or OpenIddictConstants.Claims.Name
+                    or OpenIddictConstants.Claims.PreferredUsername
                     or OpenIddictConstants.Claims.Email
                     or OpenIddictConstants.Claims.EmailVerified
                     or OpenIddictConstants.Claims.GivenName
