@@ -35,7 +35,7 @@ public class GetOidcIdentityQueryHandler
 
         if (refreshToken == null || !refreshToken.IsActive)
         {
-            return Result<OidcIdentityDto>.Failure("Invalid refresh token");
+            return Error.Problem("Invalid refresh token");
         }
 
         if (refreshToken.AdminId.HasValue)
@@ -43,7 +43,7 @@ public class GetOidcIdentityQueryHandler
             var admin = await _adminRepository.GetByIdAsync(refreshToken.AdminId.Value);
             if (admin == null || admin.IsDeleted || !admin.IsActive)
             {
-                return Result<OidcIdentityDto>.Failure("Admin user not found or inactive");
+                return Error.Problem("Admin user not found or inactive");
             }
 
             return Result<OidcIdentityDto>.Success(
@@ -55,7 +55,7 @@ public class GetOidcIdentityQueryHandler
             var user = await _userRepository.GetByIdAsync(refreshToken.UserId.Value);
             if (user == null || user.IsDeleted || !user.IsActive)
             {
-                return Result<OidcIdentityDto>.Failure("User not found or inactive");
+                return Error.Problem("User not found or inactive");
             }
 
             return Result<OidcIdentityDto>.Success(
@@ -63,6 +63,6 @@ public class GetOidcIdentityQueryHandler
             );
         }
 
-        return Result<OidcIdentityDto>.Failure("Invalid refresh token user association");
+        return Error.Problem("Invalid refresh token user association");
     }
 }
