@@ -1,10 +1,9 @@
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
@@ -13,46 +12,59 @@ namespace API.Controllers;
 
 /// <summary>
 /// OIDC Server endpoints — OpenIddict passthrough controller.
-/// Handles /connect/authorize and /connect/token for third-party apps
-/// authenticating against NEXORA as their identity provider.
 ///
-/// Flow:
-/// 1. GET  /connect/authorize → Check auth, check consent, redirect to SPA consent page
-/// 2. POST /connect/authorize → User approved consent via SPA form POST, issue the code
-/// 3. POST /connect/token     → Exchange auth code for access + ID tokens
+/// Follows the official OpenIddict Velusia sample pattern exactly:
+/// - Uses OidcSession COOKIE auth (like Google and Keycloak)
+/// - Challenge() redirects to /oidc/login which bridges the SPA session
+/// - Consent is checked via the custom IOAuthApplicationRepository
+/// - Secure CSRF Consent Ticket pattern protects the POST endpoint
 /// </summary>
 [ApiController]
 [BelongsToModule("Identity")]
 public class OidcServerController : ControllerBase
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
-    private readonly IJwtService _jwtService;
     private readonly IUserRepository _userRepository;
     private readonly IOAuthApplicationRepository _oauthAppRepository;
     private readonly IConfiguration _configuration;
+    private readonly IDataProtector _protector;
 
     public OidcServerController(
         IOpenIddictApplicationManager applicationManager,
-        IJwtService jwtService,
         IUserRepository userRepository,
         IOAuthApplicationRepository oauthAppRepository,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IDataProtectionProvider dataProtectionProvider
     )
     {
         _applicationManager = applicationManager;
-        _jwtService = jwtService;
         _userRepository = userRepository;
         _oauthAppRepository = oauthAppRepository;
         _configuration = configuration;
+        // Create a dedicated protector for Consent CSRF tickets with a 15-minute expiration intent (handled manually)
+        _protector = dataProtectionProvider.CreateProtector("OidcConsent.Ticket");
     }
 
+    // ═══════════════════════════════════════════════════════════
+    //  /connect/authorize — Authorization Endpoint
+    // ═══════════════════════════════════════════════════════════
+
     /// <summary>
-    /// Authorization endpoint.
-    /// GET:  Checks auth + consent → redirects to SPA consent page if needed.
-    /// POST: Receives consent approval from SPA (with JWT) → issues auth code.
+    /// Authorization endpoint — follows the official OpenIddict pattern.
+    ///
+    /// GET flow:
+    ///   1. Check OidcSession cookie → if no cookie, Challenge() → /oidc/login
+    ///   2. User authenticated → check consent requirement
+    ///   3. If consent required → redirect to SPA consent page
+    ///   4. If no consent needed → auto-approve → issue auth code
+    ///
+    /// POST flow (consent approval from SPA):
+    ///   1. Check OidcSession cookie (still valid from GET step)
+    ///   2. User authenticated → issue auth code → redirect to client app
     /// </summary>
     [HttpGet("~/connect/authorize")]
     [HttpPost("~/connect/authorize")]
+    [IgnoreAntiforgeryToken] // We use our own custom cryptographically secure consent_ticket to prevent CSRF
     public async Task<IActionResult> Authorize()
     {
         var request =
@@ -62,80 +74,34 @@ public class OidcServerController : ControllerBase
             );
 
         // ──────────────────────────────────────────────────────
-        // Step 1: Authenticate the user
+        // Step 1: Authenticate via OidcSession COOKIE
         // ──────────────────────────────────────────────────────
-        AuthenticateResult? authResult = null;
+        var result = await HttpContext.AuthenticateAsync("OidcSession");
 
-        // 1a. Already authenticated (Bearer in header)
-        if (User.Identity?.IsAuthenticated == true)
+        if (result is not { Succeeded: true })
         {
-            authResult = AuthenticateResult.Success(new AuthenticationTicket(User, "Bearer"));
-        }
-        // 1b. Form POST from SPA consent screen (JWT in form body)
-        //     NOTE: We CANNOT use HttpContext.AuthenticateAsync() here because the JWT
-        //     Bearer middleware already ran before this controller and cached a "no token"
-        //     result. Setting Request.Headers.Authorization post-facto doesn't work.
-        //     Instead, we validate the token directly via IJwtService.
-        else if (HttpMethods.IsPost(Request.Method) && Request.HasFormContentType)
-        {
-            var accessToken = Request.Form["access_token"].FirstOrDefault();
-            if (!string.IsNullOrEmpty(accessToken))
-            {
-                var (isValid, userId, username) = _jwtService.ValidateToken(accessToken);
-                if (isValid && userId.HasValue)
-                {
-                    // Reconstruct the claims from the validated JWT
-                    // We need to parse the JWT to extract admin/tenantId claims
-                    var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
-                    var jwt = handler.ReadJwtToken(accessToken);
+            var returnUrl =
+                Request.PathBase
+                + Request.Path
+                + QueryString.Create(
+                    Request.HasFormContentType
+                        ? Request.Form.ToDictionary(x => x.Key, x => x.Value.ToString())
+                        : Request.Query.ToDictionary(x => x.Key, x => x.Value.ToString())
+                );
 
-                    var claims = new List<Claim>
-                    {
-                        new(ClaimTypes.NameIdentifier, userId.Value.ToString()),
-                        new(ClaimTypes.Name, username ?? ""),
-                    };
-
-                    // Extract custom claims from the JWT payload
-                    var adminClaim = jwt.Claims.FirstOrDefault(c => c.Type == "admin");
-                    if (adminClaim != null)
-                        claims.Add(new Claim("admin", adminClaim.Value));
-
-                    var tenantClaim = jwt.Claims.FirstOrDefault(c => c.Type == "tenantId");
-                    if (tenantClaim != null)
-                        claims.Add(new Claim("tenantId", tenantClaim.Value));
-
-                    var formPrincipal = new ClaimsPrincipal(new ClaimsIdentity(claims, "jwt-form"));
-                    authResult = AuthenticateResult.Success(
-                        new AuthenticationTicket(formPrincipal, "jwt-form")
-                    );
-                }
-            }
+            return Redirect($"/oidc/login?returnUrl={Uri.EscapeDataString(returnUrl)}");
         }
 
         // ──────────────────────────────────────────────────────
-        // Step 2: Not authenticated → redirect to SPA login
+        // Step 2: User IS authenticated — look up the OAuth app
         // ──────────────────────────────────────────────────────
-        if (
-            authResult?.Succeeded != true
-            || authResult.Principal?.Identity?.IsAuthenticated != true
-        )
-        {
-            var frontendUrl =
-                _configuration["OpenIddict:FrontendBaseUrl"] ?? "http://localhost:3000";
-            // Reconstruct query string from parsed OpenIddict request
-            // (Request.QueryString may be empty after OpenIddict consumes it)
-            var oidcQueryString = BuildOidcQueryString(request);
-            var authorizeUrl = $"{frontendUrl}/authorize?{oidcQueryString}";
-            return Redirect(authorizeUrl);
-        }
-
-        // ──────────────────────────────────────────────────────
-        // Step 3: User IS authenticated — look up the OAuth app
-        // ──────────────────────────────────────────────────────
-        var principal = authResult.Principal;
+        var principal = result.Principal!;
         var clientId = request.ClientId;
+        var userId =
+            principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? principal.FindFirst("sub")?.Value
+            ?? "";
 
-        // Look up from our custom domain repository (has RequireConsent, lifetimes, etc.)
         Identity.Domain.Entities.OAuthApplication? oauthApp = null;
         if (!string.IsNullOrEmpty(clientId))
         {
@@ -143,22 +109,83 @@ public class OidcServerController : ControllerBase
         }
 
         // ──────────────────────────────────────────────────────
-        // Step 4: Check if consent is required (GET only)
+        // Step 3: Consent Check and CSRF Protection
         // ──────────────────────────────────────────────────────
-        if (oauthApp != null && oauthApp.RequireConsent && HttpMethods.IsGet(Request.Method))
+        bool requireConsent = oauthApp != null && oauthApp.RequireConsent;
+
+        if (HttpMethods.IsGet(Request.Method))
         {
-            // Redirect to SPA consent page so the user can click "Allow"
-            var frontendUrl =
-                _configuration["OpenIddict:FrontendBaseUrl"] ?? "http://localhost:3000";
-            var oidcQueryString = BuildOidcQueryString(request);
-            var displayName = oauthApp.DisplayName;
-            var consentUrl =
-                $"{frontendUrl}/authorize?{oidcQueryString}&display_name={Uri.EscapeDataString(displayName)}";
-            return Redirect(consentUrl);
+            if (requireConsent)
+            {
+                // ** CSRF PROTECTION: Generate a secure consent_ticket **
+                // This replaces standard ASP.NET Core Anti-Forgery tokens (which don't work natively for decoupled SPAs).
+                // It ensures that only the user who initiated the GET request can authorize the POST.
+                var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                var ticketData = $"{userId}|{clientId}|{request.Scope}|{timestamp}";
+                var consentTicket = _protector.Protect(ticketData);
+
+                // Redirect to SPA consent page
+                var frontendUrl =
+                    _configuration["OpenIddict:FrontendBaseUrl"] ?? "http://localhost:3000";
+                var oidcQueryString = BuildOidcQueryString(request);
+                var displayName = oauthApp?.DisplayName ?? clientId;
+
+                var consentUrl =
+                    $"{frontendUrl}/authorize?{oidcQueryString}&display_name={Uri.EscapeDataString(displayName ?? "")}&consent_ticket={Uri.EscapeDataString(consentTicket)}";
+
+                return Redirect(consentUrl);
+            }
+        }
+        else if (HttpMethods.IsPost(Request.Method))
+        {
+            if (requireConsent)
+            {
+                // ** CSRF VALIDATION **
+                var submittedTicket = Request.Form["consent_ticket"].ToString();
+                if (string.IsNullOrEmpty(submittedTicket))
+                {
+                    return Forbid("OidcSession"); // CSRF Attack or Missing Ticket
+                }
+
+                try
+                {
+                    var decrypted = _protector.Unprotect(submittedTicket);
+                    var parts = decrypted.Split('|');
+
+                    if (parts.Length != 4)
+                        return Forbid("OidcSession");
+
+                    var ticketUserId = parts[0];
+                    var ticketClientId = parts[1];
+                    var ticketScope = parts[2];
+                    var ticketTimestamp = long.Parse(parts[3]);
+
+                    // Verify the ticket belongs to the current user, client, and request scopes
+                    if (
+                        ticketUserId != userId
+                        || ticketClientId != clientId
+                        || ticketScope != request.Scope
+                    )
+                    {
+                        return Forbid("OidcSession"); // Ticket tampered with or used for different user/app
+                    }
+
+                    // Ticket expires after 15 minutes to prevent replay attacks window
+                    if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ticketTimestamp > 900)
+                    {
+                        return Forbid("OidcSession"); // Ticket expired
+                    }
+                }
+                catch
+                {
+                    // Decryption failed -> Tampered ticket
+                    return Forbid("OidcSession");
+                }
+            }
         }
 
         // ──────────────────────────────────────────────────────
-        // Step 5: Build OIDC principal + issue auth code
+        // Step 4: Build OIDC principal + issue auth code
         // ──────────────────────────────────────────────────────
         var oidcPrincipal = await BuildOidcPrincipalAsync(principal, request);
 
@@ -177,6 +204,10 @@ public class OidcServerController : ControllerBase
 
         return SignIn(oidcPrincipal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
+
+    // ═══════════════════════════════════════════════════════════
+    //  /connect/token — Token Endpoint
+    // ═══════════════════════════════════════════════════════════
 
     /// <summary>
     /// Token endpoint — exchanges authorization codes for access + ID tokens.
@@ -224,10 +255,10 @@ public class OidcServerController : ControllerBase
                         OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
                     );
 
-                    var principal = new ClaimsPrincipal(identity);
-                    principal.SetScopes(request.GetScopes());
+                    var ccPrincipal = new ClaimsPrincipal(identity);
+                    ccPrincipal.SetScopes(request.GetScopes());
 
-                    foreach (var claim in principal.Claims)
+                    foreach (var claim in ccPrincipal.Claims)
                     {
                         claim.SetDestinations(
                             OpenIddictConstants.Destinations.AccessToken,
@@ -236,7 +267,7 @@ public class OidcServerController : ControllerBase
                     }
 
                     return SignIn(
-                        principal,
+                        ccPrincipal,
                         OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
                     );
                 }
@@ -246,9 +277,9 @@ public class OidcServerController : ControllerBase
         return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
-    // ═══════════════════════════════════════════════
-    // Private: Build OIDC principal with full claims
-    // ═══════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════════════
+    //  Private: Build OIDC principal with full claims
+    // ═══════════════════════════════════════════════════════════
 
     private async Task<ClaimsPrincipal> BuildOidcPrincipalAsync(
         ClaimsPrincipal sourcePrincipal,
@@ -257,7 +288,7 @@ public class OidcServerController : ControllerBase
     {
         var claims = new List<Claim>();
 
-        // Extract identity from the NEXORA JWT
+        // Extract identity from the OidcSession cookie principal
         var userId =
             sourcePrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? sourcePrincipal.FindFirst("sub")?.Value;
@@ -366,16 +397,14 @@ public class OidcServerController : ControllerBase
         );
 
         var oidcPrincipal = new ClaimsPrincipal(identity);
-
-        // Set scopes
         oidcPrincipal.SetScopes(request.GetScopes());
 
         return oidcPrincipal;
     }
 
-    // ═══════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════════════
     // Private: Reconstruct OIDC query string
-    // ═══════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════════════
 
     /// <summary>
     /// Reconstructs the OIDC query string from the parsed OpenIddictRequest.

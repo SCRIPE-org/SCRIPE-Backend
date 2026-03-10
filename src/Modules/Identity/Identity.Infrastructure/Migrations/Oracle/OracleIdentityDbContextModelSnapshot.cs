@@ -2934,19 +2934,19 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NVARCHAR2(2000)");
 
                     b.Property<string>("Permissions")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("PostLogoutRedirectUris")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("Properties")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("RedirectUris")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("Requirements")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("Settings")
                         .HasColumnType("NVARCHAR2(2000)");
@@ -2978,10 +2978,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP(7)");
 
                     b.Property<string>("Properties")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("Scopes")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("Status")
                         .HasMaxLength(50)
@@ -3030,10 +3030,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NVARCHAR2(200)");
 
                     b.Property<string>("Properties")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("Resources")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.HasKey("Id");
 
@@ -3068,10 +3068,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP(7)");
 
                     b.Property<string>("Payload")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("Properties")
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<DateTime?>("RedemptionDate")
                         .HasColumnType("TIMESTAMP(7)");

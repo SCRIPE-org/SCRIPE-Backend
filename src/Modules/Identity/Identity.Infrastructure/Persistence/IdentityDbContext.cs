@@ -130,6 +130,44 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
         // OpenIddict EF Core stores
         modelBuilder.UseOpenIddict();
+
+        if (Database.IsOracle())
+        {
+            modelBuilder.Entity<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreToken>(
+                entity =>
+                {
+                    entity.Property(e => e.Payload).HasColumnType("NCLOB");
+                    entity.Property(e => e.Properties).HasColumnType("NCLOB");
+                }
+            );
+
+            modelBuilder.Entity<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication>(
+                entity =>
+                {
+                    entity.Property(e => e.Properties).HasColumnType("NCLOB");
+                    entity.Property(e => e.RedirectUris).HasColumnType("NCLOB");
+                    entity.Property(e => e.PostLogoutRedirectUris).HasColumnType("NCLOB");
+                    entity.Property(e => e.Permissions).HasColumnType("NCLOB");
+                    entity.Property(e => e.Requirements).HasColumnType("NCLOB");
+                }
+            );
+
+            modelBuilder.Entity<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization>(
+                entity =>
+                {
+                    entity.Property(e => e.Properties).HasColumnType("NCLOB");
+                    entity.Property(e => e.Scopes).HasColumnType("NCLOB");
+                }
+            );
+
+            modelBuilder.Entity<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreScope>(
+                entity =>
+                {
+                    entity.Property(e => e.Properties).HasColumnType("NCLOB");
+                    entity.Property(e => e.Resources).HasColumnType("NCLOB");
+                }
+            );
+        }
     }
 
     private void ConfigureIndexes(ModelBuilder modelBuilder)
