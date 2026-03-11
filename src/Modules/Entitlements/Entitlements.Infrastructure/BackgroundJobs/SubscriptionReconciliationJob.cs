@@ -239,6 +239,11 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     TotalAmount = fallbackPricing.TotalAmount,
                     TotalAmountUsd = fallbackPricing.TotalAmountUsd,
                     ExchangeRateToUsd = fallbackPricing.ExchangeRateToUsd,
+                    // ── CARRY PROMOTION from old sub so Restore can recover it ──
+                    AppliedPromotionId = sub.AppliedPromotionId,
+                    AppliedPromoCode = sub.AppliedPromoCode,
+                    AppliedPromotionName = sub.AppliedPromotionName,
+                    PromotionDiscount = sub.PromotionDiscount,
                 };
 
                 await subscriptionRepo.AddAsync(fallbackSub, ct);

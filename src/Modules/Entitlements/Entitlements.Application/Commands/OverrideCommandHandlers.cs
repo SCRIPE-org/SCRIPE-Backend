@@ -148,8 +148,8 @@ public sealed class SetFeatureOverrideCommandHandler
         if (tracked != null)
         {
             tracked.AdjustmentAmount = pricing.AdjustmentAmount;
-            tracked.TotalAmount = pricing.TotalAmount;
-            tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+            tracked.TotalAmount = Math.Max(0, pricing.TotalAmount - tracked.PromotionDiscount);
+            tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
             await _unitOfWork.SaveChangesAsync(ct);
         }
     }
@@ -257,8 +257,8 @@ public sealed class RemoveFeatureOverrideCommandHandler
         if (tracked != null)
         {
             tracked.AdjustmentAmount = pricing.AdjustmentAmount;
-            tracked.TotalAmount = pricing.TotalAmount;
-            tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+            tracked.TotalAmount = Math.Max(0, pricing.TotalAmount - tracked.PromotionDiscount);
+            tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
             await _unitOfWork.SaveChangesAsync(ct);
         }
     }

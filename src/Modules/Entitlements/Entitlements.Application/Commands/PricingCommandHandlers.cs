@@ -189,8 +189,8 @@ public sealed class SetOverrideCostCommandHandler : ICommandHandler<SetOverrideC
                 if (tracked != null)
                 {
                     tracked.AdjustmentAmount = pricing.AdjustmentAmount;
-                    tracked.TotalAmount = pricing.TotalAmount;
-                    tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+                    tracked.TotalAmount = Math.Max(0, pricing.TotalAmount - tracked.PromotionDiscount);
+                    tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
                     await _unitOfWork.SaveChangesAsync(ct);
                 }
             }
@@ -264,8 +264,8 @@ public sealed class RemoveOverrideCostCommandHandler : ICommandHandler<RemoveOve
                 if (tracked != null)
                 {
                     tracked.AdjustmentAmount = pricing.AdjustmentAmount;
-                    tracked.TotalAmount = pricing.TotalAmount;
-                    tracked.TotalAmountUsd = pricing.TotalAmountUsd;
+                    tracked.TotalAmount = Math.Max(0, pricing.TotalAmount - tracked.PromotionDiscount);
+                    tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
                     await _unitOfWork.SaveChangesAsync(ct);
                 }
             }
@@ -345,6 +345,14 @@ public sealed class ChangeCurrencyCommandHandler : ICommandHandler<ChangeCurrenc
         tracked.TotalAmount = pricing.TotalAmount;
         tracked.TotalAmountUsd = pricing.TotalAmountUsd;
         tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
+
+        // ── PRESERVE existing promotion — subtract stored discount ──
+        if (tracked.PromotionDiscount > 0)
+        {
+            tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);
+            tracked.TotalAmountUsd = Math.Max(0, Math.Round(
+                pricing.TotalAmountUsd - (tracked.PromotionDiscount * tracked.ExchangeRateToUsd), 2));
+        }
 
         await _unitOfWork.SaveChangesAsync(ct);
 

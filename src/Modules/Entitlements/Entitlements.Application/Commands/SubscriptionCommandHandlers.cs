@@ -652,6 +652,9 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
 
             // ── Soft-delete old overrides — they belong to the old edition's features ──
             await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
+
+            // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
+            await _unitOfWork.SaveChangesAsync(ct);
         }
         // If no active subscription (e.g. after cancel), we just assign a fresh one
 
@@ -968,7 +971,8 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
         if (tracked.PromotionDiscount > 0)
         {
             tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);
-            tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
+            tracked.TotalAmountUsd = Math.Max(0, Math.Round(
+                pricing.TotalAmountUsd - (tracked.PromotionDiscount * tracked.ExchangeRateToUsd), 2));
         }
 
         // Recalculate GracePeriodEndsAt based on new EndDate
@@ -1071,6 +1075,14 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
         tracked.TotalAmount = pricing.TotalAmount;
         tracked.TotalAmountUsd = pricing.TotalAmountUsd;
         tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
+
+        // ── PRESERVE existing promotion — subtract stored discount ──
+        if (tracked.PromotionDiscount > 0)
+        {
+            tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);
+            tracked.TotalAmountUsd = Math.Max(0, Math.Round(
+                pricing.TotalAmountUsd - (tracked.PromotionDiscount * tracked.ExchangeRateToUsd), 2));
+        }
 
         // Recalculate GracePeriodEndsAt for the paid plan
         var edition = await _editionRepo.GetByIdAsync(tracked.EditionId, ct);
@@ -1233,6 +1245,11 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                         DowngradedFromEndDate =
                             subscription.DowngradedFromEndDate ?? subscription.EndDate,
                         DowngradedAt = subscription.DowngradedAt ?? DateTime.UtcNow,
+                        // ── CARRY PROMOTION from old sub so Restore can recover it ──
+                        AppliedPromotionId = trackedCurrent?.AppliedPromotionId,
+                        AppliedPromoCode = trackedCurrent?.AppliedPromoCode,
+                        AppliedPromotionName = trackedCurrent?.AppliedPromotionName,
+                        PromotionDiscount = trackedCurrent?.PromotionDiscount ?? 0m,
                     };
 
                     await _subscriptionRepo.AddAsync(fallbackSub, ct);
@@ -1412,11 +1429,8 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             : SubscriptionStatus.Active;
         tracked.SuspensionReason = null;
 
-        // ── Clear refund tracking data ──
-        tracked.RefundType = RefundType.None;
-        tracked.RefundAmount = 0m;
-        tracked.RefundedAt = null;
-        tracked.RefundReason = null;
+        // NOTE: Refund tracking is PRESERVED on resume — the refund was already
+        // issued during suspension and must remain in history for revenue reports.
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
@@ -1515,13 +1529,21 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             TotalAmount = restorePricing.TotalAmount,
             TotalAmountUsd = restorePricing.TotalAmountUsd,
             ExchangeRateToUsd = restorePricing.ExchangeRateToUsd,
-            // ── Preserve Promotion (carried forward from the original subscription before fallback) ──
+            // ── Preserve Promotion from the FALLBACK sub (which carries it from the original) ──
             AppliedPromotionId = trackedFallback?.AppliedPromotionId,
             AppliedPromoCode = trackedFallback?.AppliedPromoCode,
             AppliedPromotionName = trackedFallback?.AppliedPromotionName,
             PromotionDiscount = trackedFallback?.PromotionDiscount ?? 0m,
             // NO downgrade fields — clean restoration
         };
+
+        // ── Subtract promotion discount from TotalAmount and TotalAmountUsd ──
+        if (restoredSub.PromotionDiscount > 0)
+        {
+            restoredSub.TotalAmount = Math.Max(0, restoredSub.TotalAmount - restoredSub.PromotionDiscount);
+            restoredSub.TotalAmountUsd = Math.Max(0, Math.Round(
+                restorePricing.TotalAmountUsd - (restoredSub.PromotionDiscount * restoredSub.ExchangeRateToUsd), 2));
+        }
 
         await _subscriptionRepo.AddAsync(restoredSub, ct);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -1704,6 +1726,11 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                         DowngradedFromEndDate =
                             subscription.DowngradedFromEndDate ?? subscription.EndDate,
                         DowngradedAt = subscription.DowngradedAt ?? DateTime.UtcNow,
+                        // ── CARRY PROMOTION from old sub so Restore can recover it ──
+                        AppliedPromotionId = trackedCurrent?.AppliedPromotionId,
+                        AppliedPromoCode = trackedCurrent?.AppliedPromoCode,
+                        AppliedPromotionName = trackedCurrent?.AppliedPromotionName,
+                        PromotionDiscount = trackedCurrent?.PromotionDiscount ?? 0m,
                     };
 
                     await _subscriptionRepo.AddAsync(fallbackSub, ct);

@@ -207,8 +207,13 @@ public sealed class ExportSubscriptionsQueryHandler
         var trialingCount = rows.Count(r => r.Status == "Trialing");
         var suspendedCount = rows.Count(r => r.Status == "Suspended");
         var canceledCount = rows.Count(r => r.Status == "Canceled");
-        var totalMrr = rows.Sum(CalcMrr);
-        var totalRevenue = rows.Where(r => r.Status == "Active" || r.Status == "Trialing").Sum(r => r.TotalAmountUsd);
+        var totalMrr = rows.Where(r => r.Status == "Active").Sum(CalcMrr);
+        // Revenue = only CURRENTLY paying subscriptions (avoids double-counting
+        // from fallback→restore cycles where each cycle creates canceled + new active records)
+        var totalRevenue = rows
+            .Where(r => r.Status == "Active" || r.Status == "Trialing" || r.Status == "Suspended")
+            .Sum(r => r.TotalAmountUsd);
+        // Refunds tracked across ALL subscriptions (including canceled ones)
         var totalRefunded = rows.Sum(r => r.RefundAmount ?? 0m);
         var netRevenue = totalRevenue - totalRefunded;
 

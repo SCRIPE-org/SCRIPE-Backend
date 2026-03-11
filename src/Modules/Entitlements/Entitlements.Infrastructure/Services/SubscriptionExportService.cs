@@ -159,6 +159,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ("Suspended", data.SuspendedCount.ToString("N0"), RedC),
             ($"MRR ({dc})", $"{data.TotalMRR:N2}", PurpleC),
             ($"Revenue ({dc})", $"{data.TotalRevenue:N2}", CyanC),
+            ($"Refunded ({dc})", $"{data.TotalRefunded:N2}", RedC),
+            ($"Net Revenue ({dc})", $"{data.NetRevenue:N2}", GreenC),
         };
 
         // KPI labels
@@ -560,6 +562,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         var csvSym = CurrencySymbol(data.DisplayCurrency);
         sb.AppendLine($"# MRR ({data.DisplayCurrency ?? "USD"}):    {csvSym}{data.TotalMRR:N2}");
         sb.AppendLine($"# Revenue:      {csvSym}{data.TotalRevenue:N2}");
+        sb.AppendLine($"# Refunded:     {csvSym}{data.TotalRefunded:N2}");
+        sb.AppendLine($"# Net Revenue:  {csvSym}{data.NetRevenue:N2}");
         sb.AppendLine(
             $"# Avg Revenue:  {csvSym}{(data.TotalSubscriptions > 0 ? data.TotalRevenue / data.TotalSubscriptions : 0):N2}"
         );
@@ -911,6 +915,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     Colors.DeepPurple.Darken1
                 );
                 CoverKpi(row, $"{coverSym}{data.TotalRevenue:N2}", "Revenue", Colors.Teal.Darken1);
+                CoverKpi(row, $"{coverSym}{data.TotalRefunded:N2}", "Refunded", Colors.Red.Darken1);
+                CoverKpi(row, $"{coverSym}{data.NetRevenue:N2}", "Net Revenue", Colors.Green.Darken1);
                 CoverKpi(row, $"{activeRate:F0}%", "Active Rate", Colors.Green.Medium);
             });
     }
@@ -946,6 +952,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     Colors.DeepPurple.Darken1
                 );
                 KpiCard(row, "Revenue", $"{pdfSym}{data.TotalRevenue:N2}", Colors.Teal.Darken1);
+                KpiCard(row, "Refunded", $"{pdfSym}{data.TotalRefunded:N2}", Colors.Red.Darken1);
+                KpiCard(row, "Net Revenue", $"{pdfSym}{data.NetRevenue:N2}", Colors.Green.Darken1);
             });
 
         // Calculated metrics row
