@@ -131,6 +131,7 @@ public sealed class GetAllSubscriptionsQueryHandler
                 Currency: s.Currency.ToString(),
                 TotalAmount: s.TotalAmount,
                 TotalAmountUsd: s.TotalAmountUsd,
+                ExchangeRateToUsd: s.ExchangeRateToUsd,
                 BaseAmount: s.BaseAmount,
                 AdjustmentAmount: s.AdjustmentAmount,
                 AppliedPromotionName: s.AppliedPromotionName,

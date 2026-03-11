@@ -124,6 +124,7 @@ public sealed class ExportSubscriptionsQueryHandler
                         Currency: s.Currency.ToString(),
                         TotalAmount: s.TotalAmount,
                         TotalAmountUsd: s.TotalAmountUsd,
+                        ExchangeRateToUsd: s.ExchangeRateToUsd,
                         BaseAmount: s.BaseAmount,
                         AdjustmentAmount: s.AdjustmentAmount,
                         PromotionName: s.AppliedPromotionName,
@@ -208,13 +209,17 @@ public sealed class ExportSubscriptionsQueryHandler
         var suspendedCount = rows.Count(r => r.Status == "Suspended");
         var canceledCount = rows.Count(r => r.Status == "Canceled");
         var totalMrr = rows.Where(r => r.Status == "Active").Sum(CalcMrr);
-        // Revenue = only CURRENTLY paying subscriptions (avoids double-counting
-        // from fallback→restore cycles where each cycle creates canceled + new active records)
-        var totalRevenue = rows
-            .Where(r => r.Status == "Active" || r.Status == "Trialing" || r.Status == "Suspended")
-            .Sum(r => r.TotalAmountUsd);
-        // Refunds tracked across ALL subscriptions (including canceled ones)
-        var totalRefunded = rows.Sum(r => r.RefundAmount ?? 0m);
+        // Total Revenue = ALL subscriptions (gross billing — total ever invoiced)
+        // Cancel with No Refund: money stays in revenue
+        // Cancel with Full Refund: money stays in gross, netRevenue decreases
+        var totalRevenue = rows.Sum(r => r.TotalAmountUsd);
+        // Refunds tracked across ALL subscriptions (converted to USD)
+        var totalRefunded = rows.Sum(r => {
+            if (!r.RefundAmount.HasValue || r.RefundAmount.Value == 0) return 0m;
+            var rate = r.ExchangeRateToUsd > 0 ? r.ExchangeRateToUsd : 
+                      (r.TotalAmount > 0 ? (r.TotalAmountUsd / r.TotalAmount) : 1m);
+            return Math.Round(r.RefundAmount.Value * rate, 2);
+        });
         var netRevenue = totalRevenue - totalRefunded;
 
         // Distributions

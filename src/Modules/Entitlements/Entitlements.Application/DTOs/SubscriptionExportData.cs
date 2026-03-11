@@ -50,6 +50,7 @@ public sealed record SubscriptionExportRow(
     string Currency,
     decimal TotalAmount,
     decimal TotalAmountUsd,
+    decimal ExchangeRateToUsd,
     decimal BaseAmount,
     decimal AdjustmentAmount,
     string? PromotionName,

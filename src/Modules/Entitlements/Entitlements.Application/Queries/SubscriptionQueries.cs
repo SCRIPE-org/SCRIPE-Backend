@@ -31,6 +31,7 @@ public sealed record GlobalSubscriptionItem(
     string Currency,
     decimal TotalAmount,
     decimal TotalAmountUsd,
+    decimal ExchangeRateToUsd,
     decimal BaseAmount,
     decimal AdjustmentAmount,
     // ── Promotion ──
