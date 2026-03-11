@@ -208,7 +208,9 @@ public sealed class ExportSubscriptionsQueryHandler
         var suspendedCount = rows.Count(r => r.Status == "Suspended");
         var canceledCount = rows.Count(r => r.Status == "Canceled");
         var totalMrr = rows.Sum(CalcMrr);
-        var totalRevenue = rows.Sum(r => r.TotalAmountUsd);
+        var totalRevenue = rows.Where(r => r.Status == "Active" || r.Status == "Trialing").Sum(r => r.TotalAmountUsd);
+        var totalRefunded = rows.Sum(r => r.RefundAmount ?? 0m);
+        var netRevenue = totalRevenue - totalRefunded;
 
         // Distributions
         var statusDist = rows.GroupBy(r => r.Status)
@@ -258,6 +260,8 @@ public sealed class ExportSubscriptionsQueryHandler
             CanceledCount = canceledCount,
             TotalMRR = totalMrr,
             TotalRevenue = totalRevenue,
+            TotalRefunded = totalRefunded,
+            NetRevenue = netRevenue,
             StatusDistribution = statusDist,
             TypeDistribution = typeDist,
             CurrencyDistribution = currencyDist,

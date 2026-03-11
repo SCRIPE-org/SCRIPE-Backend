@@ -1195,6 +1195,9 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                     // ── Soft-delete overrides AND cost adjustments (fallback = new edition, old overrides invalid) ──
                     await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
+                    // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
+                    await _unitOfWork.SaveChangesAsync(ct);
+
                     // Calculate pricing for the fallback edition
                     var fbPricing = await _pricingService.CalculateAsync(
                         fallbackEdition.Id,
@@ -1409,6 +1412,12 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             : SubscriptionStatus.Active;
         tracked.SuspensionReason = null;
 
+        // ── Clear refund tracking data ──
+        tracked.RefundType = RefundType.None;
+        tracked.RefundAmount = 0m;
+        tracked.RefundedAt = null;
+        tracked.RefundReason = null;
+
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
 
@@ -1471,6 +1480,9 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         // These were soft-deleted during cancel/suspend fallback and need to be recovered
         await _overrideRepo.UndeleteByTenantAsync(tenantId, ct);
 
+        // ── IMPORTANT: Flush undelete to DB so pricing query sees restored overrides ──
+        await _unitOfWork.SaveChangesAsync(ct);
+
         // ── CALCULATE PRICING for the restored edition (now includes restored overrides) ──
         var restorePricing = await _pricingService.CalculateAsync(
             originalEdition.Id,
@@ -1503,6 +1515,11 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             TotalAmount = restorePricing.TotalAmount,
             TotalAmountUsd = restorePricing.TotalAmountUsd,
             ExchangeRateToUsd = restorePricing.ExchangeRateToUsd,
+            // ── Preserve Promotion (carried forward from the original subscription before fallback) ──
+            AppliedPromotionId = trackedFallback?.AppliedPromotionId,
+            AppliedPromoCode = trackedFallback?.AppliedPromoCode,
+            AppliedPromotionName = trackedFallback?.AppliedPromotionName,
+            PromotionDiscount = trackedFallback?.PromotionDiscount ?? 0m,
             // NO downgrade fields — clean restoration
         };
 
@@ -1648,6 +1665,9 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
 
                     // ── Soft-delete overrides AND their cost adjustments (tracked, not AsNoTracking) ──
                     await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
+
+                    // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
+                    await _unitOfWork.SaveChangesAsync(ct);
 
                     // Calculate pricing for the fallback edition
                     var cfbPricing = await _pricingService.CalculateAsync(

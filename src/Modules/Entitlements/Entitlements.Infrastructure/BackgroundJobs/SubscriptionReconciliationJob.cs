@@ -69,6 +69,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 scope.ServiceProvider.GetRequiredService<IFeatureOverrideRepository>();
             var pricingService =
                 scope.ServiceProvider.GetRequiredService<ISubscriptionPricingService>();
+            var dbContext = 
+                scope.ServiceProvider.GetRequiredService<Persistence.EntitlementsDbContext>();
 
             // Find all trialing subscriptions that have passed their trial end date
             var trialingSubscriptions = await subscriptionRepo.GetExpiredSubscriptionsAsync(
@@ -105,6 +107,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                         hierarchyService,
                         overrideRepo,
                         pricingService,
+                        dbContext,
                         ct
                     );
 
@@ -132,6 +135,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     hierarchyService,
                     overrideRepo,
                     pricingService,
+                    dbContext,
                     ct
                 );
 
@@ -144,8 +148,6 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             // Save all changes
             if (expired > 0 || graceStarted > 0 || downgraded > 0)
             {
-                var dbContext =
-                    scope.ServiceProvider.GetRequiredService<Persistence.EntitlementsDbContext>();
                 await dbContext.SaveChangesAsync(ct);
             }
 
@@ -180,6 +182,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         ITenantHierarchyService hierarchyService,
         IFeatureOverrideRepository overrideRepo,
         ISubscriptionPricingService pricingService,
+        Persistence.EntitlementsDbContext dbContext,
         CancellationToken ct
     )
     {
@@ -199,6 +202,9 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
                 // Soft-delete overrides — they belong to the old edition
                 await overrideRepo.SoftDeleteByTenantAsync(sub.TenantId, ct);
+
+                // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
+                await dbContext.SaveChangesAsync(ct);
 
                 // Calculate pricing for fallback edition
                 var fallbackPricing = await pricingService.CalculateAsync(

@@ -30,6 +30,8 @@ public sealed class SubscriptionExportData
     public int CanceledCount { get; init; }
     public decimal TotalMRR { get; init; }
     public decimal TotalRevenue { get; init; }
+    public decimal TotalRefunded { get; init; }
+    public decimal NetRevenue { get; init; }
 
     // ─── Distribution Analytics ───────────────────────────
     public IReadOnlyList<StatusDistribution> StatusDistribution { get; init; } = [];
