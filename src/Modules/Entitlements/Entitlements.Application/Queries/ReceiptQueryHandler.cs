@@ -54,10 +54,11 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         if (tenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
 
-        // ── 1. Fetch subscription ──
-        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        // ── 1. Fetch subscription (most recent, regardless of status) ──
+        var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+        var subscription = allSubs.FirstOrDefault(); // Already ordered by CreatedAt DESC
         if (subscription == null)
-            return Error.NotFound(ErrorCodes.NotFound, "No active subscription found.");
+            return Error.NotFound(ErrorCodes.NotFound, "No subscription found for this tenant.");
 
         // ── 2. Fetch tenant ──
         var tenant = await _tenantRepo.GetByIdAsync(tenantId, ct);

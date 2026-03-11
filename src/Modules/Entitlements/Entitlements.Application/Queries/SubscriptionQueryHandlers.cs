@@ -107,7 +107,7 @@ public sealed class GetAllSubscriptionsQueryHandler
         CancellationToken ct
     )
     {
-        var subscriptions = await _subscriptionRepo.GetAllActiveAsync(ct);
+        var subscriptions = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
 
         // Batch-resolve tenant names to avoid N+1
         var tenantIds = subscriptions.Select(s => s.TenantId).Distinct().ToList();
@@ -134,7 +134,11 @@ public sealed class GetAllSubscriptionsQueryHandler
                 BaseAmount: s.BaseAmount,
                 AdjustmentAmount: s.AdjustmentAmount,
                 AppliedPromotionName: s.AppliedPromotionName,
-                PromotionDiscount: s.PromotionDiscount
+                PromotionDiscount: s.PromotionDiscount,
+                RefundType: s.RefundType.ToString(),
+                RefundAmount: s.RefundAmount > 0 ? s.RefundAmount : null,
+                RefundedAt: s.RefundedAt,
+                RefundReason: s.RefundReason
             ))
             .ToList();
 

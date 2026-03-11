@@ -35,5 +35,10 @@ public sealed record GlobalSubscriptionItem(
     decimal AdjustmentAmount,
     // ── Promotion ──
     string? AppliedPromotionName,
-    decimal PromotionDiscount
+    decimal PromotionDiscount,
+    // ── Refund ──
+    string? RefundType,
+    decimal? RefundAmount,
+    DateTime? RefundedAt,
+    string? RefundReason
 );

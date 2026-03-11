@@ -49,8 +49,8 @@ public sealed class ExportSubscriptionsQueryHandler
                 new Error("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
-        // Fetch all active subscriptions
-        var subscriptions = await _subscriptionRepo.GetAllActiveAsync(ct);
+        // Fetch all subscriptions (including canceled/suspended/expired)
+        var subscriptions = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
 
         // ── Apply filters ────────────────────────────────────────
         var filtered = subscriptions.AsEnumerable();
@@ -135,7 +135,10 @@ public sealed class ExportSubscriptionsQueryHandler
                         CreatedAt: s.CreatedAt,
                         DaysUntilExpiry: s.EndDate.HasValue
                             ? (int)Math.Ceiling((s.EndDate.Value - now2).TotalDays)
-                            : null
+                            : null,
+                        RefundType: s.RefundType.ToString(),
+                        RefundAmount: s.RefundAmount > 0 ? s.RefundAmount : (decimal?)null,
+                        RefundedAt: s.RefundedAt
                     )
             )
             .ToList();

@@ -413,9 +413,13 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "Discount %",
             "Start Date",
             "End Date",
+            "Days Left",
             "Downgraded",
             "Expiry Behavior",
             "Created",
+            "Refund Type",
+            "Refund Amount",
+            "Refund Date",
         };
 
         for (int i = 0; i < headers.Length; i++)
@@ -461,6 +465,10 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(row, 16).Value = r.IsDowngraded ? "Yes" : "No";
             ws.Cell(row, 17).Value = r.ExpiryBehavior;
             ws.Cell(row, 18).Value = r.CreatedAt.ToString("yyyy-MM-dd HH:mm");
+            ws.Cell(row, 19).Value = r.RefundType ?? "None";
+            ws.Cell(row, 20).Value = r.RefundAmount.HasValue ? r.RefundAmount.Value : 0;
+            ws.Cell(row, 20).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 21).Value = r.RefundedAt?.ToString("yyyy-MM-dd") ?? "—";
 
             // Status colors
             var (bg, fg) = r.Status switch
@@ -603,6 +611,9 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "Downgraded",
             "On Expiry",
             "Created",
+            "Refund Type",
+            "Refund Amount",
+            "Refund Date",
         };
         sb.AppendLine(string.Join(",", headers.Select(Esc)));
 
@@ -632,6 +643,9 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                         Esc(r.IsDowngraded ? "Yes" : "No"),
                         Esc(r.ExpiryBehavior),
                         Esc(r.CreatedAt.ToString("yyyy-MM-dd HH:mm")),
+                        Esc(r.RefundType ?? "None"),
+                        Esc(r.RefundAmount?.ToString("F2") ?? ""),
+                        Esc(r.RefundedAt?.ToString("yyyy-MM-dd") ?? ""),
                     }
                 )
             );

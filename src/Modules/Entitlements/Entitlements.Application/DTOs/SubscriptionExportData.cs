@@ -57,7 +57,11 @@ public sealed record SubscriptionExportRow(
     bool IsDowngraded,
     string ExpiryBehavior,
     DateTime CreatedAt,
-    int? DaysUntilExpiry
+    int? DaysUntilExpiry,
+    // ── Refund ──
+    string? RefundType,
+    decimal? RefundAmount,
+    DateTime? RefundedAt
 );
 
 public sealed record StatusDistribution(string Status, int Count, double Percentage);

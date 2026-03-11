@@ -65,6 +65,10 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 scope.ServiceProvider.GetRequiredService<IQuotaCounterProvisioner>();
             var hierarchyService =
                 scope.ServiceProvider.GetRequiredService<ITenantHierarchyService>();
+            var overrideRepo =
+                scope.ServiceProvider.GetRequiredService<IFeatureOverrideRepository>();
+            var pricingService =
+                scope.ServiceProvider.GetRequiredService<ISubscriptionPricingService>();
 
             // Find all trialing subscriptions that have passed their trial end date
             var trialingSubscriptions = await subscriptionRepo.GetExpiredSubscriptionsAsync(
@@ -99,6 +103,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                         resourceCountProvider,
                         quotaProvisioner,
                         hierarchyService,
+                        overrideRepo,
+                        pricingService,
                         ct
                     );
 
@@ -124,6 +130,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     resourceCountProvider,
                     quotaProvisioner,
                     hierarchyService,
+                    overrideRepo,
+                    pricingService,
                     ct
                 );
 
@@ -170,6 +178,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         ITenantResourceCountProvider? resourceCountProvider,
         IQuotaCounterProvisioner quotaProvisioner,
         ITenantHierarchyService hierarchyService,
+        IFeatureOverrideRepository overrideRepo,
+        ISubscriptionPricingService pricingService,
         CancellationToken ct
     )
     {
@@ -186,6 +196,18 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 // Cancel current subscription
                 sub.Status = SubscriptionStatus.Expired;
                 sub.EndDate = now;
+
+                // Soft-delete overrides — they belong to the old edition
+                await overrideRepo.SoftDeleteByTenantAsync(sub.TenantId, ct);
+
+                // Calculate pricing for fallback edition
+                var fallbackPricing = await pricingService.CalculateAsync(
+                    fallbackEdition.Id,
+                    sub.Currency,
+                    SubscriptionType.Lifetime,
+                    sub.TenantId,
+                    ct
+                );
 
                 // Create new Lifetime subscription on fallback edition
                 var fallbackSub = new TenantSubscription
@@ -204,6 +226,13 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     DowngradedFromType = sub.DowngradedFromType ?? sub.Type,
                     DowngradedFromEndDate = sub.DowngradedFromEndDate ?? sub.EndDate,
                     DowngradedAt = sub.DowngradedAt ?? now,
+                    // Pricing for fallback edition
+                    Currency = fallbackPricing.Currency,
+                    BaseAmount = fallbackPricing.BaseAmount,
+                    AdjustmentAmount = fallbackPricing.AdjustmentAmount,
+                    TotalAmount = fallbackPricing.TotalAmount,
+                    TotalAmountUsd = fallbackPricing.TotalAmountUsd,
+                    ExchangeRateToUsd = fallbackPricing.ExchangeRateToUsd,
                 };
 
                 await subscriptionRepo.AddAsync(fallbackSub, ct);
@@ -275,6 +304,9 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         // No fallback available or ExpiryBehavior == Suspend → expire normally
         sub.Status = SubscriptionStatus.Expired;
         sub.EndDate = now;
+
+        // Soft-delete overrides to prevent stale data leaking into future subscriptions
+        await overrideRepo.SoftDeleteByTenantAsync(sub.TenantId, ct);
 
         featureCache.InvalidateTenant(sub.TenantId);
 

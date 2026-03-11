@@ -66,4 +66,10 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// Used for dashboard KPI calculations (MRR, subscriber counts).
     /// </summary>
     Task<IReadOnlyList<TenantSubscription>> GetAllActiveAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get ALL subscriptions across all tenants regardless of status (Active, Trialing, Suspended, Canceled, Expired).
+    /// Used for global overview, exports, and KPI calculations that need full lifecycle data.
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetAllSubscriptionsAsync(CancellationToken ct = default);
 }

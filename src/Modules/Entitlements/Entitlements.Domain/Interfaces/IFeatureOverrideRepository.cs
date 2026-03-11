@@ -39,4 +39,11 @@ public interface IFeatureOverrideRepository : IRepository<TenantFeatureOverride,
     /// Returns the number of overrides that were soft-deleted.
     /// </summary>
     Task<int> SoftDeleteByTenantAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Un-deletes ALL soft-deleted overrides (and their cost adjustments) for a tenant.
+    /// Used when resuming/restoring from a downgrade to recover override pricing.
+    /// Returns the number of overrides that were restored.
+    /// </summary>
+    Task<int> UndeleteByTenantAsync(Guid tenantId, CancellationToken ct = default);
 }

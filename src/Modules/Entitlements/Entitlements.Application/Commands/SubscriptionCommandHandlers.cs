@@ -512,6 +512,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     private readonly IOverflowPolicyExecutor _overflowExecutor;
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IEditionPromotionRepository _promoRepo;
+    private readonly IFeatureOverrideRepository _overrideRepo;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -530,7 +531,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         IQuotaCounterProvisioner quotaProvisioner,
         IOverflowPolicyExecutor overflowExecutor,
         ISubscriptionPricingService pricingService,
-        IEditionPromotionRepository promoRepo
+        IEditionPromotionRepository promoRepo,
+        IFeatureOverrideRepository overrideRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -550,6 +552,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         _overflowExecutor = overflowExecutor;
         _pricingService = pricingService;
         _promoRepo = promoRepo;
+        _overrideRepo = overrideRepo;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -646,6 +649,9 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 trackedOld.Status = SubscriptionStatus.Canceled;
                 trackedOld.EndDate = DateTime.UtcNow;
             }
+
+            // ── Soft-delete old overrides — they belong to the old edition's features ──
+            await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
         }
         // If no active subscription (e.g. after cancel), we just assign a fresh one
 
@@ -655,7 +661,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             trialDurationDays: newEdition.TrialDurationDays
         );
 
-        // ── CALCULATE PRICING ──
+        // ── CALCULATE PRICING (after override cleanup so stale overrides don't leak) ──
         var effectiveCurrency =
             request.Currency ?? currentBase?.Currency ?? Core.Domain.Enums.Currency.USD;
         var pricing = await _pricingService.CalculateAsync(
@@ -1321,6 +1327,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
     private readonly ILocalizer _l;
     private readonly ILogger<ResumeSubscriptionCommandHandler> _logger;
     private readonly ISubscriptionPricingService _pricingService;
+    private readonly IFeatureOverrideRepository _overrideRepo;
 
     public ResumeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -1331,7 +1338,8 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         IPublisher publisher,
         ILocalizer localizer,
         ILogger<ResumeSubscriptionCommandHandler> logger,
-        ISubscriptionPricingService pricingService
+        ISubscriptionPricingService pricingService,
+        IFeatureOverrideRepository overrideRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -1343,6 +1351,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         _l = localizer;
         _logger = logger;
         _pricingService = pricingService;
+        _overrideRepo = overrideRepo;
     }
 
     public async Task<Result> Handle(ResumeSubscriptionCommand request, CancellationToken ct)
@@ -1458,7 +1467,11 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             trackedFallback.EndDate = DateTime.UtcNow;
         }
 
-        // ── CALCULATE PRICING for the restored edition ──
+        // ── UNDELETE soft-deleted overrides before pricing ──
+        // These were soft-deleted during cancel/suspend fallback and need to be recovered
+        await _overrideRepo.UndeleteByTenantAsync(tenantId, ct);
+
+        // ── CALCULATE PRICING for the restored edition (now includes restored overrides) ──
         var restorePricing = await _pricingService.CalculateAsync(
             originalEdition.Id,
             fallbackSub.Currency,
@@ -1791,6 +1804,7 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
     private readonly IFeatureCache _featureCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly IFeatureOverrideRepository _overrideRepo;
 
     public RevokeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -1798,7 +1812,8 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         IPublisher publisher,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureOverrideRepository overrideRepo
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -1807,6 +1822,7 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         _featureCache = featureCache;
         _publisher = publisher;
         _l = localizer;
+        _overrideRepo = overrideRepo;
     }
 
     public async Task<Result> Handle(RevokeSubscriptionCommand request, CancellationToken ct)
@@ -1828,10 +1844,21 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         subscription.Status = SubscriptionStatus.Canceled;
         subscription.EndDate = DateTime.UtcNow;
 
+        // ── Soft-delete all tenant overrides AND their cost adjustments ──
+        await _overrideRepo.SoftDeleteByTenantAsync(subscription.TenantId, ct);
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Invalidate feature cache for the tenant
         _featureCache.InvalidateTenant(subscription.TenantId);
+
+        // Publish cancel event to deactivate admins
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionCanceledEvent>(
+                new SubscriptionCanceledEvent(TenantId: subscription.TenantId, Reason: "Revoked")
+            ),
+            ct
+        );
 
         // Publish event to clear permissions
         await _publisher.Publish(

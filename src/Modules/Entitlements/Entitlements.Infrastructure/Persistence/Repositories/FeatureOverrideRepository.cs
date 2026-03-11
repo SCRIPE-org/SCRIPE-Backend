@@ -95,4 +95,30 @@ public class FeatureOverrideRepository
 
         return overrides.Count;
     }
+
+    /// <inheritdoc />
+    public async Task<int> UndeleteByTenantAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        // Find all SOFT-DELETED overrides for this tenant (IsDeleted == true)
+        var deletedOverrides = await DbSet
+            .Include(o => o.CostAdjustment)
+            .Where(o => o.TenantId == tenantId && o.IsDeleted)
+            .ToListAsync(ct);
+
+        foreach (var ovr in deletedOverrides)
+        {
+            ovr.IsDeleted = false;
+            ovr.DeletedAt = null;
+
+            // Also restore the linked cost adjustment if it was soft-deleted
+            if (ovr.CostAdjustment != null && ovr.CostAdjustment.IsDeleted)
+            {
+                ovr.CostAdjustment.IsDeleted = false;
+                ovr.CostAdjustment.DeletedAt = null;
+            }
+        }
+
+        return deletedOverrides.Count;
+    }
 }
+
