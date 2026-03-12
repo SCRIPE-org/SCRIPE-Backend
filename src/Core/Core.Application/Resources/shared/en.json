@@ -155,7 +155,8 @@
             "notification": "Notification",
             "userGroup": "User Group",
             "identityProvider": "Identity Provider",
-            "oauthApplication": "OAuth Application"
+            "oauthApplication": "OAuth Application",
+            "subscription": "Subscription"
       },
       "fields": {
             "username": "Username",

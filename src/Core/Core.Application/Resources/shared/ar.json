@@ -155,7 +155,8 @@
             "notification": "الإشعار",
             "userGroup": "مجموعة المستخدمين",
             "identityProvider": "موفر الهوية",
-            "oauthApplication": "تطبيق OAuth"
+            "oauthApplication": "تطبيق OAuth",
+            "subscription": "الاشتراك"
       },
       "fields": {
             "username": "اسم المستخدم",

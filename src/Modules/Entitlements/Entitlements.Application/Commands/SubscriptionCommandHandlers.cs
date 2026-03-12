@@ -126,11 +126,12 @@ internal static class SubscriptionDateHelper
         if (refundType == RefundType.Full)
             return sub.TotalAmount;
 
-        // ProRata: use custom amount if provided, otherwise auto-calculate
         if (customAmount.HasValue && customAmount.Value > 0)
         {
-            // Clamp to TotalAmount — can never refund more than what was paid
-            return Math.Min(Math.Round(customAmount.Value, 2), sub.TotalAmount);
+            // Do not clamp to TotalAmount. Admins can grant arbitrary custom refunds 
+            // (e.g. courtesy credits or compensating for other factors) even if
+            // TotalAmount is $0.
+            return Math.Round(customAmount.Value, 2);
         }
 
         return CalculateProRataRefund(sub, originalEndDate);
