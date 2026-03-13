@@ -2,7 +2,10 @@
   "validation": {
     "required": "{field} مطلوب",
     "maxLength": "{field} يجب ألا يتجاوز {max} حرف",
-    "minLength": "{field} يجب أن يكون على الأقل {min} حرف"
+    "minLength": "{field} يجب أن يكون على الأقل {min} حرف",
+    "invalidEnum": "{field} يحتوي على قيمة غير صالحة",
+    "futureDate": "{field} يجب أن يكون تاريخاً مستقبلياً",
+    "positiveNumber": "{field} يجب أن يكون رقماً موجباً"
   },
   "entity": {
     "notFound": "{entity} غير موجود",
@@ -11,12 +14,31 @@
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
   },
+  "error": {
+    "invalidTenantId": "معرّف المستأجر غير صالح."
+  },
   "subscription": {
     "renewSuccess": "تم تجديد الاشتراك بنجاح",
     "convertSuccess": "تم تحويل الفترة التجريبية إلى اشتراك مدفوع",
     "suspendSuccess": "تم تعليق الاشتراك",
     "resumeSuccess": "تم استئناف الاشتراك",
-    "cancelSuccess": "تم إلغاء الاشتراك"
+    "cancelSuccess": "تم إلغاء الاشتراك",
+    "cannotRenewInactive": "لا يمكن تجديد اشتراك غير نشط أو تجريبي.",
+    "cannotRenewAsTrial": "لا يمكن التجديد كاشتراك تجريبي.",
+    "cannotConvertToTrial": "لا يمكن التحويل إلى اشتراك تجريبي."
+  },
+  "fields": {
+    "tenantId": "معرّف المستأجر",
+    "editionId": "معرّف الإصدار",
+    "subscriptionId": "معرّف الاشتراك",
+    "subscriptionType": "نوع الاشتراك",
+    "expiryBehavior": "سلوك انتهاء الصلاحية",
+    "currency": "العملة",
+    "promoCode": "كود العرض",
+    "endDate": "تاريخ الانتهاء",
+    "reason": "السبب",
+    "refundType": "نوع الاسترداد",
+    "refundAmount": "مبلغ الاسترداد"
   },
   "PromoCode": {
     "Invalid": "كود العرض الذي أدخلته غير صالح.",

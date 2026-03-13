@@ -98,6 +98,7 @@ public class SubscriptionsController : ControllerBase
             tenantId,
             request.EditionId,
             request.Type,
+            request.ExpiryBehavior,
             request.Currency,
             request.PromoCode,
             request.PromotionId

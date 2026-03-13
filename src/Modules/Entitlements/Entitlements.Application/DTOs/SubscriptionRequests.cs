@@ -39,6 +39,9 @@ public sealed record ChangeEditionRequest
     /// <summary>Type of subscription for the new edition (Monthly, Yearly, Trial, Lifetime).</summary>
     public SubscriptionType Type { get; init; } = SubscriptionType.Lifetime;
 
+    /// <summary>What happens on expiry (Fallback or Suspend). Default: Fallback.</summary>
+    public ExpiryBehavior ExpiryBehavior { get; init; } = ExpiryBehavior.Fallback;
+
     /// <summary>Optional currency override. If null, keeps the current subscription currency.</summary>
     public Currency? Currency { get; init; }
 

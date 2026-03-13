@@ -142,7 +142,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Timestamp");
 
-                    b.ToTable("AuditLogs", (string)null);
+                    b.ToTable("AuditLogs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.MessageTemplate", b =>
@@ -265,7 +265,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("MessageTemplates", (string)null);
+                    b.ToTable("MessageTemplates");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
@@ -308,7 +308,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("UserId", "Channel", "Category")
                         .IsUnique();
 
-                    b.ToTable("NotificationPreferences", (string)null);
+                    b.ToTable("NotificationPreferences");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.SentEmailLog", b =>
@@ -439,7 +439,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("SentByAdminId");
 
-                    b.ToTable("SentEmailLogs", (string)null);
+                    b.ToTable("SentEmailLogs");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.UserNotification", b =>
@@ -508,7 +508,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("UserId", "IsRead", "CreatedAt");
 
-                    b.ToTable("UserNotifications", (string)null);
+                    b.ToTable("UserNotifications");
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookDeliveryLog", b =>
@@ -728,6 +728,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
+
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("DeactivationReason");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
@@ -1105,7 +1110,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("ProviderName", "ProviderKey")
                         .IsUnique();
 
-                    b.ToTable("ExternalLogins", (string)null);
+                    b.ToTable("ExternalLogins");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.IdentityProvider", b =>
@@ -1272,7 +1277,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.ToTable("IdentityProviders", (string)null);
+                    b.ToTable("IdentityProviders");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>
@@ -1530,7 +1535,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("OAuthApplications", (string)null);
+                    b.ToTable("OAuthApplications");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OtpCode", b =>
@@ -2283,7 +2288,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL AND [AdminId] IS NOT NULL");
 
-                    b.ToTable("TenantMenuOverrides", (string)null);
+                    b.ToTable("TenantMenuOverrides");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.TenantPermission", b =>
@@ -2478,7 +2483,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TenantSettings", (string)null);
+                    b.ToTable("TenantSettings");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.User", b =>

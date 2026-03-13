@@ -894,6 +894,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("base_amount");
 
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("concurrency_stamp");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -979,6 +984,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Property<decimal>("PromotionDiscount")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("promotion_discount");
+
+                    b.Property<DateTime?>("PromotionExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("promotion_expires_at");
 
                     b.Property<decimal>("RefundAmount")
                         .HasColumnType("decimal(18,2)")

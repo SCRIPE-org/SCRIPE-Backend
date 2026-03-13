@@ -894,6 +894,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("BaseAmount");
 
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ConcurrencyStamp");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -979,6 +984,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<decimal>("PromotionDiscount")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("PromotionDiscount");
+
+                    b.Property<DateTime?>("PromotionExpiresAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PromotionExpiresAt");
 
                     b.Property<decimal>("RefundAmount")
                         .HasColumnType("decimal(18,2)")

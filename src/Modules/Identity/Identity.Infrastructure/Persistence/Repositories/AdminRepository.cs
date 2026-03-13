@@ -255,6 +255,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         bool isActive,
         string? search = null,
         bool? currentStatus = null,
+        string? deactivationReason = null,
+        string? deactivationReasonFilter = null,
         CancellationToken ct = default
     )
     {
@@ -277,9 +279,15 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 query = query.Where(new AdminStatusSpec(currentStatus.Value));
         }
 
-        // Use ExecuteUpdateAsync for efficient bulk update
+        // H1: Filter by deactivation reason (e.g., only reactivate admins deactivated by subscription)
+        if (!string.IsNullOrEmpty(deactivationReasonFilter))
+            query = query.Where(a => a.DeactivationReason == deactivationReasonFilter);
+
+        // H1: Set/clear DeactivationReason alongside IsActive
         return await query.ExecuteUpdateAsync(
-            setters => setters.SetProperty(a => a.IsActive, isActive),
+            setters => setters
+                .SetProperty(a => a.IsActive, isActive)
+                .SetProperty(a => a.DeactivationReason, isActive ? null : deactivationReason),
             ct
         );
     }

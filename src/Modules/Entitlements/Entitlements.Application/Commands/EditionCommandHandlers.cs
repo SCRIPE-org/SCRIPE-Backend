@@ -407,18 +407,21 @@ public sealed class DeleteEditionCommandHandler : ICommandHandler<DeleteEditionC
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionRepository _subscriptionRepo;
 
     public DeleteEditionCommandHandler(
         IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionRepository subscriptionRepo
     )
     {
         _editionRepo = editionRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _subscriptionRepo = subscriptionRepo;
     }
 
     public async Task<Result> Handle(DeleteEditionCommand request, CancellationToken ct)
@@ -433,6 +436,14 @@ public sealed class DeleteEditionCommandHandler : ICommandHandler<DeleteEditionC
         var edition = await _editionRepo.GetByIdAsync(id, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        // B3: Block deletion if there are active subscriptions on this edition
+        var activeSubs = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(id, ct);
+        if (activeSubs.Count > 0)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                $"Cannot delete this edition — {activeSubs.Count} active subscription(s) are still using it. Cancel or migrate them first."
+            );
 
         // Check if this edition is referenced as a fallback by another edition
         var isReferencedAsFallback = await _editionRepo.ExistsAsync(

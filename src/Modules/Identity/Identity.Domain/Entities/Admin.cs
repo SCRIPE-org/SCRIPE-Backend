@@ -56,6 +56,14 @@ public class Admin : AggregateRoot<Guid>
     /// </summary>
     public bool IsLastSuperAdminInTenant { get; set; }
 
+    /// <summary>
+    /// H1: Tracks WHY an admin was deactivated. Used by Resume to only reactivate
+    /// subscription-deactivated admins (not manually-deactivated ones).
+    /// Null = never deactivated or unknown legacy reason.
+    /// </summary>
+    [MaxLength(50)]
+    public string? DeactivationReason { get; set; }
+
     public DateTime? LastLoginAt { get; set; }
 
     public int FailedLoginAttempts { get; set; }

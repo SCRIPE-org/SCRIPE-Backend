@@ -894,6 +894,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("BASEAMOUNT");
 
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONCURRENCYSTAMP");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");
@@ -979,6 +984,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<decimal>("PromotionDiscount")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("PROMOTIONDISCOUNT");
+
+                    b.Property<DateTime?>("PromotionExpiresAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROMOTIONEXPIRESAT");
 
                     b.Property<decimal>("RefundAmount")
                         .HasColumnType("decimal(18,2)")

@@ -35,7 +35,8 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
             request.IsActive,
             request.Search,
             request.CurrentStatus,
-            ct
+            deactivationReason: request.IsActive ? null : "Manual", // H1: manual deactivation
+            ct: ct
         );
 
         // Invalidate all caches on bulk deactivation (individual IDs not available)

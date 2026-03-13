@@ -34,7 +34,8 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
                         || s.Type == SubscriptionType.Monthly
                         || s.Type == SubscriptionType.Yearly
                     )
-                    && s.Status == SubscriptionStatus.Active
+                    // B4: include Trialing so handlers can find trial subscriptions
+                    && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
                     && !s.IsDeleted,
                 ct
             );
@@ -114,7 +115,8 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .Include(s => s.Edition)
             .ThenInclude(e => e.FallbackEdition)
             .Where(s =>
-                (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
+                // E3: include Suspended so reconciliation handles suspended subs whose grace expired
+                (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing || s.Status == SubscriptionStatus.Suspended)
                 && s.GracePeriodEndsAt.HasValue
                 && s.GracePeriodEndsAt.Value <= asOfUtc
                 && !s.IsDeleted

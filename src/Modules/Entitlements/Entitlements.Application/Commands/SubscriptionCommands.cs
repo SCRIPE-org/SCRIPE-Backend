@@ -27,6 +27,7 @@ public sealed record ChangeEditionCommand(
     string TenantId,
     string NewEditionId,
     SubscriptionType NewType,
+    ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback, // G3: configurable expiry behavior
     Currency? Currency = null,
     string? PromoCode = null,
     string? PromotionId = null

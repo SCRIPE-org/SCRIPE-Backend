@@ -197,7 +197,10 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             if (fallbackEdition != null && !fallbackEdition.IsDeleted && !fallbackEdition.IsRetired)
             {
                 // Cancel current subscription
+                // A6: Save original EndDate BEFORE mutation for downgrade tracking
+                var originalEndDate = sub.EndDate;
                 sub.Status = SubscriptionStatus.Expired;
+                sub.IsActive = false; // G2: mark inactive on expiry
                 sub.EndDate = now;
 
                 // Soft-delete overrides — they belong to the old edition
@@ -230,7 +233,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     // Downgrade tracking (?? preserves original plan through cascading downgrades)
                     DowngradedFromEditionId = sub.DowngradedFromEditionId ?? sub.EditionId,
                     DowngradedFromType = sub.DowngradedFromType ?? sub.Type,
-                    DowngradedFromEndDate = sub.DowngradedFromEndDate ?? sub.EndDate,
+                    DowngradedFromEndDate = sub.DowngradedFromEndDate ?? originalEndDate, // A6: use original, not mutated
                     DowngradedAt = sub.DowngradedAt ?? now,
                     // Pricing for fallback edition
                     Currency = fallbackPricing.Currency,
@@ -314,6 +317,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
         // No fallback available or ExpiryBehavior == Suspend → expire normally
         sub.Status = SubscriptionStatus.Expired;
+        sub.IsActive = false; // G2: mark inactive on expiry
         sub.EndDate = now;
 
         // Soft-delete overrides to prevent stale data leaking into future subscriptions

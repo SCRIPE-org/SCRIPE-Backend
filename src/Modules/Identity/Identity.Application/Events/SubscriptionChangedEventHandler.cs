@@ -61,7 +61,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 tenant.EditionName = @event.EditionName;
                 tenant.EditionEndDate = @event.EndDate;
                 _tenantRepository.Update(tenant);
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                // H5: Deferred save — all changes committed at end of handler in single transaction
             }
 
             var enabledModules = @event

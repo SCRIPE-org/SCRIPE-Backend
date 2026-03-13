@@ -42,6 +42,8 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// <param name="isActive">Target status</param>
     /// <param name="search">Optional search filter (when ids is null)</param>
     /// <param name="currentStatus">Optional current status filter (when ids is null)</param>
+    /// <param name="deactivationReason">Reason for deactivation (if isActive is false)</param>
+    /// <param name="deactivationReasonFilter">Filter by existing deactivation reason</param>
     /// <param name="ct">Cancellation token</param>
     /// <returns>Number of affected records</returns>
     Task<int> BulkUpdateStatusAsync(
@@ -49,6 +51,8 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         bool isActive,
         string? search = null,
         bool? currentStatus = null,
+        string? deactivationReason = null,
+        string? deactivationReasonFilter = null,
         CancellationToken ct = default
     );
 

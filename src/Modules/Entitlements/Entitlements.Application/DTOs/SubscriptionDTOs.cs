@@ -60,6 +60,7 @@ public sealed record SubscriptionListResponse(
     decimal AdjustmentAmount,
     decimal TotalAmount,
     decimal TotalAmountUsd,
+    decimal ExchangeRateToUsd, // C4: was missing from list DTO
     // ── Promotion ──
     string? AppliedPromotionName,
     decimal PromotionDiscount,

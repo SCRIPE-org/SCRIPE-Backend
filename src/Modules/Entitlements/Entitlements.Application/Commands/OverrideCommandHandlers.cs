@@ -148,8 +148,9 @@ public sealed class SetFeatureOverrideCommandHandler
         if (tracked != null)
         {
             tracked.AdjustmentAmount = pricing.AdjustmentAmount;
+            tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd; // A5: use fresh exchange rate
             tracked.TotalAmount = Math.Max(0, pricing.TotalAmount - tracked.PromotionDiscount);
-            tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
+            tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * pricing.ExchangeRateToUsd, 2);
             await _unitOfWork.SaveChangesAsync(ct);
         }
     }
@@ -257,8 +258,9 @@ public sealed class RemoveFeatureOverrideCommandHandler
         if (tracked != null)
         {
             tracked.AdjustmentAmount = pricing.AdjustmentAmount;
+            tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd; // A5: use fresh exchange rate
             tracked.TotalAmount = Math.Max(0, pricing.TotalAmount - tracked.PromotionDiscount);
-            tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
+            tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * pricing.ExchangeRateToUsd, 2);
             await _unitOfWork.SaveChangesAsync(ct);
         }
     }

@@ -49,7 +49,7 @@ public sealed class SubscriptionSuspendedEventHandler
         // 1. Deactivate all active admins for this tenant
         var (admins, _) = await _adminRepository.GetPagedAsync(
             page: 1,
-            pageSize: 10000,
+            pageSize: int.MaxValue, // H2: no artificial ceiling
             isActive: true,
             accessibleTenantIds: new[] { @event.TenantId },
             ct: ct
@@ -61,6 +61,7 @@ public sealed class SubscriptionSuspendedEventHandler
             var affected = await _adminRepository.BulkUpdateStatusAsync(
                 ids: adminIds,
                 isActive: false,
+                deactivationReason: "SubscriptionSuspended", // H1: track reason
                 ct: ct
             );
 
@@ -96,7 +97,7 @@ public sealed class SubscriptionSuspendedEventHandler
             // Deactivate all admins across all descendant tenants
             var (childAdmins, _) = await _adminRepository.GetPagedAsync(
                 page: 1,
-                pageSize: 100000,
+                pageSize: int.MaxValue, // H2: no artificial ceiling
                 isActive: true,
                 accessibleTenantIds: descendantIds.ToArray(),
                 ct: ct
@@ -108,6 +109,7 @@ public sealed class SubscriptionSuspendedEventHandler
                 var childAffected = await _adminRepository.BulkUpdateStatusAsync(
                     ids: childAdminIds,
                     isActive: false,
+                    deactivationReason: "SubscriptionSuspended", // H1: track reason
                     ct: ct
                 );
 
@@ -164,7 +166,7 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
         // 1. Reactivate all inactive admins for this tenant
         var (admins, _) = await _adminRepository.GetPagedAsync(
             page: 1,
-            pageSize: 10000,
+            pageSize: int.MaxValue, // H2: no artificial ceiling
             isActive: false,
             accessibleTenantIds: new[] { @event.TenantId },
             ct: ct
@@ -176,6 +178,7 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
             var affected = await _adminRepository.BulkUpdateStatusAsync(
                 ids: adminIds,
                 isActive: true,
+                deactivationReasonFilter: "SubscriptionSuspended", // H1: only reactivate subscription-deactivated admins
                 ct: ct
             );
 
@@ -222,7 +225,7 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
                 // Reactivate admins ONLY for tenants that were actually reactivated
                 var (childAdmins, _) = await _adminRepository.GetPagedAsync(
                     page: 1,
-                    pageSize: 100000,
+                    pageSize: int.MaxValue, // H2: no artificial ceiling
                     isActive: false,
                     accessibleTenantIds: reactivatedTenantIds.ToArray(),
                     ct: ct
@@ -234,6 +237,7 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
                     var childAffected = await _adminRepository.BulkUpdateStatusAsync(
                         ids: childAdminIds,
                         isActive: true,
+                        deactivationReasonFilter: "SubscriptionSuspended", // H1: only reactivate subscription-deactivated admins
                         ct: ct
                     );
 
@@ -316,9 +320,15 @@ public sealed class SubscriptionCanceledEventHandler
 
         // 2. Set Tenant.IsSuspended = true with reason (type = Canceled)
         var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
-        if (tenant != null && !tenant.IsSuspended)
+        if (tenant != null)
         {
-            tenant.Suspend(@event.Reason ?? "Subscription canceled.", "Canceled");
+            // H3: Clear stale edition info on cancellation
+            tenant.EditionName = null;
+            
+            if (!tenant.IsSuspended)
+            {
+                tenant.Suspend(@event.Reason ?? "Subscription canceled.", "Canceled");
+            }
             _tenantRepository.Update(tenant);
         }
 
@@ -340,7 +350,7 @@ public sealed class SubscriptionCanceledEventHandler
             // Deactivate all admins across all descendant tenants
             var (childAdmins, _) = await _adminRepository.GetPagedAsync(
                 page: 1,
-                pageSize: 100000,
+                pageSize: int.MaxValue, // H2: no artificial ceiling
                 accessibleTenantIds: descendantIds.ToArray(),
                 ct: ct
             );

@@ -19,7 +19,7 @@ public class SubscriptionMappingProfile : Profile
                         ctx.Mapper.Map<string>(src.Id),
                         ctx.Mapper.Map<string>(src.TenantId),
                         ctx.Mapper.Map<string>(src.EditionId),
-                        src.Edition.Name,
+                        src.Edition?.Name ?? "[Deleted Edition]",
                         src.Type.ToString(),
                         src.Status.ToString(),
                         src.StartDate,
@@ -27,7 +27,7 @@ public class SubscriptionMappingProfile : Profile
                         src.TrialEndsAt,
                         src.GracePeriodEndsAt,
                         src.ExpiryBehavior.ToString(),
-                        src.Edition.FallbackEdition != null
+                        src.Edition?.FallbackEdition != null
                             ? src.Edition.FallbackEdition.Name
                             : null,
                         src.DowngradedFromEditionId.HasValue,
@@ -65,13 +65,13 @@ public class SubscriptionMappingProfile : Profile
                         ctx.Mapper.Map<string>(src.Id),
                         ctx.Mapper.Map<string>(src.TenantId),
                         ctx.Mapper.Map<string>(src.EditionId),
-                        src.Edition.Name,
+                        src.Edition?.Name ?? "[Deleted Edition]",
                         src.Type.ToString(),
                         src.Status.ToString(),
                         src.StartDate,
                         src.EndDate,
                         src.ExpiryBehavior.ToString(),
-                        src.Edition.FallbackEdition != null
+                        src.Edition?.FallbackEdition != null
                             ? src.Edition.FallbackEdition.Name
                             : null,
                         src.DowngradedFromEditionId.HasValue,
@@ -85,6 +85,7 @@ public class SubscriptionMappingProfile : Profile
                         src.AdjustmentAmount,
                         src.TotalAmount,
                         src.TotalAmountUsd,
+                        src.ExchangeRateToUsd, // C4: was missing from list mapping
                         // ── Promotion ──
                         src.AppliedPromotionName,
                         src.PromotionDiscount,

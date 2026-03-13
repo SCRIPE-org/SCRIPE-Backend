@@ -2,7 +2,10 @@
   "validation": {
     "required": "{field} is required",
     "maxLength": "{field} must not exceed {max} characters",
-    "minLength": "{field} must be at least {min} characters"
+    "minLength": "{field} must be at least {min} characters",
+    "invalidEnum": "{field} has an invalid value",
+    "futureDate": "{field} must be a future date",
+    "positiveNumber": "{field} must be a positive number"
   },
   "entity": {
     "notFound": "{entity} not found",
@@ -11,12 +14,31 @@
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
   },
+  "error": {
+    "invalidTenantId": "Invalid tenant ID."
+  },
   "subscription": {
     "renewSuccess": "Subscription renewed successfully",
     "convertSuccess": "Trial converted to paid subscription",
     "suspendSuccess": "Subscription suspended",
     "resumeSuccess": "Subscription resumed",
-    "cancelSuccess": "Subscription canceled"
+    "cancelSuccess": "Subscription canceled",
+    "cannotRenewInactive": "Cannot renew a subscription that is not active or trialing.",
+    "cannotRenewAsTrial": "Cannot renew as a trial subscription.",
+    "cannotConvertToTrial": "Cannot convert to a trial subscription."
+  },
+  "fields": {
+    "tenantId": "Tenant ID",
+    "editionId": "Edition ID",
+    "subscriptionId": "Subscription ID",
+    "subscriptionType": "Subscription type",
+    "expiryBehavior": "Expiry behavior",
+    "currency": "Currency",
+    "promoCode": "Promo code",
+    "endDate": "End date",
+    "reason": "Reason",
+    "refundType": "Refund type",
+    "refundAmount": "Refund amount"
   },
   "PromoCode": {
     "Invalid": "The promo code you entered is invalid.",

@@ -98,6 +98,10 @@ Each tenant has a **subset** of all system permissions. Child tenants can only h
 - **Mechanism**: `[Timestamp] byte[] RowVersion`.
 - **Defense**: Prevents "Double Spending" of OTP codes by throwing `DbUpdateConcurrencyException`.
 
+- **Entity**: `TenantSubscription` (E1)
+- **Mechanism**: `[ConcurrencyCheck] Guid ConcurrencyStamp`.
+- **Defense**: Prevents race conditions (e.g., concurrent cancel + reconciliation) by detecting mid-air collisions. Stamp refreshed on every write.
+
 ### 2.7 Account Lockout
 
 - **Configurable via `SecurityOptions`**:
@@ -152,6 +156,9 @@ Each permission can be scoped:
 | `roles` | `view`, `create`, `update`, `delete`, `assign_permissions` |
 | `permissions` | `view` |
 | `tenants` | `view`, `create`, `update`, `delete`, `manage_permissions`, `cascade_delete` |
+| `subscriptions` | `view`, `create`, `update`, `delete` |
+| `editions` | `view`, `create`, `update`, `delete` |
+| `promotions` | `view`, `create`, `update`, `delete` |
 | `users` | `view`, `create`, `update`, `delete` |
 | `menus` | `view`, `create`, `update`, `delete` |
 | `audit` | `view`, `export` |
@@ -160,7 +167,33 @@ Each permission can be scoped:
 
 ---
 
-## 🌍 4. Localization (i18n)
+## 💎 4. Entitlements & Subscription Management
+
+### 4.1 Subscription Lifecycle
+
+Full lifecycle management: Assign → Renew → Suspend → Resume → Cancel → Expire. Each state transition publishes domain events consumed by the Identity module for admin activation/deactivation.
+
+### 4.2 Renewal — New Row Pattern (B2)
+
+Renewals create a **new `TenantSubscription` row** (Stripe pattern). The old subscription is marked `Expired`. This preserves a complete revenue audit trail per billing cycle.
+
+### 4.3 Promotion Expiry (A1)
+
+`PromotionExpiresAt` tracks when time-limited promotions expire. Calculated from `DurationDays` at subscription time. On renewal, expired promos are stripped — not carried forward.
+
+### 4.4 Cross-Module Integration (H1)
+
+`Admin.DeactivationReason` tracks why an admin was deactivated (`Manual`, `SubscriptionSuspended`, `SubscriptionExpired`). Resume only reactivates admins deactivated by subscription — manually-deactivated admins stay off.
+
+### 4.5 Input Validation (G1)
+
+All 8 subscription commands validated via FluentValidation with localized error messages (`ILocalizer`). Business rules include: can't renew as Trial, can't convert to Trial, positive refund amounts, and string length limits.
+
+See [Subscription Management](features/subscription-management.md) for full details.
+
+---
+
+## 🌍 5. Localization (i18n)
 
 - **Infrastructure**: `Microsoft.Extensions.Localization`.
 - **Resources**:
@@ -171,7 +204,7 @@ Each permission can be scoped:
 
 ---
 
-## 📋 5. Audit System
+## 📋 6. Audit System
 
 ### 5.1 Four-Source Audit Pipeline
 
@@ -192,7 +225,7 @@ Key fields: `Timestamp`, `EventType`, `Action`, `EntityType`, `EntityId`, `Admin
 
 ---
 
-## 📡 6. API Standards & Swagger
+## 📡 7. API Standards & Swagger
 
 ### 6.1 Error Responses
 
@@ -214,7 +247,7 @@ Key fields: `Timestamp`, `EventType`, `Action`, `EntityType`, `EntityId`, `Admin
 
 ---
 
-## 🛠️ 7. Developer Guide
+## 🛠️ 8. Developer Guide
 
 ### Adding a New Feature
 
@@ -236,3 +269,4 @@ See [tutorials](tutorials/) for step-by-step guides.
 - [Authorization](authorization.md) — Full RBAC reference
 - [Deep Analysis](deep-analysis.md) — Internal patterns & trade-offs
 - [Features](features/) — Individual feature documentation
+- [Subscription Management](features/subscription-management.md) — Full entitlements reference

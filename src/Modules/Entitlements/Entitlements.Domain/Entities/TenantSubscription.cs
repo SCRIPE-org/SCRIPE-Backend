@@ -99,6 +99,13 @@ public class TenantSubscription : AuditableEntity<Guid>
     [Column(TypeName = "decimal(18,2)")]
     public decimal PromotionDiscount { get; set; }
 
+    /// <summary>
+    /// A1: When the promotional discount expires (calculated from DurationDays at assignment time).
+    /// Null = promotion lasts forever (DurationDays=0 or no promo applied).
+    /// After this date, renewals should NOT carry forward the discount.
+    /// </summary>
+    public DateTime? PromotionExpiresAt { get; set; }
+
     // ── Refund Tracking ──
 
     /// <summary>Type of refund applied (None, Full, ProRata).</summary>
@@ -119,4 +126,13 @@ public class TenantSubscription : AuditableEntity<Guid>
     public Edition Edition { get; set; } = null!;
     public Edition? DowngradedFromEdition { get; set; }
     public TrialSnapshot? TrialSnapshot { get; set; }
+
+    // ── Concurrency ──
+
+    /// <summary>
+    /// E1: Optimistic concurrency stamp. Prevents race conditions
+    /// (e.g. concurrent cancel + reconciliation) by detecting mid-air collisions.
+    /// </summary>
+    [ConcurrencyCheck]
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 }
