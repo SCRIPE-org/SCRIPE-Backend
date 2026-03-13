@@ -75,6 +75,13 @@ public static class SecurityConfiguration
                     );
 
                     // S0.9: Content Security Policy — prevents XSS at browser level
+                    // form-action must allow cross-origin POST for OAuth consent flow
+                    // (frontend submits consent form to backend /connect/authorize)
+                    var env = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
+                    var formAction = env.IsDevelopment()
+                        ? "form-action 'self' http://localhost:3000 http://localhost:5035 http://localhost:5000"
+                        : "form-action 'self'";
+
                     context.Response.Headers.Append(
                         "Content-Security-Policy",
                         "default-src 'self'; "
@@ -84,7 +91,7 @@ public static class SecurityConfiguration
                             + "img-src 'self' data: blob:; "
                             + "frame-ancestors 'none'; "
                             + "base-uri 'self'; "
-                            + "form-action 'self'"
+                            + formAction
                     );
 
                     await next();

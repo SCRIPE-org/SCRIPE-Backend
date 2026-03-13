@@ -15,6 +15,7 @@ public class InputSanitizationOptions
     public string[] ExcludedPathPrefixes { get; set; } =
     [
         "/api/v1/webhooks/",    // Webhook payloads need raw body for HMAC
+        "/connect/",            // OpenIddict OIDC endpoints handle their own validation
     ];
 
     /// <summary>

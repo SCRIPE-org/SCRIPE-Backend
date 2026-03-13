@@ -50,6 +50,14 @@ public sealed class ReplayProtectionMiddleware
             return;
         }
 
+        // Skip OpenIddict endpoints — client apps and consent forms use standard OIDC
+        // CSRF mechanisms (state param, consent_ticket) and cannot inject custom replay headers
+        if (context.Request.Path.StartsWithSegments("/connect", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+
         // Skip unauthenticated requests
         if (context.User.Identity?.IsAuthenticated != true)
         {

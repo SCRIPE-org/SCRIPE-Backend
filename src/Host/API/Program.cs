@@ -182,7 +182,11 @@ app.UseCorrelationId();
 // OpenTelemetry: enrich traces with nexora.module, nexora.tenant_id, nexora.user_id
 app.UseObservabilityMiddleware();
 
-app.UseHttpsRedirection();
+// S0.17: HTTPS redirect — only in non-development (dev uses HTTP)
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 // P0.1: Response Compression — must come before static files and response caching
 app.UseResponseCompression();

@@ -332,8 +332,12 @@ public static class DependencyInjection
                     options.LoginPath = "/oidc/login";
                     options.Cookie.Name = "nexora.oidc.session";
                     options.Cookie.HttpOnly = true;
-                    options.Cookie.SameSite = SameSiteMode.None;
-                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                    options.Cookie.SameSite = environment.IsDevelopment()
+                        ? SameSiteMode.Lax
+                        : SameSiteMode.None;
+                    options.Cookie.SecurePolicy = environment.IsDevelopment()
+                        ? CookieSecurePolicy.SameAsRequest
+                        : CookieSecurePolicy.Always;
                     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
                 }
             );

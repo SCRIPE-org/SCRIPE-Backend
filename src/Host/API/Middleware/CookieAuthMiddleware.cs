@@ -243,6 +243,10 @@ public class CookieAuthMiddleware
 
     private void ClearRefreshTokenCookie(HttpContext context)
     {
+        // Guard: if the response has already started (e.g., CSRF middleware wrote a 403),
+        // we cannot modify headers/cookies anymore.
+        if (context.Response.HasStarted) return;
+
         context.Response.Cookies.Delete(
             _options.CookieName,
             new CookieOptions

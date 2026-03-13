@@ -34,6 +34,7 @@ public class CsrfOptions
         "/api/v1/oidc/",    // OIDC flows use state parameter for CSRF
         "/api/v1/saml/",    // SAML flows use RelayState for CSRF
         "/.well-known/",    // OpenID discovery endpoints (GET-only, but excluded for safety)
+        "/connect/",        // OpenIddict endpoints use consent_ticket for CSRF protection
     ];
 }
 
@@ -74,6 +75,10 @@ public sealed class CsrfMiddleware
         var method = context.Request.Method;
         var path = context.Request.Path.Value ?? "";
 
+        // Ensure CSRF cookie exists on EVERY response (all methods, not just safe ones).
+        // The cookie must be set before the frontend can make its first mutation.
+        EnsureCsrfCookie(context);
+
         // Skip safe methods — they don't mutate state
         if (
             HttpMethods.IsGet(method)
@@ -81,8 +86,6 @@ public sealed class CsrfMiddleware
             || HttpMethods.IsOptions(method)
         )
         {
-            // Ensure CSRF cookie exists on every response (even safe methods)
-            EnsureCsrfCookie(context);
             await _next(context);
             return;
         }
