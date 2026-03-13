@@ -39,7 +39,10 @@ public static class SecurityConfiguration
             ?? new SecuritySettings();
 
         // HSTS: Enforce HTTPS
-        if (settings.EnableHsts)
+        // S0.17: Force HSTS in non-development — defense in depth.
+        // Even if EnableHsts is false in config, production MUST have HSTS.
+        var environment = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
+        if (settings.EnableHsts || !environment.IsDevelopment())
         {
             app.UseHsts();
         }

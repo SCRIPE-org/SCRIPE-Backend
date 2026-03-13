@@ -35,8 +35,14 @@ if (builder.Environment.IsDevelopment())
     builder.Configuration.AddUserSecrets<Program>(optional: true);
 }
 
+// S0.16: Validate production secrets — crashes at startup if placeholder secrets detected
+builder.ValidateProductionSecrets();
+
 // Add Services (Serilog, Versioning, Controllers)
 builder.Services.AddInfrastructureServices(builder);
+
+// S0.17: Forwarded Headers — makes RemoteIpAddress return real client IP behind reverse proxies
+builder.Services.AddForwardedHeadersConfiguration();
 
 // Add CORS Configuration (Development vs Production policies)
 builder.Services.AddCorsConfiguration(builder.Configuration);
@@ -149,6 +155,10 @@ foreach (
     registration.Register(moduleRegistry);
 }
 
+// S0.17: Forwarded Headers — MUST be the VERY FIRST middleware
+// Reads X-Forwarded-For from reverse proxies (Render, nginx) to get real client IP
+app.UseForwardedHeadersConfiguration();
+
 // S0.20: Global Exception Handler — ALL environments (prevents stack trace leakage)
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
@@ -227,6 +237,13 @@ app.UseMiddleware<CacheHeadersMiddleware>();
 app.UseCookieAuth();
 
 app.UseAuthentication();
+
+// S0.15: CSRF protection — validates double-submit cookie on all mutations
+app.UseCsrfProtection();
+
+// S0.18: Input sanitization — strips HTML tags from JSON string values
+app.UseInputSanitization();
+
 app.UseAuthorization();
 
 // P6.3: Request replay protection (timestamp + nonce validation)

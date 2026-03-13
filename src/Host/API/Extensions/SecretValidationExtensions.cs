@@ -1,0 +1,122 @@
+namespace API.Extensions;
+
+/// <summary>
+/// S0.16: Startup secret validation.
+///
+/// .NET IConfiguration automatically overlays environment variables:
+///   • Jwt__Secret       → overrides Jwt:Secret
+///   • IdEncryption__Key  → overrides IdEncryption:Key
+///   • Database__ConnectionString → overrides Database:ConnectionString
+///   • Email__Pass        → overrides Email:Pass
+///
+/// In development: appsettings.json values are used directly.
+/// In production (Render): set env vars in Render dashboard → they auto-override.
+///
+/// This class validates that production environments don't use placeholder secrets.
+/// The app will CRASH AT STARTUP with a descriptive error if placeholders are detected.
+/// </summary>
+public static class SecretValidationExtensions
+{
+    private const string PlaceholderPrefix = "change-this";
+
+    /// <summary>
+    /// Validate that production environments have real secrets configured.
+    /// Call this during application startup.
+    ///
+    /// Environment variable mapping (set these in Render dashboard):
+    ///   Jwt__Secret               → Jwt:Secret
+    ///   Jwt__Issuer               → Jwt:Issuer
+    ///   IdEncryption__Key         → IdEncryption:Key
+    ///   Database__ConnectionString → Database:ConnectionString
+    ///   Email__Pass               → Email:Pass
+    ///   Email__User               → Email:User
+    /// </summary>
+    public static WebApplicationBuilder ValidateProductionSecrets(
+        this WebApplicationBuilder builder
+    )
+    {
+        // Only enforce in non-development environments
+        if (builder.Environment.IsDevelopment())
+            return builder;
+
+        var config = builder.Configuration;
+        var errors = new List<string>();
+
+        // ─── JWT Secret ──────────────────────────────────────────────
+        var jwtSecret = config["Jwt:Secret"];
+        if (string.IsNullOrEmpty(jwtSecret))
+        {
+            errors.Add(
+                "Jwt:Secret is not configured. Set the 'Jwt__Secret' environment variable."
+            );
+        }
+        else if (jwtSecret.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add(
+                "Jwt:Secret contains a placeholder value. "
+                    + "Set the 'Jwt__Secret' environment variable to a real secret (min 32 chars)."
+            );
+        }
+        else if (jwtSecret.Length < 32)
+        {
+            errors.Add(
+                $"Jwt:Secret is too short ({jwtSecret.Length} chars). "
+                    + "Must be at least 32 characters for HMAC-SHA256."
+            );
+        }
+
+        // ─── ID Encryption Key ───────────────────────────────────────
+        var idKey = config["IdEncryption:Key"];
+        if (string.IsNullOrEmpty(idKey))
+        {
+            errors.Add(
+                "IdEncryption:Key is not configured. Set the 'IdEncryption__Key' environment variable."
+            );
+        }
+        else if (idKey.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add(
+                "IdEncryption:Key contains a placeholder value. "
+                    + "Set the 'IdEncryption__Key' environment variable to a real key (min 32 chars)."
+            );
+        }
+
+        // ─── Database Connection String ──────────────────────────────
+        var dbConn = config["Database:ConnectionString"];
+        if (string.IsNullOrEmpty(dbConn))
+        {
+            errors.Add(
+                "Database:ConnectionString is not configured. "
+                    + "Set the 'Database__ConnectionString' environment variable."
+            );
+        }
+
+        // ─── Throw if any issues ─────────────────────────────────────
+        if (errors.Count > 0)
+        {
+            var message = string.Join(
+                Environment.NewLine,
+                [
+                    "═══════════════════════════════════════════════════════════════",
+                    " NEXORA SECURITY: Production secret validation FAILED",
+                    "═══════════════════════════════════════════════════════════════",
+                    "",
+                    .. errors.Select(e => $" ✗ {e}"),
+                    "",
+                    " How to fix:",
+                    "   1. Go to your hosting dashboard (e.g., Render → Environment)",
+                    "   2. Add the environment variables listed above",
+                    "   3. Redeploy the application",
+                    "",
+                    " Env var mapping: 'Section__Key' overrides 'Section:Key' in appsettings.",
+                    " Example: 'Jwt__Secret' overrides 'Jwt:Secret'",
+                    "═══════════════════════════════════════════════════════════════",
+                ]
+            );
+
+            throw new InvalidOperationException(message);
+        }
+
+        return builder;
+    }
+}

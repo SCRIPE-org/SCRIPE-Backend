@@ -54,6 +54,7 @@ public static class CorsConfiguration
                             "https://localhost:3001",
                             "http://127.0.0.1:8080",
                             "http://192.168.1.10:3000",
+                            "http://192.168.1.33:3000",
                             "http://192.168.137.205:3000"
                         )
                         .AllowAnyMethod()
@@ -93,11 +94,8 @@ public static class CorsConfiguration
                 }
             );
 
-            // AllowAll policy: Explicit allow-all for backward compatibility
-            options.AddPolicy(
-                "AllowAll",
-                builder => builder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()
-            );
+            // S0.14: AllowAll policy REMOVED — was a security risk.
+            // Use "Development" or "Production" policies instead.
         });
 
         return services;
