@@ -77,9 +77,11 @@ public static class SecurityConfiguration
                     // S0.9: Content Security Policy — prevents XSS at browser level
                     // form-action must allow cross-origin POST for OAuth consent flow
                     // (frontend submits consent form to backend /connect/authorize)
-                    var env = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
-                    var formAction = env.IsDevelopment()
-                        ? "form-action 'self' http://localhost:3000 http://localhost:5035 http://localhost:5000"
+                    // Origins are read from Cors:AllowedOrigins in appsettings.json — no hardcoding.
+                    var config = context.RequestServices.GetRequiredService<IConfiguration>();
+                    var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+                    var formAction = corsOrigins.Length > 0
+                        ? $"form-action 'self' {string.Join(' ', corsOrigins)}"
                         : "form-action 'self'";
 
                     context.Response.Headers.Append(
