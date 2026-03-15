@@ -673,6 +673,17 @@ public static class FeatureSeeder
                 "Modules",
                 208
             ),
+            F(
+                "Tenancy.MaxCustomDomains",
+                FeatureValueType.Numeric,
+                "0",
+                "Tenancy",
+                "Maximum custom domains per tenant (-1 = unlimited, 0 = none)",
+                "Max Custom Domains",
+                "الحد الأقصى للنطاقات المخصصة",
+                "Quotas",
+                209
+            ),
             // ═══════════════════════════════════════════════════════════════
             //  COMMUNICATION MODULE
             //  Controllers: EmailsController, MessageTemplatesController,

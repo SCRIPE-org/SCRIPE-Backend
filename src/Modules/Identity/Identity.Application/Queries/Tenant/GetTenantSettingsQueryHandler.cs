@@ -83,6 +83,11 @@ public sealed class GetTenantSettingsQueryHandler
             LogoUrl = settings?.LogoUrl,
             PrimaryColor = settings?.PrimaryColor,
             CompanyName = settings?.CompanyName,
+            SecondaryColor = settings?.SecondaryColor,
+            FaviconUrl = settings?.FaviconUrl,
+            LoginHeadline = settings?.LoginHeadline,
+            LoginSubtitle = settings?.LoginSubtitle,
+            IdentityProviderMode = settings?.IdentityProviderMode ?? "inherit",
         };
     }
 }

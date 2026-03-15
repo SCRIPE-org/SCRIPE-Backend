@@ -46,34 +46,66 @@ public class IdentityProviderRepository
 
     public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForAdminsAsync(
         Guid? tenantId,
+        string mode = "inherit",
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
-            .Where(ip =>
-                ip.EnabledForAdmins
-                && ip.IsActive
-                && (ip.TenantId == null || ip.TenantId == tenantId)
-            )
-            .OrderBy(ip => ip.DisplayOrder)
-            .ThenBy(ip => ip.Name)
-            .ToListAsync(ct);
+        return await GetEnabledProvidersAsync(
+            ip => ip.EnabledForAdmins, tenantId, mode, ct);
     }
 
     public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForUsersAsync(
         Guid? tenantId,
+        string mode = "inherit",
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
-            .Where(ip =>
-                ip.EnabledForUsers
-                && ip.IsActive
-                && (ip.TenantId == null || ip.TenantId == tenantId)
-            )
-            .OrderBy(ip => ip.DisplayOrder)
-            .ThenBy(ip => ip.Name)
-            .ToListAsync(ct);
+        return await GetEnabledProvidersAsync(
+            ip => ip.EnabledForUsers, tenantId, mode, ct);
+    }
+
+    /// <summary>
+    /// Core dual-mode IdP visibility engine.
+    /// "inherit": Global + tenant-specific, tenant shadows global by slug.
+    /// "custom":  Only tenant-specific providers.
+    /// </summary>
+    private async Task<IReadOnlyList<IdentityProvider>> GetEnabledProvidersAsync(
+        System.Linq.Expressions.Expression<Func<IdentityProvider, bool>> enabledFilter,
+        Guid? tenantId,
+        string mode,
+        CancellationToken ct)
+    {
+        // If no tenant context, always return only global providers
+        if (tenantId == null || mode.Equals("inherit", StringComparison.OrdinalIgnoreCase))
+        {
+            var all = await AsNoTracking()
+                .Where(enabledFilter)
+                .Where(ip => ip.IsActive
+                    && (ip.TenantId == null || ip.TenantId == tenantId))
+                .ToListAsync(ct);
+
+            // Shadow: group by slug, prefer tenant-specific over global
+            var resolved = all
+                .GroupBy(ip => ip.Slug.ToLowerInvariant())
+                .Select(g =>
+                    g.FirstOrDefault(ip => ip.TenantId == tenantId)
+                    ?? g.First(ip => ip.TenantId == null))
+                .OrderBy(ip => ip.DisplayOrder)
+                .ThenBy(ip => ip.Name)
+                .ToList();
+
+            return resolved;
+        }
+        else // mode == "custom"
+        {
+            // ONLY tenant-configured providers, no global fallback
+            return await AsNoTracking()
+                .Where(enabledFilter)
+                .Where(ip => ip.IsActive && ip.TenantId == tenantId)
+                .OrderBy(ip => ip.DisplayOrder)
+                .ThenBy(ip => ip.Name)
+                .ToListAsync(ct);
+        }
     }
 
     public async Task<(IReadOnlyList<IdentityProvider> Items, int TotalCount)> GetPagedAsync(

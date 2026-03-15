@@ -30,21 +30,25 @@ public interface IIdentityProviderRepository : IRepository<IdentityProvider, Gui
 
     /// <summary>
     /// Get all providers enabled for Admin login for a given tenant.
-    /// Includes system-wide providers (TenantId = null) and tenant-specific ones.
+    /// Mode "inherit": Returns global + tenant-specific. Tenant shadows global by slug.
+    /// Mode "custom": Returns ONLY tenant-specific providers.
     /// Used to populate the admin login page.
     /// </summary>
     Task<IReadOnlyList<IdentityProvider>> GetEnabledForAdminsAsync(
         Guid? tenantId,
+        string mode = "inherit",
         CancellationToken ct = default
     );
 
     /// <summary>
     /// Get all providers enabled for User login for a given tenant.
-    /// Includes system-wide providers (TenantId = null) and tenant-specific ones.
+    /// Mode "inherit": Returns global + tenant-specific. Tenant shadows global by slug.
+    /// Mode "custom": Returns ONLY tenant-specific providers.
     /// Used to populate the user login page.
     /// </summary>
     Task<IReadOnlyList<IdentityProvider>> GetEnabledForUsersAsync(
         Guid? tenantId,
+        string mode = "inherit",
         CancellationToken ct = default
     );
 

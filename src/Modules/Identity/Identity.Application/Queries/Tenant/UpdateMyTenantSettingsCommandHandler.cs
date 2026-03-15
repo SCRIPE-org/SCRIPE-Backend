@@ -89,6 +89,16 @@ public sealed class UpdateMyTenantSettingsCommandHandler
             settings.PrimaryColor = request.PrimaryColor;
         if (request.CompanyName != null)
             settings.CompanyName = request.CompanyName;
+        if (request.SecondaryColor != null)
+            settings.SecondaryColor = request.SecondaryColor;
+        if (request.FaviconUrl != null)
+            settings.FaviconUrl = request.FaviconUrl;
+        if (request.LoginHeadline != null)
+            settings.LoginHeadline = request.LoginHeadline;
+        if (request.LoginSubtitle != null)
+            settings.LoginSubtitle = request.LoginSubtitle;
+        if (request.IdentityProviderMode != null)
+            settings.IdentityProviderMode = request.IdentityProviderMode;
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);

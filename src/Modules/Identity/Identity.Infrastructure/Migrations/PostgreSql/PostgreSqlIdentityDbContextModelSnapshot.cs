@@ -2187,6 +2187,95 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.ToTable("tenants", (string)null);
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.TenantDomain", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Domain")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("domain");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_primary");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_verified");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("VerificationToken")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("verification_token");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Domain")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "IsPrimary");
+
+                    b.ToTable("tenant_domains", (string)null);
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2393,6 +2482,17 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<string>("FaviconUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("favicon_url");
+
+                    b.Property<string>("IdentityProviderMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("identity_provider_mode");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -2401,6 +2501,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
+                    b.Property<string>("LoginHeadline")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("login_headline");
+
                     b.Property<int>("LoginLockoutMinutes")
                         .HasColumnType("integer")
                         .HasColumnName("login_lockout_minutes");
@@ -2408,6 +2513,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<int>("LoginLockoutThreshold")
                         .HasColumnType("integer")
                         .HasColumnName("login_lockout_threshold");
+
+                    b.Property<string>("LoginSubtitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("login_subtitle");
 
                     b.Property<string>("LogoUrl")
                         .HasMaxLength(500)
@@ -2467,6 +2577,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("Require2FA")
                         .HasColumnType("boolean")
                         .HasColumnName("require2_f_a");
+
+                    b.Property<string>("SecondaryColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("secondary_color");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -3310,6 +3425,17 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Navigation("ParentTenant");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.TenantDomain", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
+                        .WithMany("Domains")
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>
                 {
                     b.HasOne("Identity.Domain.Entities.MenuItem", "MenuItem")
@@ -3467,6 +3593,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Navigation("AdminRoles");
 
                     b.Navigation("ChildTenants");
+
+                    b.Navigation("Domains");
 
                     b.Navigation("Roles");
 

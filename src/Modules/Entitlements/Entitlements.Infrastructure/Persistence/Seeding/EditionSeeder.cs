@@ -359,6 +359,7 @@ public static class EditionSeeder
             ["Tenancy.Logo.Enabled"] = "false",
             ["Tenancy.Branding.Enabled"] = "false",
             ["Tenancy.CustomDomain.Enabled"] = "false",
+            ["Tenancy.MaxCustomDomains"] = "0",
 
             // ── Communication (all off) ──
             ["Communication.Enabled"] = "false",
@@ -462,7 +463,8 @@ public static class EditionSeeder
             ["Tenancy.PermissionCustomize.Enabled"] = "true",
             ["Tenancy.Logo.Enabled"] = "true",
             ["Tenancy.Branding.Enabled"] = "false",
-            ["Tenancy.CustomDomain.Enabled"] = "false",
+            ["Tenancy.CustomDomain.Enabled"] = "true",
+            ["Tenancy.MaxCustomDomains"] = "3",
 
             // ── Communication ──
             ["Communication.Enabled"] = "true",
@@ -567,6 +569,7 @@ public static class EditionSeeder
             ["Tenancy.Logo.Enabled"] = "true",
             ["Tenancy.Branding.Enabled"] = "true",
             ["Tenancy.CustomDomain.Enabled"] = "true",
+            ["Tenancy.MaxCustomDomains"] = "-1",
 
             // ── Communication ──
             ["Communication.Enabled"] = "true",

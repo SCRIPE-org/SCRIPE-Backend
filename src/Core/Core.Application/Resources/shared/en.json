@@ -156,7 +156,8 @@
             "userGroup": "User Group",
             "identityProvider": "Identity Provider",
             "oauthApplication": "OAuth Application",
-            "subscription": "Subscription"
+            "subscription": "Subscription",
+            "domain": "Domain"
       },
       "fields": {
             "username": "Username",
@@ -309,5 +310,17 @@
             "cannotAssignRetired": "Cannot assign a retired edition",
             "downgradeOverflow": "Cannot downgrade: current resources exceed the target edition's limits ({details}). Reduce resources before downgrading",
             "downgradeImpactWarning": "Downgrading will restrict the following resources: {details}"
+      },
+      "domain": {
+            "customDomainsNotEnabled": "Custom domains are not enabled for this tenant's edition",
+            "invalidFormat": "Invalid domain format. Must be a valid hostname (e.g. app.acme.com)",
+            "reservedPrefix": "The subdomain prefix '{prefix}' is reserved",
+            "alreadyInUse": "The domain '{domain}' is already in use",
+            "quotaExceeded": "Custom domain quota exceeded. Maximum: {max}",
+            "cannotRemoveAuto": "Auto-generated domains cannot be removed",
+            "onlyVerifiedPrimary": "Only verified domains can be set as primary",
+            "tenantSuspended": "This tenant's subscription has been suspended",
+            "tenantDeleted": "This tenant has been deleted",
+            "noDomainsConfigured": "No domains configured for this tenant"
       }
 }

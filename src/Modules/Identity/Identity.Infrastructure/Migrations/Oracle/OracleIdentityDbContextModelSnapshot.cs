@@ -2192,6 +2192,95 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.ToTable("TENANTS", (string)null);
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.TenantDomain", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("Domain")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("VARCHAR2(253)")
+                        .HasColumnName("DOMAIN");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISPRIMARY");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISVERIFIED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("TYPE");
+
+                    b.Property<string>("VerificationToken")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("VERIFICATIONTOKEN");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("VERIFIEDAT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Domain")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "IsPrimary");
+
+                    b.ToTable("TENANTDOMAINS", (string)null);
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2399,6 +2488,17 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
 
+                    b.Property<string>("FaviconUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("FAVICONURL");
+
+                    b.Property<string>("IdentityProviderMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("IDENTITYPROVIDERMODE");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
@@ -2407,6 +2507,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
 
+                    b.Property<string>("LoginHeadline")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("LOGINHEADLINE");
+
                     b.Property<int>("LoginLockoutMinutes")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("LOGINLOCKOUTMINUTES");
@@ -2414,6 +2519,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<int>("LoginLockoutThreshold")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("LOGINLOCKOUTTHRESHOLD");
+
+                    b.Property<string>("LoginSubtitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LOGINSUBTITLE");
 
                     b.Property<string>("LogoUrl")
                         .HasMaxLength(500)
@@ -2473,6 +2583,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("Require2FA")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("REQUIRE2FA");
+
+                    b.Property<string>("SecondaryColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("SECONDARYCOLOR");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
@@ -3321,6 +3436,17 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Navigation("ParentTenant");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.TenantDomain", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
+                        .WithMany("Domains")
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.TenantMenuOverride", b =>
                 {
                     b.HasOne("Identity.Domain.Entities.MenuItem", "MenuItem")
@@ -3478,6 +3604,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Navigation("AdminRoles");
 
                     b.Navigation("ChildTenants");
+
+                    b.Navigation("Domains");
 
                     b.Navigation("Roles");
 

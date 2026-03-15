@@ -104,6 +104,42 @@ public class TenantSettings : AuditableEntity<Guid>
     [MaxLength(200)]
     public string? CompanyName { get; set; }
 
+    /// <summary>
+    /// Secondary/accent theme color (hex) for login page gradients.
+    /// </summary>
+    [MaxLength(20)]
+    public string? SecondaryColor { get; set; }
+
+    /// <summary>
+    /// Custom browser tab favicon URL. Falls back to system favicon if null.
+    /// </summary>
+    [MaxLength(500)]
+    public string? FaviconUrl { get; set; }
+
+    /// <summary>
+    /// Custom hero headline on the login page left panel.
+    /// Falls back to system default if null.
+    /// </summary>
+    [MaxLength(200)]
+    public string? LoginHeadline { get; set; }
+
+    /// <summary>
+    /// Custom tagline/subtitle below the login headline.
+    /// Falls back to system default if null.
+    /// </summary>
+    [MaxLength(500)]
+    public string? LoginSubtitle { get; set; }
+
+    // ===== IDENTITY PROVIDER SETTINGS =====
+
+    /// <summary>
+    /// Controls how identity providers are shown on the tenant's login page.
+    /// "inherit" (default) — Show all global IdPs + tenant's own. Tenant shadows global by slug.
+    /// "custom" — Show ONLY tenant-configured IdPs. Global hidden entirely.
+    /// </summary>
+    [MaxLength(20)]
+    public string IdentityProviderMode { get; set; } = "inherit";
+
     // ===== NAVIGATION =====
     public virtual Tenant Tenant { get; set; } = null!;
 }

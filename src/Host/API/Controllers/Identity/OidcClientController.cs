@@ -70,9 +70,11 @@ public class OidcClientController : ControllerBase
     [HttpGet("providers/admin")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAdminProviders([FromQuery] Guid? tenantId = null)
+    public async Task<IActionResult> GetAdminProviders(
+        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string mode = "inherit")
     {
-        var providers = await _idpRepository.GetEnabledForAdminsAsync(tenantId);
+        var providers = await _idpRepository.GetEnabledForAdminsAsync(tenantId, mode);
 
         var result = providers.Select(p => new
         {
@@ -96,9 +98,11 @@ public class OidcClientController : ControllerBase
     [HttpGet("providers/user")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetUserProviders([FromQuery] Guid? tenantId = null)
+    public async Task<IActionResult> GetUserProviders(
+        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string mode = "inherit")
     {
-        var providers = await _idpRepository.GetEnabledForUsersAsync(tenantId);
+        var providers = await _idpRepository.GetEnabledForUsersAsync(tenantId, mode);
 
         var result = providers.Select(p => new
         {

@@ -115,7 +115,12 @@ public sealed record UpdateTenantSettingsCommand(
     bool? AuditEnabled,
     string? LogoUrl,
     string? PrimaryColor,
-    string? CompanyName
+    string? CompanyName,
+    string? SecondaryColor,
+    string? FaviconUrl,
+    string? LoginHeadline,
+    string? LoginSubtitle,
+    string? IdentityProviderMode
 ) : Core.Application.Messaging.ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
@@ -153,11 +158,23 @@ public sealed record UpdateMyTenantSettingsCommand(
     bool? AuditEnabled,
     string? LogoUrl,
     string? PrimaryColor,
-    string? CompanyName
+    string? CompanyName,
+    string? SecondaryColor,
+    string? FaviconUrl,
+    string? LoginHeadline,
+    string? LoginSubtitle,
+    string? IdentityProviderMode
 ) : Core.Application.Messaging.ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
 }
+
+/// <summary>
+/// Resolve a tenant by its custom domain/subdomain for pre-authentication branding.
+/// This is a PUBLIC, ANONYMOUS query — no authentication required.
+/// </summary>
+public sealed record ResolveTenantByDomainQuery(string? DomainName, string? Code = null)
+    : IQuery<PublicTenantBrandingDto>;
 
 /// <summary>
 /// Get available permissions for creating a child tenant

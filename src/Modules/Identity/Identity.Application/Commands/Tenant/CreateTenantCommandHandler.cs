@@ -216,6 +216,20 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             // === ADD ENTITIES TO CHANGE TRACKER ===
             await _tenantRepository.AddAsync(tenant, ct);
 
+            // ===== AUTO-GENERATE SUBDOMAIN (Shopify-like pattern) =====
+            // Every tenant gets {code}.nexora.com, always verified, always primary
+            var autoDomain = new Identity.Domain.Entities.TenantDomain
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenant.Id,
+                Domain = $"{tenant.Code.ToLowerInvariant()}.nexora.com",
+                Type = "auto",
+                IsPrimary = true,
+                IsVerified = true,
+                VerifiedAt = DateTime.UtcNow,
+                CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null
+            };
+            tenant.Domains.Add(autoDomain);
             // Store TenantPermissions
             if (assignedPermissionIds.Count > 0)
             {

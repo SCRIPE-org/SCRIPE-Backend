@@ -21,6 +21,9 @@ public sealed record TenantResponse(
     int AdminCount,
     string? EditionName,
     DateTime? EditionEndDate,
+    // ── Domain Info ──
+    string? PrimaryDomain = null,
+    int DomainCount = 0,
     // ── Pricing (from Entitlements via ISubscriptionPricingSummary in Core) ──
     string? SubscriptionCurrency = null,
     decimal? SubscriptionAmount = null,

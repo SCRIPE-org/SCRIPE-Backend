@@ -28,6 +28,13 @@ public record TenantSettingsResponse
     public string? LogoUrl { get; init; }
     public string? PrimaryColor { get; init; }
     public string? CompanyName { get; init; }
+    public string? SecondaryColor { get; init; }
+    public string? FaviconUrl { get; init; }
+    public string? LoginHeadline { get; init; }
+    public string? LoginSubtitle { get; init; }
+
+    // Identity Provider settings
+    public string IdentityProviderMode { get; init; } = "inherit";
 }
 
 /// <summary>
@@ -58,4 +65,11 @@ public record UpdateTenantSettingsRequest
     public string? LogoUrl { get; init; }
     public string? PrimaryColor { get; init; }
     public string? CompanyName { get; init; }
+    public string? SecondaryColor { get; init; }
+    public string? FaviconUrl { get; init; }
+    public string? LoginHeadline { get; init; }
+    public string? LoginSubtitle { get; init; }
+
+    // Identity Provider settings (null = don't change)
+    public string? IdentityProviderMode { get; init; }
 }

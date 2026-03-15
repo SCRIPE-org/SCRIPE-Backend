@@ -4,6 +4,7 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Commands.TenantDomain;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
@@ -11,6 +12,7 @@ using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Tenant;
 using Identity.Domain.Interfaces;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -38,6 +40,98 @@ public class TenantsController : ControllerBase
         _mediator = mediator;
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
+    }
+
+    /// <summary>
+    /// Resolve a tenant by domain or code for pre-authentication branding.
+    /// Supports: ?domain=acme.nexora.com (production) or ?code=ACME (dev fallback).
+    /// PUBLIC — no authentication required.
+    /// </summary>
+    [HttpGet("resolve")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(PublicTenantBrandingDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ResolveTenantByDomain(
+        [FromQuery] string? domain = null,
+        [FromQuery] string? code = null)
+    {
+        if (string.IsNullOrWhiteSpace(domain) && string.IsNullOrWhiteSpace(code))
+        {
+            return BadRequest(new { error = "Either 'domain' or 'code' query parameter is required" });
+        }
+
+        var query = new ResolveTenantByDomainQuery(domain, code);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  DOMAIN MANAGEMENT
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Get all domains for a tenant.
+    /// </summary>
+    [HttpGet("{id}/domains")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<TenantDomainResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTenantDomains(string id)
+    {
+        var result = await _mediator.Send(new GetTenantDomainsQuery(id));
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Add a custom domain to a tenant. Requires Tenancy.CustomDomain.Enabled feature.
+    /// </summary>
+    [HttpPost("{id}/domains")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(typeof(TenantDomainResponse), StatusCodes.Status201Created)]
+    public async Task<IActionResult> AddTenantDomain(string id, [FromBody] AddTenantDomainRequest request)
+    {
+        var result = await _mediator.Send(new AddTenantDomainCommand(id, request.Domain));
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetTenantDomains), new { id }, result.Value)
+            : BadRequest(ErrorResponse.FromError(result.Error));
+    }
+
+    /// <summary>
+    /// Remove a custom domain from a tenant. Auto-generated domains cannot be removed.
+    /// </summary>
+    [HttpDelete("{id}/domains/{domainId}")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RemoveTenantDomain(string id, string domainId)
+    {
+        var result = await _mediator.Send(new RemoveTenantDomainCommand(id, domainId));
+        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+    }
+
+    /// <summary>
+    /// Set a domain as the primary domain for a tenant.
+    /// </summary>
+    [HttpPut("{id}/domains/{domainId}/primary")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> SetPrimaryDomain(string id, string domainId)
+    {
+        var result = await _mediator.Send(new SetPrimaryDomainCommand(id, domainId));
+        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+    }
+
+    /// <summary>
+    /// Verify a custom domain's DNS configuration.
+    /// </summary>
+    [HttpPost("{id}/domains/{domainId}/verify")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(typeof(TenantDomainResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> VerifyTenantDomain(string id, string domainId)
+    {
+        var result = await _mediator.Send(new VerifyTenantDomainCommand(id, domainId));
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -203,7 +297,12 @@ public class TenantsController : ControllerBase
             request.AuditEnabled,
             request.LogoUrl,
             request.PrimaryColor,
-            request.CompanyName
+            request.CompanyName,
+            request.SecondaryColor,
+            request.FaviconUrl,
+            request.LoginHeadline,
+            request.LoginSubtitle,
+            request.IdentityProviderMode
         );
 
         var result = await _mediator.Send(command);
@@ -301,7 +400,12 @@ public class TenantsController : ControllerBase
             request.AuditEnabled,
             request.LogoUrl,
             request.PrimaryColor,
-            request.CompanyName
+            request.CompanyName,
+            request.SecondaryColor,
+            request.FaviconUrl,
+            request.LoginHeadline,
+            request.LoginSubtitle,
+            request.IdentityProviderMode
         );
 
         var result = await _mediator.Send(command);

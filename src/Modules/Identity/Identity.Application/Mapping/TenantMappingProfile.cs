@@ -40,7 +40,9 @@ public class TenantMappingProfile : Profile
                         src.ChildTenants?.Count ?? 0,
                         src.AdminRoles?.Count ?? 0,
                         src.EditionName,
-                        src.EditionEndDate
+                        src.EditionEndDate,
+                        PrimaryDomain: src.Domains?.FirstOrDefault(d => d.IsPrimary)?.Domain,
+                        DomainCount: src.Domains?.Count ?? 0
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>())
@@ -56,7 +58,9 @@ public class TenantMappingProfile : Profile
                         src.Code,
                         src.ParentTenant?.Name,
                         src.HierarchyLevel,
-                        src.IsActive
+                        src.IsActive,
+                        PrimaryDomain: src.Domains?.FirstOrDefault(d => d.IsPrimary)?.Domain,
+                        DomainCount: src.Domains?.Count ?? 0
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<TenantIdResolver>());

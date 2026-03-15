@@ -220,7 +220,6 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.Description).HasMaxLength(500);
         builder.Property(t => t.Address).HasMaxLength(500);
         builder.Property(t => t.HierarchyPath).HasMaxLength(1000);
-
         builder.HasIndex(t => t.Code).IsUnique();
         builder.HasIndex(t => t.ParentTenantId);
         builder.HasIndex(t => t.HierarchyPath);
@@ -233,6 +232,30 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .WithMany(t => t.ChildTenants)
             .HasForeignKey(t => t.ParentTenantId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class TenantDomainConfiguration : IEntityTypeConfiguration<TenantDomain>
+{
+    public void Configure(EntityTypeBuilder<TenantDomain> builder)
+    {
+        builder.ToTable("TenantDomains");
+        builder.HasKey(d => d.Id);
+
+        builder.Property(d => d.Domain).IsRequired().HasMaxLength(253);
+        builder.Property(d => d.Type).IsRequired().HasMaxLength(10);
+        builder.Property(d => d.VerificationToken).HasMaxLength(200);
+
+        // Globally unique domain
+        builder.HasIndex(d => d.Domain).IsUnique();
+        builder.HasIndex(d => d.TenantId);
+        builder.HasIndex(d => new { d.TenantId, d.IsPrimary });
+
+        builder
+            .HasOne(d => d.Tenant)
+            .WithMany(t => t.Domains)
+            .HasForeignKey(d => d.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
