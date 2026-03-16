@@ -3,9 +3,11 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
+using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -33,6 +35,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly IFeatureChecker _featureChecker;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly TenancySettings _tenancySettings;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -47,7 +50,8 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         IDataScopeService dataScopeService,
         IFeatureChecker featureChecker,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOptions<TenancySettings> tenancySettings
     )
     {
         _tenantRepository = tenantRepository;
@@ -63,6 +67,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         _featureChecker = featureChecker;
         _currentUser = currentUser;
         _l = localizer;
+        _tenancySettings = tenancySettings.Value;
     }
 
     public async Task<Result<string>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -217,12 +222,13 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             await _tenantRepository.AddAsync(tenant, ct);
 
             // ===== AUTO-GENERATE SUBDOMAIN (Shopify-like pattern) =====
-            // Every tenant gets {code}.nexora.com, always verified, always primary
+            // Every tenant gets {code}.{platformDomain}, always verified, always primary
+            var platformDomain = _tenancySettings.PlatformDomain;
             var autoDomain = new Identity.Domain.Entities.TenantDomain
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenant.Id,
-                Domain = $"{tenant.Code.ToLowerInvariant()}.nexora.com",
+                Domain = $"{tenant.Code.ToLowerInvariant()}.{platformDomain}",
                 Type = "auto",
                 IsPrimary = true,
                 IsVerified = true,

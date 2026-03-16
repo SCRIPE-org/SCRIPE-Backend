@@ -3,8 +3,10 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
+using Core.Application.Settings;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.TenantDomain;
 
@@ -21,6 +23,7 @@ public sealed class AddTenantDomainCommandHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly TenancySettings _tenancySettings;
 
     public AddTenantDomainCommandHandler(
         ITenantRepository tenantRepo,
@@ -28,7 +31,8 @@ public sealed class AddTenantDomainCommandHandler
         IIdEncryptionService idEncryption,
         IFeatureChecker featureChecker,
         ICurrentUser currentUser,
-        ILocalizer l)
+        ILocalizer l,
+        IOptions<TenancySettings> tenancySettings)
     {
         _tenantRepo = tenantRepo;
         _domainRepo = domainRepo;
@@ -36,6 +40,7 @@ public sealed class AddTenantDomainCommandHandler
         _featureChecker = featureChecker;
         _currentUser = currentUser;
         _l = l;
+        _tenancySettings = tenancySettings.Value;
     }
 
     public async Task<Result<TenantDomainResponse>> Handle(
@@ -79,7 +84,7 @@ public sealed class AddTenantDomainCommandHandler
 
         // Generate 128-bit verification token
         var tokenBytes = RandomNumberGenerator.GetBytes(16);
-        var verificationToken = $"nxr_{Convert.ToBase64String(tokenBytes).TrimEnd('=')}";
+        var verificationToken = $"{_tenancySettings.TokenPrefix}{Convert.ToBase64String(tokenBytes).TrimEnd('=')}";
 
         var tenantDomain = new Identity.Domain.Entities.TenantDomain
         {
@@ -243,8 +248,8 @@ public sealed class VerifyTenantDomainCommandHandler
         {
             // NOTE: For MVP, we mark as verified when the verify endpoint is called.
             // Production-grade DNS verification requires DnsClient.NET NuGet package:
-            //   var lookup = new LookupClient();
-            //   var expectedHost = $"_nexora-verify.{domain.Domain}";
+            //   Inject IOptions<TenancySettings> and use _tenancySettings.VerificationPrefix:
+            //   var expectedHost = $"{_tenancySettings.VerificationPrefix}.{domain.Domain}";
             //   var result = await lookup.QueryAsync(expectedHost, QueryType.TXT, ct);
             //   var verified = result.Answers.TxtRecords()
             //       .Any(r => r.Text.Contains(domain.VerificationToken));
@@ -271,23 +276,26 @@ public sealed class VerifyTenantDomainCommandHandler
 // ═══════════════════════════════════════════════════════════════
 
 public sealed class GetTenantDomainsQueryHandler
-    : IQueryHandler<GetTenantDomainsQuery, IReadOnlyList<TenantDomainResponse>>
+    : IQueryHandler<GetTenantDomainsQuery, TenantDomainsListResponse>
 {
     private readonly ITenantDomainRepository _domainRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly Core.Application.Settings.TenancySettings _tenancySettings;
 
     public GetTenantDomainsQueryHandler(
         ITenantDomainRepository domainRepo,
         IIdEncryptionService idEncryption,
-        ILocalizer l)
+        ILocalizer l,
+        Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings> tenancySettings)
     {
         _domainRepo = domainRepo;
         _idEncryption = idEncryption;
         _l = l;
+        _tenancySettings = tenancySettings.Value;
     }
 
-    public async Task<Result<IReadOnlyList<TenantDomainResponse>>> Handle(
+    public async Task<Result<TenantDomainsListResponse>> Handle(
         GetTenantDomainsQuery request, CancellationToken ct)
     {
         var tenantId = _idEncryption.Decrypt(request.TenantId);
@@ -296,7 +304,7 @@ public sealed class GetTenantDomainsQueryHandler
 
         var domains = await _domainRepo.GetByTenantIdAsync(tenantId, ct);
 
-        var response = domains.Select(d => new TenantDomainResponse(
+        var domainResponses = domains.Select(d => new TenantDomainResponse(
             _idEncryption.Encrypt(d.Id),
             d.Domain,
             d.Type,
@@ -307,6 +315,7 @@ public sealed class GetTenantDomainsQueryHandler
             d.CreatedAt
         )).ToList().AsReadOnly();
 
-        return response;
+        return new TenantDomainsListResponse(domainResponses, _tenancySettings.CnameTarget, _tenancySettings.VerificationPrefix);
     }
 }
+

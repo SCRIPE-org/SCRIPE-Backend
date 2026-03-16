@@ -17,6 +17,15 @@ public sealed record TenantDomainResponse(
 );
 
 /// <summary>
+/// Wrapper for GET /domains response — includes config metadata for the UI.
+/// </summary>
+public sealed record TenantDomainsListResponse(
+    IReadOnlyList<TenantDomainResponse> Domains,
+    string CnameTarget,
+    string VerificationPrefix
+);
+
+/// <summary>
 /// Request DTO for adding a custom domain.
 /// </summary>
 public sealed record AddTenantDomainRequest(

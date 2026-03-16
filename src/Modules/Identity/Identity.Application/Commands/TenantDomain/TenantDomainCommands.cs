@@ -41,4 +41,4 @@ public sealed record VerifyTenantDomainCommand(
 /// </summary>
 public sealed record GetTenantDomainsQuery(
     string TenantId
-) : IQuery<IReadOnlyList<TenantDomainResponse>>;
+) : IQuery<TenantDomainsListResponse>;

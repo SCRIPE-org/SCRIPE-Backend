@@ -77,7 +77,7 @@ public class TenantsController : ControllerBase
     /// </summary>
     [HttpGet("{id}/domains")]
     [PermissionRequired("tenants.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<TenantDomainResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(TenantDomainsListResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTenantDomains(string id)
     {
         var result = await _mediator.Send(new GetTenantDomainsQuery(id));

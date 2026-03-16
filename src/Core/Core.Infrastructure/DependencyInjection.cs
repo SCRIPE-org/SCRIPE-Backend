@@ -138,6 +138,10 @@ public static class DependencyInjection
             options.MissingKeyBehavior = MissingKeyBehavior.ReturnKey;
         });
 
+        // Register Tenancy Settings (platform domain config)
+        services.Configure<Application.Settings.TenancySettings>(
+            configuration.GetSection(Application.Settings.TenancySettings.SectionName));
+
         // Register Cache Service (Memory by default, Redis optional)
         services.Configure<CacheSettings>(configuration.GetSection(CacheSettings.SectionName));
         var cacheMode = configuration[$"{CacheSettings.SectionName}:Mode"] ?? "Memory";
