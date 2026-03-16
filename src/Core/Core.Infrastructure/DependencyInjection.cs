@@ -142,6 +142,10 @@ public static class DependencyInjection
         services.Configure<Application.Settings.TenancySettings>(
             configuration.GetSection(Application.Settings.TenancySettings.SectionName));
 
+        // Register Branding Settings (platform identity — name, cookies, telemetry prefixes)
+        services.Configure<Application.Settings.BrandingSettings>(
+            configuration.GetSection(Application.Settings.BrandingSettings.SectionName));
+
         // Register Cache Service (Memory by default, Redis optional)
         services.Configure<CacheSettings>(configuration.GetSection(CacheSettings.SectionName));
         var cacheMode = configuration[$"{CacheSettings.SectionName}:Mode"] ?? "Memory";

@@ -38,7 +38,7 @@ public sealed class IdEncryptionService : IIdEncryptionService
         if (string.IsNullOrWhiteSpace(keyString) || keyString.Length < 32)
             throw new InvalidOperationException(
                 $"IdEncryption:Key must be at least 32 characters. Current length: {keyString?.Length ?? 0}. "
-                    + "Set a strong key in appsettings.Secrets.json or NEXORA_IdEncryption__Key environment variable."
+                    + "Set a strong key in appsettings.Secrets.json or the IdEncryption__Key environment variable."
             );
 
         _key = Encoding.UTF8.GetBytes(keyString[..32]);

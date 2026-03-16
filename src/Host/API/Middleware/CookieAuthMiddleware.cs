@@ -18,7 +18,7 @@ public class CookieAuthOptions
     /// <summary>
     /// Cookie name for the refresh token
     /// </summary>
-    public string CookieName { get; set; } = "nexora_refresh_token";
+    public string CookieName { get; set; } = "nexora_refresh_token"; // Overridden at runtime via BrandingSettings.RefreshTokenCookie
 
     /// <summary>
     /// Cookie max age (should match refresh token expiry)

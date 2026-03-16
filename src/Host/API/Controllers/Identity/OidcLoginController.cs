@@ -16,7 +16,7 @@ namespace API.Controllers;
 /// Flow:
 /// 1. /connect/authorize detects user not authenticated (no OidcSession cookie)
 /// 2. ASP.NET Cookie auth challenges → 302 to /oidc/login?ReturnUrl=...
-/// 3. This controller checks the nexora_refresh_token httpOnly cookie
+/// 3. This controller checks the {cookiePrefix}_refresh_token httpOnly cookie
 /// 4. If valid → creates OidcSession cookie → 302 back to /connect/authorize
 /// 5. If no refresh cookie → 302 to SPA /login with returnUrl chain
 /// 6. After SPA login (which sets the refresh cookie), browser returns here
@@ -37,7 +37,7 @@ public class OidcLoginController : ControllerBase
 
     /// <summary>
     /// OIDC Login Bridge — called by OidcSession cookie Challenge().
-    /// Checks the existing nexora_refresh_token cookie to authenticate the user
+    /// Checks the existing {cookiePrefix}_refresh_token cookie to authenticate the user
     /// without requiring a second login (seamless SSO).
     /// </summary>
     [HttpGet("~/oidc/login")]
@@ -47,7 +47,10 @@ public class OidcLoginController : ControllerBase
 
         // ─── Step 1: Check for existing refresh token cookie ───
         // (set by the SPA's CookieAuthMiddleware when user logged in)
-        var refreshTokenValue = Request.Cookies["nexora_refresh_token"];
+        var cookieName = HttpContext.RequestServices
+            .GetService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings>>()
+            ?.Value.RefreshTokenCookie ?? "nexora_refresh_token";
+        var refreshTokenValue = Request.Cookies[cookieName];
 
         if (!string.IsNullOrEmpty(refreshTokenValue))
         {

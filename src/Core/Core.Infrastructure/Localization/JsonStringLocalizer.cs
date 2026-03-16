@@ -24,12 +24,14 @@ public sealed class JsonStringLocalizer : IStringLocalizer, IDisposable
     private readonly string _resourceName;
     private readonly JsonLocalizationOptions _options;
     private readonly ILogger<JsonStringLocalizer> _logger;
+    private readonly string _cachePrefix;
     private readonly ConcurrentDictionary<string, FileSystemWatcher> _watchers = new();
 
     /// <summary>
-    /// Cache key format: "nexora:locale:{culture}:{resourceName}"
+    /// Cache key format: "{prefix}:locale:{culture}:{resourceName}"
+    /// Prefix is configured via BrandingSettings.
     /// </summary>
-    private string CacheKey(string culture) => $"nexora:locale:{culture}:{_resourceName}";
+    private string CacheKey(string culture) => $"{_cachePrefix}:locale:{culture}:{_resourceName}";
 
     public JsonStringLocalizer(
         IMemoryCache cache,
@@ -44,6 +46,7 @@ public sealed class JsonStringLocalizer : IStringLocalizer, IDisposable
         _resourceName = resourceName;
         _options = options;
         _logger = logger;
+        _cachePrefix = Observability.NexoraDiagnostics.MetricsPrefix;
     }
 
     public LocalizedString this[string name]

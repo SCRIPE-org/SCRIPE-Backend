@@ -11,7 +11,7 @@ namespace Core.Infrastructure.Observability;
 /// DI extension to wire OpenTelemetry tracing, metrics, and log correlation.
 /// Automatically adapts to:
 ///   - Dev (Aspire Dashboard via OTLP) / Prod (Jaeger, Grafana Tempo, Datadog via OTLP)
-///   - Monolith (service = "NEXORA") / Microservice (service = "NEXORA.Identity", "NEXORA.Orders", etc.)
+///   - Monolith (service = "Platform") / Microservice (service = "Platform.Identity", "Platform.Orders", etc.)
 /// </summary>
 public static class ObservabilityConfiguration
 {
@@ -37,8 +37,8 @@ public static class ObservabilityConfiguration
         var serviceName =
             string.IsNullOrEmpty(moduleName)
             || moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase)
-                ? options.ServiceName // Monolith: "NEXORA"
-                : $"{options.ServiceName}.{moduleName}"; // Microservice: "NEXORA.Identity"
+                ? options.ServiceName // Monolith: uses configured service name
+                : $"{options.ServiceName}.{moduleName}"; // Microservice: "ServiceName.Identity"
 
         // ── Resolve Instance ID (for distinguishing replicas) ──
         var instanceId =
@@ -62,8 +62,8 @@ public static class ObservabilityConfiguration
                 new Dictionary<string, object>
                 {
                     ["deployment.environment"] = environment,
-                    ["nexora.module"] = string.IsNullOrEmpty(moduleName) ? "Monolith" : moduleName,
-                    ["nexora.architecture"] = string.IsNullOrEmpty(moduleName)
+                    [$"{NexoraDiagnostics.MetricsPrefix}.module"] = string.IsNullOrEmpty(moduleName) ? "Monolith" : moduleName,
+                    [$"{NexoraDiagnostics.MetricsPrefix}.architecture"] = string.IsNullOrEmpty(moduleName)
                         ? "Monolith"
                         : "Microservice",
                 }

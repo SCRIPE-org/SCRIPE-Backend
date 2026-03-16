@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http;
 namespace Core.Infrastructure.Observability;
 
 /// <summary>
-/// Middleware that enriches OpenTelemetry trace spans with NEXORA-specific tags
+/// Middleware that enriches OpenTelemetry trace spans with platform-specific tags
 /// and records custom metrics (request count, duration, error count).
 ///
 /// Placement: after UseCorrelationId(), before UseAuthentication().
@@ -36,11 +36,11 @@ public class ObservabilityMiddleware
         // ── Pre-auth tags (available immediately) ──
         if (activity != null)
         {
-            activity.SetTag("nexora.architecture", s_architectureMode);
+            activity.SetTag($"{NexoraDiagnostics.MetricsPrefix}.architecture", s_architectureMode);
 
             if (!string.IsNullOrEmpty(s_moduleName))
             {
-                activity.SetTag("nexora.module", s_moduleName);
+                activity.SetTag($"{NexoraDiagnostics.MetricsPrefix}.module", s_moduleName);
             }
             else
             {
@@ -48,14 +48,14 @@ public class ObservabilityMiddleware
                 var module = DetectModule(route);
                 if (module != null)
                 {
-                    activity.SetTag("nexora.module", module);
+                    activity.SetTag($"{NexoraDiagnostics.MetricsPrefix}.module", module);
                 }
             }
 
             // Correlation ID (set by CorrelationIdMiddleware upstream)
             if (context.Items.TryGetValue("CorrelationId", out var correlationId))
             {
-                activity.SetTag("nexora.correlation_id", correlationId?.ToString());
+                activity.SetTag($"{NexoraDiagnostics.MetricsPrefix}.correlation_id", correlationId?.ToString());
             }
         }
 
@@ -76,7 +76,7 @@ public class ObservabilityMiddleware
                     ?? context.User?.FindFirst("UserId")?.Value;
                 if (userId != null)
                 {
-                    activity.SetTag("nexora.user_id", userId);
+                    activity.SetTag($"{NexoraDiagnostics.MetricsPrefix}.user_id", userId);
                 }
 
                 var tenantId =
@@ -84,7 +84,7 @@ public class ObservabilityMiddleware
                     ?? context.Request.Headers["X-Tenant-ID"].FirstOrDefault();
                 if (tenantId != null)
                 {
-                    activity.SetTag("nexora.tenant_id", tenantId);
+                    activity.SetTag($"{NexoraDiagnostics.MetricsPrefix}.tenant_id", tenantId);
                 }
 
                 activity.SetTag("http.response.status_code", statusCode);
@@ -151,7 +151,7 @@ public class ObservabilityMiddleware
 public static class ObservabilityMiddlewareExtensions
 {
     /// <summary>
-    /// Adds NEXORA observability middleware. Place after UseCorrelationId()
+    /// Adds platform observability middleware. Place after UseCorrelationId()
     /// and before UseAuthentication().
     /// </summary>
     public static IApplicationBuilder UseObservabilityMiddleware(this IApplicationBuilder app)

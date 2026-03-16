@@ -35,7 +35,7 @@ public class CorrelationIdMiddleware
         var activity = Activity.Current;
         if (activity != null)
         {
-            activity.SetTag("nexora.correlation_id", correlationId);
+            activity.SetTag($"{Core.Infrastructure.Observability.NexoraDiagnostics.MetricsPrefix}.correlation_id", correlationId);
         }
 
         // Push to Serilog context - ALL logs in this request will include this ID

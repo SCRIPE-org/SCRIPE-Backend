@@ -27,9 +27,10 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 // S0.8: Secrets provider chain — override priority: UserSecrets > EnvVars > Secrets.json > appsettings.json
+var brandingEnvPrefix = builder.Configuration["Branding:EnvironmentPrefix"] ?? "NEXORA_";
 builder
     .Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true)
-    .AddEnvironmentVariables("NEXORA_");
+    .AddEnvironmentVariables(brandingEnvPrefix);
 if (builder.Environment.IsDevelopment())
 {
     builder.Configuration.AddUserSecrets<Program>(optional: true);
@@ -68,6 +69,12 @@ var isGateway = moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase)
 
 // Core Infrastructure: always register (ICurrentUser, Audit, Cache, etc.)
 // This was previously called inside AddIdentityModule — now independent
+
+// Initialize platform diagnostics with branding (must be before AddNexoraObservability)
+var brandingServiceName = builder.Configuration["Branding:ServiceName"] ?? "NEXORA";
+var brandingMetricsPrefix = builder.Configuration["Branding:MetricsPrefix"] ?? "nexora";
+NexoraDiagnostics.Initialize(brandingServiceName, brandingMetricsPrefix);
+
 // OpenTelemetry Observability (tracing, metrics, log correlation)
 builder.Services.AddNexoraObservability(builder.Configuration);
 builder.Services.AddCoreInfrastructure(builder.Configuration);
@@ -179,7 +186,7 @@ app.UseSecurityConfiguration(builder.Configuration);
 // Correlation ID for request tracing (all logs will include this ID)
 app.UseCorrelationId();
 
-// OpenTelemetry: enrich traces with nexora.module, nexora.tenant_id, nexora.user_id
+// OpenTelemetry: enrich traces with platform module, tenant_id, user_id tags
 app.UseObservabilityMiddleware();
 
 // S0.17: HTTPS redirect — only in non-development (dev uses HTTP)

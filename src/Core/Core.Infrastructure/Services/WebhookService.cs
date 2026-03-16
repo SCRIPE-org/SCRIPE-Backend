@@ -3,10 +3,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Core.Infrastructure.Services;
 
@@ -20,6 +22,7 @@ public sealed class WebhookService : IWebhookService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<WebhookService> _logger;
+    private readonly BrandingSettings _brandingSettings;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -41,12 +44,14 @@ public sealed class WebhookService : IWebhookService
     public WebhookService(
         IServiceScopeFactory scopeFactory,
         IHttpClientFactory httpClientFactory,
-        ILogger<WebhookService> logger
+        ILogger<WebhookService> logger,
+        IOptions<BrandingSettings> brandingSettings
     )
     {
         _scopeFactory = scopeFactory;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
+        _brandingSettings = brandingSettings.Value;
     }
 
     /// <inheritdoc />
@@ -179,7 +184,7 @@ public sealed class WebhookService : IWebhookService
             {
                 @event = "webhook.test",
                 timestamp = DateTimeOffset.UtcNow,
-                message = "This is a test ping from NEXORA.",
+                message = $"This is a test ping from {_brandingSettings.PlatformName}.",
                 subscriptionId = subscriptionId.ToString(),
             },
             JsonOptions
@@ -344,7 +349,7 @@ public sealed class WebhookService : IWebhookService
         request.Headers.Add("X-Webhook-Event", eventType);
         request.Headers.Add("X-Webhook-Delivery", deliveryId.ToString());
         request.Headers.Add("X-Webhook-Id", sub.Id.ToString());
-        request.Headers.Add("User-Agent", "NEXORA-Webhook/1.0");
+        request.Headers.Add("User-Agent", _brandingSettings.WebhookUserAgent);
 
         // Capture sent headers for audit (excluding secret)
         var headersJson = JsonSerializer.Serialize(

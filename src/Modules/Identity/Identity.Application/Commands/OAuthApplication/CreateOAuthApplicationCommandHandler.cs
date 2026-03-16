@@ -3,8 +3,10 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 
 namespace Identity.Application.Commands.OAuthApplication;
@@ -22,6 +24,7 @@ public sealed class CreateOAuthApplicationCommandHandler
     private readonly ITenantQuotaService _quotaService;
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly BrandingSettings _brandingSettings;
 
     public CreateOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
@@ -29,7 +32,8 @@ public sealed class CreateOAuthApplicationCommandHandler
         ICurrentUser currentUser,
         ITenantQuotaService quotaService,
         IOAuthApplicationRepository repository,
-        IIdentityUnitOfWork unitOfWork
+        IIdentityUnitOfWork unitOfWork,
+        IOptions<BrandingSettings> brandingSettings
     )
     {
         _applicationManager = applicationManager;
@@ -38,6 +42,7 @@ public sealed class CreateOAuthApplicationCommandHandler
         _quotaService = quotaService;
         _repository = repository;
         _unitOfWork = unitOfWork;
+        _brandingSettings = brandingSettings.Value;
     }
 
     public async Task<Result<CreateOAuthApplicationResult>> Handle(
@@ -57,7 +62,7 @@ public sealed class CreateOAuthApplicationCommandHandler
         }
 
         // Generate unique client_id
-        var clientId = $"nexora_{Guid.NewGuid():N}"[..32];
+        var clientId = $"{_brandingSettings.OAuthClientPrefix}{Guid.NewGuid():N}"[..32];
 
         // Generate client secret for confidential clients
         string? plainSecret = null;

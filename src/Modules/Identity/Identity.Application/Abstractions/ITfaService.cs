@@ -9,7 +9,7 @@ public interface ITfaService
     /// <summary>
     /// Generates a new 2FA secret and returns setup data including QR code.
     /// </summary>
-    TfaSetupResult GenerateSetupInfo(string email, string issuer = "Template.NEXORA");
+    TfaSetupResult GenerateSetupInfo(string email, string issuer = "NEXORA");
 
     /// <summary>
     /// Verifies a TOTP code against the secret.
