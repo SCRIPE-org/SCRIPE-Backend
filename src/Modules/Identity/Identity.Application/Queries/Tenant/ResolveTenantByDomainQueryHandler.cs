@@ -71,10 +71,21 @@ public sealed class ResolveTenantByDomainQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        // Don't expose suspended or deleted tenants
-        if (tenant.IsSuspended || tenant.IsDeleted)
+        // Deleted tenants are truly gone — return 404
+        if (tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        // Determine tenant status for suspended/canceled tenants
+        string? status = null;
+        string? statusReason = null;
+        if (tenant.IsSuspended)
+        {
+            status = tenant.SuspensionType?.Equals("Canceled", StringComparison.OrdinalIgnoreCase) == true
+                ? "canceled"
+                : "suspended";
+            statusReason = tenant.SuspensionReason;
         }
 
         var settings = tenant.Settings;
@@ -89,7 +100,9 @@ public sealed class ResolveTenantByDomainQueryHandler
             SecondaryColor: settings?.SecondaryColor,
             LoginHeadline: settings?.LoginHeadline,
             LoginSubtitle: settings?.LoginSubtitle,
-            IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit"
+            IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
+            Status: status,
+            StatusReason: statusReason
         );
     }
 }

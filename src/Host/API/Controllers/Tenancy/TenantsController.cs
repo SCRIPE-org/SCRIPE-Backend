@@ -252,6 +252,43 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
+    /// Get MY tenant branding (current user's tenant).
+    /// Used post-login by the frontend TenantBrandingProvider to show
+    /// tenant logo, name, and colors across all dashboard layouts.
+    /// System admins (no tenant) receive null — frontend falls back to platform branding.
+    /// </summary>
+    [HttpGet("my/branding")]
+    [ProducesResponseType(typeof(PublicTenantBrandingDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> GetMyTenantBranding()
+    {
+        var tenantIdClaim = User.FindFirst("tenantId")?.Value;
+        if (string.IsNullOrEmpty(tenantIdClaim) || !Guid.TryParse(tenantIdClaim, out var tenantId))
+        {
+            // System admin — no tenant branding
+            return NoContent();
+        }
+
+        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId);
+        if (tenant == null)
+            return NoContent();
+
+        var settings = tenant.Settings;
+        return Ok(new PublicTenantBrandingDto(
+            TenantId: _idEncryption.Encrypt(tenant.Id),
+            Name: tenant.Name,
+            CompanyName: settings?.CompanyName,
+            LogoUrl: settings?.LogoUrl,
+            FaviconUrl: settings?.FaviconUrl,
+            PrimaryColor: settings?.PrimaryColor,
+            SecondaryColor: settings?.SecondaryColor,
+            LoginHeadline: settings?.LoginHeadline,
+            LoginSubtitle: settings?.LoginSubtitle,
+            IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit"
+        ));
+    }
+
+    /// <summary>
     /// Get MY tenant settings (current user's tenant)
     /// For the /settings/tenant page
     /// </summary>

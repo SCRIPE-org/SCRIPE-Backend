@@ -8,5 +8,6 @@ namespace Identity.Application.DTOs.Auth;
 public sealed record AdminLoginRequest(
     [Required] string Username,
     [Required] string Password,
+    string? TenantId,
     string? DeviceInfo
 );

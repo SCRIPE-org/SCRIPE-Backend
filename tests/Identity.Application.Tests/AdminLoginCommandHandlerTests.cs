@@ -34,6 +34,7 @@ public class AdminLoginCommandHandlerTests
         Substitute.For<IAdminSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -61,6 +62,7 @@ public class AdminLoginCommandHandlerTests
             _unitOfWork,
             _adminSecurityService,
             _permissionCache,
+            _idEncryption,
             options,
             _auditService,
             _localizer
@@ -70,7 +72,7 @@ public class AdminLoginCommandHandlerTests
     private AdminLoginCommand CreateCommand(
         string username = "testadmin",
         string password = "Password@123"
-    ) => new(username, password, "TestDevice", "127.0.0.1");
+    ) => new(username, password, null, "TestDevice", "127.0.0.1");
 
     /// <summary>
     /// Creates a TokenGenerationModel with default values for testing.

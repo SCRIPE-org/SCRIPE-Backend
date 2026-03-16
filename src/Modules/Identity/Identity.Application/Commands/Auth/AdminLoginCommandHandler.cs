@@ -26,6 +26,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly SecurityOptions _securityOptions;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
@@ -38,6 +39,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
+        IIdEncryptionService idEncryption,
         IOptions<SecurityOptions> securityOptions,
         IAuditService auditService,
         ILocalizer localizer
@@ -50,6 +52,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _idEncryption = idEncryption;
         _securityOptions = securityOptions.Value;
         _auditService = auditService;
         _l = localizer;
@@ -69,6 +72,34 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 ct
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+
+        // ── Tenant-scoped login: strict domain isolation (like Shopify/Vercel) ──
+        // When login comes from a tenant domain, ONLY that tenant's admins are allowed.
+        // System admins (TenantId=null) must use the root platform domain.
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            var requestedTenantId = _idEncryption.Decrypt(request.TenantId);
+            if (requestedTenantId != Guid.Empty)
+            {
+                // Case 1: System admin (no tenant) trying to login from tenant domain → reject
+                // Case 2: Tenant admin whose tenant doesn't match → reject
+                var isAllowed = admin.TenantId.HasValue && admin.TenantId.Value == requestedTenantId;
+
+                if (!isAllowed)
+                {
+                    await _auditService.LogLoginAttemptAsync(
+                        request.Username,
+                        false,
+                        true,
+                        admin.TenantId.HasValue
+                            ? $"Admin belongs to tenant {admin.TenantId.Value}, not {requestedTenantId}"
+                            : $"System admin cannot login from tenant domain {requestedTenantId}",
+                        ct
+                    );
+                    return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+                }
+            }
         }
 
         // Check if tenant is suspended/canceled FIRST (before IsActive check)

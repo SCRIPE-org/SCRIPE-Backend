@@ -41,6 +41,7 @@ public class AdminAuthController : ControllerBase
         var command = new AdminLoginCommand(
             request.Username,
             request.Password,
+            request.TenantId,
             request.DeviceInfo,
             HttpContext.Connection.RemoteIpAddress?.ToString()
         );

@@ -10,6 +10,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed record AdminLoginCommand(
     string Username,
     string Password,
+    string? TenantId,
     string? DeviceInfo,
     string? IpAddress
 ) : ICommand<TokenResponse>;

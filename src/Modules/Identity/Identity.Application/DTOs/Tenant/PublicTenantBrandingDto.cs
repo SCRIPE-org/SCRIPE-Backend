@@ -14,5 +14,7 @@ public record PublicTenantBrandingDto(
     string? SecondaryColor,
     string? LoginHeadline,
     string? LoginSubtitle,
-    string IdentityProviderMode
+    string IdentityProviderMode,
+    string? Status = null,          // "suspended" | "canceled" | null (active)
+    string? StatusReason = null     // suspension/cancellation reason
 );
