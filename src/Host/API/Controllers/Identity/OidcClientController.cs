@@ -71,10 +71,19 @@ public class OidcClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdminProviders(
-        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? tenantId = null,
         [FromQuery] string mode = "inherit")
     {
-        var providers = await _idpRepository.GetEnabledForAdminsAsync(tenantId, mode);
+        // Decrypt the encrypted tenant ID from the frontend
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            var parsed = _idEncryption.Decrypt(tenantId);
+            if (parsed != Guid.Empty)
+                decryptedTenantId = parsed;
+        }
+
+        var providers = await _idpRepository.GetEnabledForAdminsAsync(decryptedTenantId, mode);
 
         var result = providers.Select(p => new
         {
@@ -99,10 +108,19 @@ public class OidcClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserProviders(
-        [FromQuery] Guid? tenantId = null,
+        [FromQuery] string? tenantId = null,
         [FromQuery] string mode = "inherit")
     {
-        var providers = await _idpRepository.GetEnabledForUsersAsync(tenantId, mode);
+        // Decrypt the encrypted tenant ID from the frontend
+        Guid? decryptedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            var parsed = _idEncryption.Decrypt(tenantId);
+            if (parsed != Guid.Empty)
+                decryptedTenantId = parsed;
+        }
+
+        var providers = await _idpRepository.GetEnabledForUsersAsync(decryptedTenantId, mode);
 
         var result = providers.Select(p => new
         {
