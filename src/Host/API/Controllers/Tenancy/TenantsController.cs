@@ -289,6 +289,7 @@ public class TenantsController : ControllerBase
             LoginTextOverridesJson: settings?.IsSafeMode == true ? null : settings?.LoginTextOverridesJson,
             CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
             SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
+            DashboardThemeJson: settings?.DashboardThemeJson,
             TermsOfServiceUrl: settings?.TermsOfServiceUrl,
             PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
             IsSafeMode: settings?.IsSafeMode ?? false

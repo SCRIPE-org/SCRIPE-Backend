@@ -21,6 +21,7 @@ public record PublicTenantBrandingDto(
     string? LoginTextOverridesJson = null,
     string? CustomFeaturesJson = null,
     string? SlotConfigJson = null,
+    string? DashboardThemeJson = null,    // tenant display defaults (theme, language, sidebar)
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
     bool IsSafeMode = false,
