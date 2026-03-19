@@ -92,7 +92,12 @@
             "permissionModifyDenied": "ليس لديك صلاحية لتعديل هذا المستأجر",
             "cannotDeleteWithDescendants": "لا يمكن حذف المستأجر مع وجود {count} فرع(فروع). عيّن CascadeChildren=true لحذف التسلسل الهرمي بالكامل",
             "cascadeDeletePermissionRequired": "ليس لديك صلاحية حذف التسلسلات الهرمية للمستأجرين",
-            "logoUploadFailed": "فشل في رفع شعار المستأجر"
+            "logoUploadFailed": "فشل في رفع شعار المستأجر",
+            "settingsVersionConflict": "الإصدار المتوقع {expected} ولكن الحالي هو {current}. ربما قام مسؤول آخر بنشر التغييرات",
+            "noDraftToPublish": "لا توجد تغييرات مسودة للنشر",
+            "versionNotFound": "لم يتم العثور على سجل تدقيق للإصدار {version}",
+            "auditLogTenantScoped": "سجل التدقيق مرتبط بالمستأجر",
+            "safeModeToggled": "تم {status} وضع الأمان للمستأجر"
       },
       "file": {
             "typeNotAllowed": "نوع الملف '{extension}' غير مسموح به. الأنواع المسموحة: {allowed}",

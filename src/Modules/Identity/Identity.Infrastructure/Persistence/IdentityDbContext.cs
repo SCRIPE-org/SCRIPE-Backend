@@ -42,6 +42,11 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
     public DbSet<TenantMenuOverride> TenantMenuOverrides => Set<TenantMenuOverride>();
 
+    // Customization System
+    public DbSet<SystemSettings> SystemSettings => Set<SystemSettings>();
+    public DbSet<LoginTheme> LoginThemes => Set<LoginTheme>();
+    public DbSet<SettingsAuditLog> SettingsAuditLogs => Set<SettingsAuditLog>();
+
     // User Groups
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
     public DbSet<AdminUserGroup> AdminUserGroups => Set<AdminUserGroup>();
@@ -85,6 +90,22 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             .WithOne(s => s.Tenant)
             .HasForeignKey<TenantSettings>(s => s.TenantId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Configure SettingsAuditLog relationships
+        modelBuilder.Entity<SettingsAuditLog>(entity =>
+        {
+            entity
+                .HasOne(a => a.Tenant)
+                .WithMany()
+                .HasForeignKey(a => a.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity
+                .HasOne(a => a.ChangedByAdmin)
+                .WithMany()
+                .HasForeignKey(a => a.ChangedByAdminId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
 
         // Configure ExternalLogin relationships
         modelBuilder.Entity<ExternalLogin>(entity =>
@@ -387,6 +408,24 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
             // Tenant-scoped queries
             entity.HasIndex(oa => oa.TenantId);
+        });
+
+        // ─── LoginTheme indexes ──────────────────────────────────
+        modelBuilder.Entity<LoginTheme>(entity =>
+        {
+            entity.HasIndex(t => t.Slug).IsUnique();
+            entity.HasIndex(t => t.IsActive);
+            entity.HasIndex(t => t.Category);
+            entity.HasIndex(t => t.RequiredEdition);
+        });
+
+        // ─── SettingsAuditLog indexes ────────────────────────────
+        modelBuilder.Entity<SettingsAuditLog>(entity =>
+        {
+            entity.HasIndex(a => a.TenantId);
+            entity.HasIndex(a => a.ChangedByAdminId);
+            entity.HasIndex(a => new { a.TenantId, a.ChangedAt });
+            entity.HasIndex(a => new { a.TenantId, a.VersionNumber });
         });
     }
 

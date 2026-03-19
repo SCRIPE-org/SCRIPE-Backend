@@ -1,4 +1,4 @@
-# Template.NEXORA
+# NEXORA
 
 > **.NET 10 Modular Monolith** — NEXORA · DDD · Dynamic RBAC · Multi-Tenant · Multi-Database
 

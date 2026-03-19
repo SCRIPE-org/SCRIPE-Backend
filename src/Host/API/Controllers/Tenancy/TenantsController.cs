@@ -284,7 +284,14 @@ public class TenantsController : ControllerBase
             SecondaryColor: settings?.SecondaryColor,
             LoginHeadline: settings?.LoginHeadline,
             LoginSubtitle: settings?.LoginSubtitle,
-            IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit"
+            IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
+            LoginBrandingJson: settings?.IsSafeMode == true ? null : settings?.LoginBrandingJson,
+            LoginTextOverridesJson: settings?.IsSafeMode == true ? null : settings?.LoginTextOverridesJson,
+            CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
+            SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
+            TermsOfServiceUrl: settings?.TermsOfServiceUrl,
+            PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
+            IsSafeMode: settings?.IsSafeMode ?? false
         ));
     }
 
@@ -339,11 +346,155 @@ public class TenantsController : ControllerBase
             request.FaviconUrl,
             request.LoginHeadline,
             request.LoginSubtitle,
-            request.IdentityProviderMode
+            request.IdentityProviderMode,
+            // Customization system
+            request.LoginBrandingJson,
+            request.DashboardThemeJson,
+            request.AllowedLayoutsJson,
+            request.AllowAdminThemeOverride,
+            request.AllowedAdminSettingsJson,
+            request.DraftBrandingJson,
+            request.LoginTextOverridesJson,
+            request.CustomFeaturesJson,
+            request.SlotConfigJson,
+            request.TermsOfServiceUrl,
+            request.PrivacyPolicyUrl
         );
 
         var result = await _mediator.Send(command);
 
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ===== CUSTOMIZATION SYSTEM ENDPOINTS =====
+
+    /// <summary>
+    /// Publish draft branding to live with optimistic concurrency.
+    /// Returns 409 if expectedVersion doesn't match current SettingsVersion.
+    /// </summary>
+    [HttpPost("my/settings/publish")]
+    [PermissionRequired("tenant_settings.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> PublishTenantBranding(
+        [FromBody] PublishBrandingRequest request
+    )
+    {
+        var command = new PublishTenantBrandingCommand(request.ExpectedVersion);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess && result.Error.Code == "SETTINGS_VERSION_CONFLICT")
+            return Conflict(new { error = result.Error.Message });
+
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Discard unpublished draft branding changes.
+    /// </summary>
+    [HttpDelete("my/settings/draft")]
+    [PermissionRequired("tenant_settings.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DiscardDraftBranding()
+    {
+        var result = await _mediator.Send(new DiscardDraftBrandingCommand());
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Toggle safe mode for a tenant (system admin only).
+    /// When enabled, all customization is bypassed.
+    /// </summary>
+    [HttpPut("{id}/safe-mode")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ToggleSafeMode(
+        string id,
+        [FromBody] ToggleSafeModeRequest request
+    )
+    {
+        var command = new ToggleSafeModeCommand(id, request.Enable);
+        var result = await _mediator.Send(command);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Rollback tenant settings to a previous version from audit log.
+    /// </summary>
+    [HttpPost("my/settings/rollback/{targetVersion:int}")]
+    [PermissionRequired("tenant_settings.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RollbackTenantSettings(int targetVersion)
+    {
+        var result = await _mediator.Send(new RollbackTenantSettingsCommand(targetVersion));
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get settings version history for the current tenant.
+    /// </summary>
+    [HttpGet("my/settings/audit-log")]
+    [PermissionRequired("tenant_settings.view")]
+    [ProducesResponseType(typeof(PagedResult<SettingsAuditLogEntry>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSettingsAuditLog(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20
+    )
+    {
+        var result = await _mediator.Send(new GetSettingsAuditLogQuery(page, pageSize));
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get platform-wide system settings (defaults, layout catalog, slot registry).
+    /// System admin only.
+    /// </summary>
+    [HttpGet("system/settings")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(typeof(SystemSettingsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSystemSettings()
+    {
+        var result = await _mediator.Send(new GetSystemSettingsQuery());
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Update platform-wide system settings.
+    /// System admin only.
+    /// </summary>
+    [HttpPut("system/settings")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> UpdateSystemSettings(
+        [FromBody] UpdateSystemSettingsCommand request
+    )
+    {
+        var result = await _mediator.Send(request);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get current admin's personal dashboard preferences.
+    /// </summary>
+    [HttpGet("admins/my/settings")]
+    [ProducesResponseType(typeof(AdminSettingsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyAdminSettings()
+    {
+        var result = await _mediator.Send(new GetMyAdminSettingsQuery());
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Update current admin's personal dashboard preferences.
+    /// </summary>
+    [HttpPut("admins/my/settings")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> UpdateMyAdminSettings(
+        [FromBody] UpdateMyAdminSettingsCommand request
+    )
+    {
+        var result = await _mediator.Send(request);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 
@@ -442,7 +593,19 @@ public class TenantsController : ControllerBase
             request.FaviconUrl,
             request.LoginHeadline,
             request.LoginSubtitle,
-            request.IdentityProviderMode
+            request.IdentityProviderMode,
+            // Customization system
+            request.LoginBrandingJson,
+            request.DashboardThemeJson,
+            request.AllowedLayoutsJson,
+            request.AllowAdminThemeOverride,
+            request.AllowedAdminSettingsJson,
+            request.DraftBrandingJson,
+            request.LoginTextOverridesJson,
+            request.CustomFeaturesJson,
+            request.SlotConfigJson,
+            request.TermsOfServiceUrl,
+            request.PrivacyPolicyUrl
         );
 
         var result = await _mediator.Send(command);

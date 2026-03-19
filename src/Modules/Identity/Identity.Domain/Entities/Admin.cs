@@ -107,6 +107,16 @@ public class Admin : AggregateRoot<Guid>
 
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
+    // ===== CUSTOMIZATION =====
+
+    /// <summary>
+    /// Per-admin dashboard preferences (theme, layout, compact mode, etc.).
+    /// Versioned JSON blob. Loaded with admin record during auth — no extra JOIN.
+    /// Overrides validated against tenant's AllowedAdminSettingsJson path whitelist.
+    /// </summary>
+    [MaxLength(10000)]
+    public string? AdminSettingsJson { get; set; }
+
     // Navigation
     public virtual Tenant? Tenant { get; set; }
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];

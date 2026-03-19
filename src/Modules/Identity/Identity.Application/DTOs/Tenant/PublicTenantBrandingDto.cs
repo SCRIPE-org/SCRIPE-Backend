@@ -3,6 +3,7 @@ namespace Identity.Application.DTOs.Tenant;
 /// <summary>
 /// Public DTO returned by the pre-authentication domain resolution endpoint.
 /// Contains only safe-to-expose branding data — no internal IDs, no secrets.
+/// Enhanced with customization system fields for login page rendering.
 /// </summary>
 public record PublicTenantBrandingDto(
     string TenantId,
@@ -15,6 +16,14 @@ public record PublicTenantBrandingDto(
     string? LoginHeadline,
     string? LoginSubtitle,
     string IdentityProviderMode,
+    // Customization system
+    string? LoginBrandingJson = null,
+    string? LoginTextOverridesJson = null,
+    string? CustomFeaturesJson = null,
+    string? SlotConfigJson = null,
+    string? TermsOfServiceUrl = null,
+    string? PrivacyPolicyUrl = null,
+    bool IsSafeMode = false,
     string? Status = null,          // "suspended" | "canceled" | null (active)
     string? StatusReason = null     // suspension/cancellation reason
 );

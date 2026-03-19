@@ -101,6 +101,13 @@ public sealed class ResolveTenantByDomainQueryHandler
             LoginHeadline: settings?.LoginHeadline,
             LoginSubtitle: settings?.LoginSubtitle,
             IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
+            LoginBrandingJson: settings?.IsSafeMode == true ? null : settings?.LoginBrandingJson,
+            LoginTextOverridesJson: settings?.IsSafeMode == true ? null : settings?.LoginTextOverridesJson,
+            CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
+            SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
+            TermsOfServiceUrl: settings?.TermsOfServiceUrl,
+            PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
+            IsSafeMode: settings?.IsSafeMode ?? false,
             Status: status,
             StatusReason: statusReason
         );

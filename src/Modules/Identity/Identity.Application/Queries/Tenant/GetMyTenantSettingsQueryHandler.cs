@@ -80,6 +80,20 @@ public sealed class GetMyTenantSettingsQueryHandler
             LoginHeadline = settings?.LoginHeadline,
             LoginSubtitle = settings?.LoginSubtitle,
             IdentityProviderMode = settings?.IdentityProviderMode ?? "inherit",
+            // Customization system
+            LoginBrandingJson = settings?.LoginBrandingJson,
+            DashboardThemeJson = settings?.DashboardThemeJson,
+            AllowedLayoutsJson = settings?.AllowedLayoutsJson,
+            AllowAdminThemeOverride = settings?.AllowAdminThemeOverride ?? false,
+            AllowedAdminSettingsJson = settings?.AllowedAdminSettingsJson,
+            DraftBrandingJson = settings?.DraftBrandingJson,
+            LoginTextOverridesJson = settings?.LoginTextOverridesJson,
+            CustomFeaturesJson = settings?.CustomFeaturesJson,
+            SlotConfigJson = settings?.SlotConfigJson,
+            TermsOfServiceUrl = settings?.TermsOfServiceUrl,
+            PrivacyPolicyUrl = settings?.PrivacyPolicyUrl,
+            SettingsVersion = settings?.SettingsVersion ?? 0,
+            IsSafeMode = settings?.IsSafeMode ?? false,
         };
     }
 

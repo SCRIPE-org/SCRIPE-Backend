@@ -140,6 +140,94 @@ public class TenantSettings : AuditableEntity<Guid>
     [MaxLength(20)]
     public string IdentityProviderMode { get; set; } = "inherit";
 
+    // ===== CUSTOMIZATION SYSTEM =====
+
+    /// <summary>
+    /// Consolidated login branding configuration (layout, card, buttons, fonts, background, animation, overlay, SSO layout, content blocks).
+    /// Versioned JSON blob — always read/written together. Contains _schemaVersion.
+    /// </summary>
+    [MaxLength(20000)]
+    public string? LoginBrandingJson { get; set; }
+
+    /// <summary>
+    /// Dashboard theme defaults for this tenant (colors, tokens, component styles).
+    /// Versioned JSON blob. Overrides system defaults. Contains _schemaVersion.
+    /// </summary>
+    [MaxLength(20000)]
+    public string? DashboardThemeJson { get; set; }
+
+    /// <summary>
+    /// JSON array of allowed layout slugs for this tenant (edition-gated).
+    /// Empty/null = all layouts allowed by edition.
+    /// </summary>
+    [MaxLength(5000)]
+    public string? AllowedLayoutsJson { get; set; }
+
+    /// <summary>
+    /// Whether admins in this tenant can override the dashboard theme for themselves.
+    /// Controlled by tenant admin. Overrides are validated against AllowedAdminSettingsJson.
+    /// </summary>
+    public bool AllowAdminThemeOverride { get; set; } = false;
+
+    /// <summary>
+    /// Path-based whitelist for admin theme overrides.
+    /// JSON with allowedPaths array. Only listed paths can be overridden by individual admins.
+    /// </summary>
+    [MaxLength(5000)]
+    public string? AllowedAdminSettingsJson { get; set; }
+
+    /// <summary>
+    /// Unpublished draft of login branding changes.
+    /// Saved via studio, applied on publish. Cleared on publish or discard.
+    /// </summary>
+    [MaxLength(20000)]
+    public string? DraftBrandingJson { get; set; }
+
+    /// <summary>
+    /// Per-language text overrides for login page strings.
+    /// Versioned JSON blob. Contains _schemaVersion.
+    /// </summary>
+    [MaxLength(10000)]
+    public string? LoginTextOverridesJson { get; set; }
+
+    /// <summary>
+    /// Custom feature cards/highlights shown on login page sidebar.
+    /// Versioned JSON blob. Contains _schemaVersion.
+    /// </summary>
+    [MaxLength(5000)]
+    public string? CustomFeaturesJson { get; set; }
+
+    /// <summary>
+    /// Block and widget assignments per slot (login slots in v1, dashboard slots in v2).
+    /// JSON with slot IDs → arrays of block/widget entries. Contains _schemaVersion.
+    /// </summary>
+    [MaxLength(10000)]
+    public string? SlotConfigJson { get; set; }
+
+    /// <summary>
+    /// Link to Terms of Service page, shown on login footer.
+    /// </summary>
+    [MaxLength(500)]
+    public string? TermsOfServiceUrl { get; set; }
+
+    /// <summary>
+    /// Link to Privacy Policy page, shown on login footer.
+    /// </summary>
+    [MaxLength(500)]
+    public string? PrivacyPolicyUrl { get; set; }
+
+    /// <summary>
+    /// Optimistic concurrency version. Incremented on every publish.
+    /// Clients must send expectedVersion on publish — server returns 409 if stale.
+    /// </summary>
+    public int SettingsVersion { get; set; } = 0;
+
+    /// <summary>
+    /// Emergency safe mode. When true, all tenant branding is bypassed and platform defaults are used.
+    /// Only system admins can toggle this.
+    /// </summary>
+    public bool IsSafeMode { get; set; } = false;
+
     // ===== NAVIGATION =====
     public virtual Tenant Tenant { get; set; } = null!;
 }

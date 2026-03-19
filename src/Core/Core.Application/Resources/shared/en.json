@@ -92,7 +92,12 @@
             "permissionModifyDenied": "You don't have permission to modify this tenant",
             "cannotDeleteWithDescendants": "Cannot delete tenant with {count} descendant(s). Set CascadeChildren=true to delete the entire hierarchy",
             "cascadeDeletePermissionRequired": "You do not have permission to cascade delete tenant hierarchies",
-            "logoUploadFailed": "Failed to upload tenant logo"
+            "logoUploadFailed": "Failed to upload tenant logo",
+            "settingsVersionConflict": "Expected version {expected} but current is {current}. Another admin may have published changes",
+            "noDraftToPublish": "No draft changes to publish",
+            "versionNotFound": "No audit log entry found for version {version}",
+            "auditLogTenantScoped": "Audit log is tenant-scoped",
+            "safeModeToggled": "Safe mode {status} for tenant"
       },
       "file": {
             "typeNotAllowed": "File type '{extension}' is not allowed. Allowed types: {allowed}",

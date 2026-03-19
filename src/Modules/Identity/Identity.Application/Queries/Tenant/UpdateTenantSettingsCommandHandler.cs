@@ -121,6 +121,30 @@ public sealed class UpdateTenantSettingsCommandHandler
         if (request.IdentityProviderMode != null)
             settings.IdentityProviderMode = request.IdentityProviderMode;
 
+        // Customization system
+        if (request.LoginBrandingJson != null)
+            settings.LoginBrandingJson = request.LoginBrandingJson;
+        if (request.DashboardThemeJson != null)
+            settings.DashboardThemeJson = request.DashboardThemeJson;
+        if (request.AllowedLayoutsJson != null)
+            settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
+        if (request.AllowAdminThemeOverride.HasValue)
+            settings.AllowAdminThemeOverride = request.AllowAdminThemeOverride.Value;
+        if (request.AllowedAdminSettingsJson != null)
+            settings.AllowedAdminSettingsJson = request.AllowedAdminSettingsJson;
+        if (request.DraftBrandingJson != null)
+            settings.DraftBrandingJson = request.DraftBrandingJson;
+        if (request.LoginTextOverridesJson != null)
+            settings.LoginTextOverridesJson = request.LoginTextOverridesJson;
+        if (request.CustomFeaturesJson != null)
+            settings.CustomFeaturesJson = request.CustomFeaturesJson;
+        if (request.SlotConfigJson != null)
+            settings.SlotConfigJson = request.SlotConfigJson;
+        if (request.TermsOfServiceUrl != null)
+            settings.TermsOfServiceUrl = request.TermsOfServiceUrl;
+        if (request.PrivacyPolicyUrl != null)
+            settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
+
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);

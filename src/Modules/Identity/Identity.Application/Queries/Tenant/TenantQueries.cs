@@ -120,7 +120,19 @@ public sealed record UpdateTenantSettingsCommand(
     string? FaviconUrl,
     string? LoginHeadline,
     string? LoginSubtitle,
-    string? IdentityProviderMode
+    string? IdentityProviderMode,
+    // Customization system
+    string? LoginBrandingJson = null,
+    string? DashboardThemeJson = null,
+    string? AllowedLayoutsJson = null,
+    bool? AllowAdminThemeOverride = null,
+    string? AllowedAdminSettingsJson = null,
+    string? DraftBrandingJson = null,
+    string? LoginTextOverridesJson = null,
+    string? CustomFeaturesJson = null,
+    string? SlotConfigJson = null,
+    string? TermsOfServiceUrl = null,
+    string? PrivacyPolicyUrl = null
 ) : Core.Application.Messaging.ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
@@ -163,7 +175,19 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? FaviconUrl,
     string? LoginHeadline,
     string? LoginSubtitle,
-    string? IdentityProviderMode
+    string? IdentityProviderMode,
+    // Customization system
+    string? LoginBrandingJson = null,
+    string? DashboardThemeJson = null,
+    string? AllowedLayoutsJson = null,
+    bool? AllowAdminThemeOverride = null,
+    string? AllowedAdminSettingsJson = null,
+    string? DraftBrandingJson = null,
+    string? LoginTextOverridesJson = null,
+    string? CustomFeaturesJson = null,
+    string? SlotConfigJson = null,
+    string? TermsOfServiceUrl = null,
+    string? PrivacyPolicyUrl = null
 ) : Core.Application.Messaging.ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
@@ -175,6 +199,117 @@ public sealed record UpdateMyTenantSettingsCommand(
 /// </summary>
 public sealed record ResolveTenantByDomainQuery(string? DomainName, string? Code = null)
     : IQuery<PublicTenantBrandingDto>;
+
+// ===== CUSTOMIZATION SYSTEM COMMANDS =====
+
+/// <summary>
+/// Publish draft branding to live. Optimistic concurrency via ExpectedVersion.
+/// Returns 409 if ExpectedVersion doesn't match current SettingsVersion.
+/// Requires: tenant_settings.update permission.
+/// </summary>
+public sealed record PublishTenantBrandingCommand(int ExpectedVersion)
+    : Core.Application.Messaging.ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
+}
+
+/// <summary>
+/// Discard unpublished draft branding changes.
+/// Requires: tenant_settings.update permission.
+/// </summary>
+public sealed record DiscardDraftBrandingCommand()
+    : Core.Application.Messaging.ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
+}
+
+/// <summary>
+/// Rollback tenant settings to a specific version from audit log.
+/// Requires: tenant_settings.update permission.
+/// </summary>
+public sealed record RollbackTenantSettingsCommand(int TargetVersion)
+    : Core.Application.Messaging.ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
+}
+
+/// <summary>
+/// Toggle safe mode for a specific tenant.
+/// When enabled, all customization is bypassed and platform defaults are used.
+/// Requires: tenants.update permission (system admin only).
+/// </summary>
+public sealed record ToggleSafeModeCommand(string TenantId, bool Enable)
+    : Core.Application.Messaging.ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantSettings:"];
+}
+
+/// <summary>
+/// Get settings version history for the current tenant.
+/// Requires: tenant_settings.view permission.
+/// </summary>
+public sealed record GetSettingsAuditLogQuery(int Page = 1, int PageSize = 20)
+    : IQuery<PagedResult<SettingsAuditLogEntry>>;
+
+/// <summary>
+/// DTO for settings audit log entries
+/// </summary>
+public record SettingsAuditLogEntry
+{
+    public int VersionNumber { get; init; }
+    public string ChangeType { get; init; } = null!;
+    public string? ChangedByAdminName { get; init; }
+    public DateTime ChangedAt { get; init; }
+}
+
+// ===== SYSTEM SETTINGS (platform defaults) =====
+
+/// <summary>
+/// Get platform-wide system settings (defaults, layout catalog, slot registry).
+/// Requires: system admin.
+/// </summary>
+public sealed record GetSystemSettingsQuery() : IQuery<SystemSettingsResponse>;
+
+/// <summary>
+/// Update platform-wide system settings.
+/// Requires: system admin.
+/// </summary>
+public sealed record UpdateSystemSettingsCommand(
+    string? DefaultThemeJson = null,
+    string? LayoutCatalogJson = null,
+    string? SlotRegistryJson = null
+) : Core.Application.Messaging.ICommand;
+
+/// <summary>
+/// DTO for system settings response
+/// </summary>
+public record SystemSettingsResponse
+{
+    public string? DefaultThemeJson { get; init; }
+    public string? LayoutCatalogJson { get; init; }
+    public string? SlotRegistryJson { get; init; }
+}
+
+// ===== ADMIN PREFERENCES =====
+
+/// <summary>
+/// Get current admin's personal dashboard preferences.
+/// </summary>
+public sealed record GetMyAdminSettingsQuery() : IQuery<AdminSettingsResponse>;
+
+/// <summary>
+/// Update current admin's personal dashboard preferences.
+/// </summary>
+public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson)
+    : Core.Application.Messaging.ICommand;
+
+/// <summary>
+/// DTO for admin settings response
+/// </summary>
+public record AdminSettingsResponse
+{
+    public string? AdminSettingsJson { get; init; }
+}
 
 /// <summary>
 /// Get available permissions for creating a child tenant

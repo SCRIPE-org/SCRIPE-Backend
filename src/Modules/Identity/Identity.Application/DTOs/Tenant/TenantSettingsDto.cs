@@ -35,6 +35,21 @@ public record TenantSettingsResponse
 
     // Identity Provider settings
     public string IdentityProviderMode { get; init; } = "inherit";
+
+    // Customization system
+    public string? LoginBrandingJson { get; init; }
+    public string? DashboardThemeJson { get; init; }
+    public string? AllowedLayoutsJson { get; init; }
+    public bool AllowAdminThemeOverride { get; init; }
+    public string? AllowedAdminSettingsJson { get; init; }
+    public string? DraftBrandingJson { get; init; }
+    public string? LoginTextOverridesJson { get; init; }
+    public string? CustomFeaturesJson { get; init; }
+    public string? SlotConfigJson { get; init; }
+    public string? TermsOfServiceUrl { get; init; }
+    public string? PrivacyPolicyUrl { get; init; }
+    public int SettingsVersion { get; init; }
+    public bool IsSafeMode { get; init; }
 }
 
 /// <summary>
@@ -72,4 +87,17 @@ public record UpdateTenantSettingsRequest
 
     // Identity Provider settings (null = don't change)
     public string? IdentityProviderMode { get; init; }
+
+    // Customization settings (null = don't change)
+    public string? LoginBrandingJson { get; init; }
+    public string? DashboardThemeJson { get; init; }
+    public string? AllowedLayoutsJson { get; init; }
+    public bool? AllowAdminThemeOverride { get; init; }
+    public string? AllowedAdminSettingsJson { get; init; }
+    public string? DraftBrandingJson { get; init; }
+    public string? LoginTextOverridesJson { get; init; }
+    public string? CustomFeaturesJson { get; init; }
+    public string? SlotConfigJson { get; init; }
+    public string? TermsOfServiceUrl { get; init; }
+    public string? PrivacyPolicyUrl { get; init; }
 }

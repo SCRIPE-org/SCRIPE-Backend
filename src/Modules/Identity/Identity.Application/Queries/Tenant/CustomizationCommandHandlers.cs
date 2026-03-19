@@ -1,0 +1,456 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Tenant;
+
+// ═══════════════════════════════════════════════════════════
+// PUBLISH DRAFT → LIVE (with audit log + optimistic concurrency)
+// ═══════════════════════════════════════════════════════════
+
+/// <summary>
+/// Publishes draft branding to live with optimistic concurrency.
+/// On publish: snapshot current → audit log → apply draft → increment version → clear draft.
+/// Returns 409 if ExpectedVersion doesn't match.
+/// </summary>
+public sealed class PublishTenantBrandingCommandHandler
+    : ICommandHandler<PublishTenantBrandingCommand>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public PublishTenantBrandingCommandHandler(
+        ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepo,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _tenantRepository = tenantRepository;
+        _customizationRepo = customizationRepo;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(PublishTenantBrandingCommand request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noTenantSettingsForSysAdmin"]);
+
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
+        if (tenant?.Settings == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
+        var settings = tenant.Settings;
+
+        // Optimistic concurrency check
+        if (settings.SettingsVersion != request.ExpectedVersion)
+        {
+            return Error.Conflict(
+                "SETTINGS_VERSION_CONFLICT",
+                _l["tenant.settingsVersionConflict", new { expected = request.ExpectedVersion, current = settings.SettingsVersion }]);
+        }
+
+        if (string.IsNullOrEmpty(settings.DraftBrandingJson))
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noDraftToPublish"]);
+
+        // Snapshot previous state for audit (before the change)
+        var previousBranding = settings.LoginBrandingJson;
+
+        // Publish: draft → live
+        settings.LoginBrandingJson = settings.DraftBrandingJson;
+        settings.DraftBrandingJson = null;
+        settings.SettingsVersion++;
+
+        // Write audit log entry (append-only)
+        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            ChangedByAdminId = _currentUser.Id!.Value,
+            ChangeType = "publish",
+            PreviousValueJson = previousBranding,
+            NewValueJson = settings.LoginBrandingJson,
+            VersionNumber = settings.SettingsVersion,
+            ChangedAt = DateTime.UtcNow
+        }, ct);
+
+        _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// DISCARD DRAFT
+// ═══════════════════════════════════════════════════════════
+
+public sealed class DiscardDraftBrandingCommandHandler
+    : ICommandHandler<DiscardDraftBrandingCommand>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public DiscardDraftBrandingCommandHandler(
+        ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepo,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _tenantRepository = tenantRepository;
+        _customizationRepo = customizationRepo;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(DiscardDraftBrandingCommand request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noTenantSettingsForSysAdmin"]);
+
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
+        if (tenant?.Settings == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
+        // Audit log for discard
+        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            ChangedByAdminId = _currentUser.Id!.Value,
+            ChangeType = "draft-discard",
+            PreviousValueJson = tenant.Settings.DraftBrandingJson,
+            NewValueJson = null,
+            VersionNumber = tenant.Settings.SettingsVersion,
+            ChangedAt = DateTime.UtcNow
+        }, ct);
+
+        tenant.Settings.DraftBrandingJson = null;
+
+        _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// TOGGLE SAFE MODE (system admin only)
+// ═══════════════════════════════════════════════════════════
+
+public sealed class ToggleSafeModeCommandHandler
+    : ICommandHandler<ToggleSafeModeCommand>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public ToggleSafeModeCommandHandler(
+        ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepo,
+        IIdEncryptionService idEncryption,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _tenantRepository = tenantRepository;
+        _customizationRepo = customizationRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(ToggleSafeModeCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        if (tenant == null || tenant.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
+        var settings = tenant.Settings ?? new TenantSettings { TenantId = tenantId };
+        settings.IsSafeMode = request.Enable;
+
+        // Audit log for safe mode toggle
+        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ChangedByAdminId = _currentUser.Id!.Value,
+            ChangeType = request.Enable ? "safe-mode-on" : "safe-mode-off",
+            PreviousValueJson = null,
+            NewValueJson = null,
+            VersionNumber = settings.SettingsVersion,
+            ChangedAt = DateTime.UtcNow
+        }, ct);
+
+        tenant.Settings = settings;
+        _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// ROLLBACK SETTINGS to a specific version
+// ═══════════════════════════════════════════════════════════
+
+public sealed class RollbackTenantSettingsCommandHandler
+    : ICommandHandler<RollbackTenantSettingsCommand>
+{
+    private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public RollbackTenantSettingsCommandHandler(
+        ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepo,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _tenantRepository = tenantRepository;
+        _customizationRepo = customizationRepo;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(RollbackTenantSettingsCommand request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noTenantSettingsForSysAdmin"]);
+
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
+        if (tenant?.Settings == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
+        // Find the audit log entry for the target version
+        var auditEntry = await _customizationRepo.GetAuditLogByVersionAsync(
+            tenantId.Value, request.TargetVersion, ct);
+
+        if (auditEntry == null)
+            return Error.NotFound("VERSION_NOT_FOUND",
+                _l["tenant.versionNotFound", new { version = request.TargetVersion }]);
+
+        // We rollback the LoginBrandingJson to what it was BEFORE the target version change
+        // (i.e., restore PreviousValueJson from that snapshot)
+        var previousBranding = tenant.Settings.LoginBrandingJson;
+        tenant.Settings.LoginBrandingJson = auditEntry.PreviousValueJson;
+        tenant.Settings.DraftBrandingJson = null;
+        tenant.Settings.SettingsVersion++;
+
+        // Audit log for rollback
+        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId.Value,
+            ChangedByAdminId = _currentUser.Id!.Value,
+            ChangeType = "rollback",
+            PreviousValueJson = previousBranding,
+            NewValueJson = tenant.Settings.LoginBrandingJson,
+            VersionNumber = tenant.Settings.SettingsVersion,
+            ChangedAt = DateTime.UtcNow
+        }, ct);
+
+        _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// GET SETTINGS AUDIT LOG (version history)
+// ═══════════════════════════════════════════════════════════
+
+public sealed class GetSettingsAuditLogQueryHandler
+    : IQueryHandler<GetSettingsAuditLogQuery, PagedResult<SettingsAuditLogEntry>>
+{
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public GetSettingsAuditLogQueryHandler(
+        ICustomizationRepository customizationRepo,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _customizationRepo = customizationRepo;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result<PagedResult<SettingsAuditLogEntry>>> Handle(
+        GetSettingsAuditLogQuery request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue)
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.auditLogTenantScoped"]);
+
+        var (items, totalCount) = await _customizationRepo.GetAuditLogPagedAsync(
+            tenantId.Value, request.Page, request.PageSize, ct);
+
+        var entries = items.Select(x => new SettingsAuditLogEntry
+        {
+            VersionNumber = x.VersionNumber,
+            ChangeType = x.ChangeType,
+            ChangedByAdminName = x.ChangedByAdmin?.Username,
+            ChangedAt = x.ChangedAt,
+        }).ToList();
+
+        return new PagedResult<SettingsAuditLogEntry>(entries, totalCount, request.Page, request.PageSize);
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// SYSTEM SETTINGS (GET / UPDATE) — platform defaults
+// ═══════════════════════════════════════════════════════════
+
+public sealed class GetSystemSettingsQueryHandler
+    : IQueryHandler<GetSystemSettingsQuery, SystemSettingsResponse>
+{
+    private readonly ICustomizationRepository _customizationRepo;
+
+    public GetSystemSettingsQueryHandler(ICustomizationRepository customizationRepo)
+    {
+        _customizationRepo = customizationRepo;
+    }
+
+    public async Task<Result<SystemSettingsResponse>> Handle(
+        GetSystemSettingsQuery request, CancellationToken ct)
+    {
+        var settings = await _customizationRepo.GetSystemSettingsAsync(ct);
+        return new SystemSettingsResponse
+        {
+            DefaultThemeJson = settings?.DefaultThemeJson,
+            LayoutCatalogJson = settings?.LayoutCatalogJson,
+            SlotRegistryJson = settings?.SlotRegistryJson,
+        };
+    }
+}
+
+public sealed class UpdateSystemSettingsCommandHandler
+    : ICommandHandler<UpdateSystemSettingsCommand>
+{
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+
+    public UpdateSystemSettingsCommandHandler(
+        ICustomizationRepository customizationRepo,
+        IIdentityUnitOfWork unitOfWork)
+    {
+        _customizationRepo = customizationRepo;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(UpdateSystemSettingsCommand request, CancellationToken ct)
+    {
+        var settings = await _customizationRepo.GetSystemSettingsAsync(ct)
+                       ?? new SystemSettings { Id = Guid.NewGuid() };
+
+        if (request.DefaultThemeJson is not null) settings.DefaultThemeJson = request.DefaultThemeJson;
+        if (request.LayoutCatalogJson is not null) settings.LayoutCatalogJson = request.LayoutCatalogJson;
+        if (request.SlotRegistryJson is not null) settings.SlotRegistryJson = request.SlotRegistryJson;
+
+        await _customizationRepo.UpsertSystemSettingsAsync(settings, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// ADMIN PREFERENCES (GET / UPDATE) — per-admin settings
+// ═══════════════════════════════════════════════════════════
+
+public sealed class GetMyAdminSettingsQueryHandler
+    : IQueryHandler<GetMyAdminSettingsQuery, AdminSettingsResponse>
+{
+    private readonly IAdminRepository _adminRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public GetMyAdminSettingsQueryHandler(
+        IAdminRepository adminRepository,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _adminRepository = adminRepository;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result<AdminSettingsResponse>> Handle(
+        GetMyAdminSettingsQuery request, CancellationToken ct)
+    {
+        var admin = await _adminRepository.GetByIdAsync(_currentUser.Id!.Value, ct);
+        if (admin == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        return new AdminSettingsResponse
+        {
+            AdminSettingsJson = admin.AdminSettingsJson,
+        };
+    }
+}
+
+public sealed class UpdateMyAdminSettingsCommandHandler
+    : ICommandHandler<UpdateMyAdminSettingsCommand>
+{
+    private readonly IAdminRepository _adminRepository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public UpdateMyAdminSettingsCommandHandler(
+        IAdminRepository adminRepository,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _adminRepository = adminRepository;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(UpdateMyAdminSettingsCommand request, CancellationToken ct)
+    {
+        var admin = await _adminRepository.GetByIdAsync(_currentUser.Id!.Value, ct);
+        if (admin == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        admin.AdminSettingsJson = request.AdminSettingsJson;
+        _adminRepository.Update(admin);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}
