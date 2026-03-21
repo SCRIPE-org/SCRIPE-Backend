@@ -405,6 +405,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "customizer-studio",
+                NameEn = "Customizer Studio",
+                NameAr = "استوديو التخصيص",
+                Href = "/customizer",
+                Icon = "Paintbrush",
+                Order = 5,
+                ParentMenuItemId = systemGroupId,
+                Resource = "tenant_settings",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
         };
 
         await context.MenuItems.AddRangeAsync(menuItems, ct);
