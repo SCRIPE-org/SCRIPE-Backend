@@ -50,6 +50,11 @@ public record TenantSettingsResponse
     public string? PrivacyPolicyUrl { get; init; }
     public int SettingsVersion { get; init; }
     public bool IsSafeMode { get; init; }
+
+    /// <summary>
+    /// Context mode: "my" (tenant admin), "system" (system admin), "tenant" (drilldown)
+    /// </summary>
+    public string Mode { get; init; } = "my";
 }
 
 /// <summary>

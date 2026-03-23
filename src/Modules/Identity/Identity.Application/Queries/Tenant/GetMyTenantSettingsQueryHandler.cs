@@ -40,10 +40,44 @@ public sealed class GetMyTenantSettingsQueryHandler
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["tenant.noTenantSettingsForSysAdmin"]
-            );
+            // System admin → return system defaults as tenant settings
+            var sysSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
+            return new TenantSettingsResponse
+            {
+                Mode = "system",
+                // Quotas — use unlimited defaults for system level
+                MaxAdmins = -1,
+                MaxRoles = -1,
+                MaxSubTenants = -1,
+                // Security defaults
+                PasswordMinLength = 8,
+                PasswordRequireUppercase = true,
+                PasswordRequireNumber = true,
+                PasswordRequireSpecial = false,
+                LoginLockoutThreshold = 5,
+                LoginLockoutMinutes = 15,
+                Require2FA = false,
+                AuditRetentionDays = 90,
+                AuditEnabled = true,
+                // Branding: from system settings
+                LogoUrl = sysSettings?.DefaultLogoUrl,
+                PrimaryColor = sysSettings?.DefaultPrimaryColor,
+                CompanyName = sysSettings?.DefaultCompanyName,
+                SecondaryColor = sysSettings?.DefaultSecondaryColor,
+                FaviconUrl = sysSettings?.DefaultFaviconUrl,
+                LoginHeadline = sysSettings?.DefaultLoginHeadline,
+                LoginSubtitle = sysSettings?.DefaultLoginSubtitle,
+                IdentityProviderMode = "inherit",
+                // Customization: from system settings
+                LoginBrandingJson = sysSettings?.LoginBrandingJson,
+                DraftBrandingJson = sysSettings?.DraftBrandingJson,
+                DashboardThemeJson = sysSettings?.DashboardThemeJson,
+                SlotConfigJson = sysSettings?.SlotConfigJson,
+                TermsOfServiceUrl = sysSettings?.DefaultTermsOfServiceUrl,
+                PrivacyPolicyUrl = sysSettings?.DefaultPrivacyPolicyUrl,
+                SettingsVersion = sysSettings?.SettingsVersion ?? 0,
+                IsSafeMode = false,
+            };
         }
 
         // Fetch tenant with settings and parent settings (for inheritance)

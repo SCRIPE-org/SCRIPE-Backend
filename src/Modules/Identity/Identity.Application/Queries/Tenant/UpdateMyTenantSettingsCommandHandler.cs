@@ -16,18 +16,21 @@ public sealed class UpdateMyTenantSettingsCommandHandler
     : ICommandHandler<UpdateMyTenantSettingsCommand>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateMyTenantSettingsCommandHandler(
         ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepo,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
+        _customizationRepo = customizationRepo;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -38,10 +41,8 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["tenant.noTenantSettingsForSysAdmin"]
-            );
+            // System admin → route saves to system settings
+            return await HandleSystemSettingsUpdate(request, ct);
         }
 
         // Fetch tenant with settings
@@ -126,6 +127,55 @@ public sealed class UpdateMyTenantSettingsCommandHandler
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// System admin save: route to system settings instead of tenant settings.
+    /// Maps request fields → SystemSettings default fields.
+    /// </summary>
+    private async Task<Result> HandleSystemSettingsUpdate(
+        UpdateMyTenantSettingsCommand request,
+        CancellationToken ct
+    )
+    {
+        var sysSettings =
+            await _customizationRepo.GetSystemSettingsAsync(ct)
+            ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
+
+        // Map tenant branding fields → system default fields
+        if (request.LogoUrl != null)
+            sysSettings.DefaultLogoUrl = request.LogoUrl;
+        if (request.PrimaryColor != null)
+            sysSettings.DefaultPrimaryColor = request.PrimaryColor;
+        if (request.CompanyName != null)
+            sysSettings.DefaultCompanyName = request.CompanyName;
+        if (request.SecondaryColor != null)
+            sysSettings.DefaultSecondaryColor = request.SecondaryColor;
+        if (request.FaviconUrl != null)
+            sysSettings.DefaultFaviconUrl = request.FaviconUrl;
+        if (request.LoginHeadline != null)
+            sysSettings.DefaultLoginHeadline = request.LoginHeadline;
+        if (request.LoginSubtitle != null)
+            sysSettings.DefaultLoginSubtitle = request.LoginSubtitle;
+        if (request.TermsOfServiceUrl != null)
+            sysSettings.DefaultTermsOfServiceUrl = request.TermsOfServiceUrl;
+        if (request.PrivacyPolicyUrl != null)
+            sysSettings.DefaultPrivacyPolicyUrl = request.PrivacyPolicyUrl;
+
+        // Customization system
+        if (request.LoginBrandingJson != null)
+            sysSettings.LoginBrandingJson = request.LoginBrandingJson;
+        if (request.DraftBrandingJson != null)
+            sysSettings.DraftBrandingJson = request.DraftBrandingJson;
+        if (request.DashboardThemeJson != null)
+            sysSettings.DashboardThemeJson = request.DashboardThemeJson;
+        if (request.SlotConfigJson != null)
+            sysSettings.SlotConfigJson = request.SlotConfigJson;
+
+        await _customizationRepo.UpsertSystemSettingsAsync(sysSettings, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

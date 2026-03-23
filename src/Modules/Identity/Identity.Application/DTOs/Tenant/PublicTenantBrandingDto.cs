@@ -6,7 +6,7 @@ namespace Identity.Application.DTOs.Tenant;
 /// Enhanced with customization system fields for login page rendering.
 /// </summary>
 public record PublicTenantBrandingDto(
-    string TenantId,
+    string? TenantId,
     string Name,
     string? CompanyName,
     string? LogoUrl,
@@ -26,5 +26,12 @@ public record PublicTenantBrandingDto(
     string? PrivacyPolicyUrl = null,
     bool IsSafeMode = false,
     string? Status = null,          // "suspended" | "canceled" | null (active)
-    string? StatusReason = null     // suspension/cancellation reason
+    string? StatusReason = null,    // suspension/cancellation reason
+    // Versioning
+    string? DraftBrandingJson = null,
+    int SettingsVersion = 0,
+    /// <summary>
+    /// Context mode: "my" (tenant admin), "system" (system admin), "tenant" (drilldown)
+    /// </summary>
+    string Mode = "my"
 );

@@ -312,7 +312,11 @@ public sealed class GetSettingsAuditLogQueryHandler
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.auditLogTenantScoped"]);
+        {
+            // System admin — no tenant audit log, return empty result
+            return new PagedResult<SettingsAuditLogEntry>(
+                new List<SettingsAuditLogEntry>(), 0, request.Page, request.PageSize);
+        }
 
         var (items, totalCount) = await _customizationRepo.GetAuditLogPagedAsync(
             tenantId.Value, request.Page, request.PageSize, ct);

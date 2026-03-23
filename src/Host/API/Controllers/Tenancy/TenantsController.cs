@@ -29,16 +29,19 @@ public class TenantsController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepository;
     private readonly IIdEncryptionService _idEncryption;
 
     public TenantsController(
         IMediator mediator,
         ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepository,
         IIdEncryptionService idEncryption
     )
     {
         _mediator = mediator;
         _tenantRepository = tenantRepository;
+        _customizationRepository = customizationRepository;
         _idEncryption = idEncryption;
     }
 
@@ -255,18 +258,37 @@ public class TenantsController : ControllerBase
     /// Get MY tenant branding (current user's tenant).
     /// Used post-login by the frontend TenantBrandingProvider to show
     /// tenant logo, name, and colors across all dashboard layouts.
-    /// System admins (no tenant) receive null — frontend falls back to platform branding.
+    /// System admins receive system-level branding defaults with mode:"system".
     /// </summary>
     [HttpGet("my/branding")]
     [ProducesResponseType(typeof(PublicTenantBrandingDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> GetMyTenantBranding()
     {
         var tenantIdClaim = User.FindFirst("tenantId")?.Value;
         if (string.IsNullOrEmpty(tenantIdClaim) || !Guid.TryParse(tenantIdClaim, out var tenantId))
         {
-            // System admin — no tenant branding
-            return NoContent();
+            // System admin — return system branding defaults
+            var sysSettings = await _customizationRepository.GetSystemSettingsAsync();
+            return Ok(new PublicTenantBrandingDto(
+                TenantId: null,
+                Name: "System Defaults",
+                CompanyName: sysSettings?.DefaultCompanyName,
+                LogoUrl: sysSettings?.DefaultLogoUrl,
+                FaviconUrl: sysSettings?.DefaultFaviconUrl,
+                PrimaryColor: sysSettings?.DefaultPrimaryColor,
+                SecondaryColor: sysSettings?.DefaultSecondaryColor,
+                LoginHeadline: sysSettings?.DefaultLoginHeadline,
+                LoginSubtitle: sysSettings?.DefaultLoginSubtitle,
+                IdentityProviderMode: "inherit",
+                LoginBrandingJson: sysSettings?.LoginBrandingJson,
+                SlotConfigJson: sysSettings?.SlotConfigJson,
+                DashboardThemeJson: sysSettings?.DashboardThemeJson,
+                TermsOfServiceUrl: sysSettings?.DefaultTermsOfServiceUrl,
+                PrivacyPolicyUrl: sysSettings?.DefaultPrivacyPolicyUrl,
+                DraftBrandingJson: sysSettings?.DraftBrandingJson,
+                SettingsVersion: sysSettings?.SettingsVersion ?? 0,
+                Mode: "system"
+            ));
         }
 
         var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId);
@@ -292,7 +314,10 @@ public class TenantsController : ControllerBase
             DashboardThemeJson: settings?.DashboardThemeJson,
             TermsOfServiceUrl: settings?.TermsOfServiceUrl,
             PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
-            IsSafeMode: settings?.IsSafeMode ?? false
+            IsSafeMode: settings?.IsSafeMode ?? false,
+            DraftBrandingJson: settings?.DraftBrandingJson,
+            SettingsVersion: settings?.SettingsVersion ?? 0,
+            Mode: "my"
         ));
     }
 
