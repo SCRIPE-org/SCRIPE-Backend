@@ -2277,6 +2277,56 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("DashboardThemeJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("dashboard_theme_json");
+
+                    b.Property<string>("DefaultCompanyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("default_company_name");
+
+                    b.Property<string>("DefaultFaviconUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("default_favicon_url");
+
+                    b.Property<string>("DefaultLoginHeadline")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("default_login_headline");
+
+                    b.Property<string>("DefaultLoginSubtitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("default_login_subtitle");
+
+                    b.Property<string>("DefaultLogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("default_logo_url");
+
+                    b.Property<string>("DefaultPrimaryColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("default_primary_color");
+
+                    b.Property<string>("DefaultPrivacyPolicyUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("default_privacy_policy_url");
+
+                    b.Property<string>("DefaultSecondaryColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("default_secondary_color");
+
+                    b.Property<string>("DefaultTermsOfServiceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("default_terms_of_service_url");
+
                     b.Property<string>("DefaultThemeJson")
                         .HasMaxLength(20000)
                         .HasColumnType("character varying(20000)")
@@ -2289,6 +2339,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
+
+                    b.Property<string>("DraftBrandingJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("draft_branding_json");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -2303,6 +2358,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(20000)")
                         .HasColumnName("layout_catalog_json");
 
+                    b.Property<string>("LoginBrandingJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("login_branding_json");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("modified_at");
@@ -2315,6 +2375,15 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<int>("SettingsVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("settings_version");
+
+                    b.Property<string>("SlotConfigJson")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("slot_config_json");
 
                     b.Property<string>("SlotRegistryJson")
                         .HasMaxLength(20000)

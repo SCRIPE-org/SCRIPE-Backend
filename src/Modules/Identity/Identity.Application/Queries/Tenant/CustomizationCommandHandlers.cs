@@ -352,6 +352,21 @@ public sealed class GetSystemSettingsQueryHandler
             DefaultThemeJson = settings?.DefaultThemeJson,
             LayoutCatalogJson = settings?.LayoutCatalogJson,
             SlotRegistryJson = settings?.SlotRegistryJson,
+            // Login branding defaults
+            LoginBrandingJson = settings?.LoginBrandingJson,
+            SlotConfigJson = settings?.SlotConfigJson,
+            DraftBrandingJson = settings?.DraftBrandingJson,
+            DefaultCompanyName = settings?.DefaultCompanyName,
+            DefaultLogoUrl = settings?.DefaultLogoUrl,
+            DefaultFaviconUrl = settings?.DefaultFaviconUrl,
+            DefaultLoginHeadline = settings?.DefaultLoginHeadline,
+            DefaultLoginSubtitle = settings?.DefaultLoginSubtitle,
+            DefaultPrimaryColor = settings?.DefaultPrimaryColor,
+            DefaultSecondaryColor = settings?.DefaultSecondaryColor,
+            DefaultTermsOfServiceUrl = settings?.DefaultTermsOfServiceUrl,
+            DefaultPrivacyPolicyUrl = settings?.DefaultPrivacyPolicyUrl,
+            DashboardThemeJson = settings?.DashboardThemeJson,
+            SettingsVersion = settings?.SettingsVersion ?? 0,
         };
     }
 }
@@ -378,6 +393,20 @@ public sealed class UpdateSystemSettingsCommandHandler
         if (request.DefaultThemeJson is not null) settings.DefaultThemeJson = request.DefaultThemeJson;
         if (request.LayoutCatalogJson is not null) settings.LayoutCatalogJson = request.LayoutCatalogJson;
         if (request.SlotRegistryJson is not null) settings.SlotRegistryJson = request.SlotRegistryJson;
+        // Login branding defaults
+        if (request.LoginBrandingJson is not null) settings.LoginBrandingJson = request.LoginBrandingJson;
+        if (request.SlotConfigJson is not null) settings.SlotConfigJson = request.SlotConfigJson;
+        if (request.DraftBrandingJson is not null) settings.DraftBrandingJson = request.DraftBrandingJson;
+        if (request.DefaultCompanyName is not null) settings.DefaultCompanyName = request.DefaultCompanyName;
+        if (request.DefaultLogoUrl is not null) settings.DefaultLogoUrl = request.DefaultLogoUrl;
+        if (request.DefaultFaviconUrl is not null) settings.DefaultFaviconUrl = request.DefaultFaviconUrl;
+        if (request.DefaultLoginHeadline is not null) settings.DefaultLoginHeadline = request.DefaultLoginHeadline;
+        if (request.DefaultLoginSubtitle is not null) settings.DefaultLoginSubtitle = request.DefaultLoginSubtitle;
+        if (request.DefaultPrimaryColor is not null) settings.DefaultPrimaryColor = request.DefaultPrimaryColor;
+        if (request.DefaultSecondaryColor is not null) settings.DefaultSecondaryColor = request.DefaultSecondaryColor;
+        if (request.DefaultTermsOfServiceUrl is not null) settings.DefaultTermsOfServiceUrl = request.DefaultTermsOfServiceUrl;
+        if (request.DefaultPrivacyPolicyUrl is not null) settings.DefaultPrivacyPolicyUrl = request.DefaultPrivacyPolicyUrl;
+        if (request.DashboardThemeJson is not null) settings.DashboardThemeJson = request.DashboardThemeJson;
 
         await _customizationRepo.UpsertSystemSettingsAsync(settings, ct);
         await _unitOfWork.SaveChangesAsync(ct);

@@ -277,7 +277,21 @@ public sealed record GetSystemSettingsQuery() : IQuery<SystemSettingsResponse>;
 public sealed record UpdateSystemSettingsCommand(
     string? DefaultThemeJson = null,
     string? LayoutCatalogJson = null,
-    string? SlotRegistryJson = null
+    string? SlotRegistryJson = null,
+    // Login branding defaults
+    string? LoginBrandingJson = null,
+    string? SlotConfigJson = null,
+    string? DraftBrandingJson = null,
+    string? DefaultCompanyName = null,
+    string? DefaultLogoUrl = null,
+    string? DefaultFaviconUrl = null,
+    string? DefaultLoginHeadline = null,
+    string? DefaultLoginSubtitle = null,
+    string? DefaultPrimaryColor = null,
+    string? DefaultSecondaryColor = null,
+    string? DefaultTermsOfServiceUrl = null,
+    string? DefaultPrivacyPolicyUrl = null,
+    string? DashboardThemeJson = null
 ) : Core.Application.Messaging.ICommand;
 
 /// <summary>
@@ -288,6 +302,21 @@ public record SystemSettingsResponse
     public string? DefaultThemeJson { get; init; }
     public string? LayoutCatalogJson { get; init; }
     public string? SlotRegistryJson { get; init; }
+    // Login branding defaults
+    public string? LoginBrandingJson { get; init; }
+    public string? SlotConfigJson { get; init; }
+    public string? DraftBrandingJson { get; init; }
+    public string? DefaultCompanyName { get; init; }
+    public string? DefaultLogoUrl { get; init; }
+    public string? DefaultFaviconUrl { get; init; }
+    public string? DefaultLoginHeadline { get; init; }
+    public string? DefaultLoginSubtitle { get; init; }
+    public string? DefaultPrimaryColor { get; init; }
+    public string? DefaultSecondaryColor { get; init; }
+    public string? DefaultTermsOfServiceUrl { get; init; }
+    public string? DefaultPrivacyPolicyUrl { get; init; }
+    public string? DashboardThemeJson { get; init; }
+    public int SettingsVersion { get; init; }
 }
 
 // ===== ADMIN PREFERENCES =====

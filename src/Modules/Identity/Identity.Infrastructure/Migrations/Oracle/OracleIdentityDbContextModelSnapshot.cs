@@ -2282,6 +2282,56 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATEDBY");
 
+                    b.Property<string>("DashboardThemeJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("DASHBOARDTHEMEJSON");
+
+                    b.Property<string>("DefaultCompanyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DEFAULTCOMPANYNAME");
+
+                    b.Property<string>("DefaultFaviconUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEFAULTFAVICONURL");
+
+                    b.Property<string>("DefaultLoginHeadline")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DEFAULTLOGINHEADLINE");
+
+                    b.Property<string>("DefaultLoginSubtitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEFAULTLOGINSUBTITLE");
+
+                    b.Property<string>("DefaultLogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEFAULTLOGOURL");
+
+                    b.Property<string>("DefaultPrimaryColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("DEFAULTPRIMARYCOLOR");
+
+                    b.Property<string>("DefaultPrivacyPolicyUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEFAULTPRIVACYPOLICYURL");
+
+                    b.Property<string>("DefaultSecondaryColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("DEFAULTSECONDARYCOLOR");
+
+                    b.Property<string>("DefaultTermsOfServiceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEFAULTTERMSOFSERVICEURL");
+
                     b.Property<string>("DefaultThemeJson")
                         .HasMaxLength(20000)
                         .HasColumnType("CLOB")
@@ -2294,6 +2344,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("DraftBrandingJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("DRAFTBRANDINGJSON");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
@@ -2308,6 +2363,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("CLOB")
                         .HasColumnName("LAYOUTCATALOGJSON");
 
+                    b.Property<string>("LoginBrandingJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("LOGINBRANDINGJSON");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("MODIFIEDAT");
@@ -2320,6 +2380,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<int>("SettingsVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SETTINGSVERSION");
+
+                    b.Property<string>("SlotConfigJson")
+                        .HasMaxLength(10000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("SLOTCONFIGJSON");
 
                     b.Property<string>("SlotRegistryJson")
                         .HasMaxLength(20000)

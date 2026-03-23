@@ -15,16 +15,19 @@ public sealed class GetMyTenantSettingsQueryHandler
     : IQueryHandler<GetMyTenantSettingsQuery, TenantSettingsResponse>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepo;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetMyTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepo,
         ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
+        _customizationRepo = customizationRepo;
         _currentUser = currentUser;
         _l = localizer;
     }
@@ -57,6 +60,9 @@ public sealed class GetMyTenantSettingsQueryHandler
         // Get effective settings (with inheritance)
         var settings = GetEffectiveSettings(tenant);
 
+        // Get system settings for fallback on branding fields
+        var systemSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
+
         return new TenantSettingsResponse
         {
             MaxAdmins = settings?.MaxAdmins ?? -1,
@@ -72,26 +78,27 @@ public sealed class GetMyTenantSettingsQueryHandler
             Require2FA = settings?.Require2FA ?? false,
             AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
             AuditEnabled = settings?.AuditEnabled ?? true,
-            LogoUrl = settings?.LogoUrl,
-            PrimaryColor = settings?.PrimaryColor,
-            CompanyName = settings?.CompanyName,
-            SecondaryColor = settings?.SecondaryColor,
-            FaviconUrl = settings?.FaviconUrl,
-            LoginHeadline = settings?.LoginHeadline,
-            LoginSubtitle = settings?.LoginSubtitle,
+            // Branding: tenant → system defaults
+            LogoUrl = settings?.LogoUrl ?? systemSettings?.DefaultLogoUrl,
+            PrimaryColor = settings?.PrimaryColor ?? systemSettings?.DefaultPrimaryColor,
+            CompanyName = settings?.CompanyName ?? systemSettings?.DefaultCompanyName,
+            SecondaryColor = settings?.SecondaryColor ?? systemSettings?.DefaultSecondaryColor,
+            FaviconUrl = settings?.FaviconUrl ?? systemSettings?.DefaultFaviconUrl,
+            LoginHeadline = settings?.LoginHeadline ?? systemSettings?.DefaultLoginHeadline,
+            LoginSubtitle = settings?.LoginSubtitle ?? systemSettings?.DefaultLoginSubtitle,
             IdentityProviderMode = settings?.IdentityProviderMode ?? "inherit",
-            // Customization system
-            LoginBrandingJson = settings?.LoginBrandingJson,
-            DashboardThemeJson = settings?.DashboardThemeJson,
+            // Customization: tenant → system defaults
+            LoginBrandingJson = settings?.LoginBrandingJson ?? systemSettings?.LoginBrandingJson,
+            DashboardThemeJson = settings?.DashboardThemeJson ?? systemSettings?.DashboardThemeJson,
             AllowedLayoutsJson = settings?.AllowedLayoutsJson,
             AllowAdminThemeOverride = settings?.AllowAdminThemeOverride ?? false,
             AllowedAdminSettingsJson = settings?.AllowedAdminSettingsJson,
             DraftBrandingJson = settings?.DraftBrandingJson,
             LoginTextOverridesJson = settings?.LoginTextOverridesJson,
             CustomFeaturesJson = settings?.CustomFeaturesJson,
-            SlotConfigJson = settings?.SlotConfigJson,
-            TermsOfServiceUrl = settings?.TermsOfServiceUrl,
-            PrivacyPolicyUrl = settings?.PrivacyPolicyUrl,
+            SlotConfigJson = settings?.SlotConfigJson ?? systemSettings?.SlotConfigJson,
+            TermsOfServiceUrl = settings?.TermsOfServiceUrl ?? systemSettings?.DefaultTermsOfServiceUrl,
+            PrivacyPolicyUrl = settings?.PrivacyPolicyUrl ?? systemSettings?.DefaultPrivacyPolicyUrl,
             SettingsVersion = settings?.SettingsVersion ?? 0,
             IsSafeMode = settings?.IsSafeMode ?? false,
         };
