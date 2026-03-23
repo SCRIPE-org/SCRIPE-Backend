@@ -43,8 +43,10 @@ public sealed class PublishTenantBrandingCommandHandler
     public async Task<Result> Handle(PublishTenantBrandingCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
+
+        // ── System Admin → publish system-level branding ──
         if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noTenantSettingsForSysAdmin"]);
+            return await HandleSystemPublish(request, ct);
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
         if (tenant?.Settings == null)
@@ -89,6 +91,53 @@ public sealed class PublishTenantBrandingCommandHandler
 
         return Result.Success();
     }
+
+    /// <summary>
+    /// System admin publish: DraftBrandingJson → LoginBrandingJson on SystemSettings.
+    /// </summary>
+    private async Task<Result> HandleSystemPublish(PublishTenantBrandingCommand request, CancellationToken ct)
+    {
+        var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
+        if (sys == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("systemSettings"));
+
+        // Optimistic concurrency
+        if (sys.SettingsVersion != request.ExpectedVersion)
+        {
+            return Error.Conflict(
+                "SETTINGS_VERSION_CONFLICT",
+                _l["tenant.settingsVersionConflict", new { expected = request.ExpectedVersion, current = sys.SettingsVersion }]);
+        }
+
+        if (string.IsNullOrEmpty(sys.DraftBrandingJson))
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noDraftToPublish"]);
+
+        // Snapshot previous state for audit
+        var previousBranding = sys.LoginBrandingJson;
+
+        // Publish: draft → live
+        sys.LoginBrandingJson = sys.DraftBrandingJson;
+        sys.DraftBrandingJson = null;
+        sys.SettingsVersion++;
+
+        // Write audit log entry (system-level uses Guid.Empty as TenantId)
+        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.Empty, // System-level
+            ChangedByAdminId = _currentUser.Id!.Value,
+            ChangeType = "system_publish",
+            PreviousValueJson = previousBranding,
+            NewValueJson = sys.LoginBrandingJson,
+            VersionNumber = sys.SettingsVersion,
+            ChangedAt = DateTime.UtcNow
+        }, ct);
+
+        await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -121,8 +170,19 @@ public sealed class DiscardDraftBrandingCommandHandler
     public async Task<Result> Handle(DiscardDraftBrandingCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
+
+        // ── System Admin → discard system-level draft ──
         if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noTenantSettingsForSysAdmin"]);
+        {
+            var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
+            if (sys != null)
+            {
+                sys.DraftBrandingJson = null;
+                await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+            return Result.Success();
+        }
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
         if (tenant?.Settings == null)
@@ -245,7 +305,8 @@ public sealed class RollbackTenantSettingsCommandHandler
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["tenant.noTenantSettingsForSysAdmin"]);
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["tenant.systemAdminNoRollback"] ?? "System-level settings do not support rollback. Use the Customizer Studio to make changes.");
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
         if (tenant?.Settings == null)

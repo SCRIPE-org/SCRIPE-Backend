@@ -20,17 +20,20 @@ public sealed class ResolveTenantByDomainQueryHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantDomainRepository _domainRepository;
+    private readonly ICustomizationRepository _customizationRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public ResolveTenantByDomainQueryHandler(
         ITenantRepository tenantRepository,
         ITenantDomainRepository domainRepository,
+        ICustomizationRepository customizationRepo,
         IIdEncryptionService idEncryption,
         ILocalizer localizer)
     {
         _tenantRepository = tenantRepository;
         _domainRepository = domainRepository;
+        _customizationRepo = customizationRepo;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -60,15 +63,13 @@ public sealed class ResolveTenantByDomainQueryHandler
                 tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenant.Id, ct);
             }
         }
-        else
-        {
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.required", new { field = "domain or code" }]);
-        }
+        // No domain or code → return system defaults (base domain / localhost)
+        // This allows the login page to display system-admin-published branding
 
         if (tenant == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            // No tenant resolved — return system-level defaults
+            return await ReturnSystemDefaults(ct);
         }
 
         // Deleted tenants are truly gone — return 404
@@ -90,27 +91,65 @@ public sealed class ResolveTenantByDomainQueryHandler
 
         var settings = tenant.Settings;
 
+        // Fetch system defaults for inheritance — tenants without custom branding
+        // inherit platform-wide defaults set by the system admin.
+        var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
+
         return new PublicTenantBrandingDto(
             TenantId: _idEncryption.Encrypt(tenant.Id),
             Name: tenant.Name,
-            CompanyName: settings?.CompanyName,
-            LogoUrl: settings?.LogoUrl,
-            FaviconUrl: settings?.FaviconUrl,
-            PrimaryColor: settings?.PrimaryColor,
-            SecondaryColor: settings?.SecondaryColor,
-            LoginHeadline: settings?.LoginHeadline,
-            LoginSubtitle: settings?.LoginSubtitle,
+            CompanyName: settings?.CompanyName ?? sys?.DefaultCompanyName,
+            LogoUrl: settings?.LogoUrl ?? sys?.DefaultLogoUrl,
+            FaviconUrl: settings?.FaviconUrl ?? sys?.DefaultFaviconUrl,
+            PrimaryColor: settings?.PrimaryColor ?? sys?.DefaultPrimaryColor,
+            SecondaryColor: settings?.SecondaryColor ?? sys?.DefaultSecondaryColor,
+            LoginHeadline: settings?.LoginHeadline ?? sys?.DefaultLoginHeadline,
+            LoginSubtitle: settings?.LoginSubtitle ?? sys?.DefaultLoginSubtitle,
             IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
-            LoginBrandingJson: settings?.IsSafeMode == true ? null : settings?.LoginBrandingJson,
+            LoginBrandingJson: settings?.IsSafeMode == true ? null
+                : (settings?.LoginBrandingJson ?? sys?.LoginBrandingJson),
             LoginTextOverridesJson: settings?.IsSafeMode == true ? null : settings?.LoginTextOverridesJson,
             CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
-            SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
-            DashboardThemeJson: settings?.DashboardThemeJson,
-            TermsOfServiceUrl: settings?.TermsOfServiceUrl,
-            PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
+            SlotConfigJson: settings?.IsSafeMode == true ? null
+                : (settings?.SlotConfigJson ?? sys?.SlotConfigJson),
+            DashboardThemeJson: settings?.DashboardThemeJson ?? sys?.DashboardThemeJson,
+            TermsOfServiceUrl: settings?.TermsOfServiceUrl ?? sys?.DefaultTermsOfServiceUrl,
+            PrivacyPolicyUrl: settings?.PrivacyPolicyUrl ?? sys?.DefaultPrivacyPolicyUrl,
             IsSafeMode: settings?.IsSafeMode ?? false,
             Status: status,
             StatusReason: statusReason
+        );
+    }
+
+    /// <summary>
+    /// Returns system-level branding defaults when no tenant is resolved.
+    /// Used on base domain / localhost where no tenant context exists.
+    /// </summary>
+    private async Task<Result<PublicTenantBrandingDto>> ReturnSystemDefaults(CancellationToken ct)
+    {
+        var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
+
+        return new PublicTenantBrandingDto(
+            TenantId: null!,
+            Name: sys?.DefaultCompanyName ?? "NEXORA",
+            CompanyName: sys?.DefaultCompanyName,
+            LogoUrl: sys?.DefaultLogoUrl,
+            FaviconUrl: sys?.DefaultFaviconUrl,
+            PrimaryColor: sys?.DefaultPrimaryColor,
+            SecondaryColor: sys?.DefaultSecondaryColor,
+            LoginHeadline: sys?.DefaultLoginHeadline,
+            LoginSubtitle: sys?.DefaultLoginSubtitle,
+            IdentityProviderMode: "inherit",
+            LoginBrandingJson: sys?.LoginBrandingJson,
+            LoginTextOverridesJson: null,
+            CustomFeaturesJson: null,
+            SlotConfigJson: sys?.SlotConfigJson,
+            DashboardThemeJson: sys?.DashboardThemeJson,
+            TermsOfServiceUrl: sys?.DefaultTermsOfServiceUrl,
+            PrivacyPolicyUrl: sys?.DefaultPrivacyPolicyUrl,
+            IsSafeMode: false,
+            Status: null,
+            StatusReason: null
         );
     }
 }
