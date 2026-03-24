@@ -2246,7 +2246,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("CLOB")
                         .HasColumnName("PREVIOUSVALUEJSON");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANTID");
 
@@ -3828,8 +3828,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("ChangedByAdmin");
 

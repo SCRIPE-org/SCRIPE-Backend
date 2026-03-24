@@ -26,14 +26,14 @@ public class CustomizationRepository : ICustomizationRepository
     }
 
     public async Task<(IReadOnlyList<SettingsAuditLog> Items, int TotalCount)> GetAuditLogPagedAsync(
-        Guid tenantId,
+        Guid? tenantId,
         int page,
         int pageSize,
         CancellationToken ct = default
     )
     {
         var query = _dbContext.SettingsAuditLogs
-            .Where(x => x.TenantId == tenantId)
+            .Where(x => x.TenantId == tenantId) // null == null works in EF Core
             .OrderByDescending(x => x.ChangedAt);
 
         var totalCount = await query.CountAsync(ct);
@@ -48,7 +48,7 @@ public class CustomizationRepository : ICustomizationRepository
     }
 
     public async Task<SettingsAuditLog?> GetAuditLogByVersionAsync(
-        Guid tenantId,
+        Guid? tenantId,
         int versionNumber,
         CancellationToken ct = default
     )

@@ -98,6 +98,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
                 .HasOne(a => a.Tenant)
                 .WithMany()
                 .HasForeignKey(a => a.TenantId)
+                .IsRequired(false)  // Nullable: system-level changes have no tenant
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity

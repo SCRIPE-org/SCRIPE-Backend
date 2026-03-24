@@ -120,11 +120,11 @@ public sealed class PublishTenantBrandingCommandHandler
         sys.DraftBrandingJson = null;
         sys.SettingsVersion++;
 
-        // Write audit log entry (system-level uses Guid.Empty as TenantId)
+        // Write audit log entry (system-level → TenantId is null)
         await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
         {
             Id = Guid.NewGuid(),
-            TenantId = Guid.Empty, // System-level
+            TenantId = null, // System-level publish — no tenant
             ChangedByAdminId = _currentUser.Id!.Value,
             ChangeType = "system_publish",
             PreviousValueJson = previousBranding,
@@ -371,16 +371,10 @@ public sealed class GetSettingsAuditLogQueryHandler
     public async Task<Result<PagedResult<SettingsAuditLogEntry>>> Handle(
         GetSettingsAuditLogQuery request, CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId;
-        if (!tenantId.HasValue)
-        {
-            // System admin — no tenant audit log, return empty result
-            return new PagedResult<SettingsAuditLogEntry>(
-                new List<SettingsAuditLogEntry>(), 0, request.Page, request.PageSize);
-        }
+        var tenantId = _currentUser.TenantId; // null for system admin
 
         var (items, totalCount) = await _customizationRepo.GetAuditLogPagedAsync(
-            tenantId.Value, request.Page, request.PageSize, ct);
+            tenantId, request.Page, request.PageSize, ct);
 
         var entries = items.Select(x => new SettingsAuditLogEntry
         {

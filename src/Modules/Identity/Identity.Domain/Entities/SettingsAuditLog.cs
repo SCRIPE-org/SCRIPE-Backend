@@ -12,9 +12,9 @@ namespace Identity.Domain.Entities;
 public class SettingsAuditLog : Entity<Guid>
 {
     /// <summary>
-    /// The tenant whose settings were changed.
+    /// The tenant whose settings were changed. Null for system-level changes.
     /// </summary>
-    public Guid TenantId { get; set; }
+    public Guid? TenantId { get; set; }
 
     /// <summary>
     /// The admin who made the change.

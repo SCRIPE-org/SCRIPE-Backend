@@ -18,10 +18,10 @@ public interface ICustomizationRepository
     Task AddAuditLogAsync(SettingsAuditLog entry, CancellationToken ct = default);
 
     /// <summary>
-    /// Get paginated audit log entries for a tenant, newest first.
+    /// Get paginated audit log entries for a tenant (or system-level if null), newest first.
     /// </summary>
     Task<(IReadOnlyList<SettingsAuditLog> Items, int TotalCount)> GetAuditLogPagedAsync(
-        Guid tenantId,
+        Guid? tenantId,
         int page,
         int pageSize,
         CancellationToken ct = default
@@ -31,7 +31,7 @@ public interface ICustomizationRepository
     /// Get a specific audit log entry by version number for rollback.
     /// </summary>
     Task<SettingsAuditLog?> GetAuditLogByVersionAsync(
-        Guid tenantId,
+        Guid? tenantId,
         int versionNumber,
         CancellationToken ct = default
     );
