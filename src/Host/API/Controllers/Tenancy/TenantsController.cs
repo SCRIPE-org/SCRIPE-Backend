@@ -31,18 +31,21 @@ public class TenantsController : ControllerBase
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IConfiguration _configuration;
 
     public TenantsController(
         IMediator mediator,
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IConfiguration configuration
     )
     {
         _mediator = mediator;
         _tenantRepository = tenantRepository;
         _customizationRepository = customizationRepository;
         _idEncryption = idEncryption;
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -271,7 +274,7 @@ public class TenantsController : ControllerBase
             var sysSettings = await _customizationRepository.GetSystemSettingsAsync();
             return Ok(new PublicTenantBrandingDto(
                 TenantId: null,
-                Name: "System Defaults",
+                Name: _configuration["Branding:PlatformName"] ?? "NEXORA",
                 CompanyName: sysSettings?.DefaultCompanyName,
                 LogoUrl: sysSettings?.DefaultLogoUrl,
                 FaviconUrl: sysSettings?.DefaultFaviconUrl,
