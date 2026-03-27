@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantMenuOverrideRepository, TenantMenuOverrideRepository>();
         services.AddScoped<IUserGroupRepository, UserGroupRepository>();
         services.AddScoped<ICustomizationRepository, CustomizationRepository>();
+        services.AddScoped<ILoginThemeRepository, LoginThemeRepository>();
 
         // Messaging & Communication Center (Phase 10)
         services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();

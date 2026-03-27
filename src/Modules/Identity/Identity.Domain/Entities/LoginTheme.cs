@@ -9,6 +9,8 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class LoginTheme : AuditableEntity<Guid>
 {
+    // ===== CORE IDENTITY =====
+
     /// <summary>
     /// Display name of the theme (e.g., "Corporate Blue").
     /// </summary>
@@ -24,10 +26,30 @@ public class LoginTheme : AuditableEntity<Guid>
     public string Slug { get; set; } = null!;
 
     /// <summary>
-    /// Short description of the theme.
+    /// Short description for gallery cards (plain text).
     /// </summary>
     [MaxLength(500)]
     public string? Description { get; set; }
+
+    /// <summary>
+    /// Long description for detail view (supports markdown).
+    /// </summary>
+    [MaxLength(2000)]
+    public string? LongDescription { get; set; }
+
+    /// <summary>
+    /// Theme author name (e.g., "NEXORA Design Team").
+    /// </summary>
+    [MaxLength(200)]
+    public string? AuthorName { get; set; }
+
+    /// <summary>
+    /// Semantic version of the theme (e.g., "1.0.0").
+    /// </summary>
+    [MaxLength(20)]
+    public string? Version { get; set; } = "1.0.0";
+
+    // ===== CLASSIFICATION =====
 
     /// <summary>
     /// Theme category for marketplace filtering (e.g., "corporate", "creative", "minimal").
@@ -36,16 +58,50 @@ public class LoginTheme : AuditableEntity<Guid>
     public string? Category { get; set; }
 
     /// <summary>
-    /// URL to the full-size theme preview image.
+    /// Target industry for cross-filtering (e.g., "healthcare", "finance", "tech").
+    /// </summary>
+    [MaxLength(50)]
+    public string? TargetIndustry { get; set; }
+
+    /// <summary>
+    /// JSON array of tags for search and filtering (e.g., ["modern","dark","accessible"]).
+    /// </summary>
+    [MaxLength(500)]
+    public string? TagsJson { get; set; }
+
+    // ===== VISUAL ASSETS =====
+
+    /// <summary>
+    /// URL to the full-size theme preview image (light mode).
     /// </summary>
     [MaxLength(500)]
     public string? PreviewImageUrl { get; set; }
 
     /// <summary>
-    /// URL to the theme thumbnail for gallery display.
+    /// URL to the full-size theme preview image (dark mode).
+    /// </summary>
+    [MaxLength(500)]
+    public string? PreviewDarkImageUrl { get; set; }
+
+    /// <summary>
+    /// URL to the theme thumbnail for gallery card display.
     /// </summary>
     [MaxLength(500)]
     public string? ThumbnailImageUrl { get; set; }
+
+    /// <summary>
+    /// JSON array of additional screenshot URLs for the detail carousel.
+    /// </summary>
+    [MaxLength(2000)]
+    public string? ScreenshotsJson { get; set; }
+
+    /// <summary>
+    /// Theme accent color (hex) used for gallery card border/highlight.
+    /// </summary>
+    [MaxLength(20)]
+    public string? AccentColor { get; set; }
+
+    // ===== THEME DATA =====
 
     /// <summary>
     /// Complete theme configuration: tokens, layout, content blocks, backgrounds.
@@ -60,6 +116,8 @@ public class LoginTheme : AuditableEntity<Guid>
     /// </summary>
     public int ThemeSchemaVersion { get; set; } = 1;
 
+    // ===== EDITION GATING =====
+
     /// <summary>
     /// Whether this theme is free for all editions.
     /// </summary>
@@ -72,24 +130,98 @@ public class LoginTheme : AuditableEntity<Guid>
     [MaxLength(50)]
     public string? RequiredEdition { get; set; }
 
+    // ===== MARKETPLACE FEATURES =====
+
     /// <summary>
-    /// Display order in the marketplace gallery.
+    /// Display order in the marketplace gallery (lower = first).
     /// </summary>
     public int DisplayOrder { get; set; } = 0;
 
     /// <summary>
+    /// Whether this theme is curated/featured in the hero carousel.
+    /// </summary>
+    public bool IsFeatured { get; set; } = false;
+
+    /// <summary>
+    /// Auto-expire featured status after this date (null = no expiry).
+    /// Feature flag is cleared server-side when expired.
+    /// </summary>
+    public DateTime? FeaturedUntil { get; set; }
+
+    /// <summary>
+    /// Whether this theme displays a "NEW" badge in the gallery.
+    /// </summary>
+    public bool IsNew { get; set; } = false;
+
+    /// <summary>
+    /// Number of admins who have favorited/liked this theme.
+    /// Denormalized counter — updated atomically on favorite toggle.
+    /// </summary>
+    public int LikeCount { get; set; } = 0;
+
+    /// <summary>
+    /// Number of tenants that have applied this theme.
+    /// Incremented on apply, never decremented.
+    /// </summary>
+    public int UsageCount { get; set; } = 0;
+
+    // ===== COMPATIBILITY =====
+
+    /// <summary>
+    /// Comma-separated list of compatible layout slugs, or "*" for all.
+    /// E.g., "split-right,magazine,overlay" or "*".
+    /// </summary>
+    [MaxLength(500)]
+    public string? CompatibleLayouts { get; set; }
+
+    /// <summary>
+    /// Whether the theme includes a dark mode palette (split theme mode).
+    /// </summary>
+    public bool HasDarkMode { get; set; } = false;
+
+    /// <summary>
+    /// Whether the theme ships with WCAG-optimized accessibility tokens.
+    /// </summary>
+    public bool HasAccessibilityPreset { get; set; } = false;
+
+    /// <summary>
+    /// Whether the theme includes pre-configured content block data.
+    /// </summary>
+    public bool HasContentBlocks { get; set; } = false;
+
+    // ===== LIFECYCLE =====
+
+    /// <summary>
     /// Whether this theme is active and visible in the marketplace.
-    /// Deprecated themes set to false — existing tenant applications preserved.
+    /// Soft-deleted themes set to false — existing tenant applications preserved.
     /// </summary>
     public bool IsActive { get; set; } = true;
 
     /// <summary>
-    /// Whether this is a system/built-in theme (cannot be deleted).
+    /// Whether this is a system/built-in theme (cannot be deleted by admins).
     /// </summary>
     public bool IsSystem { get; set; } = false;
 
     /// <summary>
-    /// Number of tenants currently using this theme.
+    /// When the theme was first published to the marketplace.
     /// </summary>
-    public int UsageCount { get; set; } = 0;
+    public DateTime? PublishedAt { get; set; }
+
+    /// <summary>
+    /// When the theme was deprecated (null = not deprecated).
+    /// Deprecated themes remain visible with a notice but cannot be newly applied.
+    /// </summary>
+    public DateTime? DeprecatedAt { get; set; }
+
+    /// <summary>
+    /// Human-readable deprecation notice (e.g., "Use Corporate Blue v2 instead").
+    /// </summary>
+    [MaxLength(500)]
+    public string? DeprecationNotice { get; set; }
+
+    /// <summary>
+    /// Slug of the replacement theme (migration path for deprecated themes).
+    /// </summary>
+    [MaxLength(100)]
+    public string? ReplacedBySlug { get; set; }
 }

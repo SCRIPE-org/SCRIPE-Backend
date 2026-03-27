@@ -47,6 +47,10 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<LoginTheme> LoginThemes => Set<LoginTheme>();
     public DbSet<SettingsAuditLog> SettingsAuditLogs => Set<SettingsAuditLog>();
 
+    // Theme Marketplace
+    public DbSet<TenantThemeFavorite> TenantThemeFavorites => Set<TenantThemeFavorite>();
+    public DbSet<ThemeApplyLog> ThemeApplyLogs => Set<ThemeApplyLog>();
+
     // User Groups
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
     public DbSet<AdminUserGroup> AdminUserGroups => Set<AdminUserGroup>();
@@ -418,6 +422,58 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             entity.HasIndex(t => t.IsActive);
             entity.HasIndex(t => t.Category);
             entity.HasIndex(t => t.RequiredEdition);
+            entity.HasIndex(t => t.TargetIndustry);
+            entity.HasIndex(t => t.IsFeatured);
+            entity.HasIndex(t => t.IsNew);
+            entity.HasIndex(t => new { t.IsActive, t.UsageCount });
+            entity.HasIndex(t => new { t.IsActive, t.LikeCount });
+        });
+
+        // ─── TenantThemeFavorite indexes + relationships ─────────
+        modelBuilder.Entity<TenantThemeFavorite>(entity =>
+        {
+            entity.HasIndex(f => new { f.AdminId, f.LoginThemeId }).IsUnique();
+            entity.HasIndex(f => f.TenantId);
+            entity.HasIndex(f => f.AdminId);
+
+            entity.HasOne(f => f.Tenant)
+                .WithMany()
+                .HasForeignKey(f => f.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(f => f.Admin)
+                .WithMany()
+                .HasForeignKey(f => f.AdminId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(f => f.LoginTheme)
+                .WithMany()
+                .HasForeignKey(f => f.LoginThemeId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ─── ThemeApplyLog indexes + relationships ───────────────
+        modelBuilder.Entity<ThemeApplyLog>(entity =>
+        {
+            entity.HasIndex(l => l.TenantId);
+            entity.HasIndex(l => l.LoginThemeId);
+            entity.HasIndex(l => new { l.TenantId, l.AppliedAt });
+            entity.HasIndex(l => l.ThemeSlug);
+
+            entity.HasOne(l => l.Tenant)
+                .WithMany()
+                .HasForeignKey(l => l.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(l => l.Admin)
+                .WithMany()
+                .HasForeignKey(l => l.AdminId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(l => l.LoginTheme)
+                .WithMany()
+                .HasForeignKey(l => l.LoginThemeId)
+                .OnDelete(DeleteBehavior.NoAction);
         });
 
         // ─── SettingsAuditLog indexes ────────────────────────────

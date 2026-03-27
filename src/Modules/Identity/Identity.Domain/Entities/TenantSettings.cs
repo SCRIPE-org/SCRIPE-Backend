@@ -205,6 +205,21 @@ public class TenantSettings : AuditableEntity<Guid>
     public string? SlotConfigJson { get; set; }
 
     /// <summary>
+    /// Per-auth-page branding overrides (register, forgot-password, reset-password, verify-2fa, etc.).
+    /// Each page can inherit login branding or define custom headline, subtitle, layout, and content blocks.
+    /// Versioned JSON blob. Contains _schemaVersion + pages object.
+    /// </summary>
+    [MaxLength(15000)]
+    public string? AuthPagesBrandingJson { get; set; }
+
+    /// <summary>
+    /// Unpublished draft of auth pages branding overrides.
+    /// Saved via studio, applied on publish. Cleared on publish or discard.
+    /// </summary>
+    [MaxLength(15000)]
+    public string? DraftAuthPagesBrandingJson { get; set; }
+
+    /// <summary>
     /// Link to Terms of Service page, shown on login footer.
     /// </summary>
     [MaxLength(500)]

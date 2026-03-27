@@ -46,6 +46,8 @@ public record TenantSettingsResponse
     public string? LoginTextOverridesJson { get; init; }
     public string? CustomFeaturesJson { get; init; }
     public string? SlotConfigJson { get; init; }
+    public string? AuthPagesBrandingJson { get; init; }
+    public string? DraftAuthPagesBrandingJson { get; init; }
     public string? TermsOfServiceUrl { get; init; }
     public string? PrivacyPolicyUrl { get; init; }
     public int SettingsVersion { get; init; }
@@ -103,6 +105,8 @@ public record UpdateTenantSettingsRequest
     public string? LoginTextOverridesJson { get; init; }
     public string? CustomFeaturesJson { get; init; }
     public string? SlotConfigJson { get; init; }
+    public string? AuthPagesBrandingJson { get; init; }
+    public string? DraftAuthPagesBrandingJson { get; init; }
     public string? TermsOfServiceUrl { get; init; }
     public string? PrivacyPolicyUrl { get; init; }
 }

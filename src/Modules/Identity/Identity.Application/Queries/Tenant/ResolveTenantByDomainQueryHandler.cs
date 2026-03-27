@@ -5,6 +5,7 @@ using Core.Application.Messaging;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using System.Text.Json;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -95,6 +96,21 @@ public sealed class ResolveTenantByDomainQueryHandler
         // inherit platform-wide defaults set by the system admin.
         var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
 
+        // Resolve auth page branding with deep-merge logic
+        string? resolvedLoginBrandingJson = settings?.IsSafeMode == true ? null
+            : (settings?.LoginBrandingJson ?? sys?.LoginBrandingJson);
+        string? authPagesBrandingJson = settings?.IsSafeMode == true ? null : settings?.AuthPagesBrandingJson;
+
+        // If a specific page is requested AND auth pages branding exists,
+        // deep-merge page overrides into login branding (server-side resolution)
+        if (!string.IsNullOrWhiteSpace(request.Page) && request.Page != "login"
+            && !string.IsNullOrWhiteSpace(authPagesBrandingJson)
+            && !string.IsNullOrWhiteSpace(resolvedLoginBrandingJson))
+        {
+            resolvedLoginBrandingJson = MergePageBranding(
+                resolvedLoginBrandingJson, authPagesBrandingJson, request.Page);
+        }
+
         return new PublicTenantBrandingDto(
             TenantId: _idEncryption.Encrypt(tenant.Id),
             Name: tenant.Name,
@@ -106,13 +122,13 @@ public sealed class ResolveTenantByDomainQueryHandler
             LoginHeadline: settings?.LoginHeadline ?? sys?.DefaultLoginHeadline,
             LoginSubtitle: settings?.LoginSubtitle ?? sys?.DefaultLoginSubtitle,
             IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
-            LoginBrandingJson: settings?.IsSafeMode == true ? null
-                : (settings?.LoginBrandingJson ?? sys?.LoginBrandingJson),
+            LoginBrandingJson: resolvedLoginBrandingJson,
             LoginTextOverridesJson: settings?.IsSafeMode == true ? null : settings?.LoginTextOverridesJson,
             CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
             SlotConfigJson: settings?.IsSafeMode == true ? null
                 : (settings?.SlotConfigJson ?? sys?.SlotConfigJson),
             DashboardThemeJson: settings?.DashboardThemeJson ?? sys?.DashboardThemeJson,
+            AuthPagesBrandingJson: authPagesBrandingJson,
             TermsOfServiceUrl: settings?.TermsOfServiceUrl ?? sys?.DefaultTermsOfServiceUrl,
             PrivacyPolicyUrl: settings?.PrivacyPolicyUrl ?? sys?.DefaultPrivacyPolicyUrl,
             IsSafeMode: settings?.IsSafeMode ?? false,
@@ -145,11 +161,81 @@ public sealed class ResolveTenantByDomainQueryHandler
             CustomFeaturesJson: null,
             SlotConfigJson: sys?.SlotConfigJson,
             DashboardThemeJson: sys?.DashboardThemeJson,
+            AuthPagesBrandingJson: null,
             TermsOfServiceUrl: sys?.DefaultTermsOfServiceUrl,
             PrivacyPolicyUrl: sys?.DefaultPrivacyPolicyUrl,
             IsSafeMode: false,
             Status: null,
             StatusReason: null
         );
+    }
+
+    /// <summary>
+    /// Deep-merge page-specific overrides into the base login branding.
+    /// Server-side resolution: login tokens + page overrides → merged branding for that page.
+    /// </summary>
+    private static string MergePageBranding(string loginBrandingJson, string authPagesJson, string page)
+    {
+        try
+        {
+            using var authPagesDoc = JsonDocument.Parse(authPagesJson);
+            var root = authPagesDoc.RootElement;
+
+            // Navigate to pages.{page}
+            if (!root.TryGetProperty("pages", out var pagesEl)
+                || !pagesEl.TryGetProperty(page, out var pageEl))
+                return loginBrandingJson;
+
+            // If page inherits login, return login branding as-is
+            if (pageEl.TryGetProperty("inherit", out var inheritEl) && inheritEl.GetBoolean())
+            {
+                // Even with inherit=true, merge any overrides if present
+                if (!pageEl.TryGetProperty("overrides", out var overridesEl)
+                    || overridesEl.ValueKind == JsonValueKind.Null
+                    || overridesEl.EnumerateObject().Count() == 0)
+                    return loginBrandingJson;
+
+                return DeepMerge(loginBrandingJson, overridesEl.GetRawText());
+            }
+
+            // inherit=false: use overrides as standalone if present, else return login
+            if (pageEl.TryGetProperty("overrides", out var standaloneEl)
+                && standaloneEl.ValueKind != JsonValueKind.Null)
+            {
+                return DeepMerge(loginBrandingJson, standaloneEl.GetRawText());
+            }
+
+            return loginBrandingJson;
+        }
+        catch
+        {
+            return loginBrandingJson;
+        }
+    }
+
+    /// <summary>
+    /// Merge source JSON properties over target JSON. Source keys override target.
+    /// </summary>
+    private static string DeepMerge(string targetJson, string sourceJson)
+    {
+        try
+        {
+            using var targetDoc = JsonDocument.Parse(targetJson);
+            using var sourceDoc = JsonDocument.Parse(sourceJson);
+
+            var merged = new Dictionary<string, JsonElement>();
+
+            foreach (var prop in targetDoc.RootElement.EnumerateObject())
+                merged[prop.Name] = prop.Value.Clone();
+
+            foreach (var prop in sourceDoc.RootElement.EnumerateObject())
+                merged[prop.Name] = prop.Value.Clone();
+
+            return JsonSerializer.Serialize(merged);
+        }
+        catch
+        {
+            return targetJson;
+        }
     }
 }

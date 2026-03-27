@@ -68,6 +68,9 @@ public class DatabaseSeeder : IHostedService
         // 5. Message Templates — seed once (only if table is empty)
         await MessageTemplateSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
 
+        // 6. Login Themes — seed once (only if table is empty)
+        await LoginThemeSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
+
         // 6. Dev-only seeder — DISABLED (uncomment to seed massive dev data)
         // if (_environment.IsDevelopment())
         // {

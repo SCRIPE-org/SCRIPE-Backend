@@ -71,6 +71,12 @@ public sealed class PublishTenantBrandingCommandHandler
         // Publish: draft → live
         settings.LoginBrandingJson = settings.DraftBrandingJson;
         settings.DraftBrandingJson = null;
+        // Multi-page branding: draft auth pages → live auth pages
+        if (settings.DraftAuthPagesBrandingJson != null)
+        {
+            settings.AuthPagesBrandingJson = settings.DraftAuthPagesBrandingJson;
+            settings.DraftAuthPagesBrandingJson = null;
+        }
         settings.SettingsVersion++;
 
         // Write audit log entry (append-only)
@@ -202,6 +208,7 @@ public sealed class DiscardDraftBrandingCommandHandler
         }, ct);
 
         tenant.Settings.DraftBrandingJson = null;
+        tenant.Settings.DraftAuthPagesBrandingJson = null;
 
         _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);

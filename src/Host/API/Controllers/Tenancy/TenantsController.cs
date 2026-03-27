@@ -59,14 +59,15 @@ public class TenantsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResolveTenantByDomain(
         [FromQuery] string? domain = null,
-        [FromQuery] string? code = null)
+        [FromQuery] string? code = null,
+        [FromQuery] string? page = null)
     {
         if (string.IsNullOrWhiteSpace(domain) && string.IsNullOrWhiteSpace(code))
         {
             return BadRequest(new { error = "Either 'domain' or 'code' query parameter is required" });
         }
 
-        var query = new ResolveTenantByDomainQuery(domain, code);
+        var query = new ResolveTenantByDomainQuery(domain, code, page);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess
@@ -286,6 +287,7 @@ public class TenantsController : ControllerBase
                 LoginBrandingJson: sysSettings?.LoginBrandingJson,
                 SlotConfigJson: sysSettings?.SlotConfigJson,
                 DashboardThemeJson: sysSettings?.DashboardThemeJson,
+                AuthPagesBrandingJson: null,
                 TermsOfServiceUrl: sysSettings?.DefaultTermsOfServiceUrl,
                 PrivacyPolicyUrl: sysSettings?.DefaultPrivacyPolicyUrl,
                 DraftBrandingJson: sysSettings?.DraftBrandingJson,
@@ -315,6 +317,7 @@ public class TenantsController : ControllerBase
             CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
             SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
             DashboardThemeJson: settings?.DashboardThemeJson,
+            AuthPagesBrandingJson: settings?.IsSafeMode == true ? null : settings?.AuthPagesBrandingJson,
             TermsOfServiceUrl: settings?.TermsOfServiceUrl,
             PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
             IsSafeMode: settings?.IsSafeMode ?? false,

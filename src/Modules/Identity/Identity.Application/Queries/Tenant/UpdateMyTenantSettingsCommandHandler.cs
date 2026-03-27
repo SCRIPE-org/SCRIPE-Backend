@@ -120,6 +120,10 @@ public sealed class UpdateMyTenantSettingsCommandHandler
             settings.CustomFeaturesJson = request.CustomFeaturesJson;
         if (request.SlotConfigJson != null)
             settings.SlotConfigJson = request.SlotConfigJson;
+        if (request.AuthPagesBrandingJson != null)
+            settings.AuthPagesBrandingJson = request.AuthPagesBrandingJson;
+        if (request.DraftAuthPagesBrandingJson != null)
+            settings.DraftAuthPagesBrandingJson = request.DraftAuthPagesBrandingJson;
         if (request.TermsOfServiceUrl != null)
             settings.TermsOfServiceUrl = request.TermsOfServiceUrl;
         if (request.PrivacyPolicyUrl != null)

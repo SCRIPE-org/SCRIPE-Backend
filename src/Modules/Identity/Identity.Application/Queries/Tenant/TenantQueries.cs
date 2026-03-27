@@ -131,6 +131,8 @@ public sealed record UpdateTenantSettingsCommand(
     string? LoginTextOverridesJson = null,
     string? CustomFeaturesJson = null,
     string? SlotConfigJson = null,
+    string? AuthPagesBrandingJson = null,
+    string? DraftAuthPagesBrandingJson = null,
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null
 ) : Core.Application.Messaging.ICommand, IInvalidatesCache
@@ -186,6 +188,8 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? LoginTextOverridesJson = null,
     string? CustomFeaturesJson = null,
     string? SlotConfigJson = null,
+    string? AuthPagesBrandingJson = null,
+    string? DraftAuthPagesBrandingJson = null,
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null
 ) : Core.Application.Messaging.ICommand, IInvalidatesCache
@@ -197,7 +201,7 @@ public sealed record UpdateMyTenantSettingsCommand(
 /// Resolve a tenant by its custom domain/subdomain for pre-authentication branding.
 /// This is a PUBLIC, ANONYMOUS query — no authentication required.
 /// </summary>
-public sealed record ResolveTenantByDomainQuery(string? DomainName, string? Code = null)
+public sealed record ResolveTenantByDomainQuery(string? DomainName, string? Code = null, string? Page = null)
     : IQuery<PublicTenantBrandingDto>;
 
 // ===== CUSTOMIZATION SYSTEM COMMANDS =====

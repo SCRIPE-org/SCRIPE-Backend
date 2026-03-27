@@ -1292,10 +1292,25 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<string>("AccentColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("ACCENTCOLOR");
+
+                    b.Property<string>("AuthorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("AUTHORNAME");
+
                     b.Property<string>("Category")
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("CATEGORY");
+
+                    b.Property<string>("CompatibleLayouts")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("COMPATIBLELAYOUTS");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1313,6 +1328,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
 
+                    b.Property<DateTime?>("DeprecatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DEPRECATEDAT");
+
+                    b.Property<string>("DeprecationNotice")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEPRECATIONNOTICE");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
@@ -1322,6 +1346,22 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("DISPLAYORDER");
 
+                    b.Property<DateTime?>("FeaturedUntil")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("FEATUREDUNTIL");
+
+                    b.Property<bool>("HasAccessibilityPreset")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("HASACCESSIBILITYPRESET");
+
+                    b.Property<bool>("HasContentBlocks")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("HASCONTENTBLOCKS");
+
+                    b.Property<bool>("HasDarkMode")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("HASDARKMODE");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
@@ -1330,13 +1370,30 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
 
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISFEATURED");
+
                     b.Property<bool>("IsFree")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISFREE");
 
+                    b.Property<bool>("IsNew")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISNEW");
+
                     b.Property<bool>("IsSystem")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISSYSTEM");
+
+                    b.Property<int>("LikeCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("LIKECOUNT");
+
+                    b.Property<string>("LongDescription")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("LONGDESCRIPTION");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1357,21 +1414,50 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<string>("PreviewDarkImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("PREVIEWDARKIMAGEURL");
+
                     b.Property<string>("PreviewImageUrl")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("PREVIEWIMAGEURL");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PUBLISHEDAT");
+
+                    b.Property<string>("ReplacedBySlug")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("REPLACEDBYSLUG");
 
                     b.Property<string>("RequiredEdition")
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("REQUIREDEDITION");
 
+                    b.Property<string>("ScreenshotsJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("SCREENSHOTSJSON");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("SLUG");
+
+                    b.Property<string>("TagsJson")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("TAGSJSON");
+
+                    b.Property<string>("TargetIndustry")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("TARGETINDUSTRY");
 
                     b.Property<string>("ThemeDataJson")
                         .HasMaxLength(20000)
@@ -1391,16 +1477,31 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("USAGECOUNT");
 
+                    b.Property<string>("Version")
+                        .HasMaxLength(20)
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("VERSION");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Category");
 
                     b.HasIndex("IsActive");
 
+                    b.HasIndex("IsFeatured");
+
+                    b.HasIndex("IsNew");
+
                     b.HasIndex("RequiredEdition");
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("TargetIndustry");
+
+                    b.HasIndex("IsActive", "LikeCount");
+
+                    b.HasIndex("IsActive", "UsageCount");
 
                     b.ToTable("LOGINTHEMES");
                 });
@@ -2810,6 +2911,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("AUDITRETENTIONDAYS");
 
+                    b.Property<string>("AuthPagesBrandingJson")
+                        .HasMaxLength(15000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("AUTHPAGESBRANDINGJSON");
+
                     b.Property<string>("CompanyName")
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
@@ -2840,6 +2946,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("DraftAuthPagesBrandingJson")
+                        .HasMaxLength(15000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("DRAFTAUTHPAGESBRANDINGJSON");
 
                     b.Property<string>("DraftBrandingJson")
                         .HasMaxLength(20000)
@@ -2990,6 +3101,142 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique();
 
                     b.ToTable("TENANTSETTINGS");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.TenantThemeFavorite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMINID");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<DateTime>("FavoritedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("FAVORITEDAT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<Guid>("LoginThemeId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LOGINTHEMEID");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("LoginThemeId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("AdminId", "LoginThemeId")
+                        .IsUnique();
+
+                    b.ToTable("TENANTTHEMEFAVORITES");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.ThemeApplyLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMINID");
+
+                    b.Property<DateTime>("AppliedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("APPLIEDAT");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<Guid>("LoginThemeId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LOGINTHEMEID");
+
+                    b.Property<bool>("MergeMode")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("MERGEMODE");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("PreviousThemeSlug")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("PREVIOUSTHEMESLUG");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.Property<string>("ThemeSlug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("THEMESLUG");
+
+                    b.Property<bool>("WasPublished")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("WASPUBLISHED");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("LoginThemeId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ThemeSlug");
+
+                    b.HasIndex("TenantId", "AppliedAt");
+
+                    b.ToTable("THEMEAPPLYLOGS");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.User", b =>
@@ -3893,6 +4140,60 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasForeignKey("Identity.Domain.Entities.TenantSettings", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.TenantThemeFavorite", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.LoginTheme", "LoginTheme")
+                        .WithMany()
+                        .HasForeignKey("LoginThemeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("LoginTheme");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.ThemeApplyLog", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.LoginTheme", "LoginTheme")
+                        .WithMany()
+                        .HasForeignKey("LoginThemeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("LoginTheme");
 
                     b.Navigation("Tenant");
                 });
