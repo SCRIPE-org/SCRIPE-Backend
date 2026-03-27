@@ -101,18 +101,15 @@ public class LoginThemeRepository : ILoginThemeRepository
             }
         }
 
-        // Edition filter: include themes available for the given edition level
-        if (!string.IsNullOrWhiteSpace(filter.Edition))
+        // Tier-level filter: themes available for this tenant's edition tier
+        if (filter.TenantTierLevel.HasValue)
         {
-            var editionLevel = GetEditionLevel(filter.Edition);
+            var tier = filter.TenantTierLevel.Value;
             query = query.Where(t =>
-                t.IsFree ||
-                t.RequiredEdition == null ||
-                t.RequiredEdition == filter.Edition ||
-                // Include lower-tier themes
-                (t.RequiredEdition == "starter" && editionLevel >= 1) ||
-                (t.RequiredEdition == "professional" && editionLevel >= 2) ||
-                (t.RequiredEdition == "enterprise" && editionLevel >= 3));
+                t.PricingType == Identity.Domain.Enums.ThemePricingType.Free ||
+                (t.PricingType == Identity.Domain.Enums.ThemePricingType.EditionGated && t.MinTierLevel <= tier));
+            // Note: StandaloneOnly + purchased themes are resolved in the handler, not here.
+            // This filter just narrows to edition-included themes.
         }
 
         // ── Apply sorting ──
@@ -252,17 +249,26 @@ public class LoginThemeRepository : ILoginThemeRepository
         return await query.AnyAsync(ct);
     }
 
-    // ─── Private Helpers ───────────────────────────────────
+    // ─── Purchases ─────────────────────────────────────────
 
-    /// <summary>
-    /// Maps edition string to numeric level for server-side comparison.
-    /// </summary>
-    private static int GetEditionLevel(string edition) => edition.ToLower() switch
+    public async Task<HashSet<Guid>> GetPurchasedThemeIdsAsync(Guid tenantId, CancellationToken ct = default)
     {
-        "free" => 0,
-        "starter" => 1,
-        "professional" => 2,
-        "enterprise" => 3,
-        _ => 0
-    };
+        var ids = await _dbContext.LoginThemePurchases
+            .Where(p => p.TenantId == tenantId && !p.IsRefunded && !p.IsDeleted)
+            .Select(p => p.LoginThemeId)
+            .ToListAsync(ct);
+
+        return ids.ToHashSet();
+    }
+
+    public async Task<LoginThemePurchase?> GetPurchaseAsync(Guid tenantId, Guid themeId, CancellationToken ct = default)
+    {
+        return await _dbContext.LoginThemePurchases
+            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.LoginThemeId == themeId && !p.IsRefunded, ct);
+    }
+
+    public async Task AddPurchaseAsync(LoginThemePurchase purchase, CancellationToken ct = default)
+    {
+        await _dbContext.LoginThemePurchases.AddAsync(purchase, ct);
+    }
 }

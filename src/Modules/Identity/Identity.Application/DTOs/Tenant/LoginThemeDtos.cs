@@ -20,7 +20,11 @@ public record ThemeCardDto
     public string? AccentColor { get; init; }
     public string[]? Tags { get; init; }
     public bool IsFree { get; init; }
-    public string? RequiredEdition { get; init; }
+    public string PricingType { get; init; } = "Free";
+    public int MinTierLevel { get; init; }
+    public bool IsAlsoBuyable { get; init; }
+    public decimal? Price { get; init; }
+    public string? PriceCurrency { get; init; }
     public bool IsSystem { get; init; }
     public bool IsFeatured { get; init; }
     public bool IsNew { get; init; }
@@ -38,6 +42,9 @@ public record ThemeCardDto
     public bool IsFavorited { get; init; }
     public bool IsApplied { get; init; }
     public bool IsAvailable { get; init; }
+    public bool IsBuyable { get; init; }     // Can this be purchased?
+    public bool IsPurchased { get; init; }   // Has this tenant already bought it?
+    public bool IsIncluded { get; init; }    // Is it included via edition tier?
 }
 
 /// <summary>
@@ -78,7 +85,11 @@ public record UpsertThemeRequest
     public string? ThemeDataJson { get; init; }
     public int ThemeSchemaVersion { get; init; } = 1;
     public bool IsFree { get; init; } = true;
-    public string? RequiredEdition { get; init; }
+    public string PricingType { get; init; } = "Free";
+    public int MinTierLevel { get; init; } = 0;
+    public bool IsAlsoBuyable { get; init; } = false;
+    public decimal? Price { get; init; }
+    public string? PriceCurrency { get; init; }
     public int DisplayOrder { get; init; } = 0;
     public bool IsFeatured { get; init; } = false;
     public DateTime? FeaturedUntil { get; init; }

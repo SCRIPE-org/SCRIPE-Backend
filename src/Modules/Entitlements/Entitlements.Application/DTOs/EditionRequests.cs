@@ -18,7 +18,8 @@ public sealed record CreateEditionRequest(
     int TrialDurationDays = 14,
     bool TrialIsFree = true,
     int TrialDiscountPercent = 100,
-    int GracePeriodDays = 0
+    int GracePeriodDays = 0,
+    int TierLevel = 0
 );
 
 /// <summary>Request DTO for updating an edition.</summary>
@@ -37,7 +38,8 @@ public sealed record UpdateEditionRequest(
     int? TrialDurationDays = null,
     bool? TrialIsFree = null,
     int? TrialDiscountPercent = null,
-    int? GracePeriodDays = null
+    int? GracePeriodDays = null,
+    int? TierLevel = null
 );
 
 /// <summary>Request DTO for setting a feature value on an edition.</summary>

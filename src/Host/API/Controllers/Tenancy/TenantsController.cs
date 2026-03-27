@@ -464,6 +464,23 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
+    /// Reset draft branding to a known baseline.
+    /// Options: Published (revert to live), GlobalDefault (system defaults), FactoryDefault (nexora-default theme).
+    /// </summary>
+    [HttpPost("my/settings/reset")]
+    [PermissionRequired("tenant_settings.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetBranding([FromBody] ResetBrandingRequest request)
+    {
+        if (!Enum.TryParse<ResetType>(request.Type, true, out var resetType))
+            return BadRequest(new { error = "Invalid reset type. Valid values: Published, GlobalDefault, FactoryDefault" });
+
+        var result = await _mediator.Send(new ResetBrandingToDefaultCommand(resetType));
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get settings version history for the current tenant.
     /// </summary>
     [HttpGet("my/settings/audit-log")]

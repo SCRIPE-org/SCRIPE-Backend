@@ -24,7 +24,8 @@ public sealed record EditionResponse(
     int TrialDurationDays,
     bool TrialIsFree,
     int TrialDiscountPercent,
-    int GracePeriodDays
+    int GracePeriodDays,
+    int TierLevel
 );
 
 /// <summary>Response DTO for edition list items.</summary>
@@ -43,7 +44,8 @@ public sealed record EditionListResponse(
     bool AllowMonthly,
     bool AllowYearly,
     bool AllowLifetime,
-    bool AllowTrial
+    bool AllowTrial,
+    int TierLevel
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>

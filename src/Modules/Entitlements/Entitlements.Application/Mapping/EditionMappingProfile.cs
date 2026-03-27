@@ -58,7 +58,8 @@ public class EditionMappingProfile : Profile
                         src.TrialDurationDays,
                         src.TrialIsFree,
                         src.TrialDiscountPercent,
-                        src.GracePeriodDays
+                        src.GracePeriodDays,
+                        src.TierLevel
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>())
@@ -100,7 +101,8 @@ public class EditionMappingProfile : Profile
                         src.AllowMonthly,
                         src.AllowYearly,
                         src.AllowLifetime,
-                        src.AllowTrial
+                        src.AllowTrial,
+                        src.TierLevel
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>());

@@ -50,6 +50,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     // Theme Marketplace
     public DbSet<TenantThemeFavorite> TenantThemeFavorites => Set<TenantThemeFavorite>();
     public DbSet<ThemeApplyLog> ThemeApplyLogs => Set<ThemeApplyLog>();
+    public DbSet<LoginThemePurchase> LoginThemePurchases => Set<LoginThemePurchase>();
 
     // User Groups
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
@@ -421,12 +422,34 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             entity.HasIndex(t => t.Slug).IsUnique();
             entity.HasIndex(t => t.IsActive);
             entity.HasIndex(t => t.Category);
-            entity.HasIndex(t => t.RequiredEdition);
+            entity.HasIndex(t => t.PricingType);
+            entity.HasIndex(t => t.MinTierLevel);
             entity.HasIndex(t => t.TargetIndustry);
             entity.HasIndex(t => t.IsFeatured);
             entity.HasIndex(t => t.IsNew);
             entity.HasIndex(t => new { t.IsActive, t.UsageCount });
             entity.HasIndex(t => new { t.IsActive, t.LikeCount });
+
+            entity.Property(t => t.PricingType)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            entity.Property(t => t.Price).HasPrecision(18, 2);
+        });
+
+        // ─── LoginThemePurchase indexes + relationships ───────────
+        modelBuilder.Entity<LoginThemePurchase>(entity =>
+        {
+            entity.HasIndex(p => new { p.TenantId, p.LoginThemeId }).IsUnique();
+            entity.HasIndex(p => p.TenantId);
+            entity.HasIndex(p => p.LoginThemeId);
+
+            entity.Property(p => p.PaidAmount).HasPrecision(18, 2);
+
+            entity.HasOne(p => p.LoginTheme)
+                .WithMany()
+                .HasForeignKey(p => p.LoginThemeId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // ─── TenantThemeFavorite indexes + relationships ─────────

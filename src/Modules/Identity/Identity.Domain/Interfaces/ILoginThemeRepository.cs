@@ -110,6 +110,23 @@ public interface ILoginThemeRepository
     /// Optionally excludes a specific theme ID (for update scenarios).
     /// </summary>
     Task<bool> SlugExistsAsync(string slug, Guid? excludeId = null, CancellationToken ct = default);
+
+    // ─── Purchases ─────────────────────────────────────────
+
+    /// <summary>
+    /// Get all theme IDs that a tenant has purchased (non-refunded).
+    /// </summary>
+    Task<HashSet<Guid>> GetPurchasedThemeIdsAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get a specific purchase record for a tenant + theme combination.
+    /// </summary>
+    Task<LoginThemePurchase?> GetPurchaseAsync(Guid tenantId, Guid themeId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Add a new purchase record.
+    /// </summary>
+    Task AddPurchaseAsync(LoginThemePurchase purchase, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -139,9 +156,10 @@ public record ThemeMarketplaceFilter
     public string[]? Tags { get; init; }
 
     /// <summary>
-    /// Maximum edition to include (server computes availability).
+    /// Tenant's edition tier level (int). Used for EditionGated theme filtering.
+    /// Null = show all themes (no tier-based filtering, e.g. system admin).
     /// </summary>
-    public string? Edition { get; init; }
+    public int? TenantTierLevel { get; init; }
 
     /// <summary>
     /// Filter for free-only themes.

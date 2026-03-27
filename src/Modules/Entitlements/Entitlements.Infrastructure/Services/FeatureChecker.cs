@@ -58,6 +58,29 @@ public sealed class FeatureChecker : IFeatureChecker
         return -1; // unlimited by default
     }
 
+    /// <inheritdoc />
+    public async Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var subscriptionRepo =
+                scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+
+            var subscriptions = await subscriptionRepo.GetActiveForTenantAsync(tenantId, ct);
+            if (subscriptions.Count == 0)
+                return 0; // No subscription = free tier
+
+            // Multi-subscription: take MAX TierLevel (highest tier wins)
+            return subscriptions.Max(s => s.Edition.TierLevel);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to resolve tier level for tenant {TenantId}", tenantId);
+            return 0; // Fallback to free tier on error
+        }
+    }
+
     /// <summary>
     /// Resolve a single feature value for a tenant using the 3-level resolution chain.
     /// Uses cached values when available.

@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 

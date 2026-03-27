@@ -1,0 +1,139 @@
+using Core.Application.Messaging;
+
+namespace Identity.Application.Queries.Tenant;
+
+// ═══════════════════════════════════════════════════════════
+// BRANDING LIFECYCLE COMMANDS
+// ═══════════════════════════════════════════════════════════
+
+/// <summary>
+/// Publish draft branding to live with optimistic concurrency.
+/// ExpectedVersion must match current SettingsVersion or returns 409.
+/// </summary>
+public sealed record PublishTenantBrandingCommand(int ExpectedVersion) : ICommand;
+
+/// <summary>Discard the current draft branding (tenant or system level).</summary>
+public sealed record DiscardDraftBrandingCommand() : ICommand;
+
+/// <summary>Toggle safe mode for a specific tenant (system admin only).</summary>
+public sealed record ToggleSafeModeCommand(string TenantId, bool Enable) : ICommand;
+
+/// <summary>Rollback branding to a previous version using audit log.</summary>
+public sealed record RollbackTenantSettingsCommand(int TargetVersion) : ICommand;
+
+// ═══════════════════════════════════════════════════════════
+// SETTINGS UPDATE COMMANDS
+// ═══════════════════════════════════════════════════════════
+
+/// <summary>Update system-level customization defaults (system admin only).</summary>
+public sealed record UpdateSystemSettingsCommand(
+    string? DefaultThemeJson = null,
+    string? LayoutCatalogJson = null,
+    string? SlotRegistryJson = null,
+    string? LoginBrandingJson = null,
+    string? SlotConfigJson = null,
+    string? DraftBrandingJson = null,
+    string? DefaultCompanyName = null,
+    string? DefaultLogoUrl = null,
+    string? DefaultFaviconUrl = null,
+    string? DefaultLoginHeadline = null,
+    string? DefaultLoginSubtitle = null,
+    string? DefaultPrimaryColor = null,
+    string? DefaultSecondaryColor = null,
+    string? DefaultTermsOfServiceUrl = null,
+    string? DefaultPrivacyPolicyUrl = null,
+    string? DashboardThemeJson = null
+) : ICommand;
+
+/// <summary>Update current admin's personal settings (per-admin preferences).</summary>
+public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : ICommand;
+
+/// <summary>
+/// Update settings for a specific tenant (system admin drilldown).
+/// Uses encrypted TenantId. All fields optional — only provided values are updated.
+/// </summary>
+public sealed record UpdateTenantSettingsCommand(
+    string TenantId,
+    // Quotas
+    int? MaxAdmins = null,
+    int? MaxRoles = null,
+    int? MaxSubTenants = null,
+    // Security
+    int? PasswordMinLength = null,
+    bool? PasswordRequireUppercase = null,
+    bool? PasswordRequireNumber = null,
+    bool? PasswordRequireSpecial = null,
+    int? PasswordExpiryDays = null,
+    int? LoginLockoutThreshold = null,
+    int? LoginLockoutMinutes = null,
+    bool? Require2FA = null,
+    int? AuditRetentionDays = null,
+    bool? AuditEnabled = null,
+    // Branding
+    string? LogoUrl = null,
+    string? PrimaryColor = null,
+    string? CompanyName = null,
+    string? SecondaryColor = null,
+    string? FaviconUrl = null,
+    string? LoginHeadline = null,
+    string? LoginSubtitle = null,
+    string? IdentityProviderMode = null,
+    // Customization
+    string? LoginBrandingJson = null,
+    string? DashboardThemeJson = null,
+    string? AllowedLayoutsJson = null,
+    bool? AllowAdminThemeOverride = null,
+    string? AllowedAdminSettingsJson = null,
+    string? DraftBrandingJson = null,
+    string? LoginTextOverridesJson = null,
+    string? CustomFeaturesJson = null,
+    string? SlotConfigJson = null,
+    string? TermsOfServiceUrl = null,
+    string? PrivacyPolicyUrl = null
+) : ICommand;
+
+/// <summary>
+/// Update settings for the current user's own tenant (self-service).
+/// System admin routes these to system settings automatically.
+/// All fields optional — only provided values are updated.
+/// </summary>
+public sealed record UpdateMyTenantSettingsCommand(
+    // Quotas
+    int? MaxAdmins = null,
+    int? MaxRoles = null,
+    int? MaxSubTenants = null,
+    // Security
+    int? PasswordMinLength = null,
+    bool? PasswordRequireUppercase = null,
+    bool? PasswordRequireNumber = null,
+    bool? PasswordRequireSpecial = null,
+    int? PasswordExpiryDays = null,
+    int? LoginLockoutThreshold = null,
+    int? LoginLockoutMinutes = null,
+    bool? Require2FA = null,
+    int? AuditRetentionDays = null,
+    bool? AuditEnabled = null,
+    // Branding
+    string? LogoUrl = null,
+    string? PrimaryColor = null,
+    string? CompanyName = null,
+    string? SecondaryColor = null,
+    string? FaviconUrl = null,
+    string? LoginHeadline = null,
+    string? LoginSubtitle = null,
+    string? IdentityProviderMode = null,
+    // Customization
+    string? LoginBrandingJson = null,
+    string? DashboardThemeJson = null,
+    string? AllowedLayoutsJson = null,
+    bool? AllowAdminThemeOverride = null,
+    string? AllowedAdminSettingsJson = null,
+    string? DraftBrandingJson = null,
+    string? LoginTextOverridesJson = null,
+    string? CustomFeaturesJson = null,
+    string? SlotConfigJson = null,
+    string? AuthPagesBrandingJson = null,
+    string? DraftAuthPagesBrandingJson = null,
+    string? TermsOfServiceUrl = null,
+    string? PrivacyPolicyUrl = null
+) : ICommand;

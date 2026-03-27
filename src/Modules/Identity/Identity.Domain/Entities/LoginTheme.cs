@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Identity.Domain.Enums;
 
 namespace Identity.Domain.Entities;
 
@@ -116,19 +117,40 @@ public class LoginTheme : AuditableEntity<Guid>
     /// </summary>
     public int ThemeSchemaVersion { get; set; } = 1;
 
-    // ===== EDITION GATING =====
+    // ===== PRICING & EDITION GATING =====
 
     /// <summary>
-    /// Whether this theme is free for all editions.
+    /// Whether this theme is free for all editions (convenience flag = PricingType.Free).
     /// </summary>
     public bool IsFree { get; set; } = true;
 
+    /// <summary>Pricing model for this theme.</summary>
+    public ThemePricingType PricingType { get; set; } = ThemePricingType.Free;
+
     /// <summary>
-    /// Minimum edition required to use this theme (null = free for all).
-    /// E.g., "starter", "professional", "enterprise".
+    /// Minimum edition tier level required (only for EditionGated themes).
+    /// 0 = free tier, 1+ = higher tiers. Ignored for Free/StandaloneOnly.
     /// </summary>
-    [MaxLength(50)]
-    public string? RequiredEdition { get; set; }
+    public int MinTierLevel { get; set; } = 0;
+
+    /// <summary>
+    /// Whether this EditionGated theme can ALSO be bought individually.
+    /// Allows tenants without the right edition to purchase access.
+    /// Only meaningful when PricingType == EditionGated.
+    /// </summary>
+    public bool IsAlsoBuyable { get; set; } = false;
+
+    /// <summary>
+    /// One-time purchase price. Required for StandaloneOnly themes and
+    /// EditionGated themes where IsAlsoBuyable == true. Null for Free.
+    /// </summary>
+    public decimal? Price { get; set; }
+
+    /// <summary>
+    /// Price currency code (e.g., "USD"). Required when Price is set.
+    /// </summary>
+    [MaxLength(3)]
+    public string? PriceCurrency { get; set; }
 
     // ===== MARKETPLACE FEATURES =====
 

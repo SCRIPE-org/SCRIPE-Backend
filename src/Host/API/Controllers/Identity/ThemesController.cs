@@ -171,7 +171,9 @@ public class ThemesController : ControllerBase
             request.Tags, request.PreviewImageUrl, request.PreviewDarkImageUrl,
             request.ThumbnailImageUrl, request.Screenshots, request.AccentColor,
             request.ThemeDataJson, request.ThemeSchemaVersion, request.IsFree,
-            request.RequiredEdition, request.DisplayOrder, request.IsFeatured,
+            request.PricingType, request.MinTierLevel, request.IsAlsoBuyable,
+            request.Price, request.PriceCurrency,
+            request.DisplayOrder, request.IsFeatured,
             request.FeaturedUntil, request.IsNew, request.CompatibleLayouts,
             request.HasDarkMode, request.HasAccessibilityPreset, request.HasContentBlocks,
             request.IsSystem);
@@ -206,7 +208,9 @@ public class ThemesController : ControllerBase
             request.Tags, request.PreviewImageUrl, request.PreviewDarkImageUrl,
             request.ThumbnailImageUrl, request.Screenshots, request.AccentColor,
             request.ThemeDataJson, request.ThemeSchemaVersion, request.IsFree,
-            request.RequiredEdition, request.DisplayOrder, request.IsFeatured,
+            request.PricingType, request.MinTierLevel, request.IsAlsoBuyable,
+            request.Price, request.PriceCurrency,
+            request.DisplayOrder, request.IsFeatured,
             request.FeaturedUntil, request.IsNew, request.CompatibleLayouts,
             request.HasDarkMode, request.HasAccessibilityPreset, request.HasContentBlocks,
             request.IsSystem);

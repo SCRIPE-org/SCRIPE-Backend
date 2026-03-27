@@ -115,6 +115,7 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             TrialIsFree = request.TrialIsFree,
             TrialDiscountPercent = request.TrialDiscountPercent,
             GracePeriodDays = request.GracePeriodDays,
+            TierLevel = request.TierLevel,
         };
 
         // Set fallback edition if provided
@@ -342,6 +343,8 @@ public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionC
             edition.TrialDiscountPercent = request.TrialDiscountPercent.Value;
         if (request.GracePeriodDays.HasValue)
             edition.GracePeriodDays = request.GracePeriodDays.Value;
+        if (request.TierLevel.HasValue)
+            edition.TierLevel = request.TierLevel.Value;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

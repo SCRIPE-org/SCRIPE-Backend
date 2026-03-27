@@ -21,23 +21,34 @@ public sealed class GetThemeMarketplaceQueryHandler
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly IFeatureChecker _featureChecker;
 
     public GetThemeMarketplaceQueryHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
-        ITenantRepository tenantRepo)
+        IFeatureChecker featureChecker)
     {
         _themeRepo = themeRepo;
         _currentUser = currentUser;
-        _tenantRepo = tenantRepo;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<PagedResult<ThemeCardDto>>> Handle(
         GetThemeMarketplaceQuery request,
         CancellationToken ct)
     {
-        // Build filter from query parameters
+        // Resolve tenant tier level via cross-module interface
+        int tenantTierLevel = 0;
+        bool isSystemAdmin = !_currentUser.TenantId.HasValue;
+        HashSet<Guid> purchasedIds = new();
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            tenantTierLevel = await _featureChecker.GetTenantTierLevelAsync(_currentUser.TenantId.Value, ct);
+            purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(_currentUser.TenantId.Value, ct);
+        }
+
+        // Build filter — show ALL themes (no tier filter) so everyone can browse
         var filter = new ThemeMarketplaceFilter
         {
             Search = request.Search,
@@ -50,35 +61,34 @@ public sealed class GetThemeMarketplaceQueryHandler
             IsFeatured = request.IsFeatured,
             CompatibleLayout = request.CompatibleLayout,
             SortBy = request.SortBy,
+            // Don't filter by tier — show everything (Shopify model: browse all, gate on apply)
         };
-
-        // Get tenant edition for availability check (server-side business logic)
-        string? tenantEdition = null;
-        if (_currentUser.TenantId.HasValue)
-        {
-            var tenant = await _tenantRepo.GetByIdAsync(_currentUser.TenantId.Value, ct);
-            tenantEdition = tenant?.EditionName;
-        }
-        filter = filter with { Edition = tenantEdition };
 
         var (items, totalCount) = await _themeRepo.GetMarketplacePagedAsync(
             filter, request.Page, request.PageSize, ct);
 
-        // Enrich with per-admin data (server-side — no business logic in frontend)
+        // Enrich with per-admin data
         var favoriteIds = await _themeRepo.GetFavoriteThemeIdsAsync(_currentUser.Id!.Value, ct);
         var currentThemeSlug = _currentUser.TenantId.HasValue
             ? await _themeRepo.GetCurrentThemeSlugAsync(_currentUser.TenantId.Value, ct)
             : null;
         var favoriteSet = new HashSet<Guid>(favoriteIds);
 
-        var cards = items.Select(t => MapToCard(t, favoriteSet, currentThemeSlug, tenantEdition)).ToList();
+        var cards = items.Select(t => MapToCard(t, favoriteSet, currentThemeSlug, tenantTierLevel, purchasedIds, isSystemAdmin)).ToList();
 
         return Result.Success(new PagedResult<ThemeCardDto>(cards, totalCount, request.Page, request.PageSize));
     }
 
-    private static ThemeCardDto MapToCard(
-        LoginTheme t, HashSet<Guid> favIds, string? currentSlug, string? tenantEdition)
+    internal static ThemeCardDto MapToCard(
+        LoginTheme t, HashSet<Guid> favIds, string? currentSlug,
+        int tenantTierLevel, HashSet<Guid> purchasedIds, bool isSystemAdmin)
     {
+        var isPurchased = purchasedIds.Contains(t.Id);
+        var isIncluded = t.PricingType == Identity.Domain.Enums.ThemePricingType.EditionGated
+            && tenantTierLevel >= t.MinTierLevel;
+        var isAvailable = isSystemAdmin || IsThemeAvailable(t, tenantTierLevel, purchasedIds);
+        var isBuyable = !isAvailable && IsThemeBuyable(t);
+
         return new ThemeCardDto
         {
             Id = t.Id.ToString(),
@@ -91,7 +101,11 @@ public sealed class GetThemeMarketplaceQueryHandler
             AccentColor = t.AccentColor,
             Tags = DeserializeTags(t.TagsJson),
             IsFree = t.IsFree,
-            RequiredEdition = t.RequiredEdition,
+            PricingType = t.PricingType.ToString(),
+            MinTierLevel = t.MinTierLevel,
+            IsAlsoBuyable = t.IsAlsoBuyable,
+            Price = t.Price,
+            PriceCurrency = t.PriceCurrency,
             IsSystem = t.IsSystem,
             IsFeatured = t.IsFeatured,
             IsNew = t.IsNew,
@@ -107,7 +121,10 @@ public sealed class GetThemeMarketplaceQueryHandler
             // Server-side enrichment
             IsFavorited = favIds.Contains(t.Id),
             IsApplied = t.Slug == currentSlug,
-            IsAvailable = IsThemeAvailable(t, tenantEdition),
+            IsAvailable = isAvailable,
+            IsBuyable = isBuyable,
+            IsPurchased = isPurchased,
+            IsIncluded = isIncluded,
         };
     }
 
@@ -118,19 +135,26 @@ public sealed class GetThemeMarketplaceQueryHandler
         catch { return null; }
     }
 
-    private static bool IsThemeAvailable(LoginTheme theme, string? tenantEdition)
+    internal static bool IsThemeAvailable(LoginTheme theme, int tenantTierLevel, HashSet<Guid> purchasedIds)
     {
-        if (theme.IsFree || string.IsNullOrEmpty(theme.RequiredEdition))
+        // Purchased themes are always available
+        if (purchasedIds.Contains(theme.Id))
             return true;
-        if (string.IsNullOrEmpty(tenantEdition))
-            return false;
-        return GetEditionLevel(tenantEdition) >= GetEditionLevel(theme.RequiredEdition);
+
+        return theme.PricingType switch
+        {
+            Identity.Domain.Enums.ThemePricingType.Free => true,
+            Identity.Domain.Enums.ThemePricingType.EditionGated => tenantTierLevel >= theme.MinTierLevel,
+            Identity.Domain.Enums.ThemePricingType.StandaloneOnly => false, // Must purchase
+            _ => false,
+        };
     }
 
-    private static int GetEditionLevel(string edition) => edition.ToLower() switch
+    internal static bool IsThemeBuyable(LoginTheme theme)
     {
-        "free" => 0, "starter" => 1, "professional" => 2, "enterprise" => 3, _ => 0
-    };
+        return theme.PricingType == Identity.Domain.Enums.ThemePricingType.StandaloneOnly
+            || (theme.PricingType == Identity.Domain.Enums.ThemePricingType.EditionGated && theme.IsAlsoBuyable);
+    }
 }
 
 /// <summary>
@@ -141,16 +165,16 @@ public sealed class GetFeaturedThemesQueryHandler
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly IFeatureChecker _featureChecker;
 
     public GetFeaturedThemesQueryHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
-        ITenantRepository tenantRepo)
+        IFeatureChecker featureChecker)
     {
         _themeRepo = themeRepo;
         _currentUser = currentUser;
-        _tenantRepo = tenantRepo;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<IReadOnlyList<ThemeCardDto>>> Handle(
@@ -163,49 +187,24 @@ public sealed class GetFeaturedThemesQueryHandler
         var currentSlug = _currentUser.TenantId.HasValue
             ? await _themeRepo.GetCurrentThemeSlugAsync(_currentUser.TenantId.Value, ct)
             : null;
-        string? edition = null;
+
+        int tierLevel = 0;
+        bool isSystemAdmin = !_currentUser.TenantId.HasValue;
+        HashSet<Guid> purchasedIds = new();
+
         if (_currentUser.TenantId.HasValue)
         {
-            var tenant = await _tenantRepo.GetByIdAsync(_currentUser.TenantId.Value, ct);
-            edition = tenant?.EditionName;
+            tierLevel = await _featureChecker.GetTenantTierLevelAsync(_currentUser.TenantId.Value, ct);
+            purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(_currentUser.TenantId.Value, ct);
         }
-        var favSet = new HashSet<Guid>(favoriteIds);
 
-        var cards = themes.Select(t => MapToCard(t, favSet, currentSlug, edition))
+        var favSet = new HashSet<Guid>(favoriteIds);
+        var cards = themes.Select(t =>
+            GetThemeMarketplaceQueryHandler.MapToCard(t, favSet, currentSlug, tierLevel, purchasedIds, isSystemAdmin))
             .ToList() as IReadOnlyList<ThemeCardDto>;
 
         return Result.Success(cards);
     }
-
-    private static ThemeCardDto MapToCard(LoginTheme t, HashSet<Guid> favIds, string? currentSlug, string? edition)
-    {
-        return new ThemeCardDto
-        {
-            Id = t.Id.ToString(), Slug = t.Slug, Name = t.Name,
-            Description = t.Description, Category = t.Category,
-            TargetIndustry = t.TargetIndustry,
-            ThumbnailImageUrl = t.ThumbnailImageUrl, AccentColor = t.AccentColor,
-            Tags = string.IsNullOrWhiteSpace(t.TagsJson) ? null :
-                   JsonSerializer.Deserialize<string[]>(t.TagsJson),
-            IsFree = t.IsFree, RequiredEdition = t.RequiredEdition,
-            IsSystem = t.IsSystem, IsFeatured = t.IsFeatured, IsNew = t.IsNew,
-            HasDarkMode = t.HasDarkMode, HasAccessibilityPreset = t.HasAccessibilityPreset,
-            HasContentBlocks = t.HasContentBlocks,
-            UsageCount = t.UsageCount, LikeCount = t.LikeCount,
-            AuthorName = t.AuthorName, Version = t.Version,
-            PublishedAt = t.PublishedAt, DeprecationNotice = t.DeprecationNotice,
-            IsFavorited = favIds.Contains(t.Id),
-            IsApplied = t.Slug == currentSlug,
-            IsAvailable = t.IsFree || string.IsNullOrEmpty(t.RequiredEdition) ||
-                          string.IsNullOrEmpty(edition) ? t.IsFree :
-                          GetEditionLevel(edition) >= GetEditionLevel(t.RequiredEdition),
-        };
-    }
-
-    private static int GetEditionLevel(string edition) => edition.ToLower() switch
-    {
-        "free" => 0, "starter" => 1, "professional" => 2, "enterprise" => 3, _ => 0
-    };
 }
 
 /// <summary>
@@ -216,16 +215,16 @@ public sealed class GetThemeDetailQueryHandler
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly IFeatureChecker _featureChecker;
 
     public GetThemeDetailQueryHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
-        ITenantRepository tenantRepo)
+        IFeatureChecker featureChecker)
     {
         _themeRepo = themeRepo;
         _currentUser = currentUser;
-        _tenantRepo = tenantRepo;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<ThemeDetailDto>> Handle(GetThemeDetailQuery request, CancellationToken ct)
@@ -238,12 +237,22 @@ public sealed class GetThemeDetailQueryHandler
         var currentSlug = _currentUser.TenantId.HasValue
             ? await _themeRepo.GetCurrentThemeSlugAsync(_currentUser.TenantId.Value, ct)
             : null;
-        string? edition = null;
+
+        int tierLevel = 0;
+        bool isSystemAdmin = !_currentUser.TenantId.HasValue;
+        HashSet<Guid> purchasedIds = new();
+
         if (_currentUser.TenantId.HasValue)
         {
-            var tenant = await _tenantRepo.GetByIdAsync(_currentUser.TenantId.Value, ct);
-            edition = tenant?.EditionName;
+            tierLevel = await _featureChecker.GetTenantTierLevelAsync(_currentUser.TenantId.Value, ct);
+            purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(_currentUser.TenantId.Value, ct);
         }
+
+        var isPurchased = purchasedIds.Contains(theme.Id);
+        var isIncluded = theme.PricingType == Identity.Domain.Enums.ThemePricingType.EditionGated
+            && tierLevel >= theme.MinTierLevel;
+        var isAvailable = isSystemAdmin || GetThemeMarketplaceQueryHandler.IsThemeAvailable(theme, tierLevel, purchasedIds);
+        var isBuyable = !isAvailable && GetThemeMarketplaceQueryHandler.IsThemeBuyable(theme);
 
         return Result.Success(new ThemeDetailDto
         {
@@ -259,7 +268,11 @@ public sealed class GetThemeDetailQueryHandler
             Tags = string.IsNullOrWhiteSpace(theme.TagsJson) ? null :
                    JsonSerializer.Deserialize<string[]>(theme.TagsJson),
             IsFree = theme.IsFree,
-            RequiredEdition = theme.RequiredEdition,
+            PricingType = theme.PricingType.ToString(),
+            MinTierLevel = theme.MinTierLevel,
+            IsAlsoBuyable = theme.IsAlsoBuyable,
+            Price = theme.Price,
+            PriceCurrency = theme.PriceCurrency,
             IsSystem = theme.IsSystem,
             IsFeatured = theme.IsFeatured,
             IsNew = theme.IsNew,
@@ -274,9 +287,10 @@ public sealed class GetThemeDetailQueryHandler
             DeprecationNotice = theme.DeprecationNotice,
             IsFavorited = favoriteIds.Contains(theme.Id),
             IsApplied = theme.Slug == currentSlug,
-            IsAvailable = theme.IsFree || string.IsNullOrEmpty(theme.RequiredEdition) ||
-                          (!string.IsNullOrEmpty(edition) &&
-                           GetEditionLevel(edition) >= GetEditionLevel(theme.RequiredEdition)),
+            IsAvailable = isAvailable,
+            IsBuyable = isBuyable,
+            IsPurchased = isPurchased,
+            IsIncluded = isIncluded,
             // Detail-only fields
             PreviewImageUrl = theme.PreviewImageUrl,
             PreviewDarkImageUrl = theme.PreviewDarkImageUrl,
@@ -289,11 +303,6 @@ public sealed class GetThemeDetailQueryHandler
             DisplayOrder = theme.DisplayOrder,
         });
     }
-
-    private static int GetEditionLevel(string edition) => edition.ToLower() switch
-    {
-        "free" => 0, "starter" => 1, "professional" => 2, "enterprise" => 3, _ => 0
-    };
 }
 
 /// <summary>
@@ -304,13 +313,16 @@ public sealed class GetMyFavoriteThemesQueryHandler
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker _featureChecker;
 
     public GetMyFavoriteThemesQueryHandler(
         ILoginThemeRepository themeRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IFeatureChecker featureChecker)
     {
         _themeRepo = themeRepo;
         _currentUser = currentUser;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result<PagedResult<ThemeCardDto>>> Handle(
@@ -324,24 +336,21 @@ public sealed class GetMyFavoriteThemesQueryHandler
             ? await _themeRepo.GetCurrentThemeSlugAsync(_currentUser.TenantId.Value, ct)
             : null;
 
-        var cards = items.Select(t => new ThemeCardDto
+        int tierLevel = 0;
+        bool isSystemAdmin = !_currentUser.TenantId.HasValue;
+        HashSet<Guid> purchasedIds = new();
+
+        if (_currentUser.TenantId.HasValue)
         {
-            Id = t.Id.ToString(), Slug = t.Slug, Name = t.Name,
-            Description = t.Description, Category = t.Category,
-            TargetIndustry = t.TargetIndustry,
-            ThumbnailImageUrl = t.ThumbnailImageUrl, AccentColor = t.AccentColor,
-            Tags = string.IsNullOrWhiteSpace(t.TagsJson) ? null :
-                   JsonSerializer.Deserialize<string[]>(t.TagsJson),
-            IsFree = t.IsFree, RequiredEdition = t.RequiredEdition,
-            IsSystem = t.IsSystem, IsFeatured = t.IsFeatured, IsNew = t.IsNew,
-            HasDarkMode = t.HasDarkMode, HasAccessibilityPreset = t.HasAccessibilityPreset,
-            HasContentBlocks = t.HasContentBlocks,
-            UsageCount = t.UsageCount, LikeCount = t.LikeCount,
-            AuthorName = t.AuthorName, Version = t.Version,
-            PublishedAt = t.PublishedAt, DeprecationNotice = t.DeprecationNotice,
-            IsFavorited = true, // By definition — these are favorites
-            IsApplied = t.Slug == currentSlug,
-            IsAvailable = true, // Already filtered server-side
+            tierLevel = await _featureChecker.GetTenantTierLevelAsync(_currentUser.TenantId.Value, ct);
+            purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(_currentUser.TenantId.Value, ct);
+        }
+
+        var favSet = new HashSet<Guid>(items.Select(t => t.Id));
+        var cards = items.Select(t =>
+        {
+            var card = GetThemeMarketplaceQueryHandler.MapToCard(t, favSet, currentSlug, tierLevel, purchasedIds, isSystemAdmin);
+            return card with { IsFavorited = true }; // Override — these are favorites by definition
         }).ToList();
 
         return Result.Success(new PagedResult<ThemeCardDto>(cards, totalCount, request.Page, request.PageSize));
@@ -402,7 +411,11 @@ public sealed class CreateThemeCommandHandler
             ThemeDataJson = request.ThemeDataJson,
             ThemeSchemaVersion = request.ThemeSchemaVersion,
             IsFree = request.IsFree,
-            RequiredEdition = request.RequiredEdition,
+            PricingType = Enum.Parse<Identity.Domain.Enums.ThemePricingType>(request.PricingType, true),
+            MinTierLevel = request.MinTierLevel,
+            IsAlsoBuyable = request.IsAlsoBuyable,
+            Price = request.Price,
+            PriceCurrency = request.PriceCurrency,
             DisplayOrder = request.DisplayOrder,
             IsFeatured = request.IsFeatured,
             FeaturedUntil = request.FeaturedUntil,
@@ -425,7 +438,12 @@ public sealed class CreateThemeCommandHandler
             Description = theme.Description, LongDescription = theme.LongDescription,
             Category = theme.Category, TargetIndustry = theme.TargetIndustry,
             ThumbnailImageUrl = theme.ThumbnailImageUrl, AccentColor = theme.AccentColor,
-            Tags = request.Tags, IsFree = theme.IsFree, RequiredEdition = theme.RequiredEdition,
+            Tags = request.Tags, IsFree = theme.IsFree,
+            PricingType = theme.PricingType.ToString(),
+            MinTierLevel = theme.MinTierLevel,
+            IsAlsoBuyable = theme.IsAlsoBuyable,
+            Price = theme.Price,
+            PriceCurrency = theme.PriceCurrency,
             IsSystem = theme.IsSystem, IsFeatured = theme.IsFeatured, IsNew = theme.IsNew,
             HasDarkMode = theme.HasDarkMode, HasAccessibilityPreset = theme.HasAccessibilityPreset,
             HasContentBlocks = theme.HasContentBlocks,
@@ -483,7 +501,12 @@ public sealed class UpdateThemeCommandHandler
         if (request.ThemeDataJson != null) theme.ThemeDataJson = request.ThemeDataJson;
         if (request.ThemeSchemaVersion.HasValue) theme.ThemeSchemaVersion = request.ThemeSchemaVersion.Value;
         if (request.IsFree.HasValue) theme.IsFree = request.IsFree.Value;
-        if (request.RequiredEdition != null) theme.RequiredEdition = request.RequiredEdition;
+        if (request.PricingType != null)
+            theme.PricingType = Enum.Parse<Identity.Domain.Enums.ThemePricingType>(request.PricingType, true);
+        if (request.MinTierLevel.HasValue) theme.MinTierLevel = request.MinTierLevel.Value;
+        if (request.IsAlsoBuyable.HasValue) theme.IsAlsoBuyable = request.IsAlsoBuyable.Value;
+        if (request.Price.HasValue) theme.Price = request.Price.Value;
+        if (request.PriceCurrency != null) theme.PriceCurrency = request.PriceCurrency;
         if (request.DisplayOrder.HasValue) theme.DisplayOrder = request.DisplayOrder.Value;
         if (request.IsFeatured.HasValue) theme.IsFeatured = request.IsFeatured.Value;
         if (request.FeaturedUntil.HasValue) theme.FeaturedUntil = request.FeaturedUntil.Value;
@@ -597,23 +620,29 @@ public sealed class ApplyThemeCommandHandler
     private readonly ITenantRepository _tenantRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IFeatureChecker _featureChecker;
 
     public ApplyThemeCommandHandler(
         ILoginThemeRepository themeRepo,
         ITenantRepository tenantRepo,
         ICurrentUser currentUser,
-        IIdentityUnitOfWork unitOfWork)
+        IIdentityUnitOfWork unitOfWork,
+        IFeatureChecker featureChecker)
     {
         _themeRepo = themeRepo;
         _tenantRepo = tenantRepo;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
+        _featureChecker = featureChecker;
     }
 
     public async Task<Result> Handle(ApplyThemeCommand request, CancellationToken ct)
     {
-        if (!_currentUser.TenantId.HasValue)
-            return Result.Failure(Error.Forbidden("Theme.NoTenant", "System admins must target a specific tenant"));
+        // Resolve target tenant: use TenantId from command (system admin drilldown) or current user
+        var targetTenantId = request.TargetTenantId ?? _currentUser.TenantId;
+        if (!targetTenantId.HasValue)
+            return Result.Failure(Error.Forbidden("Theme.NoTenant",
+                "System admins must specify a target tenant or use drilldown context"));
 
         var theme = await _themeRepo.GetBySlugAsync(request.Slug, ct);
         if (theme == null || !theme.IsActive)
@@ -624,19 +653,29 @@ public sealed class ApplyThemeCommandHandler
             return Result.Failure(Error.Validation("Theme.Deprecated",
                 $"Theme '{request.Slug}' is deprecated. {theme.DeprecationNotice}"));
 
-        // Business rule: edition gating (server-side)
-        var tenant = await _tenantRepo.GetByIdAsync(_currentUser.TenantId.Value, ct);
-        if (tenant == null)
-            return Result.Failure(Error.NotFound("Tenant.NotFound", "Current tenant not found"));
-
-        if (!theme.IsFree && !string.IsNullOrEmpty(theme.RequiredEdition))
+        // Business rule: pricing/edition gating (server-side)
+        bool isSystemAdmin = !_currentUser.TenantId.HasValue;
+        if (!isSystemAdmin)
         {
-            var tenantLevel = GetEditionLevel(tenant.EditionName ?? "free");
-            var requiredLevel = GetEditionLevel(theme.RequiredEdition);
-            if (tenantLevel < requiredLevel)
-                return Result.Failure(Error.Forbidden("Theme.EditionRequired",
-                    $"This theme requires {theme.RequiredEdition} edition or higher"));
+            var tenantTierLevel = await _featureChecker.GetTenantTierLevelAsync(targetTenantId.Value, ct);
+            var purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(targetTenantId.Value, ct);
+
+            if (!GetThemeMarketplaceQueryHandler.IsThemeAvailable(theme, tenantTierLevel, purchasedIds))
+            {
+                // Not available — check if buyable
+                if (GetThemeMarketplaceQueryHandler.IsThemeBuyable(theme))
+                    return Result.Failure(Error.Forbidden("Theme.PurchaseRequired",
+                        $"This theme requires purchase ({theme.Price} {theme.PriceCurrency})"));
+                else
+                    return Result.Failure(Error.Forbidden("Theme.EditionRequired",
+                        $"This theme requires edition tier {theme.MinTierLevel} or higher"));
+            }
         }
+        // System admins bypass all gating — they can apply any theme to any tenant
+
+        var tenant = await _tenantRepo.GetByIdAsync(targetTenantId.Value, ct);
+        if (tenant == null)
+            return Result.Failure(Error.NotFound("Tenant.NotFound", "Target tenant not found"));
 
         // Get tenant settings to apply theme
         var settings = tenant.Settings;
@@ -644,17 +683,15 @@ public sealed class ApplyThemeCommandHandler
             return Result.Failure(Error.NotFound("TenantSettings.NotFound", "Tenant settings not found"));
 
         // Get previous theme slug for audit log
-        var previousSlug = await _themeRepo.GetCurrentThemeSlugAsync(_currentUser.TenantId.Value, ct);
+        var previousSlug = await _themeRepo.GetCurrentThemeSlugAsync(targetTenantId.Value, ct);
 
         // CORE: Copy ThemeDataJson → DraftBrandingJson
         if (request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson))
         {
-            // Deep merge: theme tokens over current draft (preserves blocks, a11y, custom CSS)
             settings.DraftBrandingJson = DeepMergeJson(settings.DraftBrandingJson, theme.ThemeDataJson);
         }
         else
         {
-            // Full replace: entire draft becomes the theme snapshot
             settings.DraftBrandingJson = theme.ThemeDataJson;
         }
 
@@ -666,7 +703,7 @@ public sealed class ApplyThemeCommandHandler
         var applyLog = new ThemeApplyLog
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId.Value,
+            TenantId = targetTenantId.Value,
             AdminId = _currentUser.Id!.Value,
             LoginThemeId = theme.Id,
             ThemeSlug = theme.Slug,
@@ -682,11 +719,6 @@ public sealed class ApplyThemeCommandHandler
         return Result.Success();
     }
 
-    /// <summary>
-    /// Deep merge two JSON objects. Source (theme) values override target (draft),
-    /// but target keys not present in source are preserved.
-    /// This preserves tenant's custom blocks, accessibility settings, and custom CSS.
-    /// </summary>
     private static string DeepMergeJson(string targetJson, string? sourceJson)
     {
         if (string.IsNullOrEmpty(sourceJson)) return targetJson;
@@ -698,11 +730,9 @@ public sealed class ApplyThemeCommandHandler
 
             var merged = new Dictionary<string, JsonElement>();
 
-            // Start with all target properties
             foreach (var prop in targetDoc.RootElement.EnumerateObject())
                 merged[prop.Name] = prop.Value.Clone();
 
-            // Override with source properties
             foreach (var prop in sourceDoc.RootElement.EnumerateObject())
                 merged[prop.Name] = prop.Value.Clone();
 
@@ -710,15 +740,9 @@ public sealed class ApplyThemeCommandHandler
         }
         catch
         {
-            // If merge fails, fall back to full replace
             return sourceJson!;
         }
     }
-
-    private static int GetEditionLevel(string edition) => edition.ToLower() switch
-    {
-        "free" => 0, "starter" => 1, "professional" => 2, "enterprise" => 3, _ => 0
-    };
 }
 
 /// <summary>
@@ -825,7 +849,11 @@ public sealed class DuplicateThemeCommandHandler
             ThemeDataJson = source.ThemeDataJson,
             ThemeSchemaVersion = source.ThemeSchemaVersion,
             IsFree = source.IsFree,
-            RequiredEdition = source.RequiredEdition,
+            PricingType = source.PricingType,
+            MinTierLevel = source.MinTierLevel,
+            IsAlsoBuyable = source.IsAlsoBuyable,
+            Price = source.Price,
+            PriceCurrency = source.PriceCurrency,
             DisplayOrder = source.DisplayOrder + 1,
             CompatibleLayouts = source.CompatibleLayouts,
             HasDarkMode = source.HasDarkMode,
@@ -845,7 +873,12 @@ public sealed class DuplicateThemeCommandHandler
             Description = duplicate.Description, LongDescription = duplicate.LongDescription,
             Category = duplicate.Category, ThemeDataJson = duplicate.ThemeDataJson,
             ThemeSchemaVersion = duplicate.ThemeSchemaVersion,
-            IsFree = duplicate.IsFree, RequiredEdition = duplicate.RequiredEdition,
+            IsFree = duplicate.IsFree,
+            PricingType = duplicate.PricingType.ToString(),
+            MinTierLevel = duplicate.MinTierLevel,
+            IsAlsoBuyable = duplicate.IsAlsoBuyable,
+            Price = duplicate.Price,
+            PriceCurrency = duplicate.PriceCurrency,
             IsSystem = false, HasDarkMode = duplicate.HasDarkMode,
             HasAccessibilityPreset = duplicate.HasAccessibilityPreset,
             HasContentBlocks = duplicate.HasContentBlocks,

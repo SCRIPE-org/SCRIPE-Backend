@@ -77,7 +77,11 @@ public sealed record CreateThemeCommand(
     string? ThemeDataJson,
     int ThemeSchemaVersion,
     bool IsFree,
-    string? RequiredEdition,
+    string PricingType,
+    int MinTierLevel,
+    bool IsAlsoBuyable,
+    decimal? Price,
+    string? PriceCurrency,
     int DisplayOrder,
     bool IsFeatured,
     DateTime? FeaturedUntil,
@@ -112,7 +116,11 @@ public sealed record UpdateThemeCommand(
     string? ThemeDataJson,
     int? ThemeSchemaVersion,
     bool? IsFree,
-    string? RequiredEdition,
+    string? PricingType,
+    int? MinTierLevel,
+    bool? IsAlsoBuyable,
+    decimal? Price,
+    string? PriceCurrency,
     int? DisplayOrder,
     bool? IsFeatured,
     DateTime? FeaturedUntil,
@@ -149,8 +157,11 @@ public sealed record DeprecateThemeCommand(
 /// Does NOT auto-publish — tenant must still publish via PublishTenantBrandingCommand.
 /// Requires: branding.manage permission (or tenant_settings.update).
 /// </summary>
-public sealed record ApplyThemeCommand(string Slug, bool MergeWithCurrent = false)
-    : Core.Application.Messaging.ICommand;
+public sealed record ApplyThemeCommand(
+    string Slug,
+    bool MergeWithCurrent = false,
+    Guid? TargetTenantId = null
+) : Core.Application.Messaging.ICommand;
 
 /// <summary>
 /// Toggle favorite on a theme for the current admin.

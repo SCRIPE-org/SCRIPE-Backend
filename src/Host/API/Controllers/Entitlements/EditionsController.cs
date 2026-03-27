@@ -90,7 +90,8 @@ public class EditionsController : ControllerBase
             request.TrialDurationDays,
             request.TrialIsFree,
             request.TrialDiscountPercent,
-            request.GracePeriodDays
+            request.GracePeriodDays,
+            request.TierLevel
         );
 
         var result = await _mediator.Send(command, ct);
@@ -133,7 +134,8 @@ public class EditionsController : ControllerBase
             request.TrialDurationDays,
             request.TrialIsFree,
             request.TrialDiscountPercent,
-            request.GracePeriodDays
+            request.GracePeriodDays,
+            request.TierLevel
         );
 
         var result = await _mediator.Send(command, ct);

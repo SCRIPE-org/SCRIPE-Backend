@@ -32,6 +32,15 @@ public class Edition : AuditableEntity<Guid>
     public bool IsRetired { get; set; }
 
     /// <summary>
+    /// Hierarchical tier level for feature/theme gating.
+    /// Higher levels automatically inherit all access from lower levels.
+    /// Fully dynamic: admin sets any integer value (0, 1, 2, 3, … N).
+    /// The Edition.Name / DisplayName IS the human-readable tier label.
+    /// 0 = Free tier, 1+ = progressively higher premium tiers.
+    /// </summary>
+    public int TierLevel { get; set; } = 0;
+
+    /// <summary>
     /// Null = system edition. Non-null = retail edition created by this tenant (reseller).
     /// </summary>
     public Guid? CreatedByTenantId { get; set; }
