@@ -389,6 +389,8 @@ public class TenantsController : ControllerBase
             request.LoginTextOverridesJson,
             request.CustomFeaturesJson,
             request.SlotConfigJson,
+            request.AuthPagesBrandingJson,
+            request.DraftAuthPagesBrandingJson,
             request.TermsOfServiceUrl,
             request.PrivacyPolicyUrl
         );

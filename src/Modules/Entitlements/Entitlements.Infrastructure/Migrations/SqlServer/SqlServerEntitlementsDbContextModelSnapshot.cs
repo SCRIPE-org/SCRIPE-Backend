@@ -135,6 +135,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasDefaultValue("Block")
                         .HasColumnName("OverflowPolicy");
 
+                    b.Property<int>("TierLevel")
+                        .HasColumnType("int")
+                        .HasColumnName("TierLevel");
+
                     b.Property<int>("TrialDiscountPercent")
                         .HasColumnType("int")
                         .HasColumnName("TrialDiscountPercent");

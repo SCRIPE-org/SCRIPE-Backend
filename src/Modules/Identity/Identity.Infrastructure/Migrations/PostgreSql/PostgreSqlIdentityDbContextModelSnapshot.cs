@@ -1362,6 +1362,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsAlsoBuyable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_also_buyable");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
@@ -1390,6 +1394,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("long_description");
+
+                    b.Property<int>("MinTierLevel")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_tier_level");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1420,6 +1428,22 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("preview_image_url");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.Property<string>("PriceCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("price_currency");
+
+                    b.Property<string>("PricingType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("pricing_type");
+
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
@@ -1428,11 +1452,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("replaced_by_slug");
-
-                    b.Property<string>("RequiredEdition")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("required_edition");
 
                     b.Property<string>("ScreenshotsJson")
                         .HasMaxLength(2000)
@@ -1488,7 +1507,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("IsNew");
 
-                    b.HasIndex("RequiredEdition");
+                    b.HasIndex("MinTierLevel");
+
+                    b.HasIndex("PricingType");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -1500,6 +1521,102 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("IsActive", "UsageCount");
 
                     b.ToTable("login_themes");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.LoginThemePurchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsRefunded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_refunded");
+
+                    b.Property<Guid>("LoginThemeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("login_theme_id");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("paid_amount");
+
+                    b.Property<DateTime>("PurchasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purchased_at");
+
+                    b.Property<Guid>("PurchasedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchased_by_admin_id");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TransactionRef")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("transaction_ref");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoginThemeId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "LoginThemeId")
+                        .IsUnique();
+
+                    b.ToTable("login_theme_purchases");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>
@@ -3949,6 +4066,17 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.LoginThemePurchase", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.LoginTheme", "LoginTheme")
+                        .WithMany()
+                        .HasForeignKey("LoginThemeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LoginTheme");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>

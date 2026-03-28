@@ -135,6 +135,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasDefaultValue("Block")
                         .HasColumnName("OVERFLOWPOLICY");
 
+                    b.Property<int>("TierLevel")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TIERLEVEL");
+
                     b.Property<int>("TrialDiscountPercent")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("TRIALDISCOUNTPERCENT");

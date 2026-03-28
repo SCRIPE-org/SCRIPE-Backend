@@ -1366,6 +1366,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
 
+                    b.Property<bool>("IsAlsoBuyable")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISALSOBUYABLE");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
@@ -1394,6 +1398,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("LONGDESCRIPTION");
+
+                    b.Property<int>("MinTierLevel")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MINTIERLEVEL");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1424,6 +1432,22 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("PREVIEWIMAGEURL");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("PRICE");
+
+                    b.Property<string>("PriceCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("PRICECURRENCY");
+
+                    b.Property<string>("PricingType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("PRICINGTYPE");
+
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("PUBLISHEDAT");
@@ -1432,11 +1456,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("REPLACEDBYSLUG");
-
-                    b.Property<string>("RequiredEdition")
-                        .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
-                        .HasColumnName("REQUIREDEDITION");
 
                     b.Property<string>("ScreenshotsJson")
                         .HasMaxLength(2000)
@@ -1492,7 +1511,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsNew");
 
-                    b.HasIndex("RequiredEdition");
+                    b.HasIndex("MinTierLevel");
+
+                    b.HasIndex("PricingType");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -1504,6 +1525,102 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("IsActive", "UsageCount");
 
                     b.ToTable("LOGINTHEMES");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.LoginThemePurchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("CURRENCY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsRefunded")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISREFUNDED");
+
+                    b.Property<Guid>("LoginThemeId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LOGINTHEMEID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("PAIDAMOUNT");
+
+                    b.Property<DateTime>("PurchasedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PURCHASEDAT");
+
+                    b.Property<Guid>("PurchasedByAdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PURCHASEDBYADMINID");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REFUNDEDAT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.Property<string>("TransactionRef")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TRANSACTIONREF");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoginThemeId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "LoginThemeId")
+                        .IsUnique();
+
+                    b.ToTable("LOGINTHEMEPURCHASES");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>
@@ -3960,6 +4077,17 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.LoginThemePurchase", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.LoginTheme", "LoginTheme")
+                        .WithMany()
+                        .HasForeignKey("LoginThemeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LoginTheme");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.MenuItem", b =>

@@ -135,6 +135,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasDefaultValue("Block")
                         .HasColumnName("overflow_policy");
 
+                    b.Property<int>("TierLevel")
+                        .HasColumnType("integer")
+                        .HasColumnName("tier_level");
+
                     b.Property<int>("TrialDiscountPercent")
                         .HasColumnType("integer")
                         .HasColumnName("trial_discount_percent");

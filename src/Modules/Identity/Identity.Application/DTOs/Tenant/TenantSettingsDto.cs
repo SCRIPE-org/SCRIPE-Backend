@@ -110,3 +110,10 @@ public record UpdateTenantSettingsRequest
     public string? TermsOfServiceUrl { get; init; }
     public string? PrivacyPolicyUrl { get; init; }
 }
+
+/// <summary>Request to reset draft branding to a known baseline.</summary>
+public record ResetBrandingRequest
+{
+    /// <summary>Published, GlobalDefault, or FactoryDefault</summary>
+    public string Type { get; init; } = "Published";
+}
