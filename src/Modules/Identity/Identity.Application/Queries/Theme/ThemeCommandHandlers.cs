@@ -391,6 +391,11 @@ public sealed class CreateThemeCommandHandler
             return Result.Failure<ThemeDetailDto>(Error.Validation("Theme.InvalidSlug",
                 "Slug must be lowercase, alphanumeric with hyphens only"));
 
+        // Server-side validation: pricing type enum
+        if (!Enum.TryParse<Identity.Domain.Enums.ThemePricingType>(request.PricingType, true, out var pricingType))
+            return Result.Failure<ThemeDetailDto>(Error.Validation("Theme.InvalidPricingType",
+                $"Invalid pricing type '{request.PricingType}'. Valid values: Free, EditionGated, StandaloneOnly"));
+
         var theme = new LoginTheme
         {
             Id = Guid.NewGuid(),
@@ -411,7 +416,7 @@ public sealed class CreateThemeCommandHandler
             ThemeDataJson = request.ThemeDataJson,
             ThemeSchemaVersion = request.ThemeSchemaVersion,
             IsFree = request.IsFree,
-            PricingType = Enum.Parse<Identity.Domain.Enums.ThemePricingType>(request.PricingType, true),
+            PricingType = pricingType,
             MinTierLevel = request.MinTierLevel,
             IsAlsoBuyable = request.IsAlsoBuyable,
             Price = request.Price,
@@ -502,7 +507,12 @@ public sealed class UpdateThemeCommandHandler
         if (request.ThemeSchemaVersion.HasValue) theme.ThemeSchemaVersion = request.ThemeSchemaVersion.Value;
         if (request.IsFree.HasValue) theme.IsFree = request.IsFree.Value;
         if (request.PricingType != null)
-            theme.PricingType = Enum.Parse<Identity.Domain.Enums.ThemePricingType>(request.PricingType, true);
+        {
+            if (!Enum.TryParse<Identity.Domain.Enums.ThemePricingType>(request.PricingType, true, out var parsedPricing))
+                return Result.Failure(Error.Validation("Theme.InvalidPricingType",
+                    $"Invalid pricing type '{request.PricingType}'. Valid values: Free, EditionGated, StandaloneOnly"));
+            theme.PricingType = parsedPricing;
+        }
         if (request.MinTierLevel.HasValue) theme.MinTierLevel = request.MinTierLevel.Value;
         if (request.IsAlsoBuyable.HasValue) theme.IsAlsoBuyable = request.IsAlsoBuyable.Value;
         if (request.Price.HasValue) theme.Price = request.Price.Value;
