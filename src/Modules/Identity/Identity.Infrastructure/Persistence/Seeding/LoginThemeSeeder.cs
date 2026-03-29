@@ -51,7 +51,27 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "minimal",
                 AccentColor = "#3b82f6",
-                ThemeDataJson = BuildThemeJson("#3b82f6", "#ffffff", "#0f172a", "#f8fafc", "#64748b", "#e2e8f0", "#2563eb", "#ef4444", "#22c55e", "Inter", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right",
+                    Headline = "Welcome Back", Subtitle = "Sign in to continue",
+                    ThemeMode = "split",
+                    // Light
+                    Primary = "#3b82f6", Secondary = "#2563eb", Background = "#ffffff",
+                    Surface = "#f8fafc", Text = "#0f172a", Muted = "#64748b",
+                    Border = "#e2e8f0", Error = "#ef4444", Success = "#22c55e",
+                    // Dark
+                    DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
+                    DarkBackground = "#0f172a", DarkSurface = "#1e293b",
+                    DarkText = "#f8fafc", DarkMuted = "#94a3b8",
+                    DarkBorder = "#334155",
+                    // Typography — Inter / Cairo (classic)
+                    FontFamily = "Inter", FontFamilyAr = "Cairo",
+                    HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
+                    // Spacing — balanced
+                    BorderRadius = 12, BtnRadius = 8, FormWidth = 400,
+                    CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = true,
                 DisplayOrder = 0,
@@ -78,7 +98,25 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "finance",
                 AccentColor = "#1e3a5f",
-                ThemeDataJson = BuildThemeJson("#1e3a5f", "#ffffff", "#0f172a", "#f1f5f9", "#475569", "#cbd5e1", "#1e40af", "#dc2626", "#16a34a", "Inter", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right",
+                    Headline = "Secure Portal", Subtitle = "Enterprise access management",
+                    ThemeMode = "split",
+                    Primary = "#1e3a5f", Secondary = "#1e40af", Background = "#ffffff",
+                    Surface = "#f1f5f9", Text = "#0f172a", Muted = "#475569",
+                    Border = "#cbd5e1", Error = "#dc2626", Success = "#16a34a",
+                    DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
+                    DarkBackground = "#0c1929", DarkSurface = "#162d4a",
+                    DarkText = "#e2e8f0", DarkMuted = "#94a3b8", DarkBorder = "#1e3a5f",
+                    // Typography — Manrope + Source Sans (corporate)
+                    FontFamily = "Manrope", FontFamilyAr = "Noto Kufi Arabic",
+                    HeadingFont = "Manrope",
+                    HeadingSize = 30, BodySize = 14, HeadingWeight = 700, BodyWeight = 400,
+                    // Spacing — balanced, professional
+                    BorderRadius = 10, BtnRadius = 8, FormWidth = 420,
+                    CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = true,
                 DisplayOrder = 1,
@@ -101,7 +139,25 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "minimal",
                 AccentColor = "#6b7280",
-                ThemeDataJson = BuildThemeJson("#6b7280", "#ffffff", "#111827", "#f9fafb", "#9ca3af", "#e5e7eb", "#4b5563", "#ef4444", "#22c55e", "Inter", "centered"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "centered",
+                    Headline = "Sign In", Subtitle = "Access your workspace",
+                    ThemeMode = "unified",
+                    Primary = "#6b7280", Secondary = "#4b5563", Background = "#ffffff",
+                    Surface = "#f9fafb", Text = "#111827", Muted = "#9ca3af",
+                    Border = "#e5e7eb", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#9ca3af", DarkSecondary = "#6b7280",
+                    DarkBackground = "#111827", DarkSurface = "#1f2937",
+                    DarkText = "#f9fafb", DarkMuted = "#6b7280", DarkBorder = "#374151",
+                    // Typography — Sora + DM Sans (geometric minimalist)
+                    FontFamily = "DM Sans", FontFamilyAr = "Readex Pro",
+                    HeadingFont = "Sora",
+                    HeadingSize = 26, BodySize = 14, HeadingWeight = 600, BodyWeight = 400,
+                    // Spacing — rounded, generous whitespace
+                    BorderRadius = 16, BtnRadius = 12, FormWidth = 400,
+                    CardPadding = 40, ElementGap = 20, InputHeight = 48, BtnSize = "lg",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = true,
                 DisplayOrder = 2,
@@ -124,7 +180,28 @@ public static class LoginThemeSeeder
                 Category = "creative",
                 TargetIndustry = "tech",
                 AccentColor = "#8b5cf6",
-                ThemeDataJson = BuildThemeJson("#8b5cf6", "#0f0a1a", "#f8fafc", "#1a1025", "#a78bfa", "#2e1f4d", "#06b6d4", "#f87171", "#4ade80", "Inter", "immersive"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "immersive",
+                    Headline = "Welcome to the Future", Subtitle = "Secure. Fast. Beautiful.",
+                    ThemeMode = "unified",
+                    Primary = "#8b5cf6", Secondary = "#06b6d4", Background = "#0f0a1a",
+                    Surface = "#1a1025", Text = "#f8fafc", Muted = "#a78bfa",
+                    Border = "#2e1f4d", Error = "#f87171", Success = "#4ade80",
+                    DarkPrimary = "#a78bfa", DarkSecondary = "#22d3ee",
+                    DarkBackground = "#050208", DarkSurface = "#110b1e",
+                    DarkText = "#f8fafc", DarkMuted = "#c4b5fd", DarkBorder = "#1e1533",
+                    FontFamily = "Inter", FontFamilyAr = "Cairo",
+                    HeadingSize = 32, BodySize = 15, HeadingWeight = 700,
+                    // Background — gradient
+                    BgType = "gradient", BgGradientDirection = "135deg",
+                    BgGradientFrom = "#0f0a1a", BgGradientTo = "#1a0b2e",
+                    // Spacing — balanced
+                    BorderRadius = 14, BtnRadius = 10, FormWidth = 400,
+                    CardPadding = 36, ElementGap = 18, InputHeight = 46, BtnSize = "lg",
+                    // Custom CSS — subtle purple glow
+                    CustomCss = ".login-card { box-shadow: 0 0 40px rgba(139,92,246,0.15), 0 0 80px rgba(6,182,212,0.08); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = true,
                 DisplayOrder = 3,
@@ -150,7 +227,26 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#14b8a6",
-                ThemeDataJson = BuildThemeJson("#14b8a6", "#ffffff", "#0f172a", "#f0fdfa", "#5eead4", "#ccfbf1", "#0891b2", "#ef4444", "#22c55e", "Plus Jakarta Sans", "glass-morphism"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "glass-morphism",
+                    Headline = "Dive In", Subtitle = "Your workspace awaits",
+                    ThemeMode = "split",
+                    Primary = "#14b8a6", Secondary = "#0891b2", Background = "#ffffff",
+                    Surface = "#f0fdfa", Text = "#0f172a", Muted = "#5eead4",
+                    Border = "#ccfbf1", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#2dd4bf", DarkSecondary = "#22d3ee",
+                    DarkBackground = "#042f2e", DarkSurface = "#0d4f4a",
+                    DarkText = "#ccfbf1", DarkMuted = "#5eead4", DarkBorder = "#115e59",
+                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Noto Kufi Arabic",
+                    HeadingFont = "Plus Jakarta Sans",
+                    HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
+                    BgType = "gradient", BgGradientDirection = "135deg",
+                    BgGradientFrom = "#f0fdfa", BgGradientTo = "#e0f2fe",
+                    BorderRadius = 16, BtnRadius = 12, FormWidth = 400,
+                    CardPadding = 36, ElementGap = 18, InputHeight = 46, BtnSize = "md",
+                    CustomCss = ".login-card { backdrop-filter: blur(12px); background: rgba(255,255,255,0.85); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -174,7 +270,24 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#f97316",
-                ThemeDataJson = BuildThemeJson("#f97316", "#fffbeb", "#1c1917", "#fef3c7", "#fb923c", "#fed7aa", "#ec4899", "#ef4444", "#22c55e", "Plus Jakarta Sans", "gradient-wave"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "gradient-wave",
+                    Headline = "Good to see you", Subtitle = "Let's get started",
+                    ThemeMode = "unified",
+                    Primary = "#f97316", Secondary = "#ec4899", Background = "#fffbeb",
+                    Surface = "#fef3c7", Text = "#1c1917", Muted = "#fb923c",
+                    Border = "#fed7aa", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#fb923c", DarkSecondary = "#f472b6",
+                    DarkBackground = "#1c1917", DarkSurface = "#292524",
+                    DarkText = "#fef3c7", DarkMuted = "#d97706", DarkBorder = "#44403c",
+                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Cairo",
+                    HeadingSize = 32, BodySize = 15, HeadingWeight = 800,
+                    BgType = "gradient", BgGradientDirection = "to bottom right",
+                    BgGradientFrom = "#fff7ed", BgGradientTo = "#fce7f3",
+                    BorderRadius = 20, BtnRadius = 14, FormWidth = 380,
+                    CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "lg",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -199,7 +312,23 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "healthcare",
                 AccentColor = "#0d9488",
-                ThemeDataJson = BuildThemeJson("#0d9488", "#ffffff", "#0f172a", "#f0fdfa", "#2dd4bf", "#ccfbf1", "#0ea5e9", "#ef4444", "#22c55e", "Inter", "split-left"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-left",
+                    Headline = "Patient Portal", Subtitle = "Secure healthcare access",
+                    ThemeMode = "split",
+                    Primary = "#0d9488", Secondary = "#0ea5e9", Background = "#ffffff",
+                    Surface = "#f0fdfa", Text = "#0f172a", Muted = "#2dd4bf",
+                    Border = "#ccfbf1", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#2dd4bf", DarkSecondary = "#38bdf8",
+                    DarkBackground = "#042f2e", DarkSurface = "#083344",
+                    DarkText = "#f0fdfa", DarkMuted = "#5eead4", DarkBorder = "#134e4a",
+                    FontFamily = "Inter", FontFamilyAr = "Noto Sans Arabic",
+                    HeadingFont = "Inter", HeadingSize = 28, BodySize = 15,
+                    HeadingWeight = 600, BodyWeight = 400,
+                    BorderRadius = 10, BtnRadius = 8, FormWidth = 420,
+                    CardPadding = 36, ElementGap = 16, InputHeight = 48, BtnSize = "lg",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -227,7 +356,23 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "finance",
                 AccentColor = "#475569",
-                ThemeDataJson = BuildThemeJson("#475569", "#ffffff", "#0f172a", "#f8fafc", "#94a3b8", "#e2e8f0", "#3b82f6", "#ef4444", "#22c55e", "Inter", "magazine"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "magazine",
+                    Headline = "Enterprise Portal", Subtitle = "Streamlined access for your organization",
+                    ThemeMode = "split",
+                    Primary = "#475569", Secondary = "#3b82f6", Background = "#ffffff",
+                    Surface = "#f8fafc", Text = "#0f172a", Muted = "#94a3b8",
+                    Border = "#e2e8f0", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#94a3b8", DarkSecondary = "#60a5fa",
+                    DarkBackground = "#0f172a", DarkSurface = "#1e293b",
+                    DarkText = "#f1f5f9", DarkMuted = "#64748b", DarkBorder = "#334155",
+                    FontFamily = "Outfit", FontFamilyAr = "Readex Pro",
+                    HeadingFont = "Outfit", HeadingSize = 28, BodySize = 14,
+                    HeadingWeight = 600, BodyWeight = 400,
+                    BorderRadius = 8, BtnRadius = 6, FormWidth = 440,
+                    CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -252,7 +397,26 @@ public static class LoginThemeSeeder
                 Category = "creative",
                 TargetIndustry = "tech",
                 AccentColor = "#22c55e",
-                ThemeDataJson = BuildThemeJson("#22c55e", "#0a0a0a", "#f0fdf4", "#141414", "#4ade80", "#1c1c1c", "#06b6d4", "#f87171", "#22c55e", "JetBrains Mono", "overlay"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "overlay",
+                    Headline = "ACCESS GRANTED", Subtitle = "IDENTITY VERIFIED",
+                    ThemeMode = "unified",
+                    Primary = "#22c55e", Secondary = "#06b6d4", Background = "#0a0a0a",
+                    Surface = "#141414", Text = "#f0fdf4", Muted = "#4ade80",
+                    Border = "#1c1c1c", Error = "#f87171", Success = "#22c55e",
+                    DarkPrimary = "#4ade80", DarkSecondary = "#22d3ee",
+                    DarkBackground = "#050505", DarkSurface = "#0f0f0f",
+                    DarkText = "#ecfdf5", DarkMuted = "#86efac", DarkBorder = "#1a1a1a",
+                    FontFamily = "JetBrains Mono", FontFamilyAr = "Cairo",
+                    HeadingFont = "JetBrains Mono", HeadingSize = 24, BodySize = 13,
+                    HeadingWeight = 700, BodyWeight = 400,
+                    BgType = "gradient", BgGradientDirection = "180deg",
+                    BgGradientFrom = "#0a0a0a", BgGradientTo = "#0f1a0f",
+                    BorderRadius = 4, BtnRadius = 2, FormWidth = 380,
+                    CardPadding = 28, ElementGap = 14, InputHeight = 42, BtnSize = "md",
+                    CustomCss = ".login-card { border: 1px solid rgba(34,197,94,0.3); box-shadow: 0 0 30px rgba(34,197,94,0.1); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -277,7 +441,24 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "corporate",
                 AccentColor = "#d97706",
-                ThemeDataJson = BuildThemeJson("#d97706", "#1c1917", "#fef3c7", "#292524", "#fbbf24", "#44403c", "#f59e0b", "#ef4444", "#22c55e", "Playfair Display", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right",
+                    Headline = "Executive Suite", Subtitle = "Premium access portal",
+                    ThemeMode = "unified",
+                    Primary = "#d97706", Secondary = "#f59e0b", Background = "#1c1917",
+                    Surface = "#292524", Text = "#fef3c7", Muted = "#fbbf24",
+                    Border = "#44403c", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#fbbf24", DarkSecondary = "#f59e0b",
+                    DarkBackground = "#0c0a09", DarkSurface = "#1c1917",
+                    DarkText = "#fef3c7", DarkMuted = "#d97706", DarkBorder = "#292524",
+                    FontFamily = "Inter", FontFamilyAr = "Amiri",
+                    HeadingFont = "Playfair Display", HeadingSize = 32, BodySize = 14,
+                    HeadingWeight = 700, BodyWeight = 400,
+                    BorderRadius = 6, BtnRadius = 4, FormWidth = 400,
+                    CardPadding = 40, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
+                    CustomCss = ".login-card { border-bottom: 3px solid #d97706; }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -305,7 +486,22 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "government",
                 AccentColor = "#1e3a5f",
-                ThemeDataJson = BuildThemeJson("#1e3a5f", "#ffffff", "#1e293b", "#f8fafc", "#475569", "#e2e8f0", "#2563eb", "#dc2626", "#16a34a", "Inter", "centered"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "centered",
+                    Headline = "Secure Government Portal", Subtitle = "Authorized personnel only",
+                    ThemeMode = "split",
+                    Primary = "#1e3a5f", Secondary = "#2563eb", Background = "#ffffff",
+                    Surface = "#f8fafc", Text = "#1e293b", Muted = "#475569",
+                    Border = "#e2e8f0", Error = "#dc2626", Success = "#16a34a",
+                    DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
+                    DarkBackground = "#0f172a", DarkSurface = "#1e293b",
+                    DarkText = "#f1f5f9", DarkMuted = "#94a3b8", DarkBorder = "#334155",
+                    FontFamily = "Inter", FontFamilyAr = "Noto Sans Arabic",
+                    HeadingSize = 26, BodySize = 15, HeadingWeight = 600, BodyWeight = 400,
+                    BorderRadius = 8, BtnRadius = 6, FormWidth = 440,
+                    CardPadding = 36, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -330,7 +526,24 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#a3a3a3",
-                ThemeDataJson = BuildThemeJson("#a3a3a3", "#0a0a0a", "#fafafa", "#171717", "#737373", "#262626", "#e5e5e5", "#f87171", "#4ade80", "Playfair Display", "mosaic"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "mosaic",
+                    Headline = "The Stage is Set", Subtitle = "Your story begins here",
+                    ThemeMode = "unified",
+                    Primary = "#a3a3a3", Secondary = "#e5e5e5", Background = "#0a0a0a",
+                    Surface = "#171717", Text = "#fafafa", Muted = "#737373",
+                    Border = "#262626", Error = "#f87171", Success = "#4ade80",
+                    DarkPrimary = "#d4d4d4", DarkSecondary = "#e5e5e5",
+                    DarkBackground = "#000000", DarkSurface = "#0a0a0a",
+                    DarkText = "#fafafa", DarkMuted = "#a3a3a3", DarkBorder = "#171717",
+                    FontFamily = "Inter", FontFamilyAr = "Amiri",
+                    HeadingFont = "Playfair Display", HeadingSize = 36, BodySize = 14,
+                    HeadingWeight = 400, BodyWeight = 300,
+                    BorderRadius = 0, BtnRadius = 0, FormWidth = 400,
+                    CardPadding = 40, ElementGap = 20, InputHeight = 46, BtnSize = "md",
+                    CustomCss = ".login-card { border-top: 1px solid rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.1); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -357,7 +570,19 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "minimal",
                 AccentColor = "#c2410c",
-                ThemeDataJson = BuildThemeJson("#c2410c", "#fffbeb", "#1c1917", "#fef3c7", "#ea580c", "#fed7aa", "#d97706", "#ef4444", "#22c55e", "Inter", "centered"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "centered", Headline = "Welcome Home", Subtitle = "Your trusted workspace",
+                    ThemeMode = "split",
+                    Primary = "#c2410c", Secondary = "#d97706", Background = "#fffbeb",
+                    Surface = "#fef3c7", Text = "#1c1917", Muted = "#ea580c",
+                    Border = "#fed7aa", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#ea580c", DarkBackground = "#1c1917", DarkSurface = "#292524",
+                    DarkText = "#fef3c7", DarkMuted = "#d97706", DarkBorder = "#44403c",
+                    FontFamily = "Nunito", FontFamilyAr = "Cairo", HeadingFont = "Nunito",
+                    HeadingSize = 28, BodySize = 15, HeadingWeight = 700,
+                    BorderRadius = 14, BtnRadius = 10, FormWidth = 400, CardPadding = 36, InputHeight = 46,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = true,
                 DisplayOrder = 12,
@@ -379,7 +604,19 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "minimal",
                 AccentColor = "#10b981",
-                ThemeDataJson = BuildThemeJson("#10b981", "#ffffff", "#064e3b", "#ecfdf5", "#34d399", "#d1fae5", "#059669", "#ef4444", "#22c55e", "Inter", "split-left"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-left", Headline = "Fresh Start", Subtitle = "Sign in to continue",
+                    ThemeMode = "split",
+                    Primary = "#10b981", Secondary = "#059669", Background = "#ffffff",
+                    Surface = "#ecfdf5", Text = "#064e3b", Muted = "#34d399",
+                    Border = "#d1fae5", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#34d399", DarkBackground = "#022c22", DarkSurface = "#064e3b",
+                    DarkText = "#ecfdf5", DarkMuted = "#6ee7b7", DarkBorder = "#065f46",
+                    FontFamily = "Rubik", FontFamilyAr = "Readex Pro", HeadingFont = "Rubik",
+                    HeadingSize = 30, BodySize = 14, HeadingWeight = 600,
+                    BorderRadius = 18, BtnRadius = 14, FormWidth = 400, CardPadding = 32, InputHeight = 44,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = true,
                 DisplayOrder = 13,
@@ -400,7 +637,17 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "minimal",
                 AccentColor = "#3b82f6",
-                ThemeDataJson = BuildThemeJson("#3b82f6", "#ffffff", "#1e293b", "#f8fafc", "#93c5fd", "#f1f5f9", "#2563eb", "#ef4444", "#22c55e", "Inter", "centered"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "centered", Headline = "Sign In", Subtitle = "Clean. Simple. Yours.",
+                    ThemeMode = "unified",
+                    Primary = "#3b82f6", Secondary = "#2563eb", Background = "#ffffff",
+                    Surface = "#f8fafc", Text = "#1e293b", Muted = "#93c5fd",
+                    Border = "#f1f5f9", Error = "#ef4444", Success = "#22c55e",
+                    FontFamily = "Geist", FontFamilyAr = "Cairo", HeadingFont = "Geist",
+                    HeadingSize = 24, BodySize = 14, HeadingWeight = 500,
+                    BorderRadius = 10, BtnRadius = 8, FormWidth = 380, CardPadding = 32, InputHeight = 44,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = true,
                 DisplayOrder = 14,
@@ -422,7 +669,19 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "corporate",
                 AccentColor = "#374151",
-                ThemeDataJson = BuildThemeJson("#374151", "#f9fafb", "#111827", "#f3f4f6", "#6b7280", "#e5e7eb", "#4b5563", "#ef4444", "#22c55e", "Inter", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right", Headline = "Back to Work", Subtitle = "Authenticate to proceed",
+                    ThemeMode = "split",
+                    Primary = "#374151", Secondary = "#4b5563", Background = "#f9fafb",
+                    Surface = "#f3f4f6", Text = "#111827", Muted = "#6b7280",
+                    Border = "#e5e7eb", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#9ca3af", DarkBackground = "#111827", DarkSurface = "#1f2937",
+                    DarkText = "#f3f4f6", DarkMuted = "#6b7280", DarkBorder = "#374151",
+                    FontFamily = "Inter", FontFamilyAr = "Noto Kufi Arabic",
+                    HeadingSize = 26, BodySize = 14, HeadingWeight = 600,
+                    BorderRadius = 8, BtnRadius = 6, FormWidth = 420, CardPadding = 36, InputHeight = 46,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = true,
                 DisplayOrder = 15,
@@ -447,7 +706,22 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#6366f1",
-                ThemeDataJson = BuildThemeJson("#6366f1", "#0f0a2e", "#e0e7ff", "#1e1b4b", "#818cf8", "#312e81", "#a5b4fc", "#f87171", "#4ade80", "Inter", "immersive"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "immersive", Headline = "Midnight Dreams", Subtitle = "Enter the void",
+                    ThemeMode = "unified",
+                    Primary = "#6366f1", Secondary = "#a5b4fc", Background = "#0f0a2e",
+                    Surface = "#1e1b4b", Text = "#e0e7ff", Muted = "#818cf8",
+                    Border = "#312e81", Error = "#f87171", Success = "#4ade80",
+                    DarkPrimary = "#818cf8", DarkBackground = "#050318", DarkSurface = "#0f0a2e",
+                    DarkText = "#e0e7ff", DarkMuted = "#a5b4fc", DarkBorder = "#1e1b4b",
+                    FontFamily = "Space Grotesk", FontFamilyAr = "Cairo", HeadingFont = "Space Grotesk",
+                    HeadingSize = 34, BodySize = 14, HeadingWeight = 700,
+                    BgType = "gradient", BgGradientDirection = "135deg",
+                    BgGradientFrom = "#0f0a2e", BgGradientTo = "#1e1b4b",
+                    BorderRadius = 16, BtnRadius = 12, FormWidth = 400, CardPadding = 36, InputHeight = 46,
+                    CustomCss = ".login-card { box-shadow: 0 0 60px rgba(99,102,241,0.12); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -471,7 +745,19 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#f43f5e",
-                ThemeDataJson = BuildThemeJson("#f43f5e", "#fff1f2", "#1c1917", "#fce7f3", "#fb7185", "#fda4af", "#e11d48", "#ef4444", "#22c55e", "Plus Jakarta Sans", "split-left"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-left", Headline = "Hello Beautiful", Subtitle = "Welcome back",
+                    ThemeMode = "split",
+                    Primary = "#f43f5e", Secondary = "#e11d48", Background = "#fff1f2",
+                    Surface = "#fce7f3", Text = "#1c1917", Muted = "#fb7185",
+                    Border = "#fda4af", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#fb7185", DarkBackground = "#1c1917", DarkSurface = "#44403c",
+                    DarkText = "#fce7f3", DarkMuted = "#f472b6", DarkBorder = "#57534e",
+                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Readex Pro",
+                    HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
+                    BorderRadius = 20, BtnRadius = 16, FormWidth = 380, CardPadding = 32, InputHeight = 44,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -495,7 +781,19 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "education",
                 AccentColor = "#2563eb",
-                ThemeDataJson = BuildThemeJson("#2563eb", "#ffffff", "#1e293b", "#eff6ff", "#60a5fa", "#dbeafe", "#1d4ed8", "#ef4444", "#22c55e", "Inter", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right", Headline = "Learning Portal", Subtitle = "Knowledge starts here",
+                    ThemeMode = "split",
+                    Primary = "#2563eb", Secondary = "#1d4ed8", Background = "#ffffff",
+                    Surface = "#eff6ff", Text = "#1e293b", Muted = "#60a5fa",
+                    Border = "#dbeafe", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#60a5fa", DarkBackground = "#0f172a", DarkSurface = "#1e293b",
+                    DarkText = "#eff6ff", DarkMuted = "#93c5fd", DarkBorder = "#1e40af",
+                    FontFamily = "Nunito", FontFamilyAr = "Cairo", HeadingFont = "Nunito",
+                    HeadingSize = 30, BodySize = 15, HeadingWeight = 700,
+                    BorderRadius = 14, BtnRadius = 10, FormWidth = 420, CardPadding = 36, InputHeight = 48, BtnSize = "lg",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -521,7 +819,20 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "legal",
                 AccentColor = "#292524",
-                ThemeDataJson = BuildThemeJson("#292524", "#fafaf9", "#1c1917", "#f5f5f4", "#78716c", "#d6d3d1", "#57534e", "#ef4444", "#22c55e", "Playfair Display", "centered"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "centered", Headline = "Client Portal", Subtitle = "Confidential access",
+                    ThemeMode = "split",
+                    Primary = "#292524", Secondary = "#57534e", Background = "#fafaf9",
+                    Surface = "#f5f5f4", Text = "#1c1917", Muted = "#78716c",
+                    Border = "#d6d3d1", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#a8a29e", DarkBackground = "#1c1917", DarkSurface = "#292524",
+                    DarkText = "#f5f5f4", DarkMuted = "#78716c", DarkBorder = "#44403c",
+                    FontFamily = "Lora", FontFamilyAr = "Amiri",
+                    HeadingFont = "Playfair Display", HeadingSize = 28, BodySize = 14,
+                    HeadingWeight = 400, BodyWeight = 400,
+                    BorderRadius = 4, BtnRadius = 2, FormWidth = 400, CardPadding = 40, InputHeight = 46,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -548,7 +859,22 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#06b6d4",
-                ThemeDataJson = BuildThemeJson("#06b6d4", "#0c0a1d", "#e0f2fe", "#1a1333", "#67e8f9", "#1e1b4b", "#8b5cf6", "#f87171", "#4ade80", "Inter", "gradient-wave"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "gradient-wave", Headline = "Northern Lights", Subtitle = "Illuminate your experience",
+                    ThemeMode = "unified",
+                    Primary = "#06b6d4", Secondary = "#8b5cf6", Background = "#0c0a1d",
+                    Surface = "#1a1333", Text = "#e0f2fe", Muted = "#67e8f9",
+                    Border = "#1e1b4b", Error = "#f87171", Success = "#4ade80",
+                    DarkPrimary = "#22d3ee", DarkBackground = "#050412", DarkSurface = "#0c0a1d",
+                    DarkText = "#e0f2fe", DarkMuted = "#a5b4fc", DarkBorder = "#1e1b4b",
+                    FontFamily = "Outfit", FontFamilyAr = "Cairo", HeadingFont = "Outfit",
+                    HeadingSize = 34, BodySize = 15, HeadingWeight = 700,
+                    BgType = "gradient", BgGradientDirection = "135deg",
+                    BgGradientFrom = "#0c0a1d", BgGradientTo = "#1a1333",
+                    BorderRadius = 18, BtnRadius = 14, FormWidth = 400, CardPadding = 36, InputHeight = 46,
+                    CustomCss = ".login-card { box-shadow: 0 0 80px rgba(6,182,212,0.12), 0 0 40px rgba(139,92,246,0.08); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -574,7 +900,20 @@ public static class LoginThemeSeeder
                 Category = "creative",
                 TargetIndustry = "tech",
                 AccentColor = "#a78bfa",
-                ThemeDataJson = BuildThemeJson("#a78bfa", "#1a1b26", "#c0caf5", "#24283b", "#7aa2f7", "#292e42", "#bb9af7", "#f7768e", "#9ece6a", "JetBrains Mono", "overlay"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "overlay", Headline = "Welcome, Developer", Subtitle = "tokyo.night.session",
+                    ThemeMode = "unified",
+                    Primary = "#a78bfa", Secondary = "#bb9af7", Background = "#1a1b26",
+                    Surface = "#24283b", Text = "#c0caf5", Muted = "#7aa2f7",
+                    Border = "#292e42", Error = "#f7768e", Success = "#9ece6a",
+                    DarkPrimary = "#bb9af7", DarkBackground = "#15161e", DarkSurface = "#1a1b26",
+                    DarkText = "#c0caf5", DarkMuted = "#7aa2f7", DarkBorder = "#24283b",
+                    FontFamily = "JetBrains Mono", FontFamilyAr = "Cairo", HeadingFont = "JetBrains Mono",
+                    HeadingSize = 22, BodySize = 13, HeadingWeight = 600,
+                    BorderRadius = 6, BtnRadius = 4, FormWidth = 380, CardPadding = 28, InputHeight = 40, BtnSize = "md",
+                    CustomCss = ".login-card { border-left: 3px solid #7aa2f7; }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -598,7 +937,19 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "healthcare",
                 AccentColor = "#0891b2",
-                ThemeDataJson = BuildThemeJson("#0891b2", "#ffffff", "#164e63", "#ecfeff", "#22d3ee", "#cffafe", "#0e7490", "#ef4444", "#22c55e", "Inter", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right", Headline = "Pharma Portal", Subtitle = "Trusted. Compliant. Secure.",
+                    ThemeMode = "split",
+                    Primary = "#0891b2", Secondary = "#0e7490", Background = "#ffffff",
+                    Surface = "#ecfeff", Text = "#164e63", Muted = "#22d3ee",
+                    Border = "#cffafe", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#22d3ee", DarkBackground = "#083344", DarkSurface = "#164e63",
+                    DarkText = "#ecfeff", DarkMuted = "#67e8f9", DarkBorder = "#155e75",
+                    FontFamily = "Inter", FontFamilyAr = "Noto Sans Arabic",
+                    HeadingSize = 28, BodySize = 15, HeadingWeight = 600,
+                    BorderRadius = 10, BtnRadius = 8, FormWidth = 420, CardPadding = 36, InputHeight = 48, BtnSize = "lg",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -623,7 +974,19 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "finance",
                 AccentColor = "#0ea5e9",
-                ThemeDataJson = BuildThemeJson("#0ea5e9", "#020617", "#e0f2fe", "#0f172a", "#38bdf8", "#1e293b", "#0284c7", "#f87171", "#4ade80", "Inter", "split-left"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-left", Headline = "Fintech Dashboard", Subtitle = "Real-time access",
+                    ThemeMode = "unified",
+                    Primary = "#0ea5e9", Secondary = "#0284c7", Background = "#020617",
+                    Surface = "#0f172a", Text = "#e0f2fe", Muted = "#38bdf8",
+                    Border = "#1e293b", Error = "#f87171", Success = "#4ade80",
+                    DarkPrimary = "#38bdf8", DarkBackground = "#010409", DarkSurface = "#020617",
+                    DarkText = "#f0f9ff", DarkMuted = "#7dd3fc", DarkBorder = "#0f172a",
+                    FontFamily = "Inter", FontFamilyAr = "Cairo", HeadingFont = "Inter",
+                    HeadingSize = 26, BodySize = 13, HeadingWeight = 600,
+                    BorderRadius = 8, BtnRadius = 6, FormWidth = 400, CardPadding = 32, InputHeight = 44,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -651,7 +1014,19 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "government",
                 AccentColor = "#1e3a5f",
-                ThemeDataJson = BuildThemeJson("#1e3a5f", "#ffffff", "#0f172a", "#f8fafc", "#64748b", "#e2e8f0", "#1e40af", "#dc2626", "#16a34a", "Inter", "centered"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "centered", Headline = "Federal Access", Subtitle = "Authorized use only",
+                    ThemeMode = "split",
+                    Primary = "#1e3a5f", Secondary = "#1e40af", Background = "#ffffff",
+                    Surface = "#f8fafc", Text = "#0f172a", Muted = "#64748b",
+                    Border = "#e2e8f0", Error = "#dc2626", Success = "#16a34a",
+                    DarkPrimary = "#60a5fa", DarkBackground = "#0f172a", DarkSurface = "#1e293b",
+                    DarkText = "#f1f5f9", DarkMuted = "#94a3b8", DarkBorder = "#334155",
+                    FontFamily = "Inter", FontFamilyAr = "Noto Sans Arabic",
+                    HeadingSize = 24, BodySize = 15, HeadingWeight = 600,
+                    BorderRadius = 6, BtnRadius = 4, FormWidth = 460, CardPadding = 40, InputHeight = 48, BtnSize = "lg",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -677,7 +1052,19 @@ public static class LoginThemeSeeder
                 Category = "corporate",
                 TargetIndustry = "finance",
                 AccentColor = "#0f172a",
-                ThemeDataJson = BuildThemeJson("#0f172a", "#ffffff", "#020617", "#f8fafc", "#334155", "#e2e8f0", "#1e293b", "#dc2626", "#16a34a", "Inter", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right", Headline = "Secure Banking", Subtitle = "Your assets, protected",
+                    ThemeMode = "split",
+                    Primary = "#0f172a", Secondary = "#1e293b", Background = "#ffffff",
+                    Surface = "#f8fafc", Text = "#020617", Muted = "#334155",
+                    Border = "#e2e8f0", Error = "#dc2626", Success = "#16a34a",
+                    DarkPrimary = "#94a3b8", DarkBackground = "#020617", DarkSurface = "#0f172a",
+                    DarkText = "#f8fafc", DarkMuted = "#64748b", DarkBorder = "#1e293b",
+                    FontFamily = "Manrope", FontFamilyAr = "Noto Kufi Arabic", HeadingFont = "Manrope",
+                    HeadingSize = 26, BodySize = 14, HeadingWeight = 700,
+                    BorderRadius = 6, BtnRadius = 4, FormWidth = 440, CardPadding = 40, InputHeight = 48, BtnSize = "lg",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -705,7 +1092,21 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#c026d3",
-                ThemeDataJson = BuildThemeJson("#c026d3", "#fdf4ff", "#4a044e", "#fae8ff", "#e879f9", "#f5d0fe", "#a21caf", "#ef4444", "#22c55e", "Plus Jakarta Sans", "gradient-wave"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "gradient-wave", Headline = "Creative Studio", Subtitle = "Design without limits",
+                    ThemeMode = "unified",
+                    Primary = "#c026d3", Secondary = "#a21caf", Background = "#fdf4ff",
+                    Surface = "#fae8ff", Text = "#4a044e", Muted = "#e879f9",
+                    Border = "#f5d0fe", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#e879f9", DarkBackground = "#2e0536", DarkSurface = "#4a044e",
+                    DarkText = "#fae8ff", DarkMuted = "#d946ef", DarkBorder = "#701a75",
+                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Cairo",
+                    HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
+                    BgType = "gradient", BgGradientDirection = "135deg",
+                    BgGradientFrom = "#fdf4ff", BgGradientTo = "#fce7f3",
+                    BorderRadius = 20, BtnRadius = 16, FormWidth = 380, CardPadding = 32, InputHeight = 44,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -731,7 +1132,21 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "corporate",
                 AccentColor = "#1e40af",
-                ThemeDataJson = BuildThemeJson("#1e40af", "#0f172a", "#dbeafe", "#1e293b", "#3b82f6", "#334155", "#fbbf24", "#ef4444", "#22c55e", "Playfair Display", "magazine"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "magazine", Headline = "Sapphire Portal", Subtitle = "Luxury redefined",
+                    ThemeMode = "unified",
+                    Primary = "#1e40af", Secondary = "#fbbf24", Background = "#0f172a",
+                    Surface = "#1e293b", Text = "#dbeafe", Muted = "#3b82f6",
+                    Border = "#334155", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#3b82f6", DarkBackground = "#020617", DarkSurface = "#0f172a",
+                    DarkText = "#dbeafe", DarkMuted = "#60a5fa", DarkBorder = "#1e293b",
+                    FontFamily = "Inter", FontFamilyAr = "Amiri",
+                    HeadingFont = "Playfair Display", HeadingSize = 32, BodySize = 14,
+                    HeadingWeight = 400, BodyWeight = 400,
+                    BorderRadius = 4, BtnRadius = 2, FormWidth = 420, CardPadding = 40, InputHeight = 46,
+                    CustomCss = ".login-card { border-bottom: 2px solid #fbbf24; }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -759,7 +1174,21 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "corporate",
                 AccentColor = "#059669",
-                ThemeDataJson = BuildThemeJson("#059669", "#022c22", "#ecfdf5", "#064e3b", "#34d399", "#065f46", "#f59e0b", "#ef4444", "#22c55e", "Playfair Display", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right", Headline = "Royal Access", Subtitle = "Distinguished by design",
+                    ThemeMode = "unified",
+                    Primary = "#059669", Secondary = "#f59e0b", Background = "#022c22",
+                    Surface = "#064e3b", Text = "#ecfdf5", Muted = "#34d399",
+                    Border = "#065f46", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#34d399", DarkBackground = "#011a14", DarkSurface = "#022c22",
+                    DarkText = "#ecfdf5", DarkMuted = "#6ee7b7", DarkBorder = "#064e3b",
+                    FontFamily = "Inter", FontFamilyAr = "Amiri",
+                    HeadingFont = "Playfair Display", HeadingSize = 32, BodySize = 14,
+                    HeadingWeight = 400,
+                    BorderRadius = 4, BtnRadius = 2, FormWidth = 420, CardPadding = 40, InputHeight = 46,
+                    CustomCss = ".login-card { border-left: 3px solid #f59e0b; }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -786,7 +1215,20 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "corporate",
                 AccentColor = "#dc2626",
-                ThemeDataJson = BuildThemeJson("#dc2626", "#1c1917", "#fef2f2", "#292524", "#f87171", "#44403c", "#b91c1c", "#ef4444", "#22c55e", "Inter", "split-left"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-left", Headline = "Command Center", Subtitle = "Authority at your fingertips",
+                    ThemeMode = "unified",
+                    Primary = "#dc2626", Secondary = "#b91c1c", Background = "#1c1917",
+                    Surface = "#292524", Text = "#fef2f2", Muted = "#f87171",
+                    Border = "#44403c", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#f87171", DarkBackground = "#0c0a09", DarkSurface = "#1c1917",
+                    DarkText = "#fef2f2", DarkMuted = "#fca5a5", DarkBorder = "#292524",
+                    FontFamily = "Inter", FontFamilyAr = "Cairo",
+                    HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
+                    BorderRadius = 6, BtnRadius = 4, FormWidth = 400, CardPadding = 36, InputHeight = 46,
+                    CustomCss = ".login-card { border-top: 3px solid #dc2626; }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -815,7 +1257,21 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#e5e5e5",
-                ThemeDataJson = BuildThemeJson("#e5e5e5", "#000000", "#fafafa", "#0a0a0a", "#a3a3a3", "#171717", "#d4d4d4", "#f87171", "#4ade80", "Playfair Display", "immersive"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "immersive", Headline = "Black Diamond", Subtitle = "Luxury in every pixel",
+                    ThemeMode = "unified",
+                    Primary = "#e5e5e5", Secondary = "#d4d4d4", Background = "#000000",
+                    Surface = "#0a0a0a", Text = "#fafafa", Muted = "#a3a3a3",
+                    Border = "#171717", Error = "#f87171", Success = "#4ade80",
+                    DarkPrimary = "#e5e5e5", DarkBackground = "#000000", DarkSurface = "#0a0a0a",
+                    DarkText = "#fafafa", DarkMuted = "#a3a3a3", DarkBorder = "#171717",
+                    FontFamily = "Inter", FontFamilyAr = "Amiri",
+                    HeadingFont = "Playfair Display", HeadingSize = 36, BodySize = 14,
+                    HeadingWeight = 300,
+                    BorderRadius = 0, BtnRadius = 0, FormWidth = 400, CardPadding = 44, ElementGap = 20, InputHeight = 48,
+                    CustomCss = ".login-card { border: 1px solid rgba(229,229,229,0.08); box-shadow: 0 0 100px rgba(255,255,255,0.03); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.StandaloneOnly,
@@ -842,7 +1298,22 @@ public static class LoginThemeSeeder
                 Category = "creative",
                 TargetIndustry = "tech",
                 AccentColor = "#ec4899",
-                ThemeDataJson = BuildThemeJson("#ec4899", "#0f0a2e", "#fce7f3", "#1a1040", "#f472b6", "#2e1065", "#8b5cf6", "#f87171", "#4ade80", "Plus Jakarta Sans", "gradient-wave"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "gradient-wave", Headline = "Welcome to Tomorrow", Subtitle = "The future is here",
+                    ThemeMode = "unified",
+                    Primary = "#ec4899", Secondary = "#8b5cf6", Background = "#0f0a2e",
+                    Surface = "#1a1040", Text = "#fce7f3", Muted = "#f472b6",
+                    Border = "#2e1065", Error = "#f87171", Success = "#4ade80",
+                    DarkPrimary = "#f472b6", DarkBackground = "#050318", DarkSurface = "#0f0a2e",
+                    DarkText = "#fce7f3", DarkMuted = "#e879f9", DarkBorder = "#1a1040",
+                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Cairo",
+                    HeadingSize = 30, BodySize = 15, HeadingWeight = 800,
+                    BgType = "gradient", BgGradientDirection = "135deg",
+                    BgGradientFrom = "#0f0a2e", BgGradientTo = "#2e1065",
+                    BorderRadius = 20, BtnRadius = 16, FormWidth = 380, CardPadding = 32, InputHeight = 44,
+                    CustomCss = ".login-card { box-shadow: 0 0 60px rgba(236,72,153,0.15), 0 0 120px rgba(139,92,246,0.08); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.StandaloneOnly,
@@ -867,7 +1338,21 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "corporate",
                 AccentColor = "#b45309",
-                ThemeDataJson = BuildThemeJson("#b45309", "#f5f5f4", "#292524", "#fafaf9", "#d97706", "#e7e5e4", "#92400e", "#ef4444", "#22c55e", "Playfair Display", "magazine"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "magazine", Headline = "Marble & Gold", Subtitle = "Timeless elegance",
+                    ThemeMode = "split",
+                    Primary = "#b45309", Secondary = "#92400e", Background = "#f5f5f4",
+                    Surface = "#fafaf9", Text = "#292524", Muted = "#d97706",
+                    Border = "#e7e5e4", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#d97706", DarkBackground = "#1c1917", DarkSurface = "#292524",
+                    DarkText = "#fafaf9", DarkMuted = "#f59e0b", DarkBorder = "#44403c",
+                    FontFamily = "Cormorant Garamond", FontFamilyAr = "Amiri",
+                    HeadingFont = "Playfair Display", HeadingSize = 34, BodySize = 15,
+                    HeadingWeight = 400, BodyWeight = 400,
+                    BorderRadius = 2, BtnRadius = 0, FormWidth = 420, CardPadding = 44, ElementGap = 20, InputHeight = 48,
+                    CustomCss = ".login-card { border: 1px solid rgba(180,83,9,0.15); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.StandaloneOnly,
@@ -893,7 +1378,23 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#7c3aed",
-                ThemeDataJson = BuildThemeJson("#7c3aed", "#ffffff", "#1e1b4b", "#f5f3ff", "#a78bfa", "#ede9fe", "#6d28d9", "#ef4444", "#22c55e", "Inter", "glass-morphism"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "glass-morphism", Headline = "Frosted Glass", Subtitle = "Modern transparency",
+                    ThemeMode = "split",
+                    Primary = "#7c3aed", Secondary = "#6d28d9", Background = "#ffffff",
+                    Surface = "#f5f3ff", Text = "#1e1b4b", Muted = "#a78bfa",
+                    Border = "#ede9fe", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#a78bfa", DarkBackground = "#0f0a2e", DarkSurface = "#1e1b4b",
+                    DarkText = "#f5f3ff", DarkMuted = "#c4b5fd", DarkBorder = "#312e81",
+                    FontFamily = "Inter", FontFamilyAr = "Cairo",
+                    HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
+                    BgType = "gradient", BgGradientDirection = "135deg",
+                    BgGradientFrom = "#f5f3ff", BgGradientTo = "#ede9fe",
+                    BgOverlayEnabled = true, BgBlur = 8,
+                    BorderRadius = 20, BtnRadius = 14, FormWidth = 400, CardPadding = 36, InputHeight = 44,
+                    CustomCss = ".login-card { backdrop-filter: blur(16px); background: rgba(255,255,255,0.7); border: 1px solid rgba(124,58,237,0.1); }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.StandaloneOnly,
@@ -920,7 +1421,19 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#f9a8d4",
-                ThemeDataJson = BuildThemeJson("#f9a8d4", "#fff1f2", "#831843", "#fce7f3", "#f472b6", "#fda4af", "#ec4899", "#ef4444", "#22c55e", "Plus Jakarta Sans", "split-left"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-left", Headline = "Sakura Season", Subtitle = "Bloom into your day",
+                    ThemeMode = "split",
+                    Primary = "#f9a8d4", Secondary = "#ec4899", Background = "#fff1f2",
+                    Surface = "#fce7f3", Text = "#831843", Muted = "#f472b6",
+                    Border = "#fda4af", Error = "#ef4444", Success = "#22c55e",
+                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Readex Pro",
+                    HeadingSize = 30, BodySize = 14, HeadingWeight = 600,
+                    BgType = "gradient", BgGradientDirection = "to bottom",
+                    BgGradientFrom = "#fff1f2", BgGradientTo = "#fce7f3",
+                    BorderRadius = 24, BtnRadius = 18, FormWidth = 380, CardPadding = 32, InputHeight = 44,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -944,7 +1457,20 @@ public static class LoginThemeSeeder
                 Category = "creative",
                 TargetIndustry = "tech",
                 AccentColor = "#a6e22e",
-                ThemeDataJson = BuildThemeJson("#a6e22e", "#272822", "#f8f8f2", "#3e3d32", "#f92672", "#49483e", "#66d9ef", "#f92672", "#a6e22e", "JetBrains Mono", "overlay"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "overlay", Headline = "$ login --secure", Subtitle = "monokai.session.init()",
+                    ThemeMode = "unified",
+                    Primary = "#a6e22e", Secondary = "#66d9ef", Background = "#272822",
+                    Surface = "#3e3d32", Text = "#f8f8f2", Muted = "#f92672",
+                    Border = "#49483e", Error = "#f92672", Success = "#a6e22e",
+                    DarkPrimary = "#a6e22e", DarkBackground = "#1e1f1a", DarkSurface = "#272822",
+                    DarkText = "#f8f8f2", DarkMuted = "#fd971f", DarkBorder = "#3e3d32",
+                    FontFamily = "JetBrains Mono", FontFamilyAr = "Cairo", HeadingFont = "JetBrains Mono",
+                    HeadingSize = 20, BodySize = 13, HeadingWeight = 700,
+                    BorderRadius = 2, BtnRadius = 2, FormWidth = 380, CardPadding = 24, ElementGap = 12, InputHeight = 40, BtnSize = "md",
+                    CustomCss = ".login-card { border: 1px solid #49483e; font-variant-ligatures: common-ligatures; }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -967,7 +1493,19 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "minimal",
                 AccentColor = "#7dd3fc",
-                ThemeDataJson = BuildThemeJson("#7dd3fc", "#f0f9ff", "#0c4a6e", "#e0f2fe", "#38bdf8", "#bae6fd", "#0284c7", "#ef4444", "#22c55e", "Inter", "split-right"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "split-right", Headline = "Northern Welcome", Subtitle = "Crisp, clean, beautiful",
+                    ThemeMode = "split",
+                    Primary = "#7dd3fc", Secondary = "#0284c7", Background = "#f0f9ff",
+                    Surface = "#e0f2fe", Text = "#0c4a6e", Muted = "#38bdf8",
+                    Border = "#bae6fd", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#38bdf8", DarkBackground = "#0c4a6e", DarkSurface = "#075985",
+                    DarkText = "#e0f2fe", DarkMuted = "#7dd3fc", DarkBorder = "#0369a1",
+                    FontFamily = "Inter", FontFamilyAr = "Readex Pro",
+                    HeadingSize = 28, BodySize = 14, HeadingWeight = 500,
+                    BorderRadius = 12, BtnRadius = 8, FormWidth = 400, CardPadding = 36, InputHeight = 46,
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -992,7 +1530,23 @@ public static class LoginThemeSeeder
                 Version = "1.0.0",
                 Category = "creative",
                 AccentColor = "#c2410c",
-                ThemeDataJson = BuildThemeJson("#c2410c", "#431407", "#fed7aa", "#7c2d12", "#ea580c", "#9a3412", "#f59e0b", "#ef4444", "#22c55e", "Playfair Display", "magazine"),
+                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
+                {
+                    Layout = "magazine", Headline = "Golden Hour", Subtitle = "Mediterranean warmth",
+                    ThemeMode = "unified",
+                    Primary = "#c2410c", Secondary = "#f59e0b", Background = "#431407",
+                    Surface = "#7c2d12", Text = "#fed7aa", Muted = "#ea580c",
+                    Border = "#9a3412", Error = "#ef4444", Success = "#22c55e",
+                    DarkPrimary = "#ea580c", DarkBackground = "#1c0a04", DarkSurface = "#431407",
+                    DarkText = "#fed7aa", DarkMuted = "#fb923c", DarkBorder = "#7c2d12",
+                    FontFamily = "Lora", FontFamilyAr = "Amiri",
+                    HeadingFont = "Playfair Display", HeadingSize = 34, BodySize = 15,
+                    HeadingWeight = 400,
+                    BgType = "gradient", BgGradientDirection = "to bottom",
+                    BgGradientFrom = "#431407", BgGradientTo = "#7c2d12",
+                    BorderRadius = 4, BtnRadius = 2, FormWidth = 420, CardPadding = 40, InputHeight = 46,
+                    CustomCss = ".login-card { border-bottom: 2px solid #f59e0b; }",
+                }),
                 ThemeSchemaVersion = 1,
                 IsFree = false,
                 PricingType = ThemePricingType.EditionGated,
@@ -1009,38 +1563,192 @@ public static class LoginThemeSeeder
     }
 
     /// <summary>
-    /// Builds a minimal ThemeDataJson with core design tokens.
+    /// Builds a minimal ThemeDataJson (legacy — kept for reference).
     /// </summary>
     private static string BuildThemeJson(
         string primary, string background, string text, string surface,
         string muted, string border, string secondary, string error, string success,
         string fontFamily, string layout)
     {
+        return BuildFullThemeJson(new ThemeDesign
+        {
+            Layout = layout, FontFamily = fontFamily,
+            Primary = primary, Secondary = secondary, Background = background,
+            Surface = surface, Text = text, Muted = muted, Border = border,
+            Error = error, Success = success,
+        });
+    }
+
+    /// <summary>
+    /// Full theme design record — 50+ values for dramatic, unique themes.
+    /// </summary>
+    private record ThemeDesign
+    {
+        // Layout + Copy
+        public string Layout { get; init; } = "split-right";
+        public string Headline { get; init; } = "";
+        public string Subtitle { get; init; } = "";
+        public string CopyrightText { get; init; } = "";
+        public string ThemeMode { get; init; } = "split"; // "unified" | "split"
+
+        // Light Palette (9)
+        public string Primary { get; init; } = "#3b82f6";
+        public string Secondary { get; init; } = "#64748b";
+        public string Background { get; init; } = "#ffffff";
+        public string Surface { get; init; } = "#f8fafc";
+        public string Text { get; init; } = "#0f172a";
+        public string Muted { get; init; } = "#64748b";
+        public string Border { get; init; } = "#e2e8f0";
+        public string Error { get; init; } = "#ef4444";
+        public string Success { get; init; } = "#22c55e";
+
+        // Dark Palette (9)
+        public string DarkPrimary { get; init; } = "";
+        public string DarkSecondary { get; init; } = "";
+        public string DarkBackground { get; init; } = "#0f172a";
+        public string DarkSurface { get; init; } = "#1e293b";
+        public string DarkText { get; init; } = "#f8fafc";
+        public string DarkMuted { get; init; } = "#94a3b8";
+        public string DarkBorder { get; init; } = "#334155";
+        public string DarkError { get; init; } = "#f87171";
+        public string DarkSuccess { get; init; } = "#4ade80";
+
+        // Typography
+        public string FontFamily { get; init; } = "Inter";
+        public string FontFamilyAr { get; init; } = "Cairo";
+        public string HeadingFont { get; init; } = "";
+        public int HeadingSize { get; init; } = 28;
+        public int BodySize { get; init; } = 14;
+        public int HeadingWeight { get; init; } = 700;
+        public int BodyWeight { get; init; } = 400;
+
+        // Background
+        public string BgType { get; init; } = "solid";
+        public string BgGradientDirection { get; init; } = "135deg";
+        public string BgGradientFrom { get; init; } = "";
+        public string BgGradientTo { get; init; } = "";
+        public string BgImageUrl { get; init; } = "";
+        public bool BgOverlayEnabled { get; init; } = false;
+        public string BgOverlayColor { get; init; } = "rgba(0,0,0,0.5)";
+        public double BgOverlayOpacity { get; init; } = 0.5;
+        public int BgBlur { get; init; } = 0;
+
+        // Dark Background
+        public string DarkBgType { get; init; } = "solid";
+        public string DarkBgGradientFrom { get; init; } = "";
+        public string DarkBgGradientTo { get; init; } = "";
+
+        // Spacing
+        public int BorderRadius { get; init; } = 12;
+        public int BtnRadius { get; init; } = 8;
+        public int FormWidth { get; init; } = 400;
+        public int CardPadding { get; init; } = 32;
+        public int ElementGap { get; init; } = 16;
+        public int InputHeight { get; init; } = 44;
+        public string BtnSize { get; init; } = "md";
+
+        // Custom CSS
+        public string CustomCss { get; init; } = "";
+    }
+
+    /// <summary>
+    /// Builds a rich ThemeDataJson with 50+ design tokens in the format the frontend expects.
+    /// Outputs BOTH the legacy colors/typography/spacing objects AND the tokens map for compatibility.
+    /// </summary>
+    private static string BuildFullThemeJson(ThemeDesign d)
+    {
+        var darkPrimary = string.IsNullOrEmpty(d.DarkPrimary) ? d.Primary : d.DarkPrimary;
+        var darkSecondary = string.IsNullOrEmpty(d.DarkSecondary) ? d.Secondary : d.DarkSecondary;
+        var headingFont = string.IsNullOrEmpty(d.HeadingFont) ? d.FontFamily : d.HeadingFont;
+        var bgGradient = d.BgType == "gradient"
+            ? $"linear-gradient({d.BgGradientDirection}, {d.BgGradientFrom}, {d.BgGradientTo})" : "";
+        var darkBgGradient = d.DarkBgType == "gradient" && !string.IsNullOrEmpty(d.DarkBgGradientFrom)
+            ? $"linear-gradient({d.BgGradientDirection}, {d.DarkBgGradientFrom}, {d.DarkBgGradientTo})" : "";
+        var css = d.CustomCss.Replace("\"", "\\\"").Replace("\n", "\\n");
+
         return $$"""
         {
             "_schemaVersion": 1,
-            "layout": "{{layout}}",
+            "layout": "{{d.Layout}}",
+            "headline": "{{d.Headline}}",
+            "subtitle": "{{d.Subtitle}}",
+            "copyrightText": "{{d.CopyrightText}}",
+            "themeMode": "{{d.ThemeMode}}",
+            "bgType": "{{d.BgType}}",
+            "bgGradientDirection": "{{d.BgGradientDirection}}",
+            "bgGradientFrom": "{{d.BgGradientFrom}}",
+            "bgGradientTo": "{{d.BgGradientTo}}",
+            "bgOverlayEnabled": {{d.BgOverlayEnabled.ToString().ToLower()}},
+            "bgOverlayColor": "{{d.BgOverlayColor}}",
+            "bgBlur": {{d.BgBlur}},
+            "formWidth": {{d.FormWidth}},
+            "cardPadding": {{d.CardPadding}},
+            "elementGap": {{d.ElementGap}},
+            "inputHeight": {{d.InputHeight}},
+            "btnSize": "{{d.BtnSize}}",
+            "customCss": "{{css}}",
             "colors": {
-                "primary": "{{primary}}",
-                "background": "{{background}}",
-                "text": "{{text}}",
-                "surface": "{{surface}}",
-                "muted": "{{muted}}",
-                "border": "{{border}}",
-                "secondary": "{{secondary}}",
-                "error": "{{error}}",
-                "success": "{{success}}"
+                "primary": "{{d.Primary}}",
+                "background": "{{d.Background}}",
+                "text": "{{d.Text}}",
+                "surface": "{{d.Surface}}",
+                "muted": "{{d.Muted}}",
+                "border": "{{d.Border}}",
+                "secondary": "{{d.Secondary}}",
+                "error": "{{d.Error}}",
+                "success": "{{d.Success}}"
             },
             "typography": {
-                "fontFamily": "{{fontFamily}}",
-                "headingFont": "{{fontFamily}}",
-                "bodySize": 14,
-                "headingSize": 28
+                "fontFamily": "{{d.FontFamily}}",
+                "headingFont": "{{headingFont}}",
+                "bodySize": {{d.BodySize}},
+                "headingSize": {{d.HeadingSize}}
             },
             "spacing": {
-                "borderRadius": 12,
-                "formWidth": 400,
-                "cardPadding": 32
+                "borderRadius": {{d.BorderRadius}},
+                "btnRadius": {{d.BtnRadius}},
+                "formWidth": {{d.FormWidth}},
+                "cardPadding": {{d.CardPadding}},
+                "elementGap": {{d.ElementGap}},
+                "inputHeight": {{d.InputHeight}}
+            },
+            "tokens": {
+                "color.primary": "{{d.Primary}}",
+                "color.secondary": "{{d.Secondary}}",
+                "color.background": "{{d.Background}}",
+                "color.surface": "{{d.Surface}}",
+                "color.text": "{{d.Text}}",
+                "color.textMuted": "{{d.Muted}}",
+                "color.border": "{{d.Border}}",
+                "color.error": "{{d.Error}}",
+                "color.success": "{{d.Success}}",
+                "dark.color.primary": "{{darkPrimary}}",
+                "dark.color.secondary": "{{darkSecondary}}",
+                "dark.color.background": "{{d.DarkBackground}}",
+                "dark.color.surface": "{{d.DarkSurface}}",
+                "dark.color.text": "{{d.DarkText}}",
+                "dark.color.textMuted": "{{d.DarkMuted}}",
+                "dark.color.border": "{{d.DarkBorder}}",
+                "dark.color.error": "{{d.DarkError}}",
+                "dark.color.success": "{{d.DarkSuccess}}",
+                "font.body": "{{d.FontFamily}}",
+                "font.bodyAr": "{{d.FontFamilyAr}}",
+                "font.heading": "{{headingFont}}",
+                "font.size.headline": "{{d.HeadingSize}}px",
+                "font.size.subtitle": "{{d.BodySize}}px",
+                "font.weight.heading": "{{d.HeadingWeight}}",
+                "font.weight.body": "{{d.BodyWeight}}",
+                "radius.card": "{{d.BorderRadius}}px",
+                "radius.button": "{{d.BtnRadius}}px",
+                "spacing.formWidth": "{{d.FormWidth}}",
+                "spacing.cardPadding": "{{d.CardPadding}}",
+                "spacing.elementGap": "{{d.ElementGap}}",
+                "spacing.inputHeight": "{{d.InputHeight}}",
+                "bg.image": "{{d.BgImageUrl}}",
+                "bg.gradient": "{{bgGradient}}",
+                "dark.bg.gradient": "{{darkBgGradient}}",
+                "overlay.opacity": "{{d.BgOverlayOpacity.ToString(System.Globalization.CultureInfo.InvariantCulture)}}",
+                "overlay.color": "{{d.BgOverlayColor}}"
             }
         }
         """;
