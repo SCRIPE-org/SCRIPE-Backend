@@ -159,7 +159,7 @@ public class ThemesController : ControllerBase
     /// System admin only.
     /// </summary>
     [HttpPost]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("themes.create")]
     [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -197,7 +197,7 @@ public class ThemesController : ControllerBase
     /// System admin only.
     /// </summary>
     [HttpPut("{slug}")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("themes.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateTheme(string slug, [FromBody] UpsertThemeRequest request)
@@ -225,7 +225,7 @@ public class ThemesController : ControllerBase
     /// System admin only.
     /// </summary>
     [HttpDelete("{slug}")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("themes.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -252,7 +252,7 @@ public class ThemesController : ControllerBase
     /// System admin only.
     /// </summary>
     [HttpPost("{slug}/deprecate")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("themes.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeprecateTheme(
@@ -269,7 +269,7 @@ public class ThemesController : ControllerBase
     /// System admin only.
     /// </summary>
     [HttpPost("{slug}/duplicate")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("themes.create")]
     [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -299,7 +299,7 @@ public class ThemesController : ControllerBase
     /// System admin only.
     /// </summary>
     [HttpPut("reorder")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("themes.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ReorderThemes(
         [FromBody] ReorderThemesRequest request)

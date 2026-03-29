@@ -261,6 +261,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "feature-overrides",
+                NameEn = "Feature Overrides",
+                NameAr = "تجاوزات الميزات",
+                Href = "/entitlements/overrides",
+                Icon = "Layers",
+                Order = 3,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "features",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             // ═══════════════════════════════════════════════════
             //  4. MESSAGING GROUP (email, notifications, webhooks)
             // ═══════════════════════════════════════════════════
@@ -416,6 +430,20 @@ public static class MenuItemSeeder
                 Order = 5,
                 ParentMenuItemId = systemGroupId,
                 Resource = "tenant_settings",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "theme-management",
+                NameEn = "Themes",
+                NameAr = "السمات",
+                Href = "/settings/themes",
+                Icon = "Palette",
+                Order = 6,
+                ParentMenuItemId = systemGroupId,
+                Resource = "themes",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },

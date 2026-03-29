@@ -1187,6 +1187,44 @@ public static class PermissionSeeder
                 "حذف تطبيق OAuth",
                 requiredFeature: "Identity.OAuthApps.Enabled"
             ),
+
+            // ═══ THEME MANAGEMENT (4 permissions) ═══
+            P(
+                "themes",
+                "view",
+                "Browse and view the theme marketplace and manage themes.",
+                "تصفح وعرض سوق السمات وإدارة السمات.",
+                "Theme Management",
+                "View Themes",
+                "عرض السمات"
+            ),
+            P(
+                "themes",
+                "create",
+                "Create new marketplace themes.",
+                "إنشاء سمات جديدة في السوق.",
+                "Theme Management",
+                "Create Theme",
+                "إنشاء سمة"
+            ),
+            P(
+                "themes",
+                "update",
+                "Modify existing marketplace themes, deprecate, reorder.",
+                "تعديل السمات الموجودة في السوق وإيقافها وإعادة ترتيبها.",
+                "Theme Management",
+                "Update Theme",
+                "تعديل سمة"
+            ),
+            P(
+                "themes",
+                "delete",
+                "Delete marketplace themes (soft delete).",
+                "حذف السمات من السوق (حذف مؤقت).",
+                "Theme Management",
+                "Delete Theme",
+                "حذف سمة"
+            ),
         };
 
     // ── Helper ──
