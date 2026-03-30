@@ -447,6 +447,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "theme-gallery",
+                NameEn = "Theme Gallery",
+                NameAr = "معرض السمات",
+                Href = "/settings/themes/gallery",
+                Icon = "Store",
+                Order = 7,
+                ParentMenuItemId = systemGroupId,
+                Resource = "themes",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
         };
 
         await context.MenuItems.AddRangeAsync(menuItems, ct);
