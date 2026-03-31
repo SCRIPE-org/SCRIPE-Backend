@@ -343,6 +343,8 @@ public static class EditionSeeder
             ["Identity.MenuCustomization.Enabled"] = "false",
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "false",
+            // ── Identity: Theme Marketplace ──
+            ["Identity.ThemeMarketplace.Enabled"] = "false",
 
             // ── Tenancy (minimal — can only exist, no hierarchy) ──
             ["Tenancy.Enabled"] = "true",
@@ -448,6 +450,8 @@ public static class EditionSeeder
             ["Identity.MenuCustomization.Enabled"] = "true",
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
+            // ── Identity: Theme Marketplace ──
+            ["Identity.ThemeMarketplace.Enabled"] = "true",
 
             // ── Tenancy ──
             ["Tenancy.Enabled"] = "true",
@@ -553,6 +557,8 @@ public static class EditionSeeder
             ["Identity.MenuCustomization.Enabled"] = "true",
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
+            // ── Identity: Theme Marketplace ──
+            ["Identity.ThemeMarketplace.Enabled"] = "true",
 
             // ── Tenancy ──
             ["Tenancy.Enabled"] = "true",

@@ -468,7 +468,7 @@ public static class FeatureSeeder
                 "Notifications",
                 "الإشعارات",
                 "Modules",
-                180
+                182
             ),
             F(
                 "Identity.Notifications.MaxPerDay",
@@ -479,7 +479,7 @@ public static class FeatureSeeder
                 "Max Notifications/Day",
                 "الحد الأقصى للإشعارات يومياً",
                 "Quotas",
-                181
+                183
             ),
             // ── Menu & Dashboard ──
             F(
@@ -491,7 +491,7 @@ public static class FeatureSeeder
                 "Menu Customization",
                 "تخصيص القوائم",
                 "Modules",
-                180
+                185
             ),
             F(
                 "Identity.Dashboard.Enabled",
@@ -514,6 +514,18 @@ public static class FeatureSeeder
                 "تصدير التقارير",
                 "Modules",
                 191
+            ),
+            // ── Theme Marketplace ──
+            F(
+                "Identity.ThemeMarketplace.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Enable theme marketplace and theme bundle management",
+                "Theme Marketplace",
+                "سوق السمات",
+                "Modules",
+                195
             ),
             // ═══════════════════════════════════════════════════════════════
             //  TENANCY MODULE
@@ -583,7 +595,7 @@ public static class FeatureSeeder
                 "Admin Pool Mode",
                 "وضع تجمع المسؤولين",
                 "Configuration",
-                205
+                211
             ),
             F(
                 "Identity.TotalAdminPool",
@@ -616,7 +628,7 @@ public static class FeatureSeeder
                 "Tenant Settings",
                 "إعدادات المستأجر",
                 "Modules",
-                204
+                208
             ),
             F(
                 "Tenancy.Management.Enabled",
@@ -627,7 +639,7 @@ public static class FeatureSeeder
                 "Tenant Management",
                 "إدارة المستأجرين الفرعيين",
                 "Modules",
-                205
+                209
             ),
             F(
                 "Tenancy.PermissionCustomize.Enabled",
@@ -638,7 +650,7 @@ public static class FeatureSeeder
                 "Permission Customization",
                 "تخصيص الصلاحيات",
                 "Security",
-                205
+                210
             ),
             F(
                 "Tenancy.Logo.Enabled",
@@ -649,7 +661,7 @@ public static class FeatureSeeder
                 "Tenant Logo",
                 "شعار المستأجر",
                 "Modules",
-                206
+                212
             ),
             F(
                 "Tenancy.Branding.Enabled",
@@ -660,7 +672,7 @@ public static class FeatureSeeder
                 "Custom Branding",
                 "العلامة التجارية المخصصة",
                 "Modules",
-                207
+                213
             ),
             F(
                 "Tenancy.CustomDomain.Enabled",
@@ -671,7 +683,7 @@ public static class FeatureSeeder
                 "Custom Domain",
                 "نطاق مخصص",
                 "Modules",
-                208
+                214
             ),
             F(
                 "Tenancy.MaxCustomDomains",
@@ -682,7 +694,7 @@ public static class FeatureSeeder
                 "Max Custom Domains",
                 "الحد الأقصى للنطاقات المخصصة",
                 "Quotas",
-                209
+                215
             ),
             // ═══════════════════════════════════════════════════════════════
             //  COMMUNICATION MODULE
@@ -895,7 +907,7 @@ public static class FeatureSeeder
                 "Subscription Management",
                 "إدارة الاشتراكات",
                 "Modules",
-                502
+                504
             ),
             F(
                 "Entitlements.TenantOverrides.Enabled",

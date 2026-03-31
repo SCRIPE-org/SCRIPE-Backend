@@ -1196,7 +1196,8 @@ public static class PermissionSeeder
                 "تصفح وعرض سوق السمات وإدارة السمات.",
                 "Theme Management",
                 "View Themes",
-                "عرض السمات"
+                "عرض السمات",
+                requiredFeature: "Identity.ThemeMarketplace.Enabled"
             ),
             P(
                 "themes",
@@ -1205,7 +1206,8 @@ public static class PermissionSeeder
                 "إنشاء سمات جديدة في السوق.",
                 "Theme Management",
                 "Create Theme",
-                "إنشاء سمة"
+                "إنشاء سمة",
+                requiredFeature: "Identity.ThemeMarketplace.Enabled"
             ),
             P(
                 "themes",
@@ -1214,7 +1216,8 @@ public static class PermissionSeeder
                 "تعديل السمات الموجودة في السوق وإيقافها وإعادة ترتيبها.",
                 "Theme Management",
                 "Update Theme",
-                "تعديل سمة"
+                "تعديل سمة",
+                requiredFeature: "Identity.ThemeMarketplace.Enabled"
             ),
             P(
                 "themes",
@@ -1223,7 +1226,8 @@ public static class PermissionSeeder
                 "حذف السمات من السوق (حذف مؤقت).",
                 "Theme Management",
                 "Delete Theme",
-                "حذف سمة"
+                "حذف سمة",
+                requiredFeature: "Identity.ThemeMarketplace.Enabled"
             ),
         };
 
