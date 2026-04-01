@@ -21,7 +21,7 @@ var builder = WebApplication.CreateBuilder(args);
 // P2.6: Kestrel server limits — defense against oversized uploads and connection exhaustion
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.Limits.MaxRequestBodySize = 30 * 1024 * 1024; // 30 MB
+    options.Limits.MaxRequestBodySize = 55 * 1024 * 1024; // 55 MB (supports 50MB video upload)
     options.Limits.MaxConcurrentConnections = 1000;
     options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
 });
@@ -217,11 +217,20 @@ if (!Directory.Exists(fileHostPath))
     Directory.CreateDirectory(fileHostPath);
 }
 
+// Ensure video MIME types are served correctly
+var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+contentTypeProvider.Mappings[".mp4"] = "video/mp4";
+contentTypeProvider.Mappings[".webm"] = "video/webm";
+contentTypeProvider.Mappings[".ogg"] = "video/ogg";
+contentTypeProvider.Mappings[".mov"] = "video/quicktime";
+contentTypeProvider.Mappings[".svg"] = "image/svg+xml";
+
 app.UseStaticFiles(
     new StaticFileOptions
     {
         FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(fileHostPath),
         RequestPath = "/api/files",
+        ContentTypeProvider = contentTypeProvider,
         // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
     }
 );

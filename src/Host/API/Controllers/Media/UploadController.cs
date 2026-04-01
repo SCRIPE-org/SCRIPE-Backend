@@ -9,8 +9,8 @@ namespace API.Controllers;
 
 /// <summary>
 /// Generic file upload endpoints.
-/// Provides a reusable image upload endpoint used by multiple features
-/// (identity provider icons, OAuth app logos, etc.).
+/// Provides reusable image and video upload endpoints used by multiple features
+/// (identity provider icons, OAuth app logos, builder backgrounds, etc.).
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -33,7 +33,18 @@ public class UploadController : ControllerBase
         ".ico",
     };
 
+    private static readonly HashSet<string> AllowedVideoExtensions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        ".mp4",
+        ".webm",
+        ".ogg",
+        ".mov",
+    };
+
     private const long MaxImageSize = 2 * 1024 * 1024; // 2 MB
+    private const long MaxVideoSize = 50 * 1024 * 1024; // 50 MB
 
     private readonly IFileService _fileService;
 
@@ -49,7 +60,7 @@ public class UploadController : ControllerBase
     /// </summary>
     [HttpPost("image")]
     [Consumes("multipart/form-data")]
-    [ProducesResponseType(typeof(ImageUploadResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [RequestSizeLimit(MaxImageSize)]
     public async Task<IActionResult> UploadImage(IFormFile file)
@@ -73,11 +84,45 @@ public class UploadController : ControllerBase
         var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
         var url = await _fileService.SaveFileAsync(stream, file.FileName, "image", uniqueFileName);
 
-        return Ok(new ImageUploadResult(url));
+        return Ok(new MediaUploadResult(url));
+    }
+
+    /// <summary>
+    /// Upload a video for general use (builder backgrounds, hero videos).
+    /// Max file size: 50 MB. Allowed types: MP4, WebM, OGG, MOV.
+    /// Returns the relative URL that can be stored in entity fields.
+    /// </summary>
+    [HttpPost("video")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [RequestSizeLimit(MaxVideoSize)]
+    public async Task<IActionResult> UploadVideo(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { error = "No file provided." });
+
+        if (file.Length > MaxVideoSize)
+            return BadRequest(new { error = "File exceeds 50 MB limit." });
+
+        var ext = Path.GetExtension(file.FileName);
+        if (!AllowedVideoExtensions.Contains(ext))
+            return BadRequest(
+                new
+                {
+                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedVideoExtensions)}",
+                }
+            );
+
+        using var stream = file.OpenReadStream();
+        var uniqueFileName = _fileService.GenerateUniqueFileName(file.FileName);
+        var url = await _fileService.SaveFileAsync(stream, file.FileName, "video", uniqueFileName);
+
+        return Ok(new MediaUploadResult(url));
     }
 }
 
 /// <summary>
-/// Result returned after a successful image upload via the generic upload endpoint.
+/// Result returned after a successful media upload (image or video).
 /// </summary>
-public sealed record ImageUploadResult(string Url);
+public sealed record MediaUploadResult(string Url);
