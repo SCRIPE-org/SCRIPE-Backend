@@ -35,1563 +35,1297 @@ public static class LoginThemeSeeder
     private static List<LoginTheme> GetBuiltInThemes()
     {
         var now = DateTime.UtcNow;
+        int order = 0;
 
         return new List<LoginTheme>
         {
-            // ─── FREE THEMES ────────────────────────────────────────
+            // ═══════════════════════════════════════════════════════════
+            // FREE TIER (6 themes)
+            // ═══════════════════════════════════════════════════════════
 
-            new()
+            // #1 — NEXORA Default
+            Build(ref order, now, new ThemeMeta
             {
-                Id = Guid.NewGuid(),
-                Name = "NEXORA Default",
-                Slug = "nexora-default",
-                Description = "The official NEXORA login theme — clean, professional, and universally accessible.",
-                LongDescription = "The default NEXORA theme provides a polished, professional login experience with excellent readability and WCAG AA compliance. Perfect for organizations that want a clean, trustworthy appearance.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "minimal",
-                AccentColor = "#3b82f6",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right",
-                    Headline = "Welcome Back", Subtitle = "Sign in to continue",
-                    ThemeMode = "split",
-                    // Light
-                    Primary = "#3b82f6", Secondary = "#2563eb", Background = "#ffffff",
-                    Surface = "#f8fafc", Text = "#0f172a", Muted = "#64748b",
-                    Border = "#e2e8f0", Error = "#ef4444", Success = "#22c55e",
-                    // Dark
-                    DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
-                    DarkBackground = "#0f172a", DarkSurface = "#1e293b",
-                    DarkText = "#f8fafc", DarkMuted = "#94a3b8",
-                    DarkBorder = "#334155",
-                    // Typography — Inter / Cairo (classic)
-                    FontFamily = "Inter", FontFamilyAr = "Cairo",
-                    HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
-                    // Spacing — balanced
-                    BorderRadius = 12, BtnRadius = 8, FormWidth = 400,
-                    CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = true,
-                DisplayOrder = 0,
-                IsFeatured = true,
-                IsNew = false,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                HasContentBlocks = false,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"default\",\"professional\",\"accessible\",\"minimal\"]",
-            },
-            new()
+                Name = "NEXORA Default", Slug = "nexora-default",
+                Desc = "The official NEXORA login theme — clean, professional, and universally accessible.",
+                LongDesc = "The default NEXORA theme provides a polished, professional login experience with excellent readability and WCAG AA compliance. Features balanced spacing, modern Inter typography, and a refined blue accent palette.",
+                Category = "minimal", Accent = "#3b82f6",
+                Tags = "[\"default\",\"professional\",\"accessible\",\"minimal\"]",
+                IsFree = true, IsFeatured = true,
+                HasDark = true, HasA11y = true,
+            }, new ThemeDesign
             {
-                Id = Guid.NewGuid(),
-                Name = "Corporate Blue",
-                Slug = "corporate-blue",
-                Description = "A solid corporate theme with navy tones — ideal for finance and enterprise organizations.",
-                LongDescription = "Corporate Blue delivers a trustworthy, executive-level login page with deep navy and slate tones. Designed specifically for financial institutions, law firms, and enterprise environments where professionalism is paramount.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "finance",
-                AccentColor = "#1e3a5f",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right",
-                    Headline = "Secure Portal", Subtitle = "Enterprise access management",
-                    ThemeMode = "split",
-                    Primary = "#1e3a5f", Secondary = "#1e40af", Background = "#ffffff",
-                    Surface = "#f1f5f9", Text = "#0f172a", Muted = "#475569",
-                    Border = "#cbd5e1", Error = "#dc2626", Success = "#16a34a",
-                    DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
-                    DarkBackground = "#0c1929", DarkSurface = "#162d4a",
-                    DarkText = "#e2e8f0", DarkMuted = "#94a3b8", DarkBorder = "#1e3a5f",
-                    // Typography — Manrope + Source Sans (corporate)
-                    FontFamily = "Manrope", FontFamilyAr = "Noto Kufi Arabic",
-                    HeadingFont = "Manrope",
-                    HeadingSize = 30, BodySize = 14, HeadingWeight = 700, BodyWeight = 400,
-                    // Spacing — balanced, professional
-                    BorderRadius = 10, BtnRadius = 8, FormWidth = 420,
-                    CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = true,
-                DisplayOrder = 1,
-                IsFeatured = true,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"corporate\",\"professional\",\"finance\",\"navy\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Clean Slate",
-                Slug = "clean-slate",
-                Description = "Minimalist gray-scale theme with generous whitespace — lets your brand speak for itself.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "minimal",
-                AccentColor = "#6b7280",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "centered",
-                    Headline = "Sign In", Subtitle = "Access your workspace",
-                    ThemeMode = "unified",
-                    Primary = "#6b7280", Secondary = "#4b5563", Background = "#ffffff",
-                    Surface = "#f9fafb", Text = "#111827", Muted = "#9ca3af",
-                    Border = "#e5e7eb", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#9ca3af", DarkSecondary = "#6b7280",
-                    DarkBackground = "#111827", DarkSurface = "#1f2937",
-                    DarkText = "#f9fafb", DarkMuted = "#6b7280", DarkBorder = "#374151",
-                    // Typography — Sora + DM Sans (geometric minimalist)
-                    FontFamily = "DM Sans", FontFamilyAr = "Readex Pro",
-                    HeadingFont = "Sora",
-                    HeadingSize = 26, BodySize = 14, HeadingWeight = 600, BodyWeight = 400,
-                    // Spacing — rounded, generous whitespace
-                    BorderRadius = 16, BtnRadius = 12, FormWidth = 400,
-                    CardPadding = 40, ElementGap = 20, InputHeight = 48, BtnSize = "lg",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = true,
-                DisplayOrder = 2,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"minimal\",\"clean\",\"whitespace\",\"modern\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Midnight",
-                Slug = "midnight",
-                Description = "Bold dark theme with purple and cyan accents — a striking first impression for tech companies.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                TargetIndustry = "tech",
-                AccentColor = "#8b5cf6",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "immersive",
-                    Headline = "Welcome to the Future", Subtitle = "Secure. Fast. Beautiful.",
-                    ThemeMode = "unified",
-                    Primary = "#8b5cf6", Secondary = "#06b6d4", Background = "#0f0a1a",
-                    Surface = "#1a1025", Text = "#f8fafc", Muted = "#a78bfa",
-                    Border = "#2e1f4d", Error = "#f87171", Success = "#4ade80",
-                    DarkPrimary = "#a78bfa", DarkSecondary = "#22d3ee",
-                    DarkBackground = "#050208", DarkSurface = "#110b1e",
-                    DarkText = "#f8fafc", DarkMuted = "#c4b5fd", DarkBorder = "#1e1533",
-                    FontFamily = "Inter", FontFamilyAr = "Cairo",
-                    HeadingSize = 32, BodySize = 15, HeadingWeight = 700,
-                    // Background — gradient
-                    BgType = "gradient", BgGradientDirection = "135deg",
-                    BgGradientFrom = "#0f0a1a", BgGradientTo = "#1a0b2e",
-                    // Spacing — balanced
-                    BorderRadius = 14, BtnRadius = 10, FormWidth = 400,
-                    CardPadding = 36, ElementGap = 18, InputHeight = 46, BtnSize = "lg",
-                    // Custom CSS — subtle purple glow
-                    CustomCss = ".login-card { box-shadow: 0 0 40px rgba(139,92,246,0.15), 0 0 80px rgba(6,182,212,0.08); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = true,
-                DisplayOrder = 3,
-                IsFeatured = true,
-                CompatibleLayouts = "immersive,overlay,fullscreen",
-                HasDarkMode = true,
-                HasAccessibilityPreset = false,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"dark\",\"creative\",\"tech\",\"purple\",\"bold\"]",
-            },
+                Layout = "split-right",
+                Headline = "Welcome Back", Subtitle = "Sign in to continue",
+                ThemeMode = "split",
+                Primary = "#3b82f6", Secondary = "#2563eb", Background = "#ffffff",
+                Surface = "#f8fafc", Text = "#0f172a", Muted = "#64748b",
+                Border = "#e2e8f0", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
+                DarkBackground = "#0f172a", DarkSurface = "#1e293b",
+                DarkText = "#f8fafc", DarkMuted = "#94a3b8", DarkBorder = "#334155",
+                FontFamily = "Inter", FontFamilyAr = "Cairo",
+                HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
+                BorderRadius = 12, BtnRadius = 8, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Reset Your Access", "Enter your email and we'll send a recovery link"),
+                ResetPassword = new("centered", "Create New Password", "Choose a strong password to secure your account"),
+            }),
 
-            // ─── STARTER THEMES ─────────────────────────────────────
-
-            new()
+            // #2 — Clean Slate
+            Build(ref order, now, new ThemeMeta
             {
-                Id = Guid.NewGuid(),
-                Name = "Ocean Breeze",
-                Slug = "ocean-breeze",
-                Description = "Calming teal gradients with a glass-morphism layout — refreshing and modern.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#14b8a6",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "glass-morphism",
-                    Headline = "Dive In", Subtitle = "Your workspace awaits",
-                    ThemeMode = "split",
-                    Primary = "#14b8a6", Secondary = "#0891b2", Background = "#ffffff",
-                    Surface = "#f0fdfa", Text = "#0f172a", Muted = "#5eead4",
-                    Border = "#ccfbf1", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#2dd4bf", DarkSecondary = "#22d3ee",
-                    DarkBackground = "#042f2e", DarkSurface = "#0d4f4a",
-                    DarkText = "#ccfbf1", DarkMuted = "#5eead4", DarkBorder = "#115e59",
-                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Noto Kufi Arabic",
-                    HeadingFont = "Plus Jakarta Sans",
-                    HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
-                    BgType = "gradient", BgGradientDirection = "135deg",
-                    BgGradientFrom = "#f0fdfa", BgGradientTo = "#e0f2fe",
-                    BorderRadius = 16, BtnRadius = 12, FormWidth = 400,
-                    CardPadding = 36, ElementGap = 18, InputHeight = 46, BtnSize = "md",
-                    CustomCss = ".login-card { backdrop-filter: blur(12px); background: rgba(255,255,255,0.85); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 4,
+                Name = "Clean Slate", Slug = "clean-slate",
+                Desc = "Ultra-minimal design with refined slate tones — content speaks for itself.",
+                LongDesc = "Clean Slate strips away visual noise to let your brand breathe. Subtle slate grays, generous whitespace, and DM Sans typography create a calm, trustworthy first impression.",
+                Category = "minimal", Accent = "#475569",
+                Tags = "[\"minimal\",\"clean\",\"monochrome\",\"professional\"]",
+                IsFree = true, HasDark = true, HasA11y = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Welcome", Subtitle = "Sign in to your account",
+                ThemeMode = "unified",
+                Primary = "#475569", Secondary = "#334155", Background = "#fafafa",
+                Surface = "#ffffff", Text = "#1e293b", Muted = "#94a3b8",
+                Border = "#e2e8f0", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#94a3b8", DarkSecondary = "#64748b",
+                DarkBackground = "#111827", DarkSurface = "#1f2937",
+                DarkText = "#f9fafb", DarkMuted = "#9ca3af", DarkBorder = "#374151",
+                FontFamily = "DM Sans", FontFamilyAr = "IBM Plex Sans Arabic",
+                HeadingSize = 26, BodySize = 14, HeadingWeight = 500,
+                BorderRadius = 8, BtnRadius = 6, FormWidth = 380,
+                CardPadding = 28, ElementGap = 14, InputHeight = 42, BtnSize = "md",
+                ForgotPassword = new("centered", "Forgot Password?", "No worries — we'll email you a reset link"),
+                ResetPassword = new("centered", "Set New Password", "Enter your new password below"),
+            }),
+
+            // #3 — Midnight Blue
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Midnight Blue", Slug = "midnight-blue",
+                Desc = "Deep navy tones with a premium dark-first design.",
+                LongDesc = "Midnight Blue is a dark-first theme with deep navy backgrounds, crisp white text, and electric blue accents. Perfect for tech companies and SaaS platforms that want a modern, powerful aesthetic.",
+                Category = "dark", Accent = "#1e3a8a",
+                Tags = "[\"dark\",\"navy\",\"tech\",\"modern\"]",
+                IsFree = true, HasDark = true, HasA11y = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "Secure Portal", Subtitle = "Enterprise access management",
+                ThemeMode = "split",
+                Primary = "#3b82f6", Secondary = "#1e40af", Background = "#0f172a",
+                Surface = "#1e293b", Text = "#f1f5f9", Muted = "#94a3b8",
+                Border = "#334155", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
+                DarkBackground = "#020617", DarkSurface = "#0f172a",
+                DarkText = "#f8fafc", DarkMuted = "#94a3b8", DarkBorder = "#1e293b",
+                FontFamily = "Outfit", FontFamilyAr = "Noto Kufi Arabic",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 10, BtnRadius = 8, FormWidth = 420,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                BgType = "gradient", BgGradientFrom = "#0f172a", BgGradientTo = "#1e3a8a", BgGradientDirection = "135deg",
+                ForgotPassword = new("centered", "Account Recovery", "We'll help you regain access securely"),
+                ResetPassword = new("centered", "Reset Credentials", "Set a new password for your account"),
+            }),
+
+            // #4 — Warm Earth
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Warm Earth", Slug = "warm-earth",
+                Desc = "Organic amber-and-cream tones inspired by natural materials.",
+                LongDesc = "Warm Earth brings organic warmth with rich amber highlights, cream backgrounds, and elegant serif typography. Ideal for hospitality, real estate, and lifestyle brands.",
+                Category = "nature", Accent = "#b45309",
+                Tags = "[\"warm\",\"organic\",\"amber\",\"serif\"]",
+                IsFree = true, HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Welcome Home", Subtitle = "Sign in to your workspace",
+                ThemeMode = "split",
+                Primary = "#b45309", Secondary = "#92400e", Background = "#fffbeb",
+                Surface = "#fef3c7", Text = "#292524", Muted = "#78716c",
+                Border = "#d6d3d1", Error = "#dc2626", Success = "#15803d",
+                DarkPrimary = "#f59e0b", DarkSecondary = "#d97706",
+                DarkBackground = "#1c1917", DarkSurface = "#292524",
+                DarkText = "#fafaf9", DarkMuted = "#a8a29e", DarkBorder = "#44403c",
+                FontFamily = "Merriweather", FontFamilyAr = "Amiri",
+                HeadingFont = "Merriweather",
+                HeadingSize = 28, BodySize = 14, HeadingWeight = 700, BodyWeight = 400,
+                BorderRadius = 6, BtnRadius = 4, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Recover Access", "Enter your email to receive a password reset"),
+                ResetPassword = new("centered", "New Password", "Create a new secure password"),
+            }),
+
+            // #5 — Fresh Mint
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Fresh Mint", Slug = "fresh-mint",
+                Desc = "Crisp emerald greens with an airy, health-conscious aesthetic.",
+                LongDesc = "Fresh Mint delivers an energizing login experience with vibrant emerald greens and clean whitespace. Perfect for health, wellness, and eco-focused platforms.",
+                Category = "nature", Accent = "#059669",
+                Tags = "[\"green\",\"fresh\",\"health\",\"eco\"]",
+                IsFree = true, HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Good to See You", Subtitle = "Sign in to continue your journey",
+                ThemeMode = "unified",
+                Primary = "#059669", Secondary = "#047857", Background = "#f0fdf4",
+                Surface = "#ffffff", Text = "#14532d", Muted = "#6b7280",
+                Border = "#d1d5db", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#34d399", DarkSecondary = "#10b981",
+                DarkBackground = "#0c1a14", DarkSurface = "#14332a",
+                DarkText = "#ecfdf5", DarkMuted = "#86efac", DarkBorder = "#1a4d3a",
+                FontFamily = "Nunito", FontFamilyAr = "Almarai",
+                HeadingSize = 26, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 16, BtnRadius = 12, FormWidth = 380,
+                CardPadding = 28, ElementGap = 14, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Reset Password", "We'll send a link to your email"),
+                ResetPassword = new("centered", "Choose New Password", "Pick something strong and memorable"),
+            }),
+
+            // #6 — Arctic White
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Arctic White", Slug = "arctic-white",
+                Desc = "Ultra-clean whites with icy blue accents — distraction-free.",
+                LongDesc = "Arctic White is an exercise in clarity. Snow-white backgrounds, delicate cool gray borders, and glacial blue accents create a serene, focused login experience.",
+                Category = "minimal", Accent = "#6b7280",
+                Tags = "[\"white\",\"clean\",\"icy\",\"minimal\"]",
+                IsFree = true, HasDark = true, HasA11y = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Sign In", Subtitle = "Access your dashboard",
+                ThemeMode = "split",
+                Primary = "#6366f1", Secondary = "#4f46e5", Background = "#ffffff",
+                Surface = "#f9fafb", Text = "#111827", Muted = "#9ca3af",
+                Border = "#e5e7eb", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#818cf8", DarkSecondary = "#6366f1",
+                DarkBackground = "#111827", DarkSurface = "#1f2937",
+                DarkText = "#f3f4f6", DarkMuted = "#9ca3af", DarkBorder = "#374151",
+                FontFamily = "Work Sans", FontFamilyAr = "Tajawal",
+                HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
+                BorderRadius = 10, BtnRadius = 8, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Password Reset", "Enter your registered email address"),
+                ResetPassword = new("centered", "New Password", "Your new password must be at least 8 characters"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // STARTER TIER — Edition-gated, Level 1 (6 themes)
+            // ═══════════════════════════════════════════════════════════
+
+            // #7 — Ocean Breeze
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Ocean Breeze", Slug = "ocean-breeze",
+                Desc = "Cool cyan waves with a breezy, optimistic feel.",
+                LongDesc = "Ocean Breeze captures the tranquility of coastal waters with refreshing cyan tones and soft gradients. Poppins typography adds a friendly, approachable voice.",
+                Category = "creative", Accent = "#0891b2",
+                Tags = "[\"ocean\",\"cyan\",\"creative\",\"gradient\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1, IsNew = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "Dive Back In", Subtitle = "Your workspace awaits",
+                ThemeMode = "split",
+                Primary = "#0891b2", Secondary = "#0e7490", Background = "#ecfeff",
+                Surface = "#ffffff", Text = "#164e63", Muted = "#67e8f9",
+                Border = "#a5f3fc", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#22d3ee", DarkSecondary = "#06b6d4",
+                DarkBackground = "#0c1e2b", DarkSurface = "#164e63",
+                DarkText = "#ecfeff", DarkMuted = "#67e8f9", DarkBorder = "#155e75",
+                FontFamily = "Poppins", FontFamilyAr = "Cairo",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 600,
+                BorderRadius = 14, BtnRadius = 10, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                BgType = "gradient", BgGradientFrom = "#ecfeff", BgGradientTo = "#cffafe", BgGradientDirection = "180deg",
+                ForgotPassword = new("centered", "Lost at Sea?", "We'll send a rescue link to your inbox"),
+                ResetPassword = new("centered", "Set Your Anchor", "Choose a strong new password"),
+            }),
+
+            // #8 — Sunset Glow
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Sunset Glow", Slug = "sunset-glow",
+                Desc = "Warm orange-to-pink gradient with a vibrant, energetic feel.",
+                LongDesc = "Sunset Glow ignites your login page with a warm orange-to-pink palette. The Raleway typeface adds elegance while bold gradients create visual excitement.",
+                Category = "creative", Accent = "#ea580c",
+                Tags = "[\"sunset\",\"orange\",\"warm\",\"gradient\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Welcome Back", Subtitle = "Continue where you left off",
+                ThemeMode = "split",
+                Primary = "#ea580c", Secondary = "#dc2626", Background = "#fff7ed",
+                Surface = "#ffffff", Text = "#431407", Muted = "#a8a29e",
+                Border = "#fed7aa", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#fb923c", DarkSecondary = "#f97316",
+                DarkBackground = "#1c1210", DarkSurface = "#2d1f1a",
+                DarkText = "#fff7ed", DarkMuted = "#d6d3d1", DarkBorder = "#44403c",
+                FontFamily = "Raleway", FontFamilyAr = "El Messiri",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 16, BtnRadius = 12, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                BgType = "gradient", BgGradientFrom = "#fff7ed", BgGradientTo = "#fef2f2", BgGradientDirection = "135deg",
+                ForgotPassword = new("centered", "Need a Reset?", "Enter your email to get back on track"),
+                ResetPassword = new("centered", "Fresh Start", "Create your new password"),
+            }),
+
+            // #9 — Indigo Nights
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Indigo Nights", Slug = "indigo-nights",
+                Desc = "Deep indigo with electric violet accents — moody and modern.",
+                LongDesc = "Indigo Nights wraps your login in deep purple darkness with electric violet highlights. Space Grotesk typography brings a futuristic edge to every element.",
+                Category = "dark", Accent = "#4f46e5",
+                Tags = "[\"indigo\",\"dark\",\"violet\",\"futuristic\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Enter the Void", Subtitle = "Authenticate to continue",
+                ThemeMode = "unified",
+                Primary = "#6366f1", Secondary = "#4f46e5", Background = "#1e1b4b",
+                Surface = "#312e81", Text = "#e0e7ff", Muted = "#a5b4fc",
+                Border = "#4338ca", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#818cf8", DarkSecondary = "#6366f1",
+                DarkBackground = "#0f0d2e", DarkSurface = "#1e1b4b",
+                DarkText = "#e0e7ff", DarkMuted = "#a5b4fc", DarkBorder = "#3730a3",
+                FontFamily = "Space Grotesk", FontFamilyAr = "IBM Plex Sans Arabic",
+                HeadingSize = 32, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 12, BtnRadius = 8, FormWidth = 400,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "lg",
+                BgType = "gradient", BgGradientFrom = "#1e1b4b", BgGradientTo = "#312e81", BgGradientDirection = "180deg",
+                ForgotPassword = new("centered", "Lost in the Stars?", "We'll beam a reset link your way"),
+                ResetPassword = new("centered", "New Access Code", "Set your new authentication credential"),
+            }),
+
+            // #10 — Rose Garden
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Rose Garden", Slug = "rose-garden",
+                Desc = "Elegant rose-crimson tones with refined serif typography.",
+                LongDesc = "Rose Garden brings timeless elegance with deep rose accents and Playfair Display headings. Perfect for fashion, beauty, and luxury lifestyle brands.",
+                Category = "elegant", Accent = "#e11d48",
+                Tags = "[\"rose\",\"elegant\",\"serif\",\"luxury\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Welcome, Beautiful", Subtitle = "Sign in to your world",
+                ThemeMode = "split",
+                Primary = "#e11d48", Secondary = "#be123c", Background = "#fff1f2",
+                Surface = "#ffffff", Text = "#1c1917", Muted = "#a8a29e",
+                Border = "#fecdd3", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#fb7185", DarkSecondary = "#f43f5e",
+                DarkBackground = "#1a0a10", DarkSurface = "#2d1520",
+                DarkText = "#fff1f2", DarkMuted = "#fda4af", DarkBorder = "#4c0519",
+                FontFamily = "Lato", FontFamilyAr = "Scheherazade New",
+                HeadingFont = "Playfair Display",
+                HeadingSize = 32, BodySize = 14, HeadingWeight = 700, BodyWeight = 400,
+                BorderRadius = 4, BtnRadius = 2, FormWidth = 400,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                ForgotPassword = new("centered", "Forgot Your Key?", "We'll send a recovery link to your inbox"),
+                ResetPassword = new("centered", "Bloom Anew", "Choose a fresh, strong password"),
+            }),
+
+            // #11 — Cherry Blossom
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Cherry Blossom", Slug = "cherry-blossom",
+                Desc = "Soft pinks and warm whites — gentle, inviting aesthetics.",
+                LongDesc = "Cherry Blossom captures the delicate beauty of spring with soft pink tones, rounded elements, and the friendly Quicksand typeface. Ideal for education and community platforms.",
+                Category = "elegant", Accent = "#ec4899",
+                Tags = "[\"pink\",\"soft\",\"friendly\",\"rounded\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Hello Again!", Subtitle = "We missed you — sign in below",
+                ThemeMode = "unified",
+                Primary = "#ec4899", Secondary = "#db2777", Background = "#fdf2f8",
+                Surface = "#ffffff", Text = "#1f2937", Muted = "#9ca3af",
+                Border = "#f9a8d4", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#f472b6", DarkSecondary = "#ec4899",
+                DarkBackground = "#1a0a14", DarkSurface = "#2d1522",
+                DarkText = "#fdf2f8", DarkMuted = "#f9a8d4", DarkBorder = "#831843",
+                FontFamily = "Quicksand", FontFamilyAr = "Tajawal",
+                HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
+                BorderRadius = 20, BtnRadius = 16, FormWidth = 380,
+                CardPadding = 28, ElementGap = 14, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Oops, Forgot?", "No worries — enter your email below"),
+                ResetPassword = new("centered", "Pick a New One", "Create a password you'll remember"),
+            }),
+
+            // #12 — Monokai Dark
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Monokai Dark", Slug = "monokai-dark",
+                Desc = "Developer-inspired dark theme with neon green accents.",
+                LongDesc = "Monokai Dark is built for developers. JetBrains Mono typography, terminal-green accents, and a pitch-dark background create a login that feels like home for engineering teams.",
+                Category = "dark", Accent = "#a3e635",
+                Tags = "[\"developer\",\"monokai\",\"terminal\",\"neon\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1, IsNew = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "dev.authenticate()", Subtitle = "// sign in to continue",
+                ThemeMode = "split",
+                Primary = "#a3e635", Secondary = "#84cc16", Background = "#18181b",
+                Surface = "#27272a", Text = "#fafafa", Muted = "#71717a",
+                Border = "#3f3f46", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#bef264", DarkSecondary = "#a3e635",
+                DarkBackground = "#09090b", DarkSurface = "#18181b",
+                DarkText = "#fafafa", DarkMuted = "#a1a1aa", DarkBorder = "#27272a",
+                FontFamily = "JetBrains Mono", FontFamilyAr = "Cairo",
+                HeadingSize = 24, BodySize = 13, HeadingWeight = 700,
+                BorderRadius = 6, BtnRadius = 4, FormWidth = 420,
+                CardPadding = 32, ElementGap = 14, InputHeight = 42, BtnSize = "md",
+                ForgotPassword = new("centered", "await resetToken()", "// enter email for recovery link"),
+                ResetPassword = new("centered", "setNewPassword()", "// minimum 8 chars, mixed case"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // PROFESSIONAL TIER — Edition-gated, Level 2 (4 themes)
+            // ═══════════════════════════════════════════════════════════
+
+            // #13 — Neon Pulse
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Neon Pulse", Slug = "neon-pulse",
+                Desc = "Electric violet-to-cyan gradient with cyberpunk energy.",
+                LongDesc = "Neon Pulse electrifies your login with a violet-to-cyan gradient and plasma-like glow effects. Sora typography provides clean readability against vivid backgrounds.",
+                Category = "creative", Accent = "#8b5cf6",
+                Tags = "[\"neon\",\"cyberpunk\",\"gradient\",\"electric\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2, IsFeatured = true, IsNew = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Jack In", Subtitle = "Initialize your session",
+                ThemeMode = "unified",
+                Primary = "#8b5cf6", Secondary = "#06b6d4", Background = "#0f0a1a",
+                Surface = "#1a1033", Text = "#f5f3ff", Muted = "#c4b5fd",
+                Border = "#4c1d95", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#a78bfa", DarkSecondary = "#22d3ee",
+                DarkBackground = "#050210", DarkSurface = "#0f0a1a",
+                DarkText = "#f5f3ff", DarkMuted = "#c4b5fd", DarkBorder = "#3b0764",
+                FontFamily = "Sora", FontFamilyAr = "IBM Plex Sans Arabic",
+                HeadingSize = 34, BodySize = 14, HeadingWeight = 800,
+                BorderRadius = 14, BtnRadius = 10, FormWidth = 420,
+                CardPadding = 36, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
+                BgType = "gradient", BgGradientFrom = "#1e1b4b", BgGradientTo = "#0c4a6e", BgGradientDirection = "135deg",
+                ForgotPassword = new("centered", "Signal Lost?", "Transmit your email for a recovery beacon"),
+                ResetPassword = new("centered", "Rekey Access", "Establish new authentication credentials"),
+            }),
+
+            // #14 — Executive Gold
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Executive Gold", Slug = "executive-gold",
+                Desc = "Refined gold-and-navy with executive-level sophistication.",
+                LongDesc = "Executive Gold exudes authority with rich gold accents against deep navy. Cormorant Garamond headings and generous spacing convey premium quality for C-suite platforms.",
+                Category = "corporate", Accent = "#d97706", Industry = "finance",
+                Tags = "[\"gold\",\"executive\",\"luxury\",\"corporate\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Executive Access", Subtitle = "Secure login for authorized personnel",
+                ThemeMode = "split",
+                Primary = "#d97706", Secondary = "#b45309", Background = "#fefce8",
+                Surface = "#ffffff", Text = "#1c1917", Muted = "#78716c",
+                Border = "#d6d3d1", Error = "#dc2626", Success = "#15803d",
+                DarkPrimary = "#fbbf24", DarkSecondary = "#f59e0b",
+                DarkBackground = "#1a1510", DarkSurface = "#292118",
+                DarkText = "#fefce8", DarkMuted = "#d6d3d1", DarkBorder = "#44403c",
+                FontFamily = "Source Sans Pro", FontFamilyAr = "Amiri",
+                HeadingFont = "Cormorant Garamond",
+                HeadingSize = 34, BodySize = 15, HeadingWeight = 700, BodyWeight = 400,
+                BorderRadius = 4, BtnRadius = 2, FormWidth = 440,
+                CardPadding = 40, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
+                ForgotPassword = new("centered", "Account Recovery", "Enter your corporate email for credential reset"),
+                ResetPassword = new("centered", "Update Credentials", "Set a new password following security policy"),
+            }),
+
+            // #15 — Aurora Borealis
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Aurora Borealis", Slug = "aurora-borealis",
+                Desc = "Ethereal teal-to-purple gradient inspired by northern lights.",
+                LongDesc = "Aurora Borealis sweeps your login page with the mystical colors of the northern lights. Shifting teal-to-purple gradients and generous spacing create a mesmerizing first impression.",
+                Category = "creative", Accent = "#14b8a6",
+                Tags = "[\"aurora\",\"teal\",\"purple\",\"ethereal\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2, IsFeatured = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "Under the Lights", Subtitle = "Sign in to illuminate your workspace",
+                ThemeMode = "split",
+                Primary = "#14b8a6", Secondary = "#7c3aed", Background = "#042f2e",
+                Surface = "#0f3d3c", Text = "#ccfbf1", Muted = "#5eead4",
+                Border = "#115e59", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#2dd4bf", DarkSecondary = "#8b5cf6",
+                DarkBackground = "#021716", DarkSurface = "#042f2e",
+                DarkText = "#ccfbf1", DarkMuted = "#5eead4", DarkBorder = "#0d4a49",
+                FontFamily = "Outfit", FontFamilyAr = "Almarai",
+                HeadingSize = 32, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 14, BtnRadius = 10, FormWidth = 420,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                BgType = "gradient", BgGradientFrom = "#042f2e", BgGradientTo = "#2e1065", BgGradientDirection = "135deg",
+                ForgotPassword = new("centered", "Lost Your Way?", "Enter your email to find the path back"),
+                ResetPassword = new("centered", "New Dawn", "Set a new password and step into the light"),
+            }),
+
+            // #16 — Tokyo Night
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Tokyo Night", Slug = "tokyo-night",
+                Desc = "Neon magenta on dark — inspired by Tokyo's electric nightscape.",
+                LongDesc = "Tokyo Night captures the electric energy of Shibuya at midnight. Deep charcoal backgrounds, vibrant magenta accents, and Space Mono typography create a striking developer-friendly aesthetic.",
+                Category = "dark", Accent = "#c026d3",
+                Tags = "[\"tokyo\",\"neon\",\"magenta\",\"nightlife\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2, IsNew = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "東京 Night", Subtitle = "Authenticate to access your system",
+                ThemeMode = "split",
+                Primary = "#c026d3", Secondary = "#a21caf", Background = "#0a0a0f",
+                Surface = "#161622", Text = "#f5f3ff", Muted = "#d8b4fe",
+                Border = "#3b0764", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#e879f9", DarkSecondary = "#d946ef",
+                DarkBackground = "#050507", DarkSurface = "#0a0a0f",
+                DarkText = "#f5f3ff", DarkMuted = "#d8b4fe", DarkBorder = "#581c87",
+                FontFamily = "Space Mono", FontFamilyAr = "Cairo",
+                HeadingSize = 28, BodySize = 13, HeadingWeight = 700,
+                BorderRadius = 8, BtnRadius = 6, FormWidth = 400,
+                CardPadding = 32, ElementGap = 14, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "パスワード Reset", "Enter your email for a recovery code"),
+                ResetPassword = new("centered", "New Passcode", "Establish your new access key"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // ENTERPRISE TIER — Edition-gated, Level 3 (2 themes)
+            // ═══════════════════════════════════════════════════════════
+
+            // #17 — Government Secure
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Government Secure", Slug = "government-secure",
+                Desc = "Institutional navy-and-gray with highest accessibility compliance.",
+                LongDesc = "Government Secure is designed for public sector environments with strict WCAG AAA compliance, high-contrast navy tones, and Source Sans Pro for maximum legibility. Meets government digital standards.",
+                Category = "corporate", Accent = "#1e3a5f", Industry = "government",
+                Tags = "[\"government\",\"accessible\",\"high-contrast\",\"institutional\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 3,
+                HasDark = true, HasA11y = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Secure Government Portal", Subtitle = "Authorized access only",
+                ThemeMode = "unified",
+                Primary = "#1e3a5f", Secondary = "#1e40af", Background = "#ffffff",
+                Surface = "#f1f5f9", Text = "#0f172a", Muted = "#475569",
+                Border = "#cbd5e1", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
+                DarkBackground = "#0c1929", DarkSurface = "#162d4a",
+                DarkText = "#e2e8f0", DarkMuted = "#94a3b8", DarkBorder = "#1e3a5f",
+                FontFamily = "Source Sans Pro", FontFamilyAr = "Noto Kufi Arabic",
+                HeadingSize = 28, BodySize = 15, HeadingWeight = 700, BodyWeight = 400,
+                BorderRadius = 6, BtnRadius = 4, FormWidth = 420,
+                CardPadding = 36, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
+                ForgotPassword = new("centered", "Password Recovery", "Enter your registered government email"),
+                ResetPassword = new("centered", "Reset Password", "New password must meet security requirements"),
+            }),
+
+            // #18 — Healthcare Plus
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Healthcare Plus", Slug = "healthcare-plus",
+                Desc = "Calming teal-and-white designed for medical and health platforms.",
+                LongDesc = "Healthcare Plus provides a clean, calming login experience optimized for medical environments. Teal accents convey trust and professionalism while Figtree typography ensures excellent readability for all users.",
+                Category = "corporate", Accent = "#0d9488", Industry = "healthcare",
+                Tags = "[\"healthcare\",\"medical\",\"teal\",\"trust\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 3,
+                HasDark = true, HasA11y = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Patient Portal", Subtitle = "Secure access to your health records",
+                ThemeMode = "split",
+                Primary = "#0d9488", Secondary = "#0f766e", Background = "#f0fdfa",
+                Surface = "#ffffff", Text = "#134e4a", Muted = "#6b7280",
+                Border = "#99f6e4", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#2dd4bf", DarkSecondary = "#14b8a6",
+                DarkBackground = "#0a1a18", DarkSurface = "#132e2b",
+                DarkText = "#f0fdfa", DarkMuted = "#5eead4", DarkBorder = "#115e59",
+                FontFamily = "Figtree", FontFamilyAr = "Almarai",
+                HeadingSize = 28, BodySize = 15, HeadingWeight = 600, BodyWeight = 400,
+                BorderRadius = 10, BtnRadius = 8, FormWidth = 420,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                ForgotPassword = new("centered", "Recover Access", "Enter your registered email for verification"),
+                ResetPassword = new("centered", "Set New Password", "Choose a strong password for your account"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // STANDALONE PURCHASE (2 premium themes)
+            // ═══════════════════════════════════════════════════════════
+
+            // #19 — Diamond Black
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Diamond Black", Slug = "diamond-black",
+                Desc = "Ultra-luxury dark theme with gold micro-accents — pure opulence.",
+                LongDesc = "Diamond Black is the pinnacle of luxury login design. Jet-black backgrounds, brushed gold accents, and Bodoni Moda serif typography create an experience reserved for the most exclusive platforms.",
+                Category = "luxury", Accent = "#fbbf24",
+                Tags = "[\"luxury\",\"black\",\"gold\",\"premium\"]",
+                IsFree = false, PricingType = ThemePricingType.StandaloneOnly, Price = 79m,
+                IsFeatured = true, IsNew = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Enter the Experience", Subtitle = "Exclusive access awaits",
+                ThemeMode = "unified",
+                Primary = "#fbbf24", Secondary = "#f59e0b", Background = "#09090b",
+                Surface = "#18181b", Text = "#fafafa", Muted = "#a1a1aa",
+                Border = "#27272a", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#fde68a", DarkSecondary = "#fbbf24",
+                DarkBackground = "#000000", DarkSurface = "#09090b",
+                DarkText = "#fafafa", DarkMuted = "#a1a1aa", DarkBorder = "#18181b",
+                FontFamily = "Inter", FontFamilyAr = "Aref Ruqaa",
+                HeadingFont = "Bodoni Moda",
+                HeadingSize = 36, BodySize = 14, HeadingWeight = 700, BodyWeight = 400,
+                BorderRadius = 2, BtnRadius = 0, FormWidth = 420,
+                CardPadding = 40, ElementGap = 20, InputHeight = 50, BtnSize = "lg",
+                ForgotPassword = new("centered", "Recover Your Key", "Enter your email to regain access"),
+                ResetPassword = new("centered", "Set Your New Key", "Choose an exceptional password"),
+            }),
+
+            // #20 — Holographic
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Holographic", Slug = "holographic",
+                Desc = "Iridescent multi-color gradient with futuristic aesthetics.",
+                LongDesc = "Holographic creates a mesmerizing, iridescent login experience with shifting gradients from pink through blue to green. Bold Clash Display headings make a statement that your platform is cutting-edge.",
+                Category = "creative", Accent = "#d946ef",
+                Tags = "[\"holographic\",\"iridescent\",\"futuristic\",\"bold\"]",
+                IsFree = false, PricingType = ThemePricingType.StandaloneOnly, Price = 59m,
+                IsFeatured = true, IsNew = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "The Future is Now", Subtitle = "Authenticate to proceed",
+                ThemeMode = "split",
+                Primary = "#d946ef", Secondary = "#06b6d4", Background = "#fdf4ff",
+                Surface = "#ffffff", Text = "#1e1b4b", Muted = "#a78bfa",
+                Border = "#e9d5ff", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#e879f9", DarkSecondary = "#22d3ee",
+                DarkBackground = "#0f051a", DarkSurface = "#1a0d2e",
+                DarkText = "#fdf4ff", DarkMuted = "#c4b5fd", DarkBorder = "#581c87",
+                FontFamily = "Inter", FontFamilyAr = "El Messiri",
+                HeadingFont = "Outfit",
+                HeadingSize = 34, BodySize = 14, HeadingWeight = 800, BodyWeight = 400,
+                BorderRadius = 16, BtnRadius = 12, FormWidth = 420,
+                CardPadding = 36, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
+                BgType = "gradient", BgGradientFrom = "#fdf4ff", BgGradientTo = "#ecfeff", BgGradientDirection = "135deg",
+                DarkBgType = "gradient", DarkBgGradientFrom = "#1a0d2e", DarkBgGradientTo = "#0c1e2b",
+                ForgotPassword = new("centered", "Lost Your Signal?", "Enter your email for a holographic reset link"),
+                ResetPassword = new("centered", "Recalibrate", "Set your new access credentials"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // ADDITIONAL FREE TIER (2 more = 8 total free)
+            // ═══════════════════════════════════════════════════════════
+
+            // #21 — Sapphire Dawn
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Sapphire Dawn", Slug = "sapphire-dawn",
+                Desc = "Rich sapphire blues with warm dawn undertones — elegant and balanced.",
+                LongDesc = "Sapphire Dawn pairs deep sapphire accents with warm cream backgrounds for a sophisticated yet welcoming login. The Libre Baskerville headings add editorial gravitas.",
+                Category = "elegant", Accent = "#1d4ed8",
+                Tags = "[\"sapphire\",\"blue\",\"elegant\",\"dawn\"]",
+                IsFree = true, HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "Good Morning", Subtitle = "Sign in to start your day",
+                ThemeMode = "split",
+                Primary = "#1d4ed8", Secondary = "#1e40af", Background = "#fefce8",
+                Surface = "#ffffff", Text = "#1e293b", Muted = "#64748b",
+                Border = "#e2e8f0", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
+                DarkBackground = "#0f172a", DarkSurface = "#1e293b",
+                DarkText = "#f1f5f9", DarkMuted = "#94a3b8", DarkBorder = "#334155",
+                FontFamily = "Lato", FontFamilyAr = "Amiri",
+                HeadingFont = "Libre Baskerville",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 700, BodyWeight = 400,
+                BorderRadius = 8, BtnRadius = 6, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Forgot Something?", "Enter your email and we'll sort it out"),
+                ResetPassword = new("centered", "Rise Again", "Create a new password for your account"),
+            }),
+
+            // #22 — Nordic Frost
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Nordic Frost", Slug = "nordic-frost",
+                Desc = "Scandinavian minimalism with icy blue-gray tones.",
+                LongDesc = "Nordic Frost embodies Scandinavian design philosophy — clean lines, muted tones, and purposeful whitespace. Every pixel serves a function.",
+                Category = "minimal", Accent = "#64748b",
+                Tags = "[\"nordic\",\"scandinavian\",\"minimal\",\"frost\"]",
+                IsFree = true, HasDark = true, HasA11y = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Välkommen", Subtitle = "Sign in to continue",
+                ThemeMode = "unified",
+                Primary = "#64748b", Secondary = "#475569", Background = "#f8fafc",
+                Surface = "#ffffff", Text = "#0f172a", Muted = "#94a3b8",
+                Border = "#e2e8f0", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#94a3b8", DarkSecondary = "#64748b",
+                DarkBackground = "#0f172a", DarkSurface = "#1e293b",
+                DarkText = "#e2e8f0", DarkMuted = "#64748b", DarkBorder = "#334155",
+                FontFamily = "Inter", FontFamilyAr = "IBM Plex Sans Arabic",
+                HeadingSize = 24, BodySize = 14, HeadingWeight = 500,
+                BorderRadius = 4, BtnRadius = 2, FormWidth = 360,
+                CardPadding = 24, ElementGap = 12, InputHeight = 40, BtnSize = "md",
+                ForgotPassword = new("centered", "Reset Access", "We'll send you a recovery email"),
+                ResetPassword = new("centered", "New Password", "Choose something secure"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // ADDITIONAL STARTER TIER (6 more = 12 total)
+            // ═══════════════════════════════════════════════════════════
+
+            // #23 — Terracotta
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Terracotta", Slug = "terracotta",
+                Desc = "Mediterranean clay-red tones with warm, earthy character.",
+                LongDesc = "Terracotta brings the warmth of Mediterranean architecture with rich clay-red accents, warm stone backgrounds, and the elegant Crimson Pro typeface.",
+                Category = "nature", Accent = "#c2410c",
+                Tags = "[\"terracotta\",\"mediterranean\",\"warm\",\"earthy\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Benvenuto", Subtitle = "Sign in to your workspace",
+                ThemeMode = "split",
+                Primary = "#c2410c", Secondary = "#9a3412", Background = "#fef2e8",
+                Surface = "#ffffff", Text = "#292524", Muted = "#78716c",
+                Border = "#d6d3d1", Error = "#dc2626", Success = "#15803d",
+                DarkPrimary = "#fb923c", DarkSecondary = "#f97316",
+                DarkBackground = "#1c1410", DarkSurface = "#2d2420",
+                DarkText = "#fef2e8", DarkMuted = "#a8a29e", DarkBorder = "#44403c",
+                FontFamily = "Crimson Pro", FontFamilyAr = "Amiri",
+                HeadingSize = 30, BodySize = 15, HeadingWeight = 600,
+                BorderRadius = 6, BtnRadius = 4, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Lost Your Way?", "Enter your email to recover access"),
+                ResetPassword = new("centered", "Start Fresh", "Set a new password for your account"),
+            }),
+
+            // #24 — Lavender Dreams
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Lavender Dreams", Slug = "lavender-dreams",
+                Desc = "Soft purple pastels with a dreamlike, calming aesthetic.",
+                LongDesc = "Lavender Dreams creates a serene, inviting atmosphere with soft purple tones and gentle rounded corners. The Comfortaa typeface adds playful friendliness.",
+                Category = "elegant", Accent = "#7c3aed",
+                Tags = "[\"lavender\",\"purple\",\"soft\",\"dreamy\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Sweet Dreams", Subtitle = "Sign in to your sanctuary",
+                ThemeMode = "unified",
+                Primary = "#7c3aed", Secondary = "#6d28d9", Background = "#f5f3ff",
+                Surface = "#ffffff", Text = "#1e1b4b", Muted = "#a78bfa",
+                Border = "#ddd6fe", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#a78bfa", DarkSecondary = "#8b5cf6",
+                DarkBackground = "#0f0b1e", DarkSurface = "#1e1842",
+                DarkText = "#f5f3ff", DarkMuted = "#c4b5fd", DarkBorder = "#3b0764",
+                FontFamily = "Comfortaa", FontFamilyAr = "Tajawal",
+                HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
+                BorderRadius = 22, BtnRadius = 18, FormWidth = 380,
+                CardPadding = 28, ElementGap = 14, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Need Help?", "We'll send a magic link to your inbox"),
+                ResetPassword = new("centered", "Dream Up a New One", "Choose a memorable new password"),
+            }),
+
+            // #25 — Carbon Fiber
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Carbon Fiber", Slug = "carbon-fiber",
+                Desc = "Industrial dark theme with metallic silver accents.",
+                LongDesc = "Carbon Fiber channels precision engineering with its dark charcoal background, metallic silver highlights, and Barlow Condensed typography. Built for performance-focused teams.",
+                Category = "dark", Accent = "#a1a1aa",
+                Tags = "[\"carbon\",\"industrial\",\"metallic\",\"engineering\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "System Access", Subtitle = "Authenticate to proceed",
+                ThemeMode = "split",
+                Primary = "#a1a1aa", Secondary = "#71717a", Background = "#18181b",
+                Surface = "#27272a", Text = "#e4e4e7", Muted = "#71717a",
+                Border = "#3f3f46", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#d4d4d8", DarkSecondary = "#a1a1aa",
+                DarkBackground = "#09090b", DarkSurface = "#18181b",
+                DarkText = "#fafafa", DarkMuted = "#71717a", DarkBorder = "#27272a",
+                FontFamily = "Barlow Condensed", FontFamilyAr = "Cairo",
+                HeadingSize = 32, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 4, BtnRadius = 2, FormWidth = 420,
+                CardPadding = 32, ElementGap = 16, InputHeight = 46, BtnSize = "lg",
+                ForgotPassword = new("centered", "Retrieve Credentials", "Enter your registered email address"),
+                ResetPassword = new("centered", "Reset Credentials", "Establish new authentication key"),
+            }),
+
+            // #26 — Electric Lime
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Electric Lime", Slug = "electric-lime",
+                Desc = "Bold neon lime on clean white — energetic and fearless.",
+                LongDesc = "Electric Lime makes a bold statement with vibrant lime-green accents against crisp whites. The Rubik typeface adds geometric precision to this high-energy design.",
+                Category = "creative", Accent = "#65a30d",
+                Tags = "[\"lime\",\"neon\",\"bold\",\"energetic\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1, IsNew = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Let's Go!", Subtitle = "Sign in and get things done",
+                ThemeMode = "split",
+                Primary = "#65a30d", Secondary = "#4d7c0f", Background = "#f7fee7",
+                Surface = "#ffffff", Text = "#1a2e05", Muted = "#84cc16",
+                Border = "#bef264", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#a3e635", DarkSecondary = "#84cc16",
+                DarkBackground = "#0a1205", DarkSurface = "#1a2e10",
+                DarkText = "#f7fee7", DarkMuted = "#bef264", DarkBorder = "#365314",
+                FontFamily = "Rubik", FontFamilyAr = "El Messiri",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 12, BtnRadius = 8, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Forgot? No Problem!", "Enter your email for a quick reset"),
+                ResetPassword = new("centered", "Power Up", "Set a strong new password"),
+            }),
+
+            // #27 — Burgundy Wine
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Burgundy Wine", Slug = "burgundy-wine",
+                Desc = "Deep wine-red tones with classic, timeless sophistication.",
+                LongDesc = "Burgundy Wine delivers old-world sophistication with rich crimson-burgundy tones and the refined EB Garamond serif typeface. Perfect for law firms, luxury brands, and heritage organizations.",
+                Category = "luxury", Accent = "#881337",
+                Tags = "[\"burgundy\",\"wine\",\"classic\",\"sophisticated\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Distinguished Access", Subtitle = "Enter your credentials",
+                ThemeMode = "split",
+                Primary = "#881337", Secondary = "#9f1239", Background = "#fff1f2",
+                Surface = "#ffffff", Text = "#1c1917", Muted = "#78716c",
+                Border = "#d6d3d1", Error = "#dc2626", Success = "#15803d",
+                DarkPrimary = "#fb7185", DarkSecondary = "#f43f5e",
+                DarkBackground = "#1a0a0e", DarkSurface = "#2d151a",
+                DarkText = "#fff1f2", DarkMuted = "#fda4af", DarkBorder = "#4c0519",
+                FontFamily = "Source Serif Pro", FontFamilyAr = "Scheherazade New",
+                HeadingFont = "EB Garamond",
+                HeadingSize = 32, BodySize = 15, HeadingWeight = 600, BodyWeight = 400,
+                BorderRadius = 4, BtnRadius = 2, FormWidth = 420,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                ForgotPassword = new("centered", "Recover Access", "Provide your email for credential recovery"),
+                ResetPassword = new("centered", "Renew Credentials", "Establish a new secure password"),
+            }),
+
+            // #28 — Pacific Reef
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Pacific Reef", Slug = "pacific-reef",
+                Desc = "Deep ocean teal with coral warmth — inspired by tropical reefs.",
+                LongDesc = "Pacific Reef blends deep ocean teals with warm coral accents, creating a vibrant yet professional login. The Josefin Sans typeface adds geometric elegance.",
+                Category = "nature", Accent = "#0f766e",
+                Tags = "[\"ocean\",\"teal\",\"coral\",\"tropical\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 1,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "Deep Dive", Subtitle = "Sign in to explore your workspace",
+                ThemeMode = "split",
+                Primary = "#0f766e", Secondary = "#115e59", Background = "#f0fdfa",
+                Surface = "#ffffff", Text = "#134e4a", Muted = "#5eead4",
+                Border = "#99f6e4", Error = "#f97316", Success = "#16a34a",
+                DarkPrimary = "#2dd4bf", DarkSecondary = "#14b8a6",
+                DarkBackground = "#042f2e", DarkSurface = "#0f3d3c",
+                DarkText = "#f0fdfa", DarkMuted = "#5eead4", DarkBorder = "#115e59",
+                FontFamily = "Josefin Sans", FontFamilyAr = "Almarai",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 600,
+                BorderRadius = 12, BtnRadius = 8, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Surface for Air", "Enter your email to recover your access"),
+                ResetPassword = new("centered", "Resurface", "Create a new password and dive back in"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // ADDITIONAL PROFESSIONAL TIER (6 more = 10 total)
+            // ═══════════════════════════════════════════════════════════
+
+            // #29 — Copper Forge
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Copper Forge", Slug = "copper-forge",
+                Desc = "Warm copper accents on dark steel — industrial elegance.",
+                LongDesc = "Copper Forge combines the warmth of brushed copper with dark steel backgrounds. Manrope typography provides modern clarity against rich metallic tones.",
+                Category = "corporate", Accent = "#c2410c", Industry = "manufacturing",
+                Tags = "[\"copper\",\"industrial\",\"metallic\",\"forge\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Forge Ahead", Subtitle = "Authenticate to access your tools",
+                ThemeMode = "split",
+                Primary = "#ea580c", Secondary = "#c2410c", Background = "#1c1917",
+                Surface = "#292524", Text = "#fafaf9", Muted = "#a8a29e",
+                Border = "#44403c", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#fb923c", DarkSecondary = "#f97316",
+                DarkBackground = "#0c0a09", DarkSurface = "#1c1917",
+                DarkText = "#fafaf9", DarkMuted = "#a8a29e", DarkBorder = "#292524",
+                FontFamily = "Manrope", FontFamilyAr = "Noto Kufi Arabic",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 6, BtnRadius = 4, FormWidth = 420,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "lg",
+                ForgotPassword = new("centered", "Lost Your Key?", "Enter your email to reforge your access"),
+                ResetPassword = new("centered", "Reforge", "Hammer out a new strong password"),
+            }),
+
+            // #30 — Cosmic Purple
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Cosmic Purple", Slug = "cosmic-purple",
+                Desc = "Deep space purple with stardust accents — otherworldly.",
+                LongDesc = "Cosmic Purple takes your login to the stars with deep violet backgrounds, shimmering purple gradients, and the modern Urbanist typeface. An experience that feels out of this world.",
+                Category = "creative", Accent = "#7e22ce",
+                Tags = "[\"cosmic\",\"purple\",\"space\",\"stardust\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2, IsNew = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Beyond the Stars", Subtitle = "Authenticate for liftoff",
+                ThemeMode = "unified",
+                Primary = "#a855f7", Secondary = "#7e22ce", Background = "#2e1065",
+                Surface = "#3b0764", Text = "#faf5ff", Muted = "#d8b4fe",
+                Border = "#581c87", Error = "#f87171", Success = "#4ade80",
+                DarkPrimary = "#c084fc", DarkSecondary = "#a855f7",
+                DarkBackground = "#150530", DarkSurface = "#2e1065",
+                DarkText = "#faf5ff", DarkMuted = "#d8b4fe", DarkBorder = "#4c1d95",
+                FontFamily = "Urbanist", FontFamilyAr = "IBM Plex Sans Arabic",
+                HeadingSize = 34, BodySize = 14, HeadingWeight = 800,
+                BorderRadius = 16, BtnRadius = 12, FormWidth = 400,
+                CardPadding = 36, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
+                BgType = "gradient", BgGradientFrom = "#2e1065", BgGradientTo = "#581c87", BgGradientDirection = "180deg",
+                ForgotPassword = new("centered", "Lost in Space?", "Enter your coordinates to find your way back"),
+                ResetPassword = new("centered", "Relaunch", "Set new launch codes for your account"),
+            }),
+
+            // #31 — Sage & Stone
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Sage & Stone", Slug = "sage-and-stone",
+                Desc = "Muted sage green with warm stone neutrals — grounded and calm.",
+                LongDesc = "Sage & Stone pairs soft sage greens with warm stone grays for a login that feels organic and grounded. The Newsreader typeface adds editorial warmth.",
+                Category = "nature", Accent = "#65a30d",
+                Tags = "[\"sage\",\"stone\",\"natural\",\"grounded\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Ground Yourself", Subtitle = "Sign in to find your center",
+                ThemeMode = "split",
+                Primary = "#65a30d", Secondary = "#4d7c0f", Background = "#fefdf5",
+                Surface = "#ffffff", Text = "#292524", Muted = "#78716c",
+                Border = "#d6d3d1", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#a3e635", DarkSecondary = "#84cc16",
+                DarkBackground = "#1a1a14", DarkSurface = "#292920",
+                DarkText = "#fafaf5", DarkMuted = "#a8a29e", DarkBorder = "#44403c",
+                FontFamily = "Newsreader", FontFamilyAr = "Amiri",
+                HeadingSize = 28, BodySize = 15, HeadingWeight = 600,
+                BorderRadius = 8, BtnRadius = 6, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Find Your Path", "Enter your email for a gentle nudge back"),
+                ResetPassword = new("centered", "Plant New Roots", "Set a strong new password"),
+            }),
+
+            // #32 — Matrix Code
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Matrix Code", Slug = "matrix-code",
+                Desc = "Classic terminal green on black — retro hacker aesthetics.",
+                LongDesc = "Matrix Code channels 90s hacker culture with phosphor-green text on pure black. Fira Code monospace typography completes the retro-futuristic aesthetic.",
+                Category = "dark", Accent = "#22c55e",
+                Tags = "[\"matrix\",\"hacker\",\"terminal\",\"retro\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Follow the White Rabbit", Subtitle = "Enter the system",
+                ThemeMode = "unified",
+                Primary = "#22c55e", Secondary = "#16a34a", Background = "#000000",
+                Surface = "#0a0a0a", Text = "#22c55e", Muted = "#166534",
+                Border = "#14532d", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#4ade80", DarkSecondary = "#22c55e",
+                DarkBackground = "#000000", DarkSurface = "#050505",
+                DarkText = "#4ade80", DarkMuted = "#166534", DarkBorder = "#14532d",
+                FontFamily = "Fira Code", FontFamilyAr = "Cairo",
+                HeadingSize = 24, BodySize = 13, HeadingWeight = 700,
+                BorderRadius = 0, BtnRadius = 0, FormWidth = 420,
+                CardPadding = 32, ElementGap = 14, InputHeight = 42, BtnSize = "md",
+                ForgotPassword = new("centered", "Memory Leak?", "// input email to receive reset token"),
+                ResetPassword = new("centered", "Reboot Identity", "// set new access credentials"),
+            }),
+
+            // #33 — Ivory Tower
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Ivory Tower", Slug = "ivory-tower",
+                Desc = "Warm ivory backgrounds with deep navy text — academic elegance.",
+                LongDesc = "Ivory Tower brings academic prestige with warm ivory tones, deep navy accents, and the classic Spectral typeface. Designed for universities, research institutions, and think tanks.",
+                Category = "corporate", Accent = "#1e3a5f", Industry = "education",
+                Tags = "[\"ivory\",\"academic\",\"navy\",\"classic\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2,
+                HasDark = true, HasA11y = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "Halls of Knowledge", Subtitle = "Sign in to your academic portal",
+                ThemeMode = "split",
+                Primary = "#1e3a5f", Secondary = "#1e40af", Background = "#faf8f5",
+                Surface = "#ffffff", Text = "#1c1917", Muted = "#78716c",
+                Border = "#d6d3d1", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#93c5fd", DarkSecondary = "#60a5fa",
+                DarkBackground = "#0c1929", DarkSurface = "#162d4a",
+                DarkText = "#f5f0eb", DarkMuted = "#94a3b8", DarkBorder = "#1e3a5f",
+                FontFamily = "Source Sans Pro", FontFamilyAr = "Noto Kufi Arabic",
+                HeadingFont = "Spectral",
+                HeadingSize = 30, BodySize = 15, HeadingWeight = 600, BodyWeight = 400,
+                BorderRadius = 6, BtnRadius = 4, FormWidth = 420,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                ForgotPassword = new("centered", "Forgot Credentials?", "Enter your institutional email"),
+                ResetPassword = new("centered", "Reset Credentials", "Create a new secure password"),
+            }),
+
+            // #34 — Coral Sunset
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Coral Sunset", Slug = "coral-sunset",
+                Desc = "Vibrant coral-pink with peach undertones — warm and inviting.",
+                LongDesc = "Coral Sunset captures golden-hour warmth with vivid coral accents and soft peach backgrounds. The rounded Varela Round typeface adds friendly approachability.",
+                Category = "creative", Accent = "#f43f5e",
+                Tags = "[\"coral\",\"sunset\",\"warm\",\"vibrant\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 2,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Golden Hour", Subtitle = "Sign in to brighten your day",
+                ThemeMode = "split",
+                Primary = "#f43f5e", Secondary = "#e11d48", Background = "#fff1f2",
+                Surface = "#ffffff", Text = "#1c1917", Muted = "#a8a29e",
+                Border = "#fecdd3", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#fb7185", DarkSecondary = "#f43f5e",
+                DarkBackground = "#1a0a0e", DarkSurface = "#2d1520",
+                DarkText = "#fff1f2", DarkMuted = "#fda4af", DarkBorder = "#4c0519",
+                FontFamily = "Varela Round", FontFamilyAr = "Almarai",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 18, BtnRadius = 14, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                BgType = "gradient", BgGradientFrom = "#fff1f2", BgGradientTo = "#fef3c7", BgGradientDirection = "135deg",
+                ForgotPassword = new("centered", "Catch the Sun", "Enter your email for a recovery link"),
+                ResetPassword = new("centered", "New Horizon", "Set a fresh password to continue"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // ADDITIONAL ENTERPRISE TIER (3 more = 5 total)
+            // ═══════════════════════════════════════════════════════════
+
+            // #35 — Steel Vault
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Steel Vault", Slug = "steel-vault",
+                Desc = "Cold steel security theme — maximum trust, zero distraction.",
+                LongDesc = "Steel Vault is purpose-built for high-security environments. Cold steel grays, minimal ornamentation, and IBM Plex Sans typography communicate institutional authority and data protection.",
+                Category = "corporate", Accent = "#374151", Industry = "security",
+                Tags = "[\"steel\",\"security\",\"vault\",\"institutional\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 3,
+                HasDark = true, HasA11y = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "Secure Access Point", Subtitle = "Multi-factor authentication required",
+                ThemeMode = "unified",
+                Primary = "#374151", Secondary = "#1f2937", Background = "#f9fafb",
+                Surface = "#ffffff", Text = "#111827", Muted = "#6b7280",
+                Border = "#d1d5db", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#9ca3af", DarkSecondary = "#6b7280",
+                DarkBackground = "#111827", DarkSurface = "#1f2937",
+                DarkText = "#f9fafb", DarkMuted = "#6b7280", DarkBorder = "#374151",
+                FontFamily = "IBM Plex Sans", FontFamilyAr = "IBM Plex Sans Arabic",
+                HeadingSize = 26, BodySize = 14, HeadingWeight = 600,
+                BorderRadius = 6, BtnRadius = 4, FormWidth = 400,
+                CardPadding = 32, ElementGap = 16, InputHeight = 46, BtnSize = "lg",
+                ForgotPassword = new("centered", "Credential Recovery", "Submit your email for identity verification"),
+                ResetPassword = new("centered", "Reset Passphrase", "New passphrase must meet security policy"),
+            }),
+
+            // #36 — Zen Garden
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Zen Garden", Slug = "zen-garden",
+                Desc = "Japanese-inspired calm with warm neutrals and precise spacing.",
+                LongDesc = "Zen Garden draws from Japanese design philosophy — ma (negative space), wabi-sabi imperfection, and natural harmony. The Noto Serif JP influence creates tranquil authority.",
+                Category = "elegant", Accent = "#78716c",
+                Tags = "[\"zen\",\"japanese\",\"calm\",\"harmony\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 3,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "静寂 Serenity", Subtitle = "Enter your credentials mindfully",
+                ThemeMode = "unified",
+                Primary = "#78716c", Secondary = "#57534e", Background = "#fafaf9",
+                Surface = "#ffffff", Text = "#1c1917", Muted = "#a8a29e",
+                Border = "#e7e5e4", Error = "#dc2626", Success = "#15803d",
+                DarkPrimary = "#a8a29e", DarkSecondary = "#78716c",
+                DarkBackground = "#1c1917", DarkSurface = "#292524",
+                DarkText = "#fafaf9", DarkMuted = "#78716c", DarkBorder = "#44403c",
+                FontFamily = "Noto Sans", FontFamilyAr = "Noto Kufi Arabic",
+                HeadingSize = 26, BodySize = 14, HeadingWeight = 400,
+                BorderRadius = 2, BtnRadius = 0, FormWidth = 380,
+                CardPadding = 40, ElementGap = 20, InputHeight = 44, BtnSize = "md",
+                ForgotPassword = new("centered", "Path Forgotten", "Enter your email to rediscover access"),
+                ResetPassword = new("centered", "Begin Again", "Choose a new password with intention"),
+            }),
+
+            // #37 — Ember Glow
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Ember Glow", Slug = "ember-glow",
+                Desc = "Deep red-orange embers on dark — smoldering intensity.",
+                LongDesc = "Ember Glow captures the beauty of dying embers with deep red-orange tones against charcoal darkness. The Bitter typeface adds newspaper-like authority.",
+                Category = "dark", Accent = "#dc2626", Industry = "media",
+                Tags = "[\"ember\",\"fire\",\"dark\",\"intense\"]",
+                IsFree = false, PricingType = ThemePricingType.EditionGated, MinTier = 3,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-left",
+                Headline = "Ignite", Subtitle = "Sign in to fuel your work",
+                ThemeMode = "split",
+                Primary = "#dc2626", Secondary = "#b91c1c", Background = "#1c1917",
+                Surface = "#292524", Text = "#fafaf9", Muted = "#a8a29e",
+                Border = "#44403c", Error = "#fbbf24", Success = "#4ade80",
+                DarkPrimary = "#f87171", DarkSecondary = "#ef4444",
+                DarkBackground = "#0c0a09", DarkSurface = "#1c1917",
+                DarkText = "#fafaf9", DarkMuted = "#a8a29e", DarkBorder = "#292524",
+                FontFamily = "Bitter", FontFamilyAr = "Amiri",
+                HeadingSize = 32, BodySize = 14, HeadingWeight = 700,
+                BorderRadius = 8, BtnRadius = 6, FormWidth = 420,
+                CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "lg",
+                BgType = "gradient", BgGradientFrom = "#1c1917", BgGradientTo = "#450a0a", BgGradientDirection = "135deg",
+                ForgotPassword = new("centered", "Reignite", "Enter your email to spark a recovery"),
+                ResetPassword = new("centered", "Forge New Flames", "Set a new password from the ashes"),
+            }),
+
+            // ═══════════════════════════════════════════════════════════
+            // ADDITIONAL STANDALONE PURCHASE (3 more = 5 total)
+            // ═══════════════════════════════════════════════════════════
+
+            // #38 — Cloud Nine
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Cloud Nine", Slug = "cloud-nine",
+                Desc = "Airy sky-blue gradients with floating, weightless aesthetics.",
+                LongDesc = "Cloud Nine elevates your login with dreamy sky-blue gradients and cloud-like softness. The Lexend typeface was scientifically designed for maximum readability.",
+                Category = "creative", Accent = "#0ea5e9",
+                Tags = "[\"cloud\",\"sky\",\"airy\",\"blue\"]",
+                IsFree = false, PricingType = ThemePricingType.StandaloneOnly, Price = 29m,
+                HasDark = true, IsNew = true,
+            }, new ThemeDesign
+            {
+                Layout = "centered",
+                Headline = "You're on Cloud Nine", Subtitle = "Sign in and soar",
+                ThemeMode = "unified",
+                Primary = "#0ea5e9", Secondary = "#0284c7", Background = "#f0f9ff",
+                Surface = "#ffffff", Text = "#0c4a6e", Muted = "#7dd3fc",
+                Border = "#bae6fd", Error = "#ef4444", Success = "#22c55e",
+                DarkPrimary = "#38bdf8", DarkSecondary = "#0ea5e9",
+                DarkBackground = "#0c1929", DarkSurface = "#0c4a6e",
+                DarkText = "#f0f9ff", DarkMuted = "#7dd3fc", DarkBorder = "#075985",
+                FontFamily = "Lexend", FontFamilyAr = "Tajawal",
+                HeadingSize = 30, BodySize = 14, HeadingWeight = 600,
+                BorderRadius = 20, BtnRadius = 16, FormWidth = 380,
+                CardPadding = 32, ElementGap = 16, InputHeight = 46, BtnSize = "md",
+                BgType = "gradient", BgGradientFrom = "#f0f9ff", BgGradientTo = "#e0f2fe", BgGradientDirection = "180deg",
+                ForgotPassword = new("centered", "Drifted Away?", "Enter your email to float back"),
+                ResetPassword = new("centered", "New Altitude", "Set a new password and keep soaring"),
+            }),
+
+            // #39 — Royal Purple
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Royal Purple", Slug = "royal-purple",
+                Desc = "Regal deep purple with gold trim — majestic and commanding.",
+                LongDesc = "Royal Purple commands attention with its deep regal tones and subtle gold accents. The Cinzel heading typeface evokes classical Roman authority for premium platforms.",
+                Category = "luxury", Accent = "#6b21a8",
+                Tags = "[\"royal\",\"purple\",\"gold\",\"premium\"]",
+                IsFree = false, PricingType = ThemePricingType.StandaloneOnly, Price = 49m,
+                IsFeatured = true,
+                HasDark = true,
+            }, new ThemeDesign
+            {
+                Layout = "split-right",
+                Headline = "Royal Gateway", Subtitle = "Your kingdom awaits",
+                ThemeMode = "split",
+                Primary = "#7e22ce", Secondary = "#6b21a8", Background = "#faf5ff",
+                Surface = "#ffffff", Text = "#1e1b4b", Muted = "#a78bfa",
+                Border = "#e9d5ff", Error = "#dc2626", Success = "#16a34a",
+                DarkPrimary = "#c084fc", DarkSecondary = "#a855f7",
+                DarkBackground = "#13062e", DarkSurface = "#2e1065",
+                DarkText = "#faf5ff", DarkMuted = "#c4b5fd", DarkBorder = "#4c1d95",
+                FontFamily = "Lato", FontFamilyAr = "Scheherazade New",
+                HeadingFont = "Cinzel",
+                HeadingSize = 32, BodySize = 14, HeadingWeight = 700, BodyWeight = 400,
+                BorderRadius = 4, BtnRadius = 2, FormWidth = 440,
+                CardPadding = 40, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
+                ForgotPassword = new("centered", "Royal Summons", "Enter your email to reclaim your throne"),
+                ResetPassword = new("centered", "Crown Anew", "Decree a new password for your realm"),
+            }),
+
+            // #40 — Phosphor Green
+            Build(ref order, now, new ThemeMeta
+            {
+                Name = "Phosphor Green", Slug = "phosphor-green",
+                Desc = "Retro CRT monitor aesthetics with phosphor-green glow.",
+                LongDesc = "Phosphor Green recreates the nostalgic glow of vintage CRT monitors. VT323 pixel font, scanline effects via custom CSS, and pure green-on-black create an unforgettable retro experience.",
+                Category = "dark", Accent = "#4ade80",
+                Tags = "[\"retro\",\"crt\",\"phosphor\",\"pixel\"]",
+                IsFree = false, PricingType = ThemePricingType.StandaloneOnly, Price = 39m,
                 IsNew = true,
-                CompatibleLayouts = "glass-morphism,split-right,overlay",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"creative\",\"teal\",\"gradient\",\"modern\",\"glass\"]",
-            },
-            new()
+                HasDark = true,
+            }, new ThemeDesign
             {
-                Id = Guid.NewGuid(),
-                Name = "Sunset Glow",
-                Slug = "sunset-glow",
-                Description = "Warm orange-to-pink gradient theme — energetic and attention-grabbing.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#f97316",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "gradient-wave",
-                    Headline = "Good to see you", Subtitle = "Let's get started",
-                    ThemeMode = "unified",
-                    Primary = "#f97316", Secondary = "#ec4899", Background = "#fffbeb",
-                    Surface = "#fef3c7", Text = "#1c1917", Muted = "#fb923c",
-                    Border = "#fed7aa", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#fb923c", DarkSecondary = "#f472b6",
-                    DarkBackground = "#1c1917", DarkSurface = "#292524",
-                    DarkText = "#fef3c7", DarkMuted = "#d97706", DarkBorder = "#44403c",
-                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Cairo",
-                    HeadingSize = 32, BodySize = 15, HeadingWeight = 800,
-                    BgType = "gradient", BgGradientDirection = "to bottom right",
-                    BgGradientFrom = "#fff7ed", BgGradientTo = "#fce7f3",
-                    BorderRadius = 20, BtnRadius = 14, FormWidth = 380,
-                    CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "lg",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 5,
-                IsNew = true,
-                CompatibleLayouts = "gradient-wave,split-left,overlay",
-                HasDarkMode = false,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"creative\",\"warm\",\"orange\",\"pink\",\"gradient\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Healthcare Pro",
-                Slug = "healthcare-pro",
-                Description = "Professional healthcare-focused theme with calming teal tones and full accessibility.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "healthcare",
-                AccentColor = "#0d9488",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-left",
-                    Headline = "Patient Portal", Subtitle = "Secure healthcare access",
-                    ThemeMode = "split",
-                    Primary = "#0d9488", Secondary = "#0ea5e9", Background = "#ffffff",
-                    Surface = "#f0fdfa", Text = "#0f172a", Muted = "#2dd4bf",
-                    Border = "#ccfbf1", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#2dd4bf", DarkSecondary = "#38bdf8",
-                    DarkBackground = "#042f2e", DarkSurface = "#083344",
-                    DarkText = "#f0fdfa", DarkMuted = "#5eead4", DarkBorder = "#134e4a",
-                    FontFamily = "Inter", FontFamilyAr = "Noto Sans Arabic",
-                    HeadingFont = "Inter", HeadingSize = 28, BodySize = 15,
-                    HeadingWeight = 600, BodyWeight = 400,
-                    BorderRadius = 10, BtnRadius = 8, FormWidth = 420,
-                    CardPadding = 36, ElementGap = 16, InputHeight = 48, BtnSize = "lg",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 6,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"healthcare\",\"professional\",\"accessible\",\"teal\"]",
-            },
-
-            // ─── PROFESSIONAL THEMES ────────────────────────────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Enterprise Slate",
-                Slug = "enterprise-slate",
-                Description = "Sophisticated slate and white theme for enterprise organizations — magazine-style layout.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "finance",
-                AccentColor = "#475569",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "magazine",
-                    Headline = "Enterprise Portal", Subtitle = "Streamlined access for your organization",
-                    ThemeMode = "split",
-                    Primary = "#475569", Secondary = "#3b82f6", Background = "#ffffff",
-                    Surface = "#f8fafc", Text = "#0f172a", Muted = "#94a3b8",
-                    Border = "#e2e8f0", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#94a3b8", DarkSecondary = "#60a5fa",
-                    DarkBackground = "#0f172a", DarkSurface = "#1e293b",
-                    DarkText = "#f1f5f9", DarkMuted = "#64748b", DarkBorder = "#334155",
-                    FontFamily = "Outfit", FontFamilyAr = "Readex Pro",
-                    HeadingFont = "Outfit", HeadingSize = 28, BodySize = 14,
-                    HeadingWeight = 600, BodyWeight = 400,
-                    BorderRadius = 8, BtnRadius = 6, FormWidth = 440,
-                    CardPadding = 36, ElementGap = 16, InputHeight = 46, BtnSize = "md",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 7,
-                CompatibleLayouts = "magazine,split-right,centered",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"enterprise\",\"corporate\",\"slate\",\"professional\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Neon Pulse",
-                Slug = "neon-pulse",
-                Description = "Electric neon green on dark — a cyberpunk-inspired theme for tech-forward brands.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                TargetIndustry = "tech",
-                AccentColor = "#22c55e",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "overlay",
-                    Headline = "ACCESS GRANTED", Subtitle = "IDENTITY VERIFIED",
-                    ThemeMode = "unified",
-                    Primary = "#22c55e", Secondary = "#06b6d4", Background = "#0a0a0a",
-                    Surface = "#141414", Text = "#f0fdf4", Muted = "#4ade80",
-                    Border = "#1c1c1c", Error = "#f87171", Success = "#22c55e",
-                    DarkPrimary = "#4ade80", DarkSecondary = "#22d3ee",
-                    DarkBackground = "#050505", DarkSurface = "#0f0f0f",
-                    DarkText = "#ecfdf5", DarkMuted = "#86efac", DarkBorder = "#1a1a1a",
-                    FontFamily = "JetBrains Mono", FontFamilyAr = "Cairo",
-                    HeadingFont = "JetBrains Mono", HeadingSize = 24, BodySize = 13,
-                    HeadingWeight = 700, BodyWeight = 400,
-                    BgType = "gradient", BgGradientDirection = "180deg",
-                    BgGradientFrom = "#0a0a0a", BgGradientTo = "#0f1a0f",
-                    BorderRadius = 4, BtnRadius = 2, FormWidth = 380,
-                    CardPadding = 28, ElementGap = 14, InputHeight = 42, BtnSize = "md",
-                    CustomCss = ".login-card { border: 1px solid rgba(34,197,94,0.3); box-shadow: 0 0 30px rgba(34,197,94,0.1); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 8,
-                IsFeatured = true,
-                CompatibleLayouts = "overlay,immersive,fullscreen",
-                HasDarkMode = true,
-                HasAccessibilityPreset = false,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"neon\",\"dark\",\"tech\",\"cyberpunk\",\"creative\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Executive Gold",
-                Slug = "executive-gold",
-                Description = "Luxurious gold and charcoal theme — premium and distinguished.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                AccentColor = "#d97706",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right",
-                    Headline = "Executive Suite", Subtitle = "Premium access portal",
-                    ThemeMode = "unified",
-                    Primary = "#d97706", Secondary = "#f59e0b", Background = "#1c1917",
-                    Surface = "#292524", Text = "#fef3c7", Muted = "#fbbf24",
-                    Border = "#44403c", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#fbbf24", DarkSecondary = "#f59e0b",
-                    DarkBackground = "#0c0a09", DarkSurface = "#1c1917",
-                    DarkText = "#fef3c7", DarkMuted = "#d97706", DarkBorder = "#292524",
-                    FontFamily = "Inter", FontFamilyAr = "Amiri",
-                    HeadingFont = "Playfair Display", HeadingSize = 32, BodySize = 14,
-                    HeadingWeight = 700, BodyWeight = 400,
-                    BorderRadius = 6, BtnRadius = 4, FormWidth = 400,
-                    CardPadding = 40, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
-                    CustomCss = ".login-card { border-bottom: 3px solid #d97706; }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 9,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"luxury\",\"gold\",\"executive\",\"premium\",\"dark\"]",
-            },
-
-            // ─── ENTERPRISE THEMES ──────────────────────────────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Government Secure",
-                Slug = "government-secure",
-                Description = "Secure, accessible theme for government and public sector — fully WCAG compliant.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "government",
-                AccentColor = "#1e3a5f",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "centered",
-                    Headline = "Secure Government Portal", Subtitle = "Authorized personnel only",
-                    ThemeMode = "split",
-                    Primary = "#1e3a5f", Secondary = "#2563eb", Background = "#ffffff",
-                    Surface = "#f8fafc", Text = "#1e293b", Muted = "#475569",
-                    Border = "#e2e8f0", Error = "#dc2626", Success = "#16a34a",
-                    DarkPrimary = "#60a5fa", DarkSecondary = "#3b82f6",
-                    DarkBackground = "#0f172a", DarkSurface = "#1e293b",
-                    DarkText = "#f1f5f9", DarkMuted = "#94a3b8", DarkBorder = "#334155",
-                    FontFamily = "Inter", FontFamilyAr = "Noto Sans Arabic",
-                    HeadingSize = 26, BodySize = 15, HeadingWeight = 600, BodyWeight = 400,
-                    BorderRadius = 8, BtnRadius = 6, FormWidth = 440,
-                    CardPadding = 36, ElementGap = 18, InputHeight = 48, BtnSize = "lg",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 3,
-                DisplayOrder = 10,
-                CompatibleLayouts = "centered,split-right",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                HasContentBlocks = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"government\",\"secure\",\"accessible\",\"wcag\",\"public-sector\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Cinematic",
-                Slug = "cinematic",
-                Description = "Film noir-inspired theme with dramatic contrast — a theatrical login experience.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#a3a3a3",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "mosaic",
-                    Headline = "The Stage is Set", Subtitle = "Your story begins here",
-                    ThemeMode = "unified",
-                    Primary = "#a3a3a3", Secondary = "#e5e5e5", Background = "#0a0a0a",
-                    Surface = "#171717", Text = "#fafafa", Muted = "#737373",
-                    Border = "#262626", Error = "#f87171", Success = "#4ade80",
-                    DarkPrimary = "#d4d4d4", DarkSecondary = "#e5e5e5",
-                    DarkBackground = "#000000", DarkSurface = "#0a0a0a",
-                    DarkText = "#fafafa", DarkMuted = "#a3a3a3", DarkBorder = "#171717",
-                    FontFamily = "Inter", FontFamilyAr = "Amiri",
-                    HeadingFont = "Playfair Display", HeadingSize = 36, BodySize = 14,
-                    HeadingWeight = 400, BodyWeight = 300,
-                    BorderRadius = 0, BtnRadius = 0, FormWidth = 400,
-                    CardPadding = 40, ElementGap = 20, InputHeight = 46, BtnSize = "md",
-                    CustomCss = ".login-card { border-top: 1px solid rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.1); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 3,
-                DisplayOrder = 11,
-                CompatibleLayouts = "mosaic,immersive,overlay",
-                HasDarkMode = true,
-                HasAccessibilityPreset = false,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"cinematic\",\"noir\",\"dramatic\",\"creative\",\"dark\"]",
-            },
-
-            // ─── ADDITIONAL FREE THEMES ─────────────────────────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Warm Earth",
-                Slug = "warm-earth",
-                Description = "Warm terracotta tones for a welcoming, approachable login experience.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "minimal",
-                AccentColor = "#c2410c",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "centered", Headline = "Welcome Home", Subtitle = "Your trusted workspace",
-                    ThemeMode = "split",
-                    Primary = "#c2410c", Secondary = "#d97706", Background = "#fffbeb",
-                    Surface = "#fef3c7", Text = "#1c1917", Muted = "#ea580c",
-                    Border = "#fed7aa", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#ea580c", DarkBackground = "#1c1917", DarkSurface = "#292524",
-                    DarkText = "#fef3c7", DarkMuted = "#d97706", DarkBorder = "#44403c",
-                    FontFamily = "Nunito", FontFamilyAr = "Cairo", HeadingFont = "Nunito",
-                    HeadingSize = 28, BodySize = 15, HeadingWeight = 700,
-                    BorderRadius = 14, BtnRadius = 10, FormWidth = 400, CardPadding = 36, InputHeight = 46,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = true,
-                DisplayOrder = 12,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"warm\",\"earth\",\"terracotta\",\"welcoming\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Fresh Mint",
-                Slug = "fresh-mint",
-                Description = "Light and airy mint green theme — calm and inviting.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "minimal",
-                AccentColor = "#10b981",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-left", Headline = "Fresh Start", Subtitle = "Sign in to continue",
-                    ThemeMode = "split",
-                    Primary = "#10b981", Secondary = "#059669", Background = "#ffffff",
-                    Surface = "#ecfdf5", Text = "#064e3b", Muted = "#34d399",
-                    Border = "#d1fae5", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#34d399", DarkBackground = "#022c22", DarkSurface = "#064e3b",
-                    DarkText = "#ecfdf5", DarkMuted = "#6ee7b7", DarkBorder = "#065f46",
-                    FontFamily = "Rubik", FontFamilyAr = "Readex Pro", HeadingFont = "Rubik",
-                    HeadingSize = 30, BodySize = 14, HeadingWeight = 600,
-                    BorderRadius = 18, BtnRadius = 14, FormWidth = 400, CardPadding = 32, InputHeight = 44,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = true,
-                DisplayOrder = 13,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"mint\",\"green\",\"fresh\",\"clean\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Arctic White",
-                Slug = "arctic-white",
-                Description = "Ultra-clean white-on-white with subtle blue accents.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "minimal",
-                AccentColor = "#3b82f6",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "centered", Headline = "Sign In", Subtitle = "Clean. Simple. Yours.",
-                    ThemeMode = "unified",
-                    Primary = "#3b82f6", Secondary = "#2563eb", Background = "#ffffff",
-                    Surface = "#f8fafc", Text = "#1e293b", Muted = "#93c5fd",
-                    Border = "#f1f5f9", Error = "#ef4444", Success = "#22c55e",
-                    FontFamily = "Geist", FontFamilyAr = "Cairo", HeadingFont = "Geist",
-                    HeadingSize = 24, BodySize = 14, HeadingWeight = 500,
-                    BorderRadius = 10, BtnRadius = 8, FormWidth = 380, CardPadding = 32, InputHeight = 44,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = true,
-                DisplayOrder = 14,
-                CompatibleLayouts = "*",
-                HasDarkMode = false,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"white\",\"clean\",\"arctic\",\"minimal\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Charcoal",
-                Slug = "charcoal",
-                Description = "Understated gray tones with high contrast — professional and readable.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                AccentColor = "#374151",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right", Headline = "Back to Work", Subtitle = "Authenticate to proceed",
-                    ThemeMode = "split",
-                    Primary = "#374151", Secondary = "#4b5563", Background = "#f9fafb",
-                    Surface = "#f3f4f6", Text = "#111827", Muted = "#6b7280",
-                    Border = "#e5e7eb", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#9ca3af", DarkBackground = "#111827", DarkSurface = "#1f2937",
-                    DarkText = "#f3f4f6", DarkMuted = "#6b7280", DarkBorder = "#374151",
-                    FontFamily = "Inter", FontFamilyAr = "Noto Kufi Arabic",
-                    HeadingSize = 26, BodySize = 14, HeadingWeight = 600,
-                    BorderRadius = 8, BtnRadius = 6, FormWidth = 420, CardPadding = 36, InputHeight = 46,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = true,
-                DisplayOrder = 15,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"gray\",\"charcoal\",\"professional\",\"readable\"]",
-            },
-
-            // ─── EDITION-GATED THEMES (Tier 1) ─────────────────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Indigo Nights",
-                Slug = "indigo-nights",
-                Description = "Deep indigo with starlight accents — elegant and immersive.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#6366f1",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "immersive", Headline = "Midnight Dreams", Subtitle = "Enter the void",
-                    ThemeMode = "unified",
-                    Primary = "#6366f1", Secondary = "#a5b4fc", Background = "#0f0a2e",
-                    Surface = "#1e1b4b", Text = "#e0e7ff", Muted = "#818cf8",
-                    Border = "#312e81", Error = "#f87171", Success = "#4ade80",
-                    DarkPrimary = "#818cf8", DarkBackground = "#050318", DarkSurface = "#0f0a2e",
-                    DarkText = "#e0e7ff", DarkMuted = "#a5b4fc", DarkBorder = "#1e1b4b",
-                    FontFamily = "Space Grotesk", FontFamilyAr = "Cairo", HeadingFont = "Space Grotesk",
-                    HeadingSize = 34, BodySize = 14, HeadingWeight = 700,
-                    BgType = "gradient", BgGradientDirection = "135deg",
-                    BgGradientFrom = "#0f0a2e", BgGradientTo = "#1e1b4b",
-                    BorderRadius = 16, BtnRadius = 12, FormWidth = 400, CardPadding = 36, InputHeight = 46,
-                    CustomCss = ".login-card { box-shadow: 0 0 60px rgba(99,102,241,0.12); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 16,
-                IsNew = true,
-                CompatibleLayouts = "immersive,overlay,fullscreen",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"indigo\",\"night\",\"elegant\",\"immersive\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Rose Garden",
-                Slug = "rose-garden",
-                Description = "Soft rose and blush tones — feminine and sophisticated.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#f43f5e",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-left", Headline = "Hello Beautiful", Subtitle = "Welcome back",
-                    ThemeMode = "split",
-                    Primary = "#f43f5e", Secondary = "#e11d48", Background = "#fff1f2",
-                    Surface = "#fce7f3", Text = "#1c1917", Muted = "#fb7185",
-                    Border = "#fda4af", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#fb7185", DarkBackground = "#1c1917", DarkSurface = "#44403c",
-                    DarkText = "#fce7f3", DarkMuted = "#f472b6", DarkBorder = "#57534e",
-                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Readex Pro",
-                    HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
-                    BorderRadius = 20, BtnRadius = 16, FormWidth = 380, CardPadding = 32, InputHeight = 44,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 17,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"rose\",\"feminine\",\"blush\",\"elegant\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Education Hub",
-                Slug = "education-hub",
-                Description = "Friendly, bright theme for educational institutions and LMS platforms.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "education",
-                AccentColor = "#2563eb",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right", Headline = "Learning Portal", Subtitle = "Knowledge starts here",
-                    ThemeMode = "split",
-                    Primary = "#2563eb", Secondary = "#1d4ed8", Background = "#ffffff",
-                    Surface = "#eff6ff", Text = "#1e293b", Muted = "#60a5fa",
-                    Border = "#dbeafe", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#60a5fa", DarkBackground = "#0f172a", DarkSurface = "#1e293b",
-                    DarkText = "#eff6ff", DarkMuted = "#93c5fd", DarkBorder = "#1e40af",
-                    FontFamily = "Nunito", FontFamilyAr = "Cairo", HeadingFont = "Nunito",
-                    HeadingSize = 30, BodySize = 15, HeadingWeight = 700,
-                    BorderRadius = 14, BtnRadius = 10, FormWidth = 420, CardPadding = 36, InputHeight = 48, BtnSize = "lg",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 18,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                HasContentBlocks = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"education\",\"bright\",\"friendly\",\"accessible\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Legal Brief",
-                Slug = "legal-brief",
-                Description = "Formal serif-based theme for law firms and legal departments.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "legal",
-                AccentColor = "#292524",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "centered", Headline = "Client Portal", Subtitle = "Confidential access",
-                    ThemeMode = "split",
-                    Primary = "#292524", Secondary = "#57534e", Background = "#fafaf9",
-                    Surface = "#f5f5f4", Text = "#1c1917", Muted = "#78716c",
-                    Border = "#d6d3d1", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#a8a29e", DarkBackground = "#1c1917", DarkSurface = "#292524",
-                    DarkText = "#f5f5f4", DarkMuted = "#78716c", DarkBorder = "#44403c",
-                    FontFamily = "Lora", FontFamilyAr = "Amiri",
-                    HeadingFont = "Playfair Display", HeadingSize = 28, BodySize = 14,
-                    HeadingWeight = 400, BodyWeight = 400,
-                    BorderRadius = 4, BtnRadius = 2, FormWidth = 400, CardPadding = 40, InputHeight = 46,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 19,
-                CompatibleLayouts = "centered,split-right",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"legal\",\"formal\",\"serif\",\"professional\"]",
-            },
-
-            // ─── EDITION-GATED THEMES (Tier 2) ─────────────────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Aurora Borealis",
-                Slug = "aurora-borealis",
-                Description = "Mesmerizing gradient theme inspired by the Northern Lights.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#06b6d4",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "gradient-wave", Headline = "Northern Lights", Subtitle = "Illuminate your experience",
-                    ThemeMode = "unified",
-                    Primary = "#06b6d4", Secondary = "#8b5cf6", Background = "#0c0a1d",
-                    Surface = "#1a1333", Text = "#e0f2fe", Muted = "#67e8f9",
-                    Border = "#1e1b4b", Error = "#f87171", Success = "#4ade80",
-                    DarkPrimary = "#22d3ee", DarkBackground = "#050412", DarkSurface = "#0c0a1d",
-                    DarkText = "#e0f2fe", DarkMuted = "#a5b4fc", DarkBorder = "#1e1b4b",
-                    FontFamily = "Outfit", FontFamilyAr = "Cairo", HeadingFont = "Outfit",
-                    HeadingSize = 34, BodySize = 15, HeadingWeight = 700,
-                    BgType = "gradient", BgGradientDirection = "135deg",
-                    BgGradientFrom = "#0c0a1d", BgGradientTo = "#1a1333",
-                    BorderRadius = 18, BtnRadius = 14, FormWidth = 400, CardPadding = 36, InputHeight = 46,
-                    CustomCss = ".login-card { box-shadow: 0 0 80px rgba(6,182,212,0.12), 0 0 40px rgba(139,92,246,0.08); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 20,
-                IsFeatured = true,
-                IsNew = true,
-                CompatibleLayouts = "gradient-wave,immersive,overlay",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"aurora\",\"gradient\",\"vibrant\",\"creative\",\"premium\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Tokyo Night",
-                Slug = "tokyo-night",
-                Description = "Urban neon aesthetic inspired by Tokyo's nightlife — developer favorite.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                TargetIndustry = "tech",
-                AccentColor = "#a78bfa",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "overlay", Headline = "Welcome, Developer", Subtitle = "tokyo.night.session",
-                    ThemeMode = "unified",
-                    Primary = "#a78bfa", Secondary = "#bb9af7", Background = "#1a1b26",
-                    Surface = "#24283b", Text = "#c0caf5", Muted = "#7aa2f7",
-                    Border = "#292e42", Error = "#f7768e", Success = "#9ece6a",
-                    DarkPrimary = "#bb9af7", DarkBackground = "#15161e", DarkSurface = "#1a1b26",
-                    DarkText = "#c0caf5", DarkMuted = "#7aa2f7", DarkBorder = "#24283b",
-                    FontFamily = "JetBrains Mono", FontFamilyAr = "Cairo", HeadingFont = "JetBrains Mono",
-                    HeadingSize = 22, BodySize = 13, HeadingWeight = 600,
-                    BorderRadius = 6, BtnRadius = 4, FormWidth = 380, CardPadding = 28, InputHeight = 40, BtnSize = "md",
-                    CustomCss = ".login-card { border-left: 3px solid #7aa2f7; }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 21,
-                CompatibleLayouts = "overlay,immersive",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"tokyo\",\"neon\",\"urban\",\"developer\",\"dark\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Pharma Trust",
-                Slug = "pharma-trust",
-                Description = "Clean pharmaceutical theme with blue-green tones — conveys trust and safety.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "healthcare",
-                AccentColor = "#0891b2",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right", Headline = "Pharma Portal", Subtitle = "Trusted. Compliant. Secure.",
-                    ThemeMode = "split",
-                    Primary = "#0891b2", Secondary = "#0e7490", Background = "#ffffff",
-                    Surface = "#ecfeff", Text = "#164e63", Muted = "#22d3ee",
-                    Border = "#cffafe", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#22d3ee", DarkBackground = "#083344", DarkSurface = "#164e63",
-                    DarkText = "#ecfeff", DarkMuted = "#67e8f9", DarkBorder = "#155e75",
-                    FontFamily = "Inter", FontFamilyAr = "Noto Sans Arabic",
-                    HeadingSize = 28, BodySize = 15, HeadingWeight = 600,
-                    BorderRadius = 10, BtnRadius = 8, FormWidth = 420, CardPadding = 36, InputHeight = 48, BtnSize = "lg",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 22,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"pharma\",\"healthcare\",\"trust\",\"blue\",\"clean\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Fintech Pro",
-                Slug = "fintech-pro",
-                Description = "Sleek fintech theme with real-time data aesthetics.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "finance",
-                AccentColor = "#0ea5e9",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-left", Headline = "Fintech Dashboard", Subtitle = "Real-time access",
-                    ThemeMode = "unified",
-                    Primary = "#0ea5e9", Secondary = "#0284c7", Background = "#020617",
-                    Surface = "#0f172a", Text = "#e0f2fe", Muted = "#38bdf8",
-                    Border = "#1e293b", Error = "#f87171", Success = "#4ade80",
-                    DarkPrimary = "#38bdf8", DarkBackground = "#010409", DarkSurface = "#020617",
-                    DarkText = "#f0f9ff", DarkMuted = "#7dd3fc", DarkBorder = "#0f172a",
-                    FontFamily = "Inter", FontFamilyAr = "Cairo", HeadingFont = "Inter",
-                    HeadingSize = 26, BodySize = 13, HeadingWeight = 600,
-                    BorderRadius = 8, BtnRadius = 6, FormWidth = 400, CardPadding = 32, InputHeight = 44,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 23,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"fintech\",\"data\",\"modern\",\"sleek\"]",
-            },
-
-            // ─── EDITION-GATED THEMES (Tier 3 — Enterprise) ────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Federal Compliance",
-                Slug = "federal-compliance",
-                Description = "FedRAMP-styled theme with maximum accessibility and compliance messaging.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "government",
-                AccentColor = "#1e3a5f",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "centered", Headline = "Federal Access", Subtitle = "Authorized use only",
-                    ThemeMode = "split",
-                    Primary = "#1e3a5f", Secondary = "#1e40af", Background = "#ffffff",
-                    Surface = "#f8fafc", Text = "#0f172a", Muted = "#64748b",
-                    Border = "#e2e8f0", Error = "#dc2626", Success = "#16a34a",
-                    DarkPrimary = "#60a5fa", DarkBackground = "#0f172a", DarkSurface = "#1e293b",
-                    DarkText = "#f1f5f9", DarkMuted = "#94a3b8", DarkBorder = "#334155",
-                    FontFamily = "Inter", FontFamilyAr = "Noto Sans Arabic",
-                    HeadingSize = 24, BodySize = 15, HeadingWeight = 600,
-                    BorderRadius = 6, BtnRadius = 4, FormWidth = 460, CardPadding = 40, InputHeight = 48, BtnSize = "lg",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 3,
-                DisplayOrder = 24,
-                CompatibleLayouts = "centered,split-right",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                HasContentBlocks = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"federal\",\"compliance\",\"accessible\",\"government\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Banking Vault",
-                Slug = "banking-vault",
-                Description = "Ultra-secure banking aesthetic with muted tones and trust indicators.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                TargetIndustry = "finance",
-                AccentColor = "#0f172a",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right", Headline = "Secure Banking", Subtitle = "Your assets, protected",
-                    ThemeMode = "split",
-                    Primary = "#0f172a", Secondary = "#1e293b", Background = "#ffffff",
-                    Surface = "#f8fafc", Text = "#020617", Muted = "#334155",
-                    Border = "#e2e8f0", Error = "#dc2626", Success = "#16a34a",
-                    DarkPrimary = "#94a3b8", DarkBackground = "#020617", DarkSurface = "#0f172a",
-                    DarkText = "#f8fafc", DarkMuted = "#64748b", DarkBorder = "#1e293b",
-                    FontFamily = "Manrope", FontFamilyAr = "Noto Kufi Arabic", HeadingFont = "Manrope",
-                    HeadingSize = 26, BodySize = 14, HeadingWeight = 700,
-                    BorderRadius = 6, BtnRadius = 4, FormWidth = 440, CardPadding = 40, InputHeight = 48, BtnSize = "lg",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 3,
-                DisplayOrder = 25,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                HasContentBlocks = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"banking\",\"vault\",\"secure\",\"trust\",\"finance\"]",
-            },
-
-            // ─── EDITION-GATED + ALSO BUYABLE (Dual-Access) ────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Studio Gradient",
-                Slug = "studio-gradient",
-                Description = "Design studio gradient theme — included in Tier 2+ or purchasable individually.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#c026d3",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "gradient-wave", Headline = "Creative Studio", Subtitle = "Design without limits",
-                    ThemeMode = "unified",
-                    Primary = "#c026d3", Secondary = "#a21caf", Background = "#fdf4ff",
-                    Surface = "#fae8ff", Text = "#4a044e", Muted = "#e879f9",
-                    Border = "#f5d0fe", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#e879f9", DarkBackground = "#2e0536", DarkSurface = "#4a044e",
-                    DarkText = "#fae8ff", DarkMuted = "#d946ef", DarkBorder = "#701a75",
-                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Cairo",
-                    HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
-                    BgType = "gradient", BgGradientDirection = "135deg",
-                    BgGradientFrom = "#fdf4ff", BgGradientTo = "#fce7f3",
-                    BorderRadius = 20, BtnRadius = 16, FormWidth = 380, CardPadding = 32, InputHeight = 44,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                IsAlsoBuyable = true,
-                Price = 29.00m,
-                PriceCurrency = "USD",
-                DisplayOrder = 26,
-                CompatibleLayouts = "gradient-wave,immersive,overlay",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"gradient\",\"studio\",\"creative\",\"purple\",\"design\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Sapphire Lux",
-                Slug = "sapphire-lux",
-                Description = "Premium sapphire blue with gold accents — luxury meets technology.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                AccentColor = "#1e40af",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "magazine", Headline = "Sapphire Portal", Subtitle = "Luxury redefined",
-                    ThemeMode = "unified",
-                    Primary = "#1e40af", Secondary = "#fbbf24", Background = "#0f172a",
-                    Surface = "#1e293b", Text = "#dbeafe", Muted = "#3b82f6",
-                    Border = "#334155", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#3b82f6", DarkBackground = "#020617", DarkSurface = "#0f172a",
-                    DarkText = "#dbeafe", DarkMuted = "#60a5fa", DarkBorder = "#1e293b",
-                    FontFamily = "Inter", FontFamilyAr = "Amiri",
-                    HeadingFont = "Playfair Display", HeadingSize = 32, BodySize = 14,
-                    HeadingWeight = 400, BodyWeight = 400,
-                    BorderRadius = 4, BtnRadius = 2, FormWidth = 420, CardPadding = 40, InputHeight = 46,
-                    CustomCss = ".login-card { border-bottom: 2px solid #fbbf24; }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                IsAlsoBuyable = true,
-                Price = 49.00m,
-                PriceCurrency = "USD",
-                DisplayOrder = 27,
-                IsFeatured = true,
-                CompatibleLayouts = "magazine,split-right,overlay",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"sapphire\",\"luxury\",\"gold\",\"premium\",\"corporate\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Emerald Kingdom",
-                Slug = "emerald-kingdom",
-                Description = "Rich emerald green with gold — regal and distinctive.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                AccentColor = "#059669",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right", Headline = "Royal Access", Subtitle = "Distinguished by design",
-                    ThemeMode = "unified",
-                    Primary = "#059669", Secondary = "#f59e0b", Background = "#022c22",
-                    Surface = "#064e3b", Text = "#ecfdf5", Muted = "#34d399",
-                    Border = "#065f46", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#34d399", DarkBackground = "#011a14", DarkSurface = "#022c22",
-                    DarkText = "#ecfdf5", DarkMuted = "#6ee7b7", DarkBorder = "#064e3b",
-                    FontFamily = "Inter", FontFamilyAr = "Amiri",
-                    HeadingFont = "Playfair Display", HeadingSize = 32, BodySize = 14,
-                    HeadingWeight = 400,
-                    BorderRadius = 4, BtnRadius = 2, FormWidth = 420, CardPadding = 40, InputHeight = 46,
-                    CustomCss = ".login-card { border-left: 3px solid #f59e0b; }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 3,
-                IsAlsoBuyable = true,
-                Price = 59.00m,
-                PriceCurrency = "USD",
-                DisplayOrder = 28,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"emerald\",\"green\",\"gold\",\"regal\",\"premium\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Crimson Elite",
-                Slug = "crimson-elite",
-                Description = "Bold crimson and dark steel — commanding and authoritative.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                AccentColor = "#dc2626",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-left", Headline = "Command Center", Subtitle = "Authority at your fingertips",
-                    ThemeMode = "unified",
-                    Primary = "#dc2626", Secondary = "#b91c1c", Background = "#1c1917",
-                    Surface = "#292524", Text = "#fef2f2", Muted = "#f87171",
-                    Border = "#44403c", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#f87171", DarkBackground = "#0c0a09", DarkSurface = "#1c1917",
-                    DarkText = "#fef2f2", DarkMuted = "#fca5a5", DarkBorder = "#292524",
-                    FontFamily = "Inter", FontFamilyAr = "Cairo",
-                    HeadingSize = 30, BodySize = 14, HeadingWeight = 700,
-                    BorderRadius = 6, BtnRadius = 4, FormWidth = 400, CardPadding = 36, InputHeight = 46,
-                    CustomCss = ".login-card { border-top: 3px solid #dc2626; }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                IsAlsoBuyable = true,
-                Price = 39.00m,
-                PriceCurrency = "USD",
-                DisplayOrder = 29,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"crimson\",\"red\",\"bold\",\"elite\",\"commanding\"]",
-            },
-
-            // ─── STANDALONE-ONLY THEMES (Purchase Required) ────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Diamond Black",
-                Slug = "diamond-black",
-                Description = "Ultra-premium all-black with diamond-cut geometric accents.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#e5e5e5",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "immersive", Headline = "Black Diamond", Subtitle = "Luxury in every pixel",
-                    ThemeMode = "unified",
-                    Primary = "#e5e5e5", Secondary = "#d4d4d4", Background = "#000000",
-                    Surface = "#0a0a0a", Text = "#fafafa", Muted = "#a3a3a3",
-                    Border = "#171717", Error = "#f87171", Success = "#4ade80",
-                    DarkPrimary = "#e5e5e5", DarkBackground = "#000000", DarkSurface = "#0a0a0a",
-                    DarkText = "#fafafa", DarkMuted = "#a3a3a3", DarkBorder = "#171717",
-                    FontFamily = "Inter", FontFamilyAr = "Amiri",
-                    HeadingFont = "Playfair Display", HeadingSize = 36, BodySize = 14,
-                    HeadingWeight = 300,
-                    BorderRadius = 0, BtnRadius = 0, FormWidth = 400, CardPadding = 44, ElementGap = 20, InputHeight = 48,
-                    CustomCss = ".login-card { border: 1px solid rgba(229,229,229,0.08); box-shadow: 0 0 100px rgba(255,255,255,0.03); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.StandaloneOnly,
-                Price = 79.00m,
-                PriceCurrency = "USD",
-                DisplayOrder = 30,
-                IsFeatured = true,
-                CompatibleLayouts = "immersive,overlay,fullscreen",
-                HasDarkMode = true,
-                HasAccessibilityPreset = false,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"diamond\",\"black\",\"premium\",\"luxury\",\"geometric\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Holographic",
-                Slug = "holographic",
-                Description = "Futuristic holographic gradient with iridescent effects.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                TargetIndustry = "tech",
-                AccentColor = "#ec4899",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "gradient-wave", Headline = "Welcome to Tomorrow", Subtitle = "The future is here",
-                    ThemeMode = "unified",
-                    Primary = "#ec4899", Secondary = "#8b5cf6", Background = "#0f0a2e",
-                    Surface = "#1a1040", Text = "#fce7f3", Muted = "#f472b6",
-                    Border = "#2e1065", Error = "#f87171", Success = "#4ade80",
-                    DarkPrimary = "#f472b6", DarkBackground = "#050318", DarkSurface = "#0f0a2e",
-                    DarkText = "#fce7f3", DarkMuted = "#e879f9", DarkBorder = "#1a1040",
-                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Cairo",
-                    HeadingSize = 30, BodySize = 15, HeadingWeight = 800,
-                    BgType = "gradient", BgGradientDirection = "135deg",
-                    BgGradientFrom = "#0f0a2e", BgGradientTo = "#2e1065",
-                    BorderRadius = 20, BtnRadius = 16, FormWidth = 380, CardPadding = 32, InputHeight = 44,
-                    CustomCss = ".login-card { box-shadow: 0 0 60px rgba(236,72,153,0.15), 0 0 120px rgba(139,92,246,0.08); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.StandaloneOnly,
-                Price = 59.00m,
-                PriceCurrency = "USD",
-                DisplayOrder = 31,
-                IsNew = true,
-                CompatibleLayouts = "gradient-wave,immersive,overlay",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"holographic\",\"futuristic\",\"gradient\",\"iridescent\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Marble & Gold",
-                Slug = "marble-and-gold",
-                Description = "Sophisticated marble texture with gold leaf accents — pure luxury.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "corporate",
-                AccentColor = "#b45309",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "magazine", Headline = "Marble & Gold", Subtitle = "Timeless elegance",
-                    ThemeMode = "split",
-                    Primary = "#b45309", Secondary = "#92400e", Background = "#f5f5f4",
-                    Surface = "#fafaf9", Text = "#292524", Muted = "#d97706",
-                    Border = "#e7e5e4", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#d97706", DarkBackground = "#1c1917", DarkSurface = "#292524",
-                    DarkText = "#fafaf9", DarkMuted = "#f59e0b", DarkBorder = "#44403c",
-                    FontFamily = "Cormorant Garamond", FontFamilyAr = "Amiri",
-                    HeadingFont = "Playfair Display", HeadingSize = 34, BodySize = 15,
-                    HeadingWeight = 400, BodyWeight = 400,
-                    BorderRadius = 2, BtnRadius = 0, FormWidth = 420, CardPadding = 44, ElementGap = 20, InputHeight = 48,
-                    CustomCss = ".login-card { border: 1px solid rgba(180,83,9,0.15); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.StandaloneOnly,
-                Price = 99.00m,
-                PriceCurrency = "USD",
-                DisplayOrder = 32,
-                IsFeatured = true,
-                CompatibleLayouts = "magazine,split-right,centered",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"marble\",\"gold\",\"luxury\",\"texture\",\"premium\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Glassmorphism Pro",
-                Slug = "glassmorphism-pro",
-                Description = "Advanced glass morphism with blur effects and frosted panels.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#7c3aed",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "glass-morphism", Headline = "Frosted Glass", Subtitle = "Modern transparency",
-                    ThemeMode = "split",
-                    Primary = "#7c3aed", Secondary = "#6d28d9", Background = "#ffffff",
-                    Surface = "#f5f3ff", Text = "#1e1b4b", Muted = "#a78bfa",
-                    Border = "#ede9fe", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#a78bfa", DarkBackground = "#0f0a2e", DarkSurface = "#1e1b4b",
-                    DarkText = "#f5f3ff", DarkMuted = "#c4b5fd", DarkBorder = "#312e81",
-                    FontFamily = "Inter", FontFamilyAr = "Cairo",
-                    HeadingSize = 28, BodySize = 14, HeadingWeight = 600,
-                    BgType = "gradient", BgGradientDirection = "135deg",
-                    BgGradientFrom = "#f5f3ff", BgGradientTo = "#ede9fe",
-                    BgOverlayEnabled = true, BgBlur = 8,
-                    BorderRadius = 20, BtnRadius = 14, FormWidth = 400, CardPadding = 36, InputHeight = 44,
-                    CustomCss = ".login-card { backdrop-filter: blur(16px); background: rgba(255,255,255,0.7); border: 1px solid rgba(124,58,237,0.1); }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.StandaloneOnly,
-                Price = 49.00m,
-                PriceCurrency = "USD",
-                DisplayOrder = 33,
-                CompatibleLayouts = "glass-morphism,overlay,split-right",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"glass\",\"blur\",\"frosted\",\"modern\",\"creative\"]",
-            },
-
-            // ─── MORE CREATIVE THEMES ───────────────────────────────
-
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Cherry Blossom",
-                Slug = "cherry-blossom",
-                Description = "Soft pink cherry blossom theme — gentle, springtime aesthetics.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#f9a8d4",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-left", Headline = "Sakura Season", Subtitle = "Bloom into your day",
-                    ThemeMode = "split",
-                    Primary = "#f9a8d4", Secondary = "#ec4899", Background = "#fff1f2",
-                    Surface = "#fce7f3", Text = "#831843", Muted = "#f472b6",
-                    Border = "#fda4af", Error = "#ef4444", Success = "#22c55e",
-                    FontFamily = "Plus Jakarta Sans", FontFamilyAr = "Readex Pro",
-                    HeadingSize = 30, BodySize = 14, HeadingWeight = 600,
-                    BgType = "gradient", BgGradientDirection = "to bottom",
-                    BgGradientFrom = "#fff1f2", BgGradientTo = "#fce7f3",
-                    BorderRadius = 24, BtnRadius = 18, FormWidth = 380, CardPadding = 32, InputHeight = 44,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 34,
-                CompatibleLayouts = "*",
-                HasDarkMode = false,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"cherry\",\"blossom\",\"pink\",\"spring\",\"gentle\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Monokai Dark",
-                Slug = "monokai-dark",
-                Description = "Developer-inspired dark theme based on the popular Monokai color scheme.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                TargetIndustry = "tech",
-                AccentColor = "#a6e22e",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "overlay", Headline = "$ login --secure", Subtitle = "monokai.session.init()",
-                    ThemeMode = "unified",
-                    Primary = "#a6e22e", Secondary = "#66d9ef", Background = "#272822",
-                    Surface = "#3e3d32", Text = "#f8f8f2", Muted = "#f92672",
-                    Border = "#49483e", Error = "#f92672", Success = "#a6e22e",
-                    DarkPrimary = "#a6e22e", DarkBackground = "#1e1f1a", DarkSurface = "#272822",
-                    DarkText = "#f8f8f2", DarkMuted = "#fd971f", DarkBorder = "#3e3d32",
-                    FontFamily = "JetBrains Mono", FontFamilyAr = "Cairo", HeadingFont = "JetBrains Mono",
-                    HeadingSize = 20, BodySize = 13, HeadingWeight = 700,
-                    BorderRadius = 2, BtnRadius = 2, FormWidth = 380, CardPadding = 24, ElementGap = 12, InputHeight = 40, BtnSize = "md",
-                    CustomCss = ".login-card { border: 1px solid #49483e; font-variant-ligatures: common-ligatures; }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 1,
-                DisplayOrder = 35,
-                CompatibleLayouts = "overlay,immersive,centered",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"monokai\",\"developer\",\"code\",\"dark\",\"tech\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Nordic Frost",
-                Slug = "nordic-frost",
-                Description = "Scandinavian-inspired winter palette with icy blue tones.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "minimal",
-                AccentColor = "#7dd3fc",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "split-right", Headline = "Northern Welcome", Subtitle = "Crisp, clean, beautiful",
-                    ThemeMode = "split",
-                    Primary = "#7dd3fc", Secondary = "#0284c7", Background = "#f0f9ff",
-                    Surface = "#e0f2fe", Text = "#0c4a6e", Muted = "#38bdf8",
-                    Border = "#bae6fd", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#38bdf8", DarkBackground = "#0c4a6e", DarkSurface = "#075985",
-                    DarkText = "#e0f2fe", DarkMuted = "#7dd3fc", DarkBorder = "#0369a1",
-                    FontFamily = "Inter", FontFamilyAr = "Readex Pro",
-                    HeadingSize = 28, BodySize = 14, HeadingWeight = 500,
-                    BorderRadius = 12, BtnRadius = 8, FormWidth = 400, CardPadding = 36, InputHeight = 46,
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 36,
-                IsNew = true,
-                CompatibleLayouts = "*",
-                HasDarkMode = true,
-                HasAccessibilityPreset = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"nordic\",\"frost\",\"scandinavia\",\"ice\",\"minimal\"]",
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Name = "Terracotta Dusk",
-                Slug = "terracotta-dusk",
-                Description = "Warm Mediterranean terracotta with golden hour aesthetics.",
-                AuthorName = "NEXORA Design Team",
-                Version = "1.0.0",
-                Category = "creative",
-                AccentColor = "#c2410c",
-                ThemeDataJson = BuildFullThemeJson(new ThemeDesign
-                {
-                    Layout = "magazine", Headline = "Golden Hour", Subtitle = "Mediterranean warmth",
-                    ThemeMode = "unified",
-                    Primary = "#c2410c", Secondary = "#f59e0b", Background = "#431407",
-                    Surface = "#7c2d12", Text = "#fed7aa", Muted = "#ea580c",
-                    Border = "#9a3412", Error = "#ef4444", Success = "#22c55e",
-                    DarkPrimary = "#ea580c", DarkBackground = "#1c0a04", DarkSurface = "#431407",
-                    DarkText = "#fed7aa", DarkMuted = "#fb923c", DarkBorder = "#7c2d12",
-                    FontFamily = "Lora", FontFamilyAr = "Amiri",
-                    HeadingFont = "Playfair Display", HeadingSize = 34, BodySize = 15,
-                    HeadingWeight = 400,
-                    BgType = "gradient", BgGradientDirection = "to bottom",
-                    BgGradientFrom = "#431407", BgGradientTo = "#7c2d12",
-                    BorderRadius = 4, BtnRadius = 2, FormWidth = 420, CardPadding = 40, InputHeight = 46,
-                    CustomCss = ".login-card { border-bottom: 2px solid #f59e0b; }",
-                }),
-                ThemeSchemaVersion = 1,
-                IsFree = false,
-                PricingType = ThemePricingType.EditionGated,
-                MinTierLevel = 2,
-                DisplayOrder = 37,
-                CompatibleLayouts = "magazine,split-right,overlay",
-                HasDarkMode = true,
-                IsSystem = true,
-                IsActive = true,
-                PublishedAt = now,
-                TagsJson = "[\"terracotta\",\"dusk\",\"warm\",\"mediterranean\",\"golden\"]",
-            },
+                Layout = "centered",
+                Headline = "> LOGIN_", Subtitle = "ENTER CREDENTIALS TO PROCEED",
+                ThemeMode = "unified",
+                Primary = "#4ade80", Secondary = "#22c55e", Background = "#000000",
+                Surface = "#0a150a", Text = "#4ade80", Muted = "#166534",
+                Border = "#14532d", Error = "#fbbf24", Success = "#4ade80",
+                DarkPrimary = "#86efac", DarkSecondary = "#4ade80",
+                DarkBackground = "#000000", DarkSurface = "#050a05",
+                DarkText = "#86efac", DarkMuted = "#166534", DarkBorder = "#14532d",
+                FontFamily = "VT323", FontFamilyAr = "Cairo",
+                HeadingSize = 28, BodySize = 16, HeadingWeight = 400,
+                BorderRadius = 0, BtnRadius = 0, FormWidth = 440,
+                CardPadding = 32, ElementGap = 16, InputHeight = 44, BtnSize = "lg",
+                CustomCss = "input { font-family: VT323, monospace !important; text-transform: uppercase; } button { font-family: VT323, monospace !important; text-transform: uppercase; letter-spacing: 2px; }",
+                ForgotPassword = new("centered", "> RECOVERY_MODE", "ENTER EMAIL TO INITIATE PASSWORD RESET"),
+                ResetPassword = new("centered", "> NEW_PASSWORD_", "ENTER NEW PASSWORD [MIN 8 CHARS]"),
+            }),
         };
     }
 
-    /// <summary>
-    /// Builds a minimal ThemeDataJson (legacy — kept for reference).
-    /// </summary>
-    private static string BuildThemeJson(
-        string primary, string background, string text, string surface,
-        string muted, string border, string secondary, string error, string success,
-        string fontFamily, string layout)
+    // ── Helper: Build a LoginTheme entity from meta + design ──
+    private static LoginTheme Build(ref int order, DateTime now, ThemeMeta m, ThemeDesign d)
     {
-        return BuildFullThemeJson(new ThemeDesign
+        return new LoginTheme
         {
-            Layout = layout, FontFamily = fontFamily,
-            Primary = primary, Secondary = secondary, Background = background,
-            Surface = surface, Text = text, Muted = muted, Border = border,
-            Error = error, Success = success,
-        });
+            Id = Guid.NewGuid(),
+            Name = m.Name, Slug = m.Slug,
+            Description = m.Desc, LongDescription = m.LongDesc,
+            AuthorName = "NEXORA Design Team", Version = "2.0.0",
+            Category = m.Category, TargetIndustry = m.Industry,
+            AccentColor = m.Accent,
+            ThemeDataJson = BuildFullThemeJson(d),
+            ThemeSchemaVersion = 1,
+            IsFree = m.IsFree,
+            PricingType = m.PricingType,
+            MinTierLevel = m.MinTier,
+            IsAlsoBuyable = m.IsAlsoBuyable,
+            Price = m.Price, PriceCurrency = m.Price.HasValue ? "USD" : null,
+            DisplayOrder = order++,
+            IsFeatured = m.IsFeatured,
+            IsNew = m.IsNew,
+            CompatibleLayouts = "*",
+            HasDarkMode = m.HasDark,
+            HasAccessibilityPreset = m.HasA11y,
+            HasContentBlocks = false,
+            IsSystem = true, IsActive = true,
+            PublishedAt = now,
+            TagsJson = m.Tags,
+        };
     }
 
-    /// <summary>
-    /// Full theme design record — 50+ values for dramatic, unique themes.
-    /// </summary>
-    private record ThemeDesign
+    // ── Meta record (non-design fields) ──
+    private sealed record ThemeMeta
     {
-        // Layout + Copy
+        public string Name { get; init; } = "";
+        public string Slug { get; init; } = "";
+        public string Desc { get; init; } = "";
+        public string LongDesc { get; init; } = "";
+        public string Category { get; init; } = "minimal";
+        public string? Industry { get; init; }
+        public string Accent { get; init; } = "#3b82f6";
+        public string Tags { get; init; } = "[]";
+        public bool IsFree { get; init; } = true;
+        public ThemePricingType PricingType { get; init; } = ThemePricingType.Free;
+        public int MinTier { get; init; } = 0;
+        public bool IsAlsoBuyable { get; init; } = false;
+        public decimal? Price { get; init; }
+        public bool IsFeatured { get; init; } = false;
+        public bool IsNew { get; init; } = false;
+        public bool HasDark { get; init; } = true;
+        public bool HasA11y { get; init; } = false;
+    }
+
+    // ── Per-page override ──
+    private sealed record PageOverride(string Layout, string Headline, string Subtitle);
+
+    // ── Full design record ──
+    private sealed record ThemeDesign
+    {
         public string Layout { get; init; } = "split-right";
         public string Headline { get; init; } = "";
         public string Subtitle { get; init; } = "";
         public string CopyrightText { get; init; } = "";
-        public string ThemeMode { get; init; } = "split"; // "unified" | "split"
+        public string ThemeMode { get; init; } = "split";
 
-        // Light Palette (9)
+        // Light Palette
         public string Primary { get; init; } = "#3b82f6";
         public string Secondary { get; init; } = "#64748b";
         public string Background { get; init; } = "#ffffff";
@@ -1602,7 +1336,7 @@ public static class LoginThemeSeeder
         public string Error { get; init; } = "#ef4444";
         public string Success { get; init; } = "#22c55e";
 
-        // Dark Palette (9)
+        // Dark Palette
         public string DarkPrimary { get; init; } = "";
         public string DarkSecondary { get; init; } = "";
         public string DarkBackground { get; init; } = "#0f172a";
@@ -1649,11 +1383,14 @@ public static class LoginThemeSeeder
 
         // Custom CSS
         public string CustomCss { get; init; } = "";
+
+        // Per-page overrides
+        public PageOverride? ForgotPassword { get; init; }
+        public PageOverride? ResetPassword { get; init; }
     }
 
     /// <summary>
-    /// Builds a rich ThemeDataJson with 50+ design tokens in the format the frontend expects.
-    /// Outputs BOTH the legacy colors/typography/spacing objects AND the tokens map for compatibility.
+    /// Builds rich ThemeDataJson with 50+ tokens + per-page overrides.
     /// </summary>
     private static string BuildFullThemeJson(ThemeDesign d)
     {
@@ -1665,6 +1402,27 @@ public static class LoginThemeSeeder
         var darkBgGradient = d.DarkBgType == "gradient" && !string.IsNullOrEmpty(d.DarkBgGradientFrom)
             ? $"linear-gradient({d.BgGradientDirection}, {d.DarkBgGradientFrom}, {d.DarkBgGradientTo})" : "";
         var css = d.CustomCss.Replace("\"", "\\\"").Replace("\n", "\\n");
+
+        // Build pages JSON
+        var pagesJson = "";
+        if (d.ForgotPassword != null || d.ResetPassword != null)
+        {
+            var parts = new List<string>();
+            if (d.ForgotPassword is { } fp)
+                parts.Add($$"""
+                "forgot-password": { "layout": "{{fp.Layout}}", "headline": "{{fp.Headline}}", "subtitle": "{{fp.Subtitle}}" }
+            """);
+            if (d.ResetPassword is { } rp)
+                parts.Add($$"""
+                "reset-password": { "layout": "{{rp.Layout}}", "headline": "{{rp.Headline}}", "subtitle": "{{rp.Subtitle}}" }
+            """);
+            pagesJson = $$"""
+            ,
+            "pages": {
+                {{string.Join(",\n            ", parts)}}
+            }
+        """;
+        }
 
         return $$"""
         {
@@ -1749,7 +1507,7 @@ public static class LoginThemeSeeder
                 "dark.bg.gradient": "{{darkBgGradient}}",
                 "overlay.opacity": "{{d.BgOverlayOpacity.ToString(System.Globalization.CultureInfo.InvariantCulture)}}",
                 "overlay.color": "{{d.BgOverlayColor}}"
-            }
+            }{{pagesJson}}
         }
         """;
     }
