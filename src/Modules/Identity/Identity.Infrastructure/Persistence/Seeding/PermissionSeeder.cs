@@ -1229,6 +1229,77 @@ public static class PermissionSeeder
                 "حذف سمة",
                 requiredFeature: "Identity.ThemeMarketplace.Enabled"
             ),
+            // ═══ DASHBOARD BUILDER (7 permissions) ═══
+            P(
+                "settings",
+                "dashboard_builder.view",
+                "View the Dashboard Builder in the Customizer Studio to inspect current dashboard settings.",
+                "عرض منشئ لوحة التحكم في استوديو التخصيص لمراجعة إعدادات لوحة التحكم الحالية.",
+                "Dashboard Builder",
+                "View Dashboard Builder",
+                "عرض منشئ لوحة التحكم",
+                requiredFeature: "Identity.DashboardBuilder.Enabled"
+            ),
+            P(
+                "settings",
+                "dashboard_builder.update",
+                "Modify dashboard theme settings including colors, layouts, component styles, and behavior toggles.",
+                "تعديل إعدادات سمة لوحة التحكم بما في ذلك الألوان والتخطيطات وأنماط المكونات ومفاتيح السلوك.",
+                "Dashboard Builder",
+                "Update Dashboard Settings",
+                "تعديل إعدادات لوحة التحكم",
+                requiredFeature: "Identity.DashboardBuilder.Enabled"
+            ),
+            P(
+                "settings",
+                "dashboard_builder.publish",
+                "Publish draft dashboard settings to live, applying them as tenant defaults for all admins.",
+                "نشر مسودة إعدادات لوحة التحكم للعرض المباشر وتطبيقها كإعدادات افتراضية للمستأجر لجميع المشرفين.",
+                "Dashboard Builder",
+                "Publish Dashboard Settings",
+                "نشر إعدادات لوحة التحكم",
+                requiredFeature: "Identity.DashboardBuilder.Enabled"
+            ),
+            P(
+                "settings",
+                "dashboard_builder.admin_override",
+                "Configure which dashboard settings individual admins can override via AllowAdminThemeOverride and path whitelists.",
+                "تكوين إعدادات لوحة التحكم التي يمكن للمشرفين الأفراد تجاوزها عبر السماح بتجاوز سمة المشرف وقوائم المسارات المسموح بها.",
+                "Dashboard Builder",
+                "Configure Admin Overrides",
+                "تكوين تجاوزات المشرفين",
+                requiredFeature: "Identity.DashboardBuilder.AdminOverride.Enabled"
+            ),
+            P(
+                "settings",
+                "dashboard_builder.presets",
+                "Browse and apply dashboard presets from the preset gallery.",
+                "تصفح وتطبيق إعدادات لوحة التحكم المسبقة من معرض الإعدادات المسبقة.",
+                "Dashboard Builder",
+                "Use Dashboard Presets",
+                "استخدام الإعدادات المسبقة",
+                requiredFeature: "Identity.DashboardBuilder.Presets.Enabled"
+            ),
+            P(
+                "settings",
+                "dashboard_builder.save_presets",
+                "Save the current dashboard configuration as a reusable custom preset.",
+                "حفظ تكوين لوحة التحكم الحالي كإعداد مسبق مخصص قابل لإعادة الاستخدام.",
+                "Dashboard Builder",
+                "Save Custom Presets",
+                "حفظ الإعدادات المسبقة المخصصة",
+                requiredFeature: "Identity.DashboardBuilder.Presets.Enabled"
+            ),
+            P(
+                "settings",
+                "dashboard_builder.export",
+                "Export dashboard settings as JSON and import external configurations.",
+                "تصدير إعدادات لوحة التحكم بصيغة JSON واستيراد تكوينات خارجية.",
+                "Dashboard Builder",
+                "Export/Import Settings",
+                "تصدير/استيراد الإعدادات",
+                requiredFeature: "Identity.DashboardBuilder.ExportImport.Enabled"
+            ),
         };
 
     // ── Helper ──
