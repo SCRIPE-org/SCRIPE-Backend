@@ -527,7 +527,139 @@ public static class FeatureSeeder
                 "Modules",
                 195
             ),
-            // ═══════════════════════════════════════════════════════════════
+            // ── Dashboard Builder ──
+            F(
+                "Identity.DashboardBuilder.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Enable full dashboard builder in Customizer Studio (54+ settings across layouts, colors, components)",
+                "Dashboard Builder",
+                "منشئ لوحة المعلومات",
+                "Modules",
+                196
+            ),
+            F(
+                "Identity.DashboardBuilder.MaxLayouts",
+                FeatureValueType.Numeric,
+                "8",
+                "Identity",
+                "Number of layout templates accessible (-1 = all 48, 0 = none)",
+                "Max Dashboard Layouts",
+                "الحد الأقصى لتخطيطات لوحة المعلومات",
+                "Quotas",
+                197
+            ),
+            F(
+                "Identity.DashboardBuilder.CustomColors.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow custom hex color pickers for primary, secondary, and background colors",
+                "Custom Colors",
+                "ألوان مخصصة",
+                "Modules",
+                198
+            ),
+            F(
+                "Identity.DashboardBuilder.Gradients.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow gradient background mode with direction and theme selection",
+                "Gradient Backgrounds",
+                "خلفيات متدرجة",
+                "Modules",
+                199
+            ),
+            F(
+                "Identity.DashboardBuilder.ComponentStyles.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow component style customization (table, button, input, badge, modal, tooltip, etc.)",
+                "Component Styles",
+                "أنماط المكونات",
+                "Modules",
+                200
+            ),
+            F(
+                "Identity.DashboardBuilder.HoverEffects.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow hover effect type and intensity configuration",
+                "Hover Effects",
+                "تأثيرات التمرير",
+                "Modules",
+                201
+            ),
+            F(
+                "Identity.DashboardBuilder.AdminOverride.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow tenants to toggle AllowAdminThemeOverride for per-admin customization",
+                "Admin Override Control",
+                "تحكم تجاوز المشرف",
+                "Security",
+                202
+            ),
+            F(
+                "Identity.DashboardBuilder.AdminOverride.PathControl",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow fine-grained path-based whitelist for admin setting overrides",
+                "Admin Override Paths",
+                "مسارات تجاوز المشرف",
+                "Security",
+                203
+            ),
+            F(
+                "Identity.DashboardBuilder.Presets.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Access to dashboard preset gallery with 20+ curated presets",
+                "Dashboard Presets",
+                "قوالب لوحة المعلومات",
+                "Modules",
+                204
+            ),
+            F(
+                "Identity.DashboardBuilder.Presets.MaxSaved",
+                FeatureValueType.Numeric,
+                "0",
+                "Identity",
+                "Max custom presets a tenant can save (-1 = unlimited, 0 = none)",
+                "Max Saved Presets",
+                "الحد الأقصى للقوالب المحفوظة",
+                "Quotas",
+                205
+            ),
+            F(
+                "Identity.DashboardBuilder.ExportImport.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow JSON export/import of dashboard configuration",
+                "Export/Import Config",
+                "تصدير/استيراد الإعدادات",
+                "Modules",
+                206
+            ),
+            F(
+                "Identity.DashboardBuilder.LogoCustomization.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Identity",
+                "Allow logo type, animation, and size customization",
+                "Logo Customization",
+                "تخصيص الشعار",
+                "Modules",
+                207
+            ),
             //  TENANCY MODULE
             //  Controllers: TenantsController
             // ═══════════════════════════════════════════════════════════════

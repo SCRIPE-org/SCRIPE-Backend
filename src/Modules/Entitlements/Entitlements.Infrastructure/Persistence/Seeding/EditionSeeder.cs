@@ -345,6 +345,19 @@ public static class EditionSeeder
             ["Identity.Dashboard.ExportReports.Enabled"] = "false",
             // ── Identity: Theme Marketplace ──
             ["Identity.ThemeMarketplace.Enabled"] = "false",
+            // ── Identity: Dashboard Builder (all off for free) ──
+            ["Identity.DashboardBuilder.Enabled"] = "false",
+            ["Identity.DashboardBuilder.MaxLayouts"] = "0",
+            ["Identity.DashboardBuilder.CustomColors.Enabled"] = "false",
+            ["Identity.DashboardBuilder.Gradients.Enabled"] = "false",
+            ["Identity.DashboardBuilder.ComponentStyles.Enabled"] = "false",
+            ["Identity.DashboardBuilder.HoverEffects.Enabled"] = "false",
+            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "false",
+            ["Identity.DashboardBuilder.AdminOverride.PathControl"] = "false",
+            ["Identity.DashboardBuilder.Presets.Enabled"] = "false",
+            ["Identity.DashboardBuilder.Presets.MaxSaved"] = "0",
+            ["Identity.DashboardBuilder.ExportImport.Enabled"] = "false",
+            ["Identity.DashboardBuilder.LogoCustomization.Enabled"] = "false",
 
             // ── Tenancy (minimal — can only exist, no hierarchy) ──
             ["Tenancy.Enabled"] = "true",
@@ -452,6 +465,19 @@ public static class EditionSeeder
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
             // ── Identity: Theme Marketplace ──
             ["Identity.ThemeMarketplace.Enabled"] = "true",
+            // ── Identity: Dashboard Builder (moderate — core features, limited presets) ──
+            ["Identity.DashboardBuilder.Enabled"] = "true",
+            ["Identity.DashboardBuilder.MaxLayouts"] = "8",
+            ["Identity.DashboardBuilder.CustomColors.Enabled"] = "false",
+            ["Identity.DashboardBuilder.Gradients.Enabled"] = "false",
+            ["Identity.DashboardBuilder.ComponentStyles.Enabled"] = "true",
+            ["Identity.DashboardBuilder.HoverEffects.Enabled"] = "false",
+            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "true",
+            ["Identity.DashboardBuilder.AdminOverride.PathControl"] = "false",
+            ["Identity.DashboardBuilder.Presets.Enabled"] = "true",
+            ["Identity.DashboardBuilder.Presets.MaxSaved"] = "3",
+            ["Identity.DashboardBuilder.ExportImport.Enabled"] = "false",
+            ["Identity.DashboardBuilder.LogoCustomization.Enabled"] = "false",
 
             // ── Tenancy ──
             ["Tenancy.Enabled"] = "true",
@@ -559,6 +585,19 @@ public static class EditionSeeder
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
             // ── Identity: Theme Marketplace ──
             ["Identity.ThemeMarketplace.Enabled"] = "true",
+            // ── Identity: Dashboard Builder (full — everything enabled, unlimited) ──
+            ["Identity.DashboardBuilder.Enabled"] = "true",
+            ["Identity.DashboardBuilder.MaxLayouts"] = "-1",
+            ["Identity.DashboardBuilder.CustomColors.Enabled"] = "true",
+            ["Identity.DashboardBuilder.Gradients.Enabled"] = "true",
+            ["Identity.DashboardBuilder.ComponentStyles.Enabled"] = "true",
+            ["Identity.DashboardBuilder.HoverEffects.Enabled"] = "true",
+            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "true",
+            ["Identity.DashboardBuilder.AdminOverride.PathControl"] = "true",
+            ["Identity.DashboardBuilder.Presets.Enabled"] = "true",
+            ["Identity.DashboardBuilder.Presets.MaxSaved"] = "-1",
+            ["Identity.DashboardBuilder.ExportImport.Enabled"] = "true",
+            ["Identity.DashboardBuilder.LogoCustomization.Enabled"] = "true",
 
             // ── Tenancy ──
             ["Tenancy.Enabled"] = "true",
