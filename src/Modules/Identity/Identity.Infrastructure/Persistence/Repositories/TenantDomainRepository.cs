@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -21,9 +22,9 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         return await AsNoTracking()
             .Include(d => d.Tenant)
                 .ThenInclude(t => t.Settings)
-            .FirstOrDefaultAsync(d =>
-                d.Domain.ToLower() == normalized
-                && !d.Tenant.IsDeleted, ct);
+            .Where(new TenantDomainByDomainSpec(domain))
+            .Where(d => !d.Tenant.IsDeleted)
+            .FirstOrDefaultAsync(ct);
     }
 
     /// <inheritdoc />
@@ -31,7 +32,7 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         Guid tenantId, CancellationToken ct = default)
     {
         return await AsNoTracking()
-            .Where(d => d.TenantId == tenantId)
+            .Where(new TenantDomainByTenantSpec(tenantId))
             .OrderByDescending(d => d.IsPrimary)
             .ThenBy(d => d.CreatedAt)
             .ToListAsync(ct);
@@ -41,17 +42,22 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     public async Task<bool> DomainExistsAsync(
         string domain, Guid? excludeId = null, CancellationToken ct = default)
     {
-        var normalized = domain.Trim().ToLowerInvariant();
-        return await AsNoTracking()
-            .AnyAsync(d =>
-                d.Domain.ToLower() == normalized
-                && (!excludeId.HasValue || d.Id != excludeId.Value), ct);
+        var query = AsNoTracking()
+            .Where(new TenantDomainByDomainSpec(domain));
+
+        if (excludeId.HasValue)
+        {
+            query = query.Where(d => d.Id != excludeId.Value);
+        }
+
+        return await query.AnyAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<int> CountCustomDomainsAsync(Guid tenantId, CancellationToken ct = default)
     {
         return await AsNoTracking()
-            .CountAsync(d => d.TenantId == tenantId && d.Type == "custom", ct);
+            .Where(new TenantDomainCustomByTenantSpec(tenantId))
+            .CountAsync(ct);
     }
 }

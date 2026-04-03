@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Specifications;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,7 +25,7 @@ public class FeatureOverrideRepository
         return await AsNoTracking()
             .Include(o => o.Feature)
             .Include(o => o.CostAdjustment)
-            .Where(o => o.TenantId == tenantId && !o.IsDeleted)
+            .Where(new OverrideByTenantSpec(tenantId))
             .OrderBy(o => o.Feature.Name)
             .ToListAsync(ct);
     }
@@ -45,10 +46,8 @@ public class FeatureOverrideRepository
         return await query
             .Include(o => o.Feature)
             .Include(o => o.CostAdjustment)
-            .FirstOrDefaultAsync(
-                o => o.TenantId == tenantId && o.FeatureId == featureId,
-                ct
-            );
+            .Where(new OverrideByTenantAndFeatureSpec(tenantId, featureId))
+            .FirstOrDefaultAsync(ct);
     }
 
     /// <summary>
@@ -76,7 +75,7 @@ public class FeatureOverrideRepository
         // IMPORTANT: Do NOT use AsNoTracking — we need EF to track the changes
         var overrides = await DbSet
             .Include(o => o.CostAdjustment)
-            .Where(o => o.TenantId == tenantId && !o.IsDeleted)
+            .Where(new OverrideByTenantSpec(tenantId))
             .ToListAsync(ct);
 
         var now = DateTime.UtcNow;
@@ -121,4 +120,3 @@ public class FeatureOverrideRepository
         return deletedOverrides.Count;
     }
 }
-

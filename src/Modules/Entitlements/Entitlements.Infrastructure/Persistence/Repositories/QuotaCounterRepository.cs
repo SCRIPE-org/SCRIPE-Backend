@@ -1,5 +1,6 @@
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Specifications;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -27,10 +28,9 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         CancellationToken ct = default
     )
     {
-        return await _db.QuotaCounters.FirstOrDefaultAsync(
-            q => q.TenantId == tenantId && q.ResourceType == resourceType && !q.IsDeleted,
-            ct
-        );
+        return await _db.QuotaCounters
+            .Where(new QuotaByTenantAndResourceSpec(tenantId, resourceType))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<QuotaCounter>> GetByTenantAsync(
@@ -38,8 +38,8 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .QuotaCounters.Where(q => q.TenantId == tenantId && !q.IsDeleted)
+        return await _db.QuotaCounters
+            .Where(new QuotaByTenantSpec(tenantId))
             .ToListAsync(ct);
     }
 
@@ -49,12 +49,8 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .QuotaCounters.Where(q =>
-                q.PoolRootTenantId == poolRootTenantId
-                && q.ResourceType == resourceType
-                && !q.IsDeleted
-            )
+        return await _db.QuotaCounters
+            .Where(new QuotaByPoolRootSpec(poolRootTenantId, resourceType))
             .SumAsync(q => q.Used + q.Reserved, ct);
     }
 

@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -101,7 +102,8 @@ public class IdentityProviderRepository
             // ONLY tenant-configured providers, no global fallback
             return await AsNoTracking()
                 .Where(enabledFilter)
-                .Where(ip => ip.IsActive && ip.TenantId == tenantId)
+                .Where(new IdentityProviderByTenantSpec(tenantId.Value))
+                .Where(ip => ip.IsActive)
                 .OrderBy(ip => ip.DisplayOrder)
                 .ThenBy(ip => ip.Name)
                 .ToListAsync(ct);
@@ -126,12 +128,7 @@ public class IdentityProviderRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLower();
-            query = query.Where(ip =>
-                ip.Name.ToLower().Contains(term)
-                || ip.Slug.ToLower().Contains(term)
-                || (ip.Authority != null && ip.Authority.ToLower().Contains(term))
-            );
+            query = query.Where(new IdentityProviderSearchSpec(search));
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -148,6 +145,8 @@ public class IdentityProviderRepository
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking().CountAsync(ip => ip.TenantId == tenantId, ct);
+        return await AsNoTracking()
+            .Where(new IdentityProviderByTenantSpec(tenantId))
+            .CountAsync(ct);
     }
 }

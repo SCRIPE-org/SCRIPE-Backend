@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -55,12 +56,7 @@ public class OAuthApplicationRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLower();
-            query = query.Where(oa =>
-                oa.DisplayName.ToLower().Contains(term)
-                || oa.ClientId.ToLower().Contains(term)
-                || (oa.Description != null && oa.Description.ToLower().Contains(term))
-            );
+            query = query.Where(new OAuthAppSearchSpec(search));
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -76,6 +72,8 @@ public class OAuthApplicationRepository
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking().CountAsync(oa => oa.TenantId == tenantId, ct);
+        return await AsNoTracking()
+            .Where(new OAuthAppByTenantSpec(tenantId))
+            .CountAsync(ct);
     }
 }

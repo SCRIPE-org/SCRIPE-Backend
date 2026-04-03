@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -24,10 +25,8 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
         return await AsNoTracking()
             .Include(e => e.Admin)
             .Include(e => e.User)
-            .FirstOrDefaultAsync(
-                e => e.ProviderName == providerName && e.ProviderKey == providerKey,
-                ct
-            );
+            .Where(new ExternalLoginByProviderSpec(providerName, providerKey))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<ExternalLogin>> GetByAdminIdAsync(
@@ -37,7 +36,7 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
     {
         return await AsNoTracking()
             .Include(e => e.IdentityProvider)
-            .Where(e => e.AdminId == adminId)
+            .Where(new ExternalLoginByAdminSpec(adminId))
             .OrderByDescending(e => e.LinkedAt)
             .ToListAsync(ct);
     }
@@ -49,7 +48,7 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
     {
         return await AsNoTracking()
             .Include(e => e.IdentityProvider)
-            .Where(e => e.UserId == userId)
+            .Where(new ExternalLoginByUserSpec(userId))
             .OrderByDescending(e => e.LinkedAt)
             .ToListAsync(ct);
     }
@@ -61,7 +60,8 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
     )
     {
         return await AsNoTracking()
-            .FirstOrDefaultAsync(e => e.AdminId == adminId && e.ProviderName == providerName, ct);
+            .Where(new ExternalLoginByAdminAndProviderSpec(adminId, providerName))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<ExternalLogin?> GetByUserAndProviderAsync(
@@ -70,17 +70,22 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
         CancellationToken ct = default
     )
     {
+        // No dedicated spec for user+provider combo (rare query) — inline is acceptable
         return await AsNoTracking()
             .FirstOrDefaultAsync(e => e.UserId == userId && e.ProviderName == providerName, ct);
     }
 
     public async Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default)
     {
-        return await AsNoTracking().CountAsync(e => e.AdminId == adminId, ct);
+        return await AsNoTracking()
+            .Where(new ExternalLoginByAdminSpec(adminId))
+            .CountAsync(ct);
     }
 
     public async Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default)
     {
-        return await AsNoTracking().CountAsync(e => e.UserId == userId, ct);
+        return await AsNoTracking()
+            .Where(new ExternalLoginByUserSpec(userId))
+            .CountAsync(ct);
     }
 }
