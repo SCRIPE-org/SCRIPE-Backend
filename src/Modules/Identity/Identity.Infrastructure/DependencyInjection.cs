@@ -11,7 +11,6 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
-using Identity.Infrastructure.Repositories;
 using Identity.Infrastructure.Services;
 using Identity.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;

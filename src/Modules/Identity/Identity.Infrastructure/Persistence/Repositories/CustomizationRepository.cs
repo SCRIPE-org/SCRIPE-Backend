@@ -1,13 +1,12 @@
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Identity.Infrastructure.Repositories;
+namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Repository for customization system operations.
-/// Handles SettingsAuditLog, SystemSettings, and admin settings queries.
+/// Handles SettingsAuditLog, SystemSettings, and DashboardPreset queries.
 /// </summary>
 public class CustomizationRepository : ICustomizationRepository
 {
@@ -123,4 +122,3 @@ public class CustomizationRepository : ICustomizationRepository
             .CountAsync(p => p.TenantId == tenantId && !p.IsDeleted && !p.IsSystem, ct);
     }
 }
-

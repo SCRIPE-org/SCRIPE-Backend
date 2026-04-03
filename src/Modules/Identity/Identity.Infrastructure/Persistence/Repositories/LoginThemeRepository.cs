@@ -1,9 +1,8 @@
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Identity.Infrastructure.Repositories;
+namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// EF Core implementation of ILoginThemeRepository.
@@ -108,8 +107,6 @@ public class LoginThemeRepository : ILoginThemeRepository
             query = query.Where(t =>
                 t.PricingType == Identity.Domain.Enums.ThemePricingType.Free ||
                 (t.PricingType == Identity.Domain.Enums.ThemePricingType.EditionGated && t.MinTierLevel <= tier));
-            // Note: StandaloneOnly + purchased themes are resolved in the handler, not here.
-            // This filter just narrows to edition-included themes.
         }
 
         // ── Apply sorting ──

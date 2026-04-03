@@ -1,10 +1,8 @@
-using System.Text.Json;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Identity.Infrastructure.Repositories;
+namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// EF Core implementation of IWebhookRepository.
