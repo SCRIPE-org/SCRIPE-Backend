@@ -81,4 +81,46 @@ public class CustomizationRepository : ICustomizationRepository
             _dbContext.SystemSettings.Update(existing);
         }
     }
+
+    // ─── Dashboard Presets ──────────────────────────────
+
+    public async Task<IReadOnlyList<DashboardPreset>> GetDashboardPresetsAsync(
+        Guid? tenantId, CancellationToken ct = default)
+    {
+        // Return system presets + tenant-owned presets (if tenant is specified)
+        return await _dbContext.DashboardPresets
+            .Where(p => !p.IsDeleted && p.IsActive &&
+                        (p.IsSystem || p.TenantId == tenantId))
+            .OrderBy(p => p.DisplayOrder)
+            .ThenBy(p => p.Name)
+            .AsNoTracking()
+            .ToListAsync(ct);
+    }
+
+    public async Task<DashboardPreset?> GetDashboardPresetByIdAsync(
+        Guid id, CancellationToken ct = default)
+    {
+        return await _dbContext.DashboardPresets
+            .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted, ct);
+    }
+
+    public async Task AddDashboardPresetAsync(DashboardPreset preset, CancellationToken ct = default)
+    {
+        await _dbContext.DashboardPresets.AddAsync(preset, ct);
+    }
+
+    public void DeleteDashboardPreset(DashboardPreset preset)
+    {
+        // Soft delete via AuditableEntity
+        preset.IsDeleted = true;
+        preset.DeletedAt = DateTime.UtcNow;
+        _dbContext.DashboardPresets.Update(preset);
+    }
+
+    public async Task<int> CountTenantPresetsAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        return await _dbContext.DashboardPresets
+            .CountAsync(p => p.TenantId == tenantId && !p.IsDeleted && !p.IsSystem, ct);
+    }
 }
+

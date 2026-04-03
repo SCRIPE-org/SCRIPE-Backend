@@ -52,6 +52,10 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<ThemeApplyLog> ThemeApplyLogs => Set<ThemeApplyLog>();
     public DbSet<LoginThemePurchase> LoginThemePurchases => Set<LoginThemePurchase>();
 
+    // Dashboard Builder
+    public DbSet<DashboardPreset> DashboardPresets => Set<DashboardPreset>();
+
+
     // User Groups
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
     public DbSet<AdminUserGroup> AdminUserGroups => Set<AdminUserGroup>();

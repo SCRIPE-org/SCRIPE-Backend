@@ -71,6 +71,9 @@ public class DatabaseSeeder : IHostedService
         // 6. Login Themes — seed once (only if table is empty)
         await LoginThemeSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
 
+        // 7. Dashboard Presets — seed once (only if table is empty)
+        await DashboardPresetSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
+
         // 6. Dev-only seeder — DISABLED (uncomment to seed massive dev data)
         // if (_environment.IsDevelopment())
         // {

@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.TenantDomain;
@@ -868,5 +869,95 @@ public class TenantsController : ControllerBase
         return result.IsSuccess
             ? Ok(new { url = result.Value })
             : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // DASHBOARD PRESETS (M11 Dashboard Builder)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Get all dashboard presets visible to the current tenant (system + tenant-owned).
+    /// </summary>
+    [HttpGet("my/dashboard-presets")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(typeof(List<DashboardPresetListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDashboardPresets()
+    {
+        var query = new Identity.Application.Commands.DashboardPreset.GetDashboardPresetsQuery();
+        var result = await _mediator.Send(query);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Save the current tenant's dashboard theme as a named preset.
+    /// </summary>
+    [HttpPost("my/dashboard-presets/save")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SaveDashboardPreset([FromBody] SaveDashboardPresetRequest request)
+    {
+        var command = new Identity.Application.Commands.DashboardPreset.SaveDashboardPresetCommand(
+            request.Name,
+            request.Description,
+            request.Category,
+            request.AccentColor,
+            request.TagsJson);
+
+        var result = await _mediator.Send(command);
+        return result.IsSuccess
+            ? Ok(new { id = result.Value })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Apply a dashboard preset to the current tenant's dashboard settings.
+    /// </summary>
+    [HttpPost("my/dashboard-presets/apply")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ApplyDashboardPreset([FromBody] ApplyDashboardPresetRequest request)
+    {
+        var command = new Identity.Application.Commands.DashboardPreset.ApplyDashboardPresetCommand(
+            request.PresetId);
+
+        var result = await _mediator.Send(command);
+        if (!result.IsSuccess)
+        {
+            return result.Error.Code switch
+            {
+                ErrorCodes.NotFound or ErrorCodes.InvalidId => NotFound(new { error = result.Error.Message }),
+                ErrorCodes.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Delete a tenant-owned dashboard preset (system presets cannot be deleted).
+    /// </summary>
+    [HttpDelete("my/dashboard-presets/{presetId}")]
+    [PermissionRequired("tenants.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteDashboardPreset(string presetId)
+    {
+        var command = new Identity.Application.Commands.DashboardPreset.DeleteDashboardPresetCommand(presetId);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Code switch
+            {
+                ErrorCodes.NotFound or ErrorCodes.InvalidId => NotFound(new { error = result.Error.Message }),
+                ErrorCodes.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+        return NoContent();
     }
 }
