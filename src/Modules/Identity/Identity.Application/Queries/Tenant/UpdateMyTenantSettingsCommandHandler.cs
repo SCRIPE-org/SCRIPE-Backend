@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
+using Identity.Application.Validation;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -105,7 +106,10 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         if (request.LoginBrandingJson != null)
             settings.LoginBrandingJson = request.LoginBrandingJson;
         if (request.DashboardThemeJson != null)
-            settings.DashboardThemeJson = request.DashboardThemeJson;
+        {
+            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DashboardThemeJson, out _);
+        }
         if (request.AllowedLayoutsJson != null)
             settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
         if (request.AllowAdminThemeOverride.HasValue)
@@ -177,7 +181,10 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         if (request.DraftBrandingJson != null)
             sysSettings.DraftBrandingJson = request.DraftBrandingJson;
         if (request.DashboardThemeJson != null)
-            sysSettings.DashboardThemeJson = request.DashboardThemeJson;
+        {
+            sysSettings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DashboardThemeJson, out _);
+        }
         if (request.SlotConfigJson != null)
             sysSettings.SlotConfigJson = request.SlotConfigJson;
         if (request.DraftDashboardThemeJson != null)

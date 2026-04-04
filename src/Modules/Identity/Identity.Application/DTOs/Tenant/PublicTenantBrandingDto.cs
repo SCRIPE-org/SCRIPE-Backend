@@ -22,6 +22,9 @@ public record PublicTenantBrandingDto(
     string? CustomFeaturesJson = null,
     string? SlotConfigJson = null,
     string? DashboardThemeJson = null,    // tenant display defaults (theme, language, sidebar)
+    // Admin override control — determines which dashboard settings individual admins can customize
+    bool AllowAdminThemeOverride = true,
+    string? AllowedAdminSettingsJson = null,
     string? AuthPagesBrandingJson = null,  // per-auth-page overrides (register, forgot-password, etc.)
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,

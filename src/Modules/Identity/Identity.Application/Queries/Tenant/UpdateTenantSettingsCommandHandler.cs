@@ -7,6 +7,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Identity.Application.Validation;
 using MediatR;
 
 namespace Identity.Application.Queries.Tenant;
@@ -125,7 +126,10 @@ public sealed class UpdateTenantSettingsCommandHandler
         if (request.LoginBrandingJson != null)
             settings.LoginBrandingJson = request.LoginBrandingJson;
         if (request.DashboardThemeJson != null)
-            settings.DashboardThemeJson = request.DashboardThemeJson;
+        {
+            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DashboardThemeJson, out _);
+        }
         if (request.AllowedLayoutsJson != null)
             settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
         if (request.AllowAdminThemeOverride.HasValue)
