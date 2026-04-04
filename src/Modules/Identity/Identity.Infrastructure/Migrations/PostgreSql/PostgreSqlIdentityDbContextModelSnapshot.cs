@@ -2683,6 +2683,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(20000)")
                         .HasColumnName("draft_branding_json");
 
+                    b.Property<string>("DraftDashboardThemeJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("draft_dashboard_theme_json");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -3187,6 +3192,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(20000)
                         .HasColumnType("character varying(20000)")
                         .HasColumnName("draft_branding_json");
+
+                    b.Property<string>("DraftDashboardThemeJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("draft_dashboard_theme_json");
 
                     b.Property<string>("FaviconUrl")
                         .HasMaxLength(500)

@@ -42,7 +42,8 @@ public sealed record UpdateSystemSettingsCommand(
     string? DefaultSecondaryColor = null,
     string? DefaultTermsOfServiceUrl = null,
     string? DefaultPrivacyPolicyUrl = null,
-    string? DashboardThemeJson = null
+    string? DashboardThemeJson = null,
+    string? DraftDashboardThemeJson = null
 ) : ICommand;
 
 /// <summary>Update current admin's personal settings (per-admin preferences).</summary>
@@ -89,7 +90,8 @@ public sealed record UpdateTenantSettingsCommand(
     string? CustomFeaturesJson = null,
     string? SlotConfigJson = null,
     string? TermsOfServiceUrl = null,
-    string? PrivacyPolicyUrl = null
+    string? PrivacyPolicyUrl = null,
+    string? DraftDashboardThemeJson = null
 ) : ICommand;
 
 /// <summary>
@@ -135,5 +137,6 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? AuthPagesBrandingJson = null,
     string? DraftAuthPagesBrandingJson = null,
     string? TermsOfServiceUrl = null,
-    string? PrivacyPolicyUrl = null
+    string? PrivacyPolicyUrl = null,
+    string? DraftDashboardThemeJson = null
 ) : ICommand;

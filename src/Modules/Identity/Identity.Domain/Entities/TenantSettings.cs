@@ -14,7 +14,7 @@ public class TenantSettings : AuditableEntity<Guid>
     public Guid TenantId { get; set; }
 
     // ===== QUOTA SETTINGS =====
-    
+
     /// <summary>
     /// Maximum admins allowed (-1 = unlimited)
     /// </summary>
@@ -155,6 +155,13 @@ public class TenantSettings : AuditableEntity<Guid>
     /// </summary>
     [MaxLength(20000)]
     public string? DashboardThemeJson { get; set; }
+
+    /// <summary>
+    /// Unpublished draft of dashboard theme changes.
+    /// Auto-saved by studio every 5s. Applied to DashboardThemeJson on publish. Cleared on publish or discard.
+    /// </summary>
+    [MaxLength(20000)]
+    public string? DraftDashboardThemeJson { get; set; }
 
     /// <summary>
     /// JSON array of allowed layout slugs for this tenant (edition-gated).

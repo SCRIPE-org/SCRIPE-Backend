@@ -128,6 +128,8 @@ public sealed class UpdateMyTenantSettingsCommandHandler
             settings.TermsOfServiceUrl = request.TermsOfServiceUrl;
         if (request.PrivacyPolicyUrl != null)
             settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
+        if (request.DraftDashboardThemeJson != null)
+            settings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);
@@ -178,6 +180,8 @@ public sealed class UpdateMyTenantSettingsCommandHandler
             sysSettings.DashboardThemeJson = request.DashboardThemeJson;
         if (request.SlotConfigJson != null)
             sysSettings.SlotConfigJson = request.SlotConfigJson;
+        if (request.DraftDashboardThemeJson != null)
+            sysSettings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
 
         await _customizationRepo.UpsertSystemSettingsAsync(sysSettings, ct);
         await _unitOfWork.SaveChangesAsync(ct);

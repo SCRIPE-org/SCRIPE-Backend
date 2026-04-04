@@ -2688,6 +2688,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("DraftBrandingJson");
 
+                    b.Property<string>("DraftDashboardThemeJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("DraftDashboardThemeJson");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -3193,6 +3198,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(20000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("DraftBrandingJson");
+
+                    b.Property<string>("DraftDashboardThemeJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("DraftDashboardThemeJson");
 
                     b.Property<string>("FaviconUrl")
                         .HasMaxLength(500)

@@ -144,6 +144,8 @@ public sealed class UpdateTenantSettingsCommandHandler
             settings.TermsOfServiceUrl = request.TermsOfServiceUrl;
         if (request.PrivacyPolicyUrl != null)
             settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
+        if (request.DraftDashboardThemeJson != null)
+            settings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);

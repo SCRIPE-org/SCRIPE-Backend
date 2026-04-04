@@ -43,6 +43,7 @@ public record TenantSettingsResponse
     public bool AllowAdminThemeOverride { get; init; }
     public string? AllowedAdminSettingsJson { get; init; }
     public string? DraftBrandingJson { get; init; }
+    public string? DraftDashboardThemeJson { get; init; }
     public string? LoginTextOverridesJson { get; init; }
     public string? CustomFeaturesJson { get; init; }
     public string? SlotConfigJson { get; init; }
@@ -102,6 +103,7 @@ public record UpdateTenantSettingsRequest
     public bool? AllowAdminThemeOverride { get; init; }
     public string? AllowedAdminSettingsJson { get; init; }
     public string? DraftBrandingJson { get; init; }
+    public string? DraftDashboardThemeJson { get; init; }
     public string? LoginTextOverridesJson { get; init; }
     public string? CustomFeaturesJson { get; init; }
     public string? SlotConfigJson { get; init; }

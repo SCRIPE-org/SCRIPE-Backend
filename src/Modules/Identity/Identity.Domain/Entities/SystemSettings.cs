@@ -114,6 +114,13 @@ public class SystemSettings : AuditableEntity<Guid>
     public string? DashboardThemeJson { get; set; }
 
     /// <summary>
+    /// Unpublished draft of system-level dashboard theme changes.
+    /// Auto-saved by studio. Applied to DashboardThemeJson on publish. Cleared on publish or discard.
+    /// </summary>
+    [MaxLength(20000)]
+    public string? DraftDashboardThemeJson { get; set; }
+
+    /// <summary>
     /// Optimistic concurrency version. Incremented on every publish.
     /// </summary>
     public int SettingsVersion { get; set; } = 0;

@@ -78,6 +78,12 @@ public sealed class PublishTenantBrandingCommandHandler
             settings.AuthPagesBrandingJson = settings.DraftAuthPagesBrandingJson;
             settings.DraftAuthPagesBrandingJson = null;
         }
+        // Dashboard theme: draft → live (Gap #5 — draft/live separation)
+        if (settings.DraftDashboardThemeJson != null)
+        {
+            settings.DashboardThemeJson = settings.DraftDashboardThemeJson;
+            settings.DraftDashboardThemeJson = null;
+        }
         settings.SettingsVersion++;
 
         // Write audit log entry (append-only)
@@ -125,6 +131,12 @@ public sealed class PublishTenantBrandingCommandHandler
         // Publish: draft → live
         sys.LoginBrandingJson = sys.DraftBrandingJson;
         sys.DraftBrandingJson = null;
+        // Dashboard theme: draft → live (Gap #5)
+        if (sys.DraftDashboardThemeJson != null)
+        {
+            sys.DashboardThemeJson = sys.DraftDashboardThemeJson;
+            sys.DraftDashboardThemeJson = null;
+        }
         sys.SettingsVersion++;
 
         // Write audit log entry (system-level → TenantId is null)
@@ -210,6 +222,7 @@ public sealed class DiscardDraftBrandingCommandHandler
 
         tenant.Settings.DraftBrandingJson = null;
         tenant.Settings.DraftAuthPagesBrandingJson = null;
+        tenant.Settings.DraftDashboardThemeJson = null;
 
         _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -474,6 +487,7 @@ public sealed class UpdateSystemSettingsCommandHandler
         if (request.DefaultTermsOfServiceUrl is not null) settings.DefaultTermsOfServiceUrl = request.DefaultTermsOfServiceUrl;
         if (request.DefaultPrivacyPolicyUrl is not null) settings.DefaultPrivacyPolicyUrl = request.DefaultPrivacyPolicyUrl;
         if (request.DashboardThemeJson is not null) settings.DashboardThemeJson = request.DashboardThemeJson;
+        if (request.DraftDashboardThemeJson is not null) settings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
 
         await _customizationRepo.UpsertSystemSettingsAsync(settings, ct);
         await _unitOfWork.SaveChangesAsync(ct);

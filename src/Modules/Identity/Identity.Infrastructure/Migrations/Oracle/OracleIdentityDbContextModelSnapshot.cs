@@ -2688,6 +2688,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("CLOB")
                         .HasColumnName("DRAFTBRANDINGJSON");
 
+                    b.Property<string>("DraftDashboardThemeJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("DRAFTDASHBOARDTHEMEJSON");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
@@ -3193,6 +3198,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(20000)
                         .HasColumnType("CLOB")
                         .HasColumnName("DRAFTBRANDINGJSON");
+
+                    b.Property<string>("DraftDashboardThemeJson")
+                        .HasMaxLength(20000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("DRAFTDASHBOARDTHEMEJSON");
 
                     b.Property<string>("FaviconUrl")
                         .HasMaxLength(500)
