@@ -16,7 +16,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[BelongsToModule("Identity")]
+[BelongsToModule("Customization")]
 [AdminOnly]
 public class ThemesController : ControllerBase
 {
