@@ -60,4 +60,10 @@ public class ObservabilityOptions
     /// Auto-detected from ASPNETCORE_ENVIRONMENT if not set.
     /// </summary>
     public string? Environment { get; set; }
+
+    /// <summary>
+    /// Enable Prometheus /metrics scrape endpoint.
+    /// Use alongside OTLP for production monitoring with Grafana.
+    /// </summary>
+    public bool EnablePrometheus { get; set; } = true;
 }

@@ -90,6 +90,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("text")
                         .HasColumnName("metadata");
 
+                    b.Property<string>("ModuleTag")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("module_tag");
+
                     b.Property<string>("NewValues")
                         .HasColumnType("text")
                         .HasColumnName("new_values");

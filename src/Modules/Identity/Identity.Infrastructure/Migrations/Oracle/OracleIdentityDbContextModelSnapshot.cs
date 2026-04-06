@@ -90,6 +90,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("CLOB")
                         .HasColumnName("METADATA");
 
+                    b.Property<string>("ModuleTag")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("MODULETAG");
+
                     b.Property<string>("NewValues")
                         .HasColumnType("CLOB")
                         .HasColumnName("NEWVALUES");

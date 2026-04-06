@@ -81,6 +81,7 @@ public static class ObservabilityConfiguration
                         .SetSampler(new TraceIdRatioBasedSampler(options.TraceSampleRatio))
                         .AddSource(NexoraDiagnostics.ServiceName)
                         .AddSource($"{NexoraDiagnostics.ServiceName}.*") // Module-specific sources
+                        .AddSource("NEXORA.MediatR") // TracingBehavior spans
                         .AddAspNetCoreInstrumentation(opts =>
                         {
                             // Filter out noise: health, swagger, hangfire, static files
@@ -138,6 +139,13 @@ public static class ObservabilityConfiguration
                         .AddRuntimeInstrumentation();
 
                     ConfigureMetricExporter(metrics, options);
+
+                    // Prometheus: always-on scrape endpoint at /metrics
+                    // Works alongside OTLP (dual export)
+                    if (options.EnablePrometheus)
+                    {
+                        metrics.AddPrometheusExporter();
+                    }
                 });
         }
 

@@ -15,6 +15,7 @@ using Identity.Infrastructure;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.ResponseCompression;
 using Serilog;
+using OpenTelemetry.Exporter;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -284,6 +285,9 @@ app.MapHealthCheckEndpoints();
 app.UseMiddleware<ETagMiddleware>();
 
 app.MapControllers();
+
+// OpenTelemetry: Prometheus scrape endpoint (Grafana/Prometheus pulls metrics from here)
+app.MapPrometheusScrapingEndpoint("/metrics");
 
 // SignalR Hubs (after auth middleware so JWT tokens are validated)
 app.MapSignalRHubs();

@@ -90,6 +90,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("Metadata");
 
+                    b.Property<string>("ModuleTag")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ModuleTag");
+
                     b.Property<string>("NewValues")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("NewValues");
