@@ -10,11 +10,11 @@ global:
   evaluation_interval: 15s   # How often to evaluate rules
   scrape_timeout: 10s
 
-# Alert manager configuration (optional — for PagerDuty/Slack/Email alerts)
-# alerting:
-#   alertmanagers:
-#     - static_configs:
-#         - targets: ['alertmanager:9093']
+# Alert manager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
 
 # Load alert rules
 rule_files:
