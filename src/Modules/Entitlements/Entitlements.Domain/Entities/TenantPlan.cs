@@ -37,7 +37,7 @@ public class TenantPlan : AuditableEntity<Guid>
     public BillingCycle BillingCycle { get; set; }
 
     /// <summary>Whether this plan is available for subscription.</summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     /// <summary>Whether this is the default plan for new users (one per tenant).</summary>
     public bool IsDefault { get; set; }

@@ -17,7 +17,7 @@ public abstract class RecurringJobBase : IRecurringJob
     }
 
     public abstract string JobId { get; }
-    
+
     /// <summary>
     /// Override this to implement job logic.
     /// </summary>
@@ -35,7 +35,7 @@ public abstract class RecurringJobBase : IRecurringJob
         try
         {
             await ExecuteJobAsync(ct);
-            
+
             var duration = DateTime.UtcNow - startTime;
             Logger.LogInformation("[{JobId}] Completed successfully in {Duration:F2}s", JobId, duration.TotalSeconds);
         }

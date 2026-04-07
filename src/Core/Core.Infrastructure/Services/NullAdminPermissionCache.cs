@@ -38,7 +38,8 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
         IReadOnlyList<string> permissions,
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
         IReadOnlyDictionary<string, string>? permissionScopes = null
-    ) { }
+    )
+    { }
 
     public void InvalidateAdmin(Guid adminId) { }
 

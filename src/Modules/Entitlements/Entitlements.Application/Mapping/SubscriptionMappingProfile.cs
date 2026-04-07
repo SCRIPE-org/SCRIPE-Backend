@@ -86,7 +86,7 @@ public class SubscriptionMappingProfile : Profile
                         src.TotalAmount,
                         src.TotalAmountUsd,
                         src.ExchangeRateToUsd, // C4: was missing from list mapping
-                        // ── Promotion ──
+                                               // ── Promotion ──
                         src.AppliedPromotionName,
                         src.PromotionDiscount,
                         // ── Refund ──

@@ -62,7 +62,7 @@ public static class TenantHierarchyQueryExtensions
         }
 
         var hierarchyPath = currentUser.TenantHierarchyPath;
-        
+
         // Show all tenants in hierarchy
         return query.Where(e => EF.Property<string>(e, "HierarchyPath").StartsWith(hierarchyPath));
     }

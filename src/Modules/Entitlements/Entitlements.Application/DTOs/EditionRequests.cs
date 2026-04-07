@@ -4,7 +4,7 @@ namespace Entitlements.Application.DTOs;
 
 /// <summary>Request DTO for creating an edition.</summary>
 public sealed record CreateEditionRequest(
-    [Required] [MaxLength(200)] string Name,
+    [Required][MaxLength(200)] string Name,
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
@@ -24,7 +24,7 @@ public sealed record CreateEditionRequest(
 
 /// <summary>Request DTO for updating an edition.</summary>
 public sealed record UpdateEditionRequest(
-    [Required] [MaxLength(200)] string Name,
+    [Required][MaxLength(200)] string Name,
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
@@ -45,5 +45,5 @@ public sealed record UpdateEditionRequest(
 /// <summary>Request DTO for setting a feature value on an edition.</summary>
 public sealed record SetEditionFeatureRequest(
     [Required] string FeatureId,
-    [Required] [MaxLength(500)] string Value
+    [Required][MaxLength(500)] string Value
 );

@@ -29,5 +29,5 @@ public sealed record TenantDomainsListResponse(
 /// Request DTO for adding a custom domain.
 /// </summary>
 public sealed record AddTenantDomainRequest(
-    [Required] [MaxLength(253)] string Domain
+    [Required][MaxLength(253)] string Domain
 );

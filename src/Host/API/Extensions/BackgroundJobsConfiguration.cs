@@ -380,6 +380,7 @@ public static class BackgroundJobsConfiguration
 
     // ── QUARTZ.NET ──
 
+    [Obsolete]
     private static void ConfigureQuartz(IServiceCollection services, IConfiguration configuration)
     {
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";

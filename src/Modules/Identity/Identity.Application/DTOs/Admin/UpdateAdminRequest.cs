@@ -8,8 +8,8 @@ namespace Identity.Application.DTOs.Admin;
 public sealed record UpdateAdminRequest(
     [MaxLength(100)] string? FirstName,
     [MaxLength(100)] string? LastName,
-    [Phone] [MaxLength(20)] string? PhoneNumber,
-    [EmailAddress] [MaxLength(200)] string? Email,
+    [Phone][MaxLength(20)] string? PhoneNumber,
+    [EmailAddress][MaxLength(200)] string? Email,
     string? Notes,
     bool? IsActive
 );

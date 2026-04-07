@@ -128,5 +128,6 @@ public class Admin : AggregateRoot<Guid>
     public List<(
         string PermissionCode,
         string RestrictedFieldsJson
-    )> GroupRestrictions { get; set; } = [];
+    )> GroupRestrictions
+    { get; set; } = [];
 }

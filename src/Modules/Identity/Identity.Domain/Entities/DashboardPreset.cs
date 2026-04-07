@@ -79,7 +79,7 @@ public class DashboardPreset : AuditableEntity<Guid>
     /// <summary>
     /// Whether the preset is active and visible.
     /// </summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     /// <summary>
     /// JSON array of tags for search/filtering (e.g., ["dark","modern","minimal"]).

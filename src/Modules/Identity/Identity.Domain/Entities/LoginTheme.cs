@@ -217,7 +217,7 @@ public class LoginTheme : AuditableEntity<Guid>
     /// Whether this theme is active and visible in the marketplace.
     /// Soft-deleted themes set to false — existing tenant applications preserved.
     /// </summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     /// <summary>
     /// Whether this is a system/built-in theme (cannot be deleted by admins).

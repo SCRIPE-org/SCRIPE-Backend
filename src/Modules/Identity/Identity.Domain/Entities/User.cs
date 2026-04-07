@@ -56,14 +56,14 @@ public class User : AggregateRoot<Guid>
     public DateTime? LastLoginAt { get; set; }
     public int FailedLoginAttempts { get; set; }
     public DateTime? LockoutEnd { get; set; }
-    
+
     public Guid? TenantId { get; set; }
 
     // 2FA Fields
     [MaxLength(100)]
     public string? TwoFactorSecret { get; set; }
     public bool IsTwoFactorEnabled { get; set; }
-    
+
     [MaxLength(2000)]
     public string? BackupCodesJson { get; set; }
 

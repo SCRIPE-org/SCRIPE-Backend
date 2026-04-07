@@ -49,7 +49,7 @@ public class TenantDomain : AuditableEntity<Guid>
     public DateTime? VerifiedAt { get; set; }
 
     /// <summary>Who added this domain (admin user ID).</summary>
-    public Guid? CreatedBy { get; set; }
+    public new Guid? CreatedBy { get; set; }
 
     // ── Navigation ──
     public virtual Tenant Tenant { get; set; } = null!;

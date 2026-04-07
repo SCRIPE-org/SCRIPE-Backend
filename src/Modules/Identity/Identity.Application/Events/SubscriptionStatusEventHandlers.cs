@@ -324,7 +324,7 @@ public sealed class SubscriptionCanceledEventHandler
         {
             // H3: Clear stale edition info on cancellation
             tenant.EditionName = null;
-            
+
             if (!tenant.IsSuspended)
             {
                 tenant.Suspend(@event.Reason ?? "Subscription canceled.", "Canceled");

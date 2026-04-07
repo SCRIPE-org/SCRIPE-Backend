@@ -51,7 +51,7 @@ public sealed class CacheHeadersMiddleware
             {
                 context.Response.Headers.CacheControl = "no-store";
             }
-            
+
             return Task.CompletedTask;
         });
 

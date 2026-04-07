@@ -52,7 +52,7 @@ public sealed class GetMyTenantAvailablePermissionsQueryHandler
             // Tenant user: return only tenant's available permissions
             var permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(tenantId.Value, ct);
             var permissionIdSet = permissionIds.ToHashSet();
-            
+
             var allPermissions = await _permissionRepository.GetAllAsync(ct);
             permissions = allPermissions
                 .Where(p => permissionIdSet.Contains(p.Id))
@@ -63,7 +63,7 @@ public sealed class GetMyTenantAvailablePermissionsQueryHandler
         if (!string.IsNullOrEmpty(request.Category))
         {
             permissions = permissions
-                .Where(p => p.Category != null && 
+                .Where(p => p.Category != null &&
                        p.Category.Equals(request.Category, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }

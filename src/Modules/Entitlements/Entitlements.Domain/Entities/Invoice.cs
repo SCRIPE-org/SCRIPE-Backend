@@ -147,7 +147,7 @@ public class Invoice : AuditableEntity<Guid>
 
     /// <summary>Optional notes / memo.</summary>
     [MaxLength(2000)]
-    public string? Notes { get; set; }
+    public new string? Notes { get; set; }
 
     // ── Navigation ──
 

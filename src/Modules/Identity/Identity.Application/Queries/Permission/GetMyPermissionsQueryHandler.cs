@@ -18,7 +18,7 @@ public sealed class GetMyPermissionsQueryHandler
     private readonly IMapper _mapper;
 
     public GetMyPermissionsQueryHandler(
-        IPermissionRepository permissionRepository, 
+        IPermissionRepository permissionRepository,
         ICurrentUser currentUser,
         IMapper mapper)
     {
@@ -33,7 +33,7 @@ public sealed class GetMyPermissionsQueryHandler
     )
     {
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
-        
+
         // Filter to only permissions the user has
         var userPermissionCodes = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var permissions = allPermissions

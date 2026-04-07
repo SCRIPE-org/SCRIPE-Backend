@@ -26,7 +26,7 @@ public class TenantContextMiddleware
     {
         // Check if X-Tenant-Context header is present
         var tenantContextHeader = context.Request.Headers[TenantContextHeader].FirstOrDefault();
-        
+
         if (!string.IsNullOrEmpty(tenantContextHeader))
         {
             // User is trying to drill down - validate permission
@@ -40,14 +40,14 @@ public class TenantContextMiddleware
 
                 context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
                 context.Response.ContentType = "application/json";
-                
+
                 var error = new
                 {
                     error = "TENANT_CONTEXT_FORBIDDEN",
                     message = "You do not have permission to switch tenant context. Missing permission: tenants.drill_down",
                     code = 403
                 };
-                
+
                 await context.Response.WriteAsJsonAsync(error);
                 return;
             }

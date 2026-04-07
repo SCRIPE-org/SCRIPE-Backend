@@ -214,9 +214,10 @@ public sealed class ExportSubscriptionsQueryHandler
         // Cancel with Full Refund: money stays in gross, netRevenue decreases
         var totalRevenue = rows.Sum(r => r.TotalAmountUsd);
         // Refunds tracked across ALL subscriptions (converted to USD)
-        var totalRefunded = rows.Sum(r => {
+        var totalRefunded = rows.Sum(r =>
+        {
             if (!r.RefundAmount.HasValue || r.RefundAmount.Value == 0) return 0m;
-            var rate = r.ExchangeRateToUsd > 0 ? r.ExchangeRateToUsd : 
+            var rate = r.ExchangeRateToUsd > 0 ? r.ExchangeRateToUsd :
                       (r.TotalAmount > 0 ? (r.TotalAmountUsd / r.TotalAmount) : 1m);
             return Math.Round(r.RefundAmount.Value * rate, 2);
         });

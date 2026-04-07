@@ -15,7 +15,7 @@ public class MediatRDomainEventPublisher : IDomainEventPublisher
         _publisher = publisher;
     }
 
-    public async Task PublishAsync<TEvent>(TEvent domainEvent, CancellationToken ct = default) 
+    public async Task PublishAsync<TEvent>(TEvent domainEvent, CancellationToken ct = default)
         where TEvent : IDomainEvent
     {
         var notification = new DomainEventNotification<TEvent>(domainEvent);

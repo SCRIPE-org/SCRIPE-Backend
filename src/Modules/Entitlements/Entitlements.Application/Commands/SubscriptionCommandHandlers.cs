@@ -1665,7 +1665,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             originalSub.StartDate = DateTime.UtcNow; // A4: reset start date for new billing period
             originalSub.EndDate = endDate; // Start a new billing cycle as requested
             originalSub.ExpiryBehavior = ExpiryBehavior.Fallback;
-            
+
             originalSub.GracePeriodEndsAt = endDate.HasValue && originalEdition.GracePeriodDays > 0
                 ? endDate.Value.AddDays(originalEdition.GracePeriodDays)
                 : null;
@@ -1675,7 +1675,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             originalSub.DowngradedFromEditionId = null;
             originalSub.DowngradedFromType = null;
             originalSub.DowngradedFromEndDate = null;
-            
+
             // We do NOT modify TotalAmount/TotalAmountUsd so that Gross Revenue remains accurate (only collected once).
             // MRR will inherently remain correct because TotalAmountUsd exists.
         }

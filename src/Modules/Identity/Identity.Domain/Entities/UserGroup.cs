@@ -41,7 +41,7 @@ public class UserGroup : AuditableEntity<Guid>
     /// When false, the group stops granting roles to members but keeps them enrolled.
     /// Reactivating restores all role grants instantly.
     /// </summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     // Navigation
     public virtual Tenant? Tenant { get; set; }

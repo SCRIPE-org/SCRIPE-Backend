@@ -37,7 +37,7 @@ public class RefreshToken : Entity<Guid>
     [MaxLength(50)]
     public string? IpAddress { get; set; }
 
-    public bool IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow;
+    public new bool IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow;
 
     public void Revoke(string reason, string? ipAddress = null, string? replacedByToken = null)
     {

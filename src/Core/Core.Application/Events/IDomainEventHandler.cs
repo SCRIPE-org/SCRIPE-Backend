@@ -7,4 +7,5 @@ namespace Core.Application.Events;
 /// Generic domain event handler that wraps MediatR
 /// </summary>
 public interface IDomainEventHandler<TEvent> : INotificationHandler<DomainEventNotification<TEvent>>
-    where TEvent : IDomainEvent { }
+    where TEvent : IDomainEvent
+{ }

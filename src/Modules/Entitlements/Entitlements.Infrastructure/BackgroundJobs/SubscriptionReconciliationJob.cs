@@ -69,7 +69,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 scope.ServiceProvider.GetRequiredService<IFeatureOverrideRepository>();
             var pricingService =
                 scope.ServiceProvider.GetRequiredService<ISubscriptionPricingService>();
-            var dbContext = 
+            var dbContext =
                 scope.ServiceProvider.GetRequiredService<Persistence.EntitlementsDbContext>();
 
             // Find all trialing subscriptions that have passed their trial end date

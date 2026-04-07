@@ -18,11 +18,11 @@ public class FeatureFlagService : IFeatureFlagService
     {
         _currentUser = currentUser;
         _configuration = configuration;
-        
+
         // Load enabled features from configuration
         _enabledFeatures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         _tenantFeatures = new Dictionary<string, HashSet<Guid>>(StringComparer.OrdinalIgnoreCase);
-        
+
         var featureFlagsSection = _configuration.GetSection("FeatureFlags");
         foreach (var child in featureFlagsSection.GetChildren())
         {
@@ -31,7 +31,7 @@ public class FeatureFlagService : IFeatureFlagService
             {
                 _enabledFeatures.Add(child.Key);
             }
-            
+
             // Check for tenant-specific overrides
             var tenantIds = child.GetSection("EnabledForTenants").Get<List<string>>();
             if (tenantIds != null && tenantIds.Count > 0)
@@ -41,7 +41,7 @@ public class FeatureFlagService : IFeatureFlagService
                     .Where(g => g.HasValue)
                     .Select(g => g!.Value)
                     .ToHashSet();
-                    
+
                 if (tenantGuids.Count > 0)
                 {
                     _tenantFeatures[child.Key] = tenantGuids;
@@ -54,7 +54,7 @@ public class FeatureFlagService : IFeatureFlagService
     {
         if (string.IsNullOrEmpty(featureFlag))
             return true;
-            
+
         return _enabledFeatures.Contains(featureFlag);
     }
 
