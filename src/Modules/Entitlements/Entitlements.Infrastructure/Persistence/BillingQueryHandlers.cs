@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Core.Domain.Enums;
@@ -438,5 +439,132 @@ public sealed class GetModuleFeatureDefinitionsQueryHandler
             .ToListAsync(ct);
 
         return features;
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Usage Dashboard Query Handler (Gap 2.13)
+// ═══════════════════════════════════════════════════════════════
+
+public sealed class GetTenantUsageDashboardQueryHandler
+    : IQueryHandler<GetTenantUsageDashboardQuery, TenantUsageDashboardResponse>
+{
+    private readonly EntitlementsDbContext _db;
+    private readonly IIdEncryptionService _enc;
+
+    public GetTenantUsageDashboardQueryHandler(
+        EntitlementsDbContext db, IIdEncryptionService enc)
+    {
+        _db = db;
+        _enc = enc;
+    }
+
+    public async Task<Result<TenantUsageDashboardResponse>> Handle(
+        GetTenantUsageDashboardQuery request, CancellationToken ct)
+    {
+        var tenantId = _enc.Decrypt(request.TenantId);
+        var since = DateTime.UtcNow.AddDays(-request.Days);
+
+        // ── 1. Subscription summary ──
+        var subscriptions = await _db.UserSubscriptions
+            .AsNoTracking()
+            .Where(s => s.TenantId == tenantId)
+            .ToListAsync(ct);
+
+        var totalUsers = subscriptions.Select(s => s.UserId).Distinct().Count();
+        var activeSubscriptions = subscriptions.Count(s =>
+            s.Status == Entitlements.Domain.Entities.SubscriptionStatus.Active);
+        var trialUsers = subscriptions.Count(s =>
+            s.Status == Entitlements.Domain.Entities.SubscriptionStatus.Trialing);
+        var churned = subscriptions.Count(s =>
+            s.Status == Entitlements.Domain.Entities.SubscriptionStatus.Canceled
+            && s.ModifiedAt >= since);
+        var churnRate = totalUsers > 0
+            ? Math.Round(churned * 100.0 / totalUsers, 1)
+            : 0;
+
+        // ── 2. Plan distribution pie chart ──
+        var planGroups = subscriptions
+            .GroupBy(s => s.TenantPlanId)
+            .ToList();
+
+        var plans = await _db.TenantPlans
+            .AsNoTracking()
+            .Where(p => p.TenantId == tenantId)
+            .ToListAsync(ct);
+
+        var planLookup = plans.ToDictionary(p => p.Id, p => p.Name);
+        var planDistribution = planGroups
+            .Select(g => new PlanDistributionItem(
+                _enc.Encrypt(g.Key),
+                planLookup.GetValueOrDefault(g.Key, "Unknown"),
+                g.Count(),
+                totalUsers > 0 ? Math.Round(g.Count() * 100.0 / totalUsers, 1) : 0))
+            .OrderByDescending(p => p.UserCount)
+            .ToList();
+
+        // ── 3. Feature usage vs quota bars ──
+        var usageRecords = await _db.UsageRecords
+            .AsNoTracking()
+            .Where(u => u.TenantId == tenantId && u.PeriodStart >= since)
+            .GroupBy(u => u.FeatureKey)
+            .Select(g => new { FeatureKey = g.Key, Total = g.Sum(u => u.Quantity) })
+            .ToListAsync(ct);
+
+        var featureDefinitions = await _db.ModuleFeatureDefinitions
+            .AsNoTracking()
+            .ToListAsync(ct);
+
+        var featureLookup = featureDefinitions.ToDictionary(f => f.Key, f => f);
+
+        var featureUsage = usageRecords
+            .Select(u =>
+            {
+                var def = featureLookup.GetValueOrDefault(u.FeatureKey);
+                long? quota = null;
+                if (def != null && long.TryParse(def.DefaultValue, out var q))
+                    quota = q;
+
+                return new FeatureUsageItem(
+                    u.FeatureKey,
+                    def?.DisplayNameEn ?? u.FeatureKey,
+                    u.Total,
+                    quota,
+                    quota.HasValue && quota.Value > 0
+                        ? Math.Round(u.Total * 100.0 / quota.Value, 1)
+                        : 0);
+            })
+            .OrderByDescending(f => f.UsagePercent)
+            .Take(10)
+            .ToList();
+
+        // ── 4. Top users by usage ──
+        var topUsers = await _db.UsageRecords
+            .AsNoTracking()
+            .Where(u => u.TenantId == tenantId && u.UserId != null && u.PeriodStart >= since)
+            .GroupBy(u => u.UserId!)
+            .Select(g => new
+            {
+                UserId = g.Key,
+                TotalUsage = g.Sum(u => u.Quantity),
+                TopFeature = g.OrderByDescending(u => u.Quantity).First().FeatureKey,
+            })
+            .OrderByDescending(u => u.TotalUsage)
+            .Take(10)
+            .ToListAsync(ct);
+
+        var topUserItems = topUsers
+            .Where(u => u.UserId.HasValue)
+            .Select(u => new TopUserUsageItem(
+                _enc.Encrypt(u.UserId!.Value),
+                null, null,
+                u.TotalUsage,
+                u.TopFeature))
+            .ToList();
+
+        return new TenantUsageDashboardResponse(
+            totalUsers, activeSubscriptions, trialUsers,
+            churned, churnRate,
+            planDistribution, featureUsage, topUserItems);
     }
 }

@@ -87,3 +87,15 @@ public sealed record GetRevenueSummaryQuery(
 public sealed record GetModuleFeatureDefinitionsQuery(
     string? ModuleName = null
 ) : IQuery<List<ModuleFeatureDefinitionResponse>>;
+
+// ═══════════════════════════════════════════════════════════════
+// Usage Dashboard Queries (Gap 2.13)
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Tenant admin dashboard: plan distribution, usage vs quota, top users, churn risk.
+/// </summary>
+public sealed record GetTenantUsageDashboardQuery(
+    string TenantId,
+    int Days = 30
+) : IQuery<TenantUsageDashboardResponse>;

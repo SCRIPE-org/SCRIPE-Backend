@@ -244,7 +244,323 @@ public sealed class AuditLogRepository : IAuditLogRepository
             .ToListAsync(ct);
     }
 
+    // ── Archival (Gap 1.13) ────────────────────────────────────────────
+
+    public async Task<int> ArchiveOldRecordsAsync(
+        DateTime cutoffDate,
+        int targetTier,
+        CancellationToken ct = default
+    )
+    {
+        // Mark records as archived by setting Metadata with tier tag.
+        // In production, this would INSERT INTO archive table + DELETE from hot.
+        // This implementation uses a metadata tag approach for single-table simplicity.
+        var records = await _context
+            .AuditLogs.Where(a =>
+                a.Timestamp < cutoffDate
+                && (a.Metadata == null || !a.Metadata.Contains("\"archivalTier\""))
+            )
+            .Take(10000) // Process in batches
+            .ToListAsync(ct);
+
+        foreach (var record in records)
+        {
+            record.Metadata = System.Text.Json.JsonSerializer.Serialize(
+                new { archivalTier = targetTier, archivedAt = DateTime.UtcNow }
+            );
+        }
+
+        if (records.Count > 0)
+            await _context.SaveChangesAsync(ct);
+
+        return records.Count;
+    }
+
+    public async Task<int> PurgeExpiredArchivesAsync(
+        DateTime cutoffDate,
+        CancellationToken ct = default
+    )
+    {
+        // Remove records that are in cold tier AND past the final retention date
+        var expiredRecords = await _context
+            .AuditLogs.Where(a =>
+                a.Timestamp < cutoffDate
+                && a.Metadata != null
+                && a.Metadata.Contains("\"archivalTier\":2")
+            )
+            .Take(5000)
+            .ToListAsync(ct);
+
+        if (expiredRecords.Count > 0)
+        {
+            _context.AuditLogs.RemoveRange(expiredRecords);
+            await _context.SaveChangesAsync(ct);
+        }
+
+        return expiredRecords.Count;
+    }
+
+    // ── Analytics (Gap 1.12) ─────────────────────────────────────────────
+
+    public async Task<IReadOnlyList<AuditHeatmapPoint>> GetActivityHeatmapAsync(
+        IReadOnlyList<Guid>? tenantIds,
+        int days = 30,
+        CancellationToken ct = default
+    )
+    {
+        var since = DateTime.UtcNow.AddDays(-days);
+        var query = _context.AuditLogs.AsNoTracking().Where(new AuditByTimestampSpec(since));
+        query = ApplyTenantScope(query, tenantIds);
+
+        var raw = await query
+            .GroupBy(a => new { DayOfWeek = (int)a.Timestamp.DayOfWeek, Hour = a.Timestamp.Hour })
+            .Select(g => new
+            {
+                g.Key.DayOfWeek,
+                g.Key.Hour,
+                Count = g.Count(),
+            })
+            .ToListAsync(ct);
+
+        return raw.Select(r => new AuditHeatmapPoint(r.DayOfWeek, r.Hour, r.Count)).ToList();
+    }
+
+    public async Task<AuditAnalyticsSummary> GetAnalyticsSummaryAsync(
+        IReadOnlyList<Guid>? tenantIds,
+        DateTime from,
+        DateTime to,
+        CancellationToken ct = default
+    )
+    {
+        var query = _context
+            .AuditLogs.AsNoTracking()
+            .Where(a => a.Timestamp >= from && a.Timestamp < to);
+        query = ApplyTenantScope(query, tenantIds);
+
+        var totalEvents = await query.LongCountAsync(ct);
+        var uniqueUsers = await query
+            .Where(a => a.UserId != null)
+            .Select(a => a.UserId)
+            .Distinct()
+            .CountAsync(ct);
+        var uniqueIPs = await query
+            .Where(a => a.IpAddress != null)
+            .Select(a => a.IpAddress)
+            .Distinct()
+            .CountAsync(ct);
+
+        var moduleRaw = await query
+            .Where(a => a.ModuleTag != null)
+            .GroupBy(a => a.ModuleTag!)
+            .Select(g => new { ModuleTag = g.Key, Count = g.Count() })
+            .OrderByDescending(m => m.Count)
+            .ToListAsync(ct);
+
+        var totalModuleEvents = moduleRaw.Sum(m => m.Count);
+        var moduleBreakdown = moduleRaw
+            .Select(m => new ModuleActivitySummary(
+                m.ModuleTag,
+                m.Count,
+                totalModuleEvents > 0 ? Math.Round(m.Count * 100.0 / totalModuleEvents, 1) : 0
+            ))
+            .ToList();
+
+        var eventTypeRaw = await query
+            .GroupBy(a => a.EventType)
+            .Select(g => new { EventType = g.Key, Count = g.Count() })
+            .OrderByDescending(e => e.Count)
+            .Take(10)
+            .ToListAsync(ct);
+
+        var eventTypeBreakdown = eventTypeRaw
+            .Select(e => new EventTypeCount(e.EventType, e.Count))
+            .ToList();
+
+        var daySpan = Math.Max(1, (to - from).TotalDays);
+
+        return new AuditAnalyticsSummary(
+            totalEvents,
+            uniqueUsers,
+            uniqueIPs,
+            moduleBreakdown,
+            eventTypeBreakdown,
+            Math.Round(totalEvents / daySpan, 1)
+        );
+    }
+
+    public async Task<IReadOnlyList<TopUserActivity>> GetTopActiveUsersAsync(
+        IReadOnlyList<Guid>? tenantIds,
+        int days = 30,
+        int limit = 10,
+        CancellationToken ct = default
+    )
+    {
+        var since = DateTime.UtcNow.AddDays(-days);
+        var query = _context
+            .AuditLogs.AsNoTracking()
+            .Where(new AuditByTimestampSpec(since))
+            .Where(a => a.UserId != null);
+
+        query = ApplyTenantScope(query, tenantIds);
+
+        var raw = await query
+            .GroupBy(a => new { a.UserId, a.Username })
+            .Select(g => new
+            {
+                g.Key.UserId,
+                Username = g.Key.Username ?? "Unknown",
+                EventCount = g.Count(),
+                LastActiveAt = g.Max(a => a.Timestamp),
+            })
+            .OrderByDescending(u => u.EventCount)
+            .Take(limit)
+            .ToListAsync(ct);
+
+        return raw
+            .Select(r => new TopUserActivity(
+                r.UserId,
+                r.Username,
+                r.EventCount,
+                null, // MostCommonEventType requires subquery, omitted for perf
+                r.LastActiveAt
+            ))
+            .ToList();
+    }
+
+    // ── Compliance (Gap 1.14) ────────────────────────────────────────────
+
+    public async Task<ComplianceReportData> GetComplianceReportAsync(
+        ComplianceReportType reportType,
+        IReadOnlyList<Guid>? tenantIds,
+        DateTime from,
+        DateTime to,
+        CancellationToken ct = default
+    )
+    {
+        var query = _context
+            .AuditLogs.AsNoTracking()
+            .Where(a => a.Timestamp >= from && a.Timestamp < to);
+        query = ApplyTenantScope(query, tenantIds);
+
+        // Apply report-type-specific filters
+        query = reportType switch
+        {
+            ComplianceReportType.AccessReview
+                => query.Where(a =>
+                    a.EventType == AuditEventTypes.Login
+                    || a.EventType == AuditEventTypes.RoleAssigned
+                    || a.EventType == AuditEventTypes.RoleUnassigned
+                    || a.EventType == AuditEventTypes.PermissionGranted
+                    || a.EventType == AuditEventTypes.PermissionRevoked
+                    || a.EventType == AuditEventTypes.ScopeChanged
+                ),
+            ComplianceReportType.PIIAccessLog
+                => query.Where(a =>
+                    (a.EntityType != null && (a.EntityType == "Admin" || a.EntityType == "User"))
+                    && (
+                        a.EventType == AuditEventTypes.Request
+                        || a.EventType == AuditEventTypes.Update
+                    )
+                ),
+            ComplianceReportType.PrivilegeEscalation
+                => query.Where(a =>
+                    a.EventType == AuditEventTypes.PrivilegeEscalationAttempt
+                    || a.EventType == AuditEventTypes.AccessDenied
+                    || a.EventType == AuditEventTypes.AdminImpersonation
+                ),
+            ComplianceReportType.DataModification
+                => query.Where(a =>
+                    a.EventType == AuditEventTypes.Create
+                    || a.EventType == AuditEventTypes.Update
+                    || a.EventType == AuditEventTypes.Delete
+                ),
+            ComplianceReportType.LoginSessionAnalysis
+                => query.Where(a =>
+                    a.EventType == AuditEventTypes.Login
+                    || a.EventType == AuditEventTypes.LoginFailed
+                    || a.EventType == AuditEventTypes.Logout
+                    || a.EventType == AuditEventTypes.AccountLocked
+                    || a.EventType == AuditEventTypes.SessionRevoked
+                ),
+            _ => query,
+        };
+
+        var records = await query
+            .OrderByDescending(a => a.Timestamp)
+            .Take(10000) // Safety limit
+            .ToListAsync(ct);
+
+        var entries = records
+            .Select(r => new ComplianceReportEntry(
+                r.Timestamp,
+                r.EventType,
+                r.UserId,
+                r.Username,
+                r.EntityType,
+                r.EntityId,
+                r.HttpMethod,
+                r.Endpoint,
+                r.IpAddress,
+                ClassifyRisk(r)
+            ))
+            .ToList();
+
+        var highRisk = entries.Count(e => e.RiskLevel == "High");
+
+        return new ComplianceReportData(
+            reportType,
+            DateTime.UtcNow,
+            from,
+            to,
+            GetReportTitle(reportType),
+            tenantIds,
+            new ComplianceReportSummary(
+                entries.Count,
+                highRisk,
+                entries.Select(e => e.UserId).Where(u => u.HasValue).Distinct().Count(),
+                entries
+                    .Select(e => e.EntityType)
+                    .Where(e => e != null)
+                    .Distinct()
+                    .Count(),
+                highRisk > entries.Count * 0.1 ? "Elevated Risk" : "Normal"
+            ),
+            entries
+        );
+    }
+
     // --- Private Helpers ---
+
+    private static string ClassifyRisk(AuditLog log) =>
+        log.EventType switch
+        {
+            AuditEventTypes.PrivilegeEscalationAttempt => "High",
+            AuditEventTypes.AccessDenied => "High",
+            AuditEventTypes.AdminImpersonation => "High",
+            AuditEventTypes.AccountLocked => "High",
+            AuditEventTypes.BulkAdminDelete => "High",
+            AuditEventTypes.LoginFailed => "Medium",
+            AuditEventTypes.PasswordReset => "Medium",
+            AuditEventTypes.SessionRevoked => "Medium",
+            AuditEventTypes.Delete => "Medium",
+            _ => "Low",
+        };
+
+    private static string GetReportTitle(ComplianceReportType type) =>
+        type switch
+        {
+            ComplianceReportType.AccessReview
+                => "SOC 2 — User Access Review Report",
+            ComplianceReportType.PIIAccessLog
+                => "GDPR Art. 30 — PII Access Log",
+            ComplianceReportType.PrivilegeEscalation
+                => "ISO 27001 / SOC 2 — Privilege Escalation Report",
+            ComplianceReportType.DataModification
+                => "GDPR / HIPAA — Data Modification Trail",
+            ComplianceReportType.LoginSessionAnalysis
+                => "SOC 2 — Login & Session Analysis",
+            _ => "Compliance Report",
+        };
 
     private IQueryable<AuditLog> BuildFilteredQuery(AuditLogFilter filter)
     {
@@ -300,3 +616,4 @@ public sealed class AuditLogRepository : IAuditLogRepository
         return query.Where(new AuditByTenantScopeSpec(tenantIds));
     }
 }
+

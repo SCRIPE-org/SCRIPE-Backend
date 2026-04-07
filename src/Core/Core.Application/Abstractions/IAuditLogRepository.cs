@@ -81,6 +81,71 @@ public interface IAuditLogRepository
         int pageSize = 50,
         CancellationToken ct = default
     );
+
+    // ── Archival (Gap 1.13) ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Moves audit records older than the cutoff to the specified archival tier.
+    /// Returns the number of records archived.
+    /// </summary>
+    Task<int> ArchiveOldRecordsAsync(
+        DateTime cutoffDate,
+        int targetTier,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Permanently deletes archived records beyond the cold retention period.
+    /// </summary>
+    Task<int> PurgeExpiredArchivesAsync(
+        DateTime cutoffDate,
+        CancellationToken ct = default
+    );
+
+    // ── Analytics (Gap 1.12) ─────────────────────────────────────────────
+
+    /// <summary>
+    /// Gets hourly activity heatmap data for the specified period.
+    /// Returns count of events per hour-of-day per day-of-week.
+    /// </summary>
+    Task<IReadOnlyList<AuditHeatmapPoint>> GetActivityHeatmapAsync(
+        IReadOnlyList<Guid>? tenantIds,
+        int days = 30,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Gets aggregated activity metrics (total events, unique users, most active modules).
+    /// </summary>
+    Task<AuditAnalyticsSummary> GetAnalyticsSummaryAsync(
+        IReadOnlyList<Guid>? tenantIds,
+        DateTime from,
+        DateTime to,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Gets the top N most active users by audit event count.
+    /// </summary>
+    Task<IReadOnlyList<TopUserActivity>> GetTopActiveUsersAsync(
+        IReadOnlyList<Guid>? tenantIds,
+        int days = 30,
+        int limit = 10,
+        CancellationToken ct = default
+    );
+
+    // ── Compliance (Gap 1.14) ────────────────────────────────────────────
+
+    /// <summary>
+    /// Generates a compliance report for the specified report type and period.
+    /// </summary>
+    Task<ComplianceReportData> GetComplianceReportAsync(
+        ComplianceReportType reportType,
+        IReadOnlyList<Guid>? tenantIds,
+        DateTime from,
+        DateTime to,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -123,3 +188,94 @@ public sealed record BlockedIPSummary(
 /// Event type distribution for charts.
 /// </summary>
 public sealed record EventTypeCount(string EventType, int Count);
+
+// ── Analytics DTOs (Gap 1.12) ────────────────────────────────────────
+
+/// <summary>
+/// Heatmap data point: activity count per hour-of-day and day-of-week.
+/// </summary>
+public sealed record AuditHeatmapPoint(int DayOfWeek, int HourOfDay, int Count);
+
+/// <summary>
+/// Aggregated analytics summary for audit dashboard.
+/// </summary>
+public sealed record AuditAnalyticsSummary(
+    long TotalEvents,
+    int UniqueUsers,
+    int UniqueIPs,
+    IReadOnlyList<ModuleActivitySummary> ModuleBreakdown,
+    IReadOnlyList<EventTypeCount> EventTypeBreakdown,
+    double AvgEventsPerDay
+);
+
+/// <summary>Module-level activity counts.</summary>
+public sealed record ModuleActivitySummary(string ModuleTag, int EventCount, double Percentage);
+
+/// <summary>Top active user ranking.</summary>
+public sealed record TopUserActivity(
+    Guid? UserId,
+    string Username,
+    int EventCount,
+    string? MostCommonEventType,
+    DateTime LastActiveAt
+);
+
+// ── Compliance DTOs (Gap 1.14) ───────────────────────────────────────
+
+/// <summary>
+/// Compliance report types matching common regulatory frameworks.
+/// </summary>
+public enum ComplianceReportType
+{
+    /// <summary>SOC 2: User access review — who has access to what.</summary>
+    AccessReview = 0,
+
+    /// <summary>GDPR: PII access log — who accessed personal data.</summary>
+    PIIAccessLog = 1,
+
+    /// <summary>SOC 2 / ISO 27001: Privilege escalation attempts.</summary>
+    PrivilegeEscalation = 2,
+
+    /// <summary>GDPR / HIPAA: Data modification trail.</summary>
+    DataModification = 3,
+
+    /// <summary>SOC 2: Login session analysis (failed logins, lockouts).</summary>
+    LoginSessionAnalysis = 4,
+}
+
+/// <summary>
+/// Compiled compliance report data.
+/// </summary>
+public sealed record ComplianceReportData(
+    ComplianceReportType ReportType,
+    DateTime GeneratedAt,
+    DateTime PeriodFrom,
+    DateTime PeriodTo,
+    string ReportTitle,
+    IReadOnlyList<Guid>? TenantScope,
+    ComplianceReportSummary Summary,
+    IReadOnlyList<ComplianceReportEntry> Entries
+);
+
+/// <summary>High-level report summary numbers.</summary>
+public sealed record ComplianceReportSummary(
+    int TotalEntries,
+    int HighRiskEntries,
+    int UniqueUsers,
+    int UniqueResources,
+    string? RiskAssessment
+);
+
+/// <summary>Individual compliance report line item.</summary>
+public sealed record ComplianceReportEntry(
+    DateTime Timestamp,
+    string EventType,
+    Guid? UserId,
+    string? Username,
+    string? EntityType,
+    string? EntityId,
+    string? Action,
+    string? Details,
+    string? IpAddress,
+    string RiskLevel
+);

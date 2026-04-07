@@ -42,4 +42,10 @@
     <ProjectReference Include="..\..\Modules\Entitlements\Entitlements.Application\Entitlements.Application.csproj" />
   </ItemGroup>
 
+  <!-- Husky.Net: auto-install git hooks on restore (team auto-wiring) -->
+  <Target Name="husky" BeforeTargets="Restore;CollectPackageReferences" Condition="'$(HUSKY)' != '0'">
+    <Exec Command="dotnet tool restore" StandardOutputImportance="Low" StandardErrorImportance="High" />
+    <Exec Command="dotnet husky install" StandardOutputImportance="Low" StandardErrorImportance="High" WorkingDirectory="../../.." />
+  </Target>
+
 </Project>

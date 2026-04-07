@@ -209,6 +209,13 @@ public static class DependencyInjection
             services.AddHostedService<EmailSendingWorker>();
         }
 
+        // Register Backup Service (Gap 1.8)
+        services.AddSingleton<IBackupService, DatabaseBackupService>();
+
+        // Register Background Jobs (Gap 1.8 & 1.13)
+        services.AddSingleton<BackgroundJobs.BackupBackgroundJob>();
+        services.AddSingleton<BackgroundJobs.AuditArchivalBackgroundJob>();
+
         // ═══════════════════════════════════════════════════════════════
         // Phase 3: Distributed Systems Infrastructure
         // ═══════════════════════════════════════════════════════════════

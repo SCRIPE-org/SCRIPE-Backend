@@ -184,3 +184,41 @@ public sealed record ModuleFeatureDefinitionResponse(
     bool IsEnforceable,
     string? Category,
     int SortOrder);
+
+// ═══════════════════════════════════════════════════════════════
+// Usage Dashboard DTOs (Gap 2.13)
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>Tenant admin usage dashboard — full data.</summary>
+public sealed record TenantUsageDashboardResponse(
+    int TotalUsers,
+    int ActiveSubscriptions,
+    int TrialUsers,
+    int ChurnedThisPeriod,
+    double ChurnRatePercent,
+    List<PlanDistributionItem> PlanDistribution,
+    List<FeatureUsageItem> FeatureUsage,
+    List<TopUserUsageItem> TopUsers);
+
+/// <summary>Pie chart: how many users on each plan.</summary>
+public sealed record PlanDistributionItem(
+    string PlanId,
+    string PlanName,
+    int UserCount,
+    double Percentage);
+
+/// <summary>Bar chart: feature usage vs quota.</summary>
+public sealed record FeatureUsageItem(
+    string FeatureKey,
+    string FeatureDisplayName,
+    long CurrentUsage,
+    long? QuotaLimit,
+    double UsagePercent);
+
+/// <summary>Top users by feature consumption.</summary>
+public sealed record TopUserUsageItem(
+    string UserId,
+    string? UserName,
+    string? Email,
+    long TotalUsage,
+    string TopFeature);
