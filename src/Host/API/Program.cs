@@ -14,8 +14,8 @@ using Identity.Application;
 using Identity.Infrastructure;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.ResponseCompression;
-using Serilog;
 using OpenTelemetry.Exporter;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -95,6 +95,7 @@ if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCa
 if (isMonolith || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase))
 {
     mediatRAssemblies.Add(typeof(Entitlements.Application.DependencyInjection));
+    mediatRAssemblies.Add(typeof(Entitlements.Infrastructure.DependencyInjection)); // Billing handlers live in Infrastructure (DbContext access)
     builder.Services.AddEntitlementsModule(builder.Configuration);
 }
 
@@ -152,6 +153,14 @@ builder.Services.Configure<Core.Application.Options.AuditOptions>(
 );
 
 var app = builder.Build();
+
+// CLI Seed Mode: nexora db seed → dotnet run -- --seed
+// Runs all registered IModuleSeeder instances and exits without starting the web server.
+if (app.ShouldRunSeeders(args))
+{
+    await app.RunSeedersAsync(args);
+    return;
+}
 
 // Auto-register all modules in the ModuleRegistry
 var moduleRegistry =

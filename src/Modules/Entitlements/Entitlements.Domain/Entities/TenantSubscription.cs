@@ -122,6 +122,55 @@ public class TenantSubscription : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? RefundReason { get; set; }
 
+    // ── Payment Gateway Integration ──
+
+    /// <summary>Stripe Customer ID for this tenant.</summary>
+    [MaxLength(100)]
+    public string? StripeCustomerId { get; set; }
+
+    /// <summary>Stripe Subscription ID linked to this subscription.</summary>
+    [MaxLength(100)]
+    public string? StripeSubscriptionId { get; set; }
+
+    /// <summary>Stripe Payment Intent ID for the latest payment.</summary>
+    [MaxLength(100)]
+    public string? StripePaymentIntentId { get; set; }
+
+    /// <summary>Stripe Invoice ID for the latest invoice.</summary>
+    [MaxLength(100)]
+    public string? StripeInvoiceId { get; set; }
+
+    /// <summary>Stripe Product ID (synced from Edition).</summary>
+    [MaxLength(100)]
+    public string? StripeProductId { get; set; }
+
+    /// <summary>Stripe Price ID (synced from EditionPrice).</summary>
+    [MaxLength(100)]
+    public string? StripePriceId { get; set; }
+
+    // ── Dunning Tracking ──
+
+    /// <summary>Number of dunning retry attempts for current payment failure.</summary>
+    public int DunningAttempt { get; set; }
+
+    /// <summary>When the last payment attempt was made.</summary>
+    public DateTime? LastPaymentAttemptAt { get; set; }
+
+    /// <summary>When the next dunning retry is scheduled.</summary>
+    public DateTime? NextRetryAt { get; set; }
+
+    /// <summary>Reason the last payment attempt failed.</summary>
+    [MaxLength(500)]
+    public string? LastPaymentFailureReason { get; set; }
+
+    // ── Billing Period ──
+
+    /// <summary>Start of the current billing period.</summary>
+    public DateTime? CurrentPeriodStart { get; set; }
+
+    /// <summary>End of the current billing period.</summary>
+    public DateTime? CurrentPeriodEnd { get; set; }
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
     public Edition? DowngradedFromEdition { get; set; }

@@ -425,6 +425,9 @@ public static class DependencyInjection
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();
 
+        // Register module seeder for CLI seed command (nexora db seed)
+        services.AddSingleton<Core.Infrastructure.Architecture.IModuleSeeder, Persistence.IdentityModuleSeeder>();
+
         return services;
     }
 }

@@ -1,4 +1,5 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -109,8 +110,60 @@ public static class DependencyInjection
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();
 
+        // ── Phase 2: Stripe Billing & Payments ──
+
+        // Bind Stripe configuration from appsettings.json
+        services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
+
+        // Payment Gateway: Stripe implementation replaces no-op
+        services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+
+        // Stripe Connect: Connected account management
+        services.AddScoped<IConnectedAccountService, StripeConnectedAccountService>();
+
+        // Webhook handler: idempotent event processing
+        services.AddScoped<StripeWebhookHandler>();
+
+        // Commission Service: platform fee calculation
+        services.AddScoped<ICommissionService, CommissionService>();
+
+        // User Feature Checker: Tier 2 feature gating
+        services.AddSingleton<IUserFeatureChecker, UserFeatureChecker>();
+
+        // ── Phase 2: Invoice & Billing Services ──
+
+        // Invoice generation service
+        services.AddScoped<InvoiceGenerationService>();
+
+        // Dunning engine: processes overdue invoices every 4 hours
+        services.AddHostedService<DunningBackgroundJob>();
+
+        // Usage metering: flushes counters every 15 minutes
+        services.AddHostedService<UsageMeteringFlushJob>();
+
+        // Module Feature Registry: seeds feature definitions at startup
+        services.AddHostedService<ModuleFeatureRegistryService>();
+
+        // Register module feature providers
+        services.AddSingleton<IModuleFeatureProvider, EntitlementsModuleFeatureProvider>();
+
+        // ── Phase 2: Pipeline Behaviors ──
+
+        // User-level feature gating (Tier 2): checks IRequireUserFeature commands
+        services.AddTransient(
+            typeof(MediatR.IPipelineBehavior<,>),
+            typeof(Entitlements.Application.Behaviors.UserFeatureCheckBehavior<,>));
+
+        // ── Phase 2: Usage Metering ──
+
+        // Database-backed metering service (Redis-backed counters + DB persistence)
+        services.AddScoped<IMeteringService, DatabaseMeteringService>();
+
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new EntitlementsModuleRegistration());
+
+        // Register module seeder for CLI seed command (nexora db seed)
+        services.AddSingleton<IModuleSeeder, EntitlementsModuleSeeder>();
 
         return services;
     }
