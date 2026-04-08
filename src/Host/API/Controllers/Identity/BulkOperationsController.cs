@@ -76,17 +76,17 @@ public class BulkOperationsController : ControllerBase
     [HttpPost("import")]
     [PermissionRequired("bulk_operations.import")]
     [RequestSizeLimit(50_000_000)] // 50MB max
+    [Consumes("multipart/form-data")]
     public async Task<IActionResult> Import(
-        [FromForm] string entityType,
-        [FromForm] IFormFile file,
-        [FromForm] Guid? tenantId,
+        [FromForm] BulkImportRequest request,
         CancellationToken ct)
     {
-        if (file.Length == 0)
+        if (request.File == null || request.File.Length == 0)
             return BadRequest(new { error = "File is empty." });
 
-        using var stream = file.OpenReadStream();
-        var operation = await _bulkService.StartImportAsync(entityType, stream, file.FileName, tenantId, null, ct);
+        using var stream = request.File.OpenReadStream();
+        var operation = await _bulkService.StartImportAsync(
+            request.EntityType, stream, request.File.FileName, request.TenantId, null, ct);
         return CreatedAtAction(nameof(GetProgress), new { id = operation.Id },
             new { operation.Id, operation.Status, operation.EntityType });
     }
@@ -114,6 +114,21 @@ public class BulkOperationsController : ControllerBase
         await _bulkService.CancelAsync(id, ct);
         return NoContent();
     }
+}
+
+/// <summary>
+/// Request model for bulk import — wraps file + metadata for Swagger compatibility.
+/// </summary>
+public class BulkImportRequest
+{
+    /// <summary>Entity type to import (e.g., "Admin", "Tenant").</summary>
+    public string EntityType { get; set; } = string.Empty;
+
+    /// <summary>The CSV/Excel file to import.</summary>
+    public IFormFile File { get; set; } = default!;
+
+    /// <summary>Optional tenant scope for the import.</summary>
+    public Guid? TenantId { get; set; }
 }
 
 public record BulkExportRequest(
