@@ -1,10 +1,10 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
-using Identity.Application.DTOs.Auth;
-using Identity.Application.Queries.Admin;
+using global::Identity.Application.Commands.Auth;
+using global::Identity.Application.DTOs.Admin;
+using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.Queries.Admin;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -400,7 +400,7 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Impersonate(string id)
     {
-        var command = new Identity.Application.Commands.Admin.ImpersonateAdminCommand(id);
+        var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(id);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
@@ -421,7 +421,7 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> StopImpersonation([FromBody] RefreshTokenRequest request)
     {
-        var command = new Identity.Application.Commands.Admin.StopImpersonationCommand(
+        var command = new global::Identity.Application.Commands.Admin.StopImpersonationCommand(
             request.RefreshToken
         );
         var result = await _mediator.Send(command);
@@ -451,7 +451,7 @@ public class AdminAuthController : ControllerBase
     [AdminOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(
-        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo
+        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo
     )
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -485,9 +485,9 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> LinkExternalAccount(
         [FromBody] LinkExternalAccountRequest request,
-        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
-        [FromServices] Identity.Domain.Interfaces.IIdentityProviderRepository idpRepo,
-        [FromServices] Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
+        [FromServices] global::Identity.Domain.Interfaces.IIdentityProviderRepository idpRepo,
+        [FromServices] global::Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
     )
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -520,7 +520,7 @@ public class AdminAuthController : ControllerBase
             );
         }
 
-        var externalLogin = new Identity.Domain.Entities.ExternalLogin
+        var externalLogin = new global::Identity.Domain.Entities.ExternalLogin
         {
             ProviderName = request.ProviderName,
             ProviderKey = request.ProviderKey,
@@ -554,8 +554,8 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UnlinkExternalAccount(
         Guid externalLoginId,
-        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
-        [FromServices] Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
+        [FromServices] global::Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
     )
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;

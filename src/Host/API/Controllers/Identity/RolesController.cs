@@ -3,12 +3,12 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Abstractions;
-using Identity.Application.Commands.Role;
-using Identity.Application.DTOs.Permission;
-using Identity.Application.DTOs.Role;
-using Identity.Application.Queries.Role;
-using Identity.Domain.Interfaces;
+using global::Identity.Application.Abstractions;
+using global::Identity.Application.Commands.Role;
+using global::Identity.Application.DTOs.Permission;
+using global::Identity.Application.DTOs.Role;
+using global::Identity.Application.Queries.Role;
+using global::Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Queries.GetOidcIdentity;
+using global::Identity.Application.Queries.GetOidcIdentity;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;

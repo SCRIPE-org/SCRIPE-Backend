@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using API.Extensions;
+using API.GraphQL;
 using API.Health;
 using API.Middleware;
 using Core.Application;
@@ -88,7 +89,7 @@ var mediatRAssemblies = new List<Type>();
 
 if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
 {
-    mediatRAssemblies.Add(typeof(Identity.Application.DependencyInjection));
+    mediatRAssemblies.Add(typeof(global::Identity.Application.DependencyInjection));
     builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 }
 
@@ -113,6 +114,9 @@ builder.Services.AddSignalRConfiguration();
 
 // YARP Reverse Proxy Gateway (only active in Microservice mode)
 builder.Services.AddGatewayConfiguration(builder.Configuration);
+
+// GraphQL Gateway (HotChocolate) — ecosystem queries and mutations
+builder.Services.AddGraphQLConfiguration();
 
 // Response caching (required by [ResponseCache(VaryByQueryKeys = ...)] on controllers)
 builder.Services.AddResponseCaching();
@@ -303,5 +307,8 @@ app.MapSignalRHubs();
 
 // YARP Reverse Proxy (only maps routes in Microservice mode)
 app.UseGatewayConfiguration(builder.Configuration);
+
+// GraphQL endpoint (HotChocolate — /graphql)
+app.MapGraphQL();
 
 app.Run();

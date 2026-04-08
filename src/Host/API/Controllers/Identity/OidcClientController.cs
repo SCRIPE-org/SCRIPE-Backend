@@ -2,8 +2,8 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Abstractions;
-using Identity.Domain.Interfaces;
+using global::Identity.Application.Abstractions;
+using global::Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -209,7 +209,7 @@ public class OidcClientController : ControllerBase
                 var existingAdmin = await _adminRepository.GetByEmailAsync(userInfo.Email);
                 if (existingAdmin != null)
                 {
-                    externalLogin = new Identity.Domain.Entities.ExternalLogin
+                    externalLogin = new global::Identity.Domain.Entities.ExternalLogin
                     {
                         AdminId = existingAdmin.Id,
                         ProviderName = userInfo.ProviderName,
@@ -224,7 +224,7 @@ public class OidcClientController : ControllerBase
                     var existingUser = await _userRepository.GetByEmailAsync(userInfo.Email);
                     if (existingUser != null)
                     {
-                        externalLogin = new Identity.Domain.Entities.ExternalLogin
+                        externalLogin = new global::Identity.Domain.Entities.ExternalLogin
                         {
                             UserId = existingUser.Id,
                             ProviderName = userInfo.ProviderName,
@@ -288,7 +288,7 @@ public class OidcClientController : ControllerBase
                 );
                 var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
-                var refreshToken = new Identity.Domain.Entities.RefreshToken
+                var refreshToken = new global::Identity.Domain.Entities.RefreshToken
                 {
                     Id = Guid.NewGuid(),
                     AdminId = admin.Id,
@@ -327,7 +327,7 @@ public class OidcClientController : ControllerBase
                 var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
                 var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
-                var refreshToken = new Identity.Domain.Entities.RefreshToken
+                var refreshToken = new global::Identity.Domain.Entities.RefreshToken
                 {
                     Id = Guid.NewGuid(),
                     UserId = user.Id,

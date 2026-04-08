@@ -3,9 +3,9 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.Menu;
-using Identity.Application.DTOs.Menu;
-using Identity.Application.Queries.Menu;
+using global::Identity.Application.Commands.Menu;
+using global::Identity.Application.DTOs.Menu;
+using global::Identity.Application.Queries.Menu;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -384,7 +384,7 @@ public class MenusController : ControllerBase
 
 public sealed record SaveMenuOverrideRequest(
     string MenuItemId,
-    Identity.Domain.Entities.MenuOverrideScope Scope,
+    global::Identity.Domain.Entities.MenuOverrideScope Scope,
     string? NameEnOverride,
     string? NameArOverride,
     int? OrderOverride,

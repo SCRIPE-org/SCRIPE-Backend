@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Features.Email.Commands;
 using Core.Application.Features.Email.Queries;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Features.Email.Queries;
+using global::Identity.Application.Features.Email.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

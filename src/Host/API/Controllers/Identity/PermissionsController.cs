@@ -1,8 +1,8 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.DTOs.Permission;
-using Identity.Application.Queries.Permission;
+using global::Identity.Application.DTOs.Permission;
+using global::Identity.Application.Queries.Permission;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

@@ -28,6 +28,8 @@ public static class MenuItemSeeder
         var entitlementsGroupId = Guid.NewGuid();
         var messagingGroupId = Guid.NewGuid();
         var systemGroupId = Guid.NewGuid();
+        var complianceGroupId = Guid.NewGuid();
+        var ecosystemGroupId = Guid.NewGuid();
 
         var menuItems = new List<MenuItem>
         {
@@ -144,6 +146,20 @@ public static class MenuItemSeeder
                 Order = 1,
                 ParentMenuItemId = mainGroupId,
                 Resource = "admins",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "users",
+                NameEn = "Users",
+                NameAr = "المستخدمون",
+                Href = "/users",
+                Icon = "Users",
+                Order = 2,
+                ParentMenuItemId = mainGroupId,
+                Resource = "users",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
@@ -275,6 +291,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "billing",
+                NameEn = "Billing & Payments",
+                NameAr = "الفواتير والدفع",
+                Href = "/entitlements/billing",
+                Icon = "Receipt",
+                Order = 4,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "subscriptions",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             // ═══════════════════════════════════════════════════
             //  4. MESSAGING GROUP (email, notifications, webhooks)
             // ═══════════════════════════════════════════════════
@@ -348,7 +378,208 @@ public static class MenuItemSeeder
                 CreatedAt = DateTime.UtcNow,
             },
             // ═══════════════════════════════════════════════════
-            //  5. SYSTEM SETTINGS GROUP (configuration & cleanup)
+            //  5. COMPLIANCE & GOVERNANCE GROUP (Phase 3)
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = complianceGroupId,
+                Slug = "compliance-group",
+                NameEn = "Compliance",
+                NameAr = "الامتثال",
+                Href = null,
+                Icon = "Scale",
+                Order = 5,
+                Resource = null,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "retention-policies",
+                NameEn = "Retention Policies",
+                NameAr = "سياسات الاحتفاظ",
+                Href = "/compliance/retention",
+                Icon = "Clock",
+                Order = 1,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "data-subject-requests",
+                NameEn = "DSR Requests",
+                NameAr = "طلبات أصحاب البيانات",
+                Href = "/compliance/dsr",
+                Icon = "UserCheck",
+                Order = 2,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "consent-log",
+                NameEn = "Consent Log",
+                NameAr = "سجل الموافقة",
+                Href = "/compliance/consent",
+                Icon = "ClipboardCheck",
+                Order = 3,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "compliance-evidence",
+                NameEn = "Evidence Export",
+                NameAr = "تصدير الأدلة",
+                Href = "/compliance/evidence",
+                Icon = "FileStack",
+                Order = 4,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "security-policies",
+                NameEn = "Security Policies",
+                NameAr = "سياسات الأمان",
+                Href = "/compliance/security-policies",
+                Icon = "ShieldAlert",
+                Order = 5,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "security",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            // ═══════════════════════════════════════════════════
+            //  6. ECOSYSTEM GROUP (Phase 4 — Plugins, Integrations,
+            //     Workflows, Reports, Bulk Ops)
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = ecosystemGroupId,
+                Slug = "ecosystem-group",
+                NameEn = "Ecosystem",
+                NameAr = "النظام البيئي",
+                Href = null,
+                Icon = "Boxes",
+                Order = 6,
+                Resource = null,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "plugins",
+                NameEn = "Plugins",
+                NameAr = "الإضافات",
+                Href = "/plugins",
+                Icon = "Plug",
+                Order = 1,
+                ParentMenuItemId = ecosystemGroupId,
+                Resource = "plugins",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "marketplace",
+                NameEn = "Marketplace",
+                NameAr = "السوق",
+                Href = "/marketplace",
+                Icon = "Store",
+                Order = 2,
+                ParentMenuItemId = ecosystemGroupId,
+                Resource = "plugins",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "integrations",
+                NameEn = "Integrations",
+                NameAr = "التكاملات",
+                Href = "/integrations",
+                Icon = "Link",
+                Order = 3,
+                ParentMenuItemId = ecosystemGroupId,
+                Resource = "integrations",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "templates",
+                NameEn = "Templates",
+                NameAr = "القوالب",
+                Href = "/templates",
+                Icon = "LayoutTemplate",
+                Order = 4,
+                ParentMenuItemId = ecosystemGroupId,
+                Resource = "templates",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "workflows",
+                NameEn = "Workflows",
+                NameAr = "مسارات العمل",
+                Href = "/workflows",
+                Icon = "GitBranch",
+                Order = 5,
+                ParentMenuItemId = ecosystemGroupId,
+                Resource = "workflows",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "reports",
+                NameEn = "Reports",
+                NameAr = "التقارير",
+                Href = "/reports",
+                Icon = "PieChart",
+                Order = 6,
+                ParentMenuItemId = ecosystemGroupId,
+                Resource = "reports",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "bulk-operations",
+                NameEn = "Bulk Operations",
+                NameAr = "العمليات المجمعة",
+                Href = "/bulk-operations",
+                Icon = "Database",
+                Order = 7,
+                ParentMenuItemId = ecosystemGroupId,
+                Resource = "bulk_operations",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            // ═══════════════════════════════════════════════════
+            //  7. SYSTEM SETTINGS GROUP (configuration & cleanup)
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -358,7 +589,7 @@ public static class MenuItemSeeder
                 NameAr = "إعدادات النظام",
                 Href = null,
                 Icon = "Settings",
-                Order = 5,
+                Order = 7,
                 Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -458,6 +689,20 @@ public static class MenuItemSeeder
                 Order = 7,
                 ParentMenuItemId = systemGroupId,
                 Resource = "themes",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "graphql-explorer",
+                NameEn = "GraphQL Explorer",
+                NameAr = "مستكشف GraphQL",
+                Href = "/graphql",
+                Icon = "Code",
+                Order = 8,
+                ParentMenuItemId = systemGroupId,
+                Resource = "admins",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },

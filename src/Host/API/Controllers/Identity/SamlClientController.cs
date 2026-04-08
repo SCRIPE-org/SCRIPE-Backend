@@ -2,10 +2,10 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Abstractions;
-using Identity.Domain.Entities;
-using Identity.Domain.Enums;
-using Identity.Domain.Interfaces;
+using global::Identity.Application.Abstractions;
+using global::Identity.Domain.Entities;
+using global::Identity.Domain.Enums;
+using global::Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -208,7 +208,7 @@ public class SamlClientController : ControllerBase
                 );
                 var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
-                var refreshToken = new Identity.Domain.Entities.RefreshToken
+                var refreshToken = new global::Identity.Domain.Entities.RefreshToken
                 {
                     Id = Guid.NewGuid(),
                     AdminId = admin.Id,

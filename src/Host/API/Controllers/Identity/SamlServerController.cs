@@ -1,6 +1,6 @@
 using System.Security.Claims;
-using Identity.Application.Abstractions;
-using Identity.Domain.Entities;
+using global::Identity.Application.Abstractions;
+using global::Identity.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,13 +17,13 @@ namespace API.Controllers;
 public class SamlServerController : ControllerBase
 {
     private readonly ISamlServerService _samlServerService;
-    private readonly Identity.Domain.Interfaces.IOAuthApplicationRepository _appRepository;
-    private readonly Identity.Application.Abstractions.IJwtService _jwtService;
+    private readonly global::Identity.Domain.Interfaces.IOAuthApplicationRepository _appRepository;
+    private readonly global::Identity.Application.Abstractions.IJwtService _jwtService;
 
     public SamlServerController(
         ISamlServerService samlServerService,
-        Identity.Domain.Interfaces.IOAuthApplicationRepository appRepository,
-        Identity.Application.Abstractions.IJwtService jwtService
+        global::Identity.Domain.Interfaces.IOAuthApplicationRepository appRepository,
+        global::Identity.Application.Abstractions.IJwtService jwtService
     )
     {
         _samlServerService = samlServerService;

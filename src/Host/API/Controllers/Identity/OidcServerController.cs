@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Queries.GetOidcProfileClaims;
-using Identity.Domain.Interfaces;
+using global::Identity.Application.Queries.GetOidcProfileClaims;
+using global::Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
@@ -107,7 +107,7 @@ public class OidcServerController : ControllerBase
             ?? principal.FindFirst("sub")?.Value
             ?? "";
 
-        Identity.Domain.Entities.OAuthApplication? oauthApp = null;
+        global::Identity.Domain.Entities.OAuthApplication? oauthApp = null;
         if (!string.IsNullOrEmpty(clientId))
         {
             oauthApp = await _oauthAppRepository.GetByClientIdAsync(clientId);

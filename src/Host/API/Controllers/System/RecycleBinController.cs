@@ -1,8 +1,8 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.RecycleBin;
-using Identity.Application.Queries.RecycleBin;
+using global::Identity.Application.Commands.RecycleBin;
+using global::Identity.Application.Queries.RecycleBin;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

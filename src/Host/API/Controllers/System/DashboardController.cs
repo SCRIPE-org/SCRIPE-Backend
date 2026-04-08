@@ -2,7 +2,7 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Queries.Dashboard;
+using global::Identity.Application.Queries.Dashboard;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

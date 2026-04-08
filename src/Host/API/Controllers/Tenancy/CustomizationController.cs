@@ -4,9 +4,9 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.DTOs.Tenant;
-using Identity.Application.Queries.Tenant;
-using Identity.Domain.Interfaces;
+using global::Identity.Application.DTOs.Tenant;
+using global::Identity.Application.Queries.Tenant;
+using global::Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -406,7 +406,7 @@ public class CustomizationController : ControllerBase
     [ProducesResponseType(typeof(List<DashboardPresetListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboardPresets()
     {
-        var query = new Identity.Application.Commands.DashboardPreset.GetDashboardPresetsQuery();
+        var query = new global::Identity.Application.Commands.DashboardPreset.GetDashboardPresetsQuery();
         var result = await _mediator.Send(query);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
@@ -420,7 +420,7 @@ public class CustomizationController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SaveDashboardPreset([FromBody] SaveDashboardPresetRequest request)
     {
-        var command = new Identity.Application.Commands.DashboardPreset.SaveDashboardPresetCommand(
+        var command = new global::Identity.Application.Commands.DashboardPreset.SaveDashboardPresetCommand(
             request.Name,
             request.Description,
             request.Category,
@@ -443,7 +443,7 @@ public class CustomizationController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ApplyDashboardPreset([FromBody] ApplyDashboardPresetRequest request)
     {
-        var command = new Identity.Application.Commands.DashboardPreset.ApplyDashboardPresetCommand(
+        var command = new global::Identity.Application.Commands.DashboardPreset.ApplyDashboardPresetCommand(
             request.PresetId);
 
         var result = await _mediator.Send(command);
@@ -469,7 +469,7 @@ public class CustomizationController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteDashboardPreset(string presetId)
     {
-        var command = new Identity.Application.Commands.DashboardPreset.DeleteDashboardPresetCommand(presetId);
+        var command = new global::Identity.Application.Commands.DashboardPreset.DeleteDashboardPresetCommand(presetId);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)

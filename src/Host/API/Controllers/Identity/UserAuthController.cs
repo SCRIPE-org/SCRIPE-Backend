@@ -2,11 +2,11 @@ using Asp.Versioning;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.Auth;
-using Identity.Application.Commands.User;
-using Identity.Application.DTOs.Auth;
-using Identity.Application.DTOs.User;
-using Identity.Application.Queries.User;
+using global::Identity.Application.Commands.Auth;
+using global::Identity.Application.Commands.User;
+using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.DTOs.User;
+using global::Identity.Application.Queries.User;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -457,7 +457,7 @@ public class UserAuthController : ControllerBase
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(
-        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo
+        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo
     )
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -490,9 +490,9 @@ public class UserAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> LinkExternalAccount(
         [FromBody] LinkExternalAccountRequest request,
-        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
-        [FromServices] Identity.Domain.Interfaces.IIdentityProviderRepository idpRepo,
-        [FromServices] Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
+        [FromServices] global::Identity.Domain.Interfaces.IIdentityProviderRepository idpRepo,
+        [FromServices] global::Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
     )
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -523,7 +523,7 @@ public class UserAuthController : ControllerBase
             );
         }
 
-        var externalLogin = new Identity.Domain.Entities.ExternalLogin
+        var externalLogin = new global::Identity.Domain.Entities.ExternalLogin
         {
             ProviderName = request.ProviderName,
             ProviderKey = request.ProviderKey,
@@ -557,8 +557,8 @@ public class UserAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UnlinkExternalAccount(
         Guid externalLoginId,
-        [FromServices] Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
-        [FromServices] Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
+        [FromServices] global::Identity.Domain.Interfaces.IExternalLoginRepository externalLoginRepo,
+        [FromServices] global::Identity.Application.Abstractions.IIdentityUnitOfWork unitOfWork
     )
     {
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;

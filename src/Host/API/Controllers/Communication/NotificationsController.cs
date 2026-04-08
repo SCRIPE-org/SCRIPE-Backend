@@ -6,7 +6,7 @@ using Core.Application.DTOs;
 using Core.Application.Features.Notification.Commands;
 using Core.Application.Features.Notification.Queries;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Features.Notification.Queries;
+using global::Identity.Application.Features.Notification.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

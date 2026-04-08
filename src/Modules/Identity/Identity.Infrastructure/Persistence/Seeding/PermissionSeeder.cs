@@ -1450,6 +1450,304 @@ public static class PermissionSeeder
                 "عرض كشف الشذوذ",
                 requiredFeature: "Identity.SecurityHardening.Enabled"
             ),
+
+            // ═══════════════════════════════════════════════════════════════
+            //  PHASE 4 — ECOSYSTEM & SCALE PERMISSIONS
+            // ═══════════════════════════════════════════════════════════════
+
+            // ═══ PLUGINS (4 permissions) ═══
+            P(
+                "plugins",
+                "view",
+                "View installed plugins and marketplace.",
+                "عرض الإضافات المثبتة والسوق.",
+                "Ecosystem",
+                "View Plugins",
+                "عرض الإضافات",
+                requiredFeature: "Ecosystem.Plugins.Enabled"
+            ),
+            P(
+                "plugins",
+                "install",
+                "Install new plugins from the marketplace.",
+                "تثبيت إضافات جديدة من السوق.",
+                "Ecosystem",
+                "Install Plugins",
+                "تثبيت الإضافات",
+                requiredFeature: "Ecosystem.Plugins.Enabled"
+            ),
+            P(
+                "plugins",
+                "configure",
+                "Configure installed plugin settings.",
+                "تهيئة إعدادات الإضافات المثبتة.",
+                "Ecosystem",
+                "Configure Plugins",
+                "تهيئة الإضافات",
+                requiredFeature: "Ecosystem.Plugins.Enabled"
+            ),
+            P(
+                "plugins",
+                "uninstall",
+                "Uninstall plugins and remove their data.",
+                "إزالة الإضافات وحذف بياناتها.",
+                "Ecosystem",
+                "Uninstall Plugins",
+                "إزالة الإضافات",
+                requiredFeature: "Ecosystem.Plugins.Enabled"
+            ),
+
+            // ═══ INTEGRATIONS (4 permissions) ═══
+            P(
+                "integrations",
+                "view",
+                "View configured integrations and sync logs.",
+                "عرض التكاملات المكونة وسجلات المزامنة.",
+                "Ecosystem",
+                "View Integrations",
+                "عرض التكاملات",
+                requiredFeature: "Ecosystem.Integrations.Enabled"
+            ),
+            P(
+                "integrations",
+                "create",
+                "Create new integration connections.",
+                "إنشاء اتصالات تكامل جديدة.",
+                "Ecosystem",
+                "Create Integrations",
+                "إنشاء التكاملات",
+                requiredFeature: "Ecosystem.Integrations.Enabled"
+            ),
+            P(
+                "integrations",
+                "update",
+                "Update integration configuration and triggers.",
+                "تحديث تهيئة التكامل والمحفزات.",
+                "Ecosystem",
+                "Update Integrations",
+                "تحديث التكاملات",
+                requiredFeature: "Ecosystem.Integrations.Enabled"
+            ),
+            P(
+                "integrations",
+                "delete",
+                "Delete integration connections.",
+                "حذف اتصالات التكامل.",
+                "Ecosystem",
+                "Delete Integrations",
+                "حذف التكاملات",
+                requiredFeature: "Ecosystem.Integrations.Enabled"
+            ),
+
+            // ═══ TEMPLATES (4 permissions) ═══
+            P(
+                "templates",
+                "view",
+                "Browse project templates in the gallery.",
+                "تصفح قوالب المشاريع في المعرض.",
+                "Ecosystem",
+                "View Templates",
+                "عرض القوالب",
+                requiredFeature: "Ecosystem.Templates.Enabled"
+            ),
+            P(
+                "templates",
+                "create",
+                "Create new project templates.",
+                "إنشاء قوالب مشاريع جديدة.",
+                "Ecosystem",
+                "Create Templates",
+                "إنشاء القوالب",
+                requiredFeature: "Ecosystem.Templates.Enabled"
+            ),
+            P(
+                "templates",
+                "update",
+                "Update existing project templates.",
+                "تحديث قوالب المشاريع الحالية.",
+                "Ecosystem",
+                "Update Templates",
+                "تحديث القوالب",
+                requiredFeature: "Ecosystem.Templates.Enabled"
+            ),
+            P(
+                "templates",
+                "delete",
+                "Delete project templates.",
+                "حذف قوالب المشاريع.",
+                "Ecosystem",
+                "Delete Templates",
+                "حذف القوالب",
+                requiredFeature: "Ecosystem.Templates.Enabled"
+            ),
+
+            // ═══ WORKFLOWS (5 permissions) ═══
+            P(
+                "workflows",
+                "view",
+                "View workflow definitions and running instances.",
+                "عرض تعريفات مسارات العمل والمثيلات الجارية.",
+                "Ecosystem",
+                "View Workflows",
+                "عرض مسارات العمل",
+                requiredFeature: "Ecosystem.Workflows.Enabled"
+            ),
+            P(
+                "workflows",
+                "create",
+                "Create new workflow definitions.",
+                "إنشاء تعريفات مسارات عمل جديدة.",
+                "Ecosystem",
+                "Create Workflows",
+                "إنشاء مسارات العمل",
+                requiredFeature: "Ecosystem.Workflows.Enabled"
+            ),
+            P(
+                "workflows",
+                "update",
+                "Update workflow definitions and step configurations.",
+                "تحديث تعريفات مسارات العمل وتهيئة الخطوات.",
+                "Ecosystem",
+                "Update Workflows",
+                "تحديث مسارات العمل",
+                requiredFeature: "Ecosystem.Workflows.Enabled"
+            ),
+            P(
+                "workflows",
+                "delete",
+                "Delete workflow definitions.",
+                "حذف تعريفات مسارات العمل.",
+                "Ecosystem",
+                "Delete Workflows",
+                "حذف مسارات العمل",
+                requiredFeature: "Ecosystem.Workflows.Enabled"
+            ),
+            P(
+                "workflows",
+                "approve",
+                "Approve or reject workflow approval steps.",
+                "الموافقة على أو رفض خطوات الموافقة في مسارات العمل.",
+                "Ecosystem",
+                "Approve Workflows",
+                "الموافقة على مسارات العمل",
+                requiredFeature: "Ecosystem.Workflows.Enabled"
+            ),
+
+            // ═══ REPORTS (5 permissions) ═══
+            P(
+                "reports",
+                "view",
+                "View saved reports and execution history.",
+                "عرض التقارير المحفوظة وسجل التنفيذ.",
+                "Ecosystem",
+                "View Reports",
+                "عرض التقارير",
+                requiredFeature: "Ecosystem.Reports.Enabled"
+            ),
+            P(
+                "reports",
+                "create",
+                "Create new report definitions.",
+                "إنشاء تعريفات تقارير جديدة.",
+                "Ecosystem",
+                "Create Reports",
+                "إنشاء التقارير",
+                requiredFeature: "Ecosystem.Reports.Enabled"
+            ),
+            P(
+                "reports",
+                "update",
+                "Update report definitions and schedules.",
+                "تحديث تعريفات التقارير والجداول الزمنية.",
+                "Ecosystem",
+                "Update Reports",
+                "تحديث التقارير",
+                requiredFeature: "Ecosystem.Reports.Enabled"
+            ),
+            P(
+                "reports",
+                "delete",
+                "Delete saved reports.",
+                "حذف التقارير المحفوظة.",
+                "Ecosystem",
+                "Delete Reports",
+                "حذف التقارير",
+                requiredFeature: "Ecosystem.Reports.Enabled"
+            ),
+            P(
+                "reports",
+                "export",
+                "Export report results as PDF, Excel, or CSV.",
+                "تصدير نتائج التقارير كملفات PDF أو Excel أو CSV.",
+                "Ecosystem",
+                "Export Reports",
+                "تصدير التقارير",
+                requiredFeature: "Ecosystem.Reports.Enabled"
+            ),
+
+            // ═══ BULK OPERATIONS (4 permissions) ═══
+            P(
+                "bulk_operations",
+                "view",
+                "View bulk operation history and progress.",
+                "عرض سجل العمليات المجمعة والتقدم.",
+                "Ecosystem",
+                "View Bulk Operations",
+                "عرض العمليات المجمعة",
+                requiredFeature: "Ecosystem.BulkOperations.Enabled"
+            ),
+            P(
+                "bulk_operations",
+                "import",
+                "Start bulk import operations from CSV/Excel files.",
+                "بدء عمليات الاستيراد المجمعة من ملفات CSV/Excel.",
+                "Ecosystem",
+                "Bulk Import",
+                "الاستيراد المجمع",
+                requiredFeature: "Ecosystem.BulkOperations.Enabled"
+            ),
+            P(
+                "bulk_operations",
+                "export",
+                "Start bulk export operations to CSV/Excel files.",
+                "بدء عمليات التصدير المجمعة إلى ملفات CSV/Excel.",
+                "Ecosystem",
+                "Bulk Export",
+                "التصدير المجمع",
+                requiredFeature: "Ecosystem.BulkOperations.Enabled"
+            ),
+            P(
+                "bulk_operations",
+                "cancel",
+                "Cancel running bulk operations.",
+                "إلغاء العمليات المجمعة الجارية.",
+                "Ecosystem",
+                "Cancel Bulk Operations",
+                "إلغاء العمليات المجمعة",
+                requiredFeature: "Ecosystem.BulkOperations.Enabled"
+            ),
+
+            // ═══ GRAPHQL (2 permissions) ═══
+            P(
+                "graphql",
+                "query",
+                "Execute GraphQL queries via the API gateway.",
+                "تنفيذ استعلامات GraphQL عبر بوابة API.",
+                "Ecosystem",
+                "GraphQL Queries",
+                "استعلامات GraphQL",
+                requiredFeature: "Ecosystem.GraphQL.Enabled"
+            ),
+            P(
+                "graphql",
+                "mutation",
+                "Execute GraphQL mutations via the API gateway.",
+                "تنفيذ تحولات GraphQL عبر بوابة API.",
+                "Ecosystem",
+                "GraphQL Mutations",
+                "تحولات GraphQL",
+                requiredFeature: "Ecosystem.GraphQL.Enabled"
+            ),
         };
 
     // ── Helper ──

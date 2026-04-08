@@ -110,13 +110,26 @@ public static class DependencyInjection
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();
 
-        // ── Phase 2: Stripe Billing & Payments ──
+        // ── Phase 2: Multi-Provider Payment Gateway ──
 
-        // Bind Stripe configuration from appsettings.json
+        // Bind unified payment configuration from appsettings.json
+        services.Configure<PaymentSettings>(configuration.GetSection(PaymentSettings.SectionName));
+
+        // Legacy: keep StripeSettings binding for backward compatibility
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
 
-        // Payment Gateway: Stripe implementation replaces no-op
-        services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+        // Register all payment gateway providers as keyed services
+        services.AddKeyedScoped<IPaymentGateway, ManualPaymentGateway>(nameof(PaymentProvider.Manual));
+        services.AddKeyedScoped<IPaymentGateway, StripePaymentGateway>(nameof(PaymentProvider.Stripe));
+        services.AddKeyedScoped<IPaymentGateway, PayPalPaymentGateway>(nameof(PaymentProvider.PayPal));
+        services.AddKeyedScoped<IPaymentGateway, PaymobPaymentGateway>(nameof(PaymentProvider.Paymob));
+
+        // Payment Gateway Factory: resolves provider from config
+        services.AddScoped<IPaymentGatewayFactory, PaymentGatewayFactory>();
+
+        // Default IPaymentGateway: resolved via factory for backward compatibility
+        services.AddScoped<IPaymentGateway>(sp =>
+            sp.GetRequiredService<IPaymentGatewayFactory>().Create());
 
         // Stripe Connect: Connected account management
         services.AddScoped<IConnectedAccountService, StripeConnectedAccountService>();

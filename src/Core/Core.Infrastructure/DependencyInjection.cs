@@ -326,6 +326,39 @@ public static class DependencyInjection
         // ── Module Registry ──
         services.AddSingleton<ModuleRegistry>();
 
+        // ═══════════════════════════════════════════════════════════════
+        //  Phase 4: Ecosystem & Scale
+        // ═══════════════════════════════════════════════════════════════
+
+        // ── Plugin Architecture ──
+        services.AddScoped<Application.Abstractions.Plugins.IPluginRegistry, Services.PluginRegistryService>();
+        services.AddScoped<Application.Abstractions.Plugins.IPluginSandbox, Services.PluginSandboxService>();
+        services.AddScoped<Services.PluginEventDispatcher>();
+
+        // ── Integration Framework (typed connectors + registry) ──
+        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.SlackConnector>();
+        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.TeamsConnector>();
+        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.GenericWebhookConnector>();
+        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.ZapierConnector>();
+        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.JiraConnector>();
+        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.SalesforceConnector>();
+        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.ServiceNowConnector>();
+        services.AddSingleton<Application.Abstractions.Integrations.IIntegrationRegistry, Integrations.IntegrationRegistryService>();
+
+        // ── Workflow Engine ──
+        services.AddScoped<Application.Abstractions.Workflows.IWorkflowEngine, Services.WorkflowEngineService>();
+        services.AddScoped<Application.Abstractions.Workflows.IConditionEvaluator, Services.ConditionEvaluator>();
+        services.AddScoped<Application.Abstractions.Workflows.IWorkflowActionExecutor, Services.WorkflowActionExecutor>();
+        services.AddSingleton<BackgroundJobs.WorkflowTimeoutJob>();
+
+        // ── Report / BI Engine ──
+        services.AddSingleton<Services.ReportDataSourceRegistry>();
+        services.AddScoped<Application.Abstractions.Reports.IReportEngine, Services.ReportEngine>();
+        services.AddSingleton<BackgroundJobs.ScheduledReportJob>();
+
+        // ── Bulk Operations ──
+        services.AddScoped<Application.Abstractions.IBulkOperationService, Services.BulkOperationService>();
+
         return services;
     }
 }

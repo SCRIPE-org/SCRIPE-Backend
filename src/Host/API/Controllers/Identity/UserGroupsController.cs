@@ -3,9 +3,9 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.UserGroup;
-using Identity.Application.DTOs.UserGroup;
-using Identity.Application.Queries.UserGroup;
+using global::Identity.Application.Commands.UserGroup;
+using global::Identity.Application.DTOs.UserGroup;
+using global::Identity.Application.Queries.UserGroup;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

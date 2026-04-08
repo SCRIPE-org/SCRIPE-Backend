@@ -2,9 +2,9 @@ using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.User;
-using Identity.Application.DTOs.User;
-using Identity.Application.Queries.User;
+using global::Identity.Application.Commands.User;
+using global::Identity.Application.DTOs.User;
+using global::Identity.Application.Queries.User;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

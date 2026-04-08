@@ -47,7 +47,8 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
-      - Database__ConnectionString=Data Source=//host.docker.internal:1521/XEPDB1;User Id=NEXORA;Password=NEXORA;
+      # ⚠️ Override via .env file for production
+      - Database__ConnectionString=${GATEWAY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=NEXORA;Password=NEXORA;}
       
       - ServiceDiscovery__Services__Entitlements=http://entitlements:8080
       # Observability: send telemetry to Aspire Dashboard
@@ -75,7 +76,8 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
-      - Database__ConnectionString=Data Source=//host.docker.internal:1521/XEPDB1;User Id=NEXORA;Password=NEXORA;
+      # ⚠️ Override via .env file for production
+      - Database__ConnectionString=${IDENTITY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=NEXORA;Password=NEXORA;}
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -102,7 +104,8 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
-      - Database__ConnectionString=Data Source=//host.docker.internal:1521/XEPDB1;User Id=CYSADMIN;Password=15987412;
+      # ⚠️ Override via .env file for production
+      - Database__ConnectionString=${ENTITLEMENTS_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=CYSADMIN;Password=15987412;}
     depends_on:
       redis:
         condition: service_started
@@ -129,8 +132,10 @@ services:
       - "5672:5672"
       - "15672:15672"
     environment:
-      - RABBITMQ_DEFAULT_USER=guest
-      - RABBITMQ_DEFAULT_PASS=guest
+      # ⚠️ SECURITY: Change default credentials for production!
+      # Use Docker secrets or .env file instead of hardcoding here.
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER:-guest}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASS:-guest}
     volumes:
       - nexora-rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
