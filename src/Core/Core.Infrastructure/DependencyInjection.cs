@@ -250,13 +250,15 @@ public static class DependencyInjection
         services.AddSingleton<IBackupService, DatabaseBackupService>();
 
         // Register Background Jobs (Gap 1.8 & 1.13)
+        // NOTE: Jobs that depend on scoped repositories MUST be Scoped (not Singleton).
+        // Hangfire creates a new scope per job execution, so Scoped is correct here.
         services.AddSingleton<BackgroundJobs.BackupBackgroundJob>();
-        services.AddSingleton<BackgroundJobs.AuditArchivalBackgroundJob>();
+        services.AddScoped<BackgroundJobs.AuditArchivalBackgroundJob>();
 
         // Register Background Jobs (Phase 3A: Compliance)
         services.AddScoped<IRetentionPolicyRepository, Persistence.Repositories.RetentionPolicyRepository>();
-        services.AddSingleton<BackgroundJobs.RetentionEnforcementJob>();
-        services.AddSingleton<BackgroundJobs.DsrExecutionJob>();
+        services.AddScoped<BackgroundJobs.RetentionEnforcementJob>();
+        services.AddScoped<BackgroundJobs.DsrExecutionJob>();
         services.AddSingleton<BackgroundJobs.KeyRotationJob>();
 
         // ═══════════════════════════════════════════════════════════════
