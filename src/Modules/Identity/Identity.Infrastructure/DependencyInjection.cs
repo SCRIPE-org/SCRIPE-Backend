@@ -218,6 +218,12 @@ public static class DependencyInjection
         // Register tenant guardian service for protection rules
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
 
+        // Register GDPR Data Subject Handler (PII discovery, erasure, export for Identity entities)
+        services.AddScoped<IDataSubjectHandler, IdentityDataSubjectHandler>();
+
+        // Register Demo Data Seeder (realistic multi-tenant demo environment)
+        services.AddScoped<Services.DemoDataSeeder>();
+
         // Configure JWT Authentication
         var jwtSecret =
             configuration["Jwt:Secret"] ?? "change-this-to-a-secure-secret-key-min-32-chars";

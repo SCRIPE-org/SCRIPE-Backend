@@ -1300,6 +1300,156 @@ public static class PermissionSeeder
                 "تصدير/استيراد الإعدادات",
                 requiredFeature: "Identity.DashboardBuilder.ExportImport.Enabled"
             ),
+            // ═══ COMPLIANCE — RETENTION POLICIES (2 permissions) ═══
+            P(
+                "compliance",
+                "retention.view",
+                "View data retention policies and enforcement history.",
+                "عرض سياسات الاحتفاظ بالبيانات وسجل التنفيذ.",
+                "Compliance",
+                "View Retention Policies",
+                "عرض سياسات الاحتفاظ",
+                requiredFeature: "Identity.Compliance.Enabled"
+            ),
+            P(
+                "compliance",
+                "retention.manage",
+                "Create, update, and delete data retention policies.",
+                "إنشاء وتعديل وحذف سياسات الاحتفاظ بالبيانات.",
+                "Compliance",
+                "Manage Retention Policies",
+                "إدارة سياسات الاحتفاظ",
+                requiredFeature: "Identity.Compliance.Enabled"
+            ),
+            // ═══ COMPLIANCE — DATA SUBJECT REQUESTS (2 permissions) ═══
+            P(
+                "compliance",
+                "dsr.view",
+                "View data subject requests (GDPR Article 17/20) and their status.",
+                "عرض طلبات أصحاب البيانات (المادة 17/20 من GDPR) وحالتها.",
+                "Compliance",
+                "View DSR Requests",
+                "عرض طلبات أصحاب البيانات",
+                requiredFeature: "Identity.Compliance.Enabled"
+            ),
+            P(
+                "compliance",
+                "dsr.manage",
+                "Submit, approve, reject, and execute data subject requests.",
+                "تقديم واعتماد ورفض وتنفيذ طلبات أصحاب البيانات.",
+                "Compliance",
+                "Manage DSR Requests",
+                "إدارة طلبات أصحاب البيانات",
+                requiredFeature: "Identity.Compliance.Enabled"
+            ),
+            // ═══ COMPLIANCE — CONSENT (1 permission) ═══
+            P(
+                "compliance",
+                "consent.view",
+                "View consent records, grant/withdrawal history, and current consent status.",
+                "عرض سجلات الموافقة وتاريخ المنح/السحب وحالة الموافقة الحالية.",
+                "Compliance",
+                "View Consent Log",
+                "عرض سجل الموافقة",
+                requiredFeature: "Identity.Compliance.Enabled"
+            ),
+            // ═══ COMPLIANCE — DPA (2 permissions) ═══
+            P(
+                "compliance",
+                "dpa.view",
+                "View Data Processing Agreements and their acceptance status.",
+                "عرض اتفاقيات معالجة البيانات وحالة القبول.",
+                "Compliance",
+                "View DPAs",
+                "عرض اتفاقيات معالجة البيانات",
+                requiredFeature: "Identity.Compliance.Enabled"
+            ),
+            P(
+                "compliance",
+                "dpa.manage",
+                "Create, publish, and manage Data Processing Agreements. Accept DPAs on behalf of tenants.",
+                "إنشاء ونشر وإدارة اتفاقيات معالجة البيانات. قبول الاتفاقيات نيابة عن المستأجرين.",
+                "Compliance",
+                "Manage DPAs",
+                "إدارة اتفاقيات معالجة البيانات",
+                requiredFeature: "Identity.Compliance.Enabled"
+            ),
+            // ═══ COMPLIANCE — EVIDENCE (1 permission) ═══
+            P(
+                "compliance",
+                "evidence.export",
+                "Generate and download compliance evidence packages (SOC 2, ISO 27001, GDPR, HIPAA, PCI-DSS, SOX).",
+                "إنشاء وتنزيل حزم أدلة الامتثال (SOC 2، ISO 27001، GDPR، HIPAA، PCI-DSS، SOX).",
+                "Compliance",
+                "Export Evidence Packages",
+                "تصدير حزم الأدلة",
+                requiredFeature: "Identity.Compliance.Enabled"
+            ),
+            // ═══ SECURITY HARDENING — IP POLICIES (2 permissions) ═══
+            P(
+                "security",
+                "ip_policies.view",
+                "View IP access control policies (allow/block rules, CIDR ranges, country filters).",
+                "عرض سياسات التحكم في الوصول عبر عناوين IP (قواعد السماح/الحظر، نطاقات CIDR، فلاتر الدول).",
+                "Security Hardening",
+                "View IP Policies",
+                "عرض سياسات IP",
+                requiredFeature: "Identity.SecurityHardening.Enabled"
+            ),
+            P(
+                "security",
+                "ip_policies.manage",
+                "Create, update, and delete IP access control policies.",
+                "إنشاء وتعديل وحذف سياسات التحكم في الوصول عبر عناوين IP.",
+                "Security Hardening",
+                "Manage IP Policies",
+                "إدارة سياسات IP",
+                requiredFeature: "Identity.SecurityHardening.Enabled"
+            ),
+            // ═══ SECURITY HARDENING — EVENTS (1 permission) ═══
+            P(
+                "security",
+                "events.view",
+                "View security events, threat timelines, and anomaly alerts.",
+                "عرض أحداث الأمان والجداول الزمنية للتهديدات وتنبيهات الشذوذ.",
+                "Security Hardening",
+                "View Security Events",
+                "عرض أحداث الأمان",
+                requiredFeature: "Identity.SecurityHardening.Enabled"
+            ),
+            // ═══ SECURITY HARDENING — GEO IP (1 permission) ═══
+            P(
+                "security",
+                "geoip.view",
+                "Resolve IP addresses to geographic locations using MaxMind GeoIP2.",
+                "تحليل عناوين IP إلى مواقع جغرافية باستخدام MaxMind GeoIP2.",
+                "Security Hardening",
+                "GeoIP Lookup",
+                "البحث الجغرافي لـ IP",
+                requiredFeature: "Identity.SecurityHardening.Enabled"
+            ),
+            // ═══ SECURITY HARDENING — SIEM (1 permission) ═══
+            P(
+                "security",
+                "siem.view",
+                "View SIEM export status, queue health, and integration metrics.",
+                "عرض حالة تصدير SIEM وصحة قائمة الانتظار ومقاييس التكامل.",
+                "Security Hardening",
+                "View SIEM Status",
+                "عرض حالة SIEM",
+                requiredFeature: "Identity.SecurityHardening.Enabled"
+            ),
+            // ═══ SECURITY HARDENING — ANOMALY (1 permission) ═══
+            P(
+                "security",
+                "anomaly.view",
+                "View anomaly detection configuration, scoring thresholds, and recent alerts.",
+                "عرض تكوين كشف الشذوذ وعتبات التسجيل والتنبيهات الأخيرة.",
+                "Security Hardening",
+                "View Anomaly Detection",
+                "عرض كشف الشذوذ",
+                requiredFeature: "Identity.SecurityHardening.Enabled"
+            ),
         };
 
     // ── Helper ──

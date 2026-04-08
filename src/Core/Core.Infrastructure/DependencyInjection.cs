@@ -47,6 +47,43 @@ public static class DependencyInjection
         );
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
 
+        // Register Field Encryption Service (dual-mode: deterministic + random AES-256)
+        services.Configure<FieldEncryptionOptions>(
+            configuration.GetSection(FieldEncryptionOptions.SectionName)
+        );
+        services.AddSingleton<IFieldEncryptionService, FieldEncryptionService>();
+
+        // Register Key Rotation Service (zero-downtime dual-key rotation)
+        services.AddSingleton<IKeyRotationService, KeyRotationService>();
+
+        // Register Compliance Evidence Service (SOC 2, GDPR, HIPAA, ISO 27001, PCI-DSS, SOX)
+        services.AddScoped<IComplianceEvidenceService, ComplianceEvidenceService>();
+
+        // ── Phase 3B: Security Hardening Services ──
+
+        // Register GeoIP Service (MaxMind offline resolution)
+        services.Configure<GeoIpOptions>(
+            configuration.GetSection(GeoIpOptions.SectionName)
+        );
+        services.AddSingleton<IGeoIpService, GeoIpService>();
+
+        // Register SIEM Exporter Service (CEF/JSON export to Splunk, Elastic, file, etc.)
+        services.Configure<SiemOptions>(
+            configuration.GetSection(SiemOptions.SectionName)
+        );
+        services.AddSingleton<ISiemExporterService, SiemExporterService>();
+
+        // Register Anomaly Detector Service (rule-based scoring)
+        services.AddScoped<IAnomalyDetectorService, AnomalyDetectorService>();
+
+        // Register Device Fingerprint Service (session trust management)
+        services.AddScoped<IDeviceFingerprintService, DeviceFingerprintService>();
+
+        // ── Phase 3C: Developer Experience Services ──
+
+        // Register Webhook Test Service (developer portal integration testing)
+        services.AddScoped<WebhookTestService>();
+
         // Register CurrentUser service
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUserService>();
@@ -215,6 +252,12 @@ public static class DependencyInjection
         // Register Background Jobs (Gap 1.8 & 1.13)
         services.AddSingleton<BackgroundJobs.BackupBackgroundJob>();
         services.AddSingleton<BackgroundJobs.AuditArchivalBackgroundJob>();
+
+        // Register Background Jobs (Phase 3A: Compliance)
+        services.AddScoped<IRetentionPolicyRepository, Persistence.Repositories.RetentionPolicyRepository>();
+        services.AddSingleton<BackgroundJobs.RetentionEnforcementJob>();
+        services.AddSingleton<BackgroundJobs.DsrExecutionJob>();
+        services.AddSingleton<BackgroundJobs.KeyRotationJob>();
 
         // ═══════════════════════════════════════════════════════════════
         // Phase 3: Distributed Systems Infrastructure

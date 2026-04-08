@@ -54,6 +54,9 @@
     <PackageReference Include="Azure.Storage.Blobs" Version="12.24.0" />
     <PackageReference Include="AWSSDK.S3" Version="3.7.411.2" />
     <PackageReference Include="Minio" Version="6.0.4" />
+
+    <!-- GeoIP: MaxMind offline IP resolution (Phase 3 - Enterprise Security) -->
+    <PackageReference Include="MaxMind.GeoIP2" Version="5.2.0" />
   </ItemGroup>
 
 </Project>
