@@ -371,20 +371,6 @@ public static class MenuItemSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                Slug = "feature-overrides",
-                NameEn = "Feature Overrides",
-                NameAr = "تجاوزات الميزات",
-                Href = "/entitlements/overrides",
-                Icon = "Layers",
-                Order = 3,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "features",
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
                 Slug = "subscriptions-overview",
                 NameEn = "Subscriptions",
                 NameAr = "الاشتراكات",
