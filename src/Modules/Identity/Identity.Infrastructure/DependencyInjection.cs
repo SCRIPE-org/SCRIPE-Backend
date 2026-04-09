@@ -107,6 +107,9 @@ public static class DependencyInjection
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
 
+        // Register IPluginDbContext for plugin persistence
+        services.AddScoped<IPluginDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
+
         // Register AuditLogRepository (depends on IAuditDbContext above)
         // This is registered here (not in Core DI) because IAuditDbContext is Identity-specific
         services.AddScoped<

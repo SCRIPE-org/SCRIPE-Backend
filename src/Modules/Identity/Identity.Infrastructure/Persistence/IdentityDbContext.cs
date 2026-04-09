@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Services;
 using Identity.Domain.Entities;
@@ -17,7 +18,7 @@ namespace Identity.Infrastructure.Persistence;
 /// - Database provider conventions (SQL Server/Oracle/PostgreSQL)
 /// Implements IAuditDbContext for audit logging.
 /// </summary>
-public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDbContext
+public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDbContext, IPluginDbContext
 {
     public IdentityDbContext(
         DbContextOptions options,
@@ -54,6 +55,10 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
     // Dashboard Builder
     public DbSet<DashboardPreset> DashboardPresets => Set<DashboardPreset>();
+
+    // Plugin System (IPluginDbContext implementation)
+    public DbSet<InstalledPlugin> InstalledPlugins => Set<InstalledPlugin>();
+    public DbSet<PluginConfiguration> PluginConfigurations => Set<PluginConfiguration>();
 
 
     // User Groups
@@ -510,6 +515,79 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             entity.HasIndex(a => a.ChangedByAdminId);
             entity.HasIndex(a => new { a.TenantId, a.ChangedAt });
             entity.HasIndex(a => new { a.TenantId, a.VersionNumber });
+        });
+
+        // ─── Plugin System ───────────────────────────────────────
+        modelBuilder.Entity<InstalledPlugin>(entity =>
+        {
+            entity.ToTable("InstalledPlugins");
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.PluginId).IsRequired().HasMaxLength(200);
+            entity.Property(p => p.Name).IsRequired().HasMaxLength(200);
+            entity.Property(p => p.Version).IsRequired().HasMaxLength(50);
+            entity.Property(p => p.Author).HasMaxLength(200);
+            entity.Property(p => p.Description).HasMaxLength(1000);
+            entity.Property(p => p.ManifestJson).HasMaxLength(4000);
+            entity.Property(p => p.RequiredPermissionsJson).HasMaxLength(4000);
+            entity.Property(p => p.ExtensionPoints).HasMaxLength(2000);
+            entity.Property(p => p.SubscribedEvents).HasMaxLength(2000);
+            entity.Property(p => p.IconUrl).HasMaxLength(500);
+            entity.Property(p => p.LastError).HasMaxLength(2000);
+
+            entity.Property(p => p.Status)
+                .HasConversion<string>()
+                .HasMaxLength(30);
+
+            // Oracle EF provider bug: HasMaxLength alone still generates CLOB.
+            // Explicit HasColumnType is required for all indexed string fields.
+            if (Database.IsOracle())
+            {
+                entity.Property(p => p.PluginId).HasColumnType("NVARCHAR2(200)");
+                entity.Property(p => p.Name).HasColumnType("NVARCHAR2(200)");
+                entity.Property(p => p.Version).HasColumnType("NVARCHAR2(50)");
+                entity.Property(p => p.Author).HasColumnType("NVARCHAR2(200)");
+                entity.Property(p => p.Description).HasColumnType("NVARCHAR2(1000)");
+                entity.Property(p => p.ExtensionPoints).HasColumnType("NVARCHAR2(2000)");
+                entity.Property(p => p.SubscribedEvents).HasColumnType("NVARCHAR2(2000)");
+                entity.Property(p => p.IconUrl).HasColumnType("NVARCHAR2(500)");
+                entity.Property(p => p.LastError).HasColumnType("NVARCHAR2(2000)");
+                entity.Property(p => p.Status).HasColumnType("NVARCHAR2(30)");
+                // Large JSON fields — NCLOB (not indexed, so LOB is fine)
+                entity.Property(p => p.ManifestJson).HasColumnType("NCLOB");
+                entity.Property(p => p.RequiredPermissionsJson).HasColumnType("NCLOB");
+            }
+
+            entity.HasIndex(p => p.PluginId);
+            entity.HasIndex(p => p.TenantId);
+            entity.HasIndex(p => p.Status);
+            entity.HasIndex(p => new { p.TenantId, p.PluginId }).IsUnique();
+        });
+
+        modelBuilder.Entity<PluginConfiguration>(entity =>
+        {
+            entity.ToTable("PluginConfigurations");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Key).IsRequired().HasMaxLength(200);
+            entity.Property(c => c.Value).HasMaxLength(4000);
+            entity.Property(c => c.DisplayName).HasMaxLength(200);
+            entity.Property(c => c.Description).HasMaxLength(500);
+
+            // Oracle EF provider: explicit column types for indexed fields
+            if (Database.IsOracle())
+            {
+                entity.Property(c => c.Key).HasColumnType("NVARCHAR2(200)");
+                entity.Property(c => c.Value).HasColumnType("NCLOB");
+                entity.Property(c => c.DisplayName).HasColumnType("NVARCHAR2(200)");
+                entity.Property(c => c.Description).HasColumnType("NVARCHAR2(500)");
+            }
+
+            entity.HasIndex(c => new { c.InstalledPluginId, c.Key }).IsUnique();
+            entity.HasIndex(c => c.TenantId);
+
+            entity.HasOne(c => c.InstalledPlugin)
+                .WithMany()
+                .HasForeignKey(c => c.InstalledPluginId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 
