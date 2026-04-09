@@ -8,6 +8,17 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// Menu item seeder — seed-once strategy.
 /// Only seeds if the MenuItems table is completely empty.
 /// Menus have full CRUD operations, so we don't re-seed deleted items.
+///
+/// Menu Structure (9 groups):
+///   1. Dashboard & Monitoring
+///   2. Identity & Access
+///   3. Tenancy
+///   4. Customization
+///   5. Entitlements & Billing
+///   6. Messaging & Communication
+///   7. Compliance & Governance
+///   8. Ecosystem
+///   9. System & Configuration
 /// </summary>
 public static class MenuItemSeeder
 {
@@ -20,28 +31,30 @@ public static class MenuItemSeeder
         if (await context.MenuItems.AnyAsync(ct))
             return;
 
-        logger.LogInformation("Seeding menu items...");
+        logger.LogInformation("Seeding menu items (9-group structure)...");
 
         // ── Parent group IDs ──
-        var dashboardGroupId = Guid.NewGuid();
-        var mainGroupId = Guid.NewGuid();
-        var entitlementsGroupId = Guid.NewGuid();
-        var messagingGroupId = Guid.NewGuid();
-        var systemGroupId = Guid.NewGuid();
-        var complianceGroupId = Guid.NewGuid();
-        var ecosystemGroupId = Guid.NewGuid();
+        var dashboardGroupId     = Guid.NewGuid();
+        var identityGroupId      = Guid.NewGuid();
+        var tenancyGroupId       = Guid.NewGuid();
+        var customizationGroupId = Guid.NewGuid();
+        var entitlementsGroupId  = Guid.NewGuid();
+        var messagingGroupId     = Guid.NewGuid();
+        var complianceGroupId    = Guid.NewGuid();
+        var ecosystemGroupId     = Guid.NewGuid();
+        var systemGroupId        = Guid.NewGuid();
 
         var menuItems = new List<MenuItem>
         {
             // ═══════════════════════════════════════════════════
-            //  1. DASHBOARD GROUP (monitoring & analytics)
+            //  1. DASHBOARD & MONITORING
             // ═══════════════════════════════════════════════════
             new()
             {
                 Id = dashboardGroupId,
                 Slug = "dashboard-group",
-                NameEn = "Dashboard",
-                NameAr = "لوحة التحكم",
+                NameEn = "Dashboard & Monitoring",
+                NameAr = "لوحة التحكم والمراقبة",
                 Href = null,
                 Icon = "LayoutDashboard",
                 Order = 1,
@@ -95,8 +108,8 @@ public static class MenuItemSeeder
             {
                 Id = Guid.NewGuid(),
                 Slug = "security",
-                NameEn = "Security",
-                NameAr = "الأمان",
+                NameEn = "Security Monitor",
+                NameAr = "مراقب الأمان",
                 Href = "/security",
                 Icon = "ShieldCheck",
                 Order = 4,
@@ -105,29 +118,16 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "subscriptions-overview",
-                NameEn = "Subscriptions",
-                NameAr = "الاشتراكات",
-                Href = "/entitlements/subscriptions",
-                Icon = "CreditCard",
-                Order = 5,
-                ParentMenuItemId = dashboardGroupId,
-                Resource = "subscriptions",
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
+
             // ═══════════════════════════════════════════════════
-            //  2. MAIN GROUP (identity, access & tenancy)
+            //  2. IDENTITY & ACCESS
             // ═══════════════════════════════════════════════════
             new()
             {
-                Id = mainGroupId,
-                Slug = "main-group",
-                NameEn = "Management",
-                NameAr = "الإدارة",
+                Id = identityGroupId,
+                Slug = "identity-group",
+                NameEn = "Identity & Access",
+                NameAr = "الهوية والوصول",
                 Href = null,
                 Icon = "UserCog",
                 Order = 2,
@@ -144,7 +144,7 @@ public static class MenuItemSeeder
                 Href = "/admins",
                 Icon = "UserCog",
                 Order = 1,
-                ParentMenuItemId = mainGroupId,
+                ParentMenuItemId = identityGroupId,
                 Resource = "admins",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -158,7 +158,7 @@ public static class MenuItemSeeder
                 Href = "/users",
                 Icon = "Users",
                 Order = 2,
-                ParentMenuItemId = mainGroupId,
+                ParentMenuItemId = identityGroupId,
                 Resource = "users",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -171,8 +171,8 @@ public static class MenuItemSeeder
                 NameAr = "الأدوار",
                 Href = "/roles",
                 Icon = "Shield",
-                Order = 2,
-                ParentMenuItemId = mainGroupId,
+                Order = 3,
+                ParentMenuItemId = identityGroupId,
                 Resource = "roles",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -184,9 +184,9 @@ public static class MenuItemSeeder
                 NameEn = "User Groups",
                 NameAr = "مجموعات المستخدمين",
                 Href = "/user-groups",
-                Icon = "Users",
-                Order = 3,
-                ParentMenuItemId = mainGroupId,
+                Icon = "Users2",
+                Order = 4,
+                ParentMenuItemId = identityGroupId,
                 Resource = "user_groups",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -199,9 +199,26 @@ public static class MenuItemSeeder
                 NameAr = "الصلاحيات",
                 Href = "/settings/permissions",
                 Icon = "Key",
-                Order = 4,
-                ParentMenuItemId = mainGroupId,
+                Order = 5,
+                ParentMenuItemId = identityGroupId,
                 Resource = "permissions",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+
+            // ═══════════════════════════════════════════════════
+            //  3. TENANCY
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = tenancyGroupId,
+                Slug = "tenancy-group",
+                NameEn = "Tenancy",
+                NameAr = "الإيجار",
+                Href = null,
+                Icon = "Building2",
+                Order = 3,
+                Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
@@ -213,8 +230,8 @@ public static class MenuItemSeeder
                 NameAr = "المستأجرون",
                 Href = "/tenants",
                 Icon = "Building2",
-                Order = 5,
-                ParentMenuItemId = mainGroupId,
+                Order = 1,
+                ParentMenuItemId = tenancyGroupId,
                 Resource = "tenants",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -223,28 +240,102 @@ public static class MenuItemSeeder
             {
                 Id = Guid.NewGuid(),
                 Slug = "tenant-settings",
-                NameEn = "Tenant Settings",
-                NameAr = "إعدادات المستأجر",
-                Href = "/settings/tenant",
+                NameEn = "Branding",
+                NameAr = "العلامة التجارية",
+                Href = "/customization/branding",
                 Icon = "Building",
-                Order = 6,
-                ParentMenuItemId = mainGroupId,
+                Order = 2,
+                ParentMenuItemId = tenancyGroupId,
                 Resource = "tenant_settings",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+
             // ═══════════════════════════════════════════════════
-            //  3. ENTITLEMENTS GROUP (editions & features)
+            //  4. CUSTOMIZATION
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = customizationGroupId,
+                Slug = "customization-group",
+                NameEn = "Customization",
+                NameAr = "التخصيص",
+                Href = null,
+                Icon = "Paintbrush",
+                Order = 4,
+                Resource = null,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "menus",
+                NameEn = "Menus",
+                NameAr = "القوائم",
+                Href = "/customization/menus",
+                Icon = "Menu",
+                Order = 1,
+                ParentMenuItemId = customizationGroupId,
+                Resource = "menus",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "customizer-studio",
+                NameEn = "Customizer Studio",
+                NameAr = "استوديو التخصيص",
+                Href = "/customizer",
+                Icon = "Paintbrush",
+                Order = 2,
+                ParentMenuItemId = customizationGroupId,
+                Resource = "tenant_settings",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "theme-management",
+                NameEn = "Themes",
+                NameAr = "السمات",
+                Href = "/customization/themes",
+                Icon = "Palette",
+                Order = 3,
+                ParentMenuItemId = customizationGroupId,
+                Resource = "themes",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "theme-gallery",
+                NameEn = "Theme Gallery",
+                NameAr = "معرض السمات",
+                Href = "/customization/gallery",
+                Icon = "Store",
+                Order = 4,
+                ParentMenuItemId = customizationGroupId,
+                Resource = "themes",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+
+            // ═══════════════════════════════════════════════════
+            //  5. ENTITLEMENTS & BILLING
             // ═══════════════════════════════════════════════════
             new()
             {
                 Id = entitlementsGroupId,
                 Slug = "entitlements-group",
-                NameEn = "Entitlements",
-                NameAr = "الاستحقاقات",
+                NameEn = "Entitlements & Billing",
+                NameAr = "الاستحقاقات والفواتير",
                 Href = null,
                 Icon = "Crown",
-                Order = 3,
+                Order = 5,
                 Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -294,19 +385,48 @@ public static class MenuItemSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                Slug = "billing",
-                NameEn = "Billing & Payments",
-                NameAr = "الفواتير والدفع",
-                Href = "/entitlements/billing",
-                Icon = "Receipt",
+                Slug = "subscriptions-overview",
+                NameEn = "Subscriptions",
+                NameAr = "الاشتراكات",
+                Href = "/entitlements/subscriptions",
+                Icon = "CreditCard",
                 Order = 4,
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "subscriptions",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "billing",
+                NameEn = "Billing & Payments",
+                NameAr = "الفواتير والدفع",
+                Href = "/entitlements/billing",
+                Icon = "Receipt",
+                Order = 5,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "billing",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "invoices",
+                NameEn = "Invoices",
+                NameAr = "الفواتير",
+                Href = "/entitlements/invoices",
+                Icon = "FileText",
+                Order = 6,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "invoices",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+
             // ═══════════════════════════════════════════════════
-            //  4. MESSAGING GROUP (email, notifications, webhooks)
+            //  6. MESSAGING & COMMUNICATION
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -316,7 +436,7 @@ public static class MenuItemSeeder
                 NameAr = "الرسائل",
                 Href = null,
                 Icon = "Mail",
-                Order = 4,
+                Order = 6,
                 Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -369,7 +489,7 @@ public static class MenuItemSeeder
                 Slug = "webhooks",
                 NameEn = "Webhooks",
                 NameAr = "الويب هوك",
-                Href = "/settings/webhooks",
+                Href = "/messaging/webhooks",
                 Icon = "Webhook",
                 Order = 4,
                 ParentMenuItemId = messagingGroupId,
@@ -377,18 +497,19 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+
             // ═══════════════════════════════════════════════════
-            //  5. COMPLIANCE & GOVERNANCE GROUP (Phase 3)
+            //  7. COMPLIANCE & GOVERNANCE
             // ═══════════════════════════════════════════════════
             new()
             {
                 Id = complianceGroupId,
                 Slug = "compliance-group",
-                NameEn = "Compliance",
-                NameAr = "الامتثال",
+                NameEn = "Compliance & Governance",
+                NameAr = "الامتثال والحوكمة",
                 Href = null,
                 Icon = "Scale",
-                Order = 5,
+                Order = 7,
                 Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -455,7 +576,7 @@ public static class MenuItemSeeder
                 Slug = "security-policies",
                 NameEn = "Security Policies",
                 NameAr = "سياسات الأمان",
-                Href = "/compliance/security-policies",
+                Href = "/security/ip-policies",
                 Icon = "ShieldAlert",
                 Order = 5,
                 ParentMenuItemId = complianceGroupId,
@@ -463,9 +584,9 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+
             // ═══════════════════════════════════════════════════
-            //  6. ECOSYSTEM GROUP (Phase 4 — Plugins, Integrations,
-            //     Workflows, Reports, Bulk Ops)
+            //  8. ECOSYSTEM
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -475,7 +596,7 @@ public static class MenuItemSeeder
                 NameAr = "النظام البيئي",
                 Href = null,
                 Icon = "Boxes",
-                Order = 6,
+                Order = 8,
                 Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -578,47 +699,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+
             // ═══════════════════════════════════════════════════
-            //  7. SYSTEM SETTINGS GROUP (configuration & cleanup)
+            //  9. SYSTEM & CONFIGURATION
             // ═══════════════════════════════════════════════════
             new()
             {
                 Id = systemGroupId,
                 Slug = "system-group",
-                NameEn = "System Settings",
-                NameAr = "إعدادات النظام",
+                NameEn = "System & Configuration",
+                NameAr = "النظام والتكوين",
                 Href = null,
                 Icon = "Settings",
-                Order = 7,
+                Order = 9,
                 Resource = null,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "menus",
-                NameEn = "Menus",
-                NameAr = "القوائم",
-                Href = "/settings/menus",
-                Icon = "Menu",
-                Order = 1,
-                ParentMenuItemId = systemGroupId,
-                Resource = "menus",
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "recycle-bin",
-                NameEn = "Recycle Bin",
-                NameAr = "سلة المحذوفات",
-                Href = "/recycle-bin",
-                Icon = "Trash2",
-                Order = 2,
-                ParentMenuItemId = systemGroupId,
-                Resource = "recycle_bin",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
@@ -630,7 +724,7 @@ public static class MenuItemSeeder
                 NameAr = "موفرو الهوية",
                 Href = "/settings/identity-providers",
                 Icon = "Fingerprint",
-                Order = 3,
+                Order = 1,
                 ParentMenuItemId = systemGroupId,
                 Resource = "identity_providers",
                 IsActive = true,
@@ -644,7 +738,7 @@ public static class MenuItemSeeder
                 NameAr = "تطبيقات OAuth",
                 Href = "/settings/oauth-apps",
                 Icon = "KeyRound",
-                Order = 4,
+                Order = 2,
                 ParentMenuItemId = systemGroupId,
                 Resource = "oauth_apps",
                 IsActive = true,
@@ -653,42 +747,14 @@ public static class MenuItemSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                Slug = "customizer-studio",
-                NameEn = "Customizer Studio",
-                NameAr = "استوديو التخصيص",
-                Href = "/customizer",
-                Icon = "Paintbrush",
-                Order = 5,
-                ParentMenuItemId = systemGroupId,
-                Resource = "tenant_settings",
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "theme-management",
-                NameEn = "Themes",
-                NameAr = "السمات",
-                Href = "/settings/themes",
-                Icon = "Palette",
-                Order = 6,
-                ParentMenuItemId = systemGroupId,
-                Resource = "themes",
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "theme-gallery",
-                NameEn = "Theme Gallery",
-                NameAr = "معرض السمات",
-                Href = "/settings/themes/gallery",
-                Icon = "Store",
+                Slug = "developer-portal",
+                NameEn = "Developer Portal",
+                NameAr = "بوابة المطورين",
+                Href = "/developer",
+                Icon = "Code",
                 Order = 7,
                 ParentMenuItemId = systemGroupId,
-                Resource = "themes",
+                Resource = "developer",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
@@ -703,6 +769,20 @@ public static class MenuItemSeeder
                 Order = 8,
                 ParentMenuItemId = systemGroupId,
                 Resource = "admins",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "recycle-bin",
+                NameEn = "Recycle Bin",
+                NameAr = "سلة المحذوفات",
+                Href = "/recycle-bin",
+                Icon = "Trash2",
+                Order = 9,
+                ParentMenuItemId = systemGroupId,
+                Resource = "recycle_bin",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },

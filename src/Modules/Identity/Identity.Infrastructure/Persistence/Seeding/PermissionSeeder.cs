@@ -1748,6 +1748,118 @@ public static class PermissionSeeder
                 "تحولات GraphQL",
                 requiredFeature: "Ecosystem.GraphQL.Enabled"
             ),
+
+            // ═══ USER MANAGEMENT (4 permissions) ═══
+            P(
+                "users",
+                "view",
+                "View list of client/end users and their profile information.",
+                "عرض قائمة المستخدمين النهائيين ومعلومات ملفاتهم الشخصية.",
+                "User Management",
+                "View Users",
+                "عرض المستخدمين",
+                requiredFeature: "Identity.Users.Enabled"
+            ),
+            P(
+                "users",
+                "update",
+                "Modify client user profile details and status.",
+                "تعديل تفاصيل وحالة الملف الشخصي للمستخدم.",
+                "User Management",
+                "Update Users",
+                "تعديل المستخدمين",
+                requiredFeature: "Identity.Users.Enabled"
+            ),
+            P(
+                "users",
+                "delete",
+                "Soft-delete client user accounts.",
+                "حذف حسابات المستخدمين مؤقتاً.",
+                "User Management",
+                "Delete Users",
+                "حذف المستخدمين",
+                requiredFeature: "Identity.Users.Enabled"
+            ),
+            P(
+                "users",
+                "unlock",
+                "Unlock locked client user accounts after failed login attempts.",
+                "فتح حسابات المستخدمين المغلقة بعد محاولات تسجيل دخول فاشلة.",
+                "User Management",
+                "Unlock Users",
+                "فتح حسابات المستخدمين",
+                requiredFeature: "Identity.Users.Enabled"
+            ),
+
+            // ═══ BILLING (2 permissions) ═══
+            P(
+                "billing",
+                "view",
+                "View billing configuration, revenue summary, and payment settings.",
+                "عرض تكوين الفواتير وملخص الإيرادات وإعدادات الدفع.",
+                "Billing & Payments",
+                "View Billing",
+                "عرض الفواتير",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
+            P(
+                "billing",
+                "update",
+                "Update billing configuration, payment mode, and Stripe Connect onboarding.",
+                "تحديث تكوين الفواتير ووضع الدفع وتأهيل Stripe Connect.",
+                "Billing & Payments",
+                "Update Billing",
+                "تعديل الفواتير",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
+
+            // ═══ INVOICES (2 permissions) ═══
+            P(
+                "invoices",
+                "view",
+                "View invoice list and details.",
+                "عرض قائمة الفواتير وتفاصيلها.",
+                "Billing & Payments",
+                "View Invoices",
+                "عرض الفواتير",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
+            P(
+                "invoices",
+                "update",
+                "Mark invoices as paid or void unpaid invoices.",
+                "تحديد الفواتير كمدفوعة أو إلغاء الفواتير غير المدفوعة.",
+                "Billing & Payments",
+                "Manage Invoices",
+                "إدارة الفواتير",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
+
+            // ═══ DEVELOPER PORTAL (2 permissions) ═══
+            P(
+                "developer",
+                "view",
+                "Access the developer portal — API overview, SDK examples, and health checks.",
+                "الوصول إلى بوابة المطورين — نظرة عامة على API، أمثلة SDK، وفحوصات الحالة.",
+                "Developer Portal",
+                "View Developer Portal",
+                "عرض بوابة المطورين",
+                requiredFeature: "Ecosystem.DeveloperPortal.Enabled"
+            ),
+            P(
+                "developer",
+                "manage",
+                "Test webhooks, manage API keys, and configure developer settings.",
+                "اختبار الويب هوك، إدارة مفاتيح API، وتكوين إعدادات المطور.",
+                "Developer Portal",
+                "Manage Developer Portal",
+                "إدارة بوابة المطورين",
+                requiredFeature: "Ecosystem.DeveloperPortal.Enabled"
+            ),
         };
 
     // ── Helper ──
