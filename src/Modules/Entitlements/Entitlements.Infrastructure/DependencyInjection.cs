@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -9,6 +10,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.BackgroundJobs;
+using Entitlements.Infrastructure.Payment;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Services;
@@ -104,6 +106,10 @@ public static class DependencyInjection
 
         // ── Export Service ──
         services.AddScoped<ISubscriptionExportService, SubscriptionExportService>();
+
+        // ── Payment Gateway ──
+        services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
+        services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();

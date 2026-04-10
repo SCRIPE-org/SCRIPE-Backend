@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
@@ -105,6 +106,10 @@ public static class DependencyInjection
         // Register default (no-op) Quota Counter Service for resource counting.
         // The Entitlements module overrides this with the real QuotaCounterService.
         services.AddSingleton<IQuotaCounterService, Features.NoOpQuotaCounterService>();
+
+        // Register default (no-op) Payment Gateway.
+        // The Entitlements module overrides this with the real StripePaymentGateway.
+        services.AddScoped<IPaymentGateway, Payment.NoOpPaymentGateway>();
 
         // Register Currency Exchange Service (HTTP client for open.er-api.com)
         services
