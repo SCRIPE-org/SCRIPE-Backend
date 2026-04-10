@@ -222,10 +222,12 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        // No AsNoTracking — webhook handlers modify the returned subscription
+        return await DbSet
+            .Where(s => !s.IsDeleted)
             .Include(s => s.Edition)
             .FirstOrDefaultAsync(
-                s => s.StripeSubscriptionId == stripeSubscriptionId && !s.IsDeleted,
+                s => s.StripeSubscriptionId == stripeSubscriptionId,
                 ct
             );
     }

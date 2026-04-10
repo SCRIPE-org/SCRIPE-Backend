@@ -1,8 +1,8 @@
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Messaging;
-using Core.Domain.Abstractions;
 using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -25,7 +25,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly IPaymentTransactionRepository _transactionRepo;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
 
     public ProcessStripeWebhookCommandHandler(
@@ -33,7 +33,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         ISubscriptionRepository subscriptionRepo,
         IInvoiceRepository invoiceRepo,
         IPaymentTransactionRepository transactionRepo,
-        IUnitOfWork unitOfWork,
+        IEntitlementsUnitOfWork unitOfWork,
         ILogger<ProcessStripeWebhookCommandHandler> logger)
     {
         _paymentGateway = paymentGateway;
@@ -316,7 +316,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             SubTotal = subscription.TotalAmount,
             DiscountAmount = subscription.PromotionDiscount,
             TaxAmount = 0m,
-            Total = subscription.TotalAmount,
+            Total = subscription.TotalAmount - subscription.PromotionDiscount,
             Status = status,
             BillingCycle = BillingCycleHelper.ToBillingCycle(subscription.Type),
             // Gap 8: set on checkout events too
