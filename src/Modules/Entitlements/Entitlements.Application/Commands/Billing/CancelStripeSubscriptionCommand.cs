@@ -1,0 +1,13 @@
+using Core.Application.Messaging;
+
+namespace Entitlements.Application.Commands.Billing;
+
+/// <summary>
+/// Cancels a tenant's Stripe subscription.
+/// If Immediately is true, cancels now and sets status to Canceled.
+/// If false, Stripe cancels at the end of the current billing period.
+/// </summary>
+public sealed record CancelStripeSubscriptionCommand(
+    string TenantId,
+    bool Immediately
+) : ICommand;

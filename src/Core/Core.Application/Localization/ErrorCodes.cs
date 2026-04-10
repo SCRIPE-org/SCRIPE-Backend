@@ -252,4 +252,23 @@ public static class ErrorCodes
 
     /// <summary>Unknown entity type</summary>
     public const string UnknownEntityType = "ENTITY_UNKNOWN_TYPE";
+
+    // ──────────────────────────────────────────────
+    //  Billing
+    // ──────────────────────────────────────────────
+
+    /// <summary>No Stripe customer ID found on subscription</summary>
+    public const string BillingNoCustomer = "BILLING_NO_CUSTOMER";
+
+    /// <summary>No active Stripe subscription for this tenant</summary>
+    public const string BillingNoStripeSubscription = "BILLING_NO_STRIPE_SUBSCRIPTION";
+
+    /// <summary>No pending subscription found — assign an edition first</summary>
+    public const string BillingNoPendingSubscription = "BILLING_NO_PENDING_SUBSCRIPTION";
+
+    /// <summary>No pricing configured for this edition/currency/billing cycle</summary>
+    public const string BillingEditionPriceNotFound = "BILLING_EDITION_PRICE_NOT_FOUND";
+
+    /// <summary>Stripe subscription cancellation failed</summary>
+    public const string BillingCancelFailed = "BILLING_CANCEL_FAILED";
 }

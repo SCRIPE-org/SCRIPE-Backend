@@ -1,0 +1,69 @@
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+
+namespace Entitlements.Application.Commands.Billing;
+
+/// <summary>
+/// Creates a Stripe Billing Portal session for a tenant.
+/// Requires the tenant to have an existing StripeCustomerId (from a previous checkout).
+/// </summary>
+public sealed class CreateBillingPortalCommandHandler
+    : ICommandHandler<CreateBillingPortalCommand, BillingPortalResponse>
+{
+    private readonly IPaymentGateway _paymentGateway;
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILogger<CreateBillingPortalCommandHandler> _logger;
+
+    public CreateBillingPortalCommandHandler(
+        IPaymentGateway paymentGateway,
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption,
+        ILogger<CreateBillingPortalCommandHandler> logger)
+    {
+        _paymentGateway = paymentGateway;
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+        _logger = logger;
+    }
+
+    public async Task<Result<BillingPortalResponse>> Handle(
+        CreateBillingPortalCommand request,
+        CancellationToken ct)
+    {
+        var tenantId = _idEncryption.TryDecrypt(request.TenantId);
+        if (tenantId == null)
+            return Result.Failure<BillingPortalResponse>(
+                Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
+
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId.Value, ct);
+        if (subscription == null)
+        {
+            return Result.Failure<BillingPortalResponse>(
+                Error.NotFound("Billing.NoActiveSubscription",
+                    "No active subscription found for this tenant."));
+        }
+
+        if (string.IsNullOrEmpty(subscription.StripeCustomerId))
+        {
+            return Result.Failure<BillingPortalResponse>(
+                Error.Validation("Billing.NoStripeCustomer",
+                    "No Stripe customer ID found. Complete a checkout session first."));
+        }
+
+        var result = await _paymentGateway.CreatePortalSessionAsync(
+            subscription.StripeCustomerId, request.ReturnUrl, ct);
+
+        _logger.LogInformation(
+            "Billing portal session created for Tenant {TenantId}, Customer {CustomerId}",
+            tenantId.Value, subscription.StripeCustomerId);
+
+        return Result.Success<BillingPortalResponse>(
+            new BillingPortalResponse(result.Url));
+    }
+}
