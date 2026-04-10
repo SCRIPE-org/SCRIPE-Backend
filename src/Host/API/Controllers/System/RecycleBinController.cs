@@ -15,7 +15,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/recycle-bin")]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("System")]
 public class RecycleBinController : ControllerBase
 {
     private readonly IMediator _mediator;

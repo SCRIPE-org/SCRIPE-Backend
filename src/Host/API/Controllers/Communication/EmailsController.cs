@@ -19,7 +19,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/emails")]
 [Authorize]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("Communication")]
 public class EmailsController : ControllerBase
 {
     private readonly IMediator _mediator;

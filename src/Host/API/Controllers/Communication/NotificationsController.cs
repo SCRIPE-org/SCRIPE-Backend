@@ -20,7 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("Communication")]
 public class NotificationsController : ControllerBase
 {
     private readonly IMediator _mediator;

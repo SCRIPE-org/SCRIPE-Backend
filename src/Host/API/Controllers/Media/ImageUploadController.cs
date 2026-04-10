@@ -16,7 +16,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/email")]
 [Authorize]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("Media")]
 public class ImageUploadController : ControllerBase
 {
     private static readonly HashSet<string> AllowedImageExtensions = new(

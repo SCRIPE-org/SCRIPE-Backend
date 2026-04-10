@@ -17,7 +17,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/oidc")]
-[BelongsToModule("Identity")]
+[BelongsToModule("Auth")]
 public class OidcClientController : ControllerBase
 {
     private readonly IOidcClientService _oidcClientService;

@@ -22,7 +22,7 @@ namespace API.Controllers;
 /// - Secure CSRF Consent Ticket pattern protects the POST endpoint
 /// </summary>
 [ApiController]
-[BelongsToModule("Identity")]
+[BelongsToModule("Auth")]
 public class OidcServerController : ControllerBase
 {
     private readonly IOpenIddictApplicationManager _applicationManager;

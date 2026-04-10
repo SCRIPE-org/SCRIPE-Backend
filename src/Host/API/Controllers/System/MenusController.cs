@@ -19,7 +19,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[BelongsToModule("Identity")]
+[BelongsToModule("System")]
 public class MenusController : ControllerBase
 {
     private readonly IMediator _mediator;

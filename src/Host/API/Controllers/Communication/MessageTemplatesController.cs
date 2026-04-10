@@ -20,7 +20,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/message-templates")]
 [Authorize]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("Communication")]
 public class MessageTemplatesController : ControllerBase
 {
     private readonly IMediator _mediator;

@@ -11,7 +11,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[BelongsToModule("Identity")]
+[BelongsToModule("Media")]
 public class DownloadsController : ControllerBase
 {
     private readonly IDownloadService _downloadService;

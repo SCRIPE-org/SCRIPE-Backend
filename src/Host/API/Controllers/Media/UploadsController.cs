@@ -14,7 +14,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/uploads")]
 [Authorize]
-[BelongsToModule("Identity")]
+[BelongsToModule("Media")]
 public class UploadsController : ControllerBase
 {
     private readonly IUploadService _uploadService;

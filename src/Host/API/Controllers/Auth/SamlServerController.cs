@@ -13,7 +13,7 @@ namespace API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v{version:apiVersion}/auth/saml")]
-[Core.Infrastructure.Architecture.BelongsToModule("Identity")]
+[Core.Infrastructure.Architecture.BelongsToModule("Auth")]
 public class SamlServerController : ControllerBase
 {
     private readonly ISamlServerService _samlServerService;

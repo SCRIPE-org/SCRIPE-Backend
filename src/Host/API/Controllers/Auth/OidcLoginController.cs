@@ -23,7 +23,7 @@ namespace API.Controllers;
 /// 7. Refresh cookie exists → creates OidcSession → back to /connect/authorize
 /// </summary>
 [ApiController]
-[BelongsToModule("Identity")]
+[BelongsToModule("Auth")]
 public class OidcLoginController : ControllerBase
 {
     private readonly ISender _mediator;

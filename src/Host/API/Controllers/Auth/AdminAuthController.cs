@@ -18,7 +18,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/admin")]
-[BelongsToModule("Identity")]
+[BelongsToModule("Auth")]
 public class AdminAuthController : ControllerBase
 {
     private readonly IMediator _mediator;

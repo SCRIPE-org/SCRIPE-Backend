@@ -18,7 +18,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/saml")]
-[BelongsToModule("Identity")]
+[BelongsToModule("Auth")]
 public class SamlClientController : ControllerBase
 {
     private readonly ISamlClientService _samlClientService;
