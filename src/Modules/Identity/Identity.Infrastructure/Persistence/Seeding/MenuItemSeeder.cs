@@ -275,20 +275,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "feature-overrides",
-                NameEn = "Feature Overrides",
-                NameAr = "تجاوزات الميزات",
-                Href = "/entitlements/overrides",
-                Icon = "Layers",
-                Order = 3,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "features",
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-            },
+            //new()
+            //{
+            //    Id = Guid.NewGuid(),
+            //    Slug = "feature-overrides",
+            //    NameEn = "Feature Overrides",
+            //    NameAr = "تجاوزات الميزات",
+            //    Href = "/entitlements/overrides",
+            //    Icon = "Layers",
+            //    Order = 3,
+            //    ParentMenuItemId = entitlementsGroupId,
+            //    Resource = "features",
+            //    IsActive = true,
+            //    CreatedAt = DateTime.UtcNow,
+            //},
             // ═══════════════════════════════════════════════════
             //  4. MESSAGING GROUP (email, notifications, webhooks)
             // ═══════════════════════════════════════════════════
