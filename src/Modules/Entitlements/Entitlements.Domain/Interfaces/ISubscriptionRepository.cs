@@ -72,4 +72,10 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// Used for global overview, exports, and KPI calculations that need full lifecycle data.
     /// </summary>
     Task<IReadOnlyList<TenantSubscription>> GetAllSubscriptionsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Find a subscription by its Stripe subscription ID (sub_xxx).
+    /// Used by webhook handler — direct indexed lookup avoids N+1.
+    /// </summary>
+    Task<TenantSubscription?> GetByStripeSubscriptionIdAsync(string stripeSubscriptionId, CancellationToken ct = default);
 }

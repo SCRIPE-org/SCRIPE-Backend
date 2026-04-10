@@ -10,15 +10,14 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands.Billing;
 
 /// <summary>
-/// Handles incoming Stripe webhook events. This is the single source of truth
-/// for subscription state — webhooks drive all state transitions.
+/// Handles incoming Stripe webhook events. Single source of truth for subscription state.
 /// 
 /// Supported events:
 /// - checkout.session.completed → Activate subscription, create Invoice (Paid)
-/// - invoice.paid → Create Invoice for renewals
-/// - invoice.payment_failed → Record failed payment, transition to PastDue
+/// - invoice.paid               → Create Invoice for renewals (idempotent)
+/// - invoice.payment_failed     → Record failed payment, transition to PastDue
 /// - customer.subscription.deleted → Cancel subscription
-/// - customer.subscription.updated → Sync subscription dates
+/// - customer.subscription.updated → Log (full sync Phase 5)
 /// </summary>
 public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<ProcessStripeWebhookCommand>
 {
@@ -45,259 +44,267 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         _logger = logger;
     }
 
-    public async Task<Result> Handle(
-        ProcessStripeWebhookCommand request, CancellationToken ct)
+    public async Task<Result> Handle(ProcessStripeWebhookCommand request, CancellationToken ct)
     {
-        // Step 1: Verify HMAC signature
+        // ── Step 1: HMAC Verification ──────────────────────────────────────────
         var verification = await _paymentGateway.VerifyWebhookAsync(
             request.Payload, request.SignatureHeader, ct);
 
         if (!verification.IsValid)
         {
-            _logger.LogWarning("Webhook signature verification failed");
-            return Result.Failure(new Error(
+            _logger.LogWarning("Stripe webhook signature verification failed");
+            return Result.Failure(Error.Validation(
                 "Webhook.InvalidSignature",
-                "Invalid webhook signature",
-                ErrorType.Validation));
+                "Invalid webhook signature"));
         }
 
         _logger.LogInformation(
-            "Processing Stripe webhook: {EventType} (EventId: {EventId})",
+            "Stripe webhook received: {EventType} (EventId: {EventId})",
             verification.EventType, verification.EventId);
 
-        // Step 2: Route to handler based on event type
+        // ── Step 2: Route by event type ────────────────────────────────────────
         try
         {
             return verification.EventType switch
             {
-                "checkout.session.completed" => await HandleCheckoutCompleted(verification, ct),
-                "invoice.paid" => await HandleInvoicePaid(verification, ct),
-                "invoice.payment_failed" => await HandlePaymentFailed(verification, ct),
-                "customer.subscription.deleted" => await HandleSubscriptionDeleted(verification, ct),
-                "customer.subscription.updated" => await HandleSubscriptionUpdated(verification, ct),
-                _ => HandleUnknownEvent(verification)
+                "checkout.session.completed"     => await HandleCheckoutCompleted(verification, ct),
+                "invoice.paid"                   => await HandleInvoicePaid(verification, ct),
+                "invoice.payment_failed"         => await HandlePaymentFailed(verification, ct),
+                "customer.subscription.deleted"  => await HandleSubscriptionDeleted(verification, ct),
+                "customer.subscription.updated"  => await HandleSubscriptionUpdated(verification, ct),
+                _                                => HandleUnknownEvent(verification)
             };
         }
         catch (Exception ex)
         {
+            // Always return 200 to Stripe — never cause retries for our own processing bugs.
+            // Logs are the alert mechanism; manual investigation resolves.
             _logger.LogError(ex,
-                "Error processing webhook event {EventType}: {Message}",
-                verification.EventType, ex.Message);
-            // Return success to Stripe anyway — we don't want retries for processing errors
-            // The error is logged and can be investigated manually
+                "Unhandled error processing Stripe webhook {EventType} (EventId: {EventId}): {Message}",
+                verification.EventType, verification.EventId, ex.Message);
             return Result.Success();
         }
     }
 
+    // ────────────────────────────────────────────────────────────────────────────
+    //  Event Handlers
+    // ────────────────────────────────────────────────────────────────────────────
+
     /// <summary>
-    /// checkout.session.completed: Tenant completed Stripe Checkout.
-    /// Transition PendingPayment → Active. Create Invoice (Paid). Record transaction.
+    /// checkout.session.completed
+    /// Tenant completed Stripe Checkout. Activate subscription, create first Invoice.
+    /// Gap 7 fix: idempotency via existing transaction check.
+    /// Gap 8 fix: capture stripe_invoice_id from metadata.
     /// </summary>
     private async Task<Result> HandleCheckoutCompleted(
         WebhookVerificationResult verification, CancellationToken ct)
     {
-        // Extract NEXORA metadata from the Stripe session
-        if (!verification.Metadata.TryGetValue("nexora_subscription_id", out var subIdStr) ||
-            !Guid.TryParse(subIdStr, out var subscriptionId))
+        // ── Gap 7: Idempotency — skip if already processed ──
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        if (existingTx != null)
         {
-            _logger.LogWarning("checkout.session.completed missing nexora_subscription_id metadata");
-            return Result.Success(); // Don't fail — might be a non-NEXORA checkout
-        }
-
-        var subscription = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
-        if (subscription == null)
-        {
-            _logger.LogWarning("Subscription {SubscriptionId} not found for checkout completion", subscriptionId);
+            _logger.LogInformation(
+                "checkout.session.completed already processed (EventId: {EventId}), skipping",
+                verification.EventId);
             return Result.Success();
         }
 
-        // Store Stripe IDs on the subscription
+        if (!verification.Metadata.TryGetValue("nexora_subscription_id", out var subIdStr) ||
+            !Guid.TryParse(subIdStr, out var subscriptionId))
+        {
+            _logger.LogWarning(
+                "checkout.session.completed missing nexora_subscription_id metadata (EventId: {EventId})",
+                verification.EventId);
+            return Result.Success(); // Not our checkout — ignore silently
+        }
+
+        // Use tracked query (we're about to modify it)
+        var subscription = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
+        if (subscription == null)
+        {
+            _logger.LogWarning(
+                "Subscription {SubscriptionId} not found for checkout.session.completed",
+                subscriptionId);
+            return Result.Success();
+        }
+
+        // Update Stripe customer/subscription IDs
         if (verification.Metadata.TryGetValue("stripe_customer_id", out var customerId))
             subscription.StripeCustomerId = customerId;
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId))
             subscription.StripeSubscriptionId = stripeSubId;
 
-        // Transition to Active
+        // Activate if still pending
         if (subscription.Status == SubscriptionStatus.PendingPayment)
         {
             subscription.Status = SubscriptionStatus.Active;
             subscription.StartDate = DateTime.UtcNow;
-
             _logger.LogInformation(
-                "Subscription {SubscriptionId} activated via checkout for Tenant {TenantId}",
-                subscriptionId, subscription.TenantId);
+                "Subscription {SubscriptionId} activated for Tenant {TenantId}",
+                subscription.Id, subscription.TenantId);
         }
 
-        // Create Invoice
-        var invoice = await CreateInvoiceFromWebhook(
-            subscription, verification, InvoiceStatus.Paid, ct);
+        // ── Gap 8: capture StripeInvoiceId on first invoice ──
+        var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
 
-        // Create Payment Transaction
-        await CreateTransaction(
-            invoice, subscription.TenantId, TransactionStatus.Succeeded, verification, ct);
+        var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct);
+        invoice.PaidAt = DateTime.UtcNow;
+
+        await CreateTransactionAsync(invoice, subscription.TenantId,
+            TransactionStatus.Succeeded, verification, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
-
         return Result.Success();
     }
 
     /// <summary>
-    /// invoice.paid: Recurring payment succeeded (renewal).
-    /// Create Invoice (Paid). Record transaction.
+    /// invoice.paid — Recurring renewal payment succeeded.
+    /// Idempotent via StripeInvoiceId dedup.
     /// </summary>
     private async Task<Result> HandleInvoicePaid(
         WebhookVerificationResult verification, CancellationToken ct)
     {
         var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id")
-            ?? verification.EventId; // Fallback to event ID for dedup
+                              ?? verification.EventId;
 
-        // Idempotency: check if we already processed this invoice
-        var existingInvoice = await _invoiceRepo.GetByStripeInvoiceIdAsync(stripeInvoiceId, ct);
-        if (existingInvoice != null)
+        // Idempotency check
+        var existing = await _invoiceRepo.GetByStripeInvoiceIdAsync(stripeInvoiceId, ct);
+        if (existing != null)
         {
-            _logger.LogInformation("Invoice {StripeInvoiceId} already processed, skipping", stripeInvoiceId);
+            _logger.LogInformation(
+                "invoice.paid for Stripe invoice {StripeInvoiceId} already processed, skipping",
+                stripeInvoiceId);
             return Result.Success();
         }
 
-        // Find subscription
+        // ── Gap 6: direct lookup by StripeSubscriptionId ──
         TenantSubscription? subscription = null;
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
             !string.IsNullOrEmpty(stripeSubId))
         {
-            var allSubs = await _subscriptionRepo.GetAllActiveAsync(ct);
-            subscription = allSubs.FirstOrDefault(s => s.StripeSubscriptionId == stripeSubId);
+            subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
         }
 
         if (subscription == null)
         {
-            _logger.LogWarning("No subscription found for invoice.paid event");
+            _logger.LogWarning(
+                "No subscription found for invoice.paid (EventId: {EventId})",
+                verification.EventId);
             return Result.Success();
         }
 
-        // Create Invoice
-        var invoice = await CreateInvoiceFromWebhook(
-            subscription, verification, InvoiceStatus.Paid, ct);
-        invoice.StripeInvoiceId = stripeInvoiceId;
+        var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct);
         invoice.PaidAt = DateTime.UtcNow;
 
-        // Create Transaction
-        await CreateTransaction(
-            invoice, subscription.TenantId, TransactionStatus.Succeeded, verification, ct);
+        await CreateTransactionAsync(invoice, subscription.TenantId,
+            TransactionStatus.Succeeded, verification, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
-
         return Result.Success();
     }
 
     /// <summary>
-    /// invoice.payment_failed: Recurring payment failed.
-    /// Create Invoice (Pending). Record failed transaction. Transition to PastDue.
+    /// invoice.payment_failed — Payment failed.
+    /// Transition Active → PastDue with 7-day grace period.
     /// </summary>
     private async Task<Result> HandlePaymentFailed(
         WebhookVerificationResult verification, CancellationToken ct)
     {
+        // ── Gap 6: direct lookup ──
         TenantSubscription? subscription = null;
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
             !string.IsNullOrEmpty(stripeSubId))
         {
-            var allSubs = await _subscriptionRepo.GetAllActiveAsync(ct);
-            subscription = allSubs.FirstOrDefault(s => s.StripeSubscriptionId == stripeSubId);
+            subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
         }
 
-        if (subscription != null)
+        if (subscription == null)
         {
-            // Create Invoice in Pending state
-            var invoice = await CreateInvoiceFromWebhook(
-                subscription, verification, InvoiceStatus.Pending, ct);
-
-            // Record failed transaction
-            var failureReason = verification.Metadata.GetValueOrDefault("failure_reason")
-                ?? "Payment failed";
-            await CreateTransaction(
-                invoice, subscription.TenantId, TransactionStatus.Failed, verification, ct,
-                failureReason);
-
-            // Transition to PastDue (Phase 5 adds grace period + dunning)
-            if (subscription.Status == SubscriptionStatus.Active)
-            {
-                subscription.Status = SubscriptionStatus.PastDue;
-                subscription.GracePeriodEndsAt = DateTime.UtcNow.AddDays(7); // 7-day grace
-
-                _logger.LogWarning(
-                    "Subscription {SubscriptionId} transitioned to PastDue for Tenant {TenantId}",
-                    subscription.Id, subscription.TenantId);
-            }
-
-            await _unitOfWork.SaveChangesAsync(ct);
+            _logger.LogWarning(
+                "No subscription found for invoice.payment_failed (EventId: {EventId})",
+                verification.EventId);
+            return Result.Success();
         }
 
+        var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
+        var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Pending, stripeInvoiceId, ct);
+
+        var failureReason = verification.Metadata.GetValueOrDefault("failure_reason") ?? "Payment failed";
+        await CreateTransactionAsync(invoice, subscription.TenantId,
+            TransactionStatus.Failed, verification, ct, failureReason);
+
+        // Transition Active → PastDue
+        if (subscription.Status == SubscriptionStatus.Active)
+        {
+            subscription.Status = SubscriptionStatus.PastDue;
+            subscription.GracePeriodEndsAt = DateTime.UtcNow.AddDays(7);
+            _logger.LogWarning(
+                "Subscription {SubscriptionId} → PastDue (Tenant: {TenantId}, Grace until: {GraceEnd})",
+                subscription.Id, subscription.TenantId, subscription.GracePeriodEndsAt);
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
     }
 
     /// <summary>
-    /// customer.subscription.deleted: Stripe subscription was canceled.
-    /// Transition to Canceled.
+    /// customer.subscription.deleted — Stripe canceled the subscription.
     /// </summary>
     private async Task<Result> HandleSubscriptionDeleted(
         WebhookVerificationResult verification, CancellationToken ct)
     {
-        if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
-            !string.IsNullOrEmpty(stripeSubId))
-        {
-            var allSubs = await _subscriptionRepo.GetAllActiveAsync(ct);
-            var subscription = allSubs.FirstOrDefault(s => s.StripeSubscriptionId == stripeSubId);
+        if (!verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) ||
+            string.IsNullOrEmpty(stripeSubId))
+            return Result.Success();
 
-            if (subscription != null &&
-                subscription.Status != SubscriptionStatus.Canceled)
-            {
-                subscription.Status = SubscriptionStatus.Canceled;
-                subscription.EndDate = DateTime.UtcNow;
-                await _unitOfWork.SaveChangesAsync(ct);
+        // ── Gap 6: direct lookup ──
+        var subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
+        if (subscription == null || subscription.Status == SubscriptionStatus.Canceled)
+            return Result.Success();
 
-                _logger.LogInformation(
-                    "Subscription {SubscriptionId} canceled via Stripe webhook for Tenant {TenantId}",
-                    subscription.Id, subscription.TenantId);
-            }
-        }
+        subscription.Status = SubscriptionStatus.Canceled;
+        subscription.EndDate = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Subscription {SubscriptionId} canceled via Stripe webhook (Tenant: {TenantId})",
+            subscription.Id, subscription.TenantId);
 
         return Result.Success();
     }
 
     /// <summary>
-    /// customer.subscription.updated: Stripe subscription was modified.
-    /// Sync dates and status.
+    /// customer.subscription.updated — Phase 5 will add full sync logic.
     /// </summary>
-    private async Task<Result> HandleSubscriptionUpdated(
+    private Task<Result> HandleSubscriptionUpdated(
         WebhookVerificationResult verification, CancellationToken ct)
     {
-        // For now, log the event. Full sync logic comes in Phase 5.
         _logger.LogInformation(
-            "Received customer.subscription.updated webhook (EventId: {EventId}). " +
-            "Full sync will be implemented in Phase 5.",
+            "customer.subscription.updated received (EventId: {EventId}) — full sync planned for Phase 5",
             verification.EventId);
-
-        return Result.Success();
+        return Task.FromResult(Result.Success());
     }
 
-    /// <summary>Logs unhandled event types (not an error — Stripe sends many events).</summary>
     private Result HandleUnknownEvent(WebhookVerificationResult verification)
     {
         _logger.LogDebug(
-            "Ignoring unhandled Stripe event type: {EventType}",
-            verification.EventType);
+            "Ignoring unhandled Stripe event type: {EventType} (EventId: {EventId})",
+            verification.EventType, verification.EventId);
         return Result.Success();
     }
 
-    // ── Private Helpers ──
+    // ────────────────────────────────────────────────────────────────────────────
+    //  Helpers
+    // ────────────────────────────────────────────────────────────────────────────
 
-    private async Task<Invoice> CreateInvoiceFromWebhook(
+    private async Task<Invoice> CreateInvoiceAsync(
         TenantSubscription subscription,
-        WebhookVerificationResult verification,
         InvoiceStatus status,
+        string? stripeInvoiceId,
         CancellationToken ct)
     {
-        var sequenceNumber = await _invoiceRepo.GetNextSequenceNumberAsync(ct);
-        var invoiceNumber = $"INV-{DateTime.UtcNow:yyyy}-{sequenceNumber:D5}";
+        var seq = await _invoiceRepo.GetNextSequenceNumberAsync(ct);
+        var invoiceNumber = $"INV-{DateTime.UtcNow:yyyy}-{seq:D5}";
 
         var invoice = new Invoice
         {
@@ -308,17 +315,18 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             Currency = subscription.Currency,
             SubTotal = subscription.TotalAmount,
             DiscountAmount = subscription.PromotionDiscount,
-            TaxAmount = 0,
+            TaxAmount = 0m,
             Total = subscription.TotalAmount,
             Status = status,
             BillingCycle = BillingCycleHelper.ToBillingCycle(subscription.Type),
-            PaidAt = status == InvoiceStatus.Paid ? DateTime.UtcNow : null,
+            // Gap 8: set on checkout events too
+            StripeInvoiceId = stripeInvoiceId,
             LineItems = new List<InvoiceLineItem>
             {
                 new()
                 {
                     Id = Guid.NewGuid(),
-                    Description = $"{subscription.Edition?.Name ?? "Subscription"} - {subscription.Type}",
+                    Description = $"{subscription.Edition?.Name ?? "Subscription"} — {subscription.Type}",
                     Quantity = 1,
                     UnitPrice = subscription.TotalAmount,
                     Total = subscription.TotalAmount,
@@ -330,7 +338,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         return invoice;
     }
 
-    private async Task CreateTransaction(
+    private async Task CreateTransactionAsync(
         Invoice invoice,
         Guid tenantId,
         TransactionStatus status,
@@ -338,7 +346,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         CancellationToken ct,
         string? failureReason = null)
     {
-        var transaction = new PaymentTransaction
+        var rawJson = verification.RawJson;
+        var tx = new PaymentTransaction
         {
             Id = Guid.NewGuid(),
             InvoiceId = invoice.Id,
@@ -350,12 +359,11 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             Currency = invoice.Currency,
             Status = status,
             FailureReason = failureReason,
-            GatewayResponse = verification.RawJson?.Length > 2000
-                ? verification.RawJson[..2000]
-                : verification.RawJson,
+            // Truncate to avoid DB column overflow
+            GatewayResponse = rawJson?.Length > 2000 ? rawJson[..2000] : rawJson,
             ProcessedAt = DateTime.UtcNow,
         };
 
-        await _transactionRepo.AddAsync(transaction, ct);
+        await _transactionRepo.AddAsync(tx, ct);
     }
 }

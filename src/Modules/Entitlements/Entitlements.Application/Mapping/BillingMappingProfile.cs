@@ -1,5 +1,4 @@
 using AutoMapper;
-using Core.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 
@@ -7,44 +6,97 @@ namespace Entitlements.Application.Mapping;
 
 /// <summary>
 /// AutoMapper profile for billing entities (Invoice, InvoiceLineItem, PaymentTransaction).
+/// Uses the standard resolver pattern — parameterless constructor, DI-resolved resolvers.
 /// </summary>
 public class BillingMappingProfile : Profile
 {
-    private readonly IIdEncryptionService _idEncryption;
-
-    public BillingMappingProfile(IIdEncryptionService idEncryption)
+    public BillingMappingProfile()
     {
-        _idEncryption = idEncryption;
-
         // ── Invoice → InvoiceResponse ──
         CreateMap<Invoice, InvoiceResponse>()
-            .ForCtorParam("Id", opt => opt.MapFrom(src => _idEncryption.Encrypt(src.Id)))
-            .ForCtorParam("TenantId", opt => opt.MapFrom(src => _idEncryption.Encrypt(src.TenantId)))
-            .ForCtorParam("SubscriptionId", opt => opt.MapFrom(src =>
-                src.SubscriptionId.HasValue ? _idEncryption.Encrypt(src.SubscriptionId.Value) : null))
-            .ForCtorParam("Currency", opt => opt.MapFrom(src => src.Currency.ToString()))
-            .ForCtorParam("Status", opt => opt.MapFrom(src => src.Status.ToString()))
-            .ForCtorParam("BillingCycle", opt => opt.MapFrom(src => src.BillingCycle.ToString()));
+            .ConstructUsing((src, ctx) => new InvoiceResponse(
+                ctx.Mapper.Map<string>(src.Id),
+                ctx.Mapper.Map<string>(src.TenantId),
+                src.SubscriptionId.HasValue ? ctx.Mapper.Map<string>(src.SubscriptionId.Value) : null,
+                src.InvoiceNumber,
+                src.Currency.ToString(),
+                src.SubTotal,
+                src.DiscountAmount,
+                src.TaxAmount,
+                src.Total,
+                src.Status.ToString(),
+                src.DueDate,
+                src.PaidAt,
+                src.BillingCycle.ToString(),
+                src.StripeInvoiceId,
+                src.PdfUrl,
+                src.Notes,
+                src.CreatedAt,
+                src.LineItems.Select(li => new InvoiceLineItemResponse(
+                    ctx.Mapper.Map<string>(li.Id),
+                    li.Description,
+                    li.Quantity,
+                    li.UnitPrice,
+                    li.Total
+                )).ToList(),
+                src.Transactions.Select(t => new PaymentTransactionResponse(
+                    ctx.Mapper.Map<string>(t.Id),
+                    ctx.Mapper.Map<string>(t.InvoiceId),
+                    ctx.Mapper.Map<string>(t.TenantId),
+                    t.Gateway.ToString(),
+                    t.GatewayTransactionId,
+                    t.GatewayCustomerId,
+                    t.Amount,
+                    t.Currency.ToString(),
+                    t.Status.ToString(),
+                    t.FailureReason,
+                    t.ProcessedAt,
+                    t.RefundedAt,
+                    t.CreatedAt
+                )).ToList()
+            ))
+            .ForMember(d => d.Id, opt => opt.MapFrom<InvoiceIdResolver>())
+            .ForMember(d => d.TenantId, opt => opt.MapFrom<InvoiceTenantIdResolver>())
+            .ForMember(d => d.SubscriptionId, opt => opt.MapFrom<InvoiceSubscriptionIdResolver>());
 
         // ── Invoice → InvoiceListResponse ──
         CreateMap<Invoice, InvoiceListResponse>()
-            .ForCtorParam("Id", opt => opt.MapFrom(src => _idEncryption.Encrypt(src.Id)))
-            .ForCtorParam("TenantId", opt => opt.MapFrom(src => _idEncryption.Encrypt(src.TenantId)))
-            .ForCtorParam("Currency", opt => opt.MapFrom(src => src.Currency.ToString()))
-            .ForCtorParam("Status", opt => opt.MapFrom(src => src.Status.ToString()))
-            .ForCtorParam("BillingCycle", opt => opt.MapFrom(src => src.BillingCycle.ToString()));
+            .ConstructUsing((src, ctx) => new InvoiceListResponse(
+                ctx.Mapper.Map<string>(src.Id),
+                ctx.Mapper.Map<string>(src.TenantId),
+                src.InvoiceNumber,
+                src.Currency.ToString(),
+                src.Total,
+                src.Status.ToString(),
+                src.DueDate,
+                src.PaidAt,
+                src.BillingCycle.ToString(),
+                src.CreatedAt
+            ))
+            .ForMember(d => d.Id, opt => opt.MapFrom<InvoiceIdResolver>())
+            .ForMember(d => d.TenantId, opt => opt.MapFrom<InvoiceTenantIdResolver>());
 
-        // ── InvoiceLineItem → InvoiceLineItemResponse ──
-        CreateMap<InvoiceLineItem, InvoiceLineItemResponse>()
-            .ForCtorParam("Id", opt => opt.MapFrom(src => _idEncryption.Encrypt(src.Id)));
-
-        // ── PaymentTransaction → PaymentTransactionResponse ──
+        // ── PaymentTransaction → PaymentTransactionResponse (standalone, for transactions list) ──
         CreateMap<PaymentTransaction, PaymentTransactionResponse>()
-            .ForCtorParam("Id", opt => opt.MapFrom(src => _idEncryption.Encrypt(src.Id)))
-            .ForCtorParam("InvoiceId", opt => opt.MapFrom(src => _idEncryption.Encrypt(src.InvoiceId)))
-            .ForCtorParam("TenantId", opt => opt.MapFrom(src => _idEncryption.Encrypt(src.TenantId)))
-            .ForCtorParam("Gateway", opt => opt.MapFrom(src => src.Gateway.ToString()))
-            .ForCtorParam("Currency", opt => opt.MapFrom(src => src.Currency.ToString()))
-            .ForCtorParam("Status", opt => opt.MapFrom(src => src.Status.ToString()));
+            .ConstructUsing((src, ctx) => new PaymentTransactionResponse(
+                ctx.Mapper.Map<string>(src.Id),
+                ctx.Mapper.Map<string>(src.InvoiceId),
+                ctx.Mapper.Map<string>(src.TenantId),
+                src.Gateway.ToString(),
+                src.GatewayTransactionId,
+                src.GatewayCustomerId,
+                src.Amount,
+                src.Currency.ToString(),
+                src.Status.ToString(),
+                src.FailureReason,
+                src.ProcessedAt,
+                src.RefundedAt,
+                src.CreatedAt
+            ))
+            .ForMember(d => d.Id, opt => opt.MapFrom<TransactionIdResolver>())
+            .ForMember(d => d.InvoiceId, opt => opt.MapFrom<TransactionInvoiceIdResolver>())
+            .ForMember(d => d.TenantId, opt => opt.MapFrom<TransactionTenantIdResolver>());
+
+        // Guid → string (encrypted) — handled globally by core module.
     }
 }

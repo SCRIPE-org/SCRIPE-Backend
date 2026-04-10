@@ -28,6 +28,14 @@ public static class DependencyInjection
         services.AddTransient<OverrideIdResolver>();
         services.AddTransient<OverrideTenantIdResolver>();
         services.AddTransient<OverrideFeatureIdResolver>();
+        // Billing resolvers
+        services.AddTransient<InvoiceIdResolver>();
+        services.AddTransient<InvoiceTenantIdResolver>();
+        services.AddTransient<InvoiceSubscriptionIdResolver>();
+        services.AddTransient<InvoiceLineItemIdResolver>();
+        services.AddTransient<TransactionIdResolver>();
+        services.AddTransient<TransactionInvoiceIdResolver>();
+        services.AddTransient<TransactionTenantIdResolver>();
 
         // AutoMapper profiles (v16+ API requires configuration delegate)
         services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));

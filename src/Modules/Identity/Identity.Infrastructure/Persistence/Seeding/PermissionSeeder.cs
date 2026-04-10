@@ -1342,6 +1342,51 @@ public static class PermissionSeeder
                 "فتح حسابات المستخدمين",
                 requiredFeature: "Identity.Users.Enabled"
             ),
+            // ═══ BILLING MANAGEMENT (4 permissions) ═══
+            P(
+                "invoices",
+                "view",
+                "View invoices and billing history for tenants.",
+                "عرض الفواتير وسجل الفوترة للمستأجرين.",
+                "Billing Management",
+                "View Invoices",
+                "عرض الفواتير",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
+            P(
+                "invoices",
+                "export",
+                "Export invoices as PDF or CSV for accounting purposes.",
+                "تصدير الفواتير بصيغة PDF أو CSV لأغراض المحاسبة.",
+                "Billing Management",
+                "Export Invoices",
+                "تصدير الفواتير",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Export.Enabled"
+            ),
+            P(
+                "transactions",
+                "view",
+                "View payment transaction history and gateway details.",
+                "عرض سجل معاملات الدفع وتفاصيل بوابة الدفع.",
+                "Billing Management",
+                "View Transactions",
+                "عرض المعاملات المالية",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
+            P(
+                "billing",
+                "manage",
+                "Manage billing settings, generate payment links, and issue manual invoices.",
+                "إدارة إعدادات الفوترة وإنشاء روابط الدفع وإصدار الفواتير اليدوية.",
+                "Billing Management",
+                "Manage Billing",
+                "إدارة الفوترة",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
         };
 
     // ── Helper ──

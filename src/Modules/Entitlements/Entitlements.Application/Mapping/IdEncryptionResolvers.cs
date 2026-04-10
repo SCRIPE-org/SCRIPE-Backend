@@ -156,3 +156,55 @@ public class OverrideFeatureIdResolver : BaseIdResolver<TenantFeatureOverride>
         ResolutionContext ctx
     ) => EncryptId(src.FeatureId);
 }
+
+// ============ INVOICE ============
+public class InvoiceIdResolver : BaseIdResolver<Invoice>
+{
+    public InvoiceIdResolver(IIdEncryptionService idEncryption) : base(idEncryption) { }
+    public override string Resolve(Invoice src, object dest, string member, ResolutionContext ctx)
+        => EncryptId(src.Id);
+}
+
+public class InvoiceTenantIdResolver : BaseIdResolver<Invoice>
+{
+    public InvoiceTenantIdResolver(IIdEncryptionService idEncryption) : base(idEncryption) { }
+    public override string Resolve(Invoice src, object dest, string member, ResolutionContext ctx)
+        => EncryptId(src.TenantId);
+}
+
+public class InvoiceSubscriptionIdResolver : BaseNullableIdResolver<Invoice>
+{
+    public InvoiceSubscriptionIdResolver(IIdEncryptionService idEncryption) : base(idEncryption) { }
+    public override string? Resolve(Invoice src, object dest, string? member, ResolutionContext ctx)
+        => EncryptNullableId(src.SubscriptionId);
+}
+
+// ============ INVOICE LINE ITEM ============
+public class InvoiceLineItemIdResolver : BaseIdResolver<InvoiceLineItem>
+{
+    public InvoiceLineItemIdResolver(IIdEncryptionService idEncryption) : base(idEncryption) { }
+    public override string Resolve(InvoiceLineItem src, object dest, string member, ResolutionContext ctx)
+        => EncryptId(src.Id);
+}
+
+// ============ PAYMENT TRANSACTION ============
+public class TransactionIdResolver : BaseIdResolver<PaymentTransaction>
+{
+    public TransactionIdResolver(IIdEncryptionService idEncryption) : base(idEncryption) { }
+    public override string Resolve(PaymentTransaction src, object dest, string member, ResolutionContext ctx)
+        => EncryptId(src.Id);
+}
+
+public class TransactionInvoiceIdResolver : BaseIdResolver<PaymentTransaction>
+{
+    public TransactionInvoiceIdResolver(IIdEncryptionService idEncryption) : base(idEncryption) { }
+    public override string Resolve(PaymentTransaction src, object dest, string member, ResolutionContext ctx)
+        => EncryptId(src.InvoiceId);
+}
+
+public class TransactionTenantIdResolver : BaseIdResolver<PaymentTransaction>
+{
+    public TransactionTenantIdResolver(IIdEncryptionService idEncryption) : base(idEncryption) { }
+    public override string Resolve(PaymentTransaction src, object dest, string member, ResolutionContext ctx)
+        => EncryptId(src.TenantId);
+}

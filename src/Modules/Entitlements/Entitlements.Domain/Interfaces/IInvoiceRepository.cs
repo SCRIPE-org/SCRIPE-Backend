@@ -25,6 +25,10 @@ public interface IInvoiceRepository
     /// <summary>Get all overdue invoices (for dunning/notification jobs).</summary>
     Task<IReadOnlyList<Invoice>> GetOverdueInvoicesAsync(DateTime asOfUtc, CancellationToken ct = default);
 
+    /// <summary>Get paginated invoices for a tenant, optionally filtered by status.</summary>
+    Task<(IReadOnlyList<Invoice> Items, int TotalCount)> GetPagedByTenantAsync(
+        Guid? tenantId, string? status, int page, int pageSize, CancellationToken ct = default);
+
     /// <summary>Get the next invoice sequence number for auto-numbering.</summary>
     Task<int> GetNextSequenceNumberAsync(CancellationToken ct = default);
 

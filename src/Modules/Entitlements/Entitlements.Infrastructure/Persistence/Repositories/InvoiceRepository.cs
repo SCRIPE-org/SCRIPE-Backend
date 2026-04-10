@@ -85,6 +85,30 @@ public class InvoiceRepository : IInvoiceRepository
         return count + 1;
     }
 
+    public async Task<(IReadOnlyList<Invoice> Items, int TotalCount)> GetPagedByTenantAsync(
+        Guid? tenantId, string? status, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = _db.Invoices
+            .AsNoTracking()
+            .Where(i => !i.IsDeleted);
+
+        if (tenantId.HasValue)
+            query = query.Where(i => i.TenantId == tenantId.Value);
+
+        if (!string.IsNullOrWhiteSpace(status) &&
+            Enum.TryParse<InvoiceStatus>(status, ignoreCase: true, out var statusEnum))
+            query = query.Where(i => i.Status == statusEnum);
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(i => i.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+
     public async Task AddAsync(Invoice invoice, CancellationToken ct = default)
     {
         await _db.Invoices.AddAsync(invoice, ct);

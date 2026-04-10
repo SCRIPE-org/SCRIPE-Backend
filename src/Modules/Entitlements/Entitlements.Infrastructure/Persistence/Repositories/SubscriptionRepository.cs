@@ -216,5 +216,18 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
     }
+
+    public async Task<TenantSubscription?> GetByStripeSubscriptionIdAsync(
+        string stripeSubscriptionId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .FirstOrDefaultAsync(
+                s => s.StripeSubscriptionId == stripeSubscriptionId && !s.IsDeleted,
+                ct
+            );
+    }
 }
 

@@ -1,0 +1,32 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Entitlements.Application.DTOs;
+
+namespace Entitlements.Application.Queries;
+
+/// <summary>
+/// Get paginated list of invoices.
+/// TenantId = null means "all tenants" (super-admin only — enforced by controller permission).
+/// </summary>
+public sealed record GetInvoicesQuery(
+    string? TenantId,
+    int Page,
+    int PageSize,
+    string? Status
+) : IQuery<PagedResult<InvoiceListResponse>>;
+
+/// <summary>
+/// Get a single invoice with all line items and payment transactions.
+/// </summary>
+public sealed record GetInvoiceByIdQuery(string Id)
+    : IQuery<InvoiceResponse>;
+
+/// <summary>
+/// Get paginated payment transactions for a tenant.
+/// TenantId = null means "all tenants" (super-admin only).
+/// </summary>
+public sealed record GetTransactionsByTenantQuery(
+    string? TenantId,
+    int Page,
+    int PageSize
+) : IQuery<PagedResult<PaymentTransactionResponse>>;
