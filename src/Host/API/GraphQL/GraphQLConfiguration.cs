@@ -17,6 +17,7 @@ public static class GraphQLConfiguration
     {
         services
             .AddGraphQLServer()
+            .AddAuthorization()
             .AddQueryType<NexoraQuery>()
             .AddMutationType<NexoraMutation>()
             // Object types
