@@ -21,6 +21,10 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class TemplatesController : ControllerBase
 {
+    // In-memory store — in production replace with DbContext
+    private static readonly List<TemplateRecord> _templates = [];
+    private static readonly object _lock = new();
+
     /// <summary>
     /// List all available project templates.
     /// </summary>
@@ -32,14 +36,21 @@ public class TemplatesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
-        // In production: query ProjectTemplate entities with filtering
-        return Ok(new
+        pageSize = Math.Min(pageSize, 100);
+        lock (_lock)
         {
-            items = Array.Empty<object>(),
-            totalCount = 0,
-            page,
-            pageSize,
-        });
+            var query = _templates.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(search))
+                query = query.Where(t => t.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    t.Description.Contains(search, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(category))
+                query = query.Where(t => t.Category.Equals(category, StringComparison.OrdinalIgnoreCase));
+
+            var ordered = query.OrderByDescending(t => t.CreatedAt);
+            var total = ordered.Count();
+            var items = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            return Ok(new { items, totalCount = total, page, pageSize });
+        }
     }
 
     /// <summary>
@@ -49,7 +60,11 @@ public class TemplatesController : ControllerBase
     [PermissionRequired("templates.view")]
     public IActionResult GetById(Guid id)
     {
-        return NotFound();
+        lock (_lock)
+        {
+            var template = _templates.FirstOrDefault(t => t.Id == id);
+            return template != null ? Ok(template) : NotFound();
+        }
     }
 
     /// <summary>
@@ -59,8 +74,19 @@ public class TemplatesController : ControllerBase
     [PermissionRequired("templates.create")]
     public IActionResult Create([FromBody] CreateTemplateRequest request)
     {
-        var id = Guid.NewGuid();
-        return CreatedAtAction(nameof(GetById), new { id }, new { id, request.Name });
+        var template = new TemplateRecord
+        {
+            Id = Guid.NewGuid(),
+            Name = request.Name,
+            Category = request.Category,
+            Description = request.Description,
+            BlueprintJson = request.BlueprintJson,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        };
+
+        lock (_lock) { _templates.Add(template); }
+        return CreatedAtAction(nameof(GetById), new { id = template.Id }, template);
     }
 
     /// <summary>
@@ -70,7 +96,19 @@ public class TemplatesController : ControllerBase
     [PermissionRequired("templates.update")]
     public IActionResult Update(Guid id, [FromBody] UpdateTemplateRequest request)
     {
-        return NoContent();
+        lock (_lock)
+        {
+            var template = _templates.FirstOrDefault(t => t.Id == id);
+            if (template == null) return NotFound();
+
+            template.Name = request.Name;
+            template.Category = request.Category;
+            template.Description = request.Description;
+            template.BlueprintJson = request.BlueprintJson;
+            template.UpdatedAt = DateTime.UtcNow;
+
+            return Ok(template);
+        }
     }
 
     /// <summary>
@@ -80,9 +118,21 @@ public class TemplatesController : ControllerBase
     [PermissionRequired("templates.delete")]
     public IActionResult Delete(Guid id)
     {
+        lock (_lock) { _templates.RemoveAll(t => t.Id == id); }
         return NoContent();
     }
 }
 
 public record CreateTemplateRequest(string Name, string Category, string Description, string BlueprintJson);
 public record UpdateTemplateRequest(string Name, string Category, string Description, string BlueprintJson);
+
+public class TemplateRecord
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string BlueprintJson { get; set; } = "{}";
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}

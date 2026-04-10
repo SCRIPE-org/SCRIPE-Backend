@@ -32,6 +32,118 @@ public class WorkflowsController : ControllerBase
     }
 
     /// <summary>
+    /// List all workflow definitions.
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("workflows.view")]
+    public async Task<IActionResult> ListDefinitions(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default)
+    {
+        pageSize = Math.Min(pageSize, 100);
+        var definitions = await _engine.ListDefinitionsAsync(search, ct);
+        var paged = definitions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Ok(new
+        {
+            items = paged.Select(d => new
+            {
+                d.Id,
+                d.Name,
+                d.Description,
+                d.TriggerEvent,
+                d.StepsJson,
+                d.IsActive,
+                d.CreatedAt,
+                d.ModifiedAt,
+            }),
+            totalCount = definitions.Count(),
+            page,
+            pageSize,
+        });
+    }
+
+    /// <summary>
+    /// Get a workflow definition by ID.
+    /// </summary>
+    [HttpGet("{definitionId:guid}")]
+    [PermissionRequired("workflows.view")]
+    public async Task<IActionResult> GetDefinition(Guid definitionId, CancellationToken ct)
+    {
+        var def = await _engine.GetDefinitionAsync(definitionId, ct);
+        if (def == null) return NotFound();
+        return Ok(def);
+    }
+
+    /// <summary>
+    /// Create a new workflow definition.
+    /// </summary>
+    [HttpPost]
+    [PermissionRequired("workflows.create")]
+    public async Task<IActionResult> CreateDefinition([FromBody] CreateWorkflowDefinitionRequest request, CancellationToken ct)
+    {
+        var def = await _engine.CreateDefinitionAsync(request.Name, request.Description, request.TriggerType, request.StepsJson, ct);
+        return CreatedAtAction(nameof(GetDefinition), new { definitionId = def.Id },
+            new { def.Id, def.Name, def.TriggerEvent });
+    }
+
+    /// <summary>
+    /// Update an existing workflow definition.
+    /// </summary>
+    [HttpPut("{definitionId:guid}")]
+    [PermissionRequired("workflows.update")]
+    public async Task<IActionResult> UpdateDefinition(Guid definitionId, [FromBody] UpdateWorkflowDefinitionRequest request, CancellationToken ct)
+    {
+        var def = await _engine.UpdateDefinitionAsync(definitionId, request.Name, request.Description, request.IsActive, request.StepsJson, ct);
+        if (def == null) return NotFound();
+        return Ok(new { def.Id, def.Name, def.IsActive });
+    }
+
+    /// <summary>
+    /// Delete a workflow definition.
+    /// </summary>
+    [HttpDelete("{definitionId:guid}")]
+    [PermissionRequired("workflows.delete")]
+    public async Task<IActionResult> DeleteDefinition(Guid definitionId, CancellationToken ct)
+    {
+        await _engine.DeleteDefinitionAsync(definitionId, ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// List all workflow instances globally with pagination and filtering.
+    /// </summary>
+    [HttpGet("instances")]
+    [PermissionRequired("workflows.view")]
+    public async Task<IActionResult> ListAllInstances(
+        [FromQuery] WorkflowStatus? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        pageSize = Math.Min(pageSize, 100);
+        var instances = await _engine.ListAllInstancesAsync(status, ct);
+        var paged = instances.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Ok(new
+        {
+            items = paged.Select(i => new
+            {
+                i.Id,
+                i.WorkflowDefinitionId,
+                i.Status,
+                i.CurrentStepIndex,
+                i.StartedAt,
+                i.CompletedAt,
+                i.TriggeredById,
+            }),
+            totalCount = instances.Count(),
+            page,
+            pageSize,
+        });
+    }
+
+    /// <summary>
     /// Start a new workflow instance from a definition.
     /// </summary>
     [HttpPost("{definitionId:guid}/start")]
@@ -122,3 +234,5 @@ public class WorkflowsController : ControllerBase
 public record StartWorkflowRequest(string ContextJson, Guid? TriggeredById);
 public record ApprovalRequest(Guid ApproverId, string? Comment);
 public record CancelRequest(string? Reason);
+public record CreateWorkflowDefinitionRequest(string Name, string? Description, string TriggerType, string StepsJson);
+public record UpdateWorkflowDefinitionRequest(string Name, string? Description, bool IsActive, string StepsJson);

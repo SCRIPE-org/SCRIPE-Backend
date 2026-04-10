@@ -308,7 +308,7 @@ app.MapSignalRHubs();
 // YARP Reverse Proxy (only maps routes in Microservice mode)
 app.UseGatewayConfiguration(builder.Configuration);
 
-// GraphQL endpoint (HotChocolate — /graphql)
-app.MapGraphQL();
+// GraphQL endpoint (HotChocolate — /api/graphql)
+app.MapGraphQL("/api/graphql");
 
 app.Run();

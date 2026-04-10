@@ -172,6 +172,18 @@ public class WorkflowEngineService : IWorkflowEngine
         }
     }
 
+    public Task<List<WorkflowInstance>> ListAllInstancesAsync(
+        WorkflowStatus? status = null, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            var query = _instances.AsEnumerable();
+            if (status.HasValue)
+                query = query.Where(i => i.Status == status.Value);
+            return Task.FromResult(query.OrderByDescending(i => i.StartedAt).ToList());
+        }
+    }
+
     public async Task TriggerByEventAsync(
         string eventType, string contextJson, Guid? tenantId = null, CancellationToken ct = default)
     {
@@ -189,5 +201,76 @@ public class WorkflowEngineService : IWorkflowEngine
         {
             await StartAsync(def.Id, contextJson, null, ct);
         }
+    }
+
+    // ── Definition CRUD ──
+
+    public Task<List<WorkflowDefinition>> ListDefinitionsAsync(string? search = null, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            var query = _definitions.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(search))
+                query = query.Where(d => d.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    (d.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
+            return Task.FromResult(query.OrderByDescending(d => d.CreatedAt).ToList());
+        }
+    }
+
+    public Task<WorkflowDefinition?> GetDefinitionAsync(Guid definitionId, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_definitions.FirstOrDefault(d => d.Id == definitionId));
+        }
+    }
+
+    public Task<WorkflowDefinition> CreateDefinitionAsync(
+        string name, string? description, string triggerType, string stepsJson, CancellationToken ct = default)
+    {
+        var def = new WorkflowDefinition
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Description = description ?? string.Empty,
+            TriggerEvent = triggerType,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            ModifiedAt = DateTime.UtcNow,
+        };
+
+        lock (_lock) { _definitions.Add(def); }
+
+        _logger.LogInformation("Workflow definition {DefinitionId} '{Name}' created", def.Id, name);
+        return Task.FromResult(def);
+    }
+
+    public Task<WorkflowDefinition?> UpdateDefinitionAsync(
+        Guid definitionId, string name, string? description, bool isActive, string stepsJson, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            var def = _definitions.FirstOrDefault(d => d.Id == definitionId);
+            if (def == null) return Task.FromResult<WorkflowDefinition?>(null);
+
+            def.Name = name;
+            def.Description = description ?? string.Empty;
+            def.IsActive = isActive;
+            def.ModifiedAt = DateTime.UtcNow;
+
+            _logger.LogInformation("Workflow definition {DefinitionId} updated", definitionId);
+            return Task.FromResult<WorkflowDefinition?>(def);
+        }
+    }
+
+    public Task DeleteDefinitionAsync(Guid definitionId, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            _definitions.RemoveAll(d => d.Id == definitionId);
+            _instances.RemoveAll(i => i.WorkflowDefinitionId == definitionId);
+        }
+        _logger.LogInformation("Workflow definition {DefinitionId} deleted", definitionId);
+        return Task.CompletedTask;
     }
 }
