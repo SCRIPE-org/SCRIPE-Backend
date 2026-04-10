@@ -107,8 +107,6 @@ public static class DependencyInjection
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
 
-        // Register IPluginDbContext for plugin persistence
-        services.AddScoped<IPluginDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
 
         // Register AuditLogRepository (depends on IAuditDbContext above)
         // This is registered here (not in Core DI) because IAuditDbContext is Identity-specific
@@ -221,8 +219,6 @@ public static class DependencyInjection
         // Register tenant guardian service for protection rules
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
 
-        // Register GDPR Data Subject Handler (PII discovery, erasure, export for Identity entities)
-        services.AddScoped<IDataSubjectHandler, IdentityDataSubjectHandler>();
 
         // Register Demo Data Seeder (realistic multi-tenant demo environment)
         services.AddScoped<Services.DemoDataSeeder>();
@@ -434,8 +430,7 @@ public static class DependencyInjection
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();
 
-        // Register module seeder for CLI seed command (nexora db seed)
-        services.AddSingleton<Core.Infrastructure.Architecture.IModuleSeeder, Persistence.IdentityModuleSeeder>();
+
 
         return services;
     }

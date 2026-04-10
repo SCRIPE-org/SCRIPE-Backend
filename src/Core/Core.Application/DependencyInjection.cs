@@ -30,7 +30,7 @@ public static class ApplicationServiceExtensions
 
             // Add pipeline behaviors in order
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
-            cfg.AddOpenBehavior(typeof(TracingBehavior<,>)); // OpenTelemetry trace spans per handler
+
             cfg.AddOpenBehavior(typeof(CachingBehavior<,>)); // Smart caching
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             cfg.AddOpenBehavior(typeof(FeatureCheckBehavior<,>)); // Edition-based feature gating

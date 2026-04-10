@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using API.Extensions;
-using API.GraphQL;
 using API.Health;
 using API.Middleware;
 using Core.Application;
@@ -115,8 +114,7 @@ builder.Services.AddSignalRConfiguration();
 // YARP Reverse Proxy Gateway (only active in Microservice mode)
 builder.Services.AddGatewayConfiguration(builder.Configuration);
 
-// GraphQL Gateway (HotChocolate) — ecosystem queries and mutations
-builder.Services.AddGraphQLConfiguration();
+
 
 // Response caching (required by [ResponseCache(VaryByQueryKeys = ...)] on controllers)
 builder.Services.AddResponseCaching();
@@ -157,14 +155,6 @@ builder.Services.Configure<Core.Application.Options.AuditOptions>(
 );
 
 var app = builder.Build();
-
-// CLI Seed Mode: nexora db seed → dotnet run -- --seed
-// Runs all registered IModuleSeeder instances and exits without starting the web server.
-if (app.ShouldRunSeeders(args))
-{
-    await app.RunSeedersAsync(args);
-    return;
-}
 
 // Auto-register all modules in the ModuleRegistry
 var moduleRegistry =
@@ -308,7 +298,5 @@ app.MapSignalRHubs();
 // YARP Reverse Proxy (only maps routes in Microservice mode)
 app.UseGatewayConfiguration(builder.Configuration);
 
-// GraphQL endpoint (HotChocolate — /api/graphql)
-app.MapGraphQL("/api/graphql");
 
 app.Run();

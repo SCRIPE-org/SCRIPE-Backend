@@ -41,7 +41,6 @@ public static class SignalRConfiguration
     {
         endpoints.MapHub<AuditHub>("/hubs/audit");
         endpoints.MapHub<NotificationHub>("/hubs/notifications");
-        endpoints.MapHub<BulkProgressHub>("/hubs/bulk-progress");
 
         // Future hubs can be added here:
         // endpoints.MapHub<ChatHub>("/hubs/chat");

@@ -38,20 +38,6 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<OverrideCostAdjustment> OverrideCostAdjustments => Set<OverrideCostAdjustment>();
     public DbSet<EditionPromotion> EditionPromotions => Set<EditionPromotion>();
 
-    // ── Phase 2: Billing & Payments ──
-    public DbSet<Invoice> Invoices => Set<Invoice>();
-    public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
-    public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
-    public DbSet<UsageRecord> UsageRecords => Set<UsageRecord>();
-
-    // ── Phase 2: Stripe Connect & User Subscriptions ──
-    public DbSet<TenantPaymentConfiguration> TenantPaymentConfigurations => Set<TenantPaymentConfiguration>();
-    public DbSet<ModuleFeatureDefinition> ModuleFeatureDefinitions => Set<ModuleFeatureDefinition>();
-    public DbSet<TenantPlan> TenantPlans => Set<TenantPlan>();
-    public DbSet<TenantPlanFeature> TenantPlanFeatures => Set<TenantPlanFeature>();
-    public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
-    public DbSet<UserPlanOverride> UserPlanOverrides => Set<UserPlanOverride>();
-    public DbSet<PlatformRevenueRecord> PlatformRevenueRecords => Set<PlatformRevenueRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

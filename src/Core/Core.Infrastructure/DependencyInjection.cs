@@ -47,43 +47,6 @@ public static class DependencyInjection
         );
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
 
-        // Register Field Encryption Service (dual-mode: deterministic + random AES-256)
-        services.Configure<FieldEncryptionOptions>(
-            configuration.GetSection(FieldEncryptionOptions.SectionName)
-        );
-        services.AddSingleton<IFieldEncryptionService, FieldEncryptionService>();
-
-        // Register Key Rotation Service (zero-downtime dual-key rotation)
-        services.AddSingleton<IKeyRotationService, KeyRotationService>();
-
-        // Register Compliance Evidence Service (SOC 2, GDPR, HIPAA, ISO 27001, PCI-DSS, SOX)
-        services.AddScoped<IComplianceEvidenceService, ComplianceEvidenceService>();
-
-        // ── Phase 3B: Security Hardening Services ──
-
-        // Register GeoIP Service (MaxMind offline resolution)
-        services.Configure<GeoIpOptions>(
-            configuration.GetSection(GeoIpOptions.SectionName)
-        );
-        services.AddSingleton<IGeoIpService, GeoIpService>();
-
-        // Register SIEM Exporter Service (CEF/JSON export to Splunk, Elastic, file, etc.)
-        services.Configure<SiemOptions>(
-            configuration.GetSection(SiemOptions.SectionName)
-        );
-        services.AddSingleton<ISiemExporterService, SiemExporterService>();
-
-        // Register Anomaly Detector Service (rule-based scoring)
-        services.AddScoped<IAnomalyDetectorService, AnomalyDetectorService>();
-
-        // Register Device Fingerprint Service (session trust management)
-        services.AddScoped<IDeviceFingerprintService, DeviceFingerprintService>();
-
-        // ── Phase 3C: Developer Experience Services ──
-
-        // Register Webhook Test Service (developer portal integration testing)
-        services.AddScoped<WebhookTestService>();
-
         // Register CurrentUser service
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUserService>();
@@ -246,20 +209,7 @@ public static class DependencyInjection
             services.AddHostedService<EmailSendingWorker>();
         }
 
-        // Register Backup Service (Gap 1.8)
-        services.AddSingleton<IBackupService, DatabaseBackupService>();
 
-        // Register Background Jobs (Gap 1.8 & 1.13)
-        // NOTE: Jobs that depend on scoped repositories MUST be Scoped (not Singleton).
-        // Hangfire creates a new scope per job execution, so Scoped is correct here.
-        services.AddSingleton<BackgroundJobs.BackupBackgroundJob>();
-        services.AddScoped<BackgroundJobs.AuditArchivalBackgroundJob>();
-
-        // Register Background Jobs (Phase 3A: Compliance)
-        services.AddScoped<IRetentionPolicyRepository, Persistence.Repositories.RetentionPolicyRepository>();
-        services.AddScoped<BackgroundJobs.RetentionEnforcementJob>();
-        services.AddScoped<BackgroundJobs.DsrExecutionJob>();
-        services.AddSingleton<BackgroundJobs.KeyRotationJob>();
 
         // ═══════════════════════════════════════════════════════════════
         // Phase 3: Distributed Systems Infrastructure
@@ -327,39 +277,6 @@ public static class DependencyInjection
 
         // ── Module Registry ──
         services.AddSingleton<ModuleRegistry>();
-
-        // ═══════════════════════════════════════════════════════════════
-        //  Phase 4: Ecosystem & Scale
-        // ═══════════════════════════════════════════════════════════════
-
-        // ── Plugin Architecture ──
-        services.AddScoped<Application.Abstractions.Plugins.IPluginRegistry, Services.PluginRegistryService>();
-        services.AddScoped<Application.Abstractions.Plugins.IPluginSandbox, Services.PluginSandboxService>();
-        services.AddScoped<Services.PluginEventDispatcher>();
-
-        // ── Integration Framework (typed connectors + registry) ──
-        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.SlackConnector>();
-        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.TeamsConnector>();
-        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.GenericWebhookConnector>();
-        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.ZapierConnector>();
-        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.JiraConnector>();
-        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.SalesforceConnector>();
-        services.AddTransient<Application.Abstractions.Integrations.IIntegrationConnector, Integrations.ServiceNowConnector>();
-        services.AddSingleton<Application.Abstractions.Integrations.IIntegrationRegistry, Integrations.IntegrationRegistryService>();
-
-        // ── Workflow Engine ──
-        services.AddScoped<Application.Abstractions.Workflows.IWorkflowEngine, Services.WorkflowEngineService>();
-        services.AddScoped<Application.Abstractions.Workflows.IConditionEvaluator, Services.ConditionEvaluator>();
-        services.AddScoped<Application.Abstractions.Workflows.IWorkflowActionExecutor, Services.WorkflowActionExecutor>();
-        services.AddSingleton<BackgroundJobs.WorkflowTimeoutJob>();
-
-        // ── Report / BI Engine ──
-        services.AddSingleton<Services.ReportDataSourceRegistry>();
-        services.AddScoped<Application.Abstractions.Reports.IReportEngine, Services.ReportEngine>();
-        services.AddSingleton<BackgroundJobs.ScheduledReportJob>();
-
-        // ── Bulk Operations ──
-        services.AddScoped<Application.Abstractions.IBulkOperationService, Services.BulkOperationService>();
 
         return services;
     }
