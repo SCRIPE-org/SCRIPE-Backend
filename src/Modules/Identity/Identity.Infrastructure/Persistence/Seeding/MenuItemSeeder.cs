@@ -275,6 +275,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "invoices",
+                NameEn = "Invoices",
+                NameAr = "الفواتير",
+                Href = "/entitlements/invoices",
+                Icon = "Receipt",
+                Order = 3,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "invoices",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),
