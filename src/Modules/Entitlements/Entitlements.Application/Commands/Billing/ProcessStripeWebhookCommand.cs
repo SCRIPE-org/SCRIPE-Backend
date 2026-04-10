@@ -1,0 +1,12 @@
+using Core.Application.Messaging;
+
+namespace Entitlements.Application.Commands.Billing;
+
+/// <summary>
+/// Command to process an incoming Stripe webhook event.
+/// Contains the raw payload and signature for HMAC verification.
+/// </summary>
+public sealed record ProcessStripeWebhookCommand(
+    string Payload,
+    string SignatureHeader
+) : ICommand;

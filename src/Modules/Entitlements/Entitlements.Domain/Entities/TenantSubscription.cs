@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Core.Domain.Enums;
 
@@ -98,6 +98,16 @@ public class TenantSubscription : AuditableEntity<Guid>
     /// <summary>Discount amount from promotion (already factored into TotalAmount).</summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal PromotionDiscount { get; set; }
+
+    // ── Payment Gateway Integration ──
+
+    /// <summary>Stripe customer ID for this subscription (cus_xxx).</summary>
+    [MaxLength(255)]
+    public string? StripeCustomerId { get; set; }
+
+    /// <summary>Stripe subscription ID (sub_xxx).</summary>
+    [MaxLength(255)]
+    public string? StripeSubscriptionId { get; set; }
 
     /// <summary>
     /// A1: When the promotional discount expires (calculated from DurationDays at assignment time).

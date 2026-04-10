@@ -148,6 +148,17 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
         builder.Property(s => s.AppliedPromoCode).HasMaxLength(50);
         builder.Property(s => s.AppliedPromotionName).HasMaxLength(200);
         builder.Property(s => s.PromotionDiscount).HasColumnType("decimal(18,2)");
+
+        // Payment gateway integration
+        builder.Property(s => s.StripeCustomerId).HasMaxLength(255);
+        builder.Property(s => s.StripeSubscriptionId).HasMaxLength(255);
+        builder.HasIndex(s => s.StripeSubscriptionId);
+
+        // Refund tracking
+        builder.Property(s => s.RefundType).HasConversion<string>().HasMaxLength(50);
+        builder.Property(s => s.RefundAmount).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.RefundReason).HasMaxLength(500);
+        builder.Property(s => s.SuspensionReason).HasMaxLength(500);
     }
 }
 
@@ -329,5 +340,98 @@ public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPro
             .HasIndex(p => new { p.EditionId, p.PromoCode })
             .IsUnique()
             .HasFilter("[PromoCode] IS NOT NULL AND [IsDeleted] = 0");
+    }
+}
+
+public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
+{
+    public void Configure(EntityTypeBuilder<Invoice> builder)
+    {
+        builder.ToTable("Invoices");
+        builder.HasKey(i => i.Id);
+
+        builder.Property(i => i.InvoiceNumber).IsRequired().HasMaxLength(50);
+        builder.Property(i => i.Currency).HasConversion<string>().HasMaxLength(10);
+        builder.Property(i => i.SubTotal).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.DiscountAmount).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.TaxAmount).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.Total).HasColumnType("decimal(18,2)");
+        builder.Property(i => i.Status).HasConversion<string>().HasMaxLength(50);
+        builder.Property(i => i.BillingCycle).HasConversion<string>().HasMaxLength(20);
+        builder.Property(i => i.StripeInvoiceId).HasMaxLength(255);
+        builder.Property(i => i.StripePaymentIntentId).HasMaxLength(255);
+        builder.Property(i => i.PdfUrl).HasMaxLength(500);
+        builder.Property(i => i.Notes).HasMaxLength(1000);
+
+        // Indexes
+        builder.HasIndex(i => i.TenantId);
+        builder.HasIndex(i => i.SubscriptionId);
+        builder.HasIndex(i => i.InvoiceNumber).IsUnique();
+        builder.HasIndex(i => i.StripeInvoiceId);
+        builder.HasIndex(i => i.Status);
+        builder.HasIndex(i => i.IsDeleted);
+
+        // FK: Invoice → Subscription (optional, Restrict to avoid cascade chain)
+        builder
+            .HasOne(i => i.Subscription)
+            .WithMany()
+            .HasForeignKey(i => i.SubscriptionId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Children
+        builder
+            .HasMany(i => i.LineItems)
+            .WithOne(li => li.Invoice)
+            .HasForeignKey(li => li.InvoiceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasMany(i => i.Transactions)
+            .WithOne(t => t.Invoice)
+            .HasForeignKey(t => t.InvoiceId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class InvoiceLineItemConfiguration : IEntityTypeConfiguration<InvoiceLineItem>
+{
+    public void Configure(EntityTypeBuilder<InvoiceLineItem> builder)
+    {
+        builder.ToTable("InvoiceLineItems");
+        builder.HasKey(li => li.Id);
+
+        builder.Property(li => li.Description).IsRequired().HasMaxLength(500);
+        builder.Property(li => li.UnitPrice).HasColumnType("decimal(18,2)");
+        builder.Property(li => li.Total).HasColumnType("decimal(18,2)");
+
+        // Indexes
+        builder.HasIndex(li => li.InvoiceId);
+        builder.HasIndex(li => li.IsDeleted);
+    }
+}
+
+public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentTransaction>
+{
+    public void Configure(EntityTypeBuilder<PaymentTransaction> builder)
+    {
+        builder.ToTable("PaymentTransactions");
+        builder.HasKey(t => t.Id);
+
+        builder.Property(t => t.Gateway).HasConversion<string>().HasMaxLength(50);
+        builder.Property(t => t.GatewayTransactionId).HasMaxLength(255);
+        builder.Property(t => t.GatewayCustomerId).HasMaxLength(255);
+        builder.Property(t => t.Amount).HasColumnType("decimal(18,2)");
+        builder.Property(t => t.Currency).HasConversion<string>().HasMaxLength(10);
+        builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(50);
+        builder.Property(t => t.FailureReason).HasMaxLength(1000);
+        builder.Property(t => t.GatewayResponse).HasMaxLength(2000);
+
+        // Indexes
+        builder.HasIndex(t => t.InvoiceId);
+        builder.HasIndex(t => t.TenantId);
+        builder.HasIndex(t => t.GatewayTransactionId);
+        builder.HasIndex(t => t.Status);
+        builder.HasIndex(t => t.IsDeleted);
     }
 }

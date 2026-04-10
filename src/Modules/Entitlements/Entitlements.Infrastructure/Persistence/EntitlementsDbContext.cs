@@ -37,6 +37,9 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<EditionPrice> EditionPrices => Set<EditionPrice>();
     public DbSet<OverrideCostAdjustment> OverrideCostAdjustments => Set<OverrideCostAdjustment>();
     public DbSet<EditionPromotion> EditionPromotions => Set<EditionPromotion>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

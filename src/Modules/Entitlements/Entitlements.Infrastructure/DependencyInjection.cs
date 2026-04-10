@@ -59,6 +59,8 @@ public static class DependencyInjection
         services.AddScoped<IEditionPriceRepository, EditionPriceRepository>();
         services.AddScoped<IOverrideCostRepository, OverrideCostRepository>();
         services.AddScoped<IEditionPromotionRepository, EditionPromotionRepository>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
 
         // ── Services ──
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
