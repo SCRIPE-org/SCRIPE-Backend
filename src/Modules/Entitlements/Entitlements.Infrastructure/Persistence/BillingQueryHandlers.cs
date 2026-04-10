@@ -384,18 +384,29 @@ public sealed class GetRevenueSummaryQueryHandler
         var totalNet = await query.SumAsync(r => r.NetToTenant, ct);
         var totalTx = await query.CountAsync(ct);
 
-        var topTenants = await query
+        // Step 1: Server-side GroupBy with anonymous types (EF Core translatable)
+        var tenantGroups = await query
             .GroupBy(r => r.TenantId)
-            .Select(g => new RevenueByTenantResponse(
-                g.Key.ToString(),
-                "", // TenantName would need join to Identity
-                g.Sum(r => r.GrossAmount),
-                g.Sum(r => r.PlatformFeeAmount),
-                g.Sum(r => r.NetToTenant),
-                g.Count()))
-            .OrderByDescending(r => r.GrossAmount)
+            .Select(g => new
+            {
+                TenantId = g.Key,
+                GrossAmount = g.Sum(r => r.GrossAmount),
+                PlatformFeeAmount = g.Sum(r => r.PlatformFeeAmount),
+                NetToTenant = g.Sum(r => r.NetToTenant),
+                TransactionCount = g.Count()
+            })
+            .OrderByDescending(g => g.GrossAmount)
             .Take(10)
             .ToListAsync(ct);
+
+        // Step 2: In-memory projection to DTO (ToString() runs client-side)
+        var topTenants = tenantGroups.Select(g => new RevenueByTenantResponse(
+            g.TenantId.ToString(),
+            "", // TenantName would need join to Identity
+            g.GrossAmount,
+            g.PlatformFeeAmount,
+            g.NetToTenant,
+            g.TransactionCount)).ToList();
 
         return new RevenueSummaryResponse(
             totalGross, totalFees, totalNet, totalTx, "USD", topTenants);
