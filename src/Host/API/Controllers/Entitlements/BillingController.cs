@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -110,4 +111,54 @@ public class BillingController : ControllerBase
             ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Create a reusable payment link for admin-assisted / "Contact Sales" workflows.
+    /// Admin generates this link and shares it with the tenant to complete payment.
+    /// </summary>
+    [HttpPost("tenants/{tenantId}/payment-link")]
+    [PermissionRequired("billing.manage")]
+    [ProducesResponseType(typeof(PaymentLinkResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CreatePaymentLink(
+        string tenantId,
+        [FromBody] CreatePaymentLinkRequest request,
+        CancellationToken ct = default)
+    {
+        var command = new CreatePaymentLinkCommand(
+            tenantId,
+            request.EditionId,
+            request.SubscriptionType,
+            request.Currency);
+
+        var result = await _mediator.Send(command, ct);
+
+        if (result.IsSuccess)
+            return Ok(result.Value);
+
+        return result.Error.Type == ErrorType.NotFound
+            ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get billing dashboard KPIs — MRR, ARR, active subscriptions, churn rate, and revenue trend.
+    /// All computation is done server-side.
+    /// </summary>
+    [HttpGet("dashboard")]
+    [PermissionRequired("billing.manage")]
+    [ProducesResponseType(typeof(BillingDashboardResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDashboard(
+        [FromQuery] string? currency = null,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new Entitlements.Application.Queries.GetBillingDashboardQuery(currency), ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
 }
+

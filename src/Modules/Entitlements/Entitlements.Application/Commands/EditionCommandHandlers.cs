@@ -116,6 +116,9 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             TrialDiscountPercent = request.TrialDiscountPercent,
             GracePeriodDays = request.GracePeriodDays,
             TierLevel = request.TierLevel,
+            // ── Self-Service Controls ──
+            IsSelfServiceEnabled = request.IsSelfServiceEnabled,
+            IsContactSalesOnly = request.IsContactSalesOnly,
         };
 
         // Set fallback edition if provided
@@ -345,6 +348,11 @@ public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionC
             edition.GracePeriodDays = request.GracePeriodDays.Value;
         if (request.TierLevel.HasValue)
             edition.TierLevel = request.TierLevel.Value;
+        // ── Self-Service Controls ──
+        if (request.IsSelfServiceEnabled.HasValue)
+            edition.IsSelfServiceEnabled = request.IsSelfServiceEnabled.Value;
+        if (request.IsContactSalesOnly.HasValue)
+            edition.IsContactSalesOnly = request.IsContactSalesOnly.Value;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

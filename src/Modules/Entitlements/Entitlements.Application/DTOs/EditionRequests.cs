@@ -19,7 +19,10 @@ public sealed record CreateEditionRequest(
     bool TrialIsFree = true,
     int TrialDiscountPercent = 100,
     int GracePeriodDays = 0,
-    int TierLevel = 0
+    int TierLevel = 0,
+    // ── Self-Service Controls ──
+    bool IsSelfServiceEnabled = true,
+    bool IsContactSalesOnly = false
 );
 
 /// <summary>Request DTO for updating an edition.</summary>
@@ -39,7 +42,10 @@ public sealed record UpdateEditionRequest(
     bool? TrialIsFree = null,
     int? TrialDiscountPercent = null,
     int? GracePeriodDays = null,
-    int? TierLevel = null
+    int? TierLevel = null,
+    // ── Self-Service Controls ──
+    bool? IsSelfServiceEnabled = null,
+    bool? IsContactSalesOnly = null
 );
 
 /// <summary>Request DTO for setting a feature value on an edition.</summary>

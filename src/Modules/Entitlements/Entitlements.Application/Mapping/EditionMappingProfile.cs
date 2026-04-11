@@ -59,7 +59,10 @@ public class EditionMappingProfile : Profile
                         src.TrialIsFree,
                         src.TrialDiscountPercent,
                         src.GracePeriodDays,
-                        src.TierLevel
+                        src.TierLevel,
+                        // ── Self-Service Controls ──
+                        src.IsSelfServiceEnabled,
+                        src.IsContactSalesOnly
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>())
@@ -102,7 +105,10 @@ public class EditionMappingProfile : Profile
                         src.AllowYearly,
                         src.AllowLifetime,
                         src.AllowTrial,
-                        src.TierLevel
+                        src.TierLevel,
+                        // Self-Service Controls
+                        src.IsSelfServiceEnabled,
+                        src.IsContactSalesOnly
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>());

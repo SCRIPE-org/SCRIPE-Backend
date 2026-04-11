@@ -78,4 +78,33 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// Used by webhook handler — direct indexed lookup avoids N+1.
     /// </summary>
     Task<TenantSubscription?> GetByStripeSubscriptionIdAsync(string stripeSubscriptionId, CancellationToken ct = default);
+
+    // ── SEC-02: Aggregate queries for dashboard (avoid loading all rows into memory) ──
+
+    /// <summary>Count active subscriptions (Status = Active, IsActive = true).</summary>
+    Task<int> CountActiveAsync(CancellationToken ct = default);
+
+    /// <summary>Count trial subscriptions (Status = Trialing, IsActive = true).</summary>
+    Task<int> CountTrialingAsync(CancellationToken ct = default);
+
+    /// <summary>Count subscriptions cancelled in the last N days.</summary>
+    Task<int> CountCancelledSinceAsync(DateTime since, CancellationToken ct = default);
+
+    /// <summary>
+    /// Compute MRR from active subscriptions at the DB level.
+    /// Formula: SUM(Monthly.TotalAmount) + SUM(Yearly.TotalAmount / 12)
+    /// </summary>
+    Task<decimal> ComputeMrrAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get edition breakdown (active sub counts + revenue grouped by EditionId).
+    /// Returns (EditionId, Count, Revenue) tuples.
+    /// </summary>
+    Task<IReadOnlyList<(Guid EditionId, int Count, decimal Revenue)>> GetEditionBreakdownAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get monthly new subscription counts for the last N months (for trend chart).
+    /// Returns (Month, Count) tuples.
+    /// </summary>
+    Task<IReadOnlyList<(DateTime Month, int Count)>> GetMonthlyNewSubscriptionCountsAsync(int months, CancellationToken ct = default);
 }

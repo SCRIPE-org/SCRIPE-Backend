@@ -22,7 +22,10 @@ public sealed record CreateEditionCommand(
     bool TrialIsFree = true,
     int TrialDiscountPercent = 100,
     int GracePeriodDays = 0,
-    int TierLevel = 0
+    int TierLevel = 0,
+    // ── Self-Service Controls ──
+    bool IsSelfServiceEnabled = true,
+    bool IsContactSalesOnly = false
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
@@ -47,7 +50,10 @@ public sealed record UpdateEditionCommand(
     bool? TrialIsFree = null,
     int? TrialDiscountPercent = null,
     int? GracePeriodDays = null,
-    int? TierLevel = null
+    int? TierLevel = null,
+    // ── Self-Service Controls ──
+    bool? IsSelfServiceEnabled = null,
+    bool? IsContactSalesOnly = null
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];

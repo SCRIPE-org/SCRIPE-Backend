@@ -289,6 +289,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "billing-dashboard",
+                NameEn = "Revenue Dashboard",
+                NameAr = "لوحة الإيرادات",
+                Href = "/entitlements/billing-dashboard",
+                Icon = "DollarSign",
+                Order = 4,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "billing",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),
@@ -297,7 +311,7 @@ public static class MenuItemSeeder
             //    NameAr = "تجاوزات الميزات",
             //    Href = "/entitlements/overrides",
             //    Icon = "Layers",
-            //    Order = 3,
+            //    Order = 5,
             //    ParentMenuItemId = entitlementsGroupId,
             //    Resource = "features",
             //    IsActive = true,

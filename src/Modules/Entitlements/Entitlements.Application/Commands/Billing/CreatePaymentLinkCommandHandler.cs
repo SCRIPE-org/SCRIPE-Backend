@@ -1,0 +1,127 @@
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Commands.Billing;
+
+/// <summary>
+/// Handler for CreatePaymentLinkCommand — generates a shareable payment link
+/// via the configured payment gateway (Stripe / NoOp).
+///
+/// Flow:
+///   1. Validate tenant + edition exist
+///   2. Calculate pricing (edition × currency × billing cycle)
+///   3. Call IPaymentGateway.CreatePaymentLinkAsync()
+///   4. Return the reusable link URL
+/// </summary>
+public sealed class CreatePaymentLinkCommandHandler
+    : ICommandHandler<CreatePaymentLinkCommand, PaymentLinkResponse>
+{
+    private readonly IPaymentGateway _paymentGateway;
+    private readonly IEditionRepository _editionRepo;
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ISubscriptionPricingService _pricingService;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _l;
+
+    public CreatePaymentLinkCommandHandler(
+        IPaymentGateway paymentGateway,
+        IEditionRepository editionRepo,
+        ISubscriptionRepository subscriptionRepo,
+        ISubscriptionPricingService pricingService,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer)
+    {
+        _paymentGateway = paymentGateway;
+        _editionRepo = editionRepo;
+        _subscriptionRepo = subscriptionRepo;
+        _pricingService = pricingService;
+        _idEncryption = idEncryption;
+        _l = localizer;
+    }
+
+    public async Task<Result<PaymentLinkResponse>> Handle(
+        CreatePaymentLinkCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        var editionId = _idEncryption.Decrypt(request.EditionId);
+
+        if (tenantId == Guid.Empty || editionId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
+
+        // ── Validate edition ──
+        var edition = await _editionRepo.GetByIdAsync(editionId, ct);
+        if (edition == null || edition.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsRetired)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                "Cannot create a payment link for a retired edition.");
+
+        // ── Parse subscription type ──
+        if (!Enum.TryParse<SubscriptionType>(request.SubscriptionType, true, out var subType))
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                $"Invalid subscription type: {request.SubscriptionType}");
+
+        if (subType == SubscriptionType.Trial)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                "Payment links are not applicable for trial subscriptions.");
+
+        // ── Parse currency ──
+        var currency = Currency.USD; // Default
+        if (!string.IsNullOrWhiteSpace(request.Currency))
+        {
+            if (!Enum.TryParse<Currency>(request.Currency, true, out currency))
+                return Error.Validation(ErrorCodes.ValidationFailed,
+                    $"Invalid currency: {request.Currency}");
+        }
+
+        // ── Calculate pricing ──
+        var pricing = await _pricingService.CalculateAsync(
+            editionId,
+            currency,
+            subType,
+            tenantId,
+            ct);
+
+        if (pricing.TotalAmount <= 0)
+            return Error.Validation("NO_PRICING",
+                "No pricing configured for this edition/currency/billing cycle.");
+
+        // ── Map billing interval ──
+        var billingInterval = subType switch
+        {
+            SubscriptionType.Monthly => "month",
+            SubscriptionType.Yearly => "year",
+            SubscriptionType.Lifetime => "one_time",
+            _ => "month"
+        };
+
+        // ── Create the payment link via gateway ──
+        var linkRequest = new PaymentLinkRequest
+        {
+            SubscriptionId = Guid.NewGuid(), // Placeholder — real sub created on webhook
+            EditionName = edition.DisplayNameEn ?? edition.Name,
+            AmountInSmallestUnit = (long)(pricing.TotalAmount * 100), // Convert to cents
+            Currency = pricing.Currency.ToString().ToLowerInvariant(),
+            BillingInterval = billingInterval,
+            Metadata = new Dictionary<string, string>
+            {
+                ["tenantId"] = tenantId.ToString(),
+                ["editionId"] = editionId.ToString(),
+                ["subscriptionType"] = subType.ToString(),
+            }
+        };
+
+        var result = await _paymentGateway.CreatePaymentLinkAsync(linkRequest, ct);
+
+        return new PaymentLinkResponse(result.Url, result.LinkId);
+    }
+}

@@ -96,6 +96,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsContactSalesOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_contact_sales_only");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
@@ -103,6 +107,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsRetired")
                         .HasColumnType("boolean")
                         .HasColumnName("is_retired");
+
+                    b.Property<bool>("IsSelfServiceEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_self_service_enabled");
 
                     b.Property<bool>("IsSystem")
                         .HasColumnType("boolean")

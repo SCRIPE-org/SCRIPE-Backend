@@ -96,6 +96,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
 
+                    b.Property<bool>("IsContactSalesOnly")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsContactSalesOnly");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
@@ -103,6 +107,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsRetired")
                         .HasColumnType("bit")
                         .HasColumnName("IsRetired");
+
+                    b.Property<bool>("IsSelfServiceEnabled")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsSelfServiceEnabled");
 
                     b.Property<bool>("IsSystem")
                         .HasColumnType("bit")

@@ -15,7 +15,13 @@ public sealed record AssignEditionCommand(
     ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback,
     Currency Currency = Currency.USD,
     string? PromoCode = null,
-    string? PromotionId = null
+    string? PromotionId = null,
+    /// <summary>
+    /// When true, skips the payment-gated flow and activates the subscription immediately.
+    /// Use for admin-assisted billing, demos, or manual payment reconciliation.
+    /// Default false — paid editions require checkout completion (GAP-03).
+    /// </summary>
+    bool SkipPayment = false
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];

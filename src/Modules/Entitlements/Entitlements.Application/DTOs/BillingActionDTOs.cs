@@ -21,3 +21,13 @@ public record CreateBillingPortalRequest(string ReturnUrl);
 
 /// <summary>Request DTO for canceling a Stripe subscription.</summary>
 public record CancelStripeSubscriptionRequest(bool Immediately = false);
+
+/// <summary>Response for creating a reusable payment link (Contact Sales flow).</summary>
+public record PaymentLinkResponse(string Url, string LinkId);
+
+/// <summary>Request DTO for creating a payment link (bound from controller body).</summary>
+public record CreatePaymentLinkRequest(
+    string EditionId,
+    string SubscriptionType,
+    string? Currency
+);

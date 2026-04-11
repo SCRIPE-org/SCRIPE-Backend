@@ -88,4 +88,21 @@ public class InvoicesController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Download an invoice as a PDF file (server-side generated).
+    /// </summary>
+    [HttpGet("{id}/pdf")]
+    [PermissionRequired("invoices.view")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadPdf(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetInvoicePdfQuery(id), ct);
+
+        if (!result.IsSuccess)
+            return NotFound(new { error = result.Error.Message });
+
+        return File(result.Value, "application/pdf", $"invoice-{id}.pdf");
+    }
 }

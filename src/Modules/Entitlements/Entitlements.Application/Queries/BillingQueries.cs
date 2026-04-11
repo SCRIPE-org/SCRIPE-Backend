@@ -30,3 +30,17 @@ public sealed record GetTransactionsByTenantQuery(
     int Page,
     int PageSize
 ) : IQuery<PagedResult<PaymentTransactionResponse>>;
+
+/// <summary>
+/// Get billing dashboard KPIs — all computation is done server-side.
+/// Optional currency filter to view dashboard in a specific currency.
+/// </summary>
+public sealed record GetBillingDashboardQuery(
+    string? Currency
+) : IQuery<BillingDashboardResponse>;
+
+/// <summary>
+/// Generate a PDF for a specific invoice — server-side rendering.
+/// Returns raw PDF bytes for download.
+/// </summary>
+public sealed record GetInvoicePdfQuery(string InvoiceId) : IQuery<byte[]>;

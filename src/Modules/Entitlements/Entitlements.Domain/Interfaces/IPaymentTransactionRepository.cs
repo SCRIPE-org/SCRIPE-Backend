@@ -19,6 +19,14 @@ public interface IPaymentTransactionRepository
     /// <summary>Get a transaction by its gateway transaction ID (for webhook deduplication).</summary>
     Task<PaymentTransaction?> GetByGatewayTransactionIdAsync(string gatewayTransactionId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Get paginated transactions for a tenant (server-side pagination via IQueryable).
+    /// Returns (items, totalCount) for efficient paging without loading all rows.
+    /// Pass null tenantId for cross-tenant (super-admin) queries.
+    /// </summary>
+    Task<(IReadOnlyList<PaymentTransaction> Items, int TotalCount)> GetPagedByTenantAsync(
+        Guid? tenantId, int page, int pageSize, CancellationToken ct = default);
+
     /// <summary>Add a new payment transaction.</summary>
     Task AddAsync(PaymentTransaction transaction, CancellationToken ct = default);
 }

@@ -412,9 +412,15 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             TenantId = tenantId,
             EditionId = editionId,
             Type = request.Type,
-            Status =
-                request.Type == SubscriptionType.Trial
-                    ? SubscriptionStatus.Trialing
+            // ── GAP-03: Payment-gated subscription status ──
+            // Trial → Trialing (no payment needed)
+            // Paid + SkipPayment → Active (admin override for demos/manual billing)
+            // Paid + pricing > 0 → PendingPayment (requires checkout completion)
+            // Paid + pricing = 0 (free edition) → Active
+            Status = request.Type == SubscriptionType.Trial
+                ? SubscriptionStatus.Trialing
+                : (pricing.TotalAmount > 0 && !request.SkipPayment)
+                    ? SubscriptionStatus.PendingPayment
                     : SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
             EndDate = calculatedEndDate,

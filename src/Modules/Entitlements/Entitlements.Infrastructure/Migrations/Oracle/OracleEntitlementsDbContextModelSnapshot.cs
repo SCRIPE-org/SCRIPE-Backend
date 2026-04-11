@@ -96,6 +96,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
 
+                    b.Property<bool>("IsContactSalesOnly")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISCONTACTSALESONLY");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
@@ -103,6 +107,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsRetired")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISRETIRED");
+
+                    b.Property<bool>("IsSelfServiceEnabled")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISSELFSERVICEENABLED");
 
                     b.Property<bool>("IsSystem")
                         .HasColumnType("NUMBER(1)")

@@ -25,7 +25,10 @@ public sealed record EditionResponse(
     bool TrialIsFree,
     int TrialDiscountPercent,
     int GracePeriodDays,
-    int TierLevel
+    int TierLevel,
+    // ── Self-Service Controls ──
+    bool IsSelfServiceEnabled,
+    bool IsContactSalesOnly
 );
 
 /// <summary>Response DTO for edition list items.</summary>
@@ -45,7 +48,10 @@ public sealed record EditionListResponse(
     bool AllowYearly,
     bool AllowLifetime,
     bool AllowTrial,
-    int TierLevel
+    int TierLevel,
+    // ── Self-Service Controls ──
+    bool IsSelfServiceEnabled,
+    bool IsContactSalesOnly
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>

@@ -55,4 +55,25 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         await _db.PaymentTransactions.AddAsync(transaction, ct);
     }
 
+    public async Task<(IReadOnlyList<PaymentTransaction> Items, int TotalCount)> GetPagedByTenantAsync(
+        Guid? tenantId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = _db.PaymentTransactions
+            .AsNoTracking()
+            .Where(t => !t.IsDeleted);
+
+        if (tenantId.HasValue)
+            query = query.Where(t => t.TenantId == tenantId.Value);
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderByDescending(t => t.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
 }

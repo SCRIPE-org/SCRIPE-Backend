@@ -231,5 +231,96 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
                 ct
             );
     }
+
+    // ── SEC-02: Aggregate queries (SQL-level, no in-memory loading) ──
+
+    public async Task<int> CountActiveAsync(CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .CountAsync(s => s.Status == SubscriptionStatus.Active
+                          && s.IsActive
+                          && !s.IsDeleted, ct);
+    }
+
+    public async Task<int> CountTrialingAsync(CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .CountAsync(s => s.Status == SubscriptionStatus.Trialing
+                          && s.IsActive
+                          && !s.IsDeleted, ct);
+    }
+
+    public async Task<int> CountCancelledSinceAsync(DateTime since, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .CountAsync(s => s.Status == SubscriptionStatus.Canceled
+                          && s.ModifiedAt >= since
+                          && !s.IsDeleted, ct);
+    }
+
+    public async Task<decimal> ComputeMrrAsync(CancellationToken ct = default)
+    {
+        // SQL-level aggregation: Monthly at face value + Yearly / 12
+        var monthlySum = await AsNoTracking()
+            .Where(s => s.Status == SubscriptionStatus.Active
+                     && s.IsActive
+                     && s.Type == SubscriptionType.Monthly
+                     && !s.IsDeleted)
+            .SumAsync(s => s.TotalAmount, ct);
+
+        var yearlySum = await AsNoTracking()
+            .Where(s => s.Status == SubscriptionStatus.Active
+                     && s.IsActive
+                     && s.Type == SubscriptionType.Yearly
+                     && !s.IsDeleted)
+            .SumAsync(s => s.TotalAmount, ct);
+
+        return monthlySum + Math.Round(yearlySum / 12m, 2);
+    }
+
+    public async Task<IReadOnlyList<(Guid EditionId, int Count, decimal Revenue)>> GetEditionBreakdownAsync(
+        CancellationToken ct = default)
+    {
+        var groups = await AsNoTracking()
+            .Where(s => s.Status == SubscriptionStatus.Active
+                     && s.IsActive
+                     && !s.IsDeleted)
+            .GroupBy(s => s.EditionId)
+            .Select(g => new
+            {
+                EditionId = g.Key,
+                Count = g.Count(),
+                Revenue = g.Sum(s => s.TotalAmount)
+            })
+            .OrderByDescending(g => g.Count)
+            .ToListAsync(ct);
+
+        return groups
+            .Select(g => (g.EditionId, g.Count, g.Revenue))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<(DateTime Month, int Count)>> GetMonthlyNewSubscriptionCountsAsync(
+        int months, CancellationToken ct = default)
+    {
+        var cutoff = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1)
+            .AddMonths(-(months - 1));
+
+        var groups = await AsNoTracking()
+            .Where(s => s.StartDate >= cutoff && !s.IsDeleted)
+            .GroupBy(s => new { s.StartDate.Year, s.StartDate.Month })
+            .Select(g => new
+            {
+                Year = g.Key.Year,
+                Month = g.Key.Month,
+                Count = g.Count()
+            })
+            .OrderBy(g => g.Year).ThenBy(g => g.Month)
+            .ToListAsync(ct);
+
+        return groups
+            .Select(g => (new DateTime(g.Year, g.Month, 1), g.Count))
+            .ToList();
+    }
 }
 

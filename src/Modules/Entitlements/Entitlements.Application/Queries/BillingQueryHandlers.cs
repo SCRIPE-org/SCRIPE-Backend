@@ -123,24 +123,22 @@ public sealed class GetTransactionsByTenantQueryHandler
     public async Task<Result<PagedResult<PaymentTransactionResponse>>> Handle(
         GetTransactionsByTenantQuery request, CancellationToken ct)
     {
-        // Decrypt tenant ID (required for transactions)
-        if (string.IsNullOrWhiteSpace(request.TenantId))
-            return Error.Validation(ErrorCodes.InvalidId, "Tenant ID is required.");
+        // Decrypt optional tenant ID filter
+        Guid? tenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            var id = _idEncryption.Decrypt(request.TenantId);
+            if (id == Guid.Empty)
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+            tenantId = id;
+        }
 
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
-        if (tenantId == Guid.Empty)
-            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
-
-        var allTransactions = await _transactionRepo.GetByTenantAsync(tenantId, ct);
-
-        var paged = allTransactions
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ToList();
+        var (items, totalCount) = await _transactionRepo.GetPagedByTenantAsync(
+            tenantId, request.Page, request.PageSize, ct);
 
         return new PagedResult<PaymentTransactionResponse>(
-            _mapper.Map<List<PaymentTransactionResponse>>(paged),
-            allTransactions.Count,
+            _mapper.Map<List<PaymentTransactionResponse>>(items),
+            totalCount,
             request.Page,
             request.PageSize);
     }
