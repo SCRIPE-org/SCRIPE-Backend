@@ -50,7 +50,10 @@ public class SubscriptionMappingProfile : Profile
                         src.RefundType.ToString(),
                         src.RefundAmount,
                         src.RefundedAt,
-                        src.RefundReason
+                        src.RefundReason,
+                        // ── Stripe ──
+                        src.StripeCustomerId,
+                        src.StripeSubscriptionId
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<SubscriptionIdResolver>())
@@ -93,7 +96,10 @@ public class SubscriptionMappingProfile : Profile
                         src.RefundType.ToString(),
                         src.RefundAmount,
                         src.RefundedAt,
-                        src.RefundReason
+                        src.RefundReason,
+                        // ── Stripe ──
+                        src.StripeCustomerId,
+                        src.StripeSubscriptionId
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<SubscriptionIdResolver>())

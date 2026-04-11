@@ -34,7 +34,10 @@ public sealed record SubscriptionResponse(
     string RefundType,
     decimal RefundAmount,
     DateTime? RefundedAt,
-    string? RefundReason
+    string? RefundReason,
+    // ── Stripe ──
+    string? StripeCustomerId,
+    string? StripeSubscriptionId
 );
 
 /// <summary>Response DTO for subscription list items.</summary>
@@ -68,5 +71,8 @@ public sealed record SubscriptionListResponse(
     string RefundType,
     decimal RefundAmount,
     DateTime? RefundedAt,
-    string? RefundReason
+    string? RefundReason,
+    // ── Stripe ──
+    string? StripeCustomerId,
+    string? StripeSubscriptionId
 );
