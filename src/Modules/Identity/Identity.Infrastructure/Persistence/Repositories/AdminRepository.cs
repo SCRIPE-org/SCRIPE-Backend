@@ -578,4 +578,15 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         return await AsQueryable()
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.IsProtected, ct);
     }
+
+    public async Task<Admin?> GetBySetupTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    {
+        // Use IgnoreQueryFilters to find admins in any tenant scope.
+        // Include Tenant for display purposes on the setup page.
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.AccountSetupTokenHash == tokenHash)
+            .FirstOrDefaultAsync(ct);
+    }
 }

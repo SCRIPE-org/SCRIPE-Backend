@@ -184,4 +184,10 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Assumes there is only exactly one protected admin per tenant.
     /// </summary>
     Task<Admin?> GetProtectedAdminAsync(Guid? tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get an admin by their account setup token hash.
+    /// Used for the token-based account activation flow.
+    /// </summary>
+    Task<Admin?> GetBySetupTokenHashAsync(string tokenHash, CancellationToken ct = default);
 }

@@ -50,7 +50,10 @@ public class BillingController : ControllerBase
             request.Currency,
             request.PromoCode,
             request.SuccessUrl,
-            request.CancelUrl);
+            request.CancelUrl,
+            request.GenerateQrCode,
+            request.SendToEmail,
+            request.TenantName);
 
         var result = await _mediator.Send(command, ct);
 

@@ -32,6 +32,7 @@ public class SamlClientController : ControllerBase
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
     public SamlClientController(
@@ -46,6 +47,7 @@ public class SamlClientController : ControllerBase
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer
     )
     {
@@ -60,6 +62,7 @@ public class SamlClientController : ControllerBase
         _permissionCache = permissionCache;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
     }
 
@@ -223,6 +226,22 @@ public class SamlClientController : ControllerBase
                 admin.LastLoginAt = DateTime.UtcNow;
                 await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
 
+                // Query subscription status for tenant-scoped admins
+                var subParams = "";
+                if (admin.TenantId.HasValue)
+                {
+                    var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                        admin.TenantId.Value, HttpContext.RequestAborted);
+                    if (subInfo != null)
+                    {
+                        subParams += $"&subscription_status={Uri.EscapeDataString(subInfo.Status)}";
+                        if (subInfo.GracePhase != null)
+                            subParams += $"&grace_phase={Uri.EscapeDataString(subInfo.GracePhase)}";
+                        if (subInfo.EditionName != null)
+                            subParams += $"&edition_name={Uri.EscapeDataString(subInfo.EditionName)}";
+                    }
+                }
+
                 // For SAML, the ACS receives an HTTP POST from the external IdP directly to the backend.
                 // We MUST redirect back to the Next.js frontend, conveying the tokens.
                 // Security standard: Short-lived secure drop, or URL hash fragment.
@@ -230,7 +249,7 @@ public class SamlClientController : ControllerBase
                     ? "/sso/saml/callback"
                     : relayState;
                 return Redirect(
-                    $"{successUrl}?access_token={accessToken}&refresh_token={refreshTokenValue}&type=admin"
+                    $"{successUrl}?access_token={accessToken}&refresh_token={refreshTokenValue}&type=admin{subParams}"
                 );
             }
 

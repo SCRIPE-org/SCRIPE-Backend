@@ -720,6 +720,15 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("AccountSetupTokenExpiry")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("account_setup_token_expiry");
+
+                    b.Property<string>("AccountSetupTokenHash")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("account_setup_token_hash");
+
                     b.Property<string>("AdminSettingsJson")
                         .HasMaxLength(10000)
                         .HasColumnType("character varying(10000)")
@@ -752,6 +761,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("deleted_by");
 
                     b.Property<string>("Email")
+                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
@@ -764,6 +774,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("first_name");
+
+                    b.Property<bool>("IsAccountActivated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_account_activated");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -867,8 +883,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Email")
-                        .IsUnique();
+                    b.HasIndex("AccountSetupTokenHash");
 
                     b.HasIndex("IsActive");
 
@@ -877,6 +892,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId");
 
                     b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Email")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");

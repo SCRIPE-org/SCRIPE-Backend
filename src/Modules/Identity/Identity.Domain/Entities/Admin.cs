@@ -18,10 +18,12 @@ public class Admin : AggregateRoot<Guid>
     public string? PhoneNumber { get; set; }
 
     /// <summary>
-    /// Optional email address for receiving system emails and manual messages.
+    /// Email address for receiving system emails, payment links, and account setup.
+    /// Required and unique per tenant.
     /// </summary>
+    [Required]
     [MaxLength(200)]
-    public string? Email { get; set; }
+    public string Email { get; set; } = null!;
 
     [Required]
     [MaxLength(100)]
@@ -63,6 +65,24 @@ public class Admin : AggregateRoot<Guid>
     /// </summary>
     [MaxLength(50)]
     public string? DeactivationReason { get; set; }
+
+    /// <summary>
+    /// Whether the admin has completed the account setup flow (set their password).
+    /// False = locked account, cannot log in until setup is complete.
+    /// </summary>
+    public bool IsAccountActivated { get; set; }
+
+    /// <summary>
+    /// SHA256 hash of the one-time account setup token.
+    /// Null = no pending setup or token already consumed.
+    /// </summary>
+    [MaxLength(200)]
+    public string? AccountSetupTokenHash { get; set; }
+
+    /// <summary>
+    /// Expiry timestamp for the account setup token (24h from generation).
+    /// </summary>
+    public DateTime? AccountSetupTokenExpiry { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
 

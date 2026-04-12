@@ -31,6 +31,7 @@ public class OidcClientController : ControllerBase
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
     public OidcClientController(
@@ -45,6 +46,7 @@ public class OidcClientController : ControllerBase
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer
     )
     {
@@ -59,6 +61,7 @@ public class OidcClientController : ControllerBase
         _permissionCache = permissionCache;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
     }
 
@@ -303,6 +306,22 @@ public class OidcClientController : ControllerBase
                 admin.LastLoginAt = DateTime.UtcNow;
                 await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
 
+                // Query subscription status for tenant-scoped admins
+                string? subscriptionStatus = null;
+                string? gracePhase = null;
+                string? editionName = null;
+                if (admin.TenantId.HasValue)
+                {
+                    var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                        admin.TenantId.Value, HttpContext.RequestAborted);
+                    if (subInfo != null)
+                    {
+                        subscriptionStatus = subInfo.Status;
+                        gracePhase = subInfo.GracePhase;
+                        editionName = subInfo.EditionName;
+                    }
+                }
+
                 return Ok(
                     new
                     {
@@ -312,6 +331,9 @@ public class OidcClientController : ControllerBase
                         expiresAt = DateTime.UtcNow.AddHours(1),
                         providerName = userInfo.ProviderName,
                         email = userInfo.Email,
+                        subscriptionStatus,
+                        gracePhase,
+                        editionName,
                     }
                 );
             }

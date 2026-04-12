@@ -19,6 +19,7 @@ public sealed class GetTenantChildrenQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
@@ -26,6 +27,7 @@ public sealed class GetTenantChildrenQueryHandler
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         IMapper mapper,
         ILocalizer localizer
     )
@@ -33,6 +35,7 @@ public sealed class GetTenantChildrenQueryHandler
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _mapper = mapper;
         _l = localizer;
     }
@@ -98,16 +101,25 @@ public sealed class GetTenantChildrenQueryHandler
                 .ToList();
         }
 
+        // Batch-fetch subscription statuses for children
+        var childGuids = children.Select(t => t.Id).ToList();
+        var subscriptionStatuses = await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(
+            childGuids, ct);
+
         // Map to tree nodes (without recursive children for performance)
         var result = children
             .Select(t =>
-                _mapper.Map<TenantTreeNode>(t) with
+            {
+                subscriptionStatuses.TryGetValue(t.Id, out var subStatus);
+                return _mapper.Map<TenantTreeNode>(t) with
                 {
                     Children = [], // Return flat list, frontend can expand as needed
-                }
-            )
+                    SubscriptionStatus = subStatus,
+                };
+            })
             .ToList();
 
         return result;
     }
 }
+

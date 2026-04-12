@@ -4,16 +4,42 @@ using Core.Application.Messaging;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Create a new tenant with available permissions and auto-created roles
+/// Create a new tenant with available permissions, auto-created roles,
+/// and admin user with secure account setup token.
 /// </summary>
 public sealed record CreateTenantCommand(
+    // Step 1: Tenant Info
     string Name,
     string Code,
     string? ParentTenantId,
     string? Description,
     string? Address,
-    List<string>? AvailablePermissionIds = null // Encrypted permission IDs to assign to tenant
-) : ICommand<string>;
+    List<string>? AvailablePermissionIds,
+
+    // Step 2: Admin Setup
+    string AdminEmail,               // Required — for payment links & account setup
+    string? AdminUsername,            // null = auto-generate "{code}_admin", otherwise = "{code}_{input}"
+
+    // Step 3: Edition & Billing
+    string? EditionId,               // Encrypted edition ID
+    string? SubscriptionType,        // Monthly/Yearly/Lifetime/Trial
+    string? Currency,                // USD, EUR, etc.
+    string? PromotionId,             // Encrypted promotion ID
+    string? PromoCode,               // Promo code string
+    bool SkipPayment = false         // Admin override — activates subscription without payment
+) : ICommand<CreateTenantResult>;
+
+/// <summary>
+/// Result of tenant creation — includes admin info and account setup URL.
+/// </summary>
+public sealed record CreateTenantResult(
+    string TenantId,                 // Encrypted
+    string AdminId,                  // Encrypted
+    string AdminUsername,             // e.g., "acme_admin"
+    string AdminEmail,               // e.g., "john@acme.com"
+    string AccountSetupUrl,          // Token-based setup link for password creation
+    string? SubscriptionId           // Encrypted (if edition was assigned)
+);
 
 /// <summary>
 /// Update an existing tenant

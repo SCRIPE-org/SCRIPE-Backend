@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands;
 using global::Identity.Application.Commands.Tenant;
 using global::Identity.Application.Commands.TenantDomain;
 using global::Identity.Application.DTOs.Admin;
@@ -13,6 +14,7 @@ using global::Identity.Application.Queries.Tenant;
 using global::Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace API.Controllers;
 
@@ -29,16 +31,19 @@ public class TenantsController : ControllerBase
     private readonly IMediator _mediator;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILogger<TenantsController> _logger;
 
     public TenantsController(
         IMediator mediator,
         ITenantRepository tenantRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILogger<TenantsController> logger
     )
     {
         _mediator = mediator;
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
+        _logger = logger;
     }
 
 
@@ -405,12 +410,13 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Create a new tenant with available permissions
-    /// Auto-creates {CODE}_SUPER_ADMIN and {CODE}_DEFAULT roles
+    /// Create a new tenant with available permissions, admin user, and optional edition.
+    /// Auto-creates {CODE}_SUPER_ADMIN and {CODE}_DEFAULT roles.
+    /// Admin receives a secure account setup link via email.
     /// </summary>
     [HttpPost]
     [PermissionRequired("tenants.create")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(CreateTenantResult), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateTenant([FromBody] CreateTenantRequest request)
@@ -421,7 +427,15 @@ public class TenantsController : ControllerBase
             request.ParentTenantId,
             request.Description,
             request.Address,
-            request.AvailablePermissionIds
+            request.AvailablePermissionIds,
+            request.AdminEmail,
+            request.AdminUsername,
+            request.EditionId,
+            request.SubscriptionType,
+            request.Currency,
+            request.PromotionId,
+            request.PromoCode,
+            request.SkipPayment
         );
 
         var result = await _mediator.Send(command);
@@ -436,7 +450,53 @@ public class TenantsController : ControllerBase
             };
         }
 
-        return Created($"/api/tenants/{result.Value}", new { id = result.Value });
+        // ── Assign edition if provided (bridges Identity → Entitlements) ──
+        string? subscriptionId = null;
+        if (!string.IsNullOrWhiteSpace(request.EditionId))
+        {
+            var subType = Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(request.SubscriptionType, true, out var st)
+                ? st
+                : Entitlements.Domain.Entities.SubscriptionType.Lifetime;
+
+            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
+                ? cur
+                : Core.Domain.Enums.Currency.USD;
+
+            var assignCmd = new AssignEditionCommand(
+                TenantId: result.Value.TenantId,
+                EditionId: request.EditionId,
+                Type: subType,
+                EndDate: null,
+                Currency: currency,
+                PromoCode: request.PromoCode,
+                PromotionId: request.PromotionId,
+                SkipPayment: request.SkipPayment
+            );
+
+            var assignResult = await _mediator.Send(assignCmd);
+            if (assignResult.IsSuccess)
+            {
+                subscriptionId = assignResult.Value;
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "Edition assignment failed for Tenant {TenantId}: {Error}",
+                    result.Value.TenantId, assignResult.Error.Message);
+            }
+        }
+
+        // Return result with subscription ID from edition assignment
+        var finalResult = new CreateTenantResult(
+            result.Value.TenantId,
+            result.Value.AdminId,
+            result.Value.AdminUsername,
+            result.Value.AdminEmail,
+            result.Value.AccountSetupUrl,
+            subscriptionId
+        );
+
+        return Created($"/api/tenants/{finalResult.TenantId}", finalResult);
     }
 
     /// <summary>

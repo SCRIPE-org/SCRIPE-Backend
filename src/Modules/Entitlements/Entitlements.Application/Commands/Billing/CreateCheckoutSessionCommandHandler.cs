@@ -20,7 +20,9 @@ namespace Entitlements.Application.Commands.Billing;
 /// 3. Look up edition price for the matching currency + billing cycle
 /// 4. Call IPaymentGateway.CreateCheckoutSessionAsync
 /// 5. Store returned StripeCustomerId on the subscription
-/// 6. Return session URL for redirect
+/// 6. Optionally generate QR code for the checkout URL
+/// 7. Optionally send payment link email to tenant admin
+/// 8. Return session URL (+ QR + email status) for redirect
 /// </summary>
 public sealed class CreateCheckoutSessionCommandHandler
     : ICommandHandler<CreateCheckoutSessionCommand, CheckoutSessionResponse>
@@ -30,6 +32,8 @@ public sealed class CreateCheckoutSessionCommandHandler
     private readonly IEditionPriceRepository _priceRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IQrCodeService _qrCodeService;
+    private readonly IEmailSender _emailSender;
     private readonly ILogger<CreateCheckoutSessionCommandHandler> _logger;
 
     public CreateCheckoutSessionCommandHandler(
@@ -38,6 +42,8 @@ public sealed class CreateCheckoutSessionCommandHandler
         IEditionPriceRepository priceRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
+        IQrCodeService qrCodeService,
+        IEmailSender emailSender,
         ILogger<CreateCheckoutSessionCommandHandler> logger)
     {
         _paymentGateway = paymentGateway;
@@ -45,6 +51,8 @@ public sealed class CreateCheckoutSessionCommandHandler
         _priceRepo = priceRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _qrCodeService = qrCodeService;
+        _emailSender = emailSender;
         _logger = logger;
     }
 
@@ -118,8 +126,8 @@ public sealed class CreateCheckoutSessionCommandHandler
             AmountInSmallestUnit = amountInSmallestUnit,
             Currency = currency.ToString().ToLowerInvariant(),
             BillingInterval = billingInterval,
-            CustomerEmail = string.Empty,
-            CustomerName = string.Empty,
+            CustomerEmail = request.SendToEmail ?? string.Empty,
+            CustomerName = request.TenantName ?? string.Empty,
             GatewayCustomerId = subscription.StripeCustomerId,
             PromotionCode = request.PromoCode,
             SuccessUrl = request.SuccessUrl,
@@ -148,7 +156,67 @@ public sealed class CreateCheckoutSessionCommandHandler
             "Checkout session created for Tenant {TenantId}, Edition {EditionId}: {SessionId}",
             tenantId.Value, editionId.Value, result.SessionId);
 
+        // ── Step 9: Generate QR code if requested ───────────────────────────
+        string? qrCodeBase64 = null;
+        if (request.GenerateQrCode)
+        {
+            try
+            {
+                qrCodeBase64 = _qrCodeService.GenerateDataUri(result.Url);
+                _logger.LogInformation("QR code generated for checkout session {SessionId}", result.SessionId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to generate QR code for session {SessionId}", result.SessionId);
+                // Non-critical — continue without QR
+            }
+        }
+
+        // ── Step 10: Send payment link email if requested ───────────────────
+        bool emailSent = false;
+        if (!string.IsNullOrWhiteSpace(request.SendToEmail))
+        {
+            try
+            {
+                var editionName = subscription.Edition?.DisplayNameEn ?? "Subscription";
+                var templateData = new Dictionary<string, string>
+                {
+                    { "TenantName", request.TenantName ?? "Tenant" },
+                    { "EditionName", editionName },
+                    { "PaymentUrl", result.Url },
+                    { "Amount", editionPrice.Amount.ToString("N2") },
+                    { "Currency", currency.ToString() },
+                    { "BillingCycle", billingCycle.ToString() },
+                };
+
+                // Embed QR code in email if available
+                if (!string.IsNullOrEmpty(qrCodeBase64))
+                {
+                    templateData["QrCodeDataUri"] = qrCodeBase64;
+                }
+
+                await _emailSender.SendTemplatedEmailAsync(
+                    request.SendToEmail.Trim(),
+                    "PaymentLink",
+                    templateData,
+                    ct
+                );
+
+                emailSent = true;
+                _logger.LogInformation(
+                    "Payment link email sent to {Email} for session {SessionId}",
+                    request.SendToEmail, result.SessionId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "Failed to send payment link email to {Email} for session {SessionId}",
+                    request.SendToEmail, result.SessionId);
+                // Non-critical — continue without email
+            }
+        }
+
         return Result.Success<CheckoutSessionResponse>(
-            new CheckoutSessionResponse(result.SessionId, result.Url));
+            new CheckoutSessionResponse(result.SessionId, result.Url, qrCodeBase64, emailSent));
     }
 }

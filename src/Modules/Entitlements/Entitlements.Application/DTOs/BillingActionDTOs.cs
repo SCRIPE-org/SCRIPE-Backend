@@ -1,7 +1,14 @@
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Response for creating a Stripe Checkout Session.</summary>
-public record CheckoutSessionResponse(string SessionId, string Url);
+public record CheckoutSessionResponse(
+    string SessionId,
+    string Url,
+    /// <summary>Base64 data URI of the QR code (null if not requested).</summary>
+    string? QrCodeBase64 = null,
+    /// <summary>True if a payment link email was sent to the tenant admin.</summary>
+    bool EmailSent = false
+);
 
 /// <summary>Response for creating a Stripe Billing Portal session.</summary>
 public record BillingPortalResponse(string Url);
@@ -13,7 +20,13 @@ public record CreateCheckoutRequest(
     string? Currency,
     string? PromoCode,
     string SuccessUrl,
-    string CancelUrl
+    string CancelUrl,
+    /// <summary>When true, generates a QR code for the checkout URL.</summary>
+    bool GenerateQrCode = false,
+    /// <summary>When set, sends the payment link to this email address.</summary>
+    string? SendToEmail = null,
+    /// <summary>Tenant name for the email template.</summary>
+    string? TenantName = null
 );
 
 /// <summary>Request DTO for creating a billing portal session.</summary>

@@ -23,6 +23,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
     public RefreshTokenCommandHandler(
@@ -33,6 +34,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer
     )
     {
@@ -43,6 +45,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
     }
 
@@ -147,10 +150,33 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         await _refreshTokenRepository.AddAsync(newRefreshToken, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
+        // Query subscription status for tenant-scoped admins
+        string? subscriptionStatus = null;
+        string? gracePhase = null;
+        string? editionName = null;
+        if (token.AdminId.HasValue)
+        {
+            var admin = await _adminRepository.GetByIdAsync(token.AdminId.Value, ct);
+            if (admin?.TenantId != null)
+            {
+                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                    admin.TenantId.Value, ct);
+                if (subInfo != null)
+                {
+                    subscriptionStatus = subInfo.Status;
+                    gracePhase = subInfo.GracePhase;
+                    editionName = subInfo.EditionName;
+                }
+            }
+        }
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1)
+            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            SubscriptionStatus: subscriptionStatus,
+            GracePhase: gracePhase,
+            EditionName: editionName
         );
     }
 }

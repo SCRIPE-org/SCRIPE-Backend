@@ -16,6 +16,11 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.FirstName).HasMaxLength(100);
         builder.Property(a => a.LastName).HasMaxLength(100);
         builder.Property(a => a.PhoneNumber).HasMaxLength(20);
+        builder.Property(a => a.Email).IsRequired().HasMaxLength(200);
+
+        // Account setup token fields
+        builder.Property(a => a.AccountSetupTokenHash).HasMaxLength(200);
+        builder.Property(a => a.IsAccountActivated).HasDefaultValue(false);
 
         // 2FA Fields
         builder.Property(a => a.TwoFactorSecret).HasMaxLength(100);
@@ -24,7 +29,8 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.LastTwoFactorCodeUsed).HasMaxLength(100);
 
         builder.HasIndex(a => a.Username).IsUnique();
-        builder.HasIndex(a => a.Email).IsUnique();
+        // Email unique per tenant (composite index) — allows same email across tenants
+        builder.HasIndex(a => new { a.TenantId, a.Email }).IsUnique();
         builder.HasIndex(a => a.IsDeleted);
         builder.HasIndex(a => a.TenantId);
         builder.HasIndex(a => a.IsActive);
@@ -34,6 +40,8 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
             a.IsActive,
             a.IsDeleted,
         });
+        // Index for token lookup during account activation
+        builder.HasIndex(a => a.AccountSetupTokenHash);
 
         // Ignore domain events collection
         builder.Ignore(a => a.DomainEvents);

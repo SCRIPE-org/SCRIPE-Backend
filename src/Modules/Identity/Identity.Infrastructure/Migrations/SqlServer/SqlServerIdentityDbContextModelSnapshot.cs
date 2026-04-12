@@ -721,6 +721,15 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<DateTime?>("AccountSetupTokenExpiry")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("AccountSetupTokenExpiry");
+
+                    b.Property<string>("AccountSetupTokenHash")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("AccountSetupTokenHash");
+
                     b.Property<string>("AdminSettingsJson")
                         .HasMaxLength(10000)
                         .HasColumnType("nvarchar(max)")
@@ -753,6 +762,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DeletedBy");
 
                     b.Property<string>("Email")
+                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("Email");
@@ -765,6 +775,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("FirstName");
+
+                    b.Property<bool>("IsAccountActivated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsAccountActivated");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
@@ -868,9 +884,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Email")
-                        .IsUnique()
-                        .HasFilter("[Email] IS NOT NULL");
+                    b.HasIndex("AccountSetupTokenHash");
 
                     b.HasIndex("IsActive");
 
@@ -880,6 +894,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Username")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "Email")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");
 

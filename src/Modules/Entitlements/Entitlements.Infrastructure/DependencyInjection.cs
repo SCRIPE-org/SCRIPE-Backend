@@ -112,6 +112,9 @@ public static class DependencyInjection
         // ── Export Service ──
         services.AddScoped<ISubscriptionExportService, SubscriptionExportService>();
 
+        // ── QR Code Service ──
+        services.AddSingleton<IQrCodeService, QrCodeService>();
+
         // ── Payment Gateway ──
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
         services.AddScoped<IPaymentGateway, StripePaymentGateway>();

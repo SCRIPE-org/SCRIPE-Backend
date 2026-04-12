@@ -29,6 +29,7 @@ public sealed class ImpersonateAdminCommandHandler
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
     public ImpersonateAdminCommandHandler(
@@ -41,6 +42,7 @@ public sealed class ImpersonateAdminCommandHandler
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer
     )
     {
@@ -53,6 +55,7 @@ public sealed class ImpersonateAdminCommandHandler
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
         _unitOfWork = unitOfWork;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
     }
 
@@ -145,11 +148,30 @@ public sealed class ImpersonateAdminCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
+        // Query subscription status for the impersonated admin's tenant
+        string? subscriptionStatus = null;
+        string? gracePhase = null;
+        string? editionName = null;
+        if (admin.TenantId.HasValue)
+        {
+            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                admin.TenantId.Value, ct);
+            if (subInfo != null)
+            {
+                subscriptionStatus = subInfo.Status;
+                gracePhase = subInfo.GracePhase;
+                editionName = subInfo.EditionName;
+            }
+        }
+
         // 7. Return full TokenResponse for CookieAuthMiddleware
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1)
+            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            SubscriptionStatus: subscriptionStatus,
+            GracePhase: gracePhase,
+            EditionName: editionName
         );
     }
 }

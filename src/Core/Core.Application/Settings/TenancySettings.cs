@@ -42,4 +42,11 @@ public sealed class TenancySettings
     /// Change when rebranding (e.g. "myapp_").
     /// </summary>
     public string TokenPrefix { get; init; } = "nxr_";
+
+    /// <summary>
+    /// Frontend base URL used for building account setup links,
+    /// password reset URLs, and payment return URLs.
+    /// Default: "http://localhost:3000".
+    /// </summary>
+    public string FrontendBaseUrl { get; init; } = "http://localhost:3000";
 }

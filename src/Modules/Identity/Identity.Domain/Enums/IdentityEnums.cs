@@ -36,6 +36,7 @@ public enum OtpPurpose
     PhoneVerification = 2,
     PasswordReset = 3,
     TwoFactorAuth = 4,
+    AccountSetup = 5,
 }
 
 /// <summary>

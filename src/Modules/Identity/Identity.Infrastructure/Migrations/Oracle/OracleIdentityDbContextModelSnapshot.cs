@@ -721,6 +721,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<DateTime?>("AccountSetupTokenExpiry")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("ACCOUNTSETUPTOKENEXPIRY");
+
+                    b.Property<string>("AccountSetupTokenHash")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("ACCOUNTSETUPTOKENHASH");
+
                     b.Property<string>("AdminSettingsJson")
                         .HasMaxLength(10000)
                         .HasColumnType("CLOB")
@@ -753,6 +762,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<string>("Email")
+                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("EMAIL");
@@ -765,6 +775,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("FIRSTNAME");
+
+                    b.Property<bool>("IsAccountActivated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("ISACCOUNTACTIVATED");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
@@ -868,9 +884,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Email")
-                        .IsUnique()
-                        .HasFilter("\"EMAIL\" IS NOT NULL");
+                    b.HasIndex("AccountSetupTokenHash");
 
                     b.HasIndex("IsActive");
 
@@ -880,6 +894,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Username")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "Email")
+                        .IsUnique()
+                        .HasFilter("\"TENANTID\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "IsActive", "IsDeleted");
 
