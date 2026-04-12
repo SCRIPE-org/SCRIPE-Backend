@@ -36,6 +36,8 @@ public class AdminLoginCommandHandlerTests
         Substitute.For<IAdminPermissionCache>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
+        Substitute.For<ISubscriptionStatusProvider>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     private readonly SecurityOptions _securityOptions = new()
@@ -65,6 +67,7 @@ public class AdminLoginCommandHandlerTests
             _idEncryption,
             options,
             _auditService,
+            _subscriptionStatusProvider,
             _localizer
         );
     }

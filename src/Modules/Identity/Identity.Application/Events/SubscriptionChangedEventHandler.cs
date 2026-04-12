@@ -47,9 +47,10 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         var @event = notification.Event;
 
         _logger.LogInformation(
-            "Handling SubscriptionChangedEvent for Tenant {TenantId}. EditionId: {EditionId}",
+            "Handling SubscriptionChangedEvent for Tenant {TenantId}. EditionId: {EditionId}, Status: {Status}",
             @event.TenantId,
-            @event.EditionId
+            @event.EditionId,
+            @event.SubscriptionStatus
         );
 
         try
@@ -61,9 +62,36 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 tenant.EditionName = @event.EditionName;
                 tenant.EditionEndDate = @event.EndDate;
                 _tenantRepository.Update(tenant);
-                // H5: Deferred save — all changes committed at end of handler in single transaction
             }
 
+            // ── GAP-G Fix: Status-aware permission sync ──
+            // If the subscription is revoked (Canceled/Expired/PendingPayment),
+            // REMOVE all permissions instead of granting them.
+            if (@event.IsRevocation)
+            {
+                _logger.LogWarning(
+                    "Subscription revoked for Tenant {TenantId} (Status: {Status}) — revoking ALL permissions",
+                    @event.TenantId, @event.SubscriptionStatus);
+
+                // Sync with empty modules/features = remove everything
+                var revokeResult = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
+                    @event.TenantId,
+                    Enumerable.Empty<string>(),
+                    new Dictionary<string, string>(),
+                    @event.AssignedByAdminId,
+                    cancellationToken
+                );
+
+                _logger.LogInformation(
+                    "Revoked permissions for Tenant {TenantId}: Removed {Removed}",
+                    @event.TenantId, revokeResult.Removed);
+
+                // Also clear super admin role permissions
+                await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
+                return;
+            }
+
+            // ── GRANT PATH: Active / Trialing subscriptions ──
             var enabledModules = @event
                 .EffectiveFeatures.Where(kvp => kvp.Value?.ToLower() == "true")
                 .Select(kvp => kvp.Key.Split('.')[0])
@@ -74,13 +102,14 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 @event.TenantId,
                 enabledModules,
                 @event.EffectiveFeatures,
-                @event.AssignedByAdminId, // Admin who assigned the edition
+                @event.AssignedByAdminId,
                 cancellationToken
             );
 
             _logger.LogInformation(
-                "Successfully updated permissions for Tenant {TenantId} based on new subscription. Added: {Added}, Removed: {Removed}",
+                "Successfully updated permissions for Tenant {TenantId} (Status: {Status}). Added: {Added}, Removed: {Removed}",
                 @event.TenantId,
+                @event.SubscriptionStatus,
                 result.Added,
                 result.Removed
             );
@@ -102,7 +131,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                     @event.TenantId,
                     allGrantCodes,
                     allDenyCodes,
-                    @event.AssignedByAdminId, // Admin who assigned the edition
+                    @event.AssignedByAdminId,
                     cancellationToken
                 );
 
@@ -115,11 +144,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 );
             }
 
-            // ══════════════════════════════════════════════════════════════════
-            //  AUTO-SYNC SUPER ADMIN ROLE PERMISSIONS
-            //  After syncing TenantPermissions, grant ALL tenant permissions
-            //  to the tenant's super admin role.
-            // ══════════════════════════════════════════════════════════════════
+            // Auto-sync super admin role permissions
             await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
         }
         catch (Exception ex)
@@ -130,7 +155,6 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 @event.TenantId
             );
 
-            // Re-throw to let MediatR or the outbox handle it, depending on the architecture
             throw;
         }
     }

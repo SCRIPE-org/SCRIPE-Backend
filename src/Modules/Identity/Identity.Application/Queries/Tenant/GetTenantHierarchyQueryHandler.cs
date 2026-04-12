@@ -19,6 +19,7 @@ public sealed class GetTenantHierarchyQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
@@ -27,6 +28,7 @@ public sealed class GetTenantHierarchyQueryHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         IMapper mapper,
         ILocalizer localizer
     )
@@ -35,6 +37,7 @@ public sealed class GetTenantHierarchyQueryHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _mapper = mapper;
         _l = localizer;
     }
@@ -58,6 +61,11 @@ public sealed class GetTenantHierarchyQueryHandler
         {
             activeTenants = activeTenants.Where(t => accessibleTenantIds.Contains(t.Id)).ToList();
         }
+
+        // Batch-fetch subscription statuses for all visible tenants
+        var tenantGuids = activeTenants.Select(t => t.Id).ToList();
+        var subscriptionStatuses = await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(
+            tenantGuids, ct);
 
         Guid? rootId = null;
         if (!string.IsNullOrEmpty(request.RootTenantId))
@@ -87,27 +95,31 @@ public sealed class GetTenantHierarchyQueryHandler
             var rootTenant = activeTenants.FirstOrDefault(t => t.Id == rootId.Value);
             if (rootTenant != null)
             {
-                return new List<TenantTreeNode> { BuildTreeNode(rootTenant, activeTenants) };
+                return new List<TenantTreeNode> { BuildTreeNode(rootTenant, activeTenants, subscriptionStatuses) };
             }
         }
 
-        return rootTenants.Select(t => BuildTreeNode(t, activeTenants)).ToList();
+        return rootTenants.Select(t => BuildTreeNode(t, activeTenants, subscriptionStatuses)).ToList();
     }
 
     private TenantTreeNode BuildTreeNode(
         Identity.Domain.Entities.Tenant tenant,
-        List<Identity.Domain.Entities.Tenant> allTenants
+        List<Identity.Domain.Entities.Tenant> allTenants,
+        Dictionary<Guid, string> subscriptionStatuses
     )
     {
         var children = allTenants
             .Where(t => t.ParentTenantId == tenant.Id)
             .OrderBy(t => t.Name)
-            .Select(t => BuildTreeNode(t, allTenants))
+            .Select(t => BuildTreeNode(t, allTenants, subscriptionStatuses))
             .ToList();
+
+        subscriptionStatuses.TryGetValue(tenant.Id, out var subStatus);
 
         return _mapper.Map<TenantTreeNode>(tenant) with
         {
             Children = children,
+            SubscriptionStatus = subStatus,
         };
     }
 }

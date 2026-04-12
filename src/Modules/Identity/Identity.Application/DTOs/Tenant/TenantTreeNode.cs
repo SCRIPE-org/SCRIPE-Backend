@@ -18,5 +18,6 @@ public sealed record TenantTreeNode
     public bool IsSuspended { get; init; }
     public string? SuspensionType { get; init; }
     public string? SuspensionReason { get; init; }
+    public string? SubscriptionStatus { get; init; }
     public IReadOnlyList<TenantTreeNode> Children { get; init; } = [];
 }

@@ -473,26 +473,37 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         // Invalidate feature cache for this tenant
         _featureCache.InvalidateTenant(tenantId);
 
-        // Auto-populate tenant permissions based on edition
-        var effectiveFeatures = await GetEffectiveFeaturesAsync(edition, ct);
+        // ── GAP-A Fix: Only sync permissions for ACTIVE / TRIALING subscriptions ──
+        // PendingPayment subscriptions must NOT trigger permission granting.
+        // Permissions will be granted later via webhook when payment is confirmed.
+        if (subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
+        {
+            // Auto-populate tenant permissions based on edition
+            var effectiveFeatures = await GetEffectiveFeaturesAsync(edition, ct);
 
-        await _publisher.Publish(
-            new DomainEventNotification<SubscriptionChangedEvent>(
-                new SubscriptionChangedEvent(
-                    TenantId: tenantId,
-                    EditionId: editionId,
-                    EditionName: edition.Name,
-                    EndDate: calculatedEndDate,
-                    EffectiveFeatures: effectiveFeatures,
-                    AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
-                    BundleExpansions: null
-                )
-            ),
-            ct
-        );
+            await _publisher.Publish(
+                new DomainEventNotification<SubscriptionChangedEvent>(
+                    new SubscriptionChangedEvent(
+                        TenantId: tenantId,
+                        EditionId: editionId,
+                        EditionName: edition.Name,
+                        EndDate: calculatedEndDate,
+                        EffectiveFeatures: effectiveFeatures,
+                        SubscriptionStatus: subscription.Status.ToString(),
+                        AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                        BundleExpansions: null
+                    )
+                ),
+                ct
+            );
 
-        // Provision QuotaCounter rows based on edition features and AdminPoolMode
-        await _quotaProvisioner.ProvisionAsync(tenantId, effectiveFeatures, parentTenantId, ct);
+            // Provision QuotaCounter rows based on edition features and AdminPoolMode
+            await _quotaProvisioner.ProvisionAsync(tenantId, effectiveFeatures, parentTenantId, ct);
+        }
+        else
+        {
+            // PendingPayment — permissions will be granted after webhook confirms payment
+        }
 
         return _idEncryption.Encrypt(subscription.Id);
     }

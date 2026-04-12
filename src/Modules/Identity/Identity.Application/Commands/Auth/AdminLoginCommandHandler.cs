@@ -29,6 +29,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecurityOptions _securityOptions;
     private readonly IAuditService _auditService;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
     public AdminLoginCommandHandler(
@@ -42,6 +43,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         IIdEncryptionService idEncryption,
         IOptions<SecurityOptions> securityOptions,
         IAuditService auditService,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer
     )
     {
@@ -55,6 +57,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         _idEncryption = idEncryption;
         _securityOptions = securityOptions.Value;
         _auditService = auditService;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
     }
 
@@ -243,10 +246,30 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             CancellationToken.None
         );
 
+        // ── GAP-D: Enrich login response with subscription status for tenant admins ──
+        string? subscriptionStatus = null;
+        string? gracePhase = null;
+        string? editionName = null;
+
+        if (admin.TenantId.HasValue)
+        {
+            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                admin.TenantId.Value, ct);
+            if (subInfo != null)
+            {
+                subscriptionStatus = subInfo.Status;
+                gracePhase = subInfo.GracePhase;
+                editionName = subInfo.EditionName;
+            }
+        }
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1)
+            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            SubscriptionStatus: subscriptionStatus,
+            GracePhase: gracePhase,
+            EditionName: editionName
         );
     }
 }

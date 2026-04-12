@@ -90,6 +90,9 @@ public static class DependencyInjection
         // SubscriptionDashboardProvider: Scoped — REPLACES Core NoOp for dashboard KPIs
         services.AddScoped<ISubscriptionDashboardProvider, SubscriptionDashboardProviderImpl>();
 
+        // SubscriptionStatusProvider: Scoped — provides subscription status + grace period info to Identity
+        services.AddScoped<ISubscriptionStatusProvider, SubscriptionStatusProvider>();
+
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
 

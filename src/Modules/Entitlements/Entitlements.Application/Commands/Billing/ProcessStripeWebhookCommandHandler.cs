@@ -1,22 +1,25 @@
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Messaging;
 using Core.Domain.Enums;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing;
 
 /// <summary>
 /// Handles incoming Stripe webhook events. Single source of truth for subscription state.
-/// 
+///
 /// Supported events:
-/// - checkout.session.completed → Activate subscription, create Invoice (Paid)
+/// - checkout.session.completed → Activate subscription, create Invoice (Paid), GRANT permissions
 /// - invoice.paid               → Create Invoice for renewals (idempotent)
 /// - invoice.payment_failed     → Record failed payment, transition to PastDue
-/// - customer.subscription.deleted → Cancel subscription
+/// - customer.subscription.deleted → Cancel subscription, REVOKE permissions
 /// - customer.subscription.updated → Log (full sync Phase 5)
 /// </summary>
 public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<ProcessStripeWebhookCommand>
@@ -25,7 +28,10 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly IPaymentTransactionRepository _transactionRepo;
+    private readonly IEditionRepository _editionRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IPublisher _publisher;
+    private readonly IFeatureCache _featureCache;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
 
     public ProcessStripeWebhookCommandHandler(
@@ -33,14 +39,20 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         ISubscriptionRepository subscriptionRepo,
         IInvoiceRepository invoiceRepo,
         IPaymentTransactionRepository transactionRepo,
+        IEditionRepository editionRepo,
         IEntitlementsUnitOfWork unitOfWork,
+        IPublisher publisher,
+        IFeatureCache featureCache,
         ILogger<ProcessStripeWebhookCommandHandler> logger)
     {
         _paymentGateway = paymentGateway;
         _subscriptionRepo = subscriptionRepo;
         _invoiceRepo = invoiceRepo;
         _transactionRepo = transactionRepo;
+        _editionRepo = editionRepo;
         _unitOfWork = unitOfWork;
+        _publisher = publisher;
+        _featureCache = featureCache;
         _logger = logger;
     }
 
@@ -93,13 +105,12 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     /// <summary>
     /// checkout.session.completed
     /// Tenant completed Stripe Checkout. Activate subscription, create first Invoice.
-    /// Gap 7 fix: idempotency via existing transaction check.
-    /// Gap 8 fix: capture stripe_invoice_id from metadata.
+    /// GAP-B fix: Fire SubscriptionChangedEvent to GRANT permissions.
     /// </summary>
     private async Task<Result> HandleCheckoutCompleted(
         WebhookVerificationResult verification, CancellationToken ct)
     {
-        // ── Gap 7: Idempotency — skip if already processed ──
+        // ── Idempotency — skip if already processed ──
         var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
         if (existingTx != null)
         {
@@ -134,17 +145,18 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId))
             subscription.StripeSubscriptionId = stripeSubId;
 
-        // Activate if still pending
+        // ── GAP-B: Activate + grant permissions if still pending ──
+        var wasActivated = false;
         if (subscription.Status == SubscriptionStatus.PendingPayment)
         {
             subscription.Status = SubscriptionStatus.Active;
             subscription.StartDate = DateTime.UtcNow;
+            wasActivated = true;
             _logger.LogInformation(
                 "Subscription {SubscriptionId} activated for Tenant {TenantId}",
                 subscription.Id, subscription.TenantId);
         }
 
-        // ── Gap 8: capture StripeInvoiceId on first invoice ──
         var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
 
         var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct);
@@ -154,6 +166,14 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             TransactionStatus.Succeeded, verification, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // ── GAP-B: Fire SubscriptionChangedEvent to GRANT permissions ──
+        if (wasActivated)
+        {
+            _featureCache.InvalidateTenant(subscription.TenantId);
+            await PublishSubscriptionChangedAsync(subscription, "Active", ct);
+        }
+
         return Result.Success();
     }
 
@@ -177,7 +197,6 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             return Result.Success();
         }
 
-        // ── Gap 6: direct lookup by StripeSubscriptionId ──
         TenantSubscription? subscription = null;
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
             !string.IsNullOrEmpty(stripeSubId))
@@ -193,6 +212,16 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             return Result.Success();
         }
 
+        // If subscription was PastDue and payment succeeded, restore to Active
+        if (subscription.Status == SubscriptionStatus.PastDue)
+        {
+            subscription.Status = SubscriptionStatus.Active;
+            subscription.GracePeriodEndsAt = null;
+            _logger.LogInformation(
+                "Subscription {SubscriptionId} restored from PastDue → Active after payment (Tenant: {TenantId})",
+                subscription.Id, subscription.TenantId);
+        }
+
         var invoice = await CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct);
         invoice.PaidAt = DateTime.UtcNow;
 
@@ -200,17 +229,24 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             TransactionStatus.Succeeded, verification, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Re-grant full permissions if restored from PastDue
+        if (subscription.Status == SubscriptionStatus.Active)
+        {
+            _featureCache.InvalidateTenant(subscription.TenantId);
+            await PublishSubscriptionChangedAsync(subscription, "Active", ct);
+        }
+
         return Result.Success();
     }
 
     /// <summary>
     /// invoice.payment_failed — Payment failed.
-    /// Transition Active → PastDue with 7-day grace period.
+    /// Transition Active → PastDue using edition's grace period.
     /// </summary>
     private async Task<Result> HandlePaymentFailed(
         WebhookVerificationResult verification, CancellationToken ct)
     {
-        // ── Gap 6: direct lookup ──
         TenantSubscription? subscription = null;
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
             !string.IsNullOrEmpty(stripeSubId))
@@ -233,22 +269,30 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         await CreateTransactionAsync(invoice, subscription.TenantId,
             TransactionStatus.Failed, verification, ct, failureReason);
 
-        // Transition Active → PastDue
+        // Transition Active → PastDue with edition-aware grace period
         if (subscription.Status == SubscriptionStatus.Active)
         {
             subscription.Status = SubscriptionStatus.PastDue;
-            subscription.GracePeriodEndsAt = DateTime.UtcNow.AddDays(7);
+
+            // Use edition's GracePeriodDays instead of hardcoded 7
+            var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+            var graceDays = edition?.GracePeriodDays ?? 7;
+            subscription.GracePeriodEndsAt = DateTime.UtcNow.AddDays(graceDays);
+
             _logger.LogWarning(
-                "Subscription {SubscriptionId} → PastDue (Tenant: {TenantId}, Grace until: {GraceEnd})",
-                subscription.Id, subscription.TenantId, subscription.GracePeriodEndsAt);
+                "Subscription {SubscriptionId} → PastDue (Tenant: {TenantId}, Grace: {GraceDays}d until: {GraceEnd})",
+                subscription.Id, subscription.TenantId, graceDays, subscription.GracePeriodEndsAt);
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(subscription.TenantId);
+
         return Result.Success();
     }
 
     /// <summary>
     /// customer.subscription.deleted — Stripe canceled the subscription.
+    /// GAP-C fix: Fire SubscriptionChangedEvent to REVOKE permissions.
     /// </summary>
     private async Task<Result> HandleSubscriptionDeleted(
         WebhookVerificationResult verification, CancellationToken ct)
@@ -257,7 +301,6 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             string.IsNullOrEmpty(stripeSubId))
             return Result.Success();
 
-        // ── Gap 6: direct lookup ──
         var subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
         if (subscription == null || subscription.Status == SubscriptionStatus.Canceled)
             return Result.Success();
@@ -269,6 +312,10 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         _logger.LogInformation(
             "Subscription {SubscriptionId} canceled via Stripe webhook (Tenant: {TenantId})",
             subscription.Id, subscription.TenantId);
+
+        // ── GAP-C: Fire SubscriptionChangedEvent to REVOKE permissions ──
+        _featureCache.InvalidateTenant(subscription.TenantId);
+        await PublishSubscriptionChangedAsync(subscription, "Canceled", ct);
 
         return Result.Success();
     }
@@ -297,6 +344,49 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     //  Helpers
     // ────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Publishes SubscriptionChangedEvent with the subscription's edition features.
+    /// Used after payment success (grant) or cancellation (revoke).
+    /// </summary>
+    private async Task PublishSubscriptionChangedAsync(
+        TenantSubscription subscription, string status, CancellationToken ct)
+    {
+        var effectiveFeatures = new Dictionary<string, string>();
+
+        // For revocations, send empty features (handler will remove all permissions)
+        // For grants, resolve the edition's features
+        if (status is not ("Canceled" or "Expired"))
+        {
+            var editionWithFeatures = await _editionRepo.GetWithFeaturesAsync(subscription.EditionId, ct);
+            if (editionWithFeatures?.Features != null)
+            {
+                foreach (var ef in editionWithFeatures.Features)
+                {
+                    if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                        effectiveFeatures[ef.Feature.Name] = ef.Value;
+                }
+            }
+        }
+
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionChangedEvent>(
+                new SubscriptionChangedEvent(
+                    TenantId: subscription.TenantId,
+                    EditionId: subscription.EditionId,
+                    EditionName: null, // Will be resolved by the handler
+                    EndDate: subscription.EndDate,
+                    EffectiveFeatures: effectiveFeatures,
+                    SubscriptionStatus: status
+                )
+            ),
+            ct
+        );
+
+        _logger.LogInformation(
+            "Published SubscriptionChangedEvent for Tenant {TenantId} with status {Status}",
+            subscription.TenantId, status);
+    }
+
     private async Task<Invoice> CreateInvoiceAsync(
         TenantSubscription subscription,
         InvoiceStatus status,
@@ -319,7 +409,6 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             Total = subscription.TotalAmount - subscription.PromotionDiscount,
             Status = status,
             BillingCycle = BillingCycleHelper.ToBillingCycle(subscription.Type),
-            // Gap 8: set on checkout events too
             StripeInvoiceId = stripeInvoiceId,
             LineItems = new List<InvoiceLineItem>
             {
