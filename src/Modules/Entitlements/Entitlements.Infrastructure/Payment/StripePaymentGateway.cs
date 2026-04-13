@@ -42,9 +42,11 @@ public class StripePaymentGateway : IPaymentGateway
             "Creating Stripe checkout session for Subscription {SubscriptionId}, Edition {EditionName}",
             request.SubscriptionId, request.EditionName);
 
+        var isLifetime = request.BillingInterval.Equals("lifetime", StringComparison.OrdinalIgnoreCase);
+
         var options = new Stripe.Checkout.SessionCreateOptions
         {
-            Mode = "subscription",
+            Mode = isLifetime ? "payment" : "subscription",
             CustomerEmail = string.IsNullOrEmpty(request.GatewayCustomerId)
                 ? request.CustomerEmail
                 : null,
@@ -64,7 +66,7 @@ public class StripePaymentGateway : IPaymentGateway
                             Description = $"NEXORA {request.EditionName} Subscription",
                         },
                         UnitAmount = request.AmountInSmallestUnit,
-                        Recurring = new Stripe.Checkout.SessionLineItemPriceDataRecurringOptions
+                        Recurring = isLifetime ? null : new Stripe.Checkout.SessionLineItemPriceDataRecurringOptions
                         {
                             Interval = request.BillingInterval.ToLowerInvariant(),
                         }
@@ -85,6 +87,15 @@ public class StripePaymentGateway : IPaymentGateway
                 ["nexora_edition_id"] = request.EditionId.ToString(),
             },
         };
+
+        // For "payment" mode (Lifetime), we want to generate an invoice automatically
+        if (isLifetime)
+        {
+            options.InvoiceCreation = new Stripe.Checkout.SessionInvoiceCreationOptions
+            {
+                Enabled = true
+            };
+        }
 
         // Apply promotion code if provided
         if (!string.IsNullOrWhiteSpace(request.PromotionCode))
