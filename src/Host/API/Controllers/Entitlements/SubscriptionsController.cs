@@ -58,7 +58,8 @@ public class SubscriptionsController : ControllerBase
             request.ExpiryBehavior,
             request.Currency,
             request.PromoCode,
-            request.PromotionId
+            request.PromotionId,
+            request.SkipPayment
         );
         var result = await _mediator.Send(command, ct);
 

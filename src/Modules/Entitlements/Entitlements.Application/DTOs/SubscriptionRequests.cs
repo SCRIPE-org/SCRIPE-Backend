@@ -27,6 +27,13 @@ public sealed record AssignEditionRequest
 
     /// <summary>Optional promotion ID (for auto-applied promotions selected from UI).</summary>
     public string? PromotionId { get; init; }
+
+    /// <summary>
+    /// When true, skips the payment-gated flow and activates the subscription immediately.
+    /// Use for admin-assisted billing, demos, or manual payment reconciliation.
+    /// Default: false — paid editions require checkout completion.
+    /// </summary>
+    public bool SkipPayment { get; init; } = false;
 }
 
 /// <summary>Request body for changing a tenant's edition.</summary>

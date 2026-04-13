@@ -126,7 +126,7 @@ public sealed class CreateCheckoutSessionCommandHandler
             AmountInSmallestUnit = amountInSmallestUnit,
             Currency = currency.ToString().ToLowerInvariant(),
             BillingInterval = billingInterval,
-            CustomerEmail = request.SendToEmail ?? string.Empty,
+            CustomerEmail = string.IsNullOrWhiteSpace(request.SendToEmail) ? null : request.SendToEmail.Trim(),
             CustomerName = request.TenantName ?? string.Empty,
             GatewayCustomerId = subscription.StripeCustomerId,
             PromotionCode = request.PromoCode,

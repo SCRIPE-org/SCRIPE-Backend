@@ -53,7 +53,7 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
 
         var tenant = await _tenantRepository.GetByIdAsync(
             id,
-            ["ParentTenant", "ChildTenants", "AdminRoles"],
+            ["ParentTenant", "ChildTenants", "AdminRoles.Admin"],
             ct
         );
         if (tenant == null || tenant.IsDeleted)
@@ -89,6 +89,16 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
                 SubscriptionStatus = pricing.SubscriptionStatus,
                 HasOverrideAdjustments = pricing.HasOverrideAdjustments,
             };
+        }
+
+        // Enrich with primary admin email (first active admin)
+        var primaryAdminEmail = tenant.AdminRoles
+            .Where(ar => ar.Admin != null && !ar.Admin.IsDeleted)
+            .Select(ar => ar.Admin.Email)
+            .FirstOrDefault();
+        if (!string.IsNullOrEmpty(primaryAdminEmail))
+        {
+            response = response with { AdminEmail = primaryAdminEmail };
         }
 
         return response;

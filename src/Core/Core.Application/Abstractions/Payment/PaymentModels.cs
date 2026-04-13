@@ -34,7 +34,7 @@ public record CheckoutRequest
     public string BillingInterval { get; init; } = "month";
 
     /// <summary>Customer email address.</summary>
-    public string CustomerEmail { get; init; } = string.Empty;
+    public string? CustomerEmail { get; init; }
 
     /// <summary>Customer display name.</summary>
     public string CustomerName { get; init; } = string.Empty;

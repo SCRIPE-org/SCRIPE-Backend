@@ -17,7 +17,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/account-setup")]
 [BelongsToModule("Auth")]
 [AllowAnonymous]
-[EnableRateLimiting("login")]  // Strict rate limiting to prevent brute-force
+[EnableRateLimiting("Login")]  // Strict rate limiting to prevent brute-force
 public class AccountSetupController : ControllerBase
 {
     private readonly IMediator _mediator;

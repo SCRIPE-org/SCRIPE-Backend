@@ -30,5 +30,7 @@ public sealed record TenantResponse(
     decimal? SubscriptionAmountUsd = null,
     string? SubscriptionBillingCycle = null,
     string? SubscriptionStatus = null,
-    bool HasOverrideAdjustments = false
+    bool HasOverrideAdjustments = false,
+    // ── Admin Info ──
+    string? AdminEmail = null
 );
