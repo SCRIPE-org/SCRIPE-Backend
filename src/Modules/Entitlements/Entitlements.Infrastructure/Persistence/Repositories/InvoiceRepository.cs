@@ -76,11 +76,7 @@ public class InvoiceRepository : IInvoiceRepository
 
     public async Task<int> GetNextSequenceNumberAsync(CancellationToken ct = default)
     {
-        var maxNumber = await _db.Invoices
-            .Where(i => !i.IsDeleted)
-            .MaxAsync(i => (int?)i.Id.GetHashCode(), ct);
-
-        // Use count-based sequencing for simplicity (unique per InvoiceNumber constraint)
+        // Count-based sequencing (unique per InvoiceNumber constraint)
         var count = await _db.Invoices.CountAsync(i => !i.IsDeleted, ct);
         return count + 1;
     }

@@ -2,7 +2,6 @@ using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -12,7 +11,7 @@ namespace API.Controllers;
 /// SECURITY:
 /// - NO [Authorize] attribute — Stripe sends anonymous POSTs
 /// - HMAC signature verification via IPaymentGateway.VerifyWebhookAsync()
-/// - Rate limited to prevent abuse
+/// - Rate limiting NOT applied — Stripe controls webhook delivery rate
 /// - Raw body reading (no model binding) to preserve signature integrity
 /// 
 /// IMPORTANT: This controller MUST return 200 quickly — Stripe will retry on non-2xx.
@@ -20,7 +19,6 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/stripe-webhooks")]
 [BelongsToModule("Entitlements")]
-[EnableRateLimiting("global")]
 public class StripeWebhooksController : ControllerBase
 {
     private readonly ISender _mediator;

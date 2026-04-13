@@ -53,11 +53,14 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         }
 
         if (!string.IsNullOrEmpty(search))
+        {
+            var searchLower = search.ToLower();
             query = query.Where(e =>
-                e.Name.Contains(search)
-                || (e.DisplayNameEn != null && e.DisplayNameEn.Contains(search))
-                || (e.DisplayNameAr != null && e.DisplayNameAr.Contains(search))
+                e.Name.ToLower().Contains(searchLower)
+                || (e.DisplayNameEn != null && e.DisplayNameEn.ToLower().Contains(searchLower))
+                || (e.DisplayNameAr != null && e.DisplayNameAr.ToLower().Contains(searchLower))
             );
+        }
 
         var totalCount = await query.CountAsync(ct);
 

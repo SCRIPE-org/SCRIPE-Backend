@@ -299,6 +299,15 @@ public class StripePaymentGateway : IPaymentGateway
                     foreach (var kvp in session.Metadata)
                         metadata[kvp.Key] = kvp.Value;
                 }
+                // Extract Stripe IDs from the Session object properties
+                if (!string.IsNullOrEmpty(session.CustomerId))
+                    metadata["stripe_customer_id"] = session.CustomerId;
+                if (session.Subscription is Stripe.Subscription sessionSub)
+                    metadata["stripe_subscription_id"] = sessionSub.Id;
+                else if (!string.IsNullOrEmpty(session.SubscriptionId))
+                    metadata["stripe_subscription_id"] = session.SubscriptionId;
+                if (!string.IsNullOrEmpty(session.InvoiceId))
+                    metadata["stripe_invoice_id"] = session.InvoiceId;
             }
             else if (stripeEvent.Data.Object is Invoice invoice)
             {
