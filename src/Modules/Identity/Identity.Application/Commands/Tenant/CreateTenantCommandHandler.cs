@@ -41,6 +41,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
+    private readonly ITenantUrlResolver _urlResolver;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -57,7 +58,8 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         IEmailSender emailSender,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IOptions<TenancySettings> tenancySettings
+        IOptions<TenancySettings> tenancySettings,
+        ITenantUrlResolver urlResolver
     )
     {
         _tenantRepository = tenantRepository;
@@ -75,6 +77,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         _currentUser = currentUser;
         _l = localizer;
         _tenancySettings = tenancySettings.Value;
+        _urlResolver = urlResolver;
     }
 
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -371,9 +374,11 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         if (resolvedParentId.HasValue)
             await _quotaService.OnResourceCreatedAsync(resolvedParentId.Value, "subtenant", ct);
 
-        // === BUILD ACCOUNT SETUP URL ===
-        var frontendBaseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
-        var accountSetupUrl = $"{frontendBaseUrl}/setup-account?token={Uri.EscapeDataString(rawToken)}";
+        // === BUILD ACCOUNT SETUP URL (subdomain-aware: production vs dev) ===
+        // Production: https://acme.nexora.com/setup-account?token=...
+        // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
+        var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
+        var accountSetupUrl = await _urlResolver.GetTenantUrlAsync(tenant.Id, tenant.Code, setupPath, ct);
 
         // === SEND ACCOUNT SETUP EMAIL (fire-and-forget, after commit) ===
         _ = Task.Run(async () =>

@@ -165,6 +165,10 @@ public static class DependencyInjection
             services.AddScoped<IEmailSender, DevEmailSender>();
         }
 
+        // Register Tenant URL Resolver (subdomain-aware URL generation for emails)
+        // Must be in Identity.Infrastructure because it depends on ITenantDomainRepository
+        services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
+
         // Register SMS service (Dev or Prod based on config)
         var smsMode = configuration[$"{SmsSettings.SectionName}:Mode"] ?? "Dev";
         if (smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))

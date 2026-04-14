@@ -4,12 +4,10 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
-using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -24,7 +22,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IEmailSender _emailSender;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly TenancySettings _tenancySettings;
+    private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<ResendAccountSetupEmailCommandHandler> _logger;
 
     public ResendAccountSetupEmailCommandHandler(
@@ -32,7 +30,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
         IIdentityUnitOfWork unitOfWork,
         IEmailSender emailSender,
         IIdEncryptionService idEncryption,
-        IOptions<TenancySettings> tenancySettings,
+        ITenantUrlResolver urlResolver,
         ILogger<ResendAccountSetupEmailCommandHandler> logger
     )
     {
@@ -40,7 +38,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
         _unitOfWork = unitOfWork;
         _emailSender = emailSender;
         _idEncryption = idEncryption;
-        _tenancySettings = tenancySettings.Value;
+        _urlResolver = urlResolver;
         _logger = logger;
     }
 
@@ -94,9 +92,13 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // === BUILD SETUP URL ===
-        var frontendBaseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
-        var accountSetupUrl = $"{frontendBaseUrl}/setup-account?token={Uri.EscapeDataString(rawToken)}";
+        // === BUILD SETUP URL (subdomain-aware: production vs dev) ===
+        // Production: https://acme.nexora.com/setup-account?token=...
+        // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
+        var tenantCode = admin.Tenant?.Code ?? "default";
+        var tenantId = admin.TenantId ?? Guid.Empty;
+        var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
+        var accountSetupUrl = await _urlResolver.GetTenantUrlAsync(tenantId, tenantCode, setupPath, ct);
 
         // === SEND EMAIL (fire-and-forget) ===
         var tenantName = admin.Tenant?.Name ?? "Your Organization";

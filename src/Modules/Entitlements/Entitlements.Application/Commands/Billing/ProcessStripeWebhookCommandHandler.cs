@@ -176,6 +176,20 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             await PublishSubscriptionChangedAsync(subscription, "Active", ct);
         }
 
+        // ── Fire InvoicePaidEvent → triggers welcome email with PDF invoice ──
+        await _publisher.Publish(
+            new DomainEventNotification<InvoicePaidEvent>(
+                new InvoicePaidEvent(
+                    InvoiceId: invoice.Id,
+                    TenantId: subscription.TenantId,
+                    Amount: invoice.Total,
+                    GatewayTransactionId: verification.Metadata.GetValueOrDefault("stripe_transaction_id"),
+                    InvoiceNumber: invoice.InvoiceNumber
+                )
+            ),
+            ct
+        );
+
         return Result.Success();
     }
 
