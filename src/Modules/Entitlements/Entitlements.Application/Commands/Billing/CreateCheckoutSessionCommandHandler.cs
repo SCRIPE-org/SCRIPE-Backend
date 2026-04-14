@@ -220,6 +220,6 @@ public sealed class CreateCheckoutSessionCommandHandler
         }
 
         return Result.Success<CheckoutSessionResponse>(
-            new CheckoutSessionResponse(result.SessionId, result.Url, qrCodeBase64, emailSent));
+            new CheckoutSessionResponse(result.SessionId, result.Url, qrCodeBase64, emailSent, result.ExpiresAt));
     }
 }

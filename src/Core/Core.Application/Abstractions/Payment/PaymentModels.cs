@@ -68,6 +68,9 @@ public record CheckoutSessionResult
 
     /// <summary>Gateway customer ID (may be newly created).</summary>
     public string? GatewayCustomerId { get; init; }
+
+    /// <summary>UTC timestamp when the checkout session expires (L-12).</summary>
+    public DateTime? ExpiresAt { get; init; }
 }
 
 #endregion

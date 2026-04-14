@@ -339,13 +339,132 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     /// <summary>
     /// customer.subscription.updated — Phase 5 will add full sync logic.
     /// </summary>
-    private Task<Result> HandleSubscriptionUpdated(
+    private async Task<Result> HandleSubscriptionUpdated(
         WebhookVerificationResult verification, CancellationToken ct)
     {
         _logger.LogInformation(
-            "customer.subscription.updated received (EventId: {EventId}) — full sync planned for Phase 5",
+            "customer.subscription.updated received (EventId: {EventId})",
             verification.EventId);
-        return Task.FromResult(Result.Success());
+
+        // ── Idempotency: use transaction repo (same pattern as other handlers) ──
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        if (existingTx != null)
+        {
+            _logger.LogInformation("Duplicate subscription.updated event {EventId}, skipping", verification.EventId);
+            return Result.Success();
+        }
+
+        // ── Extract Stripe subscription ID from metadata ──
+        if (!verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId)
+            || string.IsNullOrEmpty(stripeSubId))
+        {
+            _logger.LogWarning("subscription.updated: no stripe_subscription_id in metadata, skipping");
+            return Result.Success();
+        }
+
+        // ── Find local subscription ──
+        var subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
+        if (subscription == null)
+        {
+            _logger.LogWarning(
+                "subscription.updated: No local subscription found for Stripe sub {StripeSubId}",
+                stripeSubId);
+            return Result.Success();
+        }
+
+        // ── Map Stripe status to internal status ──
+        // Stripe sends: incomplete, incomplete_expired, trialing, active, past_due, canceled, unpaid, paused
+        var stripeStatus = verification.Metadata.GetValueOrDefault("stripe_status", "");
+        if (string.IsNullOrEmpty(stripeStatus))
+        {
+            // Try to parse from raw JSON if not in metadata
+            try
+            {
+                using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
+                var root = jsonDoc.RootElement;
+                if (root.TryGetProperty("data", out var data)
+                    && data.TryGetProperty("object", out var obj))
+                {
+                    if (obj.TryGetProperty("status", out var statusProp))
+                    {
+                        stripeStatus = statusProp.GetString() ?? "";
+                    }
+                    // Also check cancel_at_period_end
+                    if (obj.TryGetProperty("cancel_at_period_end", out var cancelProp) && cancelProp.GetBoolean())
+                    {
+                        stripeStatus = "canceling"; // Custom status: will cancel at period end
+                    }
+                }
+            }
+            catch
+            {
+                _logger.LogWarning("subscription.updated: Could not parse Stripe status from raw JSON");
+            }
+        }
+
+        var previousStatus = subscription.Status;
+        var statusChanged = false;
+
+        switch (stripeStatus.ToLowerInvariant())
+        {
+            case "past_due":
+                if (subscription.Status != SubscriptionStatus.PastDue)
+                {
+                    subscription.Status = SubscriptionStatus.PastDue;
+                    subscription.IsActive = true; // Still accessible during grace period
+                    statusChanged = true;
+                }
+                break;
+
+            case "unpaid":
+                if (subscription.Status != SubscriptionStatus.Suspended)
+                {
+                    subscription.Status = SubscriptionStatus.Suspended;
+                    subscription.IsActive = false;
+                    statusChanged = true;
+                }
+                break;
+
+            case "active":
+                if (subscription.Status is SubscriptionStatus.PastDue or SubscriptionStatus.Suspended)
+                {
+                    subscription.Status = SubscriptionStatus.Active;
+                    subscription.IsActive = true;
+                    statusChanged = true;
+                }
+                break;
+
+            case "canceling":
+                // User or admin requested cancel at period end — log it but keep active
+                _logger.LogInformation(
+                    "Subscription {SubId} set to cancel at period end",
+                    subscription.Id);
+                break;
+
+            default:
+                _logger.LogDebug(
+                    "subscription.updated: Unhandled Stripe status '{Status}' for sub {SubId}",
+                    stripeStatus, subscription.Id);
+                break;
+        }
+
+        if (statusChanged)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            _featureCache.InvalidateTenant(subscription.TenantId);
+
+            _logger.LogInformation(
+                "Subscription {SubId} status synced: {OldStatus} → {NewStatus}",
+                subscription.Id, previousStatus, subscription.Status);
+
+            // Publish event for permission sync
+            if (subscription.Status is SubscriptionStatus.Suspended or SubscriptionStatus.PastDue)
+            {
+                await PublishSubscriptionChangedAsync(subscription, subscription.Status.ToString(), ct);
+            }
+        }
+
+        return Result.Success();
     }
 
     private Result HandleUnknownEvent(WebhookVerificationResult verification)

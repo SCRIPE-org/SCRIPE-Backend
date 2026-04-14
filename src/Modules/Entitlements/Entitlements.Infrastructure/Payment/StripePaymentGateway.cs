@@ -115,6 +115,8 @@ public class StripePaymentGateway : IPaymentGateway
                 SessionId = session.Id,
                 Url = session.Url,
                 GatewayCustomerId = session.CustomerId,
+                // L-12: Capture session expiry for frontend countdown timer
+                ExpiresAt = session.ExpiresAt,
             };
         }
         catch (StripeException ex)

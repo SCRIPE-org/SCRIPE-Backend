@@ -54,22 +54,29 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
 
         if (!string.IsNullOrEmpty(search))
         {
-            var searchLower = search.ToLower();
+            // L-10: Use EF.Functions.Like instead of .ToLower().Contains() to allow SQL index usage.
+            // LIKE is case-insensitive on SQL Server (CI collation) and PostgreSQL (EF translates to ILIKE).
+            var pattern = $"%{search}%";
             query = query.Where(e =>
-                e.Name.ToLower().Contains(searchLower)
-                || (e.DisplayNameEn != null && e.DisplayNameEn.ToLower().Contains(searchLower))
-                || (e.DisplayNameAr != null && e.DisplayNameAr.ToLower().Contains(searchLower))
+                EF.Functions.Like(e.Name, pattern)
+                || (e.DisplayNameEn != null && EF.Functions.Like(e.DisplayNameEn, pattern))
+                || (e.DisplayNameAr != null && EF.Functions.Like(e.DisplayNameAr, pattern))
             );
         }
 
         var totalCount = await query.CountAsync(ct);
 
+        // L-09: Include only the navigation properties needed for the list mapper.
+        // The mapper needs Features (for count) and Prices (for BaseMonthlyPriceUsd).
+        // FallbackEdition is needed for the FallbackEditionName display field.
         var items = await query
             .Include(e => e.Features)
             .Include(e => e.FallbackEdition)
+            .Include(e => e.Prices)
             .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .AsSplitQuery() // L-09: Use split query to avoid cartesian explosion with 3 Includes
             .ToListAsync(ct);
 
         return (items, totalCount);

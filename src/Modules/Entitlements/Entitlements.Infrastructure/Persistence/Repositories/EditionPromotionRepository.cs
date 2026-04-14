@@ -79,7 +79,7 @@ public class EditionPromotionRepository : IEditionPromotionRepository
             p =>
                 p.EditionId == editionId
                 && p.PromoCode != null
-                && p.PromoCode.ToLower() == promoCode.ToLower(),
+                && EF.Functions.Like(p.PromoCode, promoCode),
             ct
         );
     }

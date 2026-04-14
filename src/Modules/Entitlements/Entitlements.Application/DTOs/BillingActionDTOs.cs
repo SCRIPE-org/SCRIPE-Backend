@@ -7,7 +7,9 @@ public record CheckoutSessionResponse(
     /// <summary>Base64 data URI of the QR code (null if not requested).</summary>
     string? QrCodeBase64 = null,
     /// <summary>True if a payment link email was sent to the tenant admin.</summary>
-    bool EmailSent = false
+    bool EmailSent = false,
+    /// <summary>UTC timestamp when the checkout session expires (L-12).</summary>
+    DateTime? ExpiresAt = null
 );
 
 /// <summary>Response for creating a Stripe Billing Portal session.</summary>

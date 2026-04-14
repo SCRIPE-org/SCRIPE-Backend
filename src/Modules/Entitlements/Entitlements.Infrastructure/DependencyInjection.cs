@@ -126,6 +126,25 @@ public static class DependencyInjection
             Stripe.StripeConfiguration.ApiKey = stripeKey;
         }
 
+        // L-05: Validate StripeSettings URLs at startup — warn if localhost in non-Development
+        var stripeSection = configuration.GetSection(StripeSettings.SectionName);
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
+        if (!environment.Equals("Development", StringComparison.OrdinalIgnoreCase))
+        {
+            var urlFields = new[] { "SuccessUrl", "CancelUrl", "PortalReturnUrl" };
+            foreach (var field in urlFields)
+            {
+                var url = stripeSection[field];
+                if (!string.IsNullOrEmpty(url) && url.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Use Console.Error since ILogger is not available during DI configuration
+                    Console.Error.WriteLine(
+                        $"[WARNING] Stripe:{field} contains 'localhost' ({url}). " +
+                        $"This should be updated to a production URL in {environment} environment.");
+                }
+            }
+        }
+
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();
 

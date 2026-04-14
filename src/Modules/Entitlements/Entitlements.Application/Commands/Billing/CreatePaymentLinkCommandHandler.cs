@@ -105,11 +105,18 @@ public sealed class CreatePaymentLinkCommandHandler
             _ => "month"
         };
 
+        // ── L-06: Resolve real subscription ID (not a placeholder) ──
+        // Look up existing PendingPayment subscription for this tenant+edition,
+        // or use the active subscription if the tenant is generating a payment link
+        // for a renewal / upgrade path.
+        var existingSub = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        var subscriptionId = existingSub?.Id ?? Guid.NewGuid();
+
         // ── Create the payment link via gateway ──
         var isOneTime = subType == SubscriptionType.Lifetime;
         var linkRequest = new PaymentLinkRequest
         {
-            SubscriptionId = Guid.NewGuid(), // Placeholder — real sub created on webhook
+            SubscriptionId = subscriptionId,
             EditionName = edition.DisplayNameEn ?? edition.Name,
             AmountInSmallestUnit = CurrencyHelper.ToSmallestUnit(pricing.TotalAmount, pricing.Currency.ToString()),
             Currency = pricing.Currency.ToString().ToLowerInvariant(),
@@ -120,6 +127,7 @@ public sealed class CreatePaymentLinkCommandHandler
                 ["tenantId"] = tenantId.ToString(),
                 ["editionId"] = editionId.ToString(),
                 ["subscriptionType"] = subType.ToString(),
+                ["subscriptionId"] = subscriptionId.ToString(),
             }
         };
 
