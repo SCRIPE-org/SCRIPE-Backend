@@ -27,9 +27,7 @@ public class StripePaymentGateway : IPaymentGateway
     {
         _settings = settings.Value;
         _logger = logger;
-
-        // Configure the Stripe SDK with our secret key
-        StripeConfiguration.ApiKey = _settings.SecretKey;
+        // M-05: StripeConfiguration.ApiKey is now set once at startup in DependencyInjection.cs
     }
 
     /// <inheritdoc />
@@ -140,21 +138,27 @@ public class StripePaymentGateway : IPaymentGateway
 
         try
         {
-            // First create a Price object for the payment link
-            var priceService = new PriceService();
-            var price = await priceService.CreateAsync(new PriceCreateOptions
+            var priceOptions = new PriceCreateOptions
             {
                 Currency = request.Currency.ToLowerInvariant(),
                 UnitAmount = request.AmountInSmallestUnit,
-                Recurring = new PriceRecurringOptions
-                {
-                    Interval = request.BillingInterval.ToLowerInvariant(),
-                },
                 ProductData = new PriceProductDataOptions
                 {
                     Name = request.EditionName,
                 },
-            }, cancellationToken: ct);
+            };
+
+            // Only set Recurring for subscription-based pricing (not one-time/lifetime)
+            if (!request.IsOneTime)
+            {
+                priceOptions.Recurring = new PriceRecurringOptions
+                {
+                    Interval = request.BillingInterval.ToLowerInvariant(),
+                };
+            }
+
+            var priceService = new PriceService();
+            var price = await priceService.CreateAsync(priceOptions, cancellationToken: ct);
 
             // Then create the payment link using that price
             var linkService = new PaymentLinkService();

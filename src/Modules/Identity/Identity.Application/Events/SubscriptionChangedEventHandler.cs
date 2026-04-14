@@ -20,6 +20,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly Core.Domain.Abstractions.IUnitOfWork _unitOfWork;
+    private readonly IAdminPermissionCache _permissionCache;
     private readonly ILogger<SubscriptionChangedEventHandler> _logger;
 
     public SubscriptionChangedEventHandler(
@@ -28,6 +29,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
         Core.Domain.Abstractions.IUnitOfWork unitOfWork,
+        IAdminPermissionCache permissionCache,
         ILogger<SubscriptionChangedEventHandler> logger
     )
     {
@@ -36,6 +38,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
         _unitOfWork = unitOfWork;
+        _permissionCache = permissionCache;
         _logger = logger;
     }
 
@@ -88,6 +91,9 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
                 // Also clear super admin role permissions
                 await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
+
+                // H-11: Invalidate admin permission cache so admins reload on next request
+                _permissionCache.InvalidateAll();
                 return;
             }
 
@@ -146,6 +152,9 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
             // Auto-sync super admin role permissions
             await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
+
+            // H-11: Invalidate admin permission cache so admins reload updated permissions
+            _permissionCache.InvalidateAll();
         }
         catch (Exception ex)
         {

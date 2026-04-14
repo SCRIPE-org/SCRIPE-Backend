@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Helpers;
 using Core.Application.Messaging;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
@@ -107,12 +108,14 @@ public sealed class CreateCheckoutSessionCommandHandler
         }
 
         // ── Step 5: Convert to smallest currency unit ───────────────────────
-        var amountInSmallestUnit = (long)(editionPrice.Amount * 100);
+        var currencyCode = currency.ToString();
+        var amountInSmallestUnit = CurrencyHelper.ToSmallestUnit(editionPrice.Amount, currencyCode);
 
         var billingInterval = billingCycle switch
         {
             BillingCycle.Monthly => "month",
             BillingCycle.Yearly => "year",
+            BillingCycle.Lifetime => "lifetime",
             _ => "month"
         };
 

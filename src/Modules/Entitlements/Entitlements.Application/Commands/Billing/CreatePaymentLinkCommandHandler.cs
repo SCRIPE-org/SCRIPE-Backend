@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Helpers;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Domain.Enums;
@@ -105,13 +106,15 @@ public sealed class CreatePaymentLinkCommandHandler
         };
 
         // ── Create the payment link via gateway ──
+        var isOneTime = subType == SubscriptionType.Lifetime;
         var linkRequest = new PaymentLinkRequest
         {
             SubscriptionId = Guid.NewGuid(), // Placeholder — real sub created on webhook
             EditionName = edition.DisplayNameEn ?? edition.Name,
-            AmountInSmallestUnit = (long)(pricing.TotalAmount * 100), // Convert to cents
+            AmountInSmallestUnit = CurrencyHelper.ToSmallestUnit(pricing.TotalAmount, pricing.Currency.ToString()),
             Currency = pricing.Currency.ToString().ToLowerInvariant(),
             BillingInterval = billingInterval,
+            IsOneTime = isOneTime,
             Metadata = new Dictionary<string, string>
             {
                 ["tenantId"] = tenantId.ToString(),

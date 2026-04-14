@@ -1,10 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Messaging;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing;
@@ -21,6 +24,9 @@ public sealed class CancelStripeSubscriptionCommandHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
+    private readonly IEditionRepository _editionRepo;
     private readonly ILogger<CancelStripeSubscriptionCommandHandler> _logger;
 
     public CancelStripeSubscriptionCommandHandler(
@@ -28,12 +34,18 @@ public sealed class CancelStripeSubscriptionCommandHandler
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        IPublisher publisher,
+        IEditionRepository editionRepo,
         ILogger<CancelStripeSubscriptionCommandHandler> logger)
     {
         _paymentGateway = paymentGateway;
         _subscriptionRepo = subscriptionRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _publisher = publisher;
+        _editionRepo = editionRepo;
         _logger = logger;
     }
 
@@ -46,15 +58,15 @@ public sealed class CancelStripeSubscriptionCommandHandler
             return Result.Failure(
                 Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
 
-        // Find subscription with a Stripe subscription ID
+        // Find subscription with a Stripe subscription ID (AsNoTracking — read-only lookup)
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId.Value, ct);
-        var subscription = allSubs
+        var match = allSubs
             .FirstOrDefault(s =>
                 !string.IsNullOrEmpty(s.StripeSubscriptionId)
                 && !s.IsDeleted
                 && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing));
 
-        if (subscription == null)
+        if (match == null)
         {
             return Result.Failure(
                 Error.NotFound("Billing.NoStripeSubscription",
@@ -63,7 +75,7 @@ public sealed class CancelStripeSubscriptionCommandHandler
 
         // Call payment gateway to cancel
         var success = await _paymentGateway.CancelSubscriptionAsync(
-            subscription.StripeSubscriptionId!, request.Immediately, ct);
+            match.StripeSubscriptionId!, request.Immediately, ct);
 
         if (!success)
         {
@@ -72,17 +84,40 @@ public sealed class CancelStripeSubscriptionCommandHandler
                     "Failed to cancel Stripe subscription. Check gateway logs."));
         }
 
-        // If immediate, update our local status
+        // If immediate, re-fetch with tracking and update local status
         if (request.Immediately)
         {
-            subscription.Status = SubscriptionStatus.Canceled;
-            subscription.EndDate = DateTime.UtcNow;
-            await _unitOfWork.SaveChangesAsync(ct);
+            // H-02 fix: Re-fetch with tracking to avoid AsNoTracking silent no-op
+            var tracked = await _subscriptionRepo.GetByIdAsync(match.Id, ct);
+            if (tracked != null)
+            {
+                tracked.Status = SubscriptionStatus.Canceled;
+                tracked.IsActive = false;
+                tracked.EndDate = DateTime.UtcNow;
+                await _unitOfWork.SaveChangesAsync(ct);
+
+                // M-01 fix: Revoke permissions on immediate cancel
+                _featureCache.InvalidateTenant(tenantId.Value);
+                await _publisher.Publish(
+                    new DomainEventNotification<SubscriptionChangedEvent>(
+                        new SubscriptionChangedEvent(
+                            TenantId: tenantId.Value,
+                            EditionId: null,
+                            EditionName: null,
+                            EndDate: DateTime.UtcNow,
+                            EffectiveFeatures: new Dictionary<string, string>(),
+                            SubscriptionStatus: "Canceled",
+                            BundleExpansions: null
+                        )
+                    ),
+                    ct
+                );
+            }
         }
 
         _logger.LogInformation(
             "Stripe subscription {StripeSubId} canceled for Tenant {TenantId} (immediate: {Immediately})",
-            subscription.StripeSubscriptionId, tenantId.Value, request.Immediately);
+            match.StripeSubscriptionId, tenantId.Value, request.Immediately);
 
         return Result.Success();
     }

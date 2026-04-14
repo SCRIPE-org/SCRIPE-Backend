@@ -119,6 +119,13 @@ public static class DependencyInjection
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
         services.AddScoped<IPaymentGateway, StripePaymentGateway>();
 
+        // M-05: Set Stripe API key once at startup (thread-safe) instead of per-instance in constructor
+        var stripeKey = configuration.GetSection(StripeSettings.SectionName)["SecretKey"];
+        if (!string.IsNullOrWhiteSpace(stripeKey))
+        {
+            Stripe.StripeConfiguration.ApiKey = stripeKey;
+        }
+
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();
 

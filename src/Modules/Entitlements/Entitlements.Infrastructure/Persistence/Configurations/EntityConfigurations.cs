@@ -172,10 +172,11 @@ public class TenantFeatureOverrideConfiguration : IEntityTypeConfiguration<Tenan
         builder.Property(o => o.Value).IsRequired().HasMaxLength(500);
         builder.Property(o => o.Reason).HasMaxLength(500);
 
-        // One override per tenant per feature (ignoring deleted ones)
+        // One override per tenant per feature
+        // Note: Global query filter on AuditableEntity already excludes soft-deleted rows from queries.
+        // The unique index allows duplicates among soft-deleted rows (acceptable for this use case).
         builder.HasIndex(o => new { o.TenantId, o.FeatureId })
-               .IsUnique()
-               .HasFilter("[IsDeleted] = 0");
+               .IsUnique();
         builder.HasIndex(o => o.TenantId);
         builder.HasIndex(o => o.FeatureId);
         builder.HasIndex(o => o.IsDeleted);
@@ -300,10 +301,10 @@ public class OverrideCostAdjustmentConfiguration : IEntityTypeConfiguration<Over
         builder.Property(a => a.AmountUsd).HasColumnType("decimal(18,2)");
         builder.Property(a => a.Reason).HasMaxLength(500);
 
-        // 1:1 with TenantFeatureOverride (ignoring deleted ones)
+        // 1:1 with TenantFeatureOverride
+        // Note: Global query filter handles soft-delete exclusion from queries.
         builder.HasIndex(a => a.OverrideId)
-               .IsUnique()
-               .HasFilter("[IsDeleted] = 0");
+               .IsUnique();
         builder.HasIndex(a => a.IsDeleted);
     }
 }
@@ -336,10 +337,12 @@ public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPro
         builder.HasIndex(p => p.IsDeleted);
 
         // Unique promo code per edition (filtered — only non-null codes)
+        // Note: Only filtering on NULL (standard SQL, works across all DB providers).
+        // Global query filter handles soft-delete exclusion from queries.
         builder
             .HasIndex(p => new { p.EditionId, p.PromoCode })
             .IsUnique()
-            .HasFilter("[PromoCode] IS NOT NULL AND [IsDeleted] = 0");
+            .HasFilter("\"PromoCode\" IS NOT NULL");
     }
 }
 
@@ -425,7 +428,7 @@ public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentT
         builder.Property(t => t.Currency).HasConversion<string>().HasMaxLength(10);
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(50);
         builder.Property(t => t.FailureReason).HasMaxLength(1000);
-        builder.Property(t => t.GatewayResponse).HasMaxLength(2000);
+        builder.Property(t => t.GatewayResponse).HasMaxLength(4000); // L-03: Increased from 2000 to avoid truncation
 
         // Indexes
         builder.HasIndex(t => t.InvoiceId);

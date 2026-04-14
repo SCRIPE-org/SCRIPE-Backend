@@ -150,6 +150,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         if (subscription.Status == SubscriptionStatus.PendingPayment)
         {
             subscription.Status = SubscriptionStatus.Active;
+            subscription.IsActive = true; // M-03 fix: Ensure IsActive is set
             subscription.StartDate = DateTime.UtcNow;
             wasActivated = true;
             _logger.LogInformation(
@@ -212,8 +213,11 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             return Result.Success();
         }
 
+        // M-04 fix: Track pre-mutation state to avoid firing redundant events on normal renewals
+        var wasPastDue = subscription.Status == SubscriptionStatus.PastDue;
+
         // If subscription was PastDue and payment succeeded, restore to Active
-        if (subscription.Status == SubscriptionStatus.PastDue)
+        if (wasPastDue)
         {
             subscription.Status = SubscriptionStatus.Active;
             subscription.GracePeriodEndsAt = null;
@@ -230,8 +234,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Re-grant full permissions if restored from PastDue
-        if (subscription.Status == SubscriptionStatus.Active)
+        // Only re-grant permissions if restored from PastDue (not on every renewal)
+        if (wasPastDue)
         {
             _featureCache.InvalidateTenant(subscription.TenantId);
             await PublishSubscriptionChangedAsync(subscription, "Active", ct);
@@ -258,6 +262,17 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         {
             _logger.LogWarning(
                 "No subscription found for invoice.payment_failed (EventId: {EventId})",
+                verification.EventId);
+            return Result.Success();
+        }
+
+        // H-05 fix: Idempotency guard — prevent duplicate records on Stripe retries
+        var existingTransaction = await _invoiceRepo.GetByStripeInvoiceIdAsync(
+            verification.Metadata.GetValueOrDefault("stripe_invoice_id") ?? verification.EventId, ct);
+        if (existingTransaction != null)
+        {
+            _logger.LogInformation(
+                "Duplicate invoice.payment_failed event skipped (EventId: {EventId})",
                 verification.EventId);
             return Result.Success();
         }
@@ -306,6 +321,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             return Result.Success();
 
         subscription.Status = SubscriptionStatus.Canceled;
+        subscription.IsActive = false; // L-01 fix: Ensure IsActive tracks status
         subscription.EndDate = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -406,7 +422,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             SubTotal = subscription.TotalAmount,
             DiscountAmount = subscription.PromotionDiscount,
             TaxAmount = 0m,
-            Total = subscription.TotalAmount - subscription.PromotionDiscount,
+            Total = Math.Max(0m, subscription.TotalAmount - subscription.PromotionDiscount), // L-02: Guard against negative totals
             Status = status,
             BillingCycle = BillingCycleHelper.ToBillingCycle(subscription.Type),
             StripeInvoiceId = stripeInvoiceId,

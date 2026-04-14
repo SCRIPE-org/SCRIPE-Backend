@@ -91,8 +91,11 @@ public record PaymentLinkRequest
     /// <summary>ISO 4217 currency code.</summary>
     public string Currency { get; init; } = "usd";
 
-    /// <summary>Billing interval: "month", "year".</summary>
+    /// <summary>Billing interval: "month", "year", "one_time".</summary>
     public string BillingInterval { get; init; } = "month";
+
+    /// <summary>True for one-time/lifetime payments (no recurring billing).</summary>
+    public bool IsOneTime { get; init; }
 
     /// <summary>Arbitrary key-value metadata.</summary>
     public Dictionary<string, string> Metadata { get; init; } = new();

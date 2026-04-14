@@ -68,11 +68,16 @@ public class EditionPriceRepository : IEditionPriceRepository
 
     public async Task DeleteByEditionAsync(Guid editionId, CancellationToken ct = default)
     {
+        // L-08 fix: Soft-delete instead of hard delete to maintain audit trail
         var prices = await _context
             .EditionPrices
             .Where(new EditionPriceByEditionSpec(editionId))
             .ToListAsync(ct);
 
-        _context.EditionPrices.RemoveRange(prices);
+        foreach (var price in prices)
+        {
+            price.IsDeleted = true;
+            price.DeletedAt = DateTime.UtcNow;
+        }
     }
 }

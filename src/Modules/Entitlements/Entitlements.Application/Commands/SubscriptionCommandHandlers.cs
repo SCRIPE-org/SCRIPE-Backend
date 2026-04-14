@@ -805,7 +805,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                     );
             }
 
-            if (promo.FirstTimeOnly || true) // B8: single query for both checks
+            if (promo.FirstTimeOnly) // B8: single query for both checks
             {
                 var promoHistory = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
 
@@ -855,10 +855,14 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             TenantId = tenantId,
             EditionId = newEditionId,
             Type = request.NewType,
-            Status =
-                request.NewType == SubscriptionType.Trial
-                    ? SubscriptionStatus.Trialing
-                    : SubscriptionStatus.Active,
+            Status = request.NewType switch
+            {
+                SubscriptionType.Trial => SubscriptionStatus.Trialing,
+                // Free editions (zero amount) are immediately Active
+                _ when pricing.TotalAmount <= 0 => SubscriptionStatus.Active,
+                // Paid plans require payment confirmation before activation
+                _ => SubscriptionStatus.PendingPayment,
+            },
             StartDate = DateTime.UtcNow,
             EndDate = calculatedEndDate,
             TrialEndsAt = request.NewType == SubscriptionType.Trial ? calculatedEndDate : null,
@@ -866,7 +870,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 calculatedEndDate.HasValue && newEdition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(newEdition.GracePeriodDays)
                     : null,
-            IsActive = true,
+            IsActive = request.NewType == SubscriptionType.Trial || pricing.TotalAmount <= 0,
             // ── Pricing fields ──
             Currency = pricing.Currency,
             BaseAmount = pricing.BaseAmount,
@@ -910,30 +914,34 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         // Invalidate feature cache
         _featureCache.InvalidateTenant(tenantId);
 
-        // Publish event to sync permissions
-        var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEdition.Id, ct);
-        var editionFeatures = newEditionWithFeatures?.Features ?? new List<EditionFeature>();
+        // Publish event to sync permissions — ONLY if subscription is immediately active
+        // PendingPayment subscriptions will get their permissions granted via webhook after payment
         var effectiveFeatures = new Dictionary<string, string>();
-        foreach (var ef in editionFeatures)
+        if (newSubscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
         {
-            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                effectiveFeatures[ef.Feature.Name] = ef.Value;
-        }
+            var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEdition.Id, ct);
+            var editionFeatures = newEditionWithFeatures?.Features ?? new List<EditionFeature>();
+            foreach (var ef in editionFeatures)
+            {
+                if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                    effectiveFeatures[ef.Feature.Name] = ef.Value;
+            }
 
-        await _publisher.Publish(
-            new DomainEventNotification<SubscriptionChangedEvent>(
-                new SubscriptionChangedEvent(
-                    TenantId: tenantId,
-                    EditionId: newEdition.Id,
-                    EditionName: newEdition.Name,
-                    EndDate: newSubscription.EndDate,
-                    EffectiveFeatures: effectiveFeatures,
-                    AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
-                    BundleExpansions: null
-                )
-            ),
-            ct
-        );
+            await _publisher.Publish(
+                new DomainEventNotification<SubscriptionChangedEvent>(
+                    new SubscriptionChangedEvent(
+                        TenantId: tenantId,
+                        EditionId: newEdition.Id,
+                        EditionName: newEdition.Name,
+                        EndDate: newSubscription.EndDate,
+                        EffectiveFeatures: effectiveFeatures,
+                        AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                        BundleExpansions: null
+                    )
+                ),
+                ct
+            );
+        }
 
         // If there was no active subscription (reassigning after cancel/expiry),
         // publish a Resume event to reactivate the tenant and all its admins
@@ -1180,9 +1188,13 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
             ct
         );
 
-        // Convert: new type, new dates calculated from NOW, status becomes Active
+        // Convert: new type, new dates calculated from NOW
+        // Paid plans require payment confirmation; free plans are immediately Active
         tracked.Type = request.NewType;
-        tracked.Status = SubscriptionStatus.Active;
+        tracked.Status = pricing.TotalAmount <= 0
+            ? SubscriptionStatus.Active
+            : SubscriptionStatus.PendingPayment;
+        tracked.IsActive = pricing.TotalAmount <= 0; // Only active if free
         tracked.StartDate = DateTime.UtcNow; // Restart the clock
         tracked.EndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
         tracked.TrialEndsAt = null; // Clear trial marker
