@@ -1,27 +1,28 @@
 using System.Net;
-using System.Text;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Domain.Interfaces;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 
 namespace Entitlements.Application.Queries;
 
 /// <summary>
-/// Handler for GetInvoicePdfQuery — generates a simple HTML-to-PDF invoice.
-///
-/// Uses a server-side HTML template rendered to PDF bytes.
-/// If a real PDF library (QuestPDF, iTextSharp, etc.) is added later,
-/// this handler is the single place to swap the implementation.
-///
-/// SECURITY: All user-controlled fields (InvoiceNumber, Description, Notes, Currency)
-/// are HTML-encoded via WebUtility.HtmlEncode() to prevent HTML/XSS injection (OWASP A03).
+/// Handler for GetInvoicePdfQuery — generates a real PDF invoice using QuestPDF.
 /// </summary>
 public sealed class GetInvoicePdfQueryHandler : IQueryHandler<GetInvoicePdfQuery, byte[]>
 {
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly IIdEncryptionService _idEncryption;
+
+    static GetInvoicePdfQueryHandler()
+    {
+        // Set Community license for QuestPDF
+        QuestPDF.Settings.License = LicenseType.Community;
+    }
 
     public GetInvoicePdfQueryHandler(
         IInvoiceRepository invoiceRepo,
@@ -41,98 +42,127 @@ public sealed class GetInvoicePdfQueryHandler : IQueryHandler<GetInvoicePdfQuery
         if (invoice == null || invoice.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
 
-        // ── Build HTML invoice (all user fields HTML-encoded for security) ──
-        var sb = new StringBuilder();
-        sb.AppendLine("<!DOCTYPE html><html><head><meta charset='utf-8'/>");
-        sb.AppendLine("<style>");
-        sb.AppendLine("body{font-family:'Segoe UI',Arial,sans-serif;margin:40px;color:#1a1a2e;}");
-        sb.AppendLine("h1{color:#0f3460;border-bottom:3px solid #e94560;padding-bottom:10px;}");
-        sb.AppendLine("table{width:100%;border-collapse:collapse;margin-top:20px;}");
-        sb.AppendLine("th{background:#0f3460;color:white;padding:12px;text-align:left;}");
-        sb.AppendLine("td{padding:10px;border-bottom:1px solid #eee;}");
-        sb.AppendLine("tr:nth-child(even){background:#f8f9fa;}");
-        sb.AppendLine(".total-row{font-weight:bold;font-size:1.1em;background:#e8f4f8!important;}");
-        sb.AppendLine(".header-info{display:flex;justify-content:space-between;margin-bottom:20px;}");
-        sb.AppendLine(".meta{color:#666;font-size:0.9em;}");
-        sb.AppendLine(".amount{text-align:right;}");
-        sb.AppendLine(".badge{display:inline-block;padding:4px 12px;border-radius:12px;font-size:0.85em;font-weight:600;}");
-        sb.AppendLine(".badge-paid{background:#d4edda;color:#155724;}");
-        sb.AppendLine(".badge-pending{background:#fff3cd;color:#856404;}");
-        sb.AppendLine(".badge-overdue{background:#f8d7da;color:#721c24;}");
-        sb.AppendLine("</style></head><body>");
-
-        // Header — ENCODE invoice number (user-visible, could be custom)
-        var safeInvoiceNumber = WebUtility.HtmlEncode(invoice.InvoiceNumber);
-        sb.AppendLine($"<h1>Invoice #{safeInvoiceNumber}</h1>");
-        sb.AppendLine("<div class='header-info'>");
-        sb.AppendLine($"<div><p class='meta'>Date: {invoice.CreatedAt:yyyy-MM-dd}</p>");
-        sb.AppendLine($"<p class='meta'>Due: {invoice.DueDate:yyyy-MM-dd}</p>");
-        if (invoice.PaidAt.HasValue)
-            sb.AppendLine($"<p class='meta'>Paid: {invoice.PaidAt.Value:yyyy-MM-dd}</p>");
-        sb.AppendLine("</div>");
-
-        var statusText = invoice.Status.ToString();
-        var badgeClass = statusText switch
+        var pdfBytes = Document.Create(container =>
         {
-            "Paid" => "badge-paid",
-            "Overdue" => "badge-overdue",
-            _ => "badge-pending"
-        };
-        sb.AppendLine($"<div><span class='badge {badgeClass}'>{WebUtility.HtmlEncode(statusText)}</span></div>");
-        sb.AppendLine("</div>");
-
-        // Billing cycle — ENCODE currency (user-selectable)
-        var safeCurrency = WebUtility.HtmlEncode(invoice.Currency.ToString());
-        var safeBillingCycle = WebUtility.HtmlEncode(invoice.BillingCycle.ToString());
-        sb.AppendLine($"<p class='meta'>Billing Cycle: {safeBillingCycle} &middot; Currency: {safeCurrency}</p>");
-
-        // Line items table
-        sb.AppendLine("<table>");
-        sb.AppendLine("<thead><tr><th>Description</th><th class='amount'>Qty</th><th class='amount'>Unit Price</th><th class='amount'>Total</th></tr></thead>");
-        sb.AppendLine("<tbody>");
-
-        if (invoice.LineItems is { Count: > 0 })
-        {
-            foreach (var item in invoice.LineItems)
+            container.Page(page =>
             {
-                // ENCODE description — this is the most critical field (user-writable)
-                var safeDesc = WebUtility.HtmlEncode(item.Description);
-                sb.AppendLine($"<tr><td>{safeDesc}</td><td class='amount'>{item.Quantity}</td><td class='amount'>{item.UnitPrice:N2}</td><td class='amount'>{item.Total:N2}</td></tr>");
-            }
-        }
-        else
-        {
-            sb.AppendLine($"<tr><td>Subscription</td><td class='amount'>1</td><td class='amount'>{invoice.Total:N2}</td><td class='amount'>{invoice.Total:N2}</td></tr>");
-        }
+                page.Size(PageSizes.A4);
+                page.Margin(2, Unit.Centimetre);
+                page.PageColor(Colors.White);
+                page.DefaultTextStyle(x => x.FontSize(11));
 
-        sb.AppendLine("</tbody>");
-
-        // Totals
-        sb.AppendLine("<tfoot>");
-        sb.AppendLine($"<tr><td colspan='3' class='amount'>Subtotal</td><td class='amount'>{invoice.SubTotal:N2}</td></tr>");
-        if (invoice.DiscountAmount > 0)
-            sb.AppendLine($"<tr><td colspan='3' class='amount'>Discount</td><td class='amount'>-{invoice.DiscountAmount:N2}</td></tr>");
-        if (invoice.TaxAmount > 0)
-            sb.AppendLine($"<tr><td colspan='3' class='amount'>Tax</td><td class='amount'>{invoice.TaxAmount:N2}</td></tr>");
-        sb.AppendLine($"<tr class='total-row'><td colspan='3' class='amount'>Total ({safeCurrency})</td><td class='amount'>{invoice.Total:N2}</td></tr>");
-        sb.AppendLine("</tfoot></table>");
-
-        // Notes — ENCODE notes (admin-writable free-text field)
-        if (!string.IsNullOrWhiteSpace(invoice.Notes))
-        {
-            var safeNotes = WebUtility.HtmlEncode(invoice.Notes);
-            sb.AppendLine($"<p style='margin-top:20px;color:#666;'><em>Notes: {safeNotes}</em></p>");
-        }
-
-        sb.AppendLine("<hr style='margin-top:40px;border:none;border-top:1px solid #ddd;'/>");
-        sb.AppendLine("<p style='text-align:center;color:#999;font-size:0.8em;'>Generated by NEXORA Billing Engine</p>");
-        sb.AppendLine("</body></html>");
-
-        // Return UTF-8 encoded HTML as a downloadable "PDF"
-        // In production, swap this with a real HTML→PDF renderer (QuestPDF, Puppeteer, wkhtmltopdf)
-        var pdfBytes = Encoding.UTF8.GetBytes(sb.ToString());
+                page.Header().Element(c => ComposeHeader(c, invoice!));
+                page.Content().Element(c => ComposeContent(c, invoice!));
+                page.Footer().Element(c => ComposeFooter(c));
+            });
+        }).GeneratePdf();
 
         return pdfBytes;
+    }
+
+    private void ComposeHeader(IContainer container, Entitlements.Domain.Entities.Invoice invoice)
+    {
+        container.Row(row =>
+        {
+            row.RelativeItem().Column(column =>
+            {
+                column.Item().Text($"Invoice #{invoice.InvoiceNumber}").FontSize(20).SemiBold().FontColor(Colors.Blue.Darken2);
+                column.Item().Text(text =>
+                {
+                    text.Span("Date: ").SemiBold();
+                    text.Span($"{invoice.CreatedAt:yyyy-MM-dd}");
+                });
+                column.Item().Text(text =>
+                {
+                    text.Span("Due: ").SemiBold();
+                    text.Span($"{invoice.DueDate:yyyy-MM-dd}");
+                });
+            });
+
+            row.ConstantItem(100).AlignRight().Column(column =>
+            {
+                var color = invoice.Status.ToString() switch
+                {
+                    "Paid" => Colors.Green.Darken2,
+                    "Overdue" => Colors.Red.Darken2,
+                    _ => Colors.Orange.Darken2
+                };
+                column.Item().Text(invoice.Status.ToString()).FontSize(14).SemiBold().FontColor(color);
+            });
+        });
+    }
+
+    private void ComposeContent(IContainer container, Entitlements.Domain.Entities.Invoice invoice)
+    {
+        container.PaddingVertical(1, Unit.Centimetre).Column(column =>
+        {
+            column.Spacing(5);
+
+            column.Item().Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.RelativeColumn(3);
+                    columns.RelativeColumn();
+                    columns.RelativeColumn();
+                    columns.RelativeColumn();
+                });
+
+                table.Header(header =>
+                {
+                    header.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).PaddingBottom(5).Text("Description").SemiBold();
+                    header.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).PaddingBottom(5).AlignRight().Text("Qty").SemiBold();
+                    header.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).PaddingBottom(5).AlignRight().Text("Unit Price").SemiBold();
+                    header.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten2).PaddingBottom(5).AlignRight().Text("Total").SemiBold();
+                });
+
+                if (invoice.LineItems is { Count: > 0 })
+                {
+                    foreach (var item in invoice.LineItems)
+                    {
+                        table.Cell().PaddingBottom(5).Text(item.Description);
+                        table.Cell().PaddingBottom(5).AlignRight().Text(item.Quantity.ToString());
+                        table.Cell().PaddingBottom(5).AlignRight().Text($"{item.UnitPrice:N2}");
+                        table.Cell().PaddingBottom(5).AlignRight().Text($"{item.Total:N2}");
+                    }
+                }
+                else
+                {
+                    table.Cell().PaddingBottom(5).Text("Subscription");
+                    table.Cell().PaddingBottom(5).AlignRight().Text("1");
+                    table.Cell().PaddingBottom(5).AlignRight().Text($"{invoice.Total:N2}");
+                    table.Cell().PaddingBottom(5).AlignRight().Text($"{invoice.Total:N2}");
+                }
+            });
+
+            column.Item().PaddingTop(15).AlignRight().Column(subColumn =>
+            {
+                subColumn.Item().Text($"Subtotal: {invoice.SubTotal:N2}");
+                if (invoice.DiscountAmount > 0)
+                    subColumn.Item().Text($"Discount: -{invoice.DiscountAmount:N2}").FontColor(Colors.Red.Medium);
+                if (invoice.TaxAmount > 0)
+                    subColumn.Item().Text($"Tax: {invoice.TaxAmount:N2}");
+                subColumn.Item().PaddingTop(5).Text($"Total ({invoice.Currency}): {invoice.Total:N2}").FontSize(14).SemiBold();
+            });
+
+            if (!string.IsNullOrWhiteSpace(invoice.Notes))
+            {
+                column.Item().PaddingTop(25).Text("Notes:").SemiBold();
+                column.Item().Text(invoice.Notes);
+            }
+        });
+    }
+
+    private void ComposeFooter(IContainer container)
+    {
+        container.AlignCenter().Text(x =>
+        {
+            x.Span("Page ");
+            x.CurrentPageNumber();
+            x.Span(" of ");
+            x.TotalPages();
+            x.Span("  •  Generated by NEXORA Billing Engine").FontSize(9).FontColor(Colors.Grey.Medium);
+        });
     }
 }
 

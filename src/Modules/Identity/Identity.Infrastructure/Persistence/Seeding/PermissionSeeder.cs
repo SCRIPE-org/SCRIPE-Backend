@@ -1387,6 +1387,17 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.Billing.Enabled"
             ),
+            P(
+                "invoices",
+                "manage",
+                "Download, send, or manage tenant invoices.",
+                "تنزيل أو إرسال أو إدارة فواتير المستأجر.",
+                "Billing Management",
+                "Manage Invoices",
+                "إدارة الفواتير",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
         };
 
     // ── Helper ──

@@ -22,5 +22,7 @@ public sealed record AdminListResponse(
     IReadOnlyList<string> GroupNamesEn,
     IReadOnlyList<string> GroupNamesAr,
     string? Notes = null,
-    bool CanModify = true
+    bool CanModify = true,
+    bool IsAccountActivated = true,
+    bool IsProtected = false
 );

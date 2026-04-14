@@ -67,6 +67,7 @@ public class AdminMappingProfile : Profile
                         src.Tenant?.Name,
                         src.IsSuperAdmin,
                         src.IsProtected,
+                        src.IsAccountActivated,
                         src.IsTwoFactorEnabled,
                         // Count remaining backup codes from JSON
                         string.IsNullOrEmpty(src.BackupCodesJson)
@@ -128,7 +129,10 @@ public class AdminMappingProfile : Profile
                         src.AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
                             .Select(aug => aug.UserGroup!.NameAr)
                             .ToList(),
-                        src.Notes
+                        src.Notes,
+                        CanModify: true,
+                        IsAccountActivated: src.IsAccountActivated,
+                        IsProtected: src.IsProtected
                     )
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<AdminIdResolver>())

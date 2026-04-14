@@ -180,16 +180,9 @@ public sealed class SmtpEmailSender : IEmailSender
         var amount = data.TryGetValue("Amount", out var am) ? am : "—";
         var currency = data.TryGetValue("Currency", out var cu) ? cu : "USD";
         var billingCycle = data.TryGetValue("BillingCycle", out var bc) ? bc : "Monthly";
-        var hasQrCode = data.TryGetValue("QrCodeDataUri", out var qrUri) && !string.IsNullOrEmpty(qrUri);
-
-        var qrSection = hasQrCode
-            ? $"""
-              <div style="text-align: center; margin: 24px 0 0;">
-                <p style="color: #6b7280; font-size: 13px; margin: 0 0 12px;">Or scan this QR code to pay:</p>
-                <img src="{qrUri}" alt="Payment QR Code" style="width: 180px; height: 180px; border: 1px solid #e5e7eb; border-radius: 8px;" />
-              </div>
-              """
-            : "";
+        // Note: QR code is intentionally NOT included in email templates.
+        // Base64 data URIs are blocked by Gmail, Outlook, Apple Mail, and most clients.
+        // QR codes are still available via the API response for in-app display.
 
         return (
             $"Complete your payment — {editionName}",
@@ -232,9 +225,6 @@ public sealed class SmtpEmailSender : IEmailSender
                   <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; margin: 0 0 16px;">
                     <p style="color: #6b7280; font-size: 12px; margin: 0 0 4px;">If the button doesn't work, copy this link:</p>
                     <p style="color: #6366f1; font-size: 11px; margin: 0; word-break: break-all;">{paymentUrl}</p>
-                  </div>
-
-                  {qrSection}
                 </div>
                 <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
                   <p style="color: #9ca3af; font-size: 12px; margin: 0;">This is an automated payment notification from NEXORA. If you didn't expect this email, please contact your administrator.</p>
