@@ -17,6 +17,7 @@ public class BillingMappingProfile : Profile
             .ConstructUsing((src, ctx) => new InvoiceResponse(
                 ctx.Mapper.Map<string>(src.Id),
                 ctx.Mapper.Map<string>(src.TenantId),
+                string.Empty, // TenantName — injected by query handler after mapping
                 src.SubscriptionId.HasValue ? ctx.Mapper.Map<string>(src.SubscriptionId.Value) : null,
                 src.InvoiceNumber,
                 src.Currency.ToString(),
@@ -59,22 +60,8 @@ public class BillingMappingProfile : Profile
             .ForMember(d => d.TenantId, opt => opt.MapFrom<InvoiceTenantIdResolver>())
             .ForMember(d => d.SubscriptionId, opt => opt.MapFrom<InvoiceSubscriptionIdResolver>());
 
-        // ── Invoice → InvoiceListResponse ──
-        CreateMap<Invoice, InvoiceListResponse>()
-            .ConstructUsing((src, ctx) => new InvoiceListResponse(
-                ctx.Mapper.Map<string>(src.Id),
-                ctx.Mapper.Map<string>(src.TenantId),
-                src.InvoiceNumber,
-                src.Currency.ToString(),
-                src.Total,
-                src.Status.ToString(),
-                src.DueDate,
-                src.PaidAt,
-                src.BillingCycle.ToString(),
-                src.CreatedAt
-            ))
-            .ForMember(d => d.Id, opt => opt.MapFrom<InvoiceIdResolver>())
-            .ForMember(d => d.TenantId, opt => opt.MapFrom<InvoiceTenantIdResolver>());
+        // InvoiceListResponse is constructed manually in GetInvoicesQueryHandler
+        // (requires cross-entity tenant name resolution that AutoMapper can't do)
 
         // ── PaymentTransaction → PaymentTransactionResponse (standalone, for transactions list) ──
         CreateMap<PaymentTransaction, PaymentTransactionResponse>()

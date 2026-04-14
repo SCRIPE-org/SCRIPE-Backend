@@ -4,6 +4,7 @@ namespace Entitlements.Application.DTOs;
 public record InvoiceResponse(
     string Id,
     string TenantId,
+    string TenantName,
     string? SubscriptionId,
     string InvoiceNumber,
     string Currency,
@@ -27,6 +28,7 @@ public record InvoiceResponse(
 public record InvoiceListResponse(
     string Id,
     string TenantId,
+    string TenantName,
     string InvoiceNumber,
     string Currency,
     decimal Total,

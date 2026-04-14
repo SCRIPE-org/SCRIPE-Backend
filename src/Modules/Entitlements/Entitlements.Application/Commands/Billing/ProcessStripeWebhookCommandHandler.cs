@@ -6,6 +6,7 @@ using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -233,6 +234,20 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             TransactionStatus.Succeeded, verification, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // ── Publish InvoicePaidEvent for email notification ──
+        await _publisher.Publish(
+            new DomainEventNotification<InvoicePaidEvent>(
+                new InvoicePaidEvent(
+                    InvoiceId: invoice.Id,
+                    TenantId: subscription.TenantId,
+                    Amount: invoice.Total,
+                    GatewayTransactionId: verification.Metadata.GetValueOrDefault("stripe_transaction_id"),
+                    InvoiceNumber: invoice.InvoiceNumber
+                )
+            ),
+            ct
+        );
 
         // Only re-grant permissions if restored from PastDue (not on every renewal)
         if (wasPastDue)

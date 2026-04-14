@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Billing;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
 using MediatR;
@@ -105,4 +106,28 @@ public class InvoicesController : ControllerBase
 
         return File(result.Value, "application/pdf", $"invoice-{id}.pdf");
     }
+
+    /// <summary>
+    /// Send (or re-send) an invoice email to the tenant admin with PDF attachment.
+    /// </summary>
+    [HttpPost("{id}/send-email")]
+    [PermissionRequired("invoices.manage")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SendInvoiceEmail(
+        string id,
+        [FromBody] SendInvoiceEmailRequest? request = null,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(
+            new SendInvoiceEmailCommand(id, request?.OverrideEmail), ct);
+
+        return result.IsSuccess
+            ? Ok(new { message = "Invoice email sent successfully." })
+            : BadRequest(new { error = result.Error.Message });
+    }
 }
+
+/// <summary>Optional request body for send-email endpoint.</summary>
+public record SendInvoiceEmailRequest(string? OverrideEmail = null);

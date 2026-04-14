@@ -15,7 +15,8 @@ public record InvoicePaidEvent(
     Guid InvoiceId,
     Guid TenantId,
     decimal Amount,
-    string? GatewayTransactionId
+    string? GatewayTransactionId,
+    string InvoiceNumber
 ) : DomainEvent;
 
 /// <summary>Raised when a payment attempt fails.</summary>
