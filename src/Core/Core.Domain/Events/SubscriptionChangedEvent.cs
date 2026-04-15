@@ -22,7 +22,7 @@ public sealed record SubscriptionChangedEvent(
     /// True when this event represents a revocation (e.g., canceled, expired) — handler should
     /// remove permissions rather than grant them.
     /// </summary>
-    public bool IsRevocation => SubscriptionStatus is "Canceled" or "Expired" or "PendingPayment";
+    public bool IsRevocation => SubscriptionStatus is "Canceled" or "Expired" or "PendingPayment" or "Suspended";
 };
 
 /// <summary>

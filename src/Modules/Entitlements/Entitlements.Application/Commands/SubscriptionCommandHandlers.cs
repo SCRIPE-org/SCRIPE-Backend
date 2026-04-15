@@ -1472,6 +1472,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                     EditionName: null,
                     EndDate: null,
                     EffectiveFeatures: new Dictionary<string, string>(),
+                    SubscriptionStatus: "Suspended",
                     BundleExpansions: null
                 )
             ),

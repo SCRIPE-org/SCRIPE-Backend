@@ -76,13 +76,10 @@ public class InvoiceRepository : IInvoiceRepository
 
     public async Task<int> GetNextSequenceNumberAsync(CancellationToken ct = default)
     {
-        // H-04 fix: Use MAX(Id-count) to generate unique sequence numbers.
-        // The unique index on InvoiceNumber is the ultimate safety net against duplicates.
-        // IgnoreQueryFilters ensures soft-deleted invoices don't recycle numbers.
+        // H-04 fix: Use COUNT with IgnoreQueryFilters to include soft-deleted invoices,
+        // preventing number recycling. The unique index on InvoiceNumber is the ultimate
+        // safety net against duplicates in concurrent scenarios.
         var count = await _db.Invoices.IgnoreQueryFilters().CountAsync(ct);
-        
-        // Add a time-based component to reduce collision probability in concurrent scenarios
-        // Format: count + 1 produces the baseline; the unique index prevents actual duplicates
         return count + 1;
     }
 

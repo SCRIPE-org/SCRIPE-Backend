@@ -80,20 +80,60 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
             foreach (var sub in trialingSubscriptions)
             {
-                if (sub.GracePeriodEndsAt.HasValue && sub.GracePeriodEndsAt.Value > now)
+                try
                 {
-                    // Trial ended but grace period still active — mark as grace period
-                    graceStarted++;
-                    _logger.LogDebug(
-                        "Subscription {SubId} for tenant {TenantId}: trial ended, grace period until {GraceEnd}",
-                        sub.Id,
-                        sub.TenantId,
-                        sub.GracePeriodEndsAt
-                    );
+                    if (sub.GracePeriodEndsAt.HasValue && sub.GracePeriodEndsAt.Value > now)
+                    {
+                        // Trial ended but grace period still active — mark as grace period
+                        graceStarted++;
+                        _logger.LogDebug(
+                            "Subscription {SubId} for tenant {TenantId}: trial ended, grace period until {GraceEnd}",
+                            sub.Id,
+                            sub.TenantId,
+                            sub.GracePeriodEndsAt
+                        );
+                    }
+                    else
+                    {
+                        // Trial and grace period both expired → try fallback or expire
+                        var wasDowngraded = await TryFallbackOrExpireAsync(
+                            sub,
+                            now,
+                            subscriptionRepo,
+                            editionRepo,
+                            featureCache,
+                            publisher,
+                            featureChecker,
+                            resourceCountProvider,
+                            quotaProvisioner,
+                            hierarchyService,
+                            overrideRepo,
+                            pricingService,
+                            dbContext,
+                            ct
+                        );
+
+                        if (wasDowngraded)
+                            downgraded++;
+                        else
+                            expired++;
+                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    // Trial and grace period both expired → try fallback or expire
+                    // ARCH-03: Per-subscription isolation — log and continue to next
+                    _logger.LogError(ex,
+                        "Reconciliation failed for subscription {SubId} (Tenant: {TenantId}). Skipping.",
+                        sub.Id, sub.TenantId);
+                }
+            }
+
+            // Also check for expired grace periods on subscriptions still active
+            var graceExpired = await subscriptionRepo.GetExpiredGracePeriodsAsync(now, ct);
+            foreach (var sub in graceExpired)
+            {
+                try
+                {
                     var wasDowngraded = await TryFallbackOrExpireAsync(
                         sub,
                         now,
@@ -116,33 +156,13 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     else
                         expired++;
                 }
-            }
-
-            // Also check for expired grace periods on subscriptions still active
-            var graceExpired = await subscriptionRepo.GetExpiredGracePeriodsAsync(now, ct);
-            foreach (var sub in graceExpired)
-            {
-                var wasDowngraded = await TryFallbackOrExpireAsync(
-                    sub,
-                    now,
-                    subscriptionRepo,
-                    editionRepo,
-                    featureCache,
-                    publisher,
-                    featureChecker,
-                    resourceCountProvider,
-                    quotaProvisioner,
-                    hierarchyService,
-                    overrideRepo,
-                    pricingService,
-                    dbContext,
-                    ct
-                );
-
-                if (wasDowngraded)
-                    downgraded++;
-                else
-                    expired++;
+                catch (Exception ex)
+                {
+                    // ARCH-03: Per-subscription isolation — log and continue to next
+                    _logger.LogError(ex,
+                        "Reconciliation failed for grace-expired subscription {SubId} (Tenant: {TenantId}). Skipping.",
+                        sub.Id, sub.TenantId);
+                }
             }
 
             // Save all changes

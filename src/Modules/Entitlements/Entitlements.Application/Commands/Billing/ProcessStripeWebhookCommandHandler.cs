@@ -612,8 +612,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             Currency = invoice.Currency,
             Status = status,
             FailureReason = failureReason,
-            // Truncate to avoid DB column overflow
-            GatewayResponse = rawJson?.Length > 2000 ? rawJson[..2000] : rawJson,
+            // L-03: Increased truncation limit to preserve failure diagnostic info
+            GatewayResponse = rawJson?.Length > 4000 ? rawJson[..4000] : rawJson,
             ProcessedAt = DateTime.UtcNow,
         };
 
