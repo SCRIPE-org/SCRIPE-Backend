@@ -1,17 +1,19 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Enums;
 
 namespace Core.Domain.Entities;
 
 /// <summary>
 /// Immutable audit log for a single webhook delivery attempt.
 /// Each retry creates a new log entry with an incremented AttemptNumber.
-/// The Id doubles as the X-Webhook-Delivery header for idempotency.
+///
+/// The EventDeliveryId groups all retry attempts for the same dispatch,
+/// enabling receivers to deduplicate and the UI to correlate retries.
 /// </summary>
 public class WebhookDeliveryLog
 {
     /// <summary>
-    /// Unique delivery ID — also sent as X-Webhook-Delivery header
-    /// so receivers can deduplicate.
+    /// Unique delivery ID — per-attempt identifier.
     /// </summary>
     public Guid Id { get; set; }
 
@@ -19,6 +21,13 @@ public class WebhookDeliveryLog
     /// The subscription this delivery belongs to.
     /// </summary>
     public Guid SubscriptionId { get; set; }
+
+    /// <summary>
+    /// Correlation ID — same for all retry attempts of a single event dispatch.
+    /// Enables receivers to deduplicate retries. Sent as X-Webhook-Delivery header.
+    /// Encrypted via IIdEncryptionService when exposed in API responses.
+    /// </summary>
+    public Guid EventDeliveryId { get; set; }
 
     // ─── Event Data ───────────────────────────────────────────────────
 
@@ -68,6 +77,26 @@ public class WebhookDeliveryLog
     [MaxLength(2000)]
     public string? ErrorMessage { get; set; }
 
+    // ─── Delivery Lifecycle ──────────────────────────────────────────
+
+    /// <summary>
+    /// Delivery lifecycle status: Pending → Delivered | Retrying → DeadLettered.
+    /// </summary>
+    public DeliveryStatus Status { get; set; } = DeliveryStatus.Pending;
+
+    /// <summary>
+    /// When the next retry should be attempted. Null = no retry scheduled.
+    /// Only relevant when Status = Retrying.
+    /// </summary>
+    public DateTime? NextRetryAt { get; set; }
+
+    /// <summary>
+    /// Maximum attempts for this delivery (initial + retries).
+    /// Copied from subscription at dispatch time so changing subscription config
+    /// doesn't affect in-flight deliveries.
+    /// </summary>
+    public int MaxAttempts { get; set; } = 4;
+
     // ─── Metrics ──────────────────────────────────────────────────────
 
     /// <summary>
@@ -81,7 +110,7 @@ public class WebhookDeliveryLog
     public double LatencyMs { get; set; }
 
     /// <summary>
-    /// Whether this delivery was successful (HTTP 2xx).
+    /// Whether this delivery attempt was successful (HTTP 2xx).
     /// </summary>
     public bool IsSuccess { get; set; }
 

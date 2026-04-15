@@ -93,6 +93,10 @@ public class WebhookSubscription : AuditableEntity<Guid>
     public int MaxConsecutiveFailures { get; set; } = 10;
 
     // ─── Statistics ───────────────────────────────────────────────────
+    // NOTE: These counters track EVENTS not individual ATTEMPTS.
+    // An event that succeeds after 3 retries counts as 1 total, 1 success.
+    // An event that exhausts all retries counts as 1 total, 1 failed.
+    // Stats are updated only at final delivery outcome (success or dead-letter).
 
     /// <summary>
     /// Timestamp of the most recent delivery attempt.
@@ -106,17 +110,17 @@ public class WebhookSubscription : AuditableEntity<Guid>
     public string? LastDeliveryStatus { get; set; }
 
     /// <summary>
-    /// Total lifetime delivery attempts for this subscription.
+    /// Total events dispatched (not attempts — each event counts once regardless of retries).
     /// </summary>
     public long TotalDeliveries { get; set; }
 
     /// <summary>
-    /// Total successful deliveries (HTTP 2xx).
+    /// Events that were eventually delivered successfully (including after retries).
     /// </summary>
     public long SuccessfulDeliveries { get; set; }
 
     /// <summary>
-    /// Total failed deliveries (non-2xx or network error).
+    /// Events that exhausted all retry attempts and were dead-lettered.
     /// </summary>
     public long FailedDeliveries { get; set; }
 }

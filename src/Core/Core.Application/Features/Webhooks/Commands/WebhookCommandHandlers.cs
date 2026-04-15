@@ -417,3 +417,173 @@ public sealed class TestWebhookSubscriptionCommandHandler
         return Result.Success(result);
     }
 }
+
+// ═══════════════════════════════════════════════════════════════
+//  REPLAY SINGLE DEAD LETTER
+// ═══════════════════════════════════════════════════════════════
+
+public sealed class ReplayDeadLetterCommandHandler
+    : ICommandHandler<ReplayDeadLetterCommand>
+{
+    private readonly IWebhookRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _l;
+    private readonly ILogger<ReplayDeadLetterCommandHandler> _logger;
+
+    public ReplayDeadLetterCommandHandler(
+        IWebhookRepository repo,
+        IUnitOfWork uow,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer,
+        ILogger<ReplayDeadLetterCommandHandler> logger
+    )
+    {
+        _repo = repo;
+        _uow = uow;
+        _idEncryption = idEncryption;
+        _l = localizer;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(ReplayDeadLetterCommand request, CancellationToken ct)
+    {
+        var logId = _idEncryption.TryDecrypt(request.LogId);
+        if (logId is null)
+            return Result.Failure(new Error("Webhook.InvalidId", "Invalid delivery log ID."));
+
+        var log = await _repo.GetDeliveryLogByIdAsync(logId.Value, ct);
+        if (log is null)
+            return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
+
+        if (log.Status != Core.Domain.Enums.DeliveryStatus.DeadLettered)
+            return Result.Failure(new Error("Webhook.NotDeadLettered", "Only dead-lettered deliveries can be replayed."));
+
+        log.Status = Core.Domain.Enums.DeliveryStatus.Retrying;
+        log.NextRetryAt = DateTime.UtcNow;
+        log.AttemptNumber = 0; // Reset attempt counter for replay
+
+        await _repo.UpdateDeliveryLogAsync(log, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Dead-lettered delivery {LogId} queued for replay", log.Id);
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  REPLAY ALL DEAD LETTERS FOR A SUBSCRIPTION
+// ═══════════════════════════════════════════════════════════════
+
+public sealed class ReplayAllDeadLettersCommandHandler
+    : ICommandHandler<ReplayAllDeadLettersCommand>
+{
+    private readonly IWebhookRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _l;
+    private readonly ILogger<ReplayAllDeadLettersCommandHandler> _logger;
+
+    public ReplayAllDeadLettersCommandHandler(
+        IWebhookRepository repo,
+        IUnitOfWork uow,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer,
+        ILogger<ReplayAllDeadLettersCommandHandler> logger
+    )
+    {
+        _repo = repo;
+        _uow = uow;
+        _idEncryption = idEncryption;
+        _l = localizer;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(ReplayAllDeadLettersCommand request, CancellationToken ct)
+    {
+        var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
+        if (subId is null)
+            return Result.Failure(new Error("Webhook.InvalidId", "Invalid subscription ID."));
+
+        var sub = await _repo.GetByIdAsync(subId.Value, ct);
+        if (sub is null)
+            return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
+
+        var deadLetters = await _repo.GetAllDeadLettersAsync(subId.Value, ct);
+        if (deadLetters.Count == 0)
+            return Result.Failure(new Error("Webhook.NoDeadLetters", "No dead-lettered deliveries to replay."));
+
+        foreach (var log in deadLetters)
+        {
+            log.Status = Core.Domain.Enums.DeliveryStatus.Retrying;
+            log.NextRetryAt = DateTime.UtcNow;
+            log.AttemptNumber = 0;
+            await _repo.UpdateDeliveryLogAsync(log, ct);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Replayed {Count} dead-lettered deliveries for subscription {SubId}",
+            deadLetters.Count, subId.Value
+        );
+
+        return Result.Success();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BULK TOGGLE
+// ═══════════════════════════════════════════════════════════════
+
+public sealed class BulkToggleWebhooksCommandHandler
+    : ICommandHandler<BulkToggleWebhooksCommand>
+{
+    private readonly IWebhookRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILogger<BulkToggleWebhooksCommandHandler> _logger;
+
+    public BulkToggleWebhooksCommandHandler(
+        IWebhookRepository repo,
+        IUnitOfWork uow,
+        ICurrentUser currentUser,
+        ILogger<BulkToggleWebhooksCommandHandler> logger
+    )
+    {
+        _repo = repo;
+        _uow = uow;
+        _currentUser = currentUser;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(BulkToggleWebhooksCommand request, CancellationToken ct)
+    {
+        // Scope: Super Admin toggles all, Tenant Admin toggles only their tenant
+        Guid? scopeTenantId = _currentUser.IsSuperAdmin ? null : _currentUser.TenantId;
+
+        var subscriptions = await _repo.GetAllByTenantAsync(scopeTenantId, ct);
+
+        foreach (var sub in subscriptions)
+        {
+            sub.IsActive = request.IsActive;
+            if (request.IsActive)
+            {
+                sub.ConsecutiveFailures = 0;
+                sub.LastDeliveryStatus = null;
+            }
+            await _repo.UpdateAsync(sub, ct);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Bulk toggled {Count} webhooks to {Status} (scope: {Scope})",
+            subscriptions.Count,
+            request.IsActive ? "Active" : "Inactive",
+            scopeTenantId?.ToString() ?? "system"
+        );
+
+        return Result.Success();
+    }
+}

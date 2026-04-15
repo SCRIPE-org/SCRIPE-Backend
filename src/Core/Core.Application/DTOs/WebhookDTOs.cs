@@ -64,10 +64,11 @@ public sealed record WebhookSubscriptionListResponse(
 );
 
 /// <summary>
-/// Single delivery log entry.
+/// Single delivery log entry — enhanced with persistent retry fields.
 /// </summary>
 public sealed record WebhookDeliveryLogResponse(
     string Id,
+    string EventDeliveryId,
     string EventType,
     string RequestUrl,
     string? RequestHeaders,
@@ -75,6 +76,9 @@ public sealed record WebhookDeliveryLogResponse(
     int HttpStatusCode,
     string? ResponseBody,
     string? ErrorMessage,
+    string Status,
+    DateTime? NextRetryAt,
+    int MaxAttempts,
     int AttemptNumber,
     double LatencyMs,
     bool IsSuccess,
@@ -127,6 +131,52 @@ public sealed class WebhookEventTypeItem
 }
 
 // ═══════════════════════════════════════════════════════════════
+//  WEBHOOK ANALYTICS
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Full analytics response for a single webhook subscription.
+/// </summary>
+public sealed record WebhookAnalyticsResponse(
+    double SuccessRate,
+    double AvgLatencyMs,
+    double P95LatencyMs,
+    int TotalEvents,
+    int DeliveredEvents,
+    int FailedEvents,
+    int DeadLetteredCount,
+    int RetryingCount,
+    IReadOnlyList<DailyDeliveryStatsDto> DailyStats
+);
+
+/// <summary>
+/// Daily delivery statistics for chart data.
+/// </summary>
+public sealed record DailyDeliveryStatsDto(
+    string Date,
+    int Total,
+    int Delivered,
+    int Failed,
+    double AvgLatencyMs
+);
+
+/// <summary>
+/// System-wide health summary across all webhook subscriptions.
+/// </summary>
+public sealed record WebhookHealthSummaryResponse(
+    int ActiveEndpoints,
+    int DisabledEndpoints,
+    int AutoDisabledEndpoints,
+    double SystemSuccessRate,
+    int Last24hTotal,
+    int Last24hDelivered,
+    int Last24hFailed,
+    int TotalDeadLettered,
+    int TotalRetrying,
+    double AvgLatencyMs
+);
+
+// ═══════════════════════════════════════════════════════════════
 //  WEBHOOK REQUESTS
 // ═══════════════════════════════════════════════════════════════
 
@@ -153,4 +203,11 @@ public sealed record UpdateWebhookRequest(
     bool? IncludeChildren,
     int? MaxRetries,
     int? MaxConsecutiveFailures
+);
+
+/// <summary>
+/// Request body for bulk toggle operations.
+/// </summary>
+public sealed record BulkToggleWebhookRequest(
+    bool IsActive
 );

@@ -1,5 +1,6 @@
 using Core.Application.DTOs;
 using Core.Application.Messaging;
+using Core.Domain.Enums;
 
 namespace Core.Application.Features.Webhooks.Queries;
 
@@ -21,15 +22,39 @@ public sealed record GetWebhookSubscriptionByIdQuery(string Id)
 
 /// <summary>
 /// Get paginated delivery logs for a specific subscription.
+/// Enhanced with DeliveryStatus filter.
 /// </summary>
 public sealed record GetWebhookDeliveryLogsQuery(
     string SubscriptionId,
     int Page = 1,
     int PageSize = 20,
-    bool? IsSuccess = null
+    bool? IsSuccess = null,
+    DeliveryStatus? Status = null
 ) : IQuery<WebhookDeliveryLogListResponse>;
 
 /// <summary>
 /// Get the catalog of all available webhook event types.
 /// </summary>
 public sealed record GetAvailableWebhookEventsQuery() : IQuery<IReadOnlyList<WebhookEventTypeItem>>;
+
+/// <summary>
+/// Get delivery analytics for a specific webhook subscription.
+/// </summary>
+public sealed record GetWebhookAnalyticsQuery(
+    string SubscriptionId,
+    int Days = 30
+) : IQuery<WebhookAnalyticsResponse>;
+
+/// <summary>
+/// Get paginated dead-lettered delivery logs for a subscription.
+/// </summary>
+public sealed record GetWebhookDeadLettersQuery(
+    string SubscriptionId,
+    int Page = 1,
+    int PageSize = 20
+) : IQuery<WebhookDeliveryLogListResponse>;
+
+/// <summary>
+/// Get system-wide webhook health summary.
+/// </summary>
+public sealed record GetWebhookHealthSummaryQuery() : IQuery<WebhookHealthSummaryResponse>;

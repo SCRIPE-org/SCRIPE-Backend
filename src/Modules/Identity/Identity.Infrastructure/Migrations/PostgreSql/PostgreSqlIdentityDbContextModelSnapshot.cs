@@ -535,6 +535,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("error_message");
 
+                    b.Property<Guid>("EventDeliveryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_delivery_id");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -552,6 +556,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<double>("LatencyMs")
                         .HasColumnType("double precision")
                         .HasColumnName("latency_ms");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_attempts");
+
+                    b.Property<DateTime?>("NextRetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_retry_at");
 
                     b.Property<string>("PayloadJson")
                         .IsRequired()
@@ -573,13 +585,25 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("response_body");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
                     b.Property<Guid>("SubscriptionId")
                         .HasColumnType("uuid")
                         .HasColumnName("subscription_id");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("EventDeliveryId");
+
                     b.HasIndex("IsSuccess");
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.HasIndex("Status", "NextRetryAt");
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
@@ -709,6 +733,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("IsActive", "TenantId");
 
                     b.ToTable("WebhookSubscriptions", (string)null);
                 });

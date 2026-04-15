@@ -536,6 +536,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("ERRORMESSAGE");
 
+                    b.Property<Guid>("EventDeliveryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EVENTDELIVERYID");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -553,6 +557,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<double>("LatencyMs")
                         .HasColumnType("BINARY_DOUBLE")
                         .HasColumnName("LATENCYMS");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAXATTEMPTS");
+
+                    b.Property<DateTime?>("NextRetryAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("NEXTRETRYAT");
 
                     b.Property<string>("PayloadJson")
                         .IsRequired()
@@ -574,13 +586,25 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2048)")
                         .HasColumnName("RESPONSEBODY");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
                     b.Property<Guid>("SubscriptionId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("SUBSCRIPTIONID");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("EventDeliveryId");
+
                     b.HasIndex("IsSuccess");
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.HasIndex("Status", "NextRetryAt");
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
@@ -710,6 +734,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("IsActive", "TenantId");
 
                     b.ToTable("WebhookSubscriptions", (string)null);
                 });

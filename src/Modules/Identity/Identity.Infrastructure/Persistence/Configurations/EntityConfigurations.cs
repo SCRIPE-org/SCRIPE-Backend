@@ -554,3 +554,53 @@ public class DashboardPresetConfiguration : IEntityTypeConfiguration<DashboardPr
     }
 }
 
+// ═══════════════════════════════════════════════════════════════
+// Webhook Configurations
+// ═══════════════════════════════════════════════════════════════
+
+public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Core.Domain.Entities.WebhookSubscription>
+{
+    public void Configure(EntityTypeBuilder<Core.Domain.Entities.WebhookSubscription> builder)
+    {
+        builder.ToTable("WebhookSubscriptions");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Url).HasMaxLength(2048).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(500);
+        builder.Property(x => x.Secret).HasMaxLength(128).IsRequired();
+        builder.Property(x => x.PreviousSecret).HasMaxLength(128);
+        builder.Property(x => x.LastDeliveryStatus).HasMaxLength(200);
+
+        builder.HasIndex(x => x.TenantId);
+        builder.HasIndex(x => x.IsActive);
+        builder.HasIndex(x => new { x.IsActive, x.TenantId });
+    }
+}
+
+public class WebhookDeliveryLogConfiguration : IEntityTypeConfiguration<Core.Domain.Entities.WebhookDeliveryLog>
+{
+    public void Configure(EntityTypeBuilder<Core.Domain.Entities.WebhookDeliveryLog> builder)
+    {
+        builder.ToTable("WebhookDeliveryLogs");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.EventType).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.RequestUrl).HasMaxLength(2048).IsRequired();
+        builder.Property(x => x.ResponseBody).HasMaxLength(2048);
+        builder.Property(x => x.ErrorMessage).HasMaxLength(2000);
+
+        // Critical composite index for retry job: find Retrying + due items
+        // No HasFilter — cross-DB safe (Oracle doesn't support filtered indexes)
+        builder.HasIndex(x => new { x.Status, x.NextRetryAt });
+        builder.HasIndex(x => x.SubscriptionId);
+        builder.HasIndex(x => x.EventDeliveryId);
+        builder.HasIndex(x => x.CreatedAt);
+        builder.HasIndex(x => new { x.SubscriptionId, x.CreatedAt });
+
+        // FK cascade: deleting a subscription cascades to all its delivery logs
+        builder.HasOne(x => x.Subscription)
+            .WithMany()
+            .HasForeignKey(x => x.SubscriptionId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

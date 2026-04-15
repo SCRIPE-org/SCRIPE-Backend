@@ -87,8 +87,9 @@ public static class DependencyInjection
         services.AddScoped<ISentEmailLogRepository, SentEmailLogRepository>();
         services.AddScoped<ITemplateRenderer, TemplateRenderer>();
 
-        // Webhook System (Phase 10.5)
+        // Webhook System (Phase 10.5 — Persistent Retry Architecture)
         services.AddScoped<IWebhookRepository, WebhookRepository>();
+        services.AddScoped<IWebhookDeliveryEngine, Core.Infrastructure.Services.WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, Core.Infrastructure.Services.WebhookService>();
         services.AddHttpClient(
             "WebhookDelivery",

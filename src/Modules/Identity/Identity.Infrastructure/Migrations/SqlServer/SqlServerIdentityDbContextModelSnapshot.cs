@@ -536,6 +536,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(2000)")
                         .HasColumnName("ErrorMessage");
 
+                    b.Property<Guid>("EventDeliveryId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EventDeliveryId");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -553,6 +557,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<double>("LatencyMs")
                         .HasColumnType("float")
                         .HasColumnName("LatencyMs");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("int")
+                        .HasColumnName("MaxAttempts");
+
+                    b.Property<DateTime?>("NextRetryAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("NextRetryAt");
 
                     b.Property<string>("PayloadJson")
                         .IsRequired()
@@ -574,13 +586,25 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(2048)")
                         .HasColumnName("ResponseBody");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasColumnName("Status");
+
                     b.Property<Guid>("SubscriptionId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("SubscriptionId");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("EventDeliveryId");
+
                     b.HasIndex("IsSuccess");
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.HasIndex("Status", "NextRetryAt");
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
@@ -710,6 +734,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("IsActive", "TenantId");
 
                     b.ToTable("WebhookSubscriptions", (string)null);
                 });
