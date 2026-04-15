@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -8,6 +9,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
+using Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -17,11 +19,13 @@ namespace Entitlements.Application.Commands.Billing;
 /// Handles incoming Stripe webhook events. Single source of truth for subscription state.
 ///
 /// Supported events:
-/// - checkout.session.completed → Activate subscription, create Invoice (Paid), GRANT permissions
-/// - invoice.paid               → Create Invoice for renewals (idempotent)
-/// - invoice.payment_failed     → Record failed payment, transition to PastDue
-/// - customer.subscription.deleted → Cancel subscription, REVOKE permissions
-/// - customer.subscription.updated → Log (full sync Phase 5)
+/// - checkout.session.completed      → Activate subscription, create Invoice (Paid), GRANT permissions
+/// - invoice.paid                    → Create Invoice for renewals (idempotent)
+/// - invoice.payment_failed          → Record failed payment, transition to PastDue, send dunning email
+/// - customer.subscription.deleted   → Cancel subscription, REVOKE permissions
+/// - customer.subscription.updated   → Sync status from Stripe
+/// - charge.refunded                 → Record refund transaction
+/// - payment_intent.succeeded        → Log successful payment confirmation
 /// </summary>
 public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<ProcessStripeWebhookCommand>
 {
@@ -33,6 +37,11 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IPublisher _publisher;
     private readonly IFeatureCache _featureCache;
+    private readonly IEmailSender _emailSender;
+    private readonly IAdminRepository _adminRepo;
+    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantUrlResolver _urlResolver;
+    private readonly IDunningNotificationRepository _dunningRepo;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
 
     public ProcessStripeWebhookCommandHandler(
@@ -44,6 +53,11 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         IFeatureCache featureCache,
+        IEmailSender emailSender,
+        IAdminRepository adminRepo,
+        ITenantRepository tenantRepo,
+        ITenantUrlResolver urlResolver,
+        IDunningNotificationRepository dunningRepo,
         ILogger<ProcessStripeWebhookCommandHandler> logger)
     {
         _paymentGateway = paymentGateway;
@@ -54,6 +68,11 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         _unitOfWork = unitOfWork;
         _publisher = publisher;
         _featureCache = featureCache;
+        _emailSender = emailSender;
+        _adminRepo = adminRepo;
+        _tenantRepo = tenantRepo;
+        _urlResolver = urlResolver;
+        _dunningRepo = dunningRepo;
         _logger = logger;
     }
 
@@ -80,12 +99,14 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         {
             return verification.EventType switch
             {
-                "checkout.session.completed"     => await HandleCheckoutCompleted(verification, ct),
-                "invoice.paid"                   => await HandleInvoicePaid(verification, ct),
-                "invoice.payment_failed"         => await HandlePaymentFailed(verification, ct),
-                "customer.subscription.deleted"  => await HandleSubscriptionDeleted(verification, ct),
-                "customer.subscription.updated"  => await HandleSubscriptionUpdated(verification, ct),
-                _                                => HandleUnknownEvent(verification)
+                "checkout.session.completed"      => await HandleCheckoutCompleted(verification, ct),
+                "invoice.paid"                    => await HandleInvoicePaid(verification, ct),
+                "invoice.payment_failed"          => await HandlePaymentFailed(verification, ct),
+                "customer.subscription.deleted"   => await HandleSubscriptionDeleted(verification, ct),
+                "customer.subscription.updated"   => await HandleSubscriptionUpdated(verification, ct),
+                "charge.refunded"                 => await HandleChargeRefunded(verification, ct),
+                "payment_intent.succeeded"        => await HandlePaymentIntentSucceeded(verification, ct),
+                _                                 => HandleUnknownEvent(verification)
             };
         }
         catch (Exception ex)
@@ -331,6 +352,9 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(subscription.TenantId);
 
+        // ── Dunning Stage 1: Send immediate "Payment Failed" email ──
+        await SendPaymentFailedEmailAsync(subscription, failureReason, ct);
+
         return Result.Success();
     }
 
@@ -496,6 +520,162 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         return Result.Success();
     }
 
+    /// <summary>
+    /// charge.refunded — Stripe processed a full or partial refund.
+    /// Records the refund as a PaymentTransaction for audit trail.
+    /// </summary>
+    private async Task<Result> HandleChargeRefunded(
+        WebhookVerificationResult verification, CancellationToken ct)
+    {
+        // Idempotency guard
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        if (existingTx != null)
+        {
+            _logger.LogInformation(
+                "Duplicate charge.refunded event skipped (EventId: {EventId})",
+                verification.EventId);
+            return Result.Success();
+        }
+
+        // Try to find the subscription via Stripe subscription or customer ID
+        TenantSubscription? subscription = null;
+        if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
+            !string.IsNullOrEmpty(stripeSubId))
+        {
+            subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
+        }
+
+        // Parse refund amount from metadata or raw JSON
+        var refundAmount = 0m;
+        if (verification.Metadata.TryGetValue("amount_refunded", out var amountStr) &&
+            decimal.TryParse(amountStr, out var parsedAmount))
+        {
+            refundAmount = parsedAmount;
+        }
+        else
+        {
+            // Try parsing from raw JSON
+            try
+            {
+                using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
+                var root = jsonDoc.RootElement;
+                if (root.TryGetProperty("data", out var data) &&
+                    data.TryGetProperty("object", out var obj) &&
+                    obj.TryGetProperty("amount_refunded", out var amountProp))
+                {
+                    // Stripe amounts are in cents
+                    refundAmount = amountProp.GetInt64() / 100m;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "charge.refunded: could not parse refund amount from raw JSON");
+            }
+        }
+
+        // Record the refund transaction
+        var tenantId = subscription?.TenantId ?? Guid.Empty;
+        var rawJson = verification.RawJson;
+        var currencyStr = verification.Metadata.GetValueOrDefault("currency") ?? "usd";
+        _ = Enum.TryParse<Currency>(currencyStr, ignoreCase: true, out var parsedCurrency);
+        if (parsedCurrency == 0) parsedCurrency = Currency.USD;
+
+        var tx = new PaymentTransaction
+        {
+            Id = Guid.NewGuid(),
+            InvoiceId = Guid.Empty, // Refunds may not map to a specific invoice
+            TenantId = tenantId,
+            Gateway = PaymentGatewayType.Stripe,
+            GatewayTransactionId = verification.EventId,
+            GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id"),
+            Amount = -refundAmount, // Negative to indicate refund
+            Currency = parsedCurrency,
+            Status = TransactionStatus.Refunded,
+            FailureReason = null,
+            GatewayResponse = rawJson?.Length > 4000 ? rawJson[..4000] : rawJson,
+            ProcessedAt = DateTime.UtcNow,
+        };
+
+        await _transactionRepo.AddAsync(tx, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "charge.refunded processed: {Amount} refunded (Tenant: {TenantId}, EventId: {EventId})",
+            refundAmount, tenantId, verification.EventId);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// payment_intent.succeeded — Stripe confirmed payment intent.
+    /// Logs confirmation for audit. Actual subscription activation is handled by
+    /// checkout.session.completed and invoice.paid which are the primary flows.
+    /// </summary>
+    private async Task<Result> HandlePaymentIntentSucceeded(
+        WebhookVerificationResult verification, CancellationToken ct)
+    {
+        // Idempotency guard
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        if (existingTx != null)
+        {
+            _logger.LogInformation(
+                "Duplicate payment_intent.succeeded event skipped (EventId: {EventId})",
+                verification.EventId);
+            return Result.Success();
+        }
+
+        // Parse amount from metadata or raw JSON
+        var amount = 0m;
+        var parsedPiCurrency = Currency.USD;
+        try
+        {
+            using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
+            var root = jsonDoc.RootElement;
+            if (root.TryGetProperty("data", out var data) &&
+                data.TryGetProperty("object", out var obj))
+            {
+                if (obj.TryGetProperty("amount_received", out var amountProp))
+                    amount = amountProp.GetInt64() / 100m;
+                if (obj.TryGetProperty("currency", out var currProp))
+                {
+                    var currStr = currProp.GetString() ?? "usd";
+                    if (Enum.TryParse<Currency>(currStr, ignoreCase: true, out var parsed) && parsed != 0)
+                        parsedPiCurrency = parsed;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "payment_intent.succeeded: could not parse amount from raw JSON");
+        }
+
+        // Record for audit trail
+        var rawJson = verification.RawJson;
+        var tx = new PaymentTransaction
+        {
+            Id = Guid.NewGuid(),
+            InvoiceId = Guid.Empty, // PI events don't map to a specific invoice directly
+            TenantId = Guid.Empty, // Will link to tenant if subscription mapping exists
+            Gateway = PaymentGatewayType.Stripe,
+            GatewayTransactionId = verification.EventId,
+            GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id"),
+            Amount = amount,
+            Currency = parsedPiCurrency,
+            Status = TransactionStatus.Succeeded,
+            GatewayResponse = rawJson?.Length > 4000 ? rawJson[..4000] : rawJson,
+            ProcessedAt = DateTime.UtcNow,
+        };
+
+        await _transactionRepo.AddAsync(tx, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "payment_intent.succeeded recorded: {Amount} {Currency} (EventId: {EventId})",
+            amount, parsedPiCurrency, verification.EventId);
+
+        return Result.Success();
+    }
+
     private Result HandleUnknownEvent(WebhookVerificationResult verification)
     {
         _logger.LogDebug(
@@ -618,5 +798,135 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         };
 
         await _transactionRepo.AddAsync(tx, ct);
+    }
+
+    // ────────────────────────────────────────────────────────────────────────────
+    //  Dunning Email (Stage 1: Immediate Payment Failure)
+    // ────────────────────────────────────────────────────────────────────────────
+
+    private async Task SendPaymentFailedEmailAsync(
+        TenantSubscription subscription, string failureReason, CancellationToken ct)
+    {
+        try
+        {
+            // Deduplicate: check if we already sent this stage for this subscription
+            var alreadySent = await _dunningRepo.ExistsAsync(subscription.Id, "PaymentFailed", ct);
+            if (alreadySent) return;
+
+            var tenant = await _tenantRepo.GetByIdAsync(subscription.TenantId, ct);
+            if (tenant == null) return;
+
+            var admin = await _adminRepo.GetProtectedAdminAsync(subscription.TenantId, ct);
+            if (admin == null || string.IsNullOrWhiteSpace(admin.Email)) return;
+
+            var adminName = !string.IsNullOrWhiteSpace(admin.FirstName)
+                ? $"{admin.FirstName} {admin.LastName}".Trim()
+                : admin.Username ?? "Admin";
+
+            var editionName = subscription.Edition?.DisplayNameEn ?? subscription.Edition?.Name ?? "Your Plan";
+            var billingUrl = await _urlResolver.GetTenantUrlAsync(
+                subscription.TenantId, tenant.Code, "entitlements/billing-dashboard", ct);
+
+            var graceDays = subscription.GracePeriodEndsAt.HasValue
+                ? (int)Math.Ceiling((subscription.GracePeriodEndsAt.Value - DateTime.UtcNow).TotalDays)
+                : 7;
+
+            var subject = $"⚠️ Payment Failed — Action Required for {editionName}";
+            var body = BuildPaymentFailedEmailBody(
+                adminName, tenant.Name, editionName, failureReason, graceDays, billingUrl);
+
+            await _emailSender.SendEmailAsync(admin.Email, subject, body, ct);
+
+            // Track notification to prevent duplicate sends on Stripe retries
+            await _dunningRepo.AddAsync(new DunningNotification
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = subscription.Id,
+                TenantId = subscription.TenantId,
+                Stage = "PaymentFailed",
+                SentAt = DateTime.UtcNow,
+                SentToEmail = admin.Email
+            }, ct);
+
+            _logger.LogInformation(
+                "Sent PaymentFailed dunning email to {Email} for Subscription {SubId} (Tenant: {TenantName})",
+                admin.Email, subscription.Id, tenant.Name);
+        }
+        catch (Exception ex)
+        {
+            // Email failure must NOT break the webhook response
+            _logger.LogWarning(ex,
+                "Failed to send payment-failed dunning email for Subscription {SubId}",
+                subscription.Id);
+        }
+    }
+
+    private static string BuildPaymentFailedEmailBody(
+        string adminName, string tenantName, string editionName,
+        string failureReason, int graceDays, string billingUrl)
+    {
+        return $$"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0f172a; padding: 0; margin: 0; -webkit-font-smoothing: antialiased;">
+              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+
+                <!-- Header -->
+                <div style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%); border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
+                  <div style="display: inline-block; background: rgba(255,255,255,0.18); border-radius: 50%; width: 64px; height: 64px; line-height: 64px; margin: 0 0 16px; font-size: 28px;">
+                    💳
+                  </div>
+                  <h1 style="color: #ffffff; font-size: 24px; font-weight: 700; margin: 0 0 6px;">Payment Failed</h1>
+                  <p style="color: rgba(255,255,255,0.85); font-size: 14px; margin: 0;">We couldn't process your subscription payment</p>
+                </div>
+
+                <!-- Body -->
+                <div style="background: #ffffff; padding: 36px 32px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb;">
+                  <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 24px;">
+                    Hi <strong>{{adminName}}</strong>,<br/><br/>
+                    We attempted to charge your payment method for the <strong style="color: #d97706;">{{editionName}}</strong>
+                    subscription for <strong>{{tenantName}}</strong>, but the payment was declined.
+                  </p>
+
+                  <!-- Failure reason -->
+                  <div style="background: #fef3c7; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
+                    <p style="color: #92400e; font-size: 13px; margin: 0 0 4px; font-weight: 600;">Reason</p>
+                    <p style="color: #78350f; font-size: 14px; margin: 0;">{{failureReason}}</p>
+                  </div>
+
+                  <!-- Grace period info -->
+                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 0 0 24px;">
+                    <h3 style="color: #374151; font-size: 14px; font-weight: 600; margin: 0 0 12px;">What happens next?</h3>
+                    <ul style="color: #6b7280; font-size: 13px; line-height: 2; margin: 0; padding: 0 0 0 20px;">
+                      <li>Your account remains <strong>fully active</strong> for the next <strong>{{graceDays}} day(s)</strong></li>
+                      <li>We'll automatically retry the payment</li>
+                      <li>If payment fails after the grace period, your account may be downgraded</li>
+                    </ul>
+                  </div>
+
+                  <!-- CTA -->
+                  <div style="text-align: center; margin: 0 0 24px;">
+                    <a href="{{billingUrl}}" style="display: inline-block; background: linear-gradient(135deg, #6366f1, #4f46e5); color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);">
+                      Update Payment Method →
+                    </a>
+                  </div>
+
+                  <p style="color: #6b7280; font-size: 13px; line-height: 1.6; margin: 0;">
+                    If you believe this is an error, please check with your bank or contact our support team.
+                  </p>
+                </div>
+
+                <!-- Footer -->
+                <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
+                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+                    © {{DateTime.UtcNow.Year}} NEXORA. All rights reserved.
+                  </p>
+                </div>
+
+              </div>
+            </body>
+            </html>
+            """;
     }
 }

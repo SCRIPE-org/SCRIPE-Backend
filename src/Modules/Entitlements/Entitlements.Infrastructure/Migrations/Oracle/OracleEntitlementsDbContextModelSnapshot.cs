@@ -22,6 +22,76 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.DunningNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SENTAT");
+
+                    b.Property<string>("SentToEmail")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("SENTTOEMAIL");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("STAGE");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SUBSCRIPTIONID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DUNNINGNOTIFICATIONS");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
                     b.Property<Guid>("Id")
@@ -413,7 +483,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("EditionId", "PromoCode")
                         .IsUnique()
-                        .HasFilter("[PromoCode] IS NOT NULL AND [IsDeleted] = 0");
+                        .HasFilter("\"PromoCode\" IS NOT NULL");
 
                     b.ToTable("EditionPromotions", (string)null);
                 });
@@ -911,8 +981,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("OverrideId")
-                        .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
+                        .IsUnique();
 
                     b.ToTable("OverrideCostAdjustments", (string)null);
                 });
@@ -967,8 +1036,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("GATEWAYCUSTOMERID");
 
                     b.Property<string>("GatewayResponse")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("GATEWAYRESPONSE");
 
                     b.Property<string>("GatewayTransactionId")
@@ -1196,8 +1265,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "FeatureId")
-                        .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
+                        .IsUnique();
 
                     b.ToTable("TenantFeatureOverrides", (string)null);
                 });

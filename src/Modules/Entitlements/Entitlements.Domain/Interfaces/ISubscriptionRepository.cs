@@ -107,4 +107,10 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// Returns (Month, Count) tuples.
     /// </summary>
     Task<IReadOnlyList<(DateTime Month, int Count)>> GetMonthlyNewSubscriptionCountsAsync(int months, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get all subscriptions in PastDue status (for dunning notification job).
+    /// Includes Edition navigation property for grace period and name resolution.
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetPastDueSubscriptionsAsync(CancellationToken ct = default);
 }

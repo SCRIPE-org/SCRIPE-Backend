@@ -322,5 +322,15 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .Select(g => (new DateTime(g.Year, g.Month, 1), g.Count))
             .ToList();
     }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetPastDueSubscriptionsAsync(
+        CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .Where(s => s.Status == SubscriptionStatus.PastDue
+                     && !s.IsDeleted)
+            .ToListAsync(ct);
+    }
 }
 

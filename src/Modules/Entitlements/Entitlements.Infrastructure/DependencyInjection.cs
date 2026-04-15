@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<ITrialSnapshotRepository, TrialSnapshotRepository>();
         services.AddScoped<IQuotaCounterRepository, QuotaCounterRepository>();
         services.AddScoped<ITrialNotificationRepository, TrialNotificationRepository>();
+        services.AddScoped<IDunningNotificationRepository, DunningNotificationRepository>();
         services.AddScoped<IEditionPriceRepository, EditionPriceRepository>();
         services.AddScoped<IOverrideCostRepository, OverrideCostRepository>();
         services.AddScoped<IEditionPromotionRepository, EditionPromotionRepository>();
@@ -101,6 +102,9 @@ public static class DependencyInjection
 
         // Register trial notification background job
         services.AddHostedService<TrialNotificationJob>();
+
+        // Register dunning notification background job (payment failure emails)
+        services.AddHostedService<DunningNotificationJob>();
 
         // Register edition rollout background job
         services.AddHostedService<EditionRolloutJob>();

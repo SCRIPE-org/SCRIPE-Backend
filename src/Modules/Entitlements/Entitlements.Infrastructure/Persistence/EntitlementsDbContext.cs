@@ -40,6 +40,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
+    public DbSet<DunningNotification> DunningNotifications => Set<DunningNotification>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
