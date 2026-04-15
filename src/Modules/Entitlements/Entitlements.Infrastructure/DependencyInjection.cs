@@ -100,14 +100,14 @@ public static class DependencyInjection
         // Register trial reconciliation background job
         services.AddScoped<SubscriptionReconciliationJob>();
 
-        // Register trial notification background job
-        services.AddHostedService<TrialNotificationJob>();
+        // Register trial notification background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
+        services.AddScoped<TrialNotificationJob>();
 
-        // Register dunning notification background job (payment failure emails)
-        services.AddHostedService<DunningNotificationJob>();
+        // Register dunning notification background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
+        services.AddScoped<DunningNotificationJob>();
 
-        // Register edition rollout background job
-        services.AddHostedService<EditionRolloutJob>();
+        // Register edition rollout background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
+        services.AddScoped<EditionRolloutJob>();
 
         // ── Downgrade Pre-Validation ──
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();

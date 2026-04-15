@@ -1,5 +1,6 @@
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Infrastructure.BackgroundJobs;
+using Entitlements.Infrastructure.Services;
 using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
@@ -19,7 +20,14 @@ namespace API.Extensions;
 /// "BackgroundJobs": {
 ///     "Enabled": true,
 ///     "Provider": "Hangfire",  // "Native" | "Hangfire" | "Quartz"
-///     "PollingIntervalSeconds": 60
+///     "PollingIntervalSeconds": 60,
+///     "SoftDeleteCleanup": { ... },
+///     "Jobs": {
+///       "entitlements-trial-notification":   { "Enabled": true, "CronExpression": "0 3 * * *" },
+///       "entitlements-dunning-notification":  { "Enabled": true, "CronExpression": "0 4 * * *" },
+///       "entitlements-edition-rollout":       { "Enabled": true, "CronExpression": "*/5 * * * *" },
+///       "entitlements-subscription-reconciliation": { "Enabled": true, "CronExpression": "0 2 * * *" }
+///     }
 /// }
 /// </code>
 /// </summary>
@@ -44,6 +52,12 @@ public class BackgroundJobsSettings
     /// <summary>Polling interval in seconds for Native provider tick loop.</summary>
     public int PollingIntervalSeconds { get; set; } = 60;
 
+    /// <summary>
+    /// Per-job settings overrides. Key = JobId (e.g., "entitlements-dunning-notification").
+    /// Values override the job's hardcoded defaults.
+    /// </summary>
+    public Dictionary<string, RecurringJobSettings> Jobs { get; set; } = new();
+
     /// <summary>Resolve the effective provider, honoring backward compatibility.</summary>
     public string ResolvedProvider =>
         !string.IsNullOrEmpty(Provider) ? Provider
@@ -51,7 +65,7 @@ public class BackgroundJobsSettings
         : "Native";
 }
 
-/// <summary>Subscription reconciliation / expiration job settings.</summary>
+/// <summary>Subscription reconciliation / expiration job settings (backward compat).</summary>
 public class SubscriptionReconciliationSettings
 {
     public const string SectionName = "BackgroundJobs:SubscriptionReconciliation";
@@ -71,7 +85,10 @@ public class SubscriptionReconciliationSettings
 ///   • Hangfire — DB-backed with dashboard (production-grade)
 ///   • Quartz  — Enterprise scheduler with clustering (Quartz.NET)
 ///
-/// Switch via appsettings: "BackgroundJobs:Provider": "Native" | "Hangfire" | "Quartz"
+/// All jobs implement IAutoRegisteredJob with hardcoded defaults.
+/// Settings are overridable from appsettings.json under "BackgroundJobs:Jobs:{JobId}".
+///
+/// Switch provider via appsettings: "BackgroundJobs:Provider": "Native" | "Hangfire" | "Quartz"
 /// </summary>
 public static class BackgroundJobsConfiguration
 {
@@ -151,7 +168,7 @@ public static class BackgroundJobsConfiguration
         if (!provider.Equals("Hangfire", StringComparison.OrdinalIgnoreCase))
             return;
 
-        RegisterHangfireRecurringJobs(configuration);
+        RegisterHangfireRecurringJobs(configuration, settings);
     }
 
     // ─────────────────────────────────────────────────────
@@ -191,6 +208,47 @@ public static class BackgroundJobsConfiguration
     }
 
     // ═══════════════════════════════════════════════════════════
+    //  SHARED HELPER: Resolve effective settings for a job
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Resolve effective job settings with priority chain:
+    ///   1. appsettings.json "BackgroundJobs:Jobs:{jobId}" overrides
+    ///   2. Fall back to job's hardcoded defaults
+    /// </summary>
+    private static (bool Enabled, string CronExpression) ResolveJobSettings(
+        BackgroundJobsSettings settings,
+        string jobId,
+        bool defaultEnabled,
+        string defaultCron)
+    {
+        if (settings.Jobs.TryGetValue(jobId, out var jobOverride))
+        {
+            return (
+                Enabled: jobOverride.Enabled ?? defaultEnabled,
+                CronExpression: jobOverride.CronExpression ?? defaultCron
+            );
+        }
+        return (defaultEnabled, defaultCron);
+    }
+
+    /// <summary>
+    /// Convert 5-field standard CRON to 6-field Quartz format.
+    /// Quartz requires seconds field. Standard CRON "0 3 * * *" → Quartz "0 0 3 * * ?"
+    /// </summary>
+    private static string ToQuartzCron(string standardCron)
+    {
+        var parts = standardCron.Split(' ');
+        if (parts.Length == 5)
+        {
+            // Standard: min hour day month dow → Quartz: sec min hour day month dow
+            return $"0 {parts[0]} {parts[1]} {parts[2]} {parts[3]} ?";
+        }
+        // Already 6/7-field Quartz format
+        return standardCron;
+    }
+
+    // ═══════════════════════════════════════════════════════════
     //  PRIVATE: Provider Setup Methods
     // ═══════════════════════════════════════════════════════════
 
@@ -224,10 +282,22 @@ public static class BackgroundJobsConfiguration
         {
             services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
             services.AddScoped<SubscriptionReconciliationJob>();
+            services.AddScoped<TrialNotificationJob>();
+            services.AddScoped<DunningNotificationJob>();
+            services.AddScoped<EditionRolloutJob>();
 
-            // Only SubscriptionReconciliationJob implements IAutoRegisteredJob
+            // Register all IAutoRegisteredJob implementations for Native provider discovery
             services.AddScoped<IAutoRegisteredJob>(sp =>
                 sp.GetRequiredService<SubscriptionReconciliationJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<TrialNotificationJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<DunningNotificationJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<EditionRolloutJob>()
             );
         }
     }
@@ -238,6 +308,7 @@ public static class BackgroundJobsConfiguration
     {
         // NativeRecurringJobService is a BackgroundService that runs a timer loop
         // and discovers all IAutoRegisteredJob implementations from DI.
+        // It reads config overrides from BackgroundJobs:Jobs:{JobId} automatically.
         services.AddHostedService<NativeRecurringJobService>();
     }
 
@@ -290,7 +361,12 @@ public static class BackgroundJobsConfiguration
         });
     }
 
-    private static void RegisterHangfireRecurringJobs(IConfiguration configuration)
+    /// <summary>
+    /// Register all recurring jobs with Hangfire, reading settings from config with fallback defaults.
+    /// </summary>
+    private static void RegisterHangfireRecurringJobs(
+        IConfiguration configuration,
+        BackgroundJobsSettings settings)
     {
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
 
@@ -338,24 +414,83 @@ public static class BackgroundJobsConfiguration
             }
         }
 
-        // ── Subscription Reconciliation ──
-        var subRecon =
-            configuration
-                .GetSection(SubscriptionReconciliationSettings.SectionName)
-                .Get<SubscriptionReconciliationSettings>()
-            ?? new SubscriptionReconciliationSettings();
+        // ── Entitlements Module Auto-Registered Jobs ──
+        var entModuleLoaded =
+            string.IsNullOrEmpty(moduleName)
+            || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
 
-        if (subRecon.Enabled)
+        if (entModuleLoaded)
         {
-            var entitlementsLoaded =
-                string.IsNullOrEmpty(moduleName)
-                || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
-            if (entitlementsLoaded)
+            // Subscription Reconciliation (backward compat: reads from dedicated section first)
+            var subRecon =
+                configuration
+                    .GetSection(SubscriptionReconciliationSettings.SectionName)
+                    .Get<SubscriptionReconciliationSettings>()
+                ?? new SubscriptionReconciliationSettings();
+
+            var (reconEnabled, reconCron) = ResolveJobSettings(
+                settings,
+                "entitlements-subscription-reconciliation",
+                subRecon.Enabled,
+                subRecon.CronExpression);
+
+            if (reconEnabled)
             {
                 RecurringJob.AddOrUpdate<SubscriptionReconciliationJob>(
                     "entitlements-subscription-reconciliation",
                     job => job.ExecuteAsync(CancellationToken.None),
-                    subRecon.CronExpression,
+                    reconCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // Trial Notification
+            var (trialEnabled, trialCron) = ResolveJobSettings(
+                settings, "entitlements-trial-notification", true, "0 3 * * *");
+            if (trialEnabled)
+            {
+                RecurringJob.AddOrUpdate<TrialNotificationJob>(
+                    "entitlements-trial-notification",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    trialCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // Dunning Notification
+            var (dunningEnabled, dunningCron) = ResolveJobSettings(
+                settings, "entitlements-dunning-notification", true, "0 4 * * *");
+            if (dunningEnabled)
+            {
+                RecurringJob.AddOrUpdate<DunningNotificationJob>(
+                    "entitlements-dunning-notification",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    dunningCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // Edition Rollout
+            var (rolloutEnabled, rolloutCron) = ResolveJobSettings(
+                settings, "entitlements-edition-rollout", true, "*/5 * * * *");
+            if (rolloutEnabled)
+            {
+                RecurringJob.AddOrUpdate<EditionRolloutJob>(
+                    "entitlements-edition-rollout",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    rolloutCron,
                     new RecurringJobOptions
                     {
                         TimeZone = TimeZoneInfo.Utc,
@@ -384,6 +519,11 @@ public static class BackgroundJobsConfiguration
     private static void ConfigureQuartz(IServiceCollection services, IConfiguration configuration)
     {
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+        var settings =
+            configuration
+                .GetSection(BackgroundJobsSettings.SectionName)
+                .Get<BackgroundJobsSettings>()
+            ?? new BackgroundJobsSettings();
 
         services.AddQuartz(q =>
         {
@@ -408,7 +548,7 @@ public static class BackgroundJobsConfiguration
                     RegisterQuartzJob<Identity.Infrastructure.BackgroundJobs.IdentitySoftDeleteCleanupJob>(
                         q,
                         "identity-soft-delete-cleanup",
-                        cleanupOptions.CronExpression
+                        ToQuartzCron(cleanupOptions.CronExpression)
                     );
                 }
 
@@ -420,30 +560,59 @@ public static class BackgroundJobsConfiguration
                     RegisterQuartzJob<EntitlementsSoftDeleteCleanupJob>(
                         q,
                         "entitlements-soft-delete-cleanup",
-                        cleanupOptions.CronExpression
+                        ToQuartzCron(cleanupOptions.CronExpression)
                     );
                 }
             }
 
-            // Subscription Reconciliation
-            var subRecon =
-                configuration
-                    .GetSection(SubscriptionReconciliationSettings.SectionName)
-                    .Get<SubscriptionReconciliationSettings>()
-                ?? new SubscriptionReconciliationSettings();
+            // Entitlements module IAutoRegisteredJob jobs
+            var entModuleLoaded =
+                string.IsNullOrEmpty(moduleName)
+                || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
 
-            if (subRecon.Enabled)
+            if (entModuleLoaded)
             {
-                var entitlementsLoaded =
-                    string.IsNullOrEmpty(moduleName)
-                    || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase);
-                if (entitlementsLoaded)
+                // Subscription Reconciliation
+                var subRecon =
+                    configuration
+                        .GetSection(SubscriptionReconciliationSettings.SectionName)
+                        .Get<SubscriptionReconciliationSettings>()
+                    ?? new SubscriptionReconciliationSettings();
+
+                var (reconEnabled, reconCron) = ResolveJobSettings(
+                    settings, "entitlements-subscription-reconciliation",
+                    subRecon.Enabled, subRecon.CronExpression);
+                if (reconEnabled)
                 {
                     RegisterQuartzJob<SubscriptionReconciliationJob>(
-                        q,
-                        "entitlements-subscription-reconciliation",
-                        subRecon.CronExpression
-                    );
+                        q, "entitlements-subscription-reconciliation", ToQuartzCron(reconCron));
+                }
+
+                // Trial Notification
+                var (trialEnabled, trialCron) = ResolveJobSettings(
+                    settings, "entitlements-trial-notification", true, "0 3 * * *");
+                if (trialEnabled)
+                {
+                    RegisterQuartzJob<TrialNotificationJob>(
+                        q, "entitlements-trial-notification", ToQuartzCron(trialCron));
+                }
+
+                // Dunning Notification
+                var (dunningEnabled, dunningCron) = ResolveJobSettings(
+                    settings, "entitlements-dunning-notification", true, "0 4 * * *");
+                if (dunningEnabled)
+                {
+                    RegisterQuartzJob<DunningNotificationJob>(
+                        q, "entitlements-dunning-notification", ToQuartzCron(dunningCron));
+                }
+
+                // Edition Rollout
+                var (rolloutEnabled, rolloutCron) = ResolveJobSettings(
+                    settings, "entitlements-edition-rollout", true, "*/5 * * * *");
+                if (rolloutEnabled)
+                {
+                    RegisterQuartzJob<EditionRolloutJob>(
+                        q, "entitlements-edition-rollout", ToQuartzCron(rolloutCron));
                 }
             }
         });
@@ -462,7 +631,7 @@ public static class BackgroundJobsConfiguration
     private static void RegisterQuartzJob<TJob>(
         IServiceCollectionQuartzConfigurator q,
         string jobId,
-        string cronExpression
+        string quartzCronExpression
     )
         where TJob : class, IRecurringJob
     {
@@ -479,7 +648,7 @@ public static class BackgroundJobsConfiguration
         q.AddTrigger(opts =>
             opts.ForJob(jobKey)
                 .WithIdentity($"{jobId}-trigger", "recurring-triggers")
-                .WithCronSchedule(cronExpression)
+                .WithCronSchedule(quartzCronExpression)
                 .WithDescription($"CRON trigger for {jobId}")
         );
     }

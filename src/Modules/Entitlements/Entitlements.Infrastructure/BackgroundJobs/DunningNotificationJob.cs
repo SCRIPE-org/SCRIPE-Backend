@@ -1,9 +1,9 @@
 using Core.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
@@ -24,8 +24,10 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 ///
 /// De-duplication: Each notification is tracked in DunningNotification table.
 /// Schedule: runs daily at 4:00 AM UTC (after ReconciliationJob at 2:00 AM, TrialNotificationJob at 3:00 AM).
+///
+/// Provider-agnostic: implements IAutoRegisteredJob so it works with Native, Hangfire, and Quartz.
 /// </summary>
-public sealed class DunningNotificationJob : BackgroundService
+public sealed class DunningNotificationJob : IAutoRegisteredJob
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<DunningNotificationJob> _logger;
@@ -38,42 +40,12 @@ public sealed class DunningNotificationJob : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public string JobId => "entitlements-dunning-notification";
+    public string CronExpression => "0 4 * * *"; // 4:00 AM UTC daily
+
+    public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        _logger.LogInformation("DunningNotificationJob started. Waiting for first cycle...");
-
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                // Calculate delay until next 4:00 AM UTC
-                var now = DateTime.UtcNow;
-                var next4am = now.Date.AddHours(4);
-                if (next4am <= now)
-                    next4am = next4am.AddDays(1);
-
-                var delay = next4am - now;
-                _logger.LogDebug("DunningNotificationJob: sleeping {Delay} until next run", delay);
-                await Task.Delay(delay, stoppingToken);
-
-                await ProcessDunningNotificationsAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                _logger.LogInformation("DunningNotificationJob stopping (cancellation requested).");
-                break;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "DunningNotificationJob failed. Will retry next cycle.");
-                await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken);
-            }
-        }
-    }
-
-    private async Task ProcessDunningNotificationsAsync(CancellationToken ct)
-    {
-        _logger.LogInformation("DunningNotificationJob: starting daily dunning scan...");
+        _logger.LogInformation("[{JobId}] Starting daily dunning notification scan...", JobId);
 
         using var scope = _serviceProvider.CreateScope();
         var subscriptionRepo = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
@@ -135,8 +107,8 @@ public sealed class DunningNotificationJob : BackgroundService
         }
 
         _logger.LogInformation(
-            "DunningNotificationJob: completed. Scanned {Total} PastDue subscriptions, sent {Sent} notifications.",
-            pastDueSubs.Count, sentCount);
+            "[{JobId}] Completed. Scanned {Total} PastDue subscriptions, sent {Sent} notifications.",
+            JobId, pastDueSubs.Count, sentCount);
     }
 
     private async Task<bool> SendDunningEmailAsync(

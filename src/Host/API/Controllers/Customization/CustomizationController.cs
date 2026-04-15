@@ -62,19 +62,20 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> ResolveTenantByDomain(
         [FromQuery] string? domain = null,
         [FromQuery] string? code = null,
-        [FromQuery] string? page = null)
+        [FromQuery] string? page = null
+    )
     {
         if (string.IsNullOrWhiteSpace(domain) && string.IsNullOrWhiteSpace(code))
         {
-            return BadRequest(new { error = "Either 'domain' or 'code' query parameter is required" });
+            return BadRequest(
+                new { error = "Either 'domain' or 'code' query parameter is required" }
+            );
         }
 
         var query = new ResolveTenantByDomainQuery(domain, code, page);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -96,29 +97,31 @@ public class CustomizationController : ControllerBase
         {
             // System admin — return system branding defaults
             var sysSettings = await _customizationRepository.GetSystemSettingsAsync();
-            return Ok(new PublicTenantBrandingDto(
-                TenantId: null,
-                Name: _configuration["Branding:PlatformName"] ?? "NEXORA",
-                CompanyName: sysSettings?.DefaultCompanyName,
-                LogoUrl: sysSettings?.DefaultLogoUrl,
-                FaviconUrl: sysSettings?.DefaultFaviconUrl,
-                PrimaryColor: sysSettings?.DefaultPrimaryColor,
-                SecondaryColor: sysSettings?.DefaultSecondaryColor,
-                LoginHeadline: sysSettings?.DefaultLoginHeadline,
-                LoginSubtitle: sysSettings?.DefaultLoginSubtitle,
-                IdentityProviderMode: "inherit",
-                LoginBrandingJson: sysSettings?.LoginBrandingJson,
-                SlotConfigJson: sysSettings?.SlotConfigJson,
-                DashboardThemeJson: sysSettings?.DashboardThemeJson,
-                AllowAdminThemeOverride: true,
-                AllowedAdminSettingsJson: null,
-                AuthPagesBrandingJson: null,
-                TermsOfServiceUrl: sysSettings?.DefaultTermsOfServiceUrl,
-                PrivacyPolicyUrl: sysSettings?.DefaultPrivacyPolicyUrl,
-                DraftBrandingJson: sysSettings?.DraftBrandingJson,
-                SettingsVersion: sysSettings?.SettingsVersion ?? 0,
-                Mode: "system"
-            ));
+            return Ok(
+                new PublicTenantBrandingDto(
+                    TenantId: null,
+                    Name: _configuration["Branding:PlatformName"] ?? "NEXORA",
+                    CompanyName: sysSettings?.DefaultCompanyName,
+                    LogoUrl: sysSettings?.DefaultLogoUrl,
+                    FaviconUrl: sysSettings?.DefaultFaviconUrl,
+                    PrimaryColor: sysSettings?.DefaultPrimaryColor,
+                    SecondaryColor: sysSettings?.DefaultSecondaryColor,
+                    LoginHeadline: sysSettings?.DefaultLoginHeadline,
+                    LoginSubtitle: sysSettings?.DefaultLoginSubtitle,
+                    IdentityProviderMode: "inherit",
+                    LoginBrandingJson: sysSettings?.LoginBrandingJson,
+                    SlotConfigJson: sysSettings?.SlotConfigJson,
+                    DashboardThemeJson: sysSettings?.DashboardThemeJson,
+                    AllowAdminThemeOverride: true,
+                    AllowedAdminSettingsJson: null,
+                    AuthPagesBrandingJson: null,
+                    TermsOfServiceUrl: sysSettings?.DefaultTermsOfServiceUrl,
+                    PrivacyPolicyUrl: sysSettings?.DefaultPrivacyPolicyUrl,
+                    DraftBrandingJson: sysSettings?.DraftBrandingJson,
+                    SettingsVersion: sysSettings?.SettingsVersion ?? 0,
+                    Mode: "system"
+                )
+            );
         }
 
         var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId);
@@ -126,32 +129,42 @@ public class CustomizationController : ControllerBase
             return NoContent();
 
         var settings = tenant.Settings;
-        return Ok(new PublicTenantBrandingDto(
-            TenantId: _idEncryption.Encrypt(tenant.Id),
-            Name: tenant.Name,
-            CompanyName: settings?.CompanyName,
-            LogoUrl: settings?.LogoUrl,
-            FaviconUrl: settings?.FaviconUrl,
-            PrimaryColor: settings?.PrimaryColor,
-            SecondaryColor: settings?.SecondaryColor,
-            LoginHeadline: settings?.LoginHeadline,
-            LoginSubtitle: settings?.LoginSubtitle,
-            IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
-            LoginBrandingJson: settings?.IsSafeMode == true ? null : settings?.LoginBrandingJson,
-            LoginTextOverridesJson: settings?.IsSafeMode == true ? null : settings?.LoginTextOverridesJson,
-            CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
-            SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
-            DashboardThemeJson: settings?.DashboardThemeJson,
-            AllowAdminThemeOverride: settings?.AllowAdminThemeOverride ?? true,
-            AllowedAdminSettingsJson: settings?.AllowedAdminSettingsJson,
-            AuthPagesBrandingJson: settings?.IsSafeMode == true ? null : settings?.AuthPagesBrandingJson,
-            TermsOfServiceUrl: settings?.TermsOfServiceUrl,
-            PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
-            IsSafeMode: settings?.IsSafeMode ?? false,
-            DraftBrandingJson: settings?.DraftBrandingJson,
-            SettingsVersion: settings?.SettingsVersion ?? 0,
-            Mode: "my"
-        ));
+        return Ok(
+            new PublicTenantBrandingDto(
+                TenantId: _idEncryption.Encrypt(tenant.Id),
+                Name: tenant.Name,
+                CompanyName: settings?.CompanyName,
+                LogoUrl: settings?.LogoUrl,
+                FaviconUrl: settings?.FaviconUrl,
+                PrimaryColor: settings?.PrimaryColor,
+                SecondaryColor: settings?.SecondaryColor,
+                LoginHeadline: settings?.LoginHeadline,
+                LoginSubtitle: settings?.LoginSubtitle,
+                IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
+                LoginBrandingJson: settings?.IsSafeMode == true
+                    ? null
+                    : settings?.LoginBrandingJson,
+                LoginTextOverridesJson: settings?.IsSafeMode == true
+                    ? null
+                    : settings?.LoginTextOverridesJson,
+                CustomFeaturesJson: settings?.IsSafeMode == true
+                    ? null
+                    : settings?.CustomFeaturesJson,
+                SlotConfigJson: settings?.IsSafeMode == true ? null : settings?.SlotConfigJson,
+                DashboardThemeJson: settings?.DashboardThemeJson,
+                AllowAdminThemeOverride: settings?.AllowAdminThemeOverride ?? true,
+                AllowedAdminSettingsJson: settings?.AllowedAdminSettingsJson,
+                AuthPagesBrandingJson: settings?.IsSafeMode == true
+                    ? null
+                    : settings?.AuthPagesBrandingJson,
+                TermsOfServiceUrl: settings?.TermsOfServiceUrl,
+                PrivacyPolicyUrl: settings?.PrivacyPolicyUrl,
+                IsSafeMode: settings?.IsSafeMode ?? false,
+                DraftBrandingJson: settings?.DraftBrandingJson,
+                SettingsVersion: settings?.SettingsVersion ?? 0,
+                Mode: "my"
+            )
+        );
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -160,7 +173,7 @@ public class CustomizationController : ControllerBase
 
     /// <summary>
     /// Get MY tenant settings (current user's tenant)
-    /// For the /settings/tenant page
+    /// For the /customization/branding page
     /// </summary>
     [HttpGet("my/settings")]
     [PermissionRequired("tenant_settings.view")]
@@ -178,7 +191,7 @@ public class CustomizationController : ControllerBase
 
     /// <summary>
     /// Update MY tenant settings (current user's tenant)
-    /// For the /settings/tenant page
+    /// For the /customization/branding page
     /// </summary>
     [HttpPut("my/settings")]
     [PermissionRequired("tenant_settings.update")]
@@ -309,7 +322,12 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> ResetBranding([FromBody] ResetBrandingRequest request)
     {
         if (!Enum.TryParse<ResetType>(request.Type, true, out var resetType))
-            return BadRequest(new { error = "Invalid reset type. Valid values: Published, GlobalDefault, FactoryDefault" });
+            return BadRequest(
+                new
+                {
+                    error = "Invalid reset type. Valid values: Published, GlobalDefault, FactoryDefault",
+                }
+            );
 
         var result = await _mediator.Send(new ResetBrandingToDefaultCommand(resetType));
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
@@ -331,7 +349,9 @@ public class CustomizationController : ControllerBase
     )
     {
         var result = await _mediator.Send(new GetSettingsAuditLogQuery(page, pageSize));
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -348,7 +368,9 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> GetSystemSettings()
     {
         var result = await _mediator.Send(new GetSystemSettingsQuery());
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -378,7 +400,9 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> GetMyAdminSettings()
     {
         var result = await _mediator.Send(new GetMyAdminSettingsQuery());
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -406,9 +430,12 @@ public class CustomizationController : ControllerBase
     [ProducesResponseType(typeof(List<DashboardPresetListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboardPresets()
     {
-        var query = new global::Identity.Application.Commands.DashboardPreset.GetDashboardPresetsQuery();
+        var query =
+            new global::Identity.Application.Commands.DashboardPreset.GetDashboardPresetsQuery();
         var result = await _mediator.Send(query);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>
@@ -418,14 +445,18 @@ public class CustomizationController : ControllerBase
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> SaveDashboardPreset([FromBody] SaveDashboardPresetRequest request)
+    public async Task<IActionResult> SaveDashboardPreset(
+        [FromBody] SaveDashboardPresetRequest request
+    )
     {
-        var command = new global::Identity.Application.Commands.DashboardPreset.SaveDashboardPresetCommand(
-            request.Name,
-            request.Description,
-            request.Category,
-            request.AccentColor,
-            request.TagsJson);
+        var command =
+            new global::Identity.Application.Commands.DashboardPreset.SaveDashboardPresetCommand(
+                request.Name,
+                request.Description,
+                request.Category,
+                request.AccentColor,
+                request.TagsJson
+            );
 
         var result = await _mediator.Send(command);
         return result.IsSuccess
@@ -441,18 +472,27 @@ public class CustomizationController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ApplyDashboardPreset([FromBody] ApplyDashboardPresetRequest request)
+    public async Task<IActionResult> ApplyDashboardPreset(
+        [FromBody] ApplyDashboardPresetRequest request
+    )
     {
-        var command = new global::Identity.Application.Commands.DashboardPreset.ApplyDashboardPresetCommand(
-            request.PresetId);
+        var command =
+            new global::Identity.Application.Commands.DashboardPreset.ApplyDashboardPresetCommand(
+                request.PresetId
+            );
 
         var result = await _mediator.Send(command);
         if (!result.IsSuccess)
         {
             return result.Error.Code switch
             {
-                ErrorCodes.NotFound or ErrorCodes.InvalidId => NotFound(new { error = result.Error.Message }),
-                ErrorCodes.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
+                ErrorCodes.NotFound or ErrorCodes.InvalidId => NotFound(
+                    new { error = result.Error.Message }
+                ),
+                ErrorCodes.Forbidden => StatusCode(
+                    StatusCodes.Status403Forbidden,
+                    new { error = result.Error.Message }
+                ),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -469,15 +509,23 @@ public class CustomizationController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteDashboardPreset(string presetId)
     {
-        var command = new global::Identity.Application.Commands.DashboardPreset.DeleteDashboardPresetCommand(presetId);
+        var command =
+            new global::Identity.Application.Commands.DashboardPreset.DeleteDashboardPresetCommand(
+                presetId
+            );
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
         {
             return result.Error.Code switch
             {
-                ErrorCodes.NotFound or ErrorCodes.InvalidId => NotFound(new { error = result.Error.Message }),
-                ErrorCodes.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { error = result.Error.Message }),
+                ErrorCodes.NotFound or ErrorCodes.InvalidId => NotFound(
+                    new { error = result.Error.Message }
+                ),
+                ErrorCodes.Forbidden => StatusCode(
+                    StatusCodes.Status403Forbidden,
+                    new { error = result.Error.Message }
+                ),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }

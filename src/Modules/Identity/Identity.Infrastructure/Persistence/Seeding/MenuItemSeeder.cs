@@ -223,7 +223,7 @@ public static class MenuItemSeeder
                 Slug = "tenant-settings",
                 NameEn = "Tenant Settings",
                 NameAr = "إعدادات المستأجر",
-                Href = "/settings/tenant",
+                Href = "/customization/branding",
                 Icon = "Building",
                 Order = 6,
                 ParentMenuItemId = mainGroupId,

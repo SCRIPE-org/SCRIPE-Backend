@@ -1,8 +1,8 @@
 using Core.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
@@ -21,8 +21,10 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 ///
 /// De-duplication: Each notification is tracked in TrialNotification table.
 /// Schedule: runs daily at 3:00 AM UTC (after SubscriptionReconciliationJob at 2:00 AM).
+///
+/// Provider-agnostic: implements IAutoRegisteredJob so it works with Native, Hangfire, and Quartz.
 /// </summary>
-public sealed class TrialNotificationJob : BackgroundService
+public sealed class TrialNotificationJob : IAutoRegisteredJob
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<TrialNotificationJob> _logger;
@@ -51,42 +53,12 @@ public sealed class TrialNotificationJob : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public string JobId => "entitlements-trial-notification";
+    public string CronExpression => "0 3 * * *"; // 3:00 AM UTC daily
+
+    public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        _logger.LogInformation("TrialNotificationJob started. Waiting for first cycle...");
-
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                // Calculate delay until next 3:00 AM UTC
-                var now = DateTime.UtcNow;
-                var next3am = now.Date.AddHours(3);
-                if (next3am <= now)
-                    next3am = next3am.AddDays(1);
-
-                var delay = next3am - now;
-                _logger.LogDebug("TrialNotificationJob: sleeping {Delay} until next run", delay);
-                await Task.Delay(delay, stoppingToken);
-
-                await ProcessNotificationsAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                _logger.LogInformation("TrialNotificationJob stopping (cancellation requested).");
-                break;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "TrialNotificationJob failed. Will retry next cycle.");
-                await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken);
-            }
-        }
-    }
-
-    private async Task ProcessNotificationsAsync(CancellationToken ct)
-    {
-        _logger.LogInformation("TrialNotificationJob: starting daily notification scan...");
+        _logger.LogInformation("[{JobId}] Starting daily trial notification scan...", JobId);
 
         using var scope = _serviceProvider.CreateScope();
         var subscriptionRepo = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
@@ -130,7 +102,8 @@ public sealed class TrialNotificationJob : BackgroundService
         }
 
         _logger.LogInformation(
-            "TrialNotificationJob: completed. Processed {ActiveCount} active + {ExpiredCount} expired trials, sent {SentCount} notifications.",
+            "[{JobId}] Completed. Processed {ActiveCount} active + {ExpiredCount} expired trials, sent {SentCount} notifications.",
+            JobId,
             activeTrials.Count,
             expiredTrials.Count,
             sentCount

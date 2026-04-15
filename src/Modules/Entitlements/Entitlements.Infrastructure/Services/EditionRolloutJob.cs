@@ -1,12 +1,12 @@
 using System.Text.Json;
 using Core.Application.Events;
 using Core.Domain.Events;
+using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Infrastructure.Services;
@@ -20,41 +20,30 @@ namespace Entitlements.Infrastructure.Services;
 ///
 /// Note: AtRenewal versions are handled by the SubscriptionReconciliationJob
 /// when subscriptions renew, not by this job.
+///
+/// Provider-agnostic: implements IAutoRegisteredJob so it works with Native, Hangfire, and Quartz.
 /// </summary>
-public sealed class EditionRolloutJob : BackgroundService
+public sealed class EditionRolloutJob : IAutoRegisteredJob
 {
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<EditionRolloutJob> _logger;
-    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 
-    public EditionRolloutJob(IServiceScopeFactory scopeFactory, ILogger<EditionRolloutJob> logger)
+    public EditionRolloutJob(
+        IServiceProvider serviceProvider,
+        ILogger<EditionRolloutJob> logger)
     {
-        _scopeFactory = scopeFactory;
+        _serviceProvider = serviceProvider;
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public string JobId => "entitlements-edition-rollout";
+    public string CronExpression => "*/5 * * * *"; // Every 5 minutes
+
+    public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        _logger.LogInformation("EditionRolloutJob started. Interval: {Interval}", Interval);
+        _logger.LogDebug("[{JobId}] Checking for pending edition rollouts...", JobId);
 
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await ProcessPendingRolloutsAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogError(ex, "EditionRolloutJob encountered an error.");
-            }
-
-            await Task.Delay(Interval, stoppingToken);
-        }
-    }
-
-    private async Task ProcessPendingRolloutsAsync(CancellationToken ct)
-    {
-        using var scope = _scopeFactory.CreateScope();
+        using var scope = _serviceProvider.CreateScope();
         var editionRepo = scope.ServiceProvider.GetRequiredService<IEditionRepository>();
         var subscriptionRepo = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
         var featureCache = scope.ServiceProvider.GetRequiredService<IFeatureCache>();
@@ -115,7 +104,8 @@ public sealed class EditionRolloutJob : BackgroundService
                     );
 
                     _logger.LogInformation(
-                        "Scheduled rollout completed: Edition {EditionId} → Version {Version}",
+                        "[{JobId}] Scheduled rollout completed: Edition {EditionId} → Version {Version}",
+                        JobId,
                         edition.Id,
                         version.VersionNumber
                     );
@@ -124,7 +114,8 @@ public sealed class EditionRolloutJob : BackgroundService
                 {
                     _logger.LogError(
                         ex,
-                        "Failed to apply scheduled version {VersionId} for edition {EditionId}",
+                        "[{JobId}] Failed to apply scheduled version {VersionId} for edition {EditionId}",
+                        JobId,
                         version.Id,
                         edition.Id
                     );

@@ -1,4 +1,5 @@
 using Core.Infrastructure.BackgroundJobs;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -10,22 +11,37 @@ namespace Core.Infrastructure.BackgroundJobs;
 /// Native .NET BackgroundService that runs recurring jobs using a timer loop.
 /// Zero external dependencies — uses built-in IHostedService.
 ///
+/// Discovers all IAutoRegisteredJob implementations from DI and checks their
+/// CRON schedules on each tick. Respects config overrides from appsettings.json:
+///
+///   "BackgroundJobs": {
+///     "Jobs": {
+///       "{JobId}": { "Enabled": false, "CronExpression": "0 5 * * *" }
+///     }
+///   }
+///
 /// Suitable for development and simple deployments.
 /// NOT persistent — if the app restarts, scheduled state is lost.
 /// </summary>
 public sealed class NativeRecurringJobService : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<NativeRecurringJobService> _logger;
-    private readonly TimeSpan _tickInterval = TimeSpan.FromSeconds(60);
+    private readonly TimeSpan _tickInterval;
 
     public NativeRecurringJobService(
         IServiceProvider serviceProvider,
+        IConfiguration configuration,
         ILogger<NativeRecurringJobService> logger
     )
     {
         _serviceProvider = serviceProvider;
+        _configuration = configuration;
         _logger = logger;
+
+        var pollingSeconds = configuration.GetValue("BackgroundJobs:PollingIntervalSeconds", 60);
+        _tickInterval = TimeSpan.FromSeconds(pollingSeconds);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -59,7 +75,13 @@ public sealed class NativeRecurringJobService : BackgroundService
         {
             try
             {
-                if (!IsDue(job.CronExpression, now))
+                // Resolve effective settings (config override → job default)
+                var (enabled, cron) = ResolveJobSettings(job);
+
+                if (!enabled)
+                    continue;
+
+                if (!IsDue(cron, now))
                     continue;
 
                 _logger.LogInformation("[NativeJobService] Executing job: {JobId}", job.JobId);
@@ -72,6 +94,22 @@ public sealed class NativeRecurringJobService : BackgroundService
                 // Continue with other jobs — don't let one failure stop all
             }
         }
+    }
+
+    /// <summary>
+    /// Resolve effective settings for a job:
+    /// 1. Check appsettings.json "BackgroundJobs:Jobs:{JobId}" for overrides
+    /// 2. Fall back to the job's own defaults (CronExpression, Enabled)
+    /// </summary>
+    private (bool Enabled, string CronExpression) ResolveJobSettings(IAutoRegisteredJob job)
+    {
+        var section = _configuration.GetSection($"BackgroundJobs:Jobs:{job.JobId}");
+        var settings = section.Get<RecurringJobSettings>();
+
+        var enabled = settings?.Enabled ?? job.Enabled;
+        var cron = settings?.CronExpression ?? job.CronExpression;
+
+        return (enabled, cron);
     }
 
     /// <summary>
