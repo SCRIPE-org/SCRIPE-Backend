@@ -98,7 +98,42 @@ public static class DependencyInjection
                 client.Timeout = TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.Add("Accept", "application/json");
             }
-        );
+        ).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            // HIGH-01 fix: Connect-time SSRF validation prevents DNS rebinding TOCTOU attacks.
+            // Resolves DNS at connect time and blocks connections to private/reserved IPs.
+            ConnectCallback = async (context, ct) =>
+            {
+                var addresses = await System.Net.Dns.GetHostAddressesAsync(
+                    context.DnsEndPoint.Host, ct);
+
+                foreach (var addr in addresses)
+                {
+                    if (Core.Infrastructure.Services.WebhookDeliveryEngine.IsPrivateOrReservedIp(addr))
+                        throw new InvalidOperationException(
+                            $"SSRF blocked: connection to private IP {addr} via {context.DnsEndPoint.Host}");
+                }
+
+                if (addresses.Length == 0)
+                    throw new InvalidOperationException(
+                        $"SSRF blocked: no valid addresses for {context.DnsEndPoint.Host}");
+
+                var socket = new System.Net.Sockets.Socket(
+                    System.Net.Sockets.SocketType.Stream,
+                    System.Net.Sockets.ProtocolType.Tcp);
+                try
+                {
+                    await socket.ConnectAsync(addresses[0], context.DnsEndPoint.Port, ct);
+                    return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            },
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        });
 
         // Unified Identity System repositories
         services.AddScoped<IExternalLoginRepository, ExternalLoginRepository>();

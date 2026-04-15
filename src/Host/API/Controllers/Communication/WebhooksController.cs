@@ -8,6 +8,7 @@ using Core.Application.Features.Webhooks.Queries;
 using Core.Infrastructure.Architecture;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -20,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Communication")]
+[EnableRateLimiting("per-user")]
 public class WebhooksController : ControllerBase
 {
     private readonly IMediator _mediator;

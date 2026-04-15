@@ -88,16 +88,19 @@ public sealed class GetWebhookSubscriptionByIdQueryHandler
 {
     private readonly IWebhookRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetWebhookSubscriptionByIdQueryHandler(
         IWebhookRepository repo,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -113,13 +116,13 @@ public sealed class GetWebhookSubscriptionByIdQueryHandler
             );
 
         var sub = await _repo.GetByIdAsync(id.Value, ct);
-        if (sub is null)
+        if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookSubscriptionResponse>(
                 new Error("Webhook.NotFound", _l.NotFound("webhook"))
             );
 
         return Result.Success(
-            CreateWebhookSubscriptionCommandHandler.MapToResponse(sub, _idEncryption)
+            Commands.CreateWebhookSubscriptionCommandHandler.MapToResponse(sub, _idEncryption)
         );
     }
 }
@@ -133,16 +136,19 @@ public sealed class GetWebhookDeliveryLogsQueryHandler
 {
     private readonly IWebhookRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetWebhookDeliveryLogsQueryHandler(
         IWebhookRepository repo,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -155,6 +161,13 @@ public sealed class GetWebhookDeliveryLogsQueryHandler
         if (subId is null)
             return Result.Failure<WebhookDeliveryLogListResponse>(
                 new Error("Webhook.InvalidId", "Invalid webhook ID.")
+            );
+
+        // Tenant isolation: verify the subscription belongs to the caller
+        var sub = await _repo.GetByIdAsync(subId.Value, ct);
+        if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+            return Result.Failure<WebhookDeliveryLogListResponse>(
+                new Error("Webhook.NotFound", _l.NotFound("webhook"))
             );
 
         var (items, total) = await _repo.GetDeliveryLogsAsync(
@@ -173,9 +186,13 @@ public sealed class GetWebhookDeliveryLogsQueryHandler
                 EventType: log.EventType,
                 RequestUrl: log.RequestUrl,
                 RequestHeaders: log.RequestHeaders,
-                PayloadJson: log.PayloadJson,
+                PayloadJson: log.PayloadJson.Length > 512
+                    ? log.PayloadJson[..512] + "...[truncated]"
+                    : log.PayloadJson,
                 HttpStatusCode: log.HttpStatusCode,
-                ResponseBody: log.ResponseBody,
+                ResponseBody: log.ResponseBody?.Length > 512
+                    ? log.ResponseBody[..512] + "...[truncated]"
+                    : log.ResponseBody,
                 ErrorMessage: log.ErrorMessage,
                 Status: log.Status.ToString(),
                 NextRetryAt: log.NextRetryAt,
@@ -280,16 +297,19 @@ public sealed class GetWebhookAnalyticsQueryHandler
 {
     private readonly IWebhookRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetWebhookAnalyticsQueryHandler(
         IWebhookRepository repo,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -305,7 +325,7 @@ public sealed class GetWebhookAnalyticsQueryHandler
             );
 
         var sub = await _repo.GetByIdAsync(subId.Value, ct);
-        if (sub is null)
+        if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookAnalyticsResponse>(
                 new Error("Webhook.NotFound", _l.NotFound("webhook"))
             );
@@ -351,16 +371,19 @@ public sealed class GetWebhookDeadLettersQueryHandler
 {
     private readonly IWebhookRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetWebhookDeadLettersQueryHandler(
         IWebhookRepository repo,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -373,6 +396,13 @@ public sealed class GetWebhookDeadLettersQueryHandler
         if (subId is null)
             return Result.Failure<WebhookDeliveryLogListResponse>(
                 new Error("Webhook.InvalidId", "Invalid webhook ID.")
+            );
+
+        // Tenant isolation: verify the subscription belongs to the caller
+        var sub = await _repo.GetByIdAsync(subId.Value, ct);
+        if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+            return Result.Failure<WebhookDeliveryLogListResponse>(
+                new Error("Webhook.NotFound", _l.NotFound("webhook"))
             );
 
         var (items, total) = await _repo.GetDeadLettersAsync(
@@ -389,9 +419,13 @@ public sealed class GetWebhookDeadLettersQueryHandler
                 EventType: log.EventType,
                 RequestUrl: log.RequestUrl,
                 RequestHeaders: log.RequestHeaders,
-                PayloadJson: log.PayloadJson,
+                PayloadJson: log.PayloadJson.Length > 512
+                    ? log.PayloadJson[..512] + "...[truncated]"
+                    : log.PayloadJson,
                 HttpStatusCode: log.HttpStatusCode,
-                ResponseBody: log.ResponseBody,
+                ResponseBody: log.ResponseBody?.Length > 512
+                    ? log.ResponseBody[..512] + "...[truncated]"
+                    : log.ResponseBody,
                 ErrorMessage: log.ErrorMessage,
                 Status: log.Status.ToString(),
                 NextRetryAt: log.NextRetryAt,

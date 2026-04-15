@@ -204,8 +204,20 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
     }
 
     /// <summary>
+    /// Hostnames that map to cloud metadata services.
+    /// These may not resolve to link-local IPs on all cloud providers.
+    /// </summary>
+    private static readonly HashSet<string> BlockedHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "metadata.google.internal",
+        "metadata.goog",
+        "kubernetes.default.svc",
+        "kubernetes.default.svc.cluster.local",
+    };
+
+    /// <summary>
     /// SSRF protection — blocks private/internal URLs.
-    /// Uses async DNS resolution (BUG-07 fix).
+    /// Uses async DNS resolution (BUG-07 fix) + cloud metadata hostname blocklist.
     /// </summary>
     private static async Task<bool> IsAllowedWebhookUrlAsync(string url)
     {
@@ -217,7 +229,12 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
 
         var host = uri.Host.ToLowerInvariant();
 
+        // Block localhost and known dangerous hosts
         if (host is "localhost" or "127.0.0.1" or "::1" or "0.0.0.0")
+            return false;
+
+        // Block cloud metadata endpoints by hostname
+        if (BlockedHosts.Contains(host))
             return false;
 
         try
@@ -249,5 +266,29 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Checks if an IP address is private or reserved.
+    /// Used both by the pre-flight SSRF check and by the SocketsHttpHandler connect-time validation.
+    /// </summary>
+    public static bool IsPrivateOrReservedIp(System.Net.IPAddress ip)
+    {
+        var bytes = ip.GetAddressBytes();
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && bytes.Length == 4)
+        {
+            if (bytes[0] == 10) return true;   // 10.0.0.0/8
+            if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return true; // 172.16.0.0/12
+            if (bytes[0] == 192 && bytes[1] == 168) return true; // 192.168.0.0/16
+            if (bytes[0] == 127) return true;  // 127.0.0.0/8
+            if (bytes[0] == 169 && bytes[1] == 254) return true; // 169.254.0.0/16 (link-local + metadata)
+            if (bytes[0] == 0) return true;    // 0.0.0.0/8
+        }
+        else if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        {
+            if (System.Net.IPAddress.IsLoopback(ip)) return true;
+            if (ip.IsIPv6LinkLocal) return true;
+        }
+        return false;
     }
 }

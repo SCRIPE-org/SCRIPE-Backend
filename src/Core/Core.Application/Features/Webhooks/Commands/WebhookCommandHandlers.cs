@@ -102,7 +102,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             subscription.Events.Length
         );
 
-        return Result.Success(MapToResponse(subscription, _idEncryption));
+        return Result.Success(MapToResponseWithSecret(subscription, _idEncryption));
     }
 
     internal static string GetScope(WebhookSubscription sub) =>
@@ -110,9 +110,30 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         : sub.IncludeChildren ? "hierarchy"
         : "tenant";
 
+    /// <summary>
+    /// Maps subscription to response with SECRET MASKED.
+    /// Use for GET/detail endpoints where secret should not be visible.
+    /// </summary>
     internal static WebhookSubscriptionResponse MapToResponse(
         WebhookSubscription sub,
         IIdEncryptionService enc,
+        string? tenantName = null
+    ) => MapToResponseInternal(sub, enc, maskSecret: true, tenantName);
+
+    /// <summary>
+    /// Maps subscription to response with FULL SECRET visible.
+    /// Use ONLY for Create and RotateSecret responses.
+    /// </summary>
+    internal static WebhookSubscriptionResponse MapToResponseWithSecret(
+        WebhookSubscription sub,
+        IIdEncryptionService enc,
+        string? tenantName = null
+    ) => MapToResponseInternal(sub, enc, maskSecret: false, tenantName);
+
+    private static WebhookSubscriptionResponse MapToResponseInternal(
+        WebhookSubscription sub,
+        IIdEncryptionService enc,
+        bool maskSecret,
         string? tenantName = null
     ) =>
         new(
@@ -125,7 +146,9 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             Description: sub.Description,
             Events: sub.Events,
             IsActive: sub.IsActive,
-            Secret: sub.Secret,
+            Secret: maskSecret
+                ? $"****{sub.Secret[Math.Max(0, sub.Secret.Length - 8)..]}" // Last 8 chars only
+                : sub.Secret,
             HasPreviousSecret: sub.PreviousSecret is not null
                 && sub.PreviousSecretExpiresAt > DateTime.UtcNow,
             PreviousSecretExpiresAt: sub.PreviousSecretExpiresAt,
@@ -143,6 +166,13 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             CreatedAt: sub.CreatedAt,
             ModifiedAt: sub.ModifiedAt
         );
+
+    /// <summary>
+    /// Verifies the current user has access to the given subscription.
+    /// SuperAdmins can access all; tenant admins only their own.
+    /// </summary>
+    internal static bool HasTenantAccess(ICurrentUser currentUser, WebhookSubscription sub) =>
+        currentUser.IsSuperAdmin || sub.TenantId == currentUser.TenantId;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -155,18 +185,21 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
     private readonly IWebhookRepository _repo;
     private readonly IUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public UpdateWebhookSubscriptionCommandHandler(
         IWebhookRepository repo,
         IUnitOfWork uow,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _uow = uow;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -177,7 +210,7 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
             return Result.Failure(new Error("Webhook.InvalidId", "Invalid webhook ID."));
 
         var sub = await _repo.GetByIdAsync(id.Value, ct);
-        if (sub is null)
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
 
         if (request.Url is not null)
@@ -209,18 +242,21 @@ public sealed class DeleteWebhookSubscriptionCommandHandler
     private readonly IWebhookRepository _repo;
     private readonly IUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public DeleteWebhookSubscriptionCommandHandler(
         IWebhookRepository repo,
         IUnitOfWork uow,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _repo = repo;
         _uow = uow;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -231,7 +267,7 @@ public sealed class DeleteWebhookSubscriptionCommandHandler
             return Result.Failure(new Error("Webhook.InvalidId", "Invalid webhook ID."));
 
         var sub = await _repo.GetByIdAsync(id.Value, ct);
-        if (sub is null)
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
 
         await _repo.DeleteAsync(sub, ct);
@@ -250,6 +286,7 @@ public sealed class ToggleWebhookSubscriptionCommandHandler
     private readonly IWebhookRepository _repo;
     private readonly IUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ILogger<ToggleWebhookSubscriptionCommandHandler> _logger;
 
@@ -257,6 +294,7 @@ public sealed class ToggleWebhookSubscriptionCommandHandler
         IWebhookRepository repo,
         IUnitOfWork uow,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer,
         ILogger<ToggleWebhookSubscriptionCommandHandler> logger
     )
@@ -264,6 +302,7 @@ public sealed class ToggleWebhookSubscriptionCommandHandler
         _repo = repo;
         _uow = uow;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
         _logger = logger;
     }
@@ -275,7 +314,7 @@ public sealed class ToggleWebhookSubscriptionCommandHandler
             return Result.Failure(new Error("Webhook.InvalidId", "Invalid webhook ID."));
 
         var sub = await _repo.GetByIdAsync(id.Value, ct);
-        if (sub is null)
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
 
         sub.IsActive = !sub.IsActive;
@@ -310,6 +349,7 @@ public sealed class RotateWebhookSecretCommandHandler
     private readonly IWebhookRepository _repo;
     private readonly IUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ILogger<RotateWebhookSecretCommandHandler> _logger;
 
@@ -317,6 +357,7 @@ public sealed class RotateWebhookSecretCommandHandler
         IWebhookRepository repo,
         IUnitOfWork uow,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer,
         ILogger<RotateWebhookSecretCommandHandler> logger
     )
@@ -324,6 +365,7 @@ public sealed class RotateWebhookSecretCommandHandler
         _repo = repo;
         _uow = uow;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
         _logger = logger;
     }
@@ -340,7 +382,7 @@ public sealed class RotateWebhookSecretCommandHandler
             );
 
         var sub = await _repo.GetByIdAsync(id.Value, ct);
-        if (sub is null)
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookSubscriptionResponse>(
                 new Error("Webhook.NotFound", _l.NotFound("webhook"))
             );
@@ -362,8 +404,9 @@ public sealed class RotateWebhookSecretCommandHandler
             sub.PreviousSecretExpiresAt
         );
 
+        // Return with FULL secret visible (user needs the new secret)
         return Result.Success(
-            CreateWebhookSubscriptionCommandHandler.MapToResponse(sub, _idEncryption)
+            CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(sub, _idEncryption)
         );
     }
 }
@@ -381,18 +424,21 @@ public sealed class TestWebhookSubscriptionCommandHandler
     private readonly IWebhookService _webhookService;
     private readonly IWebhookRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public TestWebhookSubscriptionCommandHandler(
         IWebhookService webhookService,
         IWebhookRepository repo,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _webhookService = webhookService;
         _repo = repo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
@@ -408,7 +454,7 @@ public sealed class TestWebhookSubscriptionCommandHandler
             );
 
         var sub = await _repo.GetByIdAsync(id.Value, ct);
-        if (sub is null)
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<Core.Application.Abstractions.WebhookTestResult>(
                 new Error("Webhook.NotFound", _l.NotFound("webhook"))
             );
@@ -428,6 +474,7 @@ public sealed class ReplayDeadLetterCommandHandler
     private readonly IWebhookRepository _repo;
     private readonly IUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ILogger<ReplayDeadLetterCommandHandler> _logger;
 
@@ -435,6 +482,7 @@ public sealed class ReplayDeadLetterCommandHandler
         IWebhookRepository repo,
         IUnitOfWork uow,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer,
         ILogger<ReplayDeadLetterCommandHandler> logger
     )
@@ -442,6 +490,7 @@ public sealed class ReplayDeadLetterCommandHandler
         _repo = repo;
         _uow = uow;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
         _logger = logger;
     }
@@ -454,6 +503,11 @@ public sealed class ReplayDeadLetterCommandHandler
 
         var log = await _repo.GetDeliveryLogByIdAsync(logId.Value, ct);
         if (log is null)
+            return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
+
+        // Tenant isolation: verify the parent subscription belongs to the caller
+        var sub = await _repo.GetByIdAsync(log.SubscriptionId, ct);
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
 
         if (log.Status != Core.Domain.Enums.DeliveryStatus.DeadLettered)
@@ -481,13 +535,21 @@ public sealed class ReplayAllDeadLettersCommandHandler
     private readonly IWebhookRepository _repo;
     private readonly IUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ILogger<ReplayAllDeadLettersCommandHandler> _logger;
+
+    /// <summary>
+    /// Maximum number of dead letters to replay per request.
+    /// Prevents burst-load abuse on the target server.
+    /// </summary>
+    private const int MaxReplayBatchSize = 100;
 
     public ReplayAllDeadLettersCommandHandler(
         IWebhookRepository repo,
         IUnitOfWork uow,
         IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
         ILocalizer localizer,
         ILogger<ReplayAllDeadLettersCommandHandler> logger
     )
@@ -495,6 +557,7 @@ public sealed class ReplayAllDeadLettersCommandHandler
         _repo = repo;
         _uow = uow;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
         _l = localizer;
         _logger = logger;
     }
@@ -506,12 +569,15 @@ public sealed class ReplayAllDeadLettersCommandHandler
             return Result.Failure(new Error("Webhook.InvalidId", "Invalid subscription ID."));
 
         var sub = await _repo.GetByIdAsync(subId.Value, ct);
-        if (sub is null)
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
 
-        var deadLetters = await _repo.GetAllDeadLettersAsync(subId.Value, ct);
-        if (deadLetters.Count == 0)
+        var allDeadLetters = await _repo.GetAllDeadLettersAsync(subId.Value, ct);
+        if (allDeadLetters.Count == 0)
             return Result.Failure(new Error("Webhook.NoDeadLetters", "No dead-lettered deliveries to replay."));
+
+        // LOW-05: Cap replay batch to prevent burst abuse
+        var deadLetters = allDeadLetters.Take(MaxReplayBatchSize).ToList();
 
         foreach (var log in deadLetters)
         {
@@ -524,8 +590,8 @@ public sealed class ReplayAllDeadLettersCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Replayed {Count} dead-lettered deliveries for subscription {SubId}",
-            deadLetters.Count, subId.Value
+            "Replayed {Count}/{Total} dead-lettered deliveries for subscription {SubId}",
+            deadLetters.Count, allDeadLetters.Count, subId.Value
         );
 
         return Result.Success();
