@@ -14,17 +14,26 @@ public sealed record UpdateAdminCommand(
     string? Email,
     string? Notes,
     bool? IsActive
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "admin.updated";
+}
 
 /// <summary>
 /// Delete admin command (soft delete)
 /// </summary>
-public sealed record DeleteAdminCommand(string Id) : ICommand;
+public sealed record DeleteAdminCommand(string Id) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "admin.deleted";
+}
 
 /// <summary>
 /// Activate/deactivate admin command
 /// </summary>
-public sealed record SetAdminActiveCommand(string Id, bool IsActive) : ICommand;
+public sealed record SetAdminActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
+{
+    public string ResolveWebhookEventType() => IsActive ? "admin.unblocked" : "admin.blocked";
+}
 
 /// <summary>
 /// Change admin password command

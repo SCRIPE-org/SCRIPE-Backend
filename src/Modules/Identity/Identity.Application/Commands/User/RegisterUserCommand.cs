@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Auth;
 
@@ -12,4 +13,7 @@ public sealed record RegisterUserCommand(
     string? Email,
     string? PhoneNumber,
     Guid? TenantId
-) : ICommand<TokenResponse>;
+) : ICommand<TokenResponse>, IWebhookEmitter
+{
+    public string WebhookEventType => "user.created";
+}

@@ -4,6 +4,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Services;
@@ -27,6 +28,7 @@ public sealed class WebhookService : IWebhookService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IWebhookDeliveryEngine _engine;
+    private readonly IHostEnvironment _env;
     private readonly ILogger<WebhookService> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -51,11 +53,13 @@ public sealed class WebhookService : IWebhookService
     public WebhookService(
         IServiceScopeFactory scopeFactory,
         IWebhookDeliveryEngine engine,
+        IHostEnvironment env,
         ILogger<WebhookService> logger
     )
     {
         _scopeFactory = scopeFactory;
         _engine = engine;
+        _env = env;
         _logger = logger;
     }
 
@@ -239,7 +243,19 @@ public sealed class WebhookService : IWebhookService
 
         await repo.AddDeliveryLogAsync(log, ct);
 
-        // Update last delivery status only (don't count tests in stats)
+        // Development: count test pings in stats for full visibility during testing
+        // Production: test pings create delivery logs only — stats reserved for real events
+        if (_env.IsDevelopment())
+        {
+            await repo.IncrementStatsAtomicAsync(
+                sub.Id,
+                incrementTotal: true,
+                incrementSuccess: log.IsSuccess,
+                incrementFailed: !log.IsSuccess,
+                ct);
+        }
+
+        // Update last delivery status only
         sub.LastDeliveryAt = log.CreatedAt;
         sub.LastDeliveryStatus = log.IsSuccess
             ? $"{log.HttpStatusCode} OK"

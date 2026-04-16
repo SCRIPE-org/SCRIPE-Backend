@@ -18,7 +18,8 @@ public sealed record CreateAdminCommand(
     List<string>? RoleIds,
     List<string>? UserGroupIds,
     Guid? TenantId = null
-) : ICommand<string>, IRequireFeature
+) : ICommand<string>, IRequireFeature, IWebhookEmitter
 {
     public string RequiredFeatureName => "Identity.Admins.Enabled";
+    public string WebhookEventType => "admin.created";
 }

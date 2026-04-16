@@ -17,12 +17,18 @@ public record UpdateUserCommand(
     string? Government,
     string? City,
     string? Notes
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "user.updated";
+}
 
 /// <summary>
 /// Command to delete user (soft delete)
 /// </summary>
-public record DeleteUserCommand(string Id) : ICommand;
+public record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "user.deleted";
+}
 
 /// <summary>
 /// Command to activate/deactivate user

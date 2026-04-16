@@ -222,69 +222,19 @@ public sealed class GetWebhookDeliveryLogsQueryHandler
 public sealed class GetAvailableWebhookEventsQueryHandler
     : IQueryHandler<GetAvailableWebhookEventsQuery, IReadOnlyList<WebhookEventTypeItem>>
 {
-    /// <summary>
-    /// Static catalog of all available webhook event types.
-    /// Modules can register additional events by extending this list.
-    /// </summary>
-    private static readonly IReadOnlyList<WebhookEventTypeItem> EventCatalog =
-    [
-        // Admin
-        new("admin.created", "Admin", "New admin account created"),
-        new("admin.updated", "Admin", "Admin profile or status changed"),
-        new("admin.deleted", "Admin", "Admin soft-deleted"),
-        new("admin.blocked", "Admin", "Admin account blocked"),
-        new("admin.unblocked", "Admin", "Admin account unblocked"),
-        // Role
-        new("role.created", "Role", "New role created"),
-        new("role.updated", "Role", "Role permissions or name changed"),
-        new("role.deleted", "Role", "Role soft-deleted"),
-        // Tenant
-        new("tenant.created", "Tenant", "New tenant provisioned"),
-        new("tenant.updated", "Tenant", "Tenant settings changed"),
-        new("tenant.suspended", "Tenant", "Tenant suspended"),
-        // User
-        new("user.created", "User", "New user registered"),
-        new("user.updated", "User", "User profile changed"),
-        new("user.deleted", "User", "User soft-deleted"),
-        // Notification
-        new("notification.sent", "Notification", "Notification dispatched"),
-        // Email
-        new("email.sent", "Email", "Email successfully delivered"),
-        new("email.failed", "Email", "Email permanently failed"),
-        // Security
-        new("security.login_failed", "Security", "Failed login attempt"),
-        new("security.account_locked", "Security", "Account locked after max attempts"),
-        new("security.2fa_enabled", "Security", "Two-factor authentication enabled"),
-        // Audit
-        new("audit.action", "Audit", "Any auditable action occurred"),
-        // Webhook
-        new("webhook.test", "Webhook", "Test ping dispatched"),
-        // Billing — Subscription lifecycle
-        new("subscription.created", "Billing", "New subscription created"),
-        new("subscription.activated", "Billing", "Subscription activated"),
-        new("subscription.cancelled", "Billing", "Subscription cancelled"),
-        new("subscription.expired", "Billing", "Subscription expired"),
-        new("subscription.renewed", "Billing", "Subscription renewed"),
-        new("subscription.upgraded", "Billing", "Subscription plan upgraded"),
-        new("subscription.downgraded", "Billing", "Subscription plan downgraded"),
-        new("subscription.trial_ending", "Billing", "Trial period ending soon"),
-        // Billing — Invoice lifecycle
-        new("invoice.created", "Billing", "New invoice generated"),
-        new("invoice.paid", "Billing", "Invoice payment received"),
-        new("invoice.overdue", "Billing", "Invoice past due date"),
-        new("invoice.voided", "Billing", "Invoice voided"),
-        // Billing — Payment & Refund
-        new("payment.succeeded", "Billing", "Payment processed successfully"),
-        new("payment.failed", "Billing", "Payment processing failed"),
-        new("refund.created", "Billing", "Refund initiated"),
-    ];
+    private readonly IWebhookEventRegistry _registry;
+
+    public GetAvailableWebhookEventsQueryHandler(IWebhookEventRegistry registry)
+    {
+        _registry = registry;
+    }
 
     public Task<Result<IReadOnlyList<WebhookEventTypeItem>>> Handle(
         GetAvailableWebhookEventsQuery request,
         CancellationToken ct
     )
     {
-        return Task.FromResult(Result.Success(EventCatalog));
+        return Task.FromResult(Result.Success(_registry.GetAll()));
     }
 }
 

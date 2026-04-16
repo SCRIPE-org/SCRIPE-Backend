@@ -15,8 +15,9 @@ public sealed record CreateRoleCommand(
     string? DescriptionAr,
     string? TenantId,
     int Priority = 0
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Roles:"];
     public string RequiredFeatureName => "Identity.Roles.Enabled";
+    public string WebhookEventType => "role.created";
 }

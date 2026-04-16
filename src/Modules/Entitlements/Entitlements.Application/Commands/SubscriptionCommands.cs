@@ -22,10 +22,11 @@ public sealed record AssignEditionCommand(
     /// Default false — paid editions require checkout completion (GAP-03).
     /// </summary>
     bool SkipPayment = false
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string RequiredFeatureName => "Entitlements.Subscriptions.Enabled";
+    public string WebhookEventType => "subscription.created";
 }
 
 /// <summary>Change a tenant's base edition to a different one.</summary>
@@ -37,17 +38,22 @@ public sealed record ChangeEditionCommand(
     Currency? Currency = null,
     string? PromoCode = null,
     string? PromotionId = null
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitterDynamic
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    // Upgrade vs downgrade is determined by handler at runtime — default to "upgraded"
+    // The handler can override via direct DispatchAsync if needed
+    public string ResolveWebhookEventType() => "subscription.upgraded";
 }
 
 /// <summary>Renew (extend) the current subscription period.</summary>
 public sealed record RenewSubscriptionCommand(string TenantId, SubscriptionType NewType)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    public string WebhookEventType => "subscription.renewed";
 }
 
 /// <summary>Convert a trial subscription into a real (paid) plan.</summary>
@@ -65,18 +71,20 @@ public sealed record SuspendSubscriptionCommand(
     bool UseFallback = false,
     RefundType RefundType = RefundType.None,
     decimal? CustomRefundAmount = null
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    public string WebhookEventType => "tenant.suspended";
 }
 
 /// <summary>Resume a previously suspended subscription, or restore from a downgraded fallback plan.</summary>
 public sealed record ResumeSubscriptionCommand(
     string TenantId,
     SubscriptionType? OverrideType = null
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    public string WebhookEventType => "subscription.activated";
 }
 
 /// <summary>Cancel a subscription. UseFallback=true auto-downgrades to fallback edition.</summary>
@@ -86,9 +94,10 @@ public sealed record CancelSubscriptionCommand(
     bool UseFallback = false,
     RefundType RefundType = RefundType.None,
     decimal? CustomRefundAmount = null
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    public string WebhookEventType => "subscription.cancelled";
 }
 
 /// <summary>Revoke (cancel) a subscription by its ID.</summary>

@@ -27,7 +27,10 @@ public sealed record CreateTenantCommand(
     string? PromotionId,             // Encrypted promotion ID
     string? PromoCode,               // Promo code string
     bool SkipPayment = false         // Admin override — activates subscription without payment
-) : ICommand<CreateTenantResult>;
+) : ICommand<CreateTenantResult>, IWebhookEmitter
+{
+    public string WebhookEventType => "tenant.created";
+}
 
 /// <summary>
 /// Result of tenant creation — includes admin info and account setup URL.
@@ -50,7 +53,10 @@ public sealed record UpdateTenantCommand(
     string? Description,
     string? Address,
     bool IsActive
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "tenant.updated";
+}
 
 /// <summary>
 /// Delete a tenant (soft delete)

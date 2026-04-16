@@ -1,0 +1,172 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Core.Application.Behaviors;
+
+/// <summary>
+/// MediatR pipeline behavior that automatically dispatches webhook events
+/// after successful command execution.
+///
+/// Commands opt-in by implementing:
+///   - IWebhookEmitter (static event type)
+///   - IWebhookEmitterDynamic (runtime-resolved event type)
+///
+/// Runs AFTER the handler succeeds. Webhook dispatch failures are logged
+/// but never affect the main operation result.
+///
+/// Pipeline order: Logging → Caching → Validation → FeatureCheck → Handler → WebhookDispatch
+/// </summary>
+public sealed class WebhookDispatchBehavior<TRequest, TResponse>
+    : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : notnull
+    where TResponse : Result
+{
+    private readonly IServiceProvider _serviceProvider;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILogger<WebhookDispatchBehavior<TRequest, TResponse>> _logger;
+
+    public WebhookDispatchBehavior(
+        IServiceProvider serviceProvider,
+        ICurrentUser currentUser,
+        ILogger<WebhookDispatchBehavior<TRequest, TResponse>> logger
+    )
+    {
+        _serviceProvider = serviceProvider;
+        _currentUser = currentUser;
+        _logger = logger;
+    }
+
+    public async Task<TResponse> Handle(
+        TRequest request,
+        RequestHandlerDelegate<TResponse> next,
+        CancellationToken cancellationToken
+    )
+    {
+        // Only process commands that opt-in via IWebhookEmitter or IWebhookEmitterDynamic
+        if (request is not IWebhookEmitter && request is not IWebhookEmitterDynamic)
+        {
+            return await next();
+        }
+
+        // Execute the handler first
+        var response = await next();
+
+        // Only dispatch on success
+        if (!response.IsSuccess)
+            return response;
+
+        // Resolve the event type
+        string? eventType = null;
+
+        if (request is IWebhookEmitter staticEmitter)
+            eventType = staticEmitter.WebhookEventType;
+        else if (request is IWebhookEmitterDynamic dynamicEmitter)
+            eventType = dynamicEmitter.ResolveWebhookEventType();
+
+        if (string.IsNullOrWhiteSpace(eventType))
+            return response;
+
+        // Fire-and-forget: dispatch webhook event
+        try
+        {
+            var webhookService = _serviceProvider.GetService<IWebhookService>();
+            if (webhookService is null)
+            {
+                // Webhook module not deployed — silently skip
+                return response;
+            }
+
+            // Build payload from the command properties + result
+            var payload = BuildPayload(request, response, eventType);
+            var tenantId = _currentUser.TenantId;
+
+            await webhookService.DispatchAsync(eventType, payload, tenantId, cancellationToken);
+
+            _logger.LogDebug(
+                "Webhook event '{EventType}' dispatched for tenant {TenantId}",
+                eventType,
+                tenantId?.ToString() ?? "system"
+            );
+        }
+        catch (Exception ex)
+        {
+            // NEVER let webhook dispatch failure affect the main operation
+            _logger.LogWarning(
+                ex,
+                "Webhook dispatch failed for event '{EventType}' — main operation succeeded",
+                eventType
+            );
+        }
+
+        return response;
+    }
+
+    /// <summary>
+    /// Build a serializable payload from the command and its result.
+    /// Includes all public properties of the command + the result value if applicable.
+    /// </summary>
+    private static object BuildPayload(TRequest request, TResponse response, string eventType)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["event"] = eventType,
+            ["timestamp"] = DateTimeOffset.UtcNow,
+        };
+
+        // Add command properties (excluding sensitive fields)
+        var sensitiveFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Password", "PasswordHash", "Secret", "Token", "CurrentPassword", "NewPassword",
+            "TwoFactorCode", "OtpCode"
+        };
+
+        foreach (var prop in typeof(TRequest).GetProperties())
+        {
+            if (sensitiveFields.Contains(prop.Name))
+                continue;
+
+            // Skip interface implementation properties
+            if (prop.Name is "WebhookEventType" or "CachePrefixesToInvalidate"
+                or "RequiredFeatureName" or "FeatureName" or "CheckType")
+                continue;
+
+            try
+            {
+                payload[ToCamelCase(prop.Name)] = prop.GetValue(request);
+            }
+            catch
+            {
+                // Skip properties that throw on access
+            }
+        }
+
+        // Add result value if it's a Result<T>
+        var responseType = typeof(TResponse);
+        if (responseType.IsGenericType &&
+            responseType.GetGenericTypeDefinition() == typeof(Result<>))
+        {
+            var valueProp = responseType.GetProperty("Value");
+            if (valueProp != null)
+            {
+                try
+                {
+                    payload["resultId"] = valueProp.GetValue(response);
+                }
+                catch
+                {
+                    // Skip if value access throws
+                }
+            }
+        }
+
+        return payload;
+    }
+
+    private static string ToCamelCase(string name) =>
+        string.IsNullOrEmpty(name)
+            ? name
+            : char.ToLowerInvariant(name[0]) + name[1..];
+}
