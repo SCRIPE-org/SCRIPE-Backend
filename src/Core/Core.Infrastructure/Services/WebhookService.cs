@@ -161,14 +161,16 @@ public sealed class WebhookService : IWebhookService
             log.Status = DeliveryStatus.Delivered;
             await repo.AddDeliveryLogAsync(log, ct);
 
-            // Update subscription status
+            // Increment success atomically
+            await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: false, incrementSuccess: true, incrementFailed: false, ct);
+
+            // Update ONLY non-stats fields to avoid overwriting atomic increments.
+            // The sub entity in memory has stale stats (pre-increment values),
+            // so we must NOT let EF write those back to DB.
             sub.ConsecutiveFailures = 0;
             sub.LastDeliveryAt = log.CreatedAt;
             sub.LastDeliveryStatus = $"{log.HttpStatusCode} OK";
-
-            // Increment success atomically
-            await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: false, incrementSuccess: true, incrementFailed: false, ct);
-            await repo.UpdateAsync(sub, ct);
+            await repo.UpdateSubscriptionStatusAsync(sub, ct);
             await uow.SaveChangesAsync(ct);
 
             _logger.LogInformation(
@@ -197,7 +199,8 @@ public sealed class WebhookService : IWebhookService
             sub.LastDeliveryAt = log.CreatedAt;
             sub.LastDeliveryStatus = log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage ?? "Unknown error";
 
-            await repo.UpdateAsync(sub, ct);
+            // Update ONLY non-stats fields to avoid overwriting atomic increments
+            await repo.UpdateSubscriptionStatusAsync(sub, ct);
             await uow.SaveChangesAsync(ct);
 
             _logger.LogWarning(
@@ -241,7 +244,7 @@ public sealed class WebhookService : IWebhookService
         sub.LastDeliveryStatus = log.IsSuccess
             ? $"{log.HttpStatusCode} OK"
             : log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage ?? "Unknown error";
-        await repo.UpdateAsync(sub, ct);
+        await repo.UpdateSubscriptionStatusAsync(sub, ct);
         await uow.SaveChangesAsync(ct);
 
         return new WebhookTestResult(

@@ -182,7 +182,7 @@ public sealed class WebhookRetryJob : RecurringJobBase, IAutoRegisteredJob
         }
 
         await repo.UpdateDeliveryLogAsync(log, ct);
-        await repo.UpdateAsync(sub, ct);
+        await repo.UpdateSubscriptionStatusAsync(sub, ct);
         await uow.SaveChangesAsync(ct);
     }
 }

@@ -106,6 +106,27 @@ public sealed class WebhookRepository : IWebhookRepository
     }
 
     /// <summary>
+    /// Update ONLY non-stats fields via atomic SQL UPDATE.
+    /// Prevents EF Change Tracker from overwriting TotalDeliveries/SuccessfulDeliveries/FailedDeliveries
+    /// that were set by IncrementStatsAtomicAsync.
+    /// </summary>
+    public async Task UpdateSubscriptionStatusAsync(
+        WebhookSubscription subscription,
+        CancellationToken ct
+    )
+    {
+        await _db.WebhookSubscriptions
+            .Where(s => s.Id == subscription.Id)
+            .ExecuteUpdateAsync(setter => setter
+                .SetProperty(s => s.ConsecutiveFailures, subscription.ConsecutiveFailures)
+                .SetProperty(s => s.LastDeliveryAt, subscription.LastDeliveryAt)
+                .SetProperty(s => s.LastDeliveryStatus, subscription.LastDeliveryStatus)
+                .SetProperty(s => s.IsActive, subscription.IsActive)
+                .SetProperty(s => s.MaxConsecutiveFailures, subscription.MaxConsecutiveFailures),
+            ct);
+    }
+
+    /// <summary>
     /// BUG-08 fix: Atomic SQL UPDATE to prevent read-modify-write race conditions on stats.
     /// Uses ExecuteUpdateAsync to issue a single UPDATE SET col = col + 1 statement.
     /// </summary>
