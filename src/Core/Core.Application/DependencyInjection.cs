@@ -53,13 +53,8 @@ public static class ApplicationServiceExtensions
         services.AddSingleton<IWebhookEventRegistry, WebhookEventRegistry>();
 
         // Register Core infrastructure events in the webhook registry
-        // (These aren't module-specific — notification, email, audit, webhook.test)
         var coreRegistry = services.BuildServiceProvider().GetRequiredService<IWebhookEventRegistry>();
-        coreRegistry.Register("notification.sent", "Notification", "Notification dispatched");
-        coreRegistry.Register("email.sent", "Email", "Email successfully delivered");
-        coreRegistry.Register("email.failed", "Email", "Email permanently failed");
-        coreRegistry.Register("audit.action", "Audit", "Any auditable action occurred");
-        coreRegistry.Register("webhook.test", "Webhook", "Test ping dispatched");
+        WebhookEventCatalog.Register(coreRegistry);
 
         // Register Domain Event Publisher
         services.AddScoped<Events.IDomainEventPublisher, Events.MediatRDomainEventPublisher>();
