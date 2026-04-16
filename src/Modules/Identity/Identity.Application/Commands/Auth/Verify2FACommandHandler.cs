@@ -173,12 +173,13 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             tokenData.PermissionScopes
         );
 
-        // Generate lean JWT (identity claims only)
+        // Generate lean JWT (identity claims only — includes mcp claim if forced change needed)
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
             tokenData.TenantId,
-            tokenData.HierarchyPath
+            tokenData.HierarchyPath,
+            admin.MustChangePassword
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 

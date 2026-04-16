@@ -68,6 +68,7 @@ public class AdminMappingProfile : Profile
                         src.IsSuperAdmin,
                         src.IsProtected,
                         src.IsAccountActivated,
+                        src.MustChangePassword,
                         src.IsTwoFactorEnabled,
                         // Count remaining backup codes from JSON
                         string.IsNullOrEmpty(src.BackupCodesJson)
@@ -132,6 +133,7 @@ public class AdminMappingProfile : Profile
                         src.Notes,
                         CanModify: true,
                         IsAccountActivated: src.IsAccountActivated,
+                        MustChangePassword: src.MustChangePassword,
                         IsProtected: src.IsProtected
                     )
             )

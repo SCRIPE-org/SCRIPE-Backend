@@ -95,10 +95,20 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
         // === BUILD SETUP URL (subdomain-aware: production vs dev) ===
         // Production: https://acme.nexora.com/setup-account?token=...
         // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
-        var tenantCode = admin.Tenant?.Code ?? "default";
-        var tenantId = admin.TenantId ?? Guid.Empty;
         var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
-        var accountSetupUrl = await _urlResolver.GetTenantUrlAsync(tenantId, tenantCode, setupPath, ct);
+        string accountSetupUrl;
+
+        if (admin.TenantId.HasValue && admin.Tenant != null)
+        {
+            // Tenant admin — use tenant-specific URL
+            accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
+                admin.TenantId.Value, admin.Tenant.Code, setupPath, ct);
+        }
+        else
+        {
+            // System admin — use platform root URL
+            accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
+        }
 
         // === SEND EMAIL (fire-and-forget) ===
         var tenantName = admin.Tenant?.Name ?? "Your Organization";

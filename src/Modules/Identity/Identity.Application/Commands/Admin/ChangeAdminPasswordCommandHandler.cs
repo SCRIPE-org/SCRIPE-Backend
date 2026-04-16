@@ -123,6 +123,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
 
         admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
         admin.PasswordLastChanged = DateTime.UtcNow;
+        admin.MustChangePassword = false; // Clear forced change flag
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(

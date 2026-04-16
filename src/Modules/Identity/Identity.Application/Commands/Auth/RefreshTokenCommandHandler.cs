@@ -131,7 +131,8 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                 admin.Id,
                 admin.Username,
                 tokenData.TenantId,
-                tokenData.HierarchyPath
+                tokenData.HierarchyPath,
+                admin.MustChangePassword
             );
         }
         else if (token.UserId.HasValue)
@@ -170,10 +171,19 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             }
         }
 
+        // Check MustChangePassword for the admin (if applicable)
+        var mustChangePassword = false;
+        if (token.AdminId.HasValue)
+        {
+            var adminForFlag = await _adminRepository.GetByIdAsync(token.AdminId.Value, ct);
+            mustChangePassword = adminForFlag?.MustChangePassword ?? false;
+        }
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
+            MustChangePassword: mustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName

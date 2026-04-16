@@ -169,7 +169,9 @@ public class AdminsController : ControllerBase
             request.Notes,
             request.RoleIds,
             request.UserGroupIds,
-            tenantId
+            tenantId,
+            request.SendSetupEmail,
+            request.MustChangePassword
         );
 
         var result = await _mediator.Send(command);
@@ -214,7 +216,9 @@ public class AdminsController : ControllerBase
             request.Notes,
             request.RoleIds,
             request.UserGroupIds,
-            currentTenantId // Uses current user's tenant (null for system admins)
+            currentTenantId, // Uses current user's tenant (null for system admins)
+            request.SendSetupEmail,
+            request.MustChangePassword
         );
 
         var result = await _mediator.Send(command);

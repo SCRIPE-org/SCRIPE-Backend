@@ -95,6 +95,14 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
         return $"{baseUrl}/{path}{sep}_tenant={tenantCode}";
     }
 
+    /// <inheritdoc />
+    public string GetPlatformUrl(string path)
+    {
+        var baseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
+        path = path.TrimStart('/');
+        return $"{baseUrl}/{path}";
+    }
+
     /// <summary>
     /// Detects dev mode by checking if FrontendBaseUrl is localhost.
     /// </summary>

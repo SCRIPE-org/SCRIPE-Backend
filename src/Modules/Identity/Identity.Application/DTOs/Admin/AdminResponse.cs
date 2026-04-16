@@ -27,6 +27,7 @@ public sealed record AdminResponse(
     bool IsSuperAdmin,
     bool IsProtected,
     bool IsAccountActivated,
+    bool MustChangePassword,
     bool IsTwoFactorEnabled = false,
     int? BackupCodesRemaining = null,
     bool IsPasswordExpired = false,

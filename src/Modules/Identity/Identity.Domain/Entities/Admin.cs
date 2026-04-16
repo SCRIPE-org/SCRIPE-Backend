@@ -73,6 +73,13 @@ public class Admin : AggregateRoot<Guid>
     public bool IsAccountActivated { get; set; }
 
     /// <summary>
+    /// When true, the admin must change their password on next login.
+    /// Set when an admin is created with a manual password and the creator
+    /// enables "force password change". Cleared after the admin changes their password.
+    /// </summary>
+    public bool MustChangePassword { get; set; }
+
+    /// <summary>
     /// SHA256 hash of the one-time account setup token.
     /// Null = no pending setup or token already consumed.
     /// </summary>

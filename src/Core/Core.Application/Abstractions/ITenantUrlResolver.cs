@@ -40,4 +40,11 @@ public interface ITenantUrlResolver
     /// In dev: "http://localhost:3000/{path}?_tenant=ACME"
     /// </summary>
     Task<string> GetTenantUrlAsync(Guid tenantId, string tenantCode, string path, CancellationToken ct = default);
+
+    /// <summary>
+    /// Builds a complete URL using the platform base domain (no tenant context).
+    /// Used for system admin account setup emails where there is no tenant.
+    /// Returns: "{FrontendBaseUrl}/{path}"
+    /// </summary>
+    string GetPlatformUrl(string path);
 }

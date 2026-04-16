@@ -24,5 +24,6 @@ public sealed record AdminListResponse(
     string? Notes = null,
     bool CanModify = true,
     bool IsAccountActivated = true,
+    bool MustChangePassword = false,
     bool IsProtected = false
 );

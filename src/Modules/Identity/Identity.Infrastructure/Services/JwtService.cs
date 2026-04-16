@@ -38,7 +38,8 @@ public sealed class JwtService : IJwtService
         Guid adminId,
         string username,
         Guid? tenantId,
-        string? hierarchyPath = null
+        string? hierarchyPath = null,
+        bool mustChangePassword = false
     )
     {
         var claims = new List<Claim>
@@ -56,6 +57,12 @@ public sealed class JwtService : IJwtService
         if (!string.IsNullOrEmpty(hierarchyPath))
         {
             claims.Add(new Claim("hierarchy_path", hierarchyPath));
+        }
+
+        // Must-change-password claim — enforced by MustChangePasswordMiddleware
+        if (mustChangePassword)
+        {
+            claims.Add(new Claim("mcp", "true"));
         }
 
         // NOTE: Roles, permissions, restricted_fields, and permission_scopes

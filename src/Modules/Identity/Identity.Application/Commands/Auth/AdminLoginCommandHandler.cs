@@ -138,6 +138,19 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
+        // Block admins who haven't completed account setup
+        if (!admin.IsAccountActivated)
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Username,
+                false,
+                true,
+                "Account not yet activated",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountNotActivated"]);
+        }
+
         // Check if locked out
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
@@ -207,12 +220,13 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             tokenData.PermissionScopes
         );
 
-        // Generate lean JWT (identity claims only)
+        // Generate lean JWT (identity claims only — includes mcp claim if forced change needed)
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
             tokenData.TenantId,
-            tokenData.HierarchyPath
+            tokenData.HierarchyPath,
+            admin.MustChangePassword
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -267,6 +281,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
+            MustChangePassword: admin.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName
