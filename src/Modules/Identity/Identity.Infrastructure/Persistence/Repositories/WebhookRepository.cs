@@ -229,21 +229,28 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        return await _db.WebhookDeliveryLogs
+        // EF Core cannot translate GroupBy + DateOnly.FromDateTime + multiple aggregates to SQL.
+        // Fetch only the 3 columns needed (server-side filtering + projection), then group in-memory.
+        // Dataset is bounded: max 30 days × 1 subscription, so client-side grouping is safe.
+        var rawLogs = await _db.WebhookDeliveryLogs
             .AsNoTracking()
             .Where(l => l.SubscriptionId == subscriptionId
                        && l.CreatedAt >= fromDate
                        && l.CreatedAt <= toDate)
-            .GroupBy(l => l.CreatedAt.Date)
+            .Select(l => new { l.CreatedAt, l.IsSuccess, l.LatencyMs })
+            .ToListAsync(ct);
+
+        return rawLogs
+            .GroupBy(l => DateOnly.FromDateTime(l.CreatedAt))
             .Select(g => new DailyDeliveryStatsRow(
-                DateOnly.FromDateTime(g.Key),
+                g.Key,
                 g.Count(),
                 g.Count(l => l.IsSuccess),
                 g.Count(l => !l.IsSuccess),
-                g.Average(l => l.LatencyMs)
+                g.Average(l => (double)l.LatencyMs)
             ))
             .OrderBy(r => r.Date)
-            .ToListAsync(ct);
+            .ToList();
     }
 
     public async Task<WebhookAnalyticsSummary> GetAnalyticsSummaryAsync(
