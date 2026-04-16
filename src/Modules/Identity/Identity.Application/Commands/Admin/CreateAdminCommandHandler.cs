@@ -163,7 +163,17 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             );
         }
 
-        // ===== QUOTA CHECK + CREATE =====
+        // ===== VALIDATE EMAIL UNIQUENESS (scoped to same tenant) =====
+
+        var existingByEmail = await _adminRepository.GetByEmailAsync(request.Email, ct);
+        if (existingByEmail != null && existingByEmail.TenantId == request.TenantId)
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = _l["fields.email"] }]
+            );
+        }
+
         try
         {
             await _unitOfWork.BeginTransactionAsync(ct);
