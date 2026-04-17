@@ -303,6 +303,34 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "tenant-plans",
+                NameEn = "Tenant Plans",
+                NameAr = "خطط المستأجر",
+                Href = "/entitlements/tenant-plans",
+                Icon = "LayoutList",
+                Order = 5,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "tenant_plans",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "user-subscriptions",
+                NameEn = "User Subscriptions",
+                NameAr = "اشتراكات المستخدمين",
+                Href = "/entitlements/user-subscriptions",
+                Icon = "UserCheck",
+                Order = 6,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "user_subscriptions",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),
