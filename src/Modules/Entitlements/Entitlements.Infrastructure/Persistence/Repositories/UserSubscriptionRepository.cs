@@ -1,0 +1,129 @@
+using Core.Infrastructure.Persistence;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Entitlements.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Persistence.Repositories;
+
+using Entity = UserSubscription;
+
+/// <summary>
+/// UserSubscription repository implementation.
+/// All queries are tenant-scoped and exclude soft-deleted rows.
+/// </summary>
+public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUserSubscriptionRepository
+{
+    public UserSubscriptionRepository(EntitlementsDbContext context)
+        : base(context) { }
+
+    public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        Guid tenantId,
+        int page,
+        int pageSize,
+        string? search = null,
+        UserSubscriptionStatus? status = null,
+        Guid? planId = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking()
+            .Include(s => s.TenantPlan)
+            .Where(s => s.TenantId == tenantId && !s.IsDeleted);
+
+        if (status.HasValue)
+            query = query.Where(s => s.Status == status.Value);
+
+        if (planId.HasValue)
+            query = query.Where(s => s.TenantPlanId == planId.Value);
+
+        // Search by UserId string match (callers pass encrypted; we match on raw)
+        // In practice, search here is by plan name (JOIN applied via Include)
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var lower = search.ToLower();
+            query = query.Where(s => s.TenantPlan != null && s.TenantPlan.Name.ToLower().Contains(lower));
+        }
+
+        var total = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderByDescending(s => s.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+
+    public async Task<Entity?> GetActiveForUserAsync(
+        Guid userId,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.TenantPlan)
+            .FirstOrDefaultAsync(s =>
+                s.UserId == userId &&
+                s.TenantId == tenantId &&
+                !s.IsDeleted &&
+                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial),
+                ct
+            );
+    }
+
+    public async Task<IReadOnlyList<Entity>> GetAllForUserAsync(
+        Guid userId,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.TenantPlan)
+            .Where(s => s.UserId == userId && s.TenantId == tenantId && !s.IsDeleted)
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Entity>> GetExpiredAsync(
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Where(s =>
+                !s.IsDeleted &&
+                s.ExpiresAt.HasValue &&
+                s.ExpiresAt.Value < asOfUtc &&
+                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial)
+            )
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Entity>> GetExpiredTrialsAsync(
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Where(s =>
+                !s.IsDeleted &&
+                s.Status == UserSubscriptionStatus.Trial &&
+                s.TrialEndsAt.HasValue &&
+                s.TrialEndsAt.Value < asOfUtc
+            )
+            .ToListAsync(ct);
+    }
+
+    public async Task<int> CountActiveByPlanAsync(Guid planId, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .CountAsync(s =>
+                s.TenantPlanId == planId &&
+                !s.IsDeleted &&
+                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial),
+                ct
+            );
+    }
+}

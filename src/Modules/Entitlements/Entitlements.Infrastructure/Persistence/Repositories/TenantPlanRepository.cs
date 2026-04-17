@@ -1,0 +1,101 @@
+using Core.Infrastructure.Persistence;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Entitlements.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Persistence.Repositories;
+
+using Entity = TenantPlan;
+
+/// <summary>
+/// TenantPlan repository implementation.
+/// All queries exclude soft-deleted rows via the global query filter applied in BaseDbContext.
+/// </summary>
+public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlanRepository
+{
+    public TenantPlanRepository(EntitlementsDbContext context)
+        : base(context) { }
+
+    public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        Guid tenantId,
+        int page,
+        int pageSize,
+        string? search = null,
+        bool? isActive = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(p => p.TenantId == tenantId && !p.IsDeleted);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var lower = search.ToLower();
+            query = query.Where(p =>
+                p.Name.ToLower().Contains(lower) ||
+                (p.Description != null && p.Description.ToLower().Contains(lower))
+            );
+        }
+
+        if (isActive.HasValue)
+            query = query.Where(p => p.IsActive == isActive.Value);
+
+        var total = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(p => p.SortOrder)
+            .ThenByDescending(p => p.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+
+    public async Task<Entity?> GetWithFeaturesAsync(Guid id, CancellationToken ct = default)
+    {
+        return await DbSet
+            .Include(p => p.Features)
+            .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted, ct);
+    }
+
+    public async Task<IReadOnlyList<Entity>> GetPublicActivePlansAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(p => p.Features)
+            .Where(p => p.TenantId == tenantId && p.IsActive && p.IsPublic && !p.IsDeleted)
+            .OrderBy(p => p.SortOrder)
+            .ToListAsync(ct);
+    }
+
+    public async Task<int> CountActiveSubscribersAsync(Guid planId, CancellationToken ct = default)
+    {
+        return await Context.Set<UserSubscription>()
+            .CountAsync(s =>
+                s.TenantPlanId == planId &&
+                !s.IsDeleted &&
+                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial),
+                ct
+            );
+    }
+
+    public async Task<bool> NameExistsAsync(
+        Guid tenantId,
+        string name,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .AnyAsync(p =>
+                p.TenantId == tenantId &&
+                p.Name == name &&
+                !p.IsDeleted &&
+                (!excludeId.HasValue || p.Id != excludeId.Value),
+                ct
+            );
+    }
+}

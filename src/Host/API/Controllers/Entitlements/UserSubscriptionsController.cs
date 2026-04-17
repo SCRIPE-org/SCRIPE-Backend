@@ -1,0 +1,216 @@
+using Asp.Versioning;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands;
+using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers;
+
+/// <summary>
+/// User Subscription management — assign, cancel, and renew user subscriptions to tenant plans (Tier 2).
+/// Also exposes the /me endpoint for end-users to check their own subscription.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/user-subscriptions")]
+[BelongsToModule("Entitlements")]
+[Authorize]
+[EnableRateLimiting("per-user")]
+public class UserSubscriptionsController : ControllerBase
+{
+    private readonly IMediator _mediator;
+    private readonly ILocalizer _l;
+
+    public UserSubscriptionsController(IMediator mediator, ILocalizer localizer)
+    {
+        _mediator = mediator;
+        _l = localizer;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // SELF-SERVICE: /me (end-user only)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Get the caller's own active subscription for a given tenant.
+    /// End-users call this to check their own plan access.
+    /// Returns 204 No Content if the user has no active subscription.
+    /// </summary>
+    [HttpGet("me")]
+    [ProducesResponseType(typeof(UserSubscriptionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> GetMySubscription(
+        [FromQuery] string tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var query = new GetMyUserSubscriptionQuery(tenantId);
+        var result = await _mediator.Send(query, ct);
+
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error.Message });
+
+        return result.Value is null ? NoContent() : Ok(result.Value);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ADMIN: GET LIST
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Get all user subscriptions for a tenant (admin view, paginated).</summary>
+    [HttpGet]
+    [AdminOnly]
+    [PermissionRequired("user_subscriptions.view")]
+    [ProducesResponseType(typeof(PagedResult<UserSubscriptionListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll(
+        [FromQuery] string tenantId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? status = null,
+        [FromQuery] string? planId = null,
+        CancellationToken ct = default
+    )
+    {
+        pageSize = Math.Min(pageSize, 100);
+        var query = new GetUserSubscriptionsQuery(tenantId, page, pageSize, search, status, planId);
+        var result = await _mediator.Send(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ADMIN: GET BY ID
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Get a specific user subscription by ID.</summary>
+    [HttpGet("{id}")]
+    [AdminOnly]
+    [PermissionRequired("user_subscriptions.view")]
+    [ProducesResponseType(typeof(UserSubscriptionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetById(
+        string id,
+        [FromQuery] string tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var query = new GetUserSubscriptionByIdQuery(id, tenantId);
+        var result = await _mediator.Send(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ADMIN: ASSIGN (Create)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Assign a user to a tenant plan (creates a subscription).</summary>
+    [HttpPost]
+    [AdminOnly]
+    [PermissionRequired("user_subscriptions.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Assign(
+        [FromQuery] string tenantId,
+        [FromBody] CreateUserSubscriptionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new CreateUserSubscriptionCommand(
+            tenantId,
+            request.UserId,
+            request.TenantPlanId,
+            request.IsAutoRenew,
+            request.Notes
+        );
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                Core.Application.Common.ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Created($"/api/v1/user-subscriptions/{result.Value}?tenantId={tenantId}", new { id = result.Value });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ADMIN: CANCEL
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Cancel a user subscription.</summary>
+    [HttpPost("{id}/cancel")]
+    [AdminOnly]
+    [PermissionRequired("user_subscriptions.update")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Cancel(
+        string id,
+        [FromQuery] string tenantId,
+        [FromBody] CancelUserSubscriptionBodyRequest? request = null,
+        CancellationToken ct = default
+    )
+    {
+        var command = new CancelUserSubscriptionCommand(id, tenantId, request?.Reason);
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(new { message = _l["subscription.cancelSuccess"] });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ADMIN: RENEW (Manual)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Manually renew a user subscription for one more billing cycle.</summary>
+    [HttpPost("{id}/renew")]
+    [AdminOnly]
+    [PermissionRequired("user_subscriptions.update")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Renew(
+        string id,
+        [FromQuery] string tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var command = new RenewUserSubscriptionCommand(id, tenantId);
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(new { message = _l["subscription.renewSuccess"] });
+    }
+}
+
+/// <summary>Optional body for cancel endpoint (reason is optional).</summary>
+public sealed record CancelUserSubscriptionBodyRequest(string? Reason);

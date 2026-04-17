@@ -864,6 +864,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("MODIFIEDBY");
 
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("MUSTCHANGEPASSWORD");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")

@@ -1398,6 +1398,96 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.Billing.Enabled"
             ),
+            // ═══ TIER 2: TENANT PLAN MANAGEMENT (4 permissions) ═══
+            P(
+                "tenant_plans",
+                "view",
+                "View the plans a tenant has defined for their end-users.",
+                "عرض الخطط التي حددها المستأجر لمستخدميه النهائيين.",
+                "User Subscription Management",
+                "View Tenant Plans",
+                "عرض خطط المستأجر",
+                "Entitlements",
+                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+            ),
+            P(
+                "tenant_plans",
+                "create",
+                "Create new subscription plans for a tenant's end-users.",
+                "إنشاء خطط اشتراك جديدة للمستخدمين النهائيين للمستأجر.",
+                "User Subscription Management",
+                "Create Tenant Plan",
+                "إنشاء خطة مستأجر",
+                "Entitlements",
+                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+            ),
+            P(
+                "tenant_plans",
+                "update",
+                "Modify or deactivate an existing tenant subscription plan.",
+                "تعديل أو إلغاء تفعيل خطة اشتراك مستأجر موجودة.",
+                "User Subscription Management",
+                "Update Tenant Plan",
+                "تعديل خطة مستأجر",
+                "Entitlements",
+                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+            ),
+            P(
+                "tenant_plans",
+                "delete",
+                "Delete a tenant subscription plan (blocked if subscribers exist).",
+                "حذف خطة اشتراك مستأجر (محظور إذا كان هناك مشتركون).",
+                "User Subscription Management",
+                "Delete Tenant Plan",
+                "حذف خطة مستأجر",
+                "Entitlements",
+                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+            ),
+            // ═══ TIER 2: USER SUBSCRIPTION MANAGEMENT (4 permissions) ═══
+            P(
+                "user_subscriptions",
+                "view",
+                "View the list of users subscribed to tenant plans.",
+                "عرض قائمة المستخدمين المشتركين في خطط المستأجر.",
+                "User Subscription Management",
+                "View User Subscriptions",
+                "عرض اشتراكات المستخدمين",
+                "Entitlements",
+                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+            ),
+            P(
+                "user_subscriptions",
+                "create",
+                "Assign a user to a tenant subscription plan.",
+                "تعيين مستخدم إلى خطة اشتراك مستأجر.",
+                "User Subscription Management",
+                "Assign User Subscription",
+                "تعيين اشتراك مستخدم",
+                "Entitlements",
+                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+            ),
+            P(
+                "user_subscriptions",
+                "update",
+                "Cancel or renew a user's subscription to a tenant plan.",
+                "إلغاء أو تجديد اشتراك مستخدم في خطة مستأجر.",
+                "User Subscription Management",
+                "Manage User Subscription",
+                "إدارة اشتراك مستخدم",
+                "Entitlements",
+                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+            ),
+            P(
+                "user_subscriptions",
+                "delete",
+                "Hard-remove a user subscription record (use cancel for soft lifecycle management).",
+                "حذف سجل اشتراك مستخدم بشكل دائم (استخدم الإلغاء لإدارة دورة الحياة).",
+                "User Subscription Management",
+                "Delete User Subscription",
+                "حذف اشتراك مستخدم",
+                "Entitlements",
+                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+            ),
         };
 
     // ── Helper ──

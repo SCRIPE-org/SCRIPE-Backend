@@ -1,0 +1,75 @@
+using Core.Application.Abstractions;
+using Core.Infrastructure.Persistence;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Entitlements.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Services;
+
+/// <summary>
+/// Checks feature access for an end-user based on their active UserSubscription to a TenantPlan.
+/// 
+/// This replaces the Core no-op IUserFeatureChecker when the Entitlements module is loaded.
+/// Uses a lightweight per-request scoped DbContext query — no caching needed for user-level checks
+/// as they are already gated by the TenantPlan feature list (small, fast lookup).
+/// </summary>
+public sealed class UserFeatureCheckerService : IUserFeatureChecker
+{
+    private readonly EntitlementsDbContext _db;
+
+    public UserFeatureCheckerService(EntitlementsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<bool> HasFeatureAsync(
+        Guid userId,
+        Guid tenantId,
+        string featureKey,
+        CancellationToken ct = default
+    )
+    {
+        var value = await GetFeatureValueAsync(userId, tenantId, featureKey, ct);
+        return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public async Task<string?> GetFeatureValueAsync(
+        Guid userId,
+        Guid tenantId,
+        string featureKey,
+        CancellationToken ct = default
+    )
+    {
+        // Single join query: UserSubscription → TenantPlan → TenantPlanFeature
+        return await _db.Set<UserSubscription>()
+            .AsNoTracking()
+            .Where(s =>
+                s.UserId == userId &&
+                s.TenantId == tenantId &&
+                !s.IsDeleted &&
+                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial)
+            )
+            .Join(
+                _db.Set<TenantPlanFeature>().AsNoTracking().Where(f => f.Key == featureKey),
+                s => s.TenantPlanId,
+                f => f.TenantPlanId,
+                (s, f) => f.Value
+            )
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<int> GetNumericLimitAsync(
+        Guid userId,
+        Guid tenantId,
+        string featureKey,
+        CancellationToken ct = default
+    )
+    {
+        var value = await GetFeatureValueAsync(userId, tenantId, featureKey, ct);
+        if (string.IsNullOrWhiteSpace(value))
+            return 0;
+
+        return int.TryParse(value, out var parsed) ? parsed : 0;
+    }
+}

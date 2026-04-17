@@ -64,6 +64,13 @@ public static class DependencyInjection
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
 
+        // ── Tier 2: User Subscription System ──
+        services.AddScoped<ITenantPlanRepository, TenantPlanRepository>();
+        services.AddScoped<IUserSubscriptionRepository, UserSubscriptionRepository>();
+        // UserFeatureChecker: Scoped — resolves Tier 2 feature access per request.
+        // Replaces the Core NoOpUserFeatureChecker when Entitlements module is loaded.
+        services.AddScoped<IUserFeatureChecker, UserFeatureCheckerService>();
+
         // ── Services ──
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
         services.AddSingleton<FeatureCache>();

@@ -42,6 +42,11 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<DunningNotification> DunningNotifications => Set<DunningNotification>();
 
+    // ── Tier 2: User Subscription System ──
+    public DbSet<TenantPlan> TenantPlans => Set<TenantPlan>();
+    public DbSet<TenantPlanFeature> TenantPlanFeatures => Set<TenantPlanFeature>();
+    public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
