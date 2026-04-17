@@ -226,16 +226,33 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 "Cannot assign a retired edition."
             );
 
+        // ── Auto-resolve subscription type from edition if not explicitly set ──
+        // When no type is sent (frontend couldn't determine allowed types), pick the first
+        // type the edition permits, in priority order: Trial → Monthly → Yearly → Lifetime
+        var resolvedType = request.Type;
+        if (resolvedType == default)
+        {
+            if (edition.AllowTrial) resolvedType = SubscriptionType.Trial;
+            else if (edition.AllowMonthly) resolvedType = SubscriptionType.Monthly;
+            else if (edition.AllowYearly) resolvedType = SubscriptionType.Yearly;
+            else if (edition.AllowLifetime) resolvedType = SubscriptionType.Lifetime;
+            else
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "This edition has no allowed subscription types configured."
+                );
+        }
+
         // ── Billing Type Validation (per-edition controls) ──
         var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
             edition,
-            request.Type
+            resolvedType
         );
         if (billingTypeError != null)
             return billingTypeError;
 
         // ── Trial-once-per-edition validation ──
-        if (request.Type == SubscriptionType.Trial)
+        if (resolvedType == SubscriptionType.Trial)
         {
             var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
             var alreadyTrialed = history.Any(s =>
@@ -268,7 +285,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
 
         // ── AUTO-CALCULATE EndDate from Type ──
         var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(
-            request.Type,
+            resolvedType,
             request.EndDate,
             edition.TrialDurationDays
         );
@@ -277,7 +294,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         var pricing = await _pricingService.CalculateAsync(
             editionId,
             request.Currency,
-            request.Type,
+            resolvedType,
             tenantId,
             ct
         );
@@ -345,7 +362,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 );
             if (promo.ApplicableCycle.HasValue)
             {
-                var subBillingCycle = request.Type switch
+                var subBillingCycle = resolvedType switch
                 {
                     SubscriptionType.Monthly => BillingCycle.Monthly,
                     SubscriptionType.Yearly => BillingCycle.Yearly,
@@ -411,26 +428,26 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = editionId,
-            Type = request.Type,
+            Type = resolvedType,
             // ── GAP-03: Payment-gated subscription status ──
             // Trial → Trialing (no payment needed)
             // Paid + SkipPayment → Active (admin override for demos/manual billing)
             // Paid + pricing > 0 → PendingPayment (requires checkout completion)
             // Paid + pricing = 0 (free edition) → Active
-            Status = request.Type == SubscriptionType.Trial
+            Status = resolvedType == SubscriptionType.Trial
                 ? SubscriptionStatus.Trialing
                 : (pricing.TotalAmount > 0 && !request.SkipPayment)
                     ? SubscriptionStatus.PendingPayment
                     : SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
             EndDate = calculatedEndDate,
-            TrialEndsAt = request.Type == SubscriptionType.Trial ? calculatedEndDate : null,
+            TrialEndsAt = resolvedType == SubscriptionType.Trial ? calculatedEndDate : null,
             GracePeriodEndsAt =
                 calculatedEndDate.HasValue && edition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(edition.GracePeriodDays)
                     : null,
             // C-2 FIX: Only immediately active for Active/Trialing — PendingPayment must wait for webhook
-            IsActive = (request.Type == SubscriptionType.Trial)
+            IsActive = (resolvedType == SubscriptionType.Trial)
                 || (pricing.TotalAmount <= 0)
                 || request.SkipPayment,
             ExpiryBehavior = request.ExpiryBehavior,
@@ -455,7 +472,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         await _subscriptionRepo.AddAsync(subscription, ct);
 
         // Capture trial snapshot for overflow detection on trial expiry
-        if (request.Type == SubscriptionType.Trial)
+        if (resolvedType == SubscriptionType.Trial)
         {
             var snapshot = new TrialSnapshot
             {

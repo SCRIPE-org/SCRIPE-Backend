@@ -455,8 +455,14 @@ public class TenantsController : ControllerBase
         string? editionAssignmentError = null;
         if (!string.IsNullOrWhiteSpace(request.EditionId))
         {
-            // C-5 FIX: Reject invalid SubscriptionType instead of defaulting to Lifetime
-            if (!Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(request.SubscriptionType, true, out var subType))
+            // Parse SubscriptionType — if null/empty, pass default(0) so the handler
+            // auto-resolves the first type the edition permits (Trial → Monthly → Yearly → Lifetime).
+            // Only hard-reject if the string is non-empty but doesn't match any enum value.
+            Entitlements.Domain.Entities.SubscriptionType subType = default;
+            bool typeParseOk = string.IsNullOrWhiteSpace(request.SubscriptionType)
+                || Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(request.SubscriptionType, true, out subType);
+
+            if (!typeParseOk)
             {
                 _logger.LogWarning(
                     "Invalid SubscriptionType '{Type}' for tenant {TenantId}, skipping edition assignment",
