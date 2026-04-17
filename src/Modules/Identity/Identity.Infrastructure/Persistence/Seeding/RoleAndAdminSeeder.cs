@@ -224,6 +224,7 @@ public static class RoleAndAdminSeeder
                 IsProtected = true,
                 Email="seif.moustafa516@gmail.com",
                 PhoneNumber="+201555186702",
+                IsAccountActivated = true,
             };
             await context.Admins.AddAsync(newAdmin, ct);
             await context.SaveChangesAsync(ct);
