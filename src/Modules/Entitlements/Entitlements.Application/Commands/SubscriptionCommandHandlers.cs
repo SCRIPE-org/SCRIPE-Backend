@@ -318,7 +318,13 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             // Validate promo code if the promotion requires one
             if (promo.RequiresCode)
             {
-                if (string.IsNullOrWhiteSpace(request.PromoCode))
+                // When admin selected promotion by ID, auto-resolve code from entity.
+                // Only require manual code entry when no PromotionId was given (Path 2).
+                var effectiveCode = !string.IsNullOrWhiteSpace(request.PromoCode)
+                    ? request.PromoCode
+                    : promo.PromoCode; // Auto-resolve from entity
+
+                if (string.IsNullOrWhiteSpace(effectiveCode))
                     return Error.Validation(
                         "PROMO_CODE_REQUIRED",
                         "This promotion requires a promo code."
@@ -326,7 +332,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 if (
                     !string.Equals(
                         promo.PromoCode,
-                        request.PromoCode?.Trim(),
+                        effectiveCode.Trim(),
                         StringComparison.OrdinalIgnoreCase
                     )
                 )
@@ -768,7 +774,13 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             // Validate promo code if the promotion requires one
             if (promo.RequiresCode)
             {
-                if (string.IsNullOrWhiteSpace(request.PromoCode))
+                // When admin selected promotion by ID, auto-resolve code from entity.
+                // Only require manual code entry when no PromotionId was given (Path 2).
+                var effectiveCode = !string.IsNullOrWhiteSpace(request.PromoCode)
+                    ? request.PromoCode
+                    : promo.PromoCode; // Auto-resolve from entity
+
+                if (string.IsNullOrWhiteSpace(effectiveCode))
                     return Error.Validation(
                         "PROMO_CODE_REQUIRED",
                         "This promotion requires a promo code."
@@ -776,7 +788,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 if (
                     !string.Equals(
                         promo.PromoCode,
-                        request.PromoCode?.Trim(),
+                        effectiveCode.Trim(),
                         StringComparison.OrdinalIgnoreCase
                     )
                 )
