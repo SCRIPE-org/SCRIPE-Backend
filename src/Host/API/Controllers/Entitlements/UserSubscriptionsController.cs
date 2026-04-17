@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -16,6 +17,7 @@ namespace API.Controllers;
 /// <summary>
 /// User Subscription management — assign, cancel, and renew user subscriptions to tenant plans (Tier 2).
 /// Also exposes the /me endpoint for end-users to check their own subscription.
+/// TenantId is resolved from the JWT context (ICurrentUser), not from query params.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -27,11 +29,28 @@ public class UserSubscriptionsController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _enc;
 
-    public UserSubscriptionsController(IMediator mediator, ILocalizer localizer)
+    public UserSubscriptionsController(
+        IMediator mediator,
+        ILocalizer localizer,
+        ICurrentUser currentUser,
+        IIdEncryptionService enc
+    )
     {
         _mediator = mediator;
         _l = localizer;
+        _currentUser = currentUser;
+        _enc = enc;
+    }
+
+    /// <summary>Resolve the tenant ID from JWT context, encrypt it for handler consumption.</summary>
+    private string GetEncryptedTenantId()
+    {
+        var tenantId = _currentUser.EffectiveTenantId
+            ?? throw new UnauthorizedAccessException("No tenant context available.");
+        return _enc.Encrypt(tenantId);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -47,11 +66,10 @@ public class UserSubscriptionsController : ControllerBase
     [ProducesResponseType(typeof(UserSubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> GetMySubscription(
-        [FromQuery] string tenantId,
         CancellationToken ct = default
     )
     {
-        var query = new GetMyUserSubscriptionQuery(tenantId);
+        var query = new GetMyUserSubscriptionQuery(GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
 
         if (!result.IsSuccess)
@@ -70,7 +88,6 @@ public class UserSubscriptionsController : ControllerBase
     [PermissionRequired("user_subscriptions.view")]
     [ProducesResponseType(typeof(PagedResult<UserSubscriptionListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
-        [FromQuery] string tenantId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
@@ -80,7 +97,7 @@ public class UserSubscriptionsController : ControllerBase
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var query = new GetUserSubscriptionsQuery(tenantId, page, pageSize, search, status, planId);
+        var query = new GetUserSubscriptionsQuery(GetEncryptedTenantId(), page, pageSize, search, status, planId);
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
@@ -97,11 +114,10 @@ public class UserSubscriptionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(
         string id,
-        [FromQuery] string tenantId,
         CancellationToken ct = default
     )
     {
-        var query = new GetUserSubscriptionByIdQuery(id, tenantId);
+        var query = new GetUserSubscriptionByIdQuery(id, GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
@@ -118,13 +134,13 @@ public class UserSubscriptionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Assign(
-        [FromQuery] string tenantId,
         [FromBody] CreateUserSubscriptionRequest request,
         CancellationToken ct = default
     )
     {
+        var encTenantId = GetEncryptedTenantId();
         var command = new CreateUserSubscriptionCommand(
-            tenantId,
+            encTenantId,
             request.UserId,
             request.TenantPlanId,
             request.IsAutoRenew,
@@ -142,7 +158,7 @@ public class UserSubscriptionsController : ControllerBase
             };
         }
 
-        return Created($"/api/v1/user-subscriptions/{result.Value}?tenantId={tenantId}", new { id = result.Value });
+        return Created($"/api/v1/user-subscriptions/{result.Value}", new { id = result.Value });
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -158,12 +174,11 @@ public class UserSubscriptionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Cancel(
         string id,
-        [FromQuery] string tenantId,
         [FromBody] CancelUserSubscriptionBodyRequest? request = null,
         CancellationToken ct = default
     )
     {
-        var command = new CancelUserSubscriptionCommand(id, tenantId, request?.Reason);
+        var command = new CancelUserSubscriptionCommand(id, GetEncryptedTenantId(), request?.Reason);
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -192,11 +207,10 @@ public class UserSubscriptionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Renew(
         string id,
-        [FromQuery] string tenantId,
         CancellationToken ct = default
     )
     {
-        var command = new RenewUserSubscriptionCommand(id, tenantId);
+        var command = new RenewUserSubscriptionCommand(id, GetEncryptedTenantId());
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

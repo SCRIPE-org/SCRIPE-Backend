@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -16,6 +17,7 @@ namespace API.Controllers;
 /// <summary>
 /// Tenant Plan management — CRUD for plans a tenant creates for their end-users (Tier 2).
 /// Admin-only: tenants manage their own plans through this controller.
+/// TenantId is resolved from the JWT context (ICurrentUser), not from query params.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -28,11 +30,28 @@ public class TenantPlansController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _enc;
 
-    public TenantPlansController(IMediator mediator, ILocalizer localizer)
+    public TenantPlansController(
+        IMediator mediator,
+        ILocalizer localizer,
+        ICurrentUser currentUser,
+        IIdEncryptionService enc
+    )
     {
         _mediator = mediator;
         _l = localizer;
+        _currentUser = currentUser;
+        _enc = enc;
+    }
+
+    /// <summary>Resolve the tenant ID from JWT context, encrypt it for handler consumption.</summary>
+    private string GetEncryptedTenantId()
+    {
+        var tenantId = _currentUser.EffectiveTenantId
+            ?? throw new UnauthorizedAccessException("No tenant context available.");
+        return _enc.Encrypt(tenantId);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -44,7 +63,6 @@ public class TenantPlansController : ControllerBase
     [PermissionRequired("tenant_plans.view")]
     [ProducesResponseType(typeof(PagedResult<TenantPlanListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
-        [FromQuery] string tenantId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
@@ -53,7 +71,7 @@ public class TenantPlansController : ControllerBase
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var query = new GetTenantPlansQuery(tenantId, page, pageSize, search, isActive);
+        var query = new GetTenantPlansQuery(GetEncryptedTenantId(), page, pageSize, search, isActive);
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
@@ -69,11 +87,10 @@ public class TenantPlansController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(
         string id,
-        [FromQuery] string tenantId,
         CancellationToken ct = default
     )
     {
-        var query = new GetTenantPlanByIdQuery(id, tenantId);
+        var query = new GetTenantPlanByIdQuery(id, GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
@@ -89,13 +106,13 @@ public class TenantPlansController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(
-        [FromQuery] string tenantId,
         [FromBody] CreateTenantPlanRequest request,
         CancellationToken ct = default
     )
     {
+        var encTenantId = GetEncryptedTenantId();
         var command = new CreateTenantPlanCommand(
-            tenantId,
+            encTenantId,
             request.Name,
             request.Description,
             request.Price,
@@ -118,7 +135,7 @@ public class TenantPlansController : ControllerBase
             };
         }
 
-        return Created($"/api/v1/tenant-plans/{result.Value}?tenantId={tenantId}", new { id = result.Value });
+        return Created($"/api/v1/tenant-plans/{result.Value}", new { id = result.Value });
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -133,14 +150,13 @@ public class TenantPlansController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
         string id,
-        [FromQuery] string tenantId,
         [FromBody] UpdateTenantPlanRequest request,
         CancellationToken ct = default
     )
     {
         var command = new UpdateTenantPlanCommand(
             id,
-            tenantId,
+            GetEncryptedTenantId(),
             request.Name,
             request.Description,
             request.Price,
@@ -180,11 +196,10 @@ public class TenantPlansController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(
         string id,
-        [FromQuery] string tenantId,
         CancellationToken ct = default
     )
     {
-        var command = new DeleteTenantPlanCommand(id, tenantId);
+        var command = new DeleteTenantPlanCommand(id, GetEncryptedTenantId());
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

@@ -41,7 +41,8 @@ public sealed record CreateTenantResult(
     string AdminUsername,             // e.g., "acme_admin"
     string AdminEmail,               // e.g., "john@acme.com"
     string AccountSetupUrl,          // Token-based setup link for password creation
-    string? SubscriptionId           // Encrypted (if edition was assigned)
+    string? SubscriptionId,          // Encrypted (if edition was assigned)
+    string? EditionAssignmentError = null  // Error message if edition assignment failed
 );
 
 /// <summary>

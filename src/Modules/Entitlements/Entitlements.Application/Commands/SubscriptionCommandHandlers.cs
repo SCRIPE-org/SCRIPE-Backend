@@ -429,7 +429,10 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 calculatedEndDate.HasValue && edition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(edition.GracePeriodDays)
                     : null,
-            IsActive = true,
+            // C-2 FIX: Only immediately active for Active/Trialing — PendingPayment must wait for webhook
+            IsActive = (request.Type == SubscriptionType.Trial)
+                || (pricing.TotalAmount <= 0)
+                || request.SkipPayment,
             ExpiryBehavior = request.ExpiryBehavior,
             // ── Pricing fields ──
             Currency = pricing.Currency,
@@ -945,7 +948,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
 
         // If there was no active subscription (reassigning after cancel/expiry),
         // publish a Resume event to reactivate the tenant and all its admins
-        if (currentBase == null)
+        // C-1 FIX: ONLY if the new subscription is immediately active (not PendingPayment)
+        if (currentBase == null && newSubscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
         {
             await _publisher.Publish(
                 new DomainEventNotification<SubscriptionResumedEvent>(
@@ -1083,8 +1087,11 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
             TenantId = tenantId,
             EditionId = subscription.EditionId,
             Type = request.NewType,
-            Status = SubscriptionStatus.Active,
-            IsActive = true,
+            // C-3 FIX: Paid renewals require payment confirmation before activation
+            Status = totalAmount > 0
+                ? SubscriptionStatus.PendingPayment
+                : SubscriptionStatus.Active,
+            IsActive = totalAmount <= 0,
             StartDate = DateTime.UtcNow,
             EndDate = newEndDate,
             TrialEndsAt = null, // Renewing always makes it Active

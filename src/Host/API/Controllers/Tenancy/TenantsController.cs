@@ -452,37 +452,46 @@ public class TenantsController : ControllerBase
 
         // ── Assign edition if provided (bridges Identity → Entitlements) ──
         string? subscriptionId = null;
+        string? editionAssignmentError = null;
         if (!string.IsNullOrWhiteSpace(request.EditionId))
         {
-            var subType = Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(request.SubscriptionType, true, out var st)
-                ? st
-                : Entitlements.Domain.Entities.SubscriptionType.Lifetime;
-
-            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
-                ? cur
-                : Core.Domain.Enums.Currency.USD;
-
-            var assignCmd = new AssignEditionCommand(
-                TenantId: result.Value.TenantId,
-                EditionId: request.EditionId,
-                Type: subType,
-                EndDate: null,
-                Currency: currency,
-                PromoCode: request.PromoCode,
-                PromotionId: request.PromotionId,
-                SkipPayment: request.SkipPayment
-            );
-
-            var assignResult = await _mediator.Send(assignCmd);
-            if (assignResult.IsSuccess)
+            // C-5 FIX: Reject invalid SubscriptionType instead of defaulting to Lifetime
+            if (!Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(request.SubscriptionType, true, out var subType))
             {
-                subscriptionId = assignResult.Value;
+                _logger.LogWarning(
+                    "Invalid SubscriptionType '{Type}' for tenant {TenantId}, skipping edition assignment",
+                    request.SubscriptionType, result.Value.TenantId);
+                editionAssignmentError = $"Invalid subscription type '{request.SubscriptionType}'. Edition was not assigned.";
             }
             else
             {
-                _logger.LogWarning(
-                    "Edition assignment failed for Tenant {TenantId}: {Error}",
-                    result.Value.TenantId, assignResult.Error.Message);
+                var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
+                    ? cur
+                    : Core.Domain.Enums.Currency.USD;
+
+                var assignCmd = new AssignEditionCommand(
+                    TenantId: result.Value.TenantId,
+                    EditionId: request.EditionId,
+                    Type: subType,
+                    EndDate: null,
+                    Currency: currency,
+                    PromoCode: request.PromoCode,
+                    PromotionId: request.PromotionId,
+                    SkipPayment: request.SkipPayment
+                );
+
+                var assignResult = await _mediator.Send(assignCmd);
+                if (assignResult.IsSuccess)
+                {
+                    subscriptionId = assignResult.Value;
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "Edition assignment failed for Tenant {TenantId}: {Error}",
+                        result.Value.TenantId, assignResult.Error.Message);
+                    editionAssignmentError = assignResult.Error.Message;
+                }
             }
         }
 
@@ -493,7 +502,8 @@ public class TenantsController : ControllerBase
             result.Value.AdminUsername,
             result.Value.AdminEmail,
             result.Value.AccountSetupUrl,
-            subscriptionId
+            subscriptionId,
+            editionAssignmentError
         );
 
         return Created($"/api/tenants/{finalResult.TenantId}", finalResult);
