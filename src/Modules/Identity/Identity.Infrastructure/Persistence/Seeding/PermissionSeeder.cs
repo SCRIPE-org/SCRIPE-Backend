@@ -1408,7 +1408,7 @@ public static class PermissionSeeder
                 "View Tenant Plans",
                 "عرض خطط المستأجر",
                 "Entitlements",
-                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
             ),
             P(
                 "tenant_plans",
@@ -1419,7 +1419,7 @@ public static class PermissionSeeder
                 "Create Tenant Plan",
                 "إنشاء خطة مستأجر",
                 "Entitlements",
-                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
             ),
             P(
                 "tenant_plans",
@@ -1430,7 +1430,7 @@ public static class PermissionSeeder
                 "Update Tenant Plan",
                 "تعديل خطة مستأجر",
                 "Entitlements",
-                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
             ),
             P(
                 "tenant_plans",
@@ -1441,7 +1441,7 @@ public static class PermissionSeeder
                 "Delete Tenant Plan",
                 "حذف خطة مستأجر",
                 "Entitlements",
-                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
             ),
             // ═══ TIER 2: USER SUBSCRIPTION MANAGEMENT (4 permissions) ═══
             P(

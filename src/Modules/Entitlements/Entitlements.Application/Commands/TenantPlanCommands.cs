@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Messaging;
 using Entitlements.Application.DTOs;
@@ -21,9 +22,10 @@ public sealed record CreateTenantPlanCommand(
     int MaxUsers,
     int SortOrder,
     IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
+    public string RequiredFeatureName => "Entitlements.TenantPlans.Enabled";
 }
 
 /// <summary>Update an existing tenant plan (replaces feature list).</summary>
@@ -67,9 +69,10 @@ public sealed record CreateUserSubscriptionCommand(
     string TenantPlanId,
     bool IsAutoRenew,
     string? Notes
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
+    public string RequiredFeatureName => "Entitlements.UserSubscriptions.Enabled";
 }
 
 /// <summary>Cancel a user subscription (sets status to Cancelled).</summary>

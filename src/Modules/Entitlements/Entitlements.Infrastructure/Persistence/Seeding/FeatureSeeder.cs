@@ -1,4 +1,4 @@
-﻿using Entitlements.Application.Abstractions;
+using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -1051,6 +1051,51 @@ public static class FeatureSeeder
                 "تجاوزات ميزات المستأجر",
                 "Modules",
                 503
+            ),
+            // ── Tier 2: User-Level Subscriptions ──
+            F(
+                "Entitlements.TenantPlans.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Enable tenant plan management (Tier 2 — tenants create plans for their end-users)",
+                "Tenant Plans",
+                "خطط المستأجر",
+                "Modules",
+                510
+            ),
+            F(
+                "Entitlements.TenantPlans.MaxPerTenant",
+                FeatureValueType.Numeric,
+                "0",
+                "Entitlements",
+                "Maximum plans a tenant can create (-1 = unlimited, 0 = none)",
+                "Max Tenant Plans",
+                "الحد الأقصى لخطط المستأجر",
+                "Quotas",
+                511
+            ),
+            F(
+                "Entitlements.UserSubscriptions.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Enable user subscription management (Tier 2 — assign users to tenant plans)",
+                "User Subscriptions",
+                "اشتراكات المستخدمين",
+                "Modules",
+                512
+            ),
+            F(
+                "Entitlements.UserSubscriptions.MaxPerTenant",
+                FeatureValueType.Numeric,
+                "0",
+                "Entitlements",
+                "Maximum user subscriptions per tenant (-1 = unlimited, 0 = none)",
+                "Max User Subscriptions",
+                "الحد الأقصى لاشتراكات المستخدمين",
+                "Quotas",
+                513
             ),
         ];
 
