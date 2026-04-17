@@ -95,11 +95,10 @@ public class StripePaymentGateway : IPaymentGateway
             };
         }
 
-        // Apply promotion code if provided
-        if (!string.IsNullOrWhiteSpace(request.PromotionCode))
-        {
-            options.AllowPromotionCodes = true;
-        }
+        // NOTE: Promo discounts are pre-applied to the amount (via subscription.TotalAmount).
+        // We do NOT set AllowPromotionCodes = true because the price already
+        // reflects the discount — enabling it would allow stacking an extra
+        // Stripe-side promo code on top (double discount).
 
         try
         {

@@ -1045,7 +1045,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(255)")
                         .HasColumnName("GatewayTransactionId");
 
-                    b.Property<Guid>("InvoiceId")
+                    b.Property<Guid?>("InvoiceId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("InvoiceId");
 
@@ -2017,8 +2017,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasOne("Entitlements.Domain.Entities.Invoice", "Invoice")
                         .WithMany("Transactions")
                         .HasForeignKey("InvoiceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Invoice");
                 });

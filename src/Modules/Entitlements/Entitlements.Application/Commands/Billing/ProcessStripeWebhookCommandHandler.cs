@@ -583,7 +583,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         var tx = new PaymentTransaction
         {
             Id = Guid.NewGuid(),
-            InvoiceId = Guid.Empty, // Refunds may not map to a specific invoice
+            InvoiceId = null, // Refunds may not map to a specific invoice
             TenantId = tenantId,
             Gateway = PaymentGatewayType.Stripe,
             GatewayTransactionId = verification.EventId,
@@ -592,7 +592,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             Currency = parsedCurrency,
             Status = TransactionStatus.Refunded,
             FailureReason = null,
-            GatewayResponse = rawJson?.Length > 4000 ? rawJson[..4000] : rawJson,
+            GatewayResponse = rawJson?.Length > 3900 ? rawJson[..3900] : rawJson,
             ProcessedAt = DateTime.UtcNow,
         };
 
@@ -654,7 +654,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         var tx = new PaymentTransaction
         {
             Id = Guid.NewGuid(),
-            InvoiceId = Guid.Empty, // PI events don't map to a specific invoice directly
+            InvoiceId = null, // PI events don't map to a specific invoice directly
             TenantId = Guid.Empty, // Will link to tenant if subscription mapping exists
             Gateway = PaymentGatewayType.Stripe,
             GatewayTransactionId = verification.EventId,
@@ -662,7 +662,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             Amount = amount,
             Currency = parsedPiCurrency,
             Status = TransactionStatus.Succeeded,
-            GatewayResponse = rawJson?.Length > 4000 ? rawJson[..4000] : rawJson,
+            GatewayResponse = rawJson?.Length > 3900 ? rawJson[..3900] : rawJson,
             ProcessedAt = DateTime.UtcNow,
         };
 
@@ -792,8 +792,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             Currency = invoice.Currency,
             Status = status,
             FailureReason = failureReason,
-            // L-03: Increased truncation limit to preserve failure diagnostic info
-            GatewayResponse = rawJson?.Length > 4000 ? rawJson[..4000] : rawJson,
+            // Truncate to 3900 chars to stay safely under Oracle's 4000-byte VARCHAR2 limit
+            GatewayResponse = rawJson?.Length > 3900 ? rawJson[..3900] : rawJson,
             ProcessedAt = DateTime.UtcNow,
         };
 

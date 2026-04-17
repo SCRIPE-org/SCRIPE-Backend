@@ -391,9 +391,10 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
 
         builder
             .HasMany(i => i.Transactions)
-            .WithOne(t => t.Invoice)
+            .WithOne(t => t.Invoice!)
             .HasForeignKey(t => t.InvoiceId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -428,7 +429,11 @@ public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentT
         builder.Property(t => t.Currency).HasConversion<string>().HasMaxLength(10);
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(50);
         builder.Property(t => t.FailureReason).HasMaxLength(1000);
-        builder.Property(t => t.GatewayResponse).HasMaxLength(4000); // L-03: Increased from 2000 to avoid truncation
+        builder.Property(t => t.GatewayResponse).HasMaxLength(4000);
+
+        // InvoiceId is OPTIONAL — standalone events (payment_intent.succeeded,
+        // charge.refunded) create audit transactions before an Invoice exists.
+        builder.Property(t => t.InvoiceId).IsRequired(false);
 
         // Indexes
         builder.HasIndex(t => t.InvoiceId);

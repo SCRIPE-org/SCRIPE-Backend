@@ -98,18 +98,35 @@ public sealed class CreateCheckoutSessionCommandHandler
             ? parsedCurrency
             : Currency.USD;
 
-        // ── Step 4: Look up edition price ───────────────────────────────────
-        var editionPrice = await _priceRepo.GetAsync(editionId.Value, currency, billingCycle, ct);
-        if (editionPrice == null)
+        // ── Step 4: Determine checkout amount ────────────────────────────────
+        // Use the subscription's TotalAmount (already includes promo discount)
+        // when available. Fall back to raw edition price only if TotalAmount
+        // is zero (shouldn't happen for paid editions).
+        var currencyCode = currency.ToString();
+        decimal checkoutAmount;
+
+        if (subscription.TotalAmount > 0)
         {
-            return Result.Failure<CheckoutSessionResponse>(
-                Error.NotFound("Billing.EditionPriceNotFound",
-                    $"No pricing configured for edition {editionId.Value} / {currency} / {billingCycle}"));
+            // TotalAmount is computed at assignment/change time and already
+            // factors in any EditionPromotion discount → this is the correct
+            // amount to charge the tenant.
+            checkoutAmount = subscription.TotalAmount;
+        }
+        else
+        {
+            // Fallback: look up the raw edition price (no promo applied)
+            var editionPrice = await _priceRepo.GetAsync(editionId.Value, currency, billingCycle, ct);
+            if (editionPrice == null)
+            {
+                return Result.Failure<CheckoutSessionResponse>(
+                    Error.NotFound("Billing.EditionPriceNotFound",
+                        $"No pricing configured for edition {editionId.Value} / {currency} / {billingCycle}"));
+            }
+            checkoutAmount = editionPrice.Amount;
         }
 
         // ── Step 5: Convert to smallest currency unit ───────────────────────
-        var currencyCode = currency.ToString();
-        var amountInSmallestUnit = CurrencyHelper.ToSmallestUnit(editionPrice.Amount, currencyCode);
+        var amountInSmallestUnit = CurrencyHelper.ToSmallestUnit(checkoutAmount, currencyCode);
 
         var billingInterval = billingCycle switch
         {
@@ -120,6 +137,23 @@ public sealed class CreateCheckoutSessionCommandHandler
         };
 
         // ── Step 6: Build checkout request ──────────────────────────────────
+        var metadata = new Dictionary<string, string>
+        {
+            ["nexora_subscription_id"] = subscription.Id.ToString(),
+            ["nexora_tenant_id"] = tenantId.Value.ToString(),
+            ["nexora_edition_id"] = editionId.Value.ToString(),
+            ["nexora_billing_cycle"] = billingCycle.ToString()
+        };
+
+        // Include promotion audit trail in Stripe metadata
+        if (subscription.PromotionDiscount > 0)
+        {
+            metadata["nexora_original_amount"] = subscription.BaseAmount.ToString("F2");
+            metadata["nexora_discount_amount"] = subscription.PromotionDiscount.ToString("F2");
+            if (!string.IsNullOrEmpty(subscription.AppliedPromotionName))
+                metadata["nexora_promotion_name"] = subscription.AppliedPromotionName;
+        }
+
         var checkoutRequest = new CheckoutRequest
         {
             TenantId = tenantId.Value,
@@ -135,13 +169,7 @@ public sealed class CreateCheckoutSessionCommandHandler
             PromotionCode = request.PromoCode,
             SuccessUrl = request.SuccessUrl,
             CancelUrl = request.CancelUrl,
-            Metadata = new Dictionary<string, string>
-            {
-                ["nexora_subscription_id"] = subscription.Id.ToString(),
-                ["nexora_tenant_id"] = tenantId.Value.ToString(),
-                ["nexora_edition_id"] = editionId.Value.ToString(),
-                ["nexora_billing_cycle"] = billingCycle.ToString()
-            }
+            Metadata = metadata
         };
 
         // ── Step 7: Call payment gateway ────────────────────────────────────
@@ -187,7 +215,7 @@ public sealed class CreateCheckoutSessionCommandHandler
                     { "TenantName", request.TenantName ?? "Tenant" },
                     { "EditionName", editionName },
                     { "PaymentUrl", result.Url },
-                    { "Amount", editionPrice.Amount.ToString("N2") },
+                    { "Amount", checkoutAmount.ToString("N2") },
                     { "Currency", currency.ToString() },
                     { "BillingCycle", billingCycle.ToString() },
                 };

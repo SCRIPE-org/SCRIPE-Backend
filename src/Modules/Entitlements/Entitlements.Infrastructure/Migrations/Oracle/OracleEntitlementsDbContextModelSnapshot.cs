@@ -1045,7 +1045,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(255)")
                         .HasColumnName("GATEWAYTRANSACTIONID");
 
-                    b.Property<Guid>("InvoiceId")
+                    b.Property<Guid?>("InvoiceId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("INVOICEID");
 
@@ -2017,8 +2017,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasOne("Entitlements.Domain.Entities.Invoice", "Invoice")
                         .WithMany("Transactions")
                         .HasForeignKey("InvoiceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Invoice");
                 });

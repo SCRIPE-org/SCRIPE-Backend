@@ -10,8 +10,8 @@ namespace Entitlements.Domain.Entities;
 /// </summary>
 public class PaymentTransaction : AuditableEntity<Guid>
 {
-    /// <summary>The invoice this transaction is for.</summary>
-    public Guid InvoiceId { get; set; }
+    /// <summary>The invoice this transaction is for (null for standalone events like payment_intent.succeeded).</summary>
+    public Guid? InvoiceId { get; set; }
 
     /// <summary>The tenant making the payment.</summary>
     public Guid TenantId { get; set; }
@@ -47,8 +47,8 @@ public class PaymentTransaction : AuditableEntity<Guid>
     [MaxLength(1000)]
     public string? FailureReason { get; set; }
 
-    /// <summary>Raw gateway response JSON (truncated to 2000 chars for debugging).</summary>
-    [MaxLength(2000)]
+    /// <summary>Raw gateway response JSON (truncated to 4000 chars for debugging).</summary>
+    [MaxLength(4000)]
     public string? GatewayResponse { get; set; }
 
     // ── Timestamps ──
@@ -61,6 +61,6 @@ public class PaymentTransaction : AuditableEntity<Guid>
 
     // ── Navigation ──
 
-    /// <summary>The parent invoice.</summary>
-    public Invoice Invoice { get; set; } = null!;
+    /// <summary>The parent invoice (null for standalone audit transactions).</summary>
+    public Invoice? Invoice { get; set; }
 }

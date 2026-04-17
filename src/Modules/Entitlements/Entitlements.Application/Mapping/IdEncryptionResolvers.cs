@@ -195,11 +195,11 @@ public class TransactionIdResolver : BaseIdResolver<PaymentTransaction>
         => EncryptId(src.Id);
 }
 
-public class TransactionInvoiceIdResolver : BaseIdResolver<PaymentTransaction>
+public class TransactionInvoiceIdResolver : BaseNullableIdResolver<PaymentTransaction>
 {
     public TransactionInvoiceIdResolver(IIdEncryptionService idEncryption) : base(idEncryption) { }
-    public override string Resolve(PaymentTransaction src, object dest, string member, ResolutionContext ctx)
-        => EncryptId(src.InvoiceId);
+    public override string? Resolve(PaymentTransaction src, object dest, string? member, ResolutionContext ctx)
+        => EncryptNullableId(src.InvoiceId);
 }
 
 public class TransactionTenantIdResolver : BaseIdResolver<PaymentTransaction>
