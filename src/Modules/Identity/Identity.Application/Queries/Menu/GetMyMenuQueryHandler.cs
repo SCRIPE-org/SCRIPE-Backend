@@ -117,7 +117,14 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         HashSet<Guid> explicitlyHidden
     )
     {
-        // Super admin sees everything
+        // Tenant-context gate: hide items that require tenant context from system admins
+        // who have NOT drilled down into a tenant. adminTenantId already resolves
+        // ContextTenantId (drill-down) via ICurrentUser.TenantId, so drilled-down
+        // admins and impersonating admins will pass this check.
+        if (item.RequiresTenantContext && !adminTenantId.HasValue)
+            return false;
+
+        // Super admin sees everything (that passes tenant-context gate above)
         if (isSuperAdmin)
             return true;
 

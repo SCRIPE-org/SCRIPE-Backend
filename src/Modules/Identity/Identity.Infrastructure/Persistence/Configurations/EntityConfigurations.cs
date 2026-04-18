@@ -68,7 +68,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasOne(u => u.Tenant)
             .WithMany()
             .HasForeignKey(u => u.TenantId)
-            .IsRequired(false)
+            .IsRequired(true)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(u => u.Email).HasMaxLength(100);
@@ -341,6 +341,7 @@ public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder.Property(m => m.Resource).HasMaxLength(100);
         builder.Property(m => m.TenantScopeJson).HasMaxLength(2000);
         builder.Property(m => m.FeatureFlag).HasMaxLength(100);
+        builder.Property(m => m.RequiresTenantContext).HasDefaultValue(false);
 
         builder.HasIndex(m => m.Slug).IsUnique();
         builder.HasIndex(m => m.IsDeleted);

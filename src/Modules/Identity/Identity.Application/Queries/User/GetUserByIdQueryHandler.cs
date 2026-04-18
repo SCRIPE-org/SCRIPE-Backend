@@ -58,7 +58,7 @@ public sealed class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, Us
         );
         if (accessibleTenantIds != null)
         {
-            if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
+            if (!accessibleTenantIds.Contains(user.TenantId))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }

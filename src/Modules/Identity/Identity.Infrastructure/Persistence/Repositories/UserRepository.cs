@@ -85,7 +85,7 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
                 return (Array.Empty<User>(), 0);
             }
 
-            // Filter users by TenantId (include null = global users if needed)
+            // Filter users by TenantId (all users are tenant-scoped)
             query = query.Where(new UserByTenantScopeSpec(accessibleTenantIds));
         }
 

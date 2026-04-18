@@ -53,6 +53,14 @@ public class MenuItem : AuditableEntity<Guid>
     public string? TenantScopeJson { get; set; }
 
     /// <summary>
+    /// When true, this menu item is only visible to admins who have a tenant context
+    /// (either their own TenantId, or via drill-down ContextTenantId).
+    /// System super admins with no tenant context will NOT see this item
+    /// unless they drill-down into a specific tenant.
+    /// </summary>
+    public bool RequiresTenantContext { get; set; }
+
+    /// <summary>
     /// Optional feature flag dependency.
     /// </summary>
     [MaxLength(100)]

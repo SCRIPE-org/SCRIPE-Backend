@@ -159,6 +159,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = mainGroupId,
                 Resource = "users",
                 IsActive = true,
+                RequiresTenantContext = true, // Users are tenant-scoped
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -229,6 +230,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = mainGroupId,
                 Resource = "tenant_settings",
                 IsActive = true,
+                RequiresTenantContext = true, // Tenant-specific customization
                 CreatedAt = DateTime.UtcNow,
             },
             // ═══════════════════════════════════════════════════
@@ -315,6 +317,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "tenant_plans",
                 IsActive = true,
+                RequiresTenantContext = true, // Plans are tenant-scoped
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -329,6 +332,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "user_subscriptions",
                 IsActive = true,
+                RequiresTenantContext = true, // User subscriptions are tenant-scoped
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -343,6 +347,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "tenant_feature_definitions",
                 IsActive = true,
+                RequiresTenantContext = true, // Feature definitions are tenant-scoped
                 CreatedAt = DateTime.UtcNow,
             },
             //new()

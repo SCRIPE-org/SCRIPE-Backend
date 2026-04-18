@@ -57,7 +57,7 @@ public class User : AggregateRoot<Guid>
     public int FailedLoginAttempts { get; set; }
     public DateTime? LockoutEnd { get; set; }
 
-    public Guid? TenantId { get; set; }
+    public Guid TenantId { get; set; }
 
     // 2FA Fields
     [MaxLength(100)]
@@ -71,5 +71,5 @@ public class User : AggregateRoot<Guid>
     public string? LastTwoFactorCodeUsed { get; set; }
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
-    public virtual Tenant? Tenant { get; set; }
+    public virtual Tenant Tenant { get; set; } = default!;
 }

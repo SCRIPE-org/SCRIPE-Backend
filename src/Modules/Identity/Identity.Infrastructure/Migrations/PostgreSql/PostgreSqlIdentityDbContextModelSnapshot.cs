@@ -1871,6 +1871,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("parent_menu_item_id");
 
+                    b.Property<bool>("RequiresTenantContext")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("requires_tenant_context");
+
                     b.Property<string>("Resource")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -3685,7 +3691,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("providers");
 
-                    b.Property<Guid?>("TenantId")
+                    b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
@@ -4513,7 +4519,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Tenant");
                 });

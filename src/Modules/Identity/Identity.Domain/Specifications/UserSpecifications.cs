@@ -8,7 +8,7 @@ namespace Identity.Domain.Specifications;
 
 /// <summary>
 /// Filters users by a set of accessible tenant IDs.
-/// Replaces: .Where(u => u.TenantId.HasValue && tenantIds.Contains(u.TenantId.Value))
+/// Replaces: .Where(u => tenantIds.Contains(u.TenantId))
 /// </summary>
 public sealed class UserByTenantScopeSpec : Specification<User>
 {
@@ -17,7 +17,7 @@ public sealed class UserByTenantScopeSpec : Specification<User>
     public UserByTenantScopeSpec(IEnumerable<Guid> tenantIds) => _tenantIds = tenantIds.ToHashSet();
 
     public override Expression<Func<User, bool>> ToExpression() =>
-        u => u.TenantId.HasValue && _tenantIds.Contains(u.TenantId.Value);
+        u => _tenantIds.Contains(u.TenantId);
 }
 
 /// <summary>

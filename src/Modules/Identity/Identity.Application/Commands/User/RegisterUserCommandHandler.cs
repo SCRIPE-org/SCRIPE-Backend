@@ -62,16 +62,13 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             );
         }
 
-        if (request.TenantId.HasValue)
+        var tenant = await _tenantRepository.GetByIdAsync(request.TenantId, ct);
+        if (tenant == null)
         {
-            var tenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
-            if (tenant == null)
-            {
-                return Error.Validation(
-                    ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
-                );
-            }
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         var user = new Identity.Domain.Entities.User

@@ -1875,6 +1875,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PARENTMENUITEMID");
 
+                    b.Property<bool>("RequiresTenantContext")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("REQUIRESTENANTCONTEXT");
+
                     b.Property<string>("Resource")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
@@ -3691,7 +3697,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("PROVIDERS");
 
-                    b.Property<Guid?>("TenantId")
+                    b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANTID");
 
@@ -4524,7 +4530,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Tenant");
                 });

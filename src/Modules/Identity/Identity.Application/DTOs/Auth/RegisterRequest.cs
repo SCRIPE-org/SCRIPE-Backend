@@ -10,5 +10,5 @@ public sealed record RegisterRequest(
     [Required][MinLength(6)] string Password,
     [EmailAddress][MaxLength(100)] string? Email,
     [Phone][MaxLength(20)] string? PhoneNumber,
-    Guid? TenantId
+    [Required] Guid TenantId
 );

@@ -77,7 +77,7 @@ public class EnableUser2FACommandHandler
             );
             if (accessibleTenantIds != null)
             {
-                if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
+                if (!accessibleTenantIds.Contains(user.TenantId))
                 {
                     return Result.Failure<Enable2FAResult>(
                         Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"))

@@ -58,7 +58,7 @@ public sealed class DeleteUserCommandHandler : ICommandHandler<DeleteUserCommand
         );
         if (accessibleTenantIds != null)
         {
-            if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
+            if (!accessibleTenantIds.Contains(user.TenantId))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
