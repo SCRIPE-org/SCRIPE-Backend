@@ -117,6 +117,9 @@ public static class DependencyInjection
         // Register edition rollout background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<EditionRolloutJob>();
 
+        // Register Tier 2 user subscription reconciliation job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
+        services.AddScoped<UserSubscriptionReconciliationJob>();
+
         // ── Downgrade Pre-Validation ──
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();
         services.AddScoped<IOverflowPolicyExecutor, OverflowPolicyExecutor>();

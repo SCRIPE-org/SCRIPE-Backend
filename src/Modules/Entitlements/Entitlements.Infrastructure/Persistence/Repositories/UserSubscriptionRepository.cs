@@ -68,7 +68,9 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
                 s.UserId == userId &&
                 s.TenantId == tenantId &&
                 !s.IsDeleted &&
-                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial),
+                (s.Status == UserSubscriptionStatus.Active ||
+                 s.Status == UserSubscriptionStatus.Trial ||
+                 s.Status == UserSubscriptionStatus.Free),
                 ct
             );
     }
@@ -122,7 +124,9 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
             .CountAsync(s =>
                 s.TenantPlanId == planId &&
                 !s.IsDeleted &&
-                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial),
+                (s.Status == UserSubscriptionStatus.Active ||
+                 s.Status == UserSubscriptionStatus.Trial ||
+                 s.Status == UserSubscriptionStatus.Free),
                 ct
             );
     }

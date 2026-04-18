@@ -48,7 +48,13 @@ public sealed class UserFeatureCheckerService : IUserFeatureChecker
                 s.UserId == userId &&
                 s.TenantId == tenantId &&
                 !s.IsDeleted &&
-                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial)
+                (s.Status == UserSubscriptionStatus.Active ||
+                 s.Status == UserSubscriptionStatus.Trial ||
+                 s.Status == UserSubscriptionStatus.Free) &&
+                // Runtime failsafe: deny access if subscription has passed ExpiresAt,
+                // even before the reconciliation job has had a chance to flip the status.
+                // Lifetime/Free plans have ExpiresAt == null → always pass this check.
+                (!s.ExpiresAt.HasValue || s.ExpiresAt > DateTime.UtcNow)
             )
             .Join(
                 _db.Set<TenantPlanFeature>().AsNoTracking().Where(f => f.Key == featureKey),

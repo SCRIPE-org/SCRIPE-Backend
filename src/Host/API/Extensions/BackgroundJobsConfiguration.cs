@@ -23,10 +23,11 @@ namespace API.Extensions;
 ///     "PollingIntervalSeconds": 60,
 ///     "SoftDeleteCleanup": { ... },
 ///     "Jobs": {
-///       "entitlements-trial-notification":   { "Enabled": true, "CronExpression": "0 3 * * *" },
-///       "entitlements-dunning-notification":  { "Enabled": true, "CronExpression": "0 4 * * *" },
-///       "entitlements-edition-rollout":       { "Enabled": true, "CronExpression": "*/5 * * * *" },
-///       "entitlements-subscription-reconciliation": { "Enabled": true, "CronExpression": "0 2 * * *" }
+///       "entitlements-trial-notification":                  { "Enabled": true, "CronExpression": "0 3 * * *" },
+///       "entitlements-dunning-notification":                 { "Enabled": true, "CronExpression": "0 4 * * *" },
+///       "entitlements-edition-rollout":                      { "Enabled": true, "CronExpression": "*/5 * * * *" },
+///       "entitlements-subscription-reconciliation":          { "Enabled": true, "CronExpression": "0 2 * * *" },
+///       "entitlements-user-subscription-reconciliation":     { "Enabled": true, "CronExpression": "0 5 * * *" }
 ///     }
 /// }
 /// </code>
@@ -285,6 +286,7 @@ public static class BackgroundJobsConfiguration
             services.AddScoped<TrialNotificationJob>();
             services.AddScoped<DunningNotificationJob>();
             services.AddScoped<EditionRolloutJob>();
+            services.AddScoped<UserSubscriptionReconciliationJob>();
 
             // Register all IAutoRegisteredJob implementations for Native provider discovery
             services.AddScoped<IAutoRegisteredJob>(sp =>
@@ -298,6 +300,9 @@ public static class BackgroundJobsConfiguration
             );
             services.AddScoped<IAutoRegisteredJob>(sp =>
                 sp.GetRequiredService<EditionRolloutJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<UserSubscriptionReconciliationJob>()
             );
         }
     }
@@ -498,6 +503,23 @@ public static class BackgroundJobsConfiguration
                     }
                 );
             }
+
+            // User Subscription Reconciliation (Tier 2: Trial→Active, Active→Expired, AutoRenew)
+            var (userSubReconEnabled, userSubReconCron) = ResolveJobSettings(
+                settings, "entitlements-user-subscription-reconciliation", true, "0 5 * * *");
+            if (userSubReconEnabled)
+            {
+                RecurringJob.AddOrUpdate<UserSubscriptionReconciliationJob>(
+                    "entitlements-user-subscription-reconciliation",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    userSubReconCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
         }
 
         // ── Deferred Email Processing ──
@@ -613,6 +635,15 @@ public static class BackgroundJobsConfiguration
                 {
                     RegisterQuartzJob<EditionRolloutJob>(
                         q, "entitlements-edition-rollout", ToQuartzCron(rolloutCron));
+                }
+
+                // User Subscription Reconciliation (Tier 2)
+                var (userSubReconEnabled, userSubReconCron) = ResolveJobSettings(
+                    settings, "entitlements-user-subscription-reconciliation", true, "0 5 * * *");
+                if (userSubReconEnabled)
+                {
+                    RegisterQuartzJob<UserSubscriptionReconciliationJob>(
+                        q, "entitlements-user-subscription-reconciliation", ToQuartzCron(userSubReconCron));
                 }
             }
         });

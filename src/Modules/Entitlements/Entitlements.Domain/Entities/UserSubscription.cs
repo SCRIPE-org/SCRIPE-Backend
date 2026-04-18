@@ -4,12 +4,19 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// A User's subscription to a Tenant-defined plan (Tier 2).
-/// 
+///
 /// Module boundary rule: UserId is a plain Guid (no navigation property to Identity.User).
 /// The Entitlements module NEVER references Identity entities directly —
 /// cross-module data flows through Core interfaces only.
 /// Same pattern as how TenantSubscription holds Guid TenantId without a FK nav prop.
 /// </summary>
+/// <remarks>
+/// <strong>Intentional Immutability:</strong> UserSubscriptions are immutable after creation.
+/// Admins Cancel the existing record and Create a new one (Cancel + Replace flow).
+/// This preserves a clean audit trail, avoids mid-cycle plan/pricing confusion,
+/// and aligns with Stripe Connect billing semantics planned for Phase 10.
+/// The frontend therefore shows only View / Cancel / Renew actions — no Edit form.
+/// </remarks>
 public class UserSubscription : AuditableEntity<Guid>
 {
     /// <summary>
@@ -66,9 +73,11 @@ public class UserSubscription : AuditableEntity<Guid>
 
     // ── Computed helpers (not persisted) ── 
 
-    /// <summary>True if subscription status is Active or Trial.</summary>
+    /// <summary>True if subscription status is Active, Trial, or Free.</summary>
     public bool IsActive =>
-        Status == UserSubscriptionStatus.Active || Status == UserSubscriptionStatus.Trial;
+        Status == UserSubscriptionStatus.Active ||
+        Status == UserSubscriptionStatus.Trial ||
+        Status == UserSubscriptionStatus.Free;
 
     /// <summary>True if subscription expires within the next 7 days.</summary>
     public bool IsExpiringSoon =>

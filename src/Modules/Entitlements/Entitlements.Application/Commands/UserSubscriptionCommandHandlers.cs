@@ -1,10 +1,14 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Application.Messaging;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
+using MediatR;
 
 namespace Entitlements.Application.Commands;
 
@@ -20,13 +24,15 @@ public sealed class CreateUserSubscriptionCommandHandler
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
+    private readonly IPublisher _publisher;
 
     public CreateUserSubscriptionCommandHandler(
         IUserSubscriptionRepository subs,
         ITenantPlanRepository plans,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IPublisher publisher
     )
     {
         _subs = subs;
@@ -34,6 +40,7 @@ public sealed class CreateUserSubscriptionCommandHandler
         _enc = enc;
         _uow = uow;
         _l = localizer;
+        _publisher = publisher;
     }
 
     public async Task<Result<string>> Handle(
@@ -71,6 +78,17 @@ public sealed class CreateUserSubscriptionCommandHandler
 
         var now = DateTime.UtcNow;
         var hasTrial = plan.TrialDays > 0;
+        var isFree = plan.BillingCycle == PlanBillingCycle.Free;
+
+        // Determine initial status:
+        //   Free plans → UserSubscriptionStatus.Free (no payment, no expiry)
+        //   Plans with trial → Trial → will convert to Active via reconciliation job
+        //   All other plans → Active immediately
+        var initialStatus = isFree
+            ? UserSubscriptionStatus.Free
+            : hasTrial
+                ? UserSubscriptionStatus.Trial
+                : UserSubscriptionStatus.Active;
 
         var sub = new UserSubscription
         {
@@ -78,7 +96,7 @@ public sealed class CreateUserSubscriptionCommandHandler
             UserId = userId,
             TenantId = tenantId,
             TenantPlanId = planId,
-            Status = hasTrial ? UserSubscriptionStatus.Trial : UserSubscriptionStatus.Active,
+            Status = initialStatus,
             StartedAt = now,
             TrialEndsAt = hasTrial ? now.AddDays(plan.TrialDays) : null,
             ExpiresAt = plan.BillingCycle switch
@@ -89,7 +107,7 @@ public sealed class CreateUserSubscriptionCommandHandler
                 PlanBillingCycle.Free     => null,
                 _                         => now.AddMonths(1),
             },
-            IsAutoRenew = request.IsAutoRenew,
+            IsAutoRenew = isFree ? false : request.IsAutoRenew,
             Notes = request.Notes,
             CreatedAt = now,
         };
@@ -103,6 +121,19 @@ public sealed class CreateUserSubscriptionCommandHandler
         await _subs.AddAsync(sub, ct);
         await _uow.SaveChangesAsync(ct);
 
+        // Publish domain event after successful persist
+        await _publisher.Publish(
+            new DomainEventNotification<UserSubscriptionCreatedEvent>(
+                new UserSubscriptionCreatedEvent(
+                    SubscriptionId: sub.Id,
+                    UserId: userId,
+                    TenantId: tenantId,
+                    TenantPlanId: planId,
+                    PlanName: plan.Name,
+                    Status: sub.Status
+                )
+            ), ct);
+
         return _enc.Encrypt(sub.Id);
     }
 }
@@ -115,21 +146,27 @@ public sealed class CancelUserSubscriptionCommandHandler
     : ICommandHandler<CancelUserSubscriptionCommand>
 {
     private readonly IUserSubscriptionRepository _subs;
+    private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
+    private readonly IPublisher _publisher;
 
     public CancelUserSubscriptionCommandHandler(
         IUserSubscriptionRepository subs,
+        ITenantPlanRepository plans,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IPublisher publisher
     )
     {
         _subs = subs;
+        _plans = plans;
         _enc = enc;
         _uow = uow;
         _l = localizer;
+        _publisher = publisher;
     }
 
     public async Task<Result> Handle(CancelUserSubscriptionCommand request, CancellationToken ct)
@@ -141,8 +178,17 @@ public sealed class CancelUserSubscriptionCommandHandler
         if (sub == null || sub.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
+        // Only Active, Trial, Free, and PastDue subscriptions can be cancelled.
+        // Cancelled or Expired subscriptions are terminal states.
         if (sub.Status == UserSubscriptionStatus.Cancelled)
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["subscription.alreadyCanceled"]);
+
+        if (sub.Status == UserSubscriptionStatus.Expired)
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["subscription.expired"]);
+
+        var planName = sub.TenantPlan?.Name
+            ?? (await _plans.GetByIdAsync(sub.TenantPlanId, ct))?.Name
+            ?? "Unknown Plan";
 
         sub.Status = UserSubscriptionStatus.Cancelled;
         sub.CancelledAt = DateTime.UtcNow;
@@ -151,6 +197,17 @@ public sealed class CancelUserSubscriptionCommandHandler
 
         _subs.Update(sub);
         await _uow.SaveChangesAsync(ct);
+
+        await _publisher.Publish(
+            new DomainEventNotification<UserSubscriptionCancelledEvent>(
+                new UserSubscriptionCancelledEvent(
+                    SubscriptionId: id,
+                    UserId: sub.UserId,
+                    TenantId: tenantId,
+                    PlanName: planName
+                )
+            ), ct);
+
         return Result.Success();
     }
 }
@@ -167,13 +224,15 @@ public sealed class RenewUserSubscriptionCommandHandler
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
+    private readonly IPublisher _publisher;
 
     public RenewUserSubscriptionCommandHandler(
         IUserSubscriptionRepository subs,
         ITenantPlanRepository plans,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IPublisher publisher
     )
     {
         _subs = subs;
@@ -181,6 +240,7 @@ public sealed class RenewUserSubscriptionCommandHandler
         _enc = enc;
         _uow = uow;
         _l = localizer;
+        _publisher = publisher;
     }
 
     public async Task<Result> Handle(RenewUserSubscriptionCommand request, CancellationToken ct)
@@ -192,13 +252,30 @@ public sealed class RenewUserSubscriptionCommandHandler
         if (sub == null || sub.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
+        // Only Active, Trial, and PastDue subscriptions can be renewed.
+        // Cancelled → admin must create a new subscription (Cancel + Replace pattern).
         if (sub.Status == UserSubscriptionStatus.Cancelled)
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["subscription.alreadyCanceled"]);
 
+        // Expired → admin must create a new subscription for clean audit trail.
+        if (sub.Status == UserSubscriptionStatus.Expired)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["subscription.expired"]);
+
+        // Free → never expires, renewing makes no sense. Cancel and assign a paid plan instead.
+        if (sub.Status == UserSubscriptionStatus.Free)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "subscription" }]);
+
         var plan = await _plans.GetByIdAsync(sub.TenantPlanId, ct);
         if (plan == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
+
+        // Block renewing if the underlying plan has been deactivated
+        if (!plan.IsActive)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "plan" }]);
 
         // Extend from now or from current ExpiresAt (whichever is later)
         var baseFrom = sub.ExpiresAt.HasValue && sub.ExpiresAt > DateTime.UtcNow
@@ -214,11 +291,29 @@ public sealed class RenewUserSubscriptionCommandHandler
             _                         => baseFrom.AddMonths(1),
         };
 
-        sub.Status = UserSubscriptionStatus.Active;
+        sub.Status = plan.BillingCycle == PlanBillingCycle.Free
+            ? UserSubscriptionStatus.Free
+            : UserSubscriptionStatus.Active;
         sub.ModifiedAt = DateTime.UtcNow;
 
         _subs.Update(sub);
         await _uow.SaveChangesAsync(ct);
+
+        if (sub.ExpiresAt.HasValue)
+        {
+            await _publisher.Publish(
+                new DomainEventNotification<UserSubscriptionRenewedEvent>(
+                    new UserSubscriptionRenewedEvent(
+                        SubscriptionId: id,
+                        UserId: sub.UserId,
+                        TenantId: tenantId,
+                        PlanName: plan.Name,
+                        NewExpiresAt: sub.ExpiresAt.Value,
+                        IsAutoRenew: false
+                    )
+                ), ct);
+        }
+
         return Result.Success();
     }
 }
