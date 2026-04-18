@@ -131,7 +131,8 @@ public class MenusController : ControllerBase
             parentId,
             request.Resource,
             request.TenantScopeJson,
-            request.FeatureFlag
+            request.FeatureFlag,
+            request.RequiresTenantContext
         );
 
         var result = await _mediator.Send(command);
@@ -179,7 +180,8 @@ public class MenusController : ControllerBase
             request.Resource,
             request.TenantScopeJson,
             request.FeatureFlag,
-            request.IsActive
+            request.IsActive,
+            request.RequiresTenantContext
         );
 
         var result = await _mediator.Send(command);

@@ -16,7 +16,8 @@ public sealed record CreateMenuItemCommand(
     Guid? ParentMenuItemId,
     string? Resource,
     string? TenantScopeJson,
-    string? FeatureFlag
+    string? FeatureFlag,
+    bool RequiresTenantContext = false
 ) : ICommand<Guid>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];

@@ -18,7 +18,8 @@ public sealed record UpdateMenuItemCommand(
     string? Resource,
     string? TenantScopeJson,
     string? FeatureFlag,
-    bool IsActive
+    bool IsActive,
+    bool RequiresTenantContext = false
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];

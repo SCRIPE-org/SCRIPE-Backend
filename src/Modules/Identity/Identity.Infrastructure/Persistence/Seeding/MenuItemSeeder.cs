@@ -520,6 +520,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = systemGroupId,
                 Resource = "tenant_settings",
                 IsActive = true,
+                RequiresTenantContext = true, // Customizer edits tenant-specific branding
                 CreatedAt = DateTime.UtcNow,
             },
             new()

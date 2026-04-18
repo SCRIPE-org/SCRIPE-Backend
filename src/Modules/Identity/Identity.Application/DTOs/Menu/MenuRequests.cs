@@ -15,7 +15,8 @@ public sealed record CreateMenuItemRequest(
     string? ParentMenuItemId,
     [MaxLength(100)] string? Resource,
     [MaxLength(2000)] string? TenantScopeJson,
-    [MaxLength(100)] string? FeatureFlag
+    [MaxLength(100)] string? FeatureFlag,
+    bool RequiresTenantContext = false
 );
 
 /// <summary>
@@ -32,7 +33,8 @@ public sealed record UpdateMenuItemRequest(
     [MaxLength(100)] string? Resource,
     [MaxLength(2000)] string? TenantScopeJson,
     [MaxLength(100)] string? FeatureFlag,
-    bool IsActive
+    bool IsActive,
+    bool RequiresTenantContext = false
 );
 
 /// <summary>

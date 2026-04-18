@@ -52,6 +52,7 @@ public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuIte
         menuItem.TenantScopeJson = request.TenantScopeJson;
         menuItem.FeatureFlag = request.FeatureFlag;
         menuItem.IsActive = request.IsActive;
+        menuItem.RequiresTenantContext = request.RequiresTenantContext;
         menuItem.ModifiedAt = DateTime.UtcNow;
 
         _menuItemRepository.Update(menuItem);

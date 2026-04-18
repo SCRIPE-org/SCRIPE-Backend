@@ -138,6 +138,7 @@ public sealed class GetAllMenuItemsQueryHandler
                     null, // No per-user actions in admin view
                     BuildTree(items, m.Id, userOverrides, tenantOverrides, idMap),
                     m.IsActive,
+                    m.RequiresTenantContext,
                     userOv,
                     tenantOv
                 );

@@ -15,6 +15,7 @@ public sealed record MenuItemResponse(
     ActionsDto? Actions,
     IReadOnlyList<MenuItemResponse> Children,
     bool IsActive = true,
+    bool RequiresTenantContext = false,
     MenuItemOverrideInfo? UserOverride = null,
     MenuItemOverrideInfo? TenantOverride = null
 );

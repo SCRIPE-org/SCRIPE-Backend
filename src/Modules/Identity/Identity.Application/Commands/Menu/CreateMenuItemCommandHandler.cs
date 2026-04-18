@@ -49,6 +49,7 @@ public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuIte
             Resource = request.Resource,
             TenantScopeJson = request.TenantScopeJson,
             FeatureFlag = request.FeatureFlag,
+            RequiresTenantContext = request.RequiresTenantContext,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
         };
