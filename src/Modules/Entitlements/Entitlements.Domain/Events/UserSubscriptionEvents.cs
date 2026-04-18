@@ -57,3 +57,17 @@ public record UserSubscriptionTrialConvertedEvent(
     string PlanName,
     DateTime ConvertedAt
 ) : DomainEvent;
+
+/// <summary>
+/// Raised when a user changes (upgrades/downgrades) their plan.
+/// Stripe-ready: In Phase 10 this event will trigger Stripe proration webhook dispatch.
+/// </summary>
+public record UserSubscriptionPlanChangedEvent(
+    Guid OldSubscriptionId,
+    Guid NewSubscriptionId,
+    Guid UserId,
+    Guid TenantId,
+    string OldPlanName,
+    string NewPlanName,
+    string? Reason
+) : DomainEvent;

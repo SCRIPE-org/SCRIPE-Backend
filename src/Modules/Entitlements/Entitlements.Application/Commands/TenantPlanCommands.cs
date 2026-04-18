@@ -147,3 +147,19 @@ public sealed record RenewUserSubscriptionCommand(string Id, string TenantId)
 {
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
 }
+
+/// <summary>
+/// Change a user's subscription to a different plan (upgrade/downgrade).
+/// Cancels the current subscription and creates a new one on the target plan.
+/// Stripe-ready: In Phase 10, this will trigger Stripe proration via the webhook.
+/// </summary>
+public sealed record ChangeUserPlanCommand(
+    string CurrentSubscriptionId,
+    string TenantId,
+    string NewTenantPlanId,
+    string BillingCycle,
+    string? Reason = null
+) : ICommand<string>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
+}

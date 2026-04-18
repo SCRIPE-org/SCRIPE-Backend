@@ -331,6 +331,20 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "tenant-feature-definitions",
+                NameEn = "Feature Definitions",
+                NameAr = "تعريفات الميزات",
+                Href = "/entitlements/tenant-feature-definitions",
+                Icon = "ToggleRight",
+                Order = 7,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "tenant_feature_definitions",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),

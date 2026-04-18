@@ -345,3 +345,125 @@ public sealed class RenewUserSubscriptionCommandHandler
         return Result.Success();
     }
 }
+
+// ──────────────────────────────────────────────────────────────────
+// CHANGE USER PLAN (Upgrade / Downgrade)
+// ──────────────────────────────────────────────────────────────────
+
+public sealed class ChangeUserPlanCommandHandler
+    : ICommandHandler<ChangeUserPlanCommand, string>
+{
+    private readonly IUserSubscriptionRepository _subs;
+    private readonly ITenantPlanRepository _plans;
+    private readonly IIdEncryptionService _enc;
+    private readonly IEntitlementsUnitOfWork _uow;
+    private readonly ILocalizer _l;
+    private readonly IPublisher _publisher;
+
+    public ChangeUserPlanCommandHandler(
+        IUserSubscriptionRepository subs,
+        ITenantPlanRepository plans,
+        IIdEncryptionService enc,
+        IEntitlementsUnitOfWork uow,
+        ILocalizer localizer,
+        IPublisher publisher
+    )
+    {
+        _subs = subs;
+        _plans = plans;
+        _enc = enc;
+        _uow = uow;
+        _l = localizer;
+        _publisher = publisher;
+    }
+
+    public async Task<Result<string>> Handle(
+        ChangeUserPlanCommand request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _enc.Decrypt(request.TenantId);
+        var currentSubId = _enc.Decrypt(request.CurrentSubscriptionId);
+        var newPlanId = _enc.Decrypt(request.NewTenantPlanId);
+
+        // ── Validate current subscription ──
+        var currentSub = await _subs.GetByIdAsync(currentSubId, ct);
+        if (currentSub == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (currentSub.TenantId != tenantId)
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["errors.forbidden"]);
+
+        // ── Validate new plan ──
+        var newPlan = await _plans.GetByIdAsync(newPlanId, ct);
+        if (newPlan == null || newPlan.TenantId != tenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
+
+        if (!newPlan.IsActive)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "plan" }]);
+
+        if (newPlanId == currentSub.TenantPlanId)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                "User is already on this plan.");
+
+        // ── Parse billing cycle ──
+        if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "billingCycle" }]);
+
+        // ── Cancel current subscription ──
+        currentSub.Status = UserSubscriptionStatus.Cancelled;
+        currentSub.CancelledAt = DateTime.UtcNow;
+        currentSub.ModifiedAt = DateTime.UtcNow;
+        currentSub.Notes = request.Reason ?? $"Plan changed to {newPlan.Name}";
+        _subs.Update(currentSub);
+
+        // ── Create new subscription on the new plan ──
+        var newSub = new UserSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            UserId = currentSub.UserId,
+            TenantPlanId = newPlanId,
+            Status = UserSubscriptionStatus.Active,
+            StartedAt = DateTime.UtcNow,
+            IsAutoRenew = currentSub.IsAutoRenew,
+            Notes = $"Plan changed from previous subscription (sub {currentSubId}). Billing: {billingCycle}",
+        };
+
+        // Set expiry based on billing cycle
+        newSub.ExpiresAt = billingCycle switch
+        {
+            PlanBillingCycle.Monthly  => DateTime.UtcNow.AddMonths(1),
+            PlanBillingCycle.Yearly   => DateTime.UtcNow.AddYears(1),
+            PlanBillingCycle.Lifetime => null,
+            PlanBillingCycle.Free     => null,
+            _                        => DateTime.UtcNow.AddMonths(1),
+        };
+
+        // TODO: Version pinning will be added when TenantPlanVersion entity
+        // gets a FK on UserSubscription. For now, the user gets the latest
+        // active version of the plan at subscription time.
+
+        await _subs.AddAsync(newSub, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        var encryptedId = _enc.Encrypt(newSub.Id);
+
+        await _publisher.Publish(
+            new DomainEventNotification<UserSubscriptionPlanChangedEvent>(
+                new UserSubscriptionPlanChangedEvent(
+                    OldSubscriptionId: currentSubId,
+                    NewSubscriptionId: newSub.Id,
+                    UserId: currentSub.UserId,
+                    TenantId: tenantId,
+                    OldPlanName: currentSub.TenantPlan?.Name ?? "Unknown",
+                    NewPlanName: newPlan.Name,
+                    Reason: request.Reason
+                )
+            ), ct);
+
+        return Result.Success(encryptedId);
+    }
+}

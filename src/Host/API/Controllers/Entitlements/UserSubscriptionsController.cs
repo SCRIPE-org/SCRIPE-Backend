@@ -226,7 +226,53 @@ public class UserSubscriptionsController : ControllerBase
 
         return Ok(new { message = _l["subscription.renewSuccess"] });
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ADMIN: CHANGE PLAN (Upgrade / Downgrade)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Change a user's plan (upgrade or downgrade). Cancels old subscription and creates a new one.</summary>
+    [HttpPost("{id}/change-plan")]
+    [AdminOnly]
+    [PermissionRequired("user_subscriptions.update")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ChangePlan(
+        string id,
+        [FromBody] ChangeUserPlanBodyRequest body,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ChangeUserPlanCommand(
+            CurrentSubscriptionId: id,
+            TenantId: GetEncryptedTenantId(),
+            NewTenantPlanId: body.NewTenantPlanId,
+            BillingCycle: body.BillingCycle,
+            Reason: body.Reason
+        );
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                Core.Application.Common.ErrorType.Forbidden => Forbid(),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(new { id = result.Value, message = "Plan changed successfully." });
+    }
 }
 
 /// <summary>Optional body for cancel endpoint (reason is optional).</summary>
 public sealed record CancelUserSubscriptionBodyRequest(string? Reason);
+
+/// <summary>Body for change-plan endpoint.</summary>
+public sealed record ChangeUserPlanBodyRequest(
+    string NewTenantPlanId,
+    string BillingCycle,
+    string? Reason = null
+);
