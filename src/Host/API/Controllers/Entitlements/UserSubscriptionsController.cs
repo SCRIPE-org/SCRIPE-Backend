@@ -143,8 +143,10 @@ public class UserSubscriptionsController : ControllerBase
             encTenantId,
             request.UserId,
             request.TenantPlanId,
+            request.BillingCycle,
             request.IsAutoRenew,
-            request.Notes
+            request.Notes,
+            request.PromotionCode
         );
         var result = await _mediator.Send(command, ct);
 

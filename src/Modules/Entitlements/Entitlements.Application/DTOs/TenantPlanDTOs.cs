@@ -1,94 +1,160 @@
 namespace Entitlements.Application.DTOs;
 
 // ──────────────────────────────────────────────────────────────────
-// TENANT PLAN DTOs
+// TENANT PLAN DTOs (Elevated — Tier 1 parity)
 // ──────────────────────────────────────────────────────────────────
 
-/// <summary>Full detail response including all feature definitions.</summary>
+/// <summary>Full detail response including features, prices, and lifecycle data.</summary>
 public sealed record TenantPlanResponse(
     string Id,
     string TenantId,
     string Name,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
     string? Description,
-    decimal Price,
-    string Currency,
-    string BillingCycle,
+    string? Tagline,
+    string Status,
     bool IsActive,
     bool IsPublic,
-    int TrialDays,
-    int MaxUsers,
+    bool IsRetired,
     int SortOrder,
+    string? BadgeText,
+    string? Color,
+    string? IconName,
+    int? MaxSubscribers,
+    int MaxUsers,
+    bool AllowMonthly,
+    bool AllowYearly,
+    bool AllowLifetime,
+    bool AllowTrial,
+    bool IsSelfServiceEnabled,
+    bool IsContactSalesOnly,
+    int TrialDays,
+    int GracePeriodDays,
+    string? FallbackPlanId,
+    int TierLevel,
+    int CurrentVersion,
     int ActiveSubscriberCount,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
-    IReadOnlyList<TenantPlanFeatureResponse> Features
+    IReadOnlyList<TenantPlanFeatureResponse> Features,
+    IReadOnlyList<TenantPlanPriceResponse> Prices
 );
 
-/// <summary>Lightweight list item — no feature details loaded.</summary>
+/// <summary>Lightweight list item — no feature or price details loaded.</summary>
 public sealed record TenantPlanListResponse(
     string Id,
     string Name,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
     string? Description,
-    decimal Price,
-    string Currency,
-    string BillingCycle,
+    string? Tagline,
+    string Status,
     bool IsActive,
     bool IsPublic,
-    int TrialDays,
-    int MaxUsers,
+    bool IsRetired,
+    string? BadgeText,
+    string? Color,
+    int? MaxSubscribers,
     int SortOrder,
+    int TierLevel,
+    int CurrentVersion,
     int ActiveSubscriberCount,
     DateTime CreatedAt
 );
 
-/// <summary>A single feature definition within a plan.</summary>
+/// <summary>A feature assignment within a plan (references feature definition catalog).</summary>
 public sealed record TenantPlanFeatureResponse(
     string Id,
+    string FeatureDefinitionId,
     string Key,
     string Value,
     string ValueType,
-    string? DisplayName
+    string? DisplayNameEn,
+    string? DisplayNameAr,
+    string? Category
+);
+
+/// <summary>A price point within a plan (multi-currency × multi-cycle).</summary>
+public sealed record TenantPlanPriceResponse(
+    string Id,
+    string Currency,
+    string BillingCycle,
+    decimal Amount
 );
 
 /// <summary>Request body for creating a new tenant plan.</summary>
 public sealed record CreateTenantPlanRequest(
     string Name,
-    string? Description,
-    decimal Price,
-    string Currency,
-    string BillingCycle,
+    string? DisplayNameEn = null,
+    string? DisplayNameAr = null,
+    string? Description = null,
+    string? Tagline = null,
     bool IsPublic = true,
-    int TrialDays = 0,
+    string? BadgeText = null,
+    string? Color = null,
+    string? IconName = null,
+    int? MaxSubscribers = null,
     int MaxUsers = -1,
+    bool AllowMonthly = true,
+    bool AllowYearly = true,
+    bool AllowLifetime = false,
+    bool AllowTrial = true,
+    bool IsSelfServiceEnabled = true,
+    bool IsContactSalesOnly = false,
+    int TrialDays = 0,
+    int GracePeriodDays = 0,
+    string? FallbackPlanId = null,
+    int TierLevel = 0,
     int SortOrder = 0,
-    IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features = null
+    IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features = null,
+    IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices = null
 );
 
 /// <summary>Request body for updating an existing tenant plan.</summary>
 public sealed record UpdateTenantPlanRequest(
     string Name,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
     string? Description,
-    decimal Price,
-    string Currency,
-    string BillingCycle,
+    string? Tagline,
     bool IsActive,
     bool IsPublic,
-    int TrialDays,
+    string? BadgeText,
+    string? Color,
+    string? IconName,
+    int? MaxSubscribers,
     int MaxUsers,
+    bool AllowMonthly,
+    bool AllowYearly,
+    bool AllowLifetime,
+    bool AllowTrial,
+    bool IsSelfServiceEnabled,
+    bool IsContactSalesOnly,
+    int TrialDays,
+    int GracePeriodDays,
+    string? FallbackPlanId,
+    int TierLevel,
     int SortOrder,
-    IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features = null
+    IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features = null,
+    IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices = null
 );
 
-/// <summary>Feature definition within a create/update plan request (full replace on update).</summary>
+/// <summary>Feature assignment request (references a TenantFeatureDefinition by ID).</summary>
 public sealed record UpsertTenantPlanFeatureRequest(
-    string Key,
-    string Value,
-    string ValueType,
-    string? DisplayName = null
+    string FeatureDefinitionId,
+    string Value
+);
+
+/// <summary>Price point request (currency × cycle × amount).</summary>
+public sealed record UpsertTenantPlanPriceRequest(
+    string Currency,
+    string BillingCycle,
+    decimal Amount
 );
 
 // ──────────────────────────────────────────────────────────────────
-// USER SUBSCRIPTION DTOs
+// USER SUBSCRIPTION DTOs (Enhanced)
 // ──────────────────────────────────────────────────────────────────
 
 /// <summary>Full detail response for a user subscription.</summary>
@@ -98,9 +164,6 @@ public sealed record UserSubscriptionResponse(
     string TenantId,
     string TenantPlanId,
     string PlanName,
-    string Currency,
-    decimal Price,
-    string BillingCycle,
     string Status,
     DateTime StartedAt,
     DateTime? ExpiresAt,
@@ -112,6 +175,14 @@ public sealed record UserSubscriptionResponse(
     int? DaysRemaining,
     string? ExternalRef,
     string? Notes,
+    int? TenantPlanVersionNumber,
+    string? PromotionId,
+    string? PromotionCode,
+    decimal DiscountAmount,
+    decimal? OriginalPrice,
+    string? PaymentMethod,
+    bool IsSelfService,
+    DateTime? GracePeriodEndsAt,
     DateTime CreatedAt,
     DateTime? UpdatedAt
 );
@@ -128,6 +199,8 @@ public sealed record UserSubscriptionListResponse(
     DateTime? TrialEndsAt,
     bool IsExpiringSoon,
     int? DaysRemaining,
+    string? PromotionCode,
+    bool IsSelfService,
     DateTime CreatedAt
 );
 
@@ -135,6 +208,8 @@ public sealed record UserSubscriptionListResponse(
 public sealed record CreateUserSubscriptionRequest(
     string UserId,
     string TenantPlanId,
+    string BillingCycle = "Monthly",
     bool IsAutoRenew = true,
-    string? Notes = null
+    string? Notes = null,
+    string? PromotionCode = null
 );

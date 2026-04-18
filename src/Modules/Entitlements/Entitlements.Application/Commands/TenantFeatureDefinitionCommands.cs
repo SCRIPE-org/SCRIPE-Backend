@@ -1,0 +1,54 @@
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using Core.Application.Messaging;
+using Entitlements.Application.DTOs;
+
+namespace Entitlements.Application.Commands;
+
+// ──────────────────────────────────────────────────────────────────
+// TENANT FEATURE DEFINITION COMMANDS
+// ──────────────────────────────────────────────────────────────────
+
+/// <summary>Create a new tenant feature definition in the catalog.</summary>
+public sealed record CreateTenantFeatureDefinitionCommand(
+    string TenantId,
+    string Key,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
+    string ValueType,
+    string DefaultValue,
+    string? Category,
+    string? Description,
+    int SortOrder
+) : ICommand<string>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
+}
+
+/// <summary>Update an existing tenant feature definition.</summary>
+public sealed record UpdateTenantFeatureDefinitionCommand(
+    string Id,
+    string TenantId,
+    string Key,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
+    string ValueType,
+    string DefaultValue,
+    string? Category,
+    string? Description,
+    int SortOrder,
+    bool IsActive
+) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
+}
+
+/// <summary>
+/// Delete a tenant feature definition.
+/// Blocked if any TenantPlanFeature records reference it.
+/// </summary>
+public sealed record DeleteTenantFeatureDefinitionCommand(string Id, string TenantId)
+    : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
+}

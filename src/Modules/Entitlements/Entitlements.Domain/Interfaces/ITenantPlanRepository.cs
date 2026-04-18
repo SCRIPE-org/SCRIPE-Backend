@@ -27,6 +27,11 @@ public interface ITenantPlanRepository : IRepository<TenantPlan, Guid>
     Task<TenantPlan?> GetWithFeaturesAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
+    /// Get a plan with features, prices, and versions loaded (for publish operations).
+    /// </summary>
+    Task<TenantPlan?> GetWithFeaturesAndPricesAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
     /// Get all active, public plans for a tenant (for display on pricing pages).
     /// </summary>
     Task<IReadOnlyList<TenantPlan>> GetPublicActivePlansAsync(

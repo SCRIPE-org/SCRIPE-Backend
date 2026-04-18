@@ -46,6 +46,10 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<TenantPlan> TenantPlans => Set<TenantPlan>();
     public DbSet<TenantPlanFeature> TenantPlanFeatures => Set<TenantPlanFeature>();
     public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
+    public DbSet<TenantFeatureDefinition> TenantFeatureDefinitions => Set<TenantFeatureDefinition>();
+    public DbSet<TenantPlanPrice> TenantPlanPrices => Set<TenantPlanPrice>();
+    public DbSet<TenantPlanVersion> TenantPlanVersions => Set<TenantPlanVersion>();
+    public DbSet<TenantPlanPromotion> TenantPlanPromotions => Set<TenantPlanPromotion>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

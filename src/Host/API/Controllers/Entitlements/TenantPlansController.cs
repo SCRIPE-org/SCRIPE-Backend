@@ -80,7 +80,7 @@ public class TenantPlansController : ControllerBase
     // GET BY ID
     // ═══════════════════════════════════════════════════════════════
 
-    /// <summary>Get a specific plan with all feature definitions.</summary>
+    /// <summary>Get a specific plan with features, pricing, and lifecycle data.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("tenant_plans.view")]
     [ProducesResponseType(typeof(TenantPlanResponse), StatusCodes.Status200OK)]
@@ -99,7 +99,7 @@ public class TenantPlansController : ControllerBase
     // CREATE
     // ═══════════════════════════════════════════════════════════════
 
-    /// <summary>Create a new plan for a tenant.</summary>
+    /// <summary>Create a new plan with optional features and pricing.</summary>
     [HttpPost]
     [PermissionRequired("tenant_plans.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
@@ -114,15 +114,29 @@ public class TenantPlansController : ControllerBase
         var command = new CreateTenantPlanCommand(
             encTenantId,
             request.Name,
+            request.DisplayNameEn,
+            request.DisplayNameAr,
             request.Description,
-            request.Price,
-            request.Currency,
-            request.BillingCycle,
+            request.Tagline,
             request.IsPublic,
-            request.TrialDays,
+            request.BadgeText,
+            request.Color,
+            request.IconName,
+            request.MaxSubscribers,
             request.MaxUsers,
+            request.AllowMonthly,
+            request.AllowYearly,
+            request.AllowLifetime,
+            request.AllowTrial,
+            request.IsSelfServiceEnabled,
+            request.IsContactSalesOnly,
+            request.TrialDays,
+            request.GracePeriodDays,
+            request.FallbackPlanId,
+            request.TierLevel,
             request.SortOrder,
-            request.Features
+            request.Features,
+            request.Prices
         );
         var result = await _mediator.Send(command, ct);
 
@@ -130,7 +144,7 @@ public class TenantPlansController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -142,7 +156,7 @@ public class TenantPlansController : ControllerBase
     // UPDATE
     // ═══════════════════════════════════════════════════════════════
 
-    /// <summary>Update a plan's details and feature list.</summary>
+    /// <summary>Update a plan's details, features, and pricing.</summary>
     [HttpPut("{id}")]
     [PermissionRequired("tenant_plans.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -158,16 +172,30 @@ public class TenantPlansController : ControllerBase
             id,
             GetEncryptedTenantId(),
             request.Name,
+            request.DisplayNameEn,
+            request.DisplayNameAr,
             request.Description,
-            request.Price,
-            request.Currency,
-            request.BillingCycle,
+            request.Tagline,
             request.IsActive,
             request.IsPublic,
-            request.TrialDays,
+            request.BadgeText,
+            request.Color,
+            request.IconName,
+            request.MaxSubscribers,
             request.MaxUsers,
+            request.AllowMonthly,
+            request.AllowYearly,
+            request.AllowLifetime,
+            request.AllowTrial,
+            request.IsSelfServiceEnabled,
+            request.IsContactSalesOnly,
+            request.TrialDays,
+            request.GracePeriodDays,
+            request.FallbackPlanId,
+            request.TierLevel,
             request.SortOrder,
-            request.Features
+            request.Features,
+            request.Prices
         );
         var result = await _mediator.Send(command, ct);
 
@@ -175,8 +203,8 @@ public class TenantPlansController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -206,8 +234,71 @@ public class TenantPlansController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
-                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // PUBLISH (Draft → Published + Version Snapshot)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Publish a plan, creating an immutable version snapshot.</summary>
+    [HttpPost("{id}/publish")]
+    [PermissionRequired("tenant_plans.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Publish(
+        string id,
+        [FromBody] PublishPlanRequest? request = null,
+        CancellationToken ct = default
+    )
+    {
+        var command = new PublishTenantPlanCommand(id, GetEncryptedTenantId(), request?.ChangeNotes);
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return NoContent();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ARCHIVE (Published → Archived)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>Archive a plan. No new subscriptions allowed; existing ones maintained.</summary>
+    [HttpPost("{id}/archive")]
+    [PermissionRequired("tenant_plans.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Archive(
+        string id,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ArchiveTenantPlanCommand(id, GetEncryptedTenantId());
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
                 _ => BadRequest(new { error = result.Error.Message }),
             };
         }
@@ -215,3 +306,6 @@ public class TenantPlansController : ControllerBase
         return NoContent();
     }
 }
+
+/// <summary>Request body for publishing a plan with optional change notes.</summary>
+public sealed record PublishPlanRequest(string? ChangeNotes = null);

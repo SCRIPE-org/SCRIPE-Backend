@@ -169,7 +169,13 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                 {
                     // Extend from current ExpiresAt (not from now) to avoid drift
                     var baseFrom = sub.ExpiresAt!.Value;
-                    var cycle = sub.TenantPlan?.BillingCycle ?? PlanBillingCycle.Monthly;
+                    // Determine renewal cycle from the plan's pricing flags (BillingCycle removed from TenantPlan)
+                    var renewPlan = sub.TenantPlan;
+                    var cycle = renewPlan != null
+                        ? (renewPlan.AllowMonthly ? PlanBillingCycle.Monthly
+                            : renewPlan.AllowYearly ? PlanBillingCycle.Yearly
+                            : PlanBillingCycle.Monthly)
+                        : PlanBillingCycle.Monthly;
 
                     sub.ExpiresAt = cycle switch
                     {

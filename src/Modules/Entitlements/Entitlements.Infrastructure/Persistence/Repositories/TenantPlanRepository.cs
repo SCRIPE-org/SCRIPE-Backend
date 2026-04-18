@@ -9,7 +9,7 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 using Entity = TenantPlan;
 
 /// <summary>
-/// TenantPlan repository implementation.
+/// TenantPlan repository implementation (elevated — Tier 1 parity).
 /// All queries exclude soft-deleted rows via the global query filter applied in BaseDbContext.
 /// </summary>
 public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlanRepository
@@ -33,7 +33,9 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
             var lower = search.ToLower();
             query = query.Where(p =>
                 p.Name.ToLower().Contains(lower) ||
-                (p.Description != null && p.Description.ToLower().Contains(lower))
+                (p.Description != null && p.Description.ToLower().Contains(lower)) ||
+                (p.DisplayNameEn != null && p.DisplayNameEn.ToLower().Contains(lower)) ||
+                (p.DisplayNameAr != null && p.DisplayNameAr.ToLower().Contains(lower))
             );
         }
 
@@ -56,6 +58,18 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
     {
         return await DbSet
             .Include(p => p.Features)
+                .ThenInclude(f => f.TenantFeatureDefinition)
+            .Include(p => p.Prices)
+            .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted, ct);
+    }
+
+    public async Task<Entity?> GetWithFeaturesAndPricesAsync(Guid id, CancellationToken ct = default)
+    {
+        return await DbSet
+            .Include(p => p.Features)
+                .ThenInclude(f => f.TenantFeatureDefinition)
+            .Include(p => p.Prices)
+            .Include(p => p.Versions)
             .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted, ct);
     }
 
@@ -66,7 +80,10 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
     {
         return await AsNoTracking()
             .Include(p => p.Features)
-            .Where(p => p.TenantId == tenantId && p.IsActive && p.IsPublic && !p.IsDeleted)
+                .ThenInclude(f => f.TenantFeatureDefinition)
+            .Include(p => p.Prices)
+            .Where(p => p.TenantId == tenantId && p.IsActive && p.IsPublic && !p.IsDeleted
+                        && p.Status == PlanStatus.Published)
             .OrderBy(p => p.SortOrder)
             .ToListAsync(ct);
     }

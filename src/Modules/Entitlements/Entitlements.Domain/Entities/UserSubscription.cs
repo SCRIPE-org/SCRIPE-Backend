@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Entitlements.Domain.Entities;
 
@@ -67,9 +68,61 @@ public class UserSubscription : AuditableEntity<Guid>
     [MaxLength(1000)]
     public string? Notes { get; set; }
 
+    // ── Version Pinning (Grandfathering) ──
+
+    /// <summary>
+    /// The plan version number this subscription is pinned to.
+    /// Null = always uses the latest version.
+    /// Set when plan is republished — existing subscribers keep their version.
+    /// </summary>
+    public int? TenantPlanVersionNumber { get; set; }
+
+    // ── Promotion Tracking ──
+
+    /// <summary>The promotion applied at subscription time. Null = no promo used.</summary>
+    public Guid? PromotionId { get; set; }
+
+    /// <summary>Snapshot of the promo code used (for audit — survives promotion deletion).</summary>
+    [MaxLength(50)]
+    public string? PromotionCode { get; set; }
+
+    /// <summary>The discount amount applied from the promotion.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal DiscountAmount { get; set; }
+
+    /// <summary>The original pre-discount price.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? OriginalPrice { get; set; }
+
+    // ── Payment ──
+
+    /// <summary>Payment method identifier (e.g. "stripe", "manual", "free").</summary>
+    [MaxLength(50)]
+    public string? PaymentMethod { get; set; }
+
+    /// <summary>External payment ID (Stripe payment intent/session ID).</summary>
+    [MaxLength(255)]
+    public string? ExternalPaymentId { get; set; }
+
+    // ── Grace Period ──
+
+    /// <summary>When the grace period ends after expiry. Null if not in grace period.</summary>
+    public DateTime? GracePeriodEndsAt { get; set; }
+
+    /// <summary>When the subscription was suspended. Null if not suspended.</summary>
+    public DateTime? SuspendedAt { get; set; }
+
+    // ── Self-Service ──
+
+    /// <summary>Whether this subscription was created via self-service (true) or admin assignment (false).</summary>
+    public bool IsSelfService { get; set; }
+
     // ── Navigation ──
     /// <summary>The tenant plan this subscription is for.</summary>
     public TenantPlan TenantPlan { get; set; } = null!;
+
+    /// <summary>The promotion used (nullable — may be deleted).</summary>
+    public TenantPlanPromotion? Promotion { get; set; }
 
     // ── Computed helpers (not persisted) ── 
 

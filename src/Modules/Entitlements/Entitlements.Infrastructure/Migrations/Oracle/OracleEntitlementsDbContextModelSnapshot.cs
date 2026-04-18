@@ -1193,6 +1193,108 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("QuotaCounters", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CATEGORY");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<string>("DefaultValue")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DEFAULTVALUE");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<string>("DisplayNameAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAYNAMEAR");
+
+                    b.Property<string>("DisplayNameEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAYNAMEEN");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("KEY");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORTORDER");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.Property<string>("ValueType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)")
+                        .HasColumnName("VALUETYPE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("TenantFeatureDefinitions", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1277,11 +1379,31 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<string>("BillingCycle")
-                        .IsRequired()
+                    b.Property<bool>("AllowLifetime")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOWLIFETIME");
+
+                    b.Property<bool>("AllowMonthly")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOWMONTHLY");
+
+                    b.Property<bool>("AllowTrial")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOWTRIAL");
+
+                    b.Property<bool>("AllowYearly")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOWYEARLY");
+
+                    b.Property<string>("BadgeText")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("BADGETEXT");
+
+                    b.Property<string>("Color")
                         .HasMaxLength(20)
-                        .HasColumnType("NVARCHAR2(20)")
-                        .HasColumnName("BILLINGCYCLE");
+                        .HasColumnType("VARCHAR2(20)")
+                        .HasColumnName("COLOR");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1291,11 +1413,9 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATEDBY");
 
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("VARCHAR2(10)")
-                        .HasColumnName("CURRENCY");
+                    b.Property<int>("CurrentVersion")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CURRENTVERSION");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1306,13 +1426,40 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<string>("Description")
-                        .HasMaxLength(1000)
-                        .HasColumnType("VARCHAR2(1000)")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("DESCRIPTION");
+
+                    b.Property<string>("DisplayNameAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAYNAMEAR");
+
+                    b.Property<string>("DisplayNameEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
+                        .HasColumnName("DISPLAYNAMEEN");
+
+                    b.Property<Guid?>("FallbackPlanId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("FALLBACKPLANID");
+
+                    b.Property<int>("GracePeriodDays")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("GRACEPERIODDAYS");
+
+                    b.Property<string>("IconName")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("ICONNAME");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsContactSalesOnly")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISCONTACTSALESONLY");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
@@ -1321,6 +1468,18 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsPublic")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISPUBLIC");
+
+                    b.Property<bool>("IsRetired")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISRETIRED");
+
+                    b.Property<bool>("IsSelfServiceEnabled")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISSELFSERVICEENABLED");
+
+                    b.Property<int?>("MaxSubscribers")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAXSUBSCRIBERS");
 
                     b.Property<int>("MaxUsers")
                         .HasColumnType("NUMBER(10)")
@@ -1345,29 +1504,52 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<decimal>("Price")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("PRICE");
-
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SORTORDER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<string>("Tagline")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TAGLINE");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANTID");
 
+                    b.Property<int>("TierLevel")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TIERLEVEL");
+
                     b.Property<int>("TrialDays")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("TRIALDAYS");
 
+                    b.Property<int>("TrialDiscountPercent")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TRIALDISCOUNTPERCENT");
+
+                    b.Property<bool>("TrialIsFree")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("TRIALISFREE");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("FallbackPlanId");
 
                     b.HasIndex("IsActive");
 
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("IsPublic");
+
+                    b.HasIndex("Status");
 
                     b.HasIndex("TenantId");
 
@@ -1394,11 +1576,6 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
 
-                    b.Property<string>("DisplayName")
-                        .HasMaxLength(300)
-                        .HasColumnType("VARCHAR2(300)")
-                        .HasColumnName("DISPLAYNAME");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
@@ -1407,16 +1584,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
 
-                    b.Property<string>("Key")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
-                        .HasColumnName("KEY");
-
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<Guid>("TenantFeatureDefinitionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTFEATUREDEFINITIONID");
 
                     b.Property<Guid>("TenantPlanId")
                         .HasColumnType("RAW(16)")
@@ -1428,20 +1603,292 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("VALUE");
 
-                    b.Property<string>("ValueType")
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantFeatureDefinitionId");
+
+                    b.HasIndex("TenantPlanId");
+
+                    b.HasIndex("TenantPlanId", "TenantFeatureDefinitionId")
+                        .IsUnique();
+
+                    b.ToTable("TenantPlanFeatures", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("AMOUNT");
+
+                    b.Property<string>("BillingCycle")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("NVARCHAR2(20)")
-                        .HasColumnName("VALUETYPE");
+                        .HasColumnName("BILLINGCYCLE");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("TenantPlanId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTPLANID");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantPlanId");
 
-                    b.HasIndex("TenantPlanId", "Key")
+                    b.HasIndex("TenantPlanId", "Currency", "BillingCycle")
                         .IsUnique();
 
-                    b.ToTable("TenantPlanFeatures", (string)null);
+                    b.ToTable("TenantPlanPrices", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPromotion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("ApplicableCycles")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("APPLICABLECYCLES");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<int>("CurrentRedemptions")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CURRENTREDEMPTIONS");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<string>("DiscountType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("DISCOUNTTYPE");
+
+                    b.Property<decimal>("DiscountValue")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("DISCOUNTVALUE");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRESAT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsAutoApplied")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISAUTOAPPLIED");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsStackable")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISSTACKABLE");
+
+                    b.Property<int?>("MaxRedemptions")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAXREDEMPTIONS");
+
+                    b.Property<decimal?>("MinimumAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("MINIMUMAMOUNT");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("STARTSAT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.Property<Guid?>("TenantPlanId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTPLANID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantPlanId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("TenantPlanPromotions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("ARCHIVEDAT");
+
+                    b.Property<string>("ChangeNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("CHANGENOTES");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("FeatureValuesJson")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("FEATUREVALUESJSON");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<string>("PricingSnapshotJson")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("PRICINGSNAPSHOTJSON");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PUBLISHEDAT");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PUBLISHEDBY");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid>("TenantPlanId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTPLANID");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("VERSIONNUMBER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TenantPlanId");
+
+                    b.HasIndex("TenantPlanId", "VersionNumber")
+                        .IsUnique();
+
+                    b.ToTable("TenantPlanVersions", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
@@ -1841,14 +2288,27 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
 
+                    b.Property<decimal>("DiscountAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("DISCOUNTAMOUNT");
+
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("EXPIRESAT");
+
+                    b.Property<string>("ExternalPaymentId")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("EXTERNALPAYMENTID");
 
                     b.Property<string>("ExternalRef")
                         .HasMaxLength(255)
                         .HasColumnType("VARCHAR2(255)")
                         .HasColumnName("EXTERNALREF");
+
+                    b.Property<DateTime?>("GracePeriodEndsAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("GRACEPERIODENDSAT");
 
                     b.Property<bool>("IsAutoRenew")
                         .HasColumnType("NUMBER(1)")
@@ -1857,6 +2317,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsSelfService")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISSELFSERVICE");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1871,6 +2335,24 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(1000)")
                         .HasColumnName("NOTES");
 
+                    b.Property<decimal?>("OriginalPrice")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("ORIGINALPRICE");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("PAYMENTMETHOD");
+
+                    b.Property<string>("PromotionCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("PROMOTIONCODE");
+
+                    b.Property<Guid?>("PromotionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROMOTIONID");
+
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("STARTEDAT");
@@ -1881,6 +2363,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NVARCHAR2(20)")
                         .HasColumnName("STATUS");
 
+                    b.Property<DateTime?>("SuspendedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("SUSPENDEDAT");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANTID");
@@ -1888,6 +2374,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<Guid>("TenantPlanId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANTPLANID");
+
+                    b.Property<int?>("TenantPlanVersionNumber")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TENANTPLANVERSIONNUMBER");
 
                     b.Property<DateTime?>("TrialEndsAt")
                         .HasColumnType("TIMESTAMP")
@@ -1902,6 +2392,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.HasIndex("ExpiresAt");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("PromotionId");
 
                     b.HasIndex("Status");
 
@@ -2033,10 +2525,60 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Feature");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlan", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantPlan", "FallbackPlan")
+                        .WithMany()
+                        .HasForeignKey("FallbackPlanId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("FallbackPlan");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanFeature", b =>
                 {
+                    b.HasOne("Entitlements.Domain.Entities.TenantFeatureDefinition", "TenantFeatureDefinition")
+                        .WithMany("PlanFeatures")
+                        .HasForeignKey("TenantFeatureDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Entitlements.Domain.Entities.TenantPlan", "TenantPlan")
                         .WithMany("Features")
+                        .HasForeignKey("TenantPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TenantFeatureDefinition");
+
+                    b.Navigation("TenantPlan");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPrice", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantPlan", "TenantPlan")
+                        .WithMany("Prices")
+                        .HasForeignKey("TenantPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TenantPlan");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanPromotion", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantPlan", "TenantPlan")
+                        .WithMany("Promotions")
+                        .HasForeignKey("TenantPlanId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("TenantPlan");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlanVersion", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantPlan", "TenantPlan")
+                        .WithMany("Versions")
                         .HasForeignKey("TenantPlanId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -2075,11 +2617,18 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
             modelBuilder.Entity("Entitlements.Domain.Entities.UserSubscription", b =>
                 {
+                    b.HasOne("Entitlements.Domain.Entities.TenantPlanPromotion", "Promotion")
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Entitlements.Domain.Entities.TenantPlan", "TenantPlan")
                         .WithMany("Subscriptions")
                         .HasForeignKey("TenantPlanId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Promotion");
 
                     b.Navigation("TenantPlan");
                 });
@@ -2109,6 +2658,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Transactions");
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureDefinition", b =>
+                {
+                    b.Navigation("PlanFeatures");
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>
                 {
                     b.Navigation("CostAdjustment");
@@ -2118,7 +2672,13 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                 {
                     b.Navigation("Features");
 
+                    b.Navigation("Prices");
+
+                    b.Navigation("Promotions");
+
                     b.Navigation("Subscriptions");
+
+                    b.Navigation("Versions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>

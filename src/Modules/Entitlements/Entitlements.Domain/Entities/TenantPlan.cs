@@ -5,67 +5,151 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// A plan that a Tenant creates for their own end-users (Tier 2).
-/// Tenants define the plan name, pricing, billing cycle, trial period,
-/// and a list of feature keys (TenantPlanFeature) that determine what
-/// an active subscriber gets access to.
+/// Elevated to full parity with <see cref="Edition"/> (Tier 1):
+///   - Feature catalog via TenantFeatureDefinition pivot
+///   - Multi-currency pricing via TenantPlanPrice
+///   - Immutable versioning via TenantPlanVersion
+///   - Promotional codes via TenantPlanPromotion
+///   - Lifecycle states via PlanStatus (Draft → Published → Archived)
 /// </summary>
 public class TenantPlan : AuditableEntity<Guid>
 {
+    // ── Identity ──
+
     /// <summary>The tenant that owns and manages this plan.</summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>Human-readable name shown to end-users (e.g. "Pro Plan").</summary>
+    /// <summary>Internal name (unique per tenant).</summary>
     [Required]
     [MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Optional description of plan benefits.</summary>
-    [MaxLength(1000)]
+    /// <summary>English display name shown on pricing pages.</summary>
+    [MaxLength(300)]
+    public string? DisplayNameEn { get; set; }
+
+    /// <summary>Arabic display name shown on pricing pages.</summary>
+    [MaxLength(300)]
+    public string? DisplayNameAr { get; set; }
+
+    /// <summary>Marketing description for the plan (pricing page copy).</summary>
+    [MaxLength(2000)]
     public string? Description { get; set; }
 
-    /// <summary>Price per billing cycle in the specified currency.</summary>
-    [Column(TypeName = "decimal(18,2)")]
-    public decimal Price { get; set; }
+    /// <summary>Short tagline (e.g. "Best for growing teams").</summary>
+    [MaxLength(200)]
+    public string? Tagline { get; set; }
 
-    /// <summary>
-    /// ISO 4217 currency code (e.g. "USD", "EUR").
-    /// Stored as string — Tier 2 tenants may use any currency independently.
-    /// </summary>
-    [Required]
-    [MaxLength(10)]
-    public string Currency { get; set; } = "USD";
+    // ── Lifecycle ──
 
-    /// <summary>How often the plan is billed (Monthly, Yearly, Lifetime, Free).</summary>
-    public PlanBillingCycle BillingCycle { get; set; } = PlanBillingCycle.Monthly;
+    /// <summary>Plan lifecycle status: Draft, Published, or Archived.</summary>
+    public PlanStatus Status { get; set; } = PlanStatus.Draft;
 
-    /// <summary>Whether this plan is currently active and accepting new subscribers.</summary>
-    public bool IsActive { get; set; } = true;
-
-    /// <summary>
-    /// Whether this plan is visible on the tenant's public pricing page.
-    /// False = internal/unlisted plan (e.g. enterprise deals).
-    /// </summary>
+    /// <summary>Whether this plan is visible on the tenant's public pricing page.</summary>
     public bool IsPublic { get; set; } = true;
 
-    /// <summary>
-    /// Number of trial days before billing starts.
-    /// 0 = no trial period.
-    /// </summary>
-    public int TrialDays { get; set; }
+    /// <summary>Whether this plan is retired (no new signups allowed).</summary>
+    public bool IsRetired { get; set; }
 
-    /// <summary>
-    /// Maximum concurrent active subscribers allowed on this plan.
-    /// -1 = unlimited.
-    /// </summary>
-    public int MaxUsers { get; set; } = -1;
+    /// <summary>Whether this plan is currently active.</summary>
+    public bool IsActive { get; set; } = true;
+
+    // ── Visual / Marketing ──
 
     /// <summary>Sort order for display on pricing pages (ascending).</summary>
     public int SortOrder { get; set; }
 
+    /// <summary>Badge text for pricing page highlight (e.g. "Most Popular", "Best Value").</summary>
+    [MaxLength(50)]
+    public string? BadgeText { get; set; }
+
+    /// <summary>Hex color for plan card (e.g. "#6366f1").</summary>
+    [MaxLength(20)]
+    public string? Color { get; set; }
+
+    /// <summary>Icon identifier for the plan card.</summary>
+    [MaxLength(50)]
+    public string? IconName { get; set; }
+
+    // ── Capacity ──
+
+    /// <summary>
+    /// Maximum concurrent active subscribers per plan. Null = unlimited.
+    /// Used to limit how many users can be on this plan.
+    /// </summary>
+    public int? MaxSubscribers { get; set; }
+
+    /// <summary>
+    /// Maximum users within a single subscription. -1 = unlimited.
+    /// Preserved from original entity for backwards compatibility.
+    /// </summary>
+    public int MaxUsers { get; set; } = -1;
+
+    // ── Billing Controls ──
+
+    /// <summary>Whether this plan supports monthly billing.</summary>
+    public bool AllowMonthly { get; set; } = true;
+
+    /// <summary>Whether this plan supports yearly billing.</summary>
+    public bool AllowYearly { get; set; } = true;
+
+    /// <summary>Whether this plan supports lifetime (one-time) billing.</summary>
+    public bool AllowLifetime { get; set; }
+
+    /// <summary>Whether this plan allows trial periods.</summary>
+    public bool AllowTrial { get; set; } = true;
+
+    /// <summary>Whether end-users can self-subscribe to this plan.</summary>
+    public bool IsSelfServiceEnabled { get; set; } = true;
+
+    /// <summary>Whether this plan requires contacting sales (enterprise plan).</summary>
+    public bool IsContactSalesOnly { get; set; }
+
+    // ── Trial Configuration ──
+
+    /// <summary>Number of trial days before billing starts. 0 = no trial.</summary>
+    public int TrialDays { get; set; }
+
+    /// <summary>Whether the trial period is free (true) or discounted (false).</summary>
+    public bool TrialIsFree { get; set; } = true;
+
+    /// <summary>Discount percentage during trial (0-100). Only used when TrialIsFree = false.</summary>
+    public int TrialDiscountPercent { get; set; } = 100;
+
+    // ── Lifecycle Controls ──
+
+    /// <summary>Number of grace period days after expiry before suspension.</summary>
+    public int GracePeriodDays { get; set; }
+
+    /// <summary>
+    /// Fallback plan when this plan is archived or subscription expires.
+    /// Null = no fallback (subscription simply expires).
+    /// </summary>
+    public Guid? FallbackPlanId { get; set; }
+
+    /// <summary>Plan tier level for hierarchy ordering (0 = Free, 1 = Basic, 2 = Pro, etc.).</summary>
+    public int TierLevel { get; set; }
+
+    /// <summary>Current published version number. Incremented on each publish.</summary>
+    public int CurrentVersion { get; set; } = 1;
+
     // ── Navigation ──
-    /// <summary>Feature keys and their limits/values for subscribers on this plan.</summary>
+
+    /// <summary>Feature assignments (pivot to TenantFeatureDefinition catalog).</summary>
     public ICollection<TenantPlanFeature> Features { get; set; } = new List<TenantPlanFeature>();
+
+    /// <summary>Multi-currency × multi-cycle pricing matrix.</summary>
+    public ICollection<TenantPlanPrice> Prices { get; set; } = new List<TenantPlanPrice>();
+
+    /// <summary>Immutable version snapshots for grandfathering.</summary>
+    public ICollection<TenantPlanVersion> Versions { get; set; } = new List<TenantPlanVersion>();
+
+    /// <summary>Promotional codes and discounts for this plan.</summary>
+    public ICollection<TenantPlanPromotion> Promotions { get; set; } = new List<TenantPlanPromotion>();
 
     /// <summary>All user subscriptions to this plan.</summary>
     public ICollection<UserSubscription> Subscriptions { get; set; } = new List<UserSubscription>();
+
+    /// <summary>Self-referencing fallback plan.</summary>
+    public TenantPlan? FallbackPlan { get; set; }
 }

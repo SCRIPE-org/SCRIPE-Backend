@@ -3,41 +3,35 @@ using System.ComponentModel.DataAnnotations;
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
-/// A single feature key/value definition within a TenantPlan (Tier 2).
-/// Allows tenants to specify per-plan limits and toggles for their own
-/// feature set (e.g. max_projects=10, api_access=true, export_formats=csv,pdf).
+/// Pivot table linking a <see cref="TenantPlan"/> to a <see cref="TenantFeatureDefinition"/>
+/// with a plan-specific override value.
+///
+/// Refactored from inline key/value to catalog-backed pivot:
+///   - Key, ValueType, DisplayName moved to TenantFeatureDefinition (catalog)
+///   - This entity only stores the plan-specific Value override
+///
+/// Mirrors the EditionFeature pivot pattern from Tier 1.
 /// </summary>
 public class TenantPlanFeature : Entity<Guid>
 {
-    /// <summary>The plan this feature definition belongs to.</summary>
+    /// <summary>The plan this feature assignment belongs to.</summary>
     public Guid TenantPlanId { get; set; }
 
-    /// <summary>
-    /// Stable feature identifier defined by the tenant (e.g. "max_projects", "api_access").
-    /// Not validated against the platform Feature table — fully tenant-defined.
-    /// </summary>
-    [Required]
-    [MaxLength(200)]
-    public string Key { get; set; } = string.Empty;
+    /// <summary>The feature definition from the catalog.</summary>
+    public Guid TenantFeatureDefinitionId { get; set; }
 
     /// <summary>
-    /// The value for this feature on this plan.
-    /// Interpretation depends on ValueType:
+    /// The value for this feature on this plan (overrides the definition's DefaultValue).
+    /// Interpretation depends on TenantFeatureDefinition.ValueType:
     ///   Boolean → "true"/"false"
-    ///   Numeric  → integer string; -1 = unlimited
-    ///   String   → freeform (e.g. "csv,pdf,xlsx")
+    ///   Numeric → integer string; -1 = unlimited
+    ///   String  → freeform (e.g. "csv,pdf,xlsx")
     /// </summary>
     [Required]
     [MaxLength(500)]
     public string Value { get; set; } = string.Empty;
 
-    /// <summary>How the Value should be interpreted by the application.</summary>
-    public FeatureValueType ValueType { get; set; } = FeatureValueType.Boolean;
-
-    /// <summary>Optional display label shown in the plan builder UI.</summary>
-    [MaxLength(300)]
-    public string? DisplayName { get; set; }
-
     // ── Navigation ──
     public TenantPlan TenantPlan { get; set; } = null!;
+    public TenantFeatureDefinition TenantFeatureDefinition { get; set; } = null!;
 }

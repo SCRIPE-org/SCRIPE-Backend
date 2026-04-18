@@ -445,8 +445,36 @@ public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentT
 }
 
 // ──────────────────────────────────────────────────────────────────
-// TIER 2: USER SUBSCRIPTION SYSTEM
+// TIER 2: USER SUBSCRIPTION SYSTEM (Elevated to Edition Parity)
 // ──────────────────────────────────────────────────────────────────
+
+public class TenantFeatureDefinitionConfiguration : IEntityTypeConfiguration<Entitlements.Domain.Entities.TenantFeatureDefinition>
+{
+    public void Configure(EntityTypeBuilder<Entitlements.Domain.Entities.TenantFeatureDefinition> builder)
+    {
+        builder.ToTable("TenantFeatureDefinitions");
+        builder.HasKey(f => f.Id);
+
+        builder.Property(f => f.Key).IsRequired().HasMaxLength(200);
+        builder.Property(f => f.DisplayNameEn).HasMaxLength(300);
+        builder.Property(f => f.DisplayNameAr).HasMaxLength(300);
+        builder.Property(f => f.DefaultValue).IsRequired().HasMaxLength(500);
+        builder.Property(f => f.Category).HasMaxLength(100);
+        builder.Property(f => f.Description).HasMaxLength(500);
+        builder.Property(f => f.ValueType).HasConversion<string>().HasMaxLength(50);
+
+        // Unique key per tenant
+        builder.HasIndex(f => new { f.TenantId, f.Key }).IsUnique();
+        builder.HasIndex(f => f.TenantId);
+        builder.HasIndex(f => f.IsDeleted);
+
+        builder
+            .HasMany(f => f.PlanFeatures)
+            .WithOne(pf => pf.TenantFeatureDefinition)
+            .HasForeignKey(pf => pf.TenantFeatureDefinitionId)
+            .OnDelete(DeleteBehavior.Restrict); // Block cascade — require explicit removal from plans
+    }
+}
 
 public class TenantPlanConfiguration : IEntityTypeConfiguration<Entitlements.Domain.Entities.TenantPlan>
 {
@@ -455,20 +483,31 @@ public class TenantPlanConfiguration : IEntityTypeConfiguration<Entitlements.Dom
         builder.ToTable("TenantPlans");
         builder.HasKey(p => p.Id);
 
+        // ── Identity ──
         builder.Property(p => p.Name).IsRequired().HasMaxLength(200);
-        builder.Property(p => p.Description).HasMaxLength(1000);
-        builder.Property(p => p.Price).HasColumnType("decimal(18,2)");
-        builder.Property(p => p.Currency).IsRequired().HasMaxLength(10);
-        builder.Property(p => p.BillingCycle).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.DisplayNameEn).HasMaxLength(300);
+        builder.Property(p => p.DisplayNameAr).HasMaxLength(300);
+        builder.Property(p => p.Description).HasMaxLength(2000);
+        builder.Property(p => p.Tagline).HasMaxLength(200);
 
-        // Composite unique: plan name must be unique within a tenant
+        // ── Lifecycle ──
+        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
+
+        // ── Visual ──
+        builder.Property(p => p.BadgeText).HasMaxLength(50);
+        builder.Property(p => p.Color).HasMaxLength(20);
+        builder.Property(p => p.IconName).HasMaxLength(50);
+
+        // ── Indexes ──
         builder.HasIndex(p => new { p.TenantId, p.Name }).IsUnique();
         builder.HasIndex(p => p.TenantId);
         builder.HasIndex(p => p.IsActive);
         builder.HasIndex(p => p.IsPublic);
+        builder.HasIndex(p => p.Status);
         builder.HasIndex(p => p.IsDeleted);
         builder.HasIndex(p => new { p.TenantId, p.SortOrder });
 
+        // ── Relationships ──
         builder
             .HasMany(p => p.Features)
             .WithOne(f => f.TenantPlan)
@@ -476,10 +515,37 @@ public class TenantPlanConfiguration : IEntityTypeConfiguration<Entitlements.Dom
             .OnDelete(DeleteBehavior.Cascade);
 
         builder
+            .HasMany(p => p.Prices)
+            .WithOne(pr => pr.TenantPlan)
+            .HasForeignKey(pr => pr.TenantPlanId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasMany(p => p.Versions)
+            .WithOne(v => v.TenantPlan)
+            .HasForeignKey(v => v.TenantPlanId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasMany(p => p.Promotions)
+            .WithOne(pr => pr.TenantPlan)
+            .HasForeignKey(pr => pr.TenantPlanId)
+            .IsRequired(false) // Null = promotion applies to all plans
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder
             .HasMany(p => p.Subscriptions)
             .WithOne(s => s.TenantPlan)
             .HasForeignKey(s => s.TenantPlanId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Self-referencing fallback plan
+        builder
+            .HasOne(p => p.FallbackPlan)
+            .WithMany()
+            .HasForeignKey(p => p.FallbackPlanId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -490,14 +556,70 @@ public class TenantPlanFeatureConfiguration : IEntityTypeConfiguration<Entitleme
         builder.ToTable("TenantPlanFeatures");
         builder.HasKey(f => f.Id);
 
-        builder.Property(f => f.Key).IsRequired().HasMaxLength(200);
         builder.Property(f => f.Value).IsRequired().HasMaxLength(500);
-        builder.Property(f => f.ValueType).HasConversion<string>().HasMaxLength(20);
-        builder.Property(f => f.DisplayName).HasMaxLength(300);
 
-        // Composite unique: one value per feature key per plan
-        builder.HasIndex(f => new { f.TenantPlanId, f.Key }).IsUnique();
+        // Composite unique: one value per feature definition per plan
+        builder.HasIndex(f => new { f.TenantPlanId, f.TenantFeatureDefinitionId }).IsUnique();
         builder.HasIndex(f => f.TenantPlanId);
+        builder.HasIndex(f => f.TenantFeatureDefinitionId);
+    }
+}
+
+public class TenantPlanPriceConfiguration : IEntityTypeConfiguration<Entitlements.Domain.Entities.TenantPlanPrice>
+{
+    public void Configure(EntityTypeBuilder<Entitlements.Domain.Entities.TenantPlanPrice> builder)
+    {
+        builder.ToTable("TenantPlanPrices");
+        builder.HasKey(p => p.Id);
+
+        builder.Property(p => p.Currency).IsRequired().HasMaxLength(10);
+        builder.Property(p => p.BillingCycle).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.Amount).HasColumnType("decimal(18,2)");
+
+        // Composite unique: one price per currency per cycle per plan
+        builder.HasIndex(p => new { p.TenantPlanId, p.Currency, p.BillingCycle }).IsUnique();
+        builder.HasIndex(p => p.TenantPlanId);
+    }
+}
+
+public class TenantPlanVersionConfiguration : IEntityTypeConfiguration<Entitlements.Domain.Entities.TenantPlanVersion>
+{
+    public void Configure(EntityTypeBuilder<Entitlements.Domain.Entities.TenantPlanVersion> builder)
+    {
+        builder.ToTable("TenantPlanVersions");
+        builder.HasKey(v => v.Id);
+
+        builder.Property(v => v.ChangeNotes).HasMaxLength(2000);
+        builder.Property(v => v.FeatureValuesJson).IsRequired();
+        builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(20);
+
+        // Composite unique: one version number per plan
+        builder.HasIndex(v => new { v.TenantPlanId, v.VersionNumber }).IsUnique();
+        builder.HasIndex(v => v.TenantPlanId);
+        builder.HasIndex(v => v.Status);
+        builder.HasIndex(v => v.IsDeleted);
+    }
+}
+
+public class TenantPlanPromotionConfiguration : IEntityTypeConfiguration<Entitlements.Domain.Entities.TenantPlanPromotion>
+{
+    public void Configure(EntityTypeBuilder<Entitlements.Domain.Entities.TenantPlanPromotion> builder)
+    {
+        builder.ToTable("TenantPlanPromotions");
+        builder.HasKey(p => p.Id);
+
+        builder.Property(p => p.Code).IsRequired().HasMaxLength(50);
+        builder.Property(p => p.Description).HasMaxLength(500);
+        builder.Property(p => p.DiscountType).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.DiscountValue).HasColumnType("decimal(18,2)");
+        builder.Property(p => p.MinimumAmount).HasColumnType("decimal(18,2)");
+        builder.Property(p => p.ApplicableCycles).HasMaxLength(100);
+
+        // Unique promo code per tenant
+        builder.HasIndex(p => new { p.TenantId, p.Code }).IsUnique();
+        builder.HasIndex(p => p.TenantId);
+        builder.HasIndex(p => p.TenantPlanId);
+        builder.HasIndex(p => p.IsDeleted);
     }
 }
 
@@ -511,10 +633,13 @@ public class UserSubscriptionConfiguration : IEntityTypeConfiguration<Entitlemen
         builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(s => s.ExternalRef).HasMaxLength(255);
         builder.Property(s => s.Notes).HasMaxLength(1000);
+        builder.Property(s => s.PromotionCode).HasMaxLength(50);
+        builder.Property(s => s.DiscountAmount).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.OriginalPrice).HasColumnType("decimal(18,2)");
+        builder.Property(s => s.PaymentMethod).HasMaxLength(50);
+        builder.Property(s => s.ExternalPaymentId).HasMaxLength(255);
 
-        // Composite unique: one active subscription per user per tenant
-        // Note: global query filter on IsDeleted means soft-deleted rows are excluded.
-        // The unique constraint allows duplicate (UserId, TenantId) only among soft-deleted rows.
+        // Indexes
         builder.HasIndex(s => new { s.UserId, s.TenantId, s.Status });
         builder.HasIndex(s => s.TenantId);
         builder.HasIndex(s => s.UserId);
@@ -523,6 +648,14 @@ public class UserSubscriptionConfiguration : IEntityTypeConfiguration<Entitlemen
         builder.HasIndex(s => s.ExpiresAt);
         builder.HasIndex(s => s.TrialEndsAt);
         builder.HasIndex(s => s.IsDeleted);
+
+        // Promotion relationship (nullable — promotion may be deleted)
+        builder
+            .HasOne(s => s.Promotion)
+            .WithMany()
+            .HasForeignKey(s => s.PromotionId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // Ignore computed properties (not persisted)
         builder.Ignore(s => s.IsActive);

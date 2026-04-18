@@ -61,13 +61,32 @@ public sealed class CreateUserSubscriptionCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["validation.invalidValue", new { field = "plan" }]);
 
-        // Enforce MaxUsers cap
-        if (plan.MaxUsers > 0)
+        // Parse the billing cycle from the request
+        if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "billingCycle" }]);
+
+        // Validate the plan allows this billing cycle
+        var cycleAllowed = billingCycle switch
+        {
+            PlanBillingCycle.Monthly => plan.AllowMonthly,
+            PlanBillingCycle.Yearly => plan.AllowYearly,
+            PlanBillingCycle.Lifetime => plan.AllowLifetime,
+            PlanBillingCycle.Free => true, // Free is always allowed
+            _ => false,
+        };
+        if (!cycleAllowed)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "billingCycle" }]);
+
+        // Enforce MaxUsers cap (renamed from MaxSubscribers for clarity)
+        var effectiveMax = plan.MaxSubscribers ?? plan.MaxUsers;
+        if (effectiveMax > 0)
         {
             var activeCount = await _subs.CountActiveByPlanAsync(planId, ct);
-            if (activeCount >= plan.MaxUsers)
+            if (activeCount >= effectiveMax)
                 return Error.Conflict(ErrorCodes.AlreadyExists,
-                    _l["quota.exceeded", new { resource = _l["entities.plan"], current = activeCount, max = plan.MaxUsers }]);
+                    _l["quota.exceeded", new { resource = _l["entities.plan"], current = activeCount, max = effectiveMax }]);
         }
 
         // Block duplicate active subscriptions for same user+tenant
@@ -77,8 +96,8 @@ public sealed class CreateUserSubscriptionCommandHandler
                 _l["entity.alreadyExists", new { entity = _l["entities.subscription"] }]);
 
         var now = DateTime.UtcNow;
-        var hasTrial = plan.TrialDays > 0;
-        var isFree = plan.BillingCycle == PlanBillingCycle.Free;
+        var hasTrial = plan.AllowTrial && plan.TrialDays > 0;
+        var isFree = billingCycle == PlanBillingCycle.Free;
 
         // Determine initial status:
         //   Free plans → UserSubscriptionStatus.Free (no payment, no expiry)
@@ -96,26 +115,30 @@ public sealed class CreateUserSubscriptionCommandHandler
             UserId = userId,
             TenantId = tenantId,
             TenantPlanId = planId,
+            TenantPlanVersionNumber = plan.CurrentVersion > 0 ? plan.CurrentVersion : null,
             Status = initialStatus,
             StartedAt = now,
             TrialEndsAt = hasTrial ? now.AddDays(plan.TrialDays) : null,
-            ExpiresAt = plan.BillingCycle switch
+            ExpiresAt = billingCycle switch
             {
                 PlanBillingCycle.Monthly  => now.AddMonths(1),
                 PlanBillingCycle.Yearly   => now.AddYears(1),
                 PlanBillingCycle.Lifetime => null,
                 PlanBillingCycle.Free     => null,
-                _                         => now.AddMonths(1),
+                _                        => now.AddMonths(1),
             },
             IsAutoRenew = isFree ? false : request.IsAutoRenew,
+            IsSelfService = false, // Admin-assigned subscriptions are not self-service
             Notes = request.Notes,
+            PromotionCode = request.PromotionCode,
+            GracePeriodEndsAt = plan.GracePeriodDays > 0 ? null : null, // Set during expiry reconciliation
             CreatedAt = now,
         };
 
         // For trial, ExpiresAt should be AFTER the trial ends
         if (hasTrial && sub.ExpiresAt.HasValue)
             sub.ExpiresAt = sub.TrialEndsAt!.Value.AddDays(
-                plan.BillingCycle == PlanBillingCycle.Yearly ? 365 : 30
+                billingCycle == PlanBillingCycle.Yearly ? 365 : 30
             );
 
         await _subs.AddAsync(sub, ct);
@@ -268,7 +291,7 @@ public sealed class RenewUserSubscriptionCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["validation.invalidValue", new { field = "subscription" }]);
 
-        var plan = await _plans.GetByIdAsync(sub.TenantPlanId, ct);
+        var plan = await _plans.GetWithFeaturesAndPricesAsync(sub.TenantPlanId, ct);
         if (plan == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
 
@@ -277,23 +300,28 @@ public sealed class RenewUserSubscriptionCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["validation.invalidValue", new { field = "plan" }]);
 
+        // Determine the billing cycle from the plan's pricing matrix.
+        // Priority: Monthly > Yearly > Lifetime (most common renewal cycle)
+        var renewalCycle = plan.AllowMonthly ? PlanBillingCycle.Monthly
+            : plan.AllowYearly ? PlanBillingCycle.Yearly
+            : plan.AllowLifetime ? PlanBillingCycle.Lifetime
+            : PlanBillingCycle.Monthly;
+
         // Extend from now or from current ExpiresAt (whichever is later)
         var baseFrom = sub.ExpiresAt.HasValue && sub.ExpiresAt > DateTime.UtcNow
             ? sub.ExpiresAt.Value
             : DateTime.UtcNow;
 
-        sub.ExpiresAt = plan.BillingCycle switch
+        sub.ExpiresAt = renewalCycle switch
         {
             PlanBillingCycle.Monthly  => baseFrom.AddMonths(1),
             PlanBillingCycle.Yearly   => baseFrom.AddYears(1),
             PlanBillingCycle.Lifetime => null,
             PlanBillingCycle.Free     => null,
-            _                         => baseFrom.AddMonths(1),
+            _                        => baseFrom.AddMonths(1),
         };
 
-        sub.Status = plan.BillingCycle == PlanBillingCycle.Free
-            ? UserSubscriptionStatus.Free
-            : UserSubscriptionStatus.Active;
+        sub.Status = UserSubscriptionStatus.Active;
         sub.ModifiedAt = DateTime.UtcNow;
 
         _subs.Update(sub);

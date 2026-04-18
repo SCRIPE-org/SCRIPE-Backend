@@ -41,7 +41,7 @@ public sealed class UserFeatureCheckerService : IUserFeatureChecker
         CancellationToken ct = default
     )
     {
-        // Single join query: UserSubscription → TenantPlan → TenantPlanFeature
+        // Single join query: UserSubscription → TenantPlan → TenantPlanFeature → TenantFeatureDefinition
         return await _db.Set<UserSubscription>()
             .AsNoTracking()
             .Where(s =>
@@ -56,11 +56,17 @@ public sealed class UserFeatureCheckerService : IUserFeatureChecker
                 // Lifetime/Free plans have ExpiresAt == null → always pass this check.
                 (!s.ExpiresAt.HasValue || s.ExpiresAt > DateTime.UtcNow)
             )
-            .Join(
-                _db.Set<TenantPlanFeature>().AsNoTracking().Where(f => f.Key == featureKey),
-                s => s.TenantPlanId,
-                f => f.TenantPlanId,
-                (s, f) => f.Value
+            .SelectMany(s => _db.Set<TenantPlanFeature>()
+                .AsNoTracking()
+                .Where(f => f.TenantPlanId == s.TenantPlanId)
+                .Join(
+                    _db.Set<TenantFeatureDefinition>()
+                        .AsNoTracking()
+                        .Where(d => d.Key == featureKey),
+                    f => f.TenantFeatureDefinitionId,
+                    d => d.Id,
+                    (f, d) => f.Value
+                )
             )
             .FirstOrDefaultAsync(ct);
     }

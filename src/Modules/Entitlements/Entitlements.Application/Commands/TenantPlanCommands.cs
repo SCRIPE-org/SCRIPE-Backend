@@ -6,43 +6,71 @@ using Entitlements.Application.DTOs;
 namespace Entitlements.Application.Commands;
 
 // ──────────────────────────────────────────────────────────────────
-// TENANT PLAN COMMANDS
+// TENANT PLAN COMMANDS (Elevated — Tier 1 parity)
 // ──────────────────────────────────────────────────────────────────
 
-/// <summary>Create a new tenant plan with optional feature definitions.</summary>
+/// <summary>Create a new tenant plan with optional features and pricing.</summary>
 public sealed record CreateTenantPlanCommand(
     string TenantId,
     string Name,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
     string? Description,
-    decimal Price,
-    string Currency,
-    string BillingCycle,
+    string? Tagline,
     bool IsPublic,
-    int TrialDays,
+    string? BadgeText,
+    string? Color,
+    string? IconName,
+    int? MaxSubscribers,
     int MaxUsers,
+    bool AllowMonthly,
+    bool AllowYearly,
+    bool AllowLifetime,
+    bool AllowTrial,
+    bool IsSelfServiceEnabled,
+    bool IsContactSalesOnly,
+    int TrialDays,
+    int GracePeriodDays,
+    string? FallbackPlanId,
+    int TierLevel,
     int SortOrder,
-    IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features
+    IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features,
+    IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
     public string RequiredFeatureName => "Entitlements.TenantPlans.Enabled";
 }
 
-/// <summary>Update an existing tenant plan (replaces feature list).</summary>
+/// <summary>Update an existing tenant plan (replaces feature and price lists).</summary>
 public sealed record UpdateTenantPlanCommand(
     string Id,
     string TenantId,
     string Name,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
     string? Description,
-    decimal Price,
-    string Currency,
-    string BillingCycle,
+    string? Tagline,
     bool IsActive,
     bool IsPublic,
-    int TrialDays,
+    string? BadgeText,
+    string? Color,
+    string? IconName,
+    int? MaxSubscribers,
     int MaxUsers,
+    bool AllowMonthly,
+    bool AllowYearly,
+    bool AllowLifetime,
+    bool AllowTrial,
+    bool IsSelfServiceEnabled,
+    bool IsContactSalesOnly,
+    int TrialDays,
+    int GracePeriodDays,
+    string? FallbackPlanId,
+    int TierLevel,
     int SortOrder,
-    IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features
+    IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features,
+    IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
@@ -58,6 +86,29 @@ public sealed record DeleteTenantPlanCommand(string Id, string TenantId)
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
 }
 
+/// <summary>
+/// Publish a tenant plan (Draft → Published).
+/// Creates a new TenantPlanVersion snapshot.
+/// </summary>
+public sealed record PublishTenantPlanCommand(
+    string Id,
+    string TenantId,
+    string? ChangeNotes
+) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantPlans:", "TenantPlanVersions:"];
+}
+
+/// <summary>
+/// Archive a tenant plan (Published → Archived).
+/// No new subscriptions allowed, existing maintained.
+/// </summary>
+public sealed record ArchiveTenantPlanCommand(string Id, string TenantId)
+    : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
+}
+
 // ──────────────────────────────────────────────────────────────────
 // USER SUBSCRIPTION COMMANDS
 // ──────────────────────────────────────────────────────────────────
@@ -67,8 +118,10 @@ public sealed record CreateUserSubscriptionCommand(
     string TenantId,
     string UserId,
     string TenantPlanId,
+    string BillingCycle,
     bool IsAutoRenew,
-    string? Notes
+    string? Notes,
+    string? PromotionCode
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
