@@ -24,8 +24,8 @@ public class FieldProjectionMiddleware
 
     public async Task InvokeAsync(HttpContext context, ICurrentUser currentUser)
     {
-        // Skip if system super admin (the only role that is never restricted)
-        if (currentUser.HasRole("SYSTEM_SUPER_ADMIN"))
+        // Skip if system protected admin (the only admin that is never restricted)
+        if (currentUser.IsSystemProtectedAdmin)
         {
             await _next(context);
             return;

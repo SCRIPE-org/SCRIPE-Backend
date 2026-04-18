@@ -94,6 +94,15 @@ public sealed class AssignRoleToAdminCommandHandler
             );
         }
 
+        // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
+        if (role.Code == "SYSTEM_SUPER_ADMIN" && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null))
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["role.protectedRoleExclusive"]
+            );
+        }
+
         // SECURITY: If role is tenant-specific, assignment must specify same tenant
         if (role.TenantId.HasValue && !tenantId.HasValue)
         {
@@ -105,8 +114,8 @@ public sealed class AssignRoleToAdminCommandHandler
 
         // SECURITY: Privilege escalation prevention
         // Admins can only assign roles with permissions they already possess
-        // SuperAdmin bypasses this check
-        if (!_currentUser.HasRole("SUPER_ADMIN"))
+        // System Protected Admin bypasses this check
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
             var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
                 _currentUser.Id!.Value,

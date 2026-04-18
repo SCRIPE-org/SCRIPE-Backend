@@ -37,6 +37,8 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
 
     private static string PermissionScopesKey(Guid adminId) => $"admin:{adminId}:permission_scopes";
 
+    private static string IsSystemProtectedKey(Guid adminId) => $"admin:{adminId}:is_system_protected";
+
     private MemoryCacheEntryOptions CreateCacheOptions()
     {
         var options = new MemoryCacheEntryOptions
@@ -158,12 +160,27 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             : new Dictionary<string, string>();
     }
 
+    public async Task<bool> GetIsSystemProtectedAdminAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        if (_cache.TryGetValue(IsSystemProtectedKey(adminId), out bool cached))
+            return cached;
+
+        // Cache miss — load from DB
+        await LoadAndCacheAsync(adminId, ct);
+
+        return _cache.TryGetValue(IsSystemProtectedKey(adminId), out bool loaded) && loaded;
+    }
+
     public void PrimeCache(
         Guid adminId,
         IReadOnlyList<string> roles,
         IReadOnlyList<string> permissions,
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
-        IReadOnlyDictionary<string, string>? permissionScopes = null
+        IReadOnlyDictionary<string, string>? permissionScopes = null,
+        bool isSystemProtectedAdmin = false
     )
     {
         var cacheOptions = CreateCacheOptions();
@@ -187,11 +204,13 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
                 ?? (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(),
             cacheOptions
         );
+        _cache.Set(IsSystemProtectedKey(adminId), isSystemProtectedAdmin, cacheOptions);
 
         _logger.LogDebug(
-            "Primed permission cache for admin {AdminId} with {Count} permissions",
+            "Primed permission cache for admin {AdminId} with {Count} permissions (SystemProtected={IsProtected})",
             adminId,
-            permissions.Count
+            permissions.Count,
+            isSystemProtectedAdmin
         );
     }
 
@@ -201,6 +220,7 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         _cache.Remove(RolesKey(adminId));
         _cache.Remove(RestrictedFieldsKey(adminId));
         _cache.Remove(PermissionScopesKey(adminId));
+        _cache.Remove(IsSystemProtectedKey(adminId));
 
         _logger.LogDebug("Invalidated permission cache for admin {AdminId}", adminId);
     }
@@ -272,7 +292,8 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
                 tokenData.Roles,
                 tokenData.Permissions,
                 tokenData.RestrictedFields,
-                tokenData.PermissionScopes
+                tokenData.PermissionScopes,
+                tokenData.IsSystemProtectedAdmin
             );
 
             _logger.LogDebug(

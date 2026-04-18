@@ -36,7 +36,7 @@ public sealed class GetWebhookSubscriptionsQueryHandler
     )
     {
         // Scope visibility: Super Admins see all, Tenant Admins see only their tenant's webhooks
-        Guid? scopeTenantId = _currentUser.IsSuperAdmin ? null : _currentUser.TenantId;
+        Guid? scopeTenantId = _currentUser.IsSystemProtectedAdmin ? null : _currentUser.TenantId;
 
         var (items, total) = await _repo.GetPagedAsync(
             request.Page,
@@ -422,7 +422,7 @@ public sealed class GetWebhookHealthSummaryQueryHandler
         CancellationToken ct
     )
     {
-        Guid? scopeTenantId = _currentUser.IsSuperAdmin ? null : _currentUser.TenantId;
+        Guid? scopeTenantId = _currentUser.IsSystemProtectedAdmin ? null : _currentUser.TenantId;
 
         var summary = await _repo.GetHealthSummaryAsync(scopeTenantId, ct);
 

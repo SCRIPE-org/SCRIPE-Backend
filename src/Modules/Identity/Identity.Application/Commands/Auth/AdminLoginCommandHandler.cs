@@ -217,7 +217,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
-            tokenData.PermissionScopes
+            tokenData.PermissionScopes,
+            tokenData.IsSystemProtectedAdmin
         );
 
         // Generate lean JWT (identity claims only — includes mcp claim if forced change needed)

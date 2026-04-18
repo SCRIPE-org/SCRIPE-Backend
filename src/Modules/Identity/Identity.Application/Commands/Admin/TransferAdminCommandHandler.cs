@@ -101,7 +101,7 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
         else
         {
             // System Admin Transfer (No Tenant)
-            if (!_currentUser.IsSuperAdmin)
+            if (!_currentUser.IsSystemProtectedAdmin)
             {
                 return Error.Validation(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }

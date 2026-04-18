@@ -21,7 +21,10 @@
             "requireLowercase": "Must contain at least one lowercase letter",
             "requireNumber": "Must contain at least one number",
             "atLeastOneRole": "At least one role must be assigned",
-            "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group."
+            "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group.",
+            "positiveNumber": "{field} must be a positive number",
+            "freePlanMustHaveZeroPrice": "Free plan must have a price of zero",
+            "invalidEnum": "Invalid value for {field}"
       },
       "entity": {
             "notFound": "{entity} not found",
@@ -197,7 +200,13 @@
             "recipientEmail": "Recipient Email",
             "recipientType": "Recipient Type",
             "subject": "Subject",
-            "body": "Body"
+            "body": "Body",
+            "tenantId": "Tenant ID",
+            "price": "Price",
+            "currency": "Currency",
+            "billingCycle": "Billing Cycle",
+            "maxUsers": "Max Users",
+            "trialDays": "Trial Days"
       },
       "plural": {
             "items": {
@@ -253,7 +262,8 @@
             "insufficientPermissions": "Insufficient permissions to create global roles",
             "permissionEscalation": "Cannot assign permission '{permission}' that you do not have",
             "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
-            "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion"
+            "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
+            "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"
       },
       "admin": {
             "cannotImpersonateInactive": "Cannot impersonate an inactive admin",

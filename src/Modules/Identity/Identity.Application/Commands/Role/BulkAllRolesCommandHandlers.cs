@@ -48,7 +48,7 @@ public class BulkDeleteAllRolesCommandHandler(
             search: request.Filter.Search,
             accessibleTenantIds: null,
             ct: cancellationToken,
-            strictTenantFilter: !currentUser.IsSuperAdmin
+            strictTenantFilter: !currentUser.IsSystemProtectedAdmin
         );
 
         // Filter out system roles, undeletable roles

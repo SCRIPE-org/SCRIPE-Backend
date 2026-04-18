@@ -89,8 +89,8 @@ public class RestrictedFieldsResolver : IRestrictedFieldsResolver
     {
         var restrictedFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // Super admin has no restrictions
-        if (_currentUser.HasRole("SUPER_ADMIN"))
+        // System protected admin has no restrictions
+        if (_currentUser.IsSystemProtectedAdmin)
         {
             return Task.FromResult(restrictedFields);
         }

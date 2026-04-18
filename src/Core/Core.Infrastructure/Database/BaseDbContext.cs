@@ -115,17 +115,13 @@ public abstract class BaseDbContext : DbContext
     protected Guid? CurrentTenantId => _currentUser?.TenantId;
 
     /// <summary>
-    /// Check if current user is Super Admin
-    /// </summary>
-    protected bool IsSuperAdmin => _currentUser?.IsSuperAdmin ?? false;
-
-    /// <summary>
     /// Apply tenant isolation filters to all entities implementing ITenantAwareEntity.
     /// Call this from derived context's OnModelCreating if tenant isolation is required.
     /// Note: Entities with TenantId = null will be visible to all (system/global data).
     ///
-    /// IMPORTANT: This uses the correct EF Core pattern where the DbContext property
-    /// is referenced inside the lambda, allowing runtime evaluation per-query.
+    /// IMPORTANT: System admins must use X-Tenant-Context (drill-down) to access tenant data.
+    /// Without drill-down, they see only TenantId=null (system-level) records.
+    /// This follows industry standards (AWS Root, Azure PIM) — no blanket data bypass.
     /// </summary>
     protected void ApplyTenantFilters(ModelBuilder modelBuilder)
     {
@@ -154,20 +150,20 @@ public abstract class BaseDbContext : DbContext
     /// <summary>
     /// Apply tenant filter for a specific entity type.
     /// Uses expression that references DbContext properties for runtime evaluation.
+    /// No bypass for any admin — must drill-down to access tenant data.
     /// </summary>
     private void ApplyTenantFilterForEntity<TEntity>(ModelBuilder modelBuilder)
         where TEntity : class, Core.Domain.Abstractions.ITenantAwareEntity
     {
-        // This lambda references 'this.CurrentTenantId' and 'this.IsSuperAdmin'
-        // which EF Core evaluates per-query (client-side evaluation for the bool)
+        // This lambda references 'this.CurrentTenantId' which EF Core evaluates per-query.
+        // System admins without drill-down context see only TenantId=null data.
+        // With drill-down (X-Tenant-Context header), CurrentTenantId returns the context tenant.
         modelBuilder
             .Entity<TEntity>()
             .HasQueryFilter(e =>
-                IsSuperAdmin
-                || // Super Admins see EVERYTHING
                 e.TenantId == null
                 || // Global data visible to all
-                e.TenantId == CurrentTenantId // Tenant-specific data
+                e.TenantId == CurrentTenantId // Tenant-specific data (own or drilled-down)
             );
     }
 

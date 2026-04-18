@@ -200,7 +200,8 @@ public class SamlClientController : ControllerBase
                     tokenData.Roles,
                     tokenData.Permissions,
                     tokenData.RestrictedFields,
-                    tokenData.PermissionScopes
+                    tokenData.PermissionScopes,
+                    tokenData.IsSystemProtectedAdmin
                 );
 
                 var accessToken = _jwtService.GenerateAdminToken(

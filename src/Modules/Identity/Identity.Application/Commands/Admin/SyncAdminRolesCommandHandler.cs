@@ -112,12 +112,21 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
             }
 
             decryptedAssignments.Add((roleId.Value, tenantId, assignment.InheritToChildren));
+
+            // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
+            if (role.Code == "SYSTEM_SUPER_ADMIN" && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null))
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["role.protectedRoleExclusive"]
+                );
+            }
         }
 
         // ... (Privilege Check ignored for brevity in this snippet as it remains same) ...
 
-        // 4. Privilege Escalation Check (skip for SuperAdmin)
-        if (!_currentUser.HasRole("SUPER_ADMIN"))
+        // 4. Privilege Escalation Check (skip for System Protected Admin)
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
             var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
                 _currentUser.Id!.Value,

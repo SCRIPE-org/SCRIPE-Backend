@@ -83,7 +83,8 @@ public class AdminLoginCommandHandlerTests
     private static TokenGenerationModel CreateTokenData(
         List<string>? roles = null,
         List<string>? permissions = null,
-        Guid? tenantId = null
+        Guid? tenantId = null,
+        bool isSystemProtectedAdmin = false
     ) =>
         new(
             Roles: roles ?? [],
@@ -91,7 +92,8 @@ public class AdminLoginCommandHandlerTests
             TenantId: tenantId,
             HierarchyPath: "/",
             RestrictedFields: new Dictionary<string, List<string>>(),
-            PermissionScopes: new Dictionary<string, string>()
+            PermissionScopes: new Dictionary<string, string>(),
+            IsSystemProtectedAdmin: isSystemProtectedAdmin
         );
 
     /// <summary>
@@ -329,7 +331,8 @@ public class AdminLoginCommandHandlerTests
                 Arg.Is<IReadOnlyList<string>>(r => r.Contains("Admin")),
                 Arg.Is<IReadOnlyList<string>>(p => p.Contains("admins.view")),
                 Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
-                Arg.Any<IReadOnlyDictionary<string, string>?>()
+                Arg.Any<IReadOnlyDictionary<string, string>?>(),
+                Arg.Any<bool>()
             );
     }
 }

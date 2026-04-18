@@ -31,6 +31,14 @@ public interface ICurrentUser
     bool IsSuperAdmin { get; }
 
     /// <summary>
+    /// Whether this admin is the ONE system protected admin who bypasses all
+    /// permissions, features, tenant isolation, and field-level security.
+    /// True only when: admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null.
+    /// Loaded from server-side cache (not JWT claims).
+    /// </summary>
+    bool IsSystemProtectedAdmin { get; }
+
+    /// <summary>
     /// Admin's primary tenant ID (null for global admins)
     /// Context-aware: returns ContextTenantId if set, otherwise the JWT claim.
     /// </summary>

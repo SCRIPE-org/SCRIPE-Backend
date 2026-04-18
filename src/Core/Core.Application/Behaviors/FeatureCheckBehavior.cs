@@ -48,8 +48,8 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
-        // System admin / host-level operations bypass feature checks
-        if (!_currentUser.TenantId.HasValue)
+        // Only the system protected admin bypasses feature checks
+        if (_currentUser.IsSystemProtectedAdmin)
         {
             return await next();
         }

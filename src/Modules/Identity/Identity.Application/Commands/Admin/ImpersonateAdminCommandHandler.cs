@@ -98,7 +98,8 @@ public sealed class ImpersonateAdminCommandHandler
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
-            tokenData.PermissionScopes
+            tokenData.PermissionScopes,
+            tokenData.IsSystemProtectedAdmin
         );
 
         // 4. Generate lean JWT (identity claims only)

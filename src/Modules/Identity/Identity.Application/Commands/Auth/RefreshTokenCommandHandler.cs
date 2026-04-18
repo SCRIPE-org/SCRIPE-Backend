@@ -123,7 +123,8 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                 tokenData.Roles,
                 tokenData.Permissions,
                 tokenData.RestrictedFields,
-                tokenData.PermissionScopes
+                tokenData.PermissionScopes,
+                tokenData.IsSystemProtectedAdmin
             );
 
             // Generate lean JWT (identity claims only)

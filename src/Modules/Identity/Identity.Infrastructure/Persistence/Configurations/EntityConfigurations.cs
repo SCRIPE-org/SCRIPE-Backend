@@ -571,6 +571,17 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Core.Do
         builder.Property(x => x.PreviousSecret).HasMaxLength(128);
         builder.Property(x => x.LastDeliveryStatus).HasMaxLength(200);
 
+        // Fix EF Core warning: collection with value converter must have a value comparer
+        // so that change tracking correctly detects mutations to the Events array
+        builder.Property(x => x.Events)
+            .Metadata.SetValueComparer(
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(
+                    (a, b) => (a ?? Array.Empty<string>()).SequenceEqual(b ?? Array.Empty<string>()),
+                    c => c.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
+                    c => c.ToArray()
+                )
+            );
+
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.IsActive);
         builder.HasIndex(x => new { x.IsActive, x.TenantId });

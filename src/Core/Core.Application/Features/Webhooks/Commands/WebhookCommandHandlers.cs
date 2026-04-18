@@ -66,11 +66,11 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         // Super Admin with no tenant → System scope (TenantId = null)
         // Admin with tenant → Tenant scope
         // Non-admin without tenant → blocked
-        if (_currentUser.TenantId is null && !_currentUser.IsSuperAdmin)
+        if (_currentUser.TenantId is null && !_currentUser.IsSystemProtectedAdmin)
             return Result.Failure<WebhookSubscriptionResponse>(
                 new Error(
                     "Webhook.Unauthorized",
-                    "You must be a super admin or belong to a tenant to create webhooks."
+                    "You must be a system protected admin or belong to a tenant to create webhooks."
                 )
             );
 
@@ -169,10 +169,10 @@ public sealed class CreateWebhookSubscriptionCommandHandler
 
     /// <summary>
     /// Verifies the current user has access to the given subscription.
-    /// SuperAdmins can access all; tenant admins only their own.
+    /// System protected admin can access all; tenant admins only their own.
     /// </summary>
     internal static bool HasTenantAccess(ICurrentUser currentUser, WebhookSubscription sub) =>
-        currentUser.IsSuperAdmin || sub.TenantId == currentUser.TenantId;
+        currentUser.IsSystemProtectedAdmin || sub.TenantId == currentUser.TenantId;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -626,7 +626,7 @@ public sealed class BulkToggleWebhooksCommandHandler
     public async Task<Result> Handle(BulkToggleWebhooksCommand request, CancellationToken ct)
     {
         // Scope: Super Admin toggles all, Tenant Admin toggles only their tenant
-        Guid? scopeTenantId = _currentUser.IsSuperAdmin ? null : _currentUser.TenantId;
+        Guid? scopeTenantId = _currentUser.IsSystemProtectedAdmin ? null : _currentUser.TenantId;
 
         var subscriptions = await _repo.GetAllByTenantAsync(scopeTenantId, ct);
 

@@ -21,7 +21,10 @@
             "requireLowercase": "يجب أن يحتوي على حرف صغير واحد على الأقل",
             "requireNumber": "يجب أن يحتوي على رقم واحد على الأقل",
             "atLeastOneRole": "يجب تعيين دور واحد على الأقل",
-            "atLeastOneRoleOrGroup": "يجب تعيين كل مسؤول إلى دور واحد أو مجموعة مستخدمين واحدة على الأقل."
+            "atLeastOneRoleOrGroup": "يجب تعيين كل مسؤول إلى دور واحد أو مجموعة مستخدمين واحدة على الأقل.",
+            "positiveNumber": "{field} يجب أن يكون رقمًا موجبًا",
+            "freePlanMustHaveZeroPrice": "الخطة المجانية يجب أن يكون سعرها صفرًا",
+            "invalidEnum": "قيمة غير صالحة لـ {field}"
       },
       "entity": {
             "notFound": "{entity} غير موجود",
@@ -197,7 +200,13 @@
             "recipientEmail": "البريد الإلكتروني للمستلم",
             "recipientType": "نوع المستلم",
             "subject": "الموضوع",
-            "body": "المحتوى"
+            "body": "المحتوى",
+            "tenantId": "معرّف المستأجر",
+            "price": "السعر",
+            "currency": "العملة",
+            "billingCycle": "دورة الفوترة",
+            "maxUsers": "الحد الأقصى للمستخدمين",
+            "trialDays": "أيام الفترة التجريبية"
       },
       "plural": {
             "items": {
@@ -253,7 +262,8 @@
             "insufficientPermissions": "صلاحيات غير كافية لإنشاء أدوار عامة",
             "permissionEscalation": "لا يمكن تعيين الصلاحية '{permission}' التي لا تملكها",
             "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر",
-            "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف"
+            "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف",
+            "protectedRoleExclusive": "دور SYSTEM_SUPER_ADMIN يمكن تعيينه فقط لمدير النظام المحمي"
       },
       "admin": {
             "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",

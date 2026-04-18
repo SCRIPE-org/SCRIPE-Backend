@@ -78,7 +78,7 @@ public sealed class GetTenantHierarchyQueryHandler
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
         }
-        else if (_currentUser.TenantId.HasValue && !_currentUser.HasRole("SUPER_ADMIN"))
+        else if (_currentUser.TenantId.HasValue && !_currentUser.IsSystemProtectedAdmin)
         {
             // Non-super admin without explicit root should see their own tenant as root
             rootId = _currentUser.TenantId.Value;

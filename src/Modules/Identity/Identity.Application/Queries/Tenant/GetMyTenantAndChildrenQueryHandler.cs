@@ -42,8 +42,8 @@ public sealed class GetMyTenantAndChildrenQueryHandler
     {
         var result = new List<TenantTreeNode>();
         var myTenantId = _currentUser.TenantId;
-        var isSuperAdmin = _currentUser.IsSuperAdmin;
-        // For Super Admins (no tenant), add "System" pseudo-tenant
+        var isSuperAdmin = _currentUser.IsSystemProtectedAdmin;
+        // For System Protected Admin (no tenant), add "System" pseudo-tenant
         if (myTenantId == null && isSuperAdmin)
         {
             result.Add(new TenantTreeNode

@@ -39,8 +39,8 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
         if (menuItem == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuItem"));
 
-        // 2. Per-scope permission check (super admins bypass)
-        if (!_currentUser.IsSuperAdmin)
+        // 2. Per-scope permission check (system protected admin bypasses)
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
             var requiredPermission = request.Scope switch
             {

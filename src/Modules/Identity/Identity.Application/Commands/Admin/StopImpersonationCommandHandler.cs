@@ -94,7 +94,8 @@ public sealed class StopImpersonationCommandHandler
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
-            tokenData.PermissionScopes
+            tokenData.PermissionScopes,
+            tokenData.IsSystemProtectedAdmin
         );
 
         // 6. Generate new tokens for the original admin

@@ -35,8 +35,8 @@ public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMen
         if (existing == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuOverride"));
 
-        // Per-scope permission + ownership check (super admins bypass)
-        if (!_currentUser.IsSuperAdmin)
+        // Per-scope permission + ownership check (system protected admin bypasses)
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
             var requiredPermission = existing.Scope switch
             {

@@ -39,7 +39,7 @@ public sealed class GetEditionsQueryHandler
         var visibleToTenantId =
             request.VisibleToTenantId
             ?? (
-                _currentUser.IsSuperAdmin && _currentUser.ContextTenantId == null
+                _currentUser.IsSystemProtectedAdmin && _currentUser.ContextTenantId == null
                     ? null
                     : _currentUser.EffectiveTenantId
             );

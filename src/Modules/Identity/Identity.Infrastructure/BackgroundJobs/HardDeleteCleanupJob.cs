@@ -73,11 +73,19 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
             );
         }
 
-        // ═══════════════════════════════════════════════════════════════
-        // FIX: ORA-02292 - Tenant self-referencing FK (ParentTenantId).
-        // Must delete leaf tenants (no children) first, then parents.
-        // We do this iteratively because the hierarchy can be N levels deep.
-        // ═══════════════════════════════════════════════════════════════
+        // NOTE: Tenant hard-delete is handled in PostCleanupAsync (after all FK children
+        // like AdminRoles, Roles, Admins, etc. have been cleaned by the main loop).
+    }
+
+    /// <summary>
+    /// Runs AFTER the main entity cleanup loop completes.
+    /// Handles Tenant hard-delete here because Tenants have FK children (AdminRoles, Roles, etc.)
+    /// that must be deleted first by the main cleanup loop (GetCustomCleanupOrder).
+    /// Deletes leaf-first to handle the self-referencing ParentTenantId FK.
+    /// </summary>
+    protected override async Task PostCleanupAsync(int totalDeleted, CancellationToken ct)
+    {
+        var cutoffDate = DateTime.UtcNow.AddDays(-Options.RetentionDays);
         var totalTenantsDeleted = 0;
         var maxIterations = 20; // Safety limit for deep hierarchies
 
@@ -100,7 +108,7 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
         if (totalTenantsDeleted > 0)
         {
             Logger.LogInformation(
-                "[{JobId}] Pre-cleaned {Count} Tenant records (leaf-first to avoid FK violation)",
+                "[{JobId}] Post-cleaned {Count} Tenant records (leaf-first to avoid FK violation)",
                 JobId,
                 totalTenantsDeleted
             );
@@ -109,7 +117,8 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
 
     /// <summary>
     /// Identity-specific FK-safe deletion order.
-    /// Junction tables → dependent records → main entities → tenants.
+    /// Junction tables → dependent records → main entities.
+    /// Tenants are handled separately in PostCleanupAsync (leaf-first for self-referencing FK).
     /// </summary>
     protected override IReadOnlyList<Type>? GetCustomCleanupOrder() =>
         [
@@ -129,7 +138,7 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
             typeof(Admin), // FK → Tenant
             typeof(User), // FK → Tenant
             typeof(Role), // FK → Tenant
-            // Tenant is NOT listed here — PreCleanupAsync handles it
+            // Tenant is NOT listed here — PostCleanupAsync handles it
             // leaf-first to avoid self-referencing FK (ParentTenantId)
         ];
 }

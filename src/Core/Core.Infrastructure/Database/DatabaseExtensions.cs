@@ -409,6 +409,7 @@ public static class DatabaseExtensions
                 }
 
                 sqlOptions.CommandTimeout(dbOptions.CommandTimeout);
+                sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             }
         );
     }
@@ -436,6 +437,9 @@ public static class DatabaseExtensions
                 // This tells the provider to generate 0/1 instead of TRUE/FALSE literals
                 // Without this, you get: ORA-00904: "FALSE": invalid identifier
                 oracleOptions.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+
+                // Prevent cartesian explosion when loading multiple collection navigations
+                oracleOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             }
         );
     }
@@ -462,6 +466,7 @@ public static class DatabaseExtensions
                 }
 
                 npgsqlOptions.CommandTimeout(dbOptions.CommandTimeout);
+                npgsqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             }
         );
     }

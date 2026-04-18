@@ -43,11 +43,11 @@ public sealed class CloneRoleCommandHandler : ICommandHandler<CloneRoleCommand, 
         var clonerPermissions = _currentUser.Permissions.ToHashSet(
             StringComparer.OrdinalIgnoreCase
         );
-        var isSuperAdmin = _currentUser.IsSuperAdmin;
+        var isSystemProtected = _currentUser.IsSystemProtectedAdmin;
 
         var sourcePermissionIds = sourceRole
             .RolePermissions.Where(rp =>
-                isSuperAdmin
+                isSystemProtected
                 || clonerPermissions.Contains($"{rp.Permission?.Resource}.{rp.Permission?.Action}")
             )
             .Select(rp => rp.PermissionId)

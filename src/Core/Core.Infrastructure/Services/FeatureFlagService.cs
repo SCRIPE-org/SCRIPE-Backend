@@ -81,8 +81,8 @@ public class FeatureFlagService : IFeatureFlagService
         if (string.IsNullOrEmpty(featureFlag))
             return true;
 
-        // Super admin sees all features
-        if (_currentUser.HasRole("SUPER_ADMIN"))
+        // System protected admin sees all features
+        if (_currentUser.IsSystemProtectedAdmin)
             return true;
 
         return IsEnabledForTenant(featureFlag, _currentUser.TenantId);
