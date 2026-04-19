@@ -6,7 +6,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 
 namespace Entitlements.Application.Queries;
 
@@ -18,21 +18,21 @@ public sealed class ExportSubscriptionsQueryHandler
     : IQueryHandler<ExportSubscriptionsQuery, ExportResult>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ISubscriptionExportService _exportService;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService _exchangeService;
 
     public ExportSubscriptionsQueryHandler(
         ISubscriptionRepository subscriptionRepo,
-        ITenantRepository tenantRepo,
+        ITenantInfoResolver tenantInfoResolver,
         ISubscriptionExportService exportService,
         ICurrentUser currentUser,
         ICurrencyExchangeService exchangeService
     )
     {
         _subscriptionRepo = subscriptionRepo;
-        _tenantRepo = tenantRepo;
+        _tenantInfoResolver = tenantInfoResolver;
         _exportService = exportService;
         _currentUser = currentUser;
         _exchangeService = exchangeService;
@@ -106,8 +106,8 @@ public sealed class ExportSubscriptionsQueryHandler
 
         // Batch-resolve tenant names
         var tenantIds = filteredList.Select(s => s.TenantId).Distinct().ToList();
-        var tenants = await _tenantRepo.FindAsync(t => tenantIds.Contains(t.Id), ct);
-        var tenantNameMap = tenants.ToDictionary(t => t.Id, t => t.Name);
+        var tenantInfoMap = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
+        var tenantNameMap = tenantInfoMap.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Name);
 
         var now2 = DateTime.UtcNow;
 

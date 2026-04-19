@@ -54,14 +54,14 @@ public sealed class ResyncTenantPermissionsCommandHandler
     {
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
-            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+            return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
 
         // Find the current active subscription
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
             return Error.NotFound(
                 ErrorCodes.NotFound,
-                "Tenant has no active subscription to resync from."
+                _l["subscription.noActiveToResync"]
             );
 
         // Load the edition with features

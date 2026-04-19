@@ -5,7 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 
 namespace Entitlements.Application.Queries;
 
@@ -88,17 +88,17 @@ public sealed class GetAllSubscriptionsQueryHandler
     : IQueryHandler<GetAllSubscriptionsQuery, List<GlobalSubscriptionItem>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetAllSubscriptionsQueryHandler(
         ISubscriptionRepository subscriptionRepo,
-        ITenantRepository tenantRepo,
+        ITenantInfoResolver tenantInfoResolver,
         IIdEncryptionService idEncryption
     )
     {
         _subscriptionRepo = subscriptionRepo;
-        _tenantRepo = tenantRepo;
+        _tenantInfoResolver = tenantInfoResolver;
         _idEncryption = idEncryption;
     }
 
@@ -111,8 +111,8 @@ public sealed class GetAllSubscriptionsQueryHandler
 
         // Batch-resolve tenant names to avoid N+1
         var tenantIds = subscriptions.Select(s => s.TenantId).Distinct().ToList();
-        var tenants = await _tenantRepo.FindAsync(t => tenantIds.Contains(t.Id), ct);
-        var tenantNameMap = tenants.ToDictionary(t => t.Id, t => t.Name);
+        var tenantInfoMap = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
+        var tenantNameMap = tenantInfoMap.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Name);
 
         var items = subscriptions
             .Select(s => new GlobalSubscriptionItem(

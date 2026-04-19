@@ -4,7 +4,7 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -30,7 +30,7 @@ public sealed class GetInvoicePdfQueryHandler : IQueryHandler<GetInvoicePdfQuery
     private const string DangerRed = "#DC2626";
 
     private readonly IInvoiceRepository _invoiceRepo;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;
 
     static GetInvoicePdfQueryHandler()
@@ -40,11 +40,11 @@ public sealed class GetInvoicePdfQueryHandler : IQueryHandler<GetInvoicePdfQuery
 
     public GetInvoicePdfQueryHandler(
         IInvoiceRepository invoiceRepo,
-        ITenantRepository tenantRepo,
+        ITenantInfoResolver tenantInfoResolver,
         IIdEncryptionService idEncryption)
     {
         _invoiceRepo = invoiceRepo;
-        _tenantRepo = tenantRepo;
+        _tenantInfoResolver = tenantInfoResolver;
         _idEncryption = idEncryption;
     }
 
@@ -59,9 +59,9 @@ public sealed class GetInvoicePdfQueryHandler : IQueryHandler<GetInvoicePdfQuery
             return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
 
         // Resolve tenant name for the invoice
-        var tenant = await _tenantRepo.GetByIdAsync(invoice.TenantId, ct);
-        var tenantName = tenant?.Name ?? "Customer";
-        var tenantDomain = tenant?.Code ?? "";
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(invoice.TenantId, ct);
+        var tenantName = tenantInfo?.Name ?? "Customer";
+        var tenantDomain = tenantInfo?.Code ?? "";
 
         var pdfBytes = Document.Create(container =>
         {

@@ -246,6 +246,12 @@ public static class DependencyInjection
         // Cross-module resource counting (used by Entitlements for trial snapshots)
         services.AddScoped<ITenantResourceCountProvider, TenantResourceCountProvider>();
 
+        // Cross-module tenant admin email resolution (used by Entitlements for trial/dunning notifications)
+        services.AddScoped<ITenantAdminEmailResolver, TenantAdminEmailResolver>();
+
+        // Cross-module tenant info resolution (used by Entitlements billing/invoicing for tenant name/code)
+        services.AddScoped<ITenantInfoResolver, TenantInfoResolver>();
+
         // Cross-module overflow deactivation (used by Entitlements for edition downgrade overflow policies)
         services.AddScoped<IOverflowResourceDeactivator, OverflowResourceDeactivator>();
 

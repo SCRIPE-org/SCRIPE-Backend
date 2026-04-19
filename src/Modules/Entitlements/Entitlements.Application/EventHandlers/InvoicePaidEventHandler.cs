@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Events;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -23,8 +23,8 @@ public sealed class InvoicePaidEventHandler
     : IDomainEventHandler<InvoicePaidEvent>
 {
     private readonly IInvoiceRepository _invoiceRepo;
-    private readonly ITenantRepository _tenantRepo;
-    private readonly IAdminRepository _adminRepo;
+    private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
     private readonly IEmailSender _emailSender;
@@ -35,8 +35,8 @@ public sealed class InvoicePaidEventHandler
 
     public InvoicePaidEventHandler(
         IInvoiceRepository invoiceRepo,
-        ITenantRepository tenantRepo,
-        IAdminRepository adminRepo,
+        ITenantAdminEmailResolver contactResolver,
+        ITenantInfoResolver tenantInfoResolver,
         ISubscriptionRepository subscriptionRepo,
         IEditionRepository editionRepo,
         IEmailSender emailSender,
@@ -46,8 +46,8 @@ public sealed class InvoicePaidEventHandler
         ILogger<InvoicePaidEventHandler> logger)
     {
         _invoiceRepo = invoiceRepo;
-        _tenantRepo = tenantRepo;
-        _adminRepo = adminRepo;
+        _contactResolver = contactResolver;
+        _tenantInfoResolver = tenantInfoResolver;
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
         _emailSender = emailSender;
@@ -69,20 +69,18 @@ public sealed class InvoicePaidEventHandler
                 "Processing InvoicePaidEvent for Invoice {InvoiceId} (Tenant: {TenantId}, Amount: {Amount})",
                 @event.InvoiceId, @event.TenantId, @event.Amount);
 
-            // ── 1. Resolve tenant ──
-            var tenant = await _tenantRepo.GetByIdAsync(@event.TenantId, ct);
-            if (tenant == null)
+            // ── 1. Resolve tenant info ──
+            var tenantInfo = await _tenantInfoResolver.GetByIdAsync(@event.TenantId, ct);
+            if (tenantInfo == null)
             {
                 _logger.LogWarning("Tenant {TenantId} not found for invoice email", @event.TenantId);
                 return;
             }
 
-            // ── 2. Find tenant's protected admin email ──
-            var protectedAdmin = await _adminRepo.GetProtectedAdminAsync(@event.TenantId, ct);
-            var adminEmail = protectedAdmin?.Email;
-            var adminName = !string.IsNullOrWhiteSpace(protectedAdmin?.FirstName)
-                ? $"{protectedAdmin.FirstName} {protectedAdmin.LastName}".Trim()
-                : protectedAdmin?.Username ?? "Admin";
+            // ── 2. Find tenant's protected admin contact ──
+            var contact = await _contactResolver.ResolveAsync(@event.TenantId, ct);
+            var adminEmail = contact?.Email;
+            var adminName = contact?.DisplayName ?? "Admin";
             if (string.IsNullOrWhiteSpace(adminEmail))
             {
                 _logger.LogWarning(
@@ -112,7 +110,7 @@ public sealed class InvoicePaidEventHandler
             // ── 4. Build login URL (subdomain-aware: production vs dev) ──
             // Production: https://acme.nexora.com/login
             // Dev:        http://localhost:3000/login?_tenant=ACME
-            var loginUrl = await _urlResolver.GetLoginUrlAsync(@event.TenantId, tenant.Code, ct);
+            var loginUrl = await _urlResolver.GetLoginUrlAsync(@event.TenantId, tenantInfo.Code, ct);
 
             // ── 5. Generate PDF invoice via existing query ──
             byte[]? pdfBytes = null;
@@ -142,9 +140,9 @@ public sealed class InvoicePaidEventHandler
                 : $"✅ Payment Confirmed — Invoice {@event.InvoiceNumber}";
 
             var body = isFirstPayment
-                ? BuildWelcomeEmail(adminName, tenant.Name, editionName, subscriptionType,
-                    endDateStr, @event.InvoiceNumber, @event.Amount, loginUrl, tenant.Code)
-                : BuildRenewalEmail(adminName, tenant.Name, editionName, subscriptionType,
+                ? BuildWelcomeEmail(adminName, tenantInfo.Name, editionName, subscriptionType,
+                    endDateStr, @event.InvoiceNumber, @event.Amount, loginUrl, tenantInfo.Code)
+                : BuildRenewalEmail(adminName, tenantInfo.Name, editionName, subscriptionType,
                     @event.InvoiceNumber, @event.Amount);
 
             var attachments = pdfBytes != null
@@ -168,7 +166,7 @@ public sealed class InvoicePaidEventHandler
 
             _logger.LogInformation(
                 "Invoice email sent to {Email} for Invoice {InvoiceNumber} (Tenant: {TenantName}, FirstPayment: {IsFirst})",
-                adminEmail, @event.InvoiceNumber, tenant.Name, isFirstPayment);
+                adminEmail, @event.InvoiceNumber, tenantInfo.Name, isFirstPayment);
         }
         catch (Exception ex)
         {

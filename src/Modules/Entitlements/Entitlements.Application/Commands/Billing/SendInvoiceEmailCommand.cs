@@ -4,7 +4,7 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -22,8 +22,8 @@ public sealed record SendInvoiceEmailCommand(
 public sealed class SendInvoiceEmailCommandHandler : ICommandHandler<SendInvoiceEmailCommand>
 {
     private readonly IInvoiceRepository _invoiceRepo;
-    private readonly ITenantRepository _tenantRepo;
-    private readonly IAdminRepository _adminRepo;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
+    private readonly ITenantAdminEmailResolver _contactResolver;
     private readonly IEmailSender _emailSender;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ISender _mediator;
@@ -31,16 +31,16 @@ public sealed class SendInvoiceEmailCommandHandler : ICommandHandler<SendInvoice
 
     public SendInvoiceEmailCommandHandler(
         IInvoiceRepository invoiceRepo,
-        ITenantRepository tenantRepo,
-        IAdminRepository adminRepo,
+        ITenantInfoResolver tenantInfoResolver,
+        ITenantAdminEmailResolver contactResolver,
         IEmailSender emailSender,
         IIdEncryptionService idEncryption,
         ISender mediator,
         ILogger<SendInvoiceEmailCommandHandler> logger)
     {
         _invoiceRepo = invoiceRepo;
-        _tenantRepo = tenantRepo;
-        _adminRepo = adminRepo;
+        _tenantInfoResolver = tenantInfoResolver;
+        _contactResolver = contactResolver;
         _emailSender = emailSender;
         _idEncryption = idEncryption;
         _mediator = mediator;
@@ -65,13 +65,12 @@ public sealed class SendInvoiceEmailCommandHandler : ICommandHandler<SendInvoice
         }
         else
         {
-            var protectedAdmin = await _adminRepo.GetProtectedAdminAsync(invoice.TenantId, ct);
-            var adminEmail = protectedAdmin?.Email;
-            if (string.IsNullOrWhiteSpace(adminEmail))
+            var contact = await _contactResolver.ResolveAsync(invoice.TenantId, ct);
+            if (contact == null || string.IsNullOrWhiteSpace(contact.Email))
                 return Error.Validation("Invoice.NoAdminEmail",
                     "No protected admin email found for this tenant. Please provide an override email.");
 
-            recipientEmail = adminEmail;
+            recipientEmail = contact.Email;
         }
 
         // ── Generate PDF ──
@@ -83,8 +82,8 @@ public sealed class SendInvoiceEmailCommandHandler : ICommandHandler<SendInvoice
                 "Failed to generate invoice PDF."));
 
         // ── Resolve tenant name ──
-        var tenant = await _tenantRepo.GetByIdAsync(invoice.TenantId, ct);
-        var tenantName = tenant?.Name ?? "Customer";
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(invoice.TenantId, ct);
+        var tenantName = tenantInfo?.Name ?? "Customer";
 
         // ── Send email ──
         var subject = $"Invoice {invoice.InvoiceNumber} — Payment Confirmation";

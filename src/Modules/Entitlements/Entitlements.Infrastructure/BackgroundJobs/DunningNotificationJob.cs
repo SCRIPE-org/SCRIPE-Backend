@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -51,8 +51,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         var subscriptionRepo = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
         var dunningRepo = scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
         var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
-        var tenantRepo = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
-        var adminRepo = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
+        var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
         var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
 
         var pastDueSubs = await subscriptionRepo.GetPastDueSubscriptionsAsync(ct);
@@ -80,7 +79,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
                     {
                         var sent = await SendDunningEmailAsync(
                             sub, "GraceWarning", (int)Math.Ceiling(daysRemaining),
-                            tenantRepo, adminRepo, emailSender, urlResolver, dunningRepo, ct);
+                            contactResolver, emailSender, urlResolver, dunningRepo, ct);
                         if (sent) sentCount++;
                     }
                 }
@@ -93,7 +92,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
                     {
                         var sent = await SendDunningEmailAsync(
                             sub, "GraceFinalWarning", (int)Math.Ceiling(daysRemaining),
-                            tenantRepo, adminRepo, emailSender, urlResolver, dunningRepo, ct);
+                            contactResolver, emailSender, urlResolver, dunningRepo, ct);
                         if (sent) sentCount++;
                     }
                 }
@@ -115,33 +114,28 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         TenantSubscription sub,
         string stage,
         int daysRemaining,
-        ITenantRepository tenantRepo,
-        IAdminRepository adminRepo,
+        ITenantAdminEmailResolver contactResolver,
         IEmailSender emailSender,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
         CancellationToken ct)
     {
-        // Resolve tenant + admin email
-        var tenant = await tenantRepo.GetByIdAsync(sub.TenantId, ct);
-        if (tenant == null) return false;
+        // Resolve tenant admin contact via Core abstraction
+        var contact = await contactResolver.ResolveAsync(sub.TenantId, ct);
+        if (contact == null) return false;
 
-        var admin = await adminRepo.GetProtectedAdminAsync(sub.TenantId, ct);
-        var adminEmail = admin?.Email;
-        if (string.IsNullOrWhiteSpace(adminEmail)) return false;
-
-        var adminName = !string.IsNullOrWhiteSpace(admin?.FirstName)
-            ? $"{admin.FirstName} {admin.LastName}".Trim()
-            : admin?.Username ?? "Admin";
+        var adminEmail = contact.Email;
+        var adminName = contact.DisplayName;
+        var tenantName = contact.TenantName;
 
         var editionName = sub.Edition?.DisplayNameEn ?? sub.Edition?.Name ?? "Your Plan";
         var billingUrl = await urlResolver.GetTenantUrlAsync(
-            sub.TenantId, tenant.Code, "entitlements/billing-dashboard", ct);
+            sub.TenantId, contact.TenantCode, "entitlements/billing-dashboard", ct);
 
         var (subject, body) = stage switch
         {
-            "GraceWarning" => BuildGraceWarningEmail(adminName, tenant.Name, editionName, daysRemaining, billingUrl),
-            "GraceFinalWarning" => BuildFinalWarningEmail(adminName, tenant.Name, editionName, daysRemaining, billingUrl),
+            "GraceWarning" => BuildGraceWarningEmail(adminName, tenantName, editionName, daysRemaining, billingUrl),
+            "GraceFinalWarning" => BuildFinalWarningEmail(adminName, tenantName, editionName, daysRemaining, billingUrl),
             _ => (string.Empty, string.Empty)
         };
 
@@ -162,7 +156,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
 
         _logger.LogInformation(
             "Sent {Stage} dunning email to {Email} for Subscription {SubId} (Tenant: {TenantName}, {DaysRemaining}d remaining)",
-            stage, adminEmail, sub.Id, tenant.Name, daysRemaining);
+            stage, adminEmail, sub.Id, tenantName, daysRemaining);
 
         return true;
     }

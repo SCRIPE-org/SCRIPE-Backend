@@ -9,20 +9,21 @@ using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+
 using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands;
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // SHARED HELPERS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 internal static class SubscriptionDateHelper
 {
     /// <summary>
     /// Auto-calculate EndDate from SubscriptionType + optional explicit date.
-    /// Monthly→+1mo, Yearly→+1yr, Trial→+trialDuration (or custom), Lifetime→null.
+    /// Monthlyâ†’+1mo, Yearlyâ†’+1yr, Trialâ†’+trialDuration (or custom), Lifetimeâ†’null.
     /// </summary>
     public static DateTime? CalculateEndDate(
         SubscriptionType type,
@@ -91,7 +92,7 @@ internal static class SubscriptionDateHelper
         };
     }
 
-    /// <summary>Calculate pro-rata refund: (remaining days / total days) × TotalAmount.</summary>
+    /// <summary>Calculate pro-rata refund: (remaining days / total days) Ã— TotalAmount.</summary>
     /// <param name="sub">The subscription to calculate refund for.</param>
     /// <param name="originalEndDate">The original end date BEFORE any mutation (e.g. setting EndDate = UtcNow on cancel).</param>
     public static decimal CalculateProRataRefund(TenantSubscription sub, DateTime? originalEndDate = null)
@@ -134,23 +135,23 @@ internal static class SubscriptionDateHelper
             return Math.Round(customAmount.Value, 2);
         }
 
-        // G7: Day-0 (within 1-hour) cancellation — ProRata refund is $0 to prevent abuse
+        // G7: Day-0 (within 1-hour) cancellation â€” ProRata refund is $0 to prevent abuse
         if (refundType == RefundType.ProRata)
         {
             var activeHours = (DateTime.UtcNow - sub.StartDate).TotalHours;
             if (activeHours < 1.0)
-                return 0m; // Subscription active less than 1 hour — no refund
+                return 0m; // Subscription active less than 1 hour â€” no refund
         }
 
         return CalculateProRataRefund(sub, originalEndDate);
     }
 }
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // ASSIGN EDITION HANDLER
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// <summary>Handler for AssignEditionCommand — creates a base subscription.</summary>
+/// <summary>Handler for AssignEditionCommand â€” creates a base subscription.</summary>
 public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionCommand, string>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -169,6 +170,9 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly ICurrencyExchangeService _currencyExchange;
+    private readonly IEmailSender _emailSender;
+    private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ILogger<AssignEditionCommandHandler> _logger;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -186,7 +190,10 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         IQuotaCounterProvisioner quotaProvisioner,
         ISubscriptionPricingService pricingService,
         IEditionPromotionRepository promoRepo,
-        ICurrencyExchangeService currencyExchange
+        ICurrencyExchangeService currencyExchange,
+        IEmailSender emailSender,
+        ITenantAdminEmailResolver contactResolver,
+        ILogger<AssignEditionCommandHandler> logger
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -205,6 +212,9 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         _pricingService = pricingService;
         _promoRepo = promoRepo;
         _currencyExchange = currencyExchange;
+        _emailSender = emailSender;
+        _contactResolver = contactResolver;
+        _logger = logger;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -226,9 +236,9 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 "Cannot assign a retired edition."
             );
 
-        // ── Auto-resolve subscription type from edition if not explicitly set ──
+        // â”€â”€ Auto-resolve subscription type from edition if not explicitly set â”€â”€
         // When no type is sent (frontend couldn't determine allowed types), pick the first
-        // type the edition permits, in priority order: Trial → Monthly → Yearly → Lifetime
+        // type the edition permits, in priority order: Trial â†’ Monthly â†’ Yearly â†’ Lifetime
         var resolvedType = request.Type;
         if (resolvedType == default)
         {
@@ -239,11 +249,11 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             else
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "This edition has no allowed subscription types configured."
+                    _l["subscription.noAllowedTypes"]
                 );
         }
 
-        // ── Billing Type Validation (per-edition controls) ──
+        // â”€â”€ Billing Type Validation (per-edition controls) â”€â”€
         var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
             edition,
             resolvedType
@@ -251,7 +261,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         if (billingTypeError != null)
             return billingTypeError;
 
-        // ── Trial-once-per-edition validation ──
+        // â”€â”€ Trial-once-per-edition validation â”€â”€
         if (resolvedType == SubscriptionType.Trial)
         {
             var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
@@ -283,14 +293,14 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 "Tenant already has an active subscription. Use the change endpoint instead."
             );
 
-        // ── AUTO-CALCULATE EndDate from Type ──
+        // â”€â”€ AUTO-CALCULATE EndDate from Type â”€â”€
         var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(
             resolvedType,
             request.EndDate,
             edition.TrialDurationDays
         );
 
-        // ── CALCULATE PRICING ──
+        // â”€â”€ CALCULATE PRICING â”€â”€
         var pricing = await _pricingService.CalculateAsync(
             editionId,
             request.Currency,
@@ -299,7 +309,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             ct
         );
 
-        // ── APPLY PROMOTION (by ID or by PromoCode) ──
+        // â”€â”€ APPLY PROMOTION (by ID or by PromoCode) â”€â”€
         Guid? appliedPromoId = null;
         string? appliedPromotionName = null;
         decimal promoDiscount = 0;
@@ -410,7 +420,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             {
                 promoDiscount = pricing.TotalAmount * (promo.DiscountValue / 100m);
             }
-            else // FixedAmount — convert from promo currency to subscription currency
+            else // FixedAmount â€” convert from promo currency to subscription currency
             {
                 var promoAmount = promo.DiscountValue;
                 if (promo.DiscountCurrency.HasValue && promo.DiscountCurrency.Value != pricing.Currency)
@@ -435,11 +445,11 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             TenantId = tenantId,
             EditionId = editionId,
             Type = resolvedType,
-            // ── GAP-03: Payment-gated subscription status ──
-            // Trial → Trialing (no payment needed)
-            // Paid + SkipPayment → Active (admin override for demos/manual billing)
-            // Paid + pricing > 0 → PendingPayment (requires checkout completion)
-            // Paid + pricing = 0 (free edition) → Active
+            // â”€â”€ GAP-03: Payment-gated subscription status â”€â”€
+            // Trial â†’ Trialing (no payment needed)
+            // Paid + SkipPayment â†’ Active (admin override for demos/manual billing)
+            // Paid + pricing > 0 â†’ PendingPayment (requires checkout completion)
+            // Paid + pricing = 0 (free edition) â†’ Active
             Status = resolvedType == SubscriptionType.Trial
                 ? SubscriptionStatus.Trialing
                 : (pricing.TotalAmount > 0 && !request.SkipPayment)
@@ -452,19 +462,19 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
                 calculatedEndDate.HasValue && edition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(edition.GracePeriodDays)
                     : null,
-            // C-2 FIX: Only immediately active for Active/Trialing — PendingPayment must wait for webhook
+            // C-2 FIX: Only immediately active for Active/Trialing â€” PendingPayment must wait for webhook
             IsActive = (resolvedType == SubscriptionType.Trial)
                 || (pricing.TotalAmount <= 0)
                 || request.SkipPayment,
             ExpiryBehavior = request.ExpiryBehavior,
-            // ── Pricing fields ──
+            // â”€â”€ Pricing fields â”€â”€
             Currency = pricing.Currency,
             BaseAmount = pricing.BaseAmount,
             AdjustmentAmount = pricing.AdjustmentAmount,
             TotalAmount = pricing.TotalAmount - promoDiscount,
             TotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd),
             ExchangeRateToUsd = pricing.ExchangeRateToUsd,
-            // ── Promotion tracking ──
+            // â”€â”€ Promotion tracking â”€â”€
             AppliedPromotionId = appliedPromoId,
             AppliedPromoCode = promo?.PromoCode,
             AppliedPromotionName = appliedPromotionName,
@@ -499,7 +509,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         // Invalidate feature cache for this tenant
         _featureCache.InvalidateTenant(tenantId);
 
-        // ── GAP-A Fix: Only sync permissions for ACTIVE / TRIALING subscriptions ──
+        // â”€â”€ GAP-A Fix: Only sync permissions for ACTIVE / TRIALING subscriptions â”€â”€
         // PendingPayment subscriptions must NOT trigger permission granting.
         // Permissions will be granted later via webhook when payment is confirmed.
         if (subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
@@ -528,7 +538,16 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         }
         else
         {
-            // PendingPayment — permissions will be granted after webhook confirms payment
+            // PendingPayment â€” permissions will be granted after webhook confirms payment
+        }
+
+        // ── IMMEDIATE TRIAL ACTIVATION EMAIL ──
+        // Send a rich "Trial Activated" email to the tenant's protected admin immediately,
+        // so they don't wait up to 17 hours for the TrialNotificationJob background job.
+        if (subscription.Type == SubscriptionType.Trial)
+        {
+            // Fire-and-forget: email failure must NOT block the subscription flow
+            _ = SendTrialActivationEmailAsync(tenantId, edition, subscription);
         }
 
         return _idEncryption.Encrypt(subscription.Id);
@@ -555,13 +574,102 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
 
         return effective;
     }
+
+    /// <summary>
+    /// Fire-and-forget: sends a trial activation email to the tenant's protected admin.
+    /// </summary>
+    private async Task SendTrialActivationEmailAsync(
+        Guid tenantId,
+        Edition edition,
+        TenantSubscription subscription)
+    {
+        try
+        {
+            var contact = await _contactResolver.ResolveAsync(tenantId);
+            if (contact == null) return;
+
+            var editionName = edition.DisplayNameEn ?? edition.Name;
+            var trialEndDate = subscription.TrialEndsAt ?? subscription.EndDate;
+            var daysRemaining = trialEndDate.HasValue
+                ? (int)(trialEndDate.Value - DateTime.UtcNow).TotalDays
+                : 14;
+
+            var subject = $"Your {daysRemaining}-Day Free Trial of {editionName} Has Started!";
+            var body = BuildTrialActivationEmail(contact.DisplayName, contact.TenantName, editionName, daysRemaining,
+                trialEndDate?.ToString("MMMM d, yyyy") ?? "N/A");
+
+            await _emailSender.SendEmailAsync(contact.Email, subject, body);
+
+            _logger.LogInformation(
+                "Sent immediate trial activation email to {Email} for tenant {TenantId} (Edition: {Edition}, Days: {Days})",
+                contact.Email, tenantId, editionName, daysRemaining);
+        }
+        catch (Exception ex)
+        {
+            // Email failure must NOT break the subscription flow
+            _logger.LogWarning(ex,
+                "Failed to send trial activation email for tenant {TenantId}", tenantId);
+        }
+    }
+
+    /// <summary>
+    /// Builds a premium HTML email for trial activation.
+    /// </summary>
+    private static string BuildTrialActivationEmail(
+        string adminName, string tenantName, string editionName,
+        int daysRemaining, string trialEndDate)
+    {
+        return $"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #0f172a; padding: 0; margin: 0;">
+              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+                <div style="background: linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%); border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
+                  <h1 style="color: #ffffff; font-size: 26px; font-weight: 700; margin: 0 0 8px;">Your Trial Has Started!</h1>
+                  <p style="color: rgba(255,255,255,0.9); font-size: 15px; margin: 0;">{daysRemaining} days of full access to {editionName}</p>
+                </div>
+                <div style="background: #ffffff; padding: 36px 32px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb;">
+                  <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 24px;">
+                    Hi <strong>{adminName}</strong>,<br/><br/>
+                    Great news! The <strong>{editionName}</strong> trial for
+                    <strong>{tenantName}</strong> is now active. You have full access to
+                    all premium features for the next <strong>{daysRemaining} days</strong>.
+                  </p>
+                  <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #10b981; border-radius: 8px; padding: 20px; margin: 0 0 24px;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                      <tr><td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Plan</td><td style="color: #111827; font-size: 13px; font-weight: 600; text-align: right;">{editionName}</td></tr>
+                      <tr><td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Organization</td><td style="color: #111827; font-size: 13px; font-weight: 600; text-align: right;">{tenantName}</td></tr>
+                      <tr><td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Trial Duration</td><td style="color: #111827; font-size: 13px; font-weight: 600; text-align: right;">{daysRemaining} days</td></tr>
+                      <tr><td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Expires On</td><td style="color: #111827; font-size: 13px; font-weight: 600; text-align: right;">{trialEndDate}</td></tr>
+                    </table>
+                  </div>
+                  <h3 style="color: #111827; font-size: 16px; font-weight: 600; margin: 0 0 12px;">What's Included</h3>
+                  <ul style="color: #374151; font-size: 14px; line-height: 2; padding-left: 20px; margin: 0 0 24px;">
+                    <li>Full access to all <strong>{editionName}</strong> features</li>
+                    <li>No credit card required during trial</li>
+                    <li>Seamless upgrade to paid plan anytime</li>
+                    <li>Your data is preserved after trial ends</li>
+                  </ul>
+                  <p style="color: #6b7280; font-size: 13px; line-height: 1.6; margin: 0;">
+                    Questions? Reply to this email — our team is here to help.
+                  </p>
+                </div>
+                <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
+                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">NEXORA Platform</p>
+                </div>
+              </div>
+            </body>
+            </html>
+            """;
+    }
 }
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CHANGE EDITION HANDLER
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// <summary>Handler for ChangeEditionCommand — swaps the base edition.</summary>
+/// <summary>Handler for ChangeEditionCommand â€” swaps the base edition.</summary>
 public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -646,7 +754,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 "Cannot assign a retired edition."
             );
 
-        // ── Billing Type Validation (per-edition controls) ──
+        // â”€â”€ Billing Type Validation (per-edition controls) â”€â”€
         var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
             newEdition,
             request.NewType
@@ -654,7 +762,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         if (billingTypeError != null)
             return billingTypeError;
 
-        // ── Downgrade Pre-Validation ──
+        // â”€â”€ Downgrade Pre-Validation â”€â”€
         // Compare current resource counts against the new edition's limits.
         var impact = await _downgradeValidator.ValidateAsync(tenantId, newEditionId, ct);
         if (impact.HasOverflow)
@@ -678,7 +786,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             await _overflowExecutor.ExecuteAsync(tenantId, impact, newEdition.OverflowPolicy, ct);
         }
 
-        // ── Trial-once-per-edition validation ──
+        // â”€â”€ Trial-once-per-edition validation â”€â”€
         if (request.NewType == SubscriptionType.Trial)
         {
             var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
@@ -730,21 +838,21 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                     trackedOld, RefundType.ProRata, null, originalEndDate);
             }
 
-            // ── Soft-delete old overrides — they belong to the old edition's features ──
+            // â”€â”€ Soft-delete old overrides â€” they belong to the old edition's features â”€â”€
             await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
-            // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
+            // â”€â”€ IMPORTANT: Flush soft-delete to DB so pricing query sees updated state â”€â”€
             await _unitOfWork.SaveChangesAsync(ct);
         }
         // If no active subscription (e.g. after cancel), we just assign a fresh one
 
-        // ── AUTO-CALCULATE EndDate for the new plan ──
+        // â”€â”€ AUTO-CALCULATE EndDate for the new plan â”€â”€
         var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(
             request.NewType,
             trialDurationDays: newEdition.TrialDurationDays
         );
 
-        // ── CALCULATE PRICING (after override cleanup so stale overrides don't leak) ──
+        // â”€â”€ CALCULATE PRICING (after override cleanup so stale overrides don't leak) â”€â”€
         var effectiveCurrency =
             request.Currency ?? currentBase?.Currency ?? Core.Domain.Enums.Currency.USD;
         var pricing = await _pricingService.CalculateAsync(
@@ -755,7 +863,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             ct
         );
 
-        // ── APPLY PROMOTION (by ID or by PromoCode) ──
+        // â”€â”€ APPLY PROMOTION (by ID or by PromoCode) â”€â”€
         Guid? appliedPromoId = null;
         string? appliedPromotionName = null;
         decimal promoDiscount = 0;
@@ -859,7 +967,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                     );
             }
 
-            // A2: Calculate discount — convert FixedAmount from promo currency to subscription currency
+            // A2: Calculate discount â€” convert FixedAmount from promo currency to subscription currency
             if (promo.Type == PromotionType.Percentage)
             {
                 promoDiscount = pricing.TotalAmount * (promo.DiscountValue / 100m);
@@ -903,14 +1011,14 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                     ? calculatedEndDate.Value.AddDays(newEdition.GracePeriodDays)
                     : null,
             IsActive = request.NewType == SubscriptionType.Trial || pricing.TotalAmount <= 0,
-            // ── Pricing fields ──
+            // â”€â”€ Pricing fields â”€â”€
             Currency = pricing.Currency,
             BaseAmount = pricing.BaseAmount,
             AdjustmentAmount = pricing.AdjustmentAmount,
             TotalAmount = pricing.TotalAmount - promoDiscount,
             TotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd),
             ExchangeRateToUsd = pricing.ExchangeRateToUsd,
-            // ── Promotion tracking ──
+            // â”€â”€ Promotion tracking â”€â”€
             AppliedPromotionId = appliedPromoId,
             AppliedPromoCode = promo?.PromoCode,
             AppliedPromotionName = appliedPromotionName,
@@ -946,7 +1054,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
         // Invalidate feature cache
         _featureCache.InvalidateTenant(tenantId);
 
-        // Publish event to sync permissions — ONLY if subscription is immediately active
+        // Publish event to sync permissions â€” ONLY if subscription is immediately active
         // PendingPayment subscriptions will get their permissions granted via webhook after payment
         var effectiveFeatures = new Dictionary<string, string>();
         if (newSubscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
@@ -995,11 +1103,11 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
     }
 }
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // RENEW SUBSCRIPTION HANDLER
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// <summary>Handler for RenewSubscriptionCommand — extends subscription period.</summary>
+/// <summary>Handler for RenewSubscriptionCommand â€” extends subscription period.</summary>
 public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubscriptionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -1058,7 +1166,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
                 return billingTypeError;
         }
 
-        // ── B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) ──
+        // â”€â”€ B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) â”€â”€
         // This preserves a complete revenue audit trail per billing cycle.
 
         // Get the tracked old entity to mark it Expired
@@ -1070,7 +1178,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
         oldTracked.Status = SubscriptionStatus.Expired;
         oldTracked.IsActive = false;
 
-        // ── RECALCULATE PRICING at current edition rates ──
+        // â”€â”€ RECALCULATE PRICING at current edition rates â”€â”€
         var pricing = await _pricingService.CalculateAsync(
             subscription.EditionId,
             subscription.Currency,
@@ -1089,7 +1197,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
         if (carryPromoDiscount > 0 && carryPromoExpiresAt.HasValue
             && DateTime.UtcNow > carryPromoExpiresAt.Value)
         {
-            // Promo has expired — do NOT carry forward
+            // Promo has expired â€” do NOT carry forward
             carryPromoDiscount = 0;
             carryPromoExpiresAt = null;
         }
@@ -1103,7 +1211,7 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
                 pricing.TotalAmountUsd - (carryPromoDiscount * pricing.ExchangeRateToUsd), 2));
         }
 
-        // Calculate new end date — extend from current EndDate (or now if expired)
+        // Calculate new end date â€” extend from current EndDate (or now if expired)
         var newEndDate = SubscriptionDateHelper.CalculateRenewalEndDate(
             request.NewType,
             subscription.EndDate
@@ -1152,11 +1260,11 @@ public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubsc
     }
 }
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CONVERT TRIAL HANDLER
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// <summary>Handler for ConvertTrialCommand — converts trial to a real paid plan.</summary>
+/// <summary>Handler for ConvertTrialCommand â€” converts trial to a real paid plan.</summary>
 public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -1200,14 +1308,14 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
         if (subscription.Type != SubscriptionType.Trial)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only trial subscriptions can be converted to a paid plan."
+                _l["subscription.onlyTrialCanConvert"]
             );
 
         // Cannot convert to Trial again
         if (request.NewType == SubscriptionType.Trial)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Cannot convert a trial to another trial."
+                _l["subscription.cannotConvertToTrial"]
             );
 
         // Get tracked entity
@@ -1215,7 +1323,7 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
-        // ── CALCULATE PRICING (trials had $0 pricing, now we need real pricing) ──
+        // â”€â”€ CALCULATE PRICING (trials had $0 pricing, now we need real pricing) â”€â”€
         var pricing = await _pricingService.CalculateAsync(
             subscription.EditionId,
             subscription.Currency,
@@ -1235,7 +1343,7 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
         tracked.EndDate = SubscriptionDateHelper.CalculateEndDate(request.NewType);
         tracked.TrialEndsAt = null; // Clear trial marker
 
-        // ── Pricing fields ──
+        // â”€â”€ Pricing fields â”€â”€
         tracked.Currency = pricing.Currency;
         tracked.BaseAmount = pricing.BaseAmount;
         tracked.AdjustmentAmount = pricing.AdjustmentAmount;
@@ -1243,7 +1351,7 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
         tracked.TotalAmountUsd = pricing.TotalAmountUsd;
         tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
 
-        // ── PRESERVE existing promotion — subtract stored discount ──
+        // â”€â”€ PRESERVE existing promotion â€” subtract stored discount â”€â”€
         if (tracked.PromotionDiscount > 0)
         {
             tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);
@@ -1265,11 +1373,11 @@ public sealed class ConvertTrialCommandHandler : ICommandHandler<ConvertTrialCom
     }
 }
 
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // SUSPEND / RESUME / CANCEL HANDLERS
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// <summary>Handler for SuspendSubscriptionCommand — admin suspends a subscription.</summary>
+/// <summary>Handler for SuspendSubscriptionCommand â€” admin suspends a subscription.</summary>
 public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendSubscriptionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -1321,7 +1429,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         if (subscription.Status == SubscriptionStatus.Suspended)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Subscription is already suspended."
+                _l["subscription.alreadySuspended"]
             );
 
         if (
@@ -1330,10 +1438,10 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         )
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Cannot suspend a canceled or expired subscription."
+                _l["subscription.cannotSuspendExpired"]
             );
 
-        // ── FALLBACK DOWNGRADE LOGIC ──
+        // â”€â”€ FALLBACK DOWNGRADE LOGIC â”€â”€
         if (request.UseFallback)
         {
             // Load edition with fallback info
@@ -1354,7 +1462,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                     var trackedCurrent = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
                     if (trackedCurrent != null)
                     {
-                        // ── Save original EndDate BEFORE mutation for pro-rata calc ──
+                        // â”€â”€ Save original EndDate BEFORE mutation for pro-rata calc â”€â”€
                         var originalEndDate = trackedCurrent.EndDate;
 
                         trackedCurrent.Status = SubscriptionStatus.Canceled;
@@ -1371,10 +1479,10 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                         }
                     }
 
-                    // ── Soft-delete overrides AND cost adjustments (fallback = new edition, old overrides invalid) ──
+                    // â”€â”€ Soft-delete overrides AND cost adjustments (fallback = new edition, old overrides invalid) â”€â”€
                     await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
-                    // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
+                    // â”€â”€ IMPORTANT: Flush soft-delete to DB so pricing query sees updated state â”€â”€
                     await _unitOfWork.SaveChangesAsync(ct);
 
                     // Calculate pricing for the fallback edition
@@ -1412,7 +1520,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
                         DowngradedFromEndDate =
                             subscription.DowngradedFromEndDate ?? subscription.EndDate,
                         DowngradedAt = subscription.DowngradedAt ?? DateTime.UtcNow,
-                        // ── CARRY PROMOTION from old sub so Restore can recover it ──
+                        // â”€â”€ CARRY PROMOTION from old sub so Restore can recover it â”€â”€
                         AppliedPromotionId = trackedCurrent?.AppliedPromotionId,
                         AppliedPromoCode = trackedCurrent?.AppliedPromoCode,
                         AppliedPromotionName = trackedCurrent?.AppliedPromotionName,
@@ -1462,7 +1570,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
             // If no valid fallback found, fall through to normal suspend
         }
 
-        // ── NORMAL SUSPEND (existing behavior) ──
+        // â”€â”€ NORMAL SUSPEND (existing behavior) â”€â”€
         var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
@@ -1471,7 +1579,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
         tracked.IsActive = false; // G2: mark inactive on suspend
         tracked.SuspensionReason = request.Reason;
 
-        // ── Track refund ──
+        // â”€â”€ Track refund â”€â”€
         if (request.RefundType != RefundType.None)
         {
             tracked.RefundType = request.RefundType;
@@ -1519,7 +1627,7 @@ public sealed class SuspendSubscriptionCommandHandler : ICommandHandler<SuspendS
     }
 }
 
-/// <summary>Handler for ResumeSubscriptionCommand — lifts suspension or restores from downgrade.</summary>
+/// <summary>Handler for ResumeSubscriptionCommand â€” lifts suspension or restores from downgrade.</summary>
 public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSubscriptionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -1564,7 +1672,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         if (tenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
 
-        // ── PATH 1: RESTORE FROM DOWNGRADE ──
+        // â”€â”€ PATH 1: RESTORE FROM DOWNGRADE â”€â”€
         // Check if the active subscription is a downgraded fallback (Active + DowngradedFromEditionId)
         var activeBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (activeBase?.DowngradedFromEditionId != null)
@@ -1572,7 +1680,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             return await RestoreFromDowngradeAsync(activeBase, tenantId, request.OverrideType, ct);
         }
 
-        // ── PATH 2: RESUME FROM SUSPEND (existing behavior) ──
+        // â”€â”€ PATH 2: RESUME FROM SUSPEND (existing behavior) â”€â”€
         var subscription = activeBase;
         if (subscription == null)
         {
@@ -1590,7 +1698,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         if (subscription.Status != SubscriptionStatus.Suspended)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only suspended or downgraded subscriptions can be resumed."
+                _l["subscription.onlyCanResumeSuspended"]
             );
 
         var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
@@ -1604,7 +1712,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             await _unitOfWork.SaveChangesAsync(ct);
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Cannot resume — subscription expired while suspended. Please renew or change plan."
+                _l["subscription.expiredWhileSuspended"]
             );
         }
 
@@ -1615,7 +1723,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
 
         tracked.IsActive = true; // G2: re-activate on resume
 
-        // NOTE: Refund tracking is PRESERVED on resume — the refund was already
+        // NOTE: Refund tracking is PRESERVED on resume â€” the refund was already
         // issued during suspension and must remain in history for revenue reports.
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -1629,7 +1737,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             ct
         );
 
-        // C1: Re-sync permissions — publish SubscriptionChangedEvent with current edition features
+        // C1: Re-sync permissions â€” publish SubscriptionChangedEvent with current edition features
         var edition = await _editionRepo.GetWithFeaturesAsync(tracked.EditionId, ct);
         var effectiveFeatures = new Dictionary<string, string>();
         if (edition?.Features != null)
@@ -1702,14 +1810,14 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
             trackedFallback.EndDate = DateTime.UtcNow;
         }
 
-        // ── UNDELETE soft-deleted overrides before pricing ──
+        // â”€â”€ UNDELETE soft-deleted overrides before pricing â”€â”€
         // These were soft-deleted during cancel/suspend fallback and need to be recovered
         await _overrideRepo.UndeleteByTenantAsync(tenantId, ct);
 
-        // ── IMPORTANT: Flush undelete to DB so pricing query sees restored overrides ──
+        // â”€â”€ IMPORTANT: Flush undelete to DB so pricing query sees restored overrides â”€â”€
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // ── Find the original subscription to revive it rather than creating a new one (prevents duplicate revenue KPIs) ──
+        // â”€â”€ Find the original subscription to revive it rather than creating a new one (prevents duplicate revenue KPIs) â”€â”€
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
         var originalSubInfo = allSubs
             .Where(s => s.EditionId == originalEdition.Id && s.Status == SubscriptionStatus.Canceled)
@@ -1724,7 +1832,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
 
         if (originalSub != null)
         {
-            // ── REVIVE EXISTING SUBSCRIPTION ──
+            // â”€â”€ REVIVE EXISTING SUBSCRIPTION â”€â”€
             originalSub.Status = SubscriptionStatus.Active;
             originalSub.IsActive = true; // G2: re-activate on restore
             originalSub.Type = restoreType;
@@ -1747,7 +1855,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
         }
         else
         {
-            // ── CALCULATE PRICING for the restored edition (fallback if original not found) ──
+            // â”€â”€ CALCULATE PRICING for the restored edition (fallback if original not found) â”€â”€
             var restorePricing = await _pricingService.CalculateAsync(
                 originalEdition.Id,
                 fallbackSub.Currency,
@@ -1832,7 +1940,7 @@ public sealed class ResumeSubscriptionCommandHandler : ICommandHandler<ResumeSub
     }
 }
 
-/// <summary>Handler for CancelSubscriptionCommand — permanently cancels.</summary>
+/// <summary>Handler for CancelSubscriptionCommand â€” permanently cancels.</summary>
 public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSubscriptionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -1900,7 +2008,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                 _l["subscription.alreadyCanceled"]
             );
 
-        // ── FALLBACK DOWNGRADE LOGIC ──
+        // â”€â”€ FALLBACK DOWNGRADE LOGIC â”€â”€
         if (request.UseFallback)
         {
             var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
@@ -1920,7 +2028,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                     var trackedCurrent = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
                     if (trackedCurrent != null)
                     {
-                        // ── Save original EndDate BEFORE mutation for pro-rata calc ──
+                        // â”€â”€ Save original EndDate BEFORE mutation for pro-rata calc â”€â”€
                         var fbOriginalEndDate = trackedCurrent.EndDate;
 
                         trackedCurrent.Status = SubscriptionStatus.Canceled;
@@ -1937,10 +2045,10 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                         }
                     }
 
-                    // ── Soft-delete overrides AND their cost adjustments (tracked, not AsNoTracking) ──
+                    // â”€â”€ Soft-delete overrides AND their cost adjustments (tracked, not AsNoTracking) â”€â”€
                     await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
-                    // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
+                    // â”€â”€ IMPORTANT: Flush soft-delete to DB so pricing query sees updated state â”€â”€
                     await _unitOfWork.SaveChangesAsync(ct);
 
                     // Calculate pricing for the fallback edition
@@ -1978,7 +2086,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
                         DowngradedFromEndDate =
                             subscription.DowngradedFromEndDate ?? subscription.EndDate,
                         DowngradedAt = subscription.DowngradedAt ?? DateTime.UtcNow,
-                        // ── CARRY PROMOTION from old sub so Restore can recover it ──
+                        // â”€â”€ CARRY PROMOTION from old sub so Restore can recover it â”€â”€
                         AppliedPromotionId = trackedCurrent?.AppliedPromotionId,
                         AppliedPromoCode = trackedCurrent?.AppliedPromoCode,
                         AppliedPromotionName = trackedCurrent?.AppliedPromotionName,
@@ -2028,19 +2136,19 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
             // If no valid fallback found, fall through to normal cancel
         }
 
-        // ── NORMAL CANCEL (existing behavior) ──
+        // â”€â”€ NORMAL CANCEL (existing behavior) â”€â”€
         var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
         if (tracked == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
-        // ── Save original EndDate BEFORE mutation for pro-rata calc ──
+        // â”€â”€ Save original EndDate BEFORE mutation for pro-rata calc â”€â”€
         var originalEndDate = tracked.EndDate;
 
         tracked.Status = SubscriptionStatus.Canceled;
         tracked.IsActive = false; // G2: mark inactive on cancel
         tracked.EndDate = DateTime.UtcNow;
 
-        // ── Track refund ──
+        // â”€â”€ Track refund â”€â”€
         if (request.RefundType != RefundType.None)
         {
             tracked.RefundType = request.RefundType;
@@ -2060,7 +2168,7 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
             }
         }
 
-        // ── Soft-delete all tenant overrides AND their cost adjustments (tracked, not AsNoTracking) ──
+        // â”€â”€ Soft-delete all tenant overrides AND their cost adjustments (tracked, not AsNoTracking) â”€â”€
         var deletedCount = await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -2101,11 +2209,11 @@ public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSub
     }
 }
 
-// ═══════════════════════════════════════════════════════════════
-// REVOKE SUBSCRIPTION HANDLER (legacy — kept for backward compat)
-// ═══════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// REVOKE SUBSCRIPTION HANDLER (legacy â€” kept for backward compat)
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// <summary>Handler for RevokeSubscriptionCommand — cancels a subscription by ID.</summary>
+/// <summary>Handler for RevokeSubscriptionCommand â€” cancels a subscription by ID.</summary>
 public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSubscriptionCommand>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -2168,7 +2276,7 @@ public sealed class RevokeSubscriptionCommandHandler : ICommandHandler<RevokeSub
         subscription.RefundReason = "Admin revocation";
         subscription.RefundAmount = subscription.TotalAmount;
 
-        // ── Soft-delete all tenant overrides AND their cost adjustments ──
+        // â”€â”€ Soft-delete all tenant overrides AND their cost adjustments â”€â”€
         await _overrideRepo.SoftDeleteByTenantAsync(subscription.TenantId, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);

@@ -25,7 +25,14 @@
     "cancelSuccess": "Subscription canceled",
     "cannotRenewInactive": "Cannot renew a subscription that is not active or trialing.",
     "cannotRenewAsTrial": "Cannot renew as a trial subscription.",
-    "cannotConvertToTrial": "Cannot convert to a trial subscription."
+    "cannotConvertToTrial": "Cannot convert a trial to another trial.",
+    "onlyTrialCanConvert": "Only trial subscriptions can be converted to a paid plan.",
+    "alreadySuspended": "Subscription is already suspended.",
+    "cannotSuspendExpired": "Cannot suspend a canceled or expired subscription.",
+    "onlyCanResumeSuspended": "Only suspended or downgraded subscriptions can be resumed.",
+    "expiredWhileSuspended": "Cannot resume — subscription expired while suspended. Please renew or change plan.",
+    "noActiveToResync": "Tenant has no active subscription to resync from.",
+    "noAllowedTypes": "This edition has no allowed subscription types configured."
   },
   "fields": {
     "tenantId": "Tenant ID",

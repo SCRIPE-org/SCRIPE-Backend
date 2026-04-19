@@ -5,7 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 
 namespace Entitlements.Application.Queries;
 
@@ -17,16 +17,16 @@ public sealed class GetInvoicesQueryHandler
     : IQueryHandler<GetInvoicesQuery, PagedResult<InvoiceListResponse>>
 {
     private readonly IInvoiceRepository _invoiceRepo;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetInvoicesQueryHandler(
         IInvoiceRepository invoiceRepo,
-        ITenantRepository tenantRepo,
+        ITenantInfoResolver tenantInfoResolver,
         IIdEncryptionService idEncryption)
     {
         _invoiceRepo = invoiceRepo;
-        _tenantRepo = tenantRepo;
+        _tenantInfoResolver = tenantInfoResolver;
         _idEncryption = idEncryption;
     }
 
@@ -48,8 +48,8 @@ public sealed class GetInvoicesQueryHandler
 
         // Batch-resolve tenant names to avoid N+1
         var tenantIds = items.Select(i => i.TenantId).Distinct().ToList();
-        var tenants = await _tenantRepo.FindAsync(t => tenantIds.Contains(t.Id), ct);
-        var tenantNameMap = tenants.ToDictionary(t => t.Id, t => t.Name);
+        var tenantInfoMap = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
+        var tenantNameMap = tenantInfoMap.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Name);
 
         var dtos = items.Select(i => new InvoiceListResponse(
             _idEncryption.Encrypt(i.Id),
@@ -80,18 +80,18 @@ public sealed class GetInvoiceByIdQueryHandler
     : IQueryHandler<GetInvoiceByIdQuery, InvoiceResponse>
 {
     private readonly IInvoiceRepository _invoiceRepo;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
 
     public GetInvoiceByIdQueryHandler(
         IInvoiceRepository invoiceRepo,
-        ITenantRepository tenantRepo,
+        ITenantInfoResolver tenantInfoResolver,
         IIdEncryptionService idEncryption,
         IMapper mapper)
     {
         _invoiceRepo = invoiceRepo;
-        _tenantRepo = tenantRepo;
+        _tenantInfoResolver = tenantInfoResolver;
         _idEncryption = idEncryption;
         _mapper = mapper;
     }
@@ -108,8 +108,8 @@ public sealed class GetInvoiceByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, "Invoice not found.");
 
         // Resolve tenant name
-        var tenant = await _tenantRepo.GetByIdAsync(invoice.TenantId, ct);
-        var tenantName = tenant?.Name ?? "Unknown";
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(invoice.TenantId, ct);
+        var tenantName = tenantInfo?.Name ?? "Unknown";
 
         var mapped = _mapper.Map<InvoiceResponse>(invoice);
         // Inject tenant name (AutoMapper can't resolve cross-entity data)

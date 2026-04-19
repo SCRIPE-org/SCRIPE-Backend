@@ -1,0 +1,35 @@
+namespace Core.Application.Abstractions;
+
+/// <summary>
+/// Core abstraction for resolving basic tenant information (Name, Code)
+/// without requiring a direct dependency on Identity.Domain.
+///
+/// Used by Entitlements billing/invoicing handlers that need tenant metadata
+/// for PDFs, receipts, export reports, and query result enrichment.
+///
+/// Implementation lives in Identity.Infrastructure where ITenantRepository is available.
+/// </summary>
+public interface ITenantInfoResolver
+{
+    /// <summary>
+    /// Resolves basic info for a single tenant.
+    /// Returns null if the tenant does not exist.
+    /// </summary>
+    Task<TenantBasicInfo?> GetByIdAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Batch resolves basic info for multiple tenants.
+    /// Returns a dictionary keyed by TenantId; missing tenants are omitted.
+    /// </summary>
+    Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(IEnumerable<Guid> tenantIds, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Lightweight tenant info record — contains only the fields that
+/// cross-module consumers (billing, invoicing, export) actually need.
+/// </summary>
+public record TenantBasicInfo(
+    Guid Id,
+    string Name,
+    string Code
+);

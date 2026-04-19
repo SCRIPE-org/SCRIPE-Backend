@@ -6,7 +6,7 @@ using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -73,8 +73,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var dbContext =
                 scope.ServiceProvider.GetRequiredService<Persistence.EntitlementsDbContext>();
             var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
-            var adminRepo = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
-            var tenantRepo = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
+            var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
             var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
             var dunningRepo = scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
 
@@ -117,8 +116,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                             pricingService,
                             dbContext,
                             emailSender,
-                            adminRepo,
-                            tenantRepo,
+                            contactResolver,
                             urlResolver,
                             dunningRepo,
                             ct
@@ -160,8 +158,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                         pricingService,
                         dbContext,
                         emailSender,
-                        adminRepo,
-                        tenantRepo,
+                        contactResolver,
                         urlResolver,
                         dunningRepo,
                         ct
@@ -220,8 +217,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         ISubscriptionPricingService pricingService,
         Persistence.EntitlementsDbContext dbContext,
         IEmailSender emailSender,
-        IAdminRepository adminRepo,
-        ITenantRepository tenantRepo,
+        ITenantAdminEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
         CancellationToken ct
@@ -355,7 +351,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 // ── Dunning Stage 4: Send "Account Downgraded" email ──
                 await SendExpiredDunningEmailAsync(
                     sub, fallbackEdition.DisplayNameEn ?? fallbackEdition.Name,
-                    emailSender, adminRepo, tenantRepo, urlResolver, dunningRepo, ct);
+                    emailSender, contactResolver, urlResolver, dunningRepo, ct);
 
                 return true;
             }
@@ -392,7 +388,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         // ── Dunning Stage 4: Send "Account Expired" email ──
         await SendExpiredDunningEmailAsync(
             sub, null,
-            emailSender, adminRepo, tenantRepo, urlResolver, dunningRepo, ct);
+            emailSender, contactResolver, urlResolver, dunningRepo, ct);
 
         return false;
     }
@@ -498,8 +494,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         TenantSubscription sub,
         string? fallbackEditionName,
         IEmailSender emailSender,
-        IAdminRepository adminRepo,
-        ITenantRepository tenantRepo,
+        ITenantAdminEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
         CancellationToken ct)
@@ -510,28 +505,21 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var alreadySent = await dunningRepo.ExistsAsync(sub.Id, "Expired", ct);
             if (alreadySent) return;
 
-            var tenant = await tenantRepo.GetByIdAsync(sub.TenantId, ct);
-            if (tenant == null) return;
-
-            var admin = await adminRepo.GetProtectedAdminAsync(sub.TenantId, ct);
-            if (admin == null || string.IsNullOrWhiteSpace(admin.Email)) return;
-
-            var adminName = !string.IsNullOrWhiteSpace(admin.FirstName)
-                ? $"{admin.FirstName} {admin.LastName}".Trim()
-                : admin.Username ?? "Admin";
+            var contact = await contactResolver.ResolveAsync(sub.TenantId, ct);
+            if (contact == null) return;
 
             var editionName = sub.Edition?.DisplayNameEn ?? sub.Edition?.Name ?? "Your Plan";
             var billingUrl = await urlResolver.GetTenantUrlAsync(
-                sub.TenantId, tenant.Code, "entitlements/billing-dashboard", ct);
+                sub.TenantId, contact.TenantCode, "entitlements/billing-dashboard", ct);
 
             var isDowngrade = !string.IsNullOrEmpty(fallbackEditionName);
             var subject = isDowngrade
                 ? $"📦 Your {editionName} subscription has been downgraded to {fallbackEditionName}"
                 : $"⛔ Your {editionName} subscription has been suspended";
 
-            var body = BuildExpiredEmailBody(adminName, tenant.Name, editionName, fallbackEditionName, billingUrl);
+            var body = BuildExpiredEmailBody(contact.DisplayName, contact.TenantName, editionName, fallbackEditionName, billingUrl);
 
-            await emailSender.SendEmailAsync(admin.Email, subject, body, ct);
+            await emailSender.SendEmailAsync(contact.Email, subject, body, ct);
 
             // Track notification
             await dunningRepo.AddAsync(new DunningNotification
@@ -541,12 +529,12 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 TenantId = sub.TenantId,
                 Stage = "Expired",
                 SentAt = DateTime.UtcNow,
-                SentToEmail = admin.Email
+                SentToEmail = contact.Email
             }, ct);
 
             _logger.LogInformation(
                 "Sent Expired dunning email to {Email} for Subscription {SubId} (Tenant: {TenantName}, Downgraded: {IsDowngrade})",
-                admin.Email, sub.Id, tenant.Name, isDowngrade);
+                contact.Email, sub.Id, contact.TenantName, isDowngrade);
         }
         catch (Exception ex)
         {

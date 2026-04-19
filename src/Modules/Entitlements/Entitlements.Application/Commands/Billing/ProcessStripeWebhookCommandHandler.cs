@@ -9,7 +9,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -38,8 +38,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     private readonly IPublisher _publisher;
     private readonly IFeatureCache _featureCache;
     private readonly IEmailSender _emailSender;
-    private readonly IAdminRepository _adminRepo;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly IDunningNotificationRepository _dunningRepo;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
@@ -54,8 +54,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         IPublisher publisher,
         IFeatureCache featureCache,
         IEmailSender emailSender,
-        IAdminRepository adminRepo,
-        ITenantRepository tenantRepo,
+        ITenantAdminEmailResolver contactResolver,
+        ITenantInfoResolver tenantInfoResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
         ILogger<ProcessStripeWebhookCommandHandler> logger)
@@ -69,8 +69,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         _publisher = publisher;
         _featureCache = featureCache;
         _emailSender = emailSender;
-        _adminRepo = adminRepo;
-        _tenantRepo = tenantRepo;
+        _contactResolver = contactResolver;
+        _tenantInfoResolver = tenantInfoResolver;
         _urlResolver = urlResolver;
         _dunningRepo = dunningRepo;
         _logger = logger;
@@ -813,19 +813,17 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             var alreadySent = await _dunningRepo.ExistsAsync(subscription.Id, "PaymentFailed", ct);
             if (alreadySent) return;
 
-            var tenant = await _tenantRepo.GetByIdAsync(subscription.TenantId, ct);
-            if (tenant == null) return;
+            var tenantInfo = await _tenantInfoResolver.GetByIdAsync(subscription.TenantId, ct);
+            if (tenantInfo == null) return;
 
-            var admin = await _adminRepo.GetProtectedAdminAsync(subscription.TenantId, ct);
-            if (admin == null || string.IsNullOrWhiteSpace(admin.Email)) return;
+            var contact = await _contactResolver.ResolveAsync(subscription.TenantId, ct);
+            if (contact == null || string.IsNullOrWhiteSpace(contact.Email)) return;
 
-            var adminName = !string.IsNullOrWhiteSpace(admin.FirstName)
-                ? $"{admin.FirstName} {admin.LastName}".Trim()
-                : admin.Username ?? "Admin";
+            var adminName = contact.DisplayName;
 
             var editionName = subscription.Edition?.DisplayNameEn ?? subscription.Edition?.Name ?? "Your Plan";
             var billingUrl = await _urlResolver.GetTenantUrlAsync(
-                subscription.TenantId, tenant.Code, "entitlements/billing-dashboard", ct);
+                subscription.TenantId, tenantInfo.Code, "entitlements/billing-dashboard", ct);
 
             var graceDays = subscription.GracePeriodEndsAt.HasValue
                 ? (int)Math.Ceiling((subscription.GracePeriodEndsAt.Value - DateTime.UtcNow).TotalDays)
@@ -833,9 +831,9 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
 
             var subject = $"⚠️ Payment Failed — Action Required for {editionName}";
             var body = BuildPaymentFailedEmailBody(
-                adminName, tenant.Name, editionName, failureReason, graceDays, billingUrl);
+                adminName, tenantInfo.Name, editionName, failureReason, graceDays, billingUrl);
 
-            await _emailSender.SendEmailAsync(admin.Email, subject, body, ct);
+            await _emailSender.SendEmailAsync(contact.Email, subject, body, ct);
 
             // Track notification to prevent duplicate sends on Stripe retries
             await _dunningRepo.AddAsync(new DunningNotification
@@ -845,12 +843,12 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
                 TenantId = subscription.TenantId,
                 Stage = "PaymentFailed",
                 SentAt = DateTime.UtcNow,
-                SentToEmail = admin.Email
+                SentToEmail = contact.Email
             }, ct);
 
             _logger.LogInformation(
                 "Sent PaymentFailed dunning email to {Email} for Subscription {SubId} (Tenant: {TenantName})",
-                admin.Email, subscription.Id, tenant.Name);
+                contact.Email, subscription.Id, tenantInfo.Name);
         }
         catch (Exception ex)
         {
