@@ -37,4 +37,26 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
             t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? "")
         );
     }
+
+    public async Task<IReadOnlyList<TenantBasicInfo>> SearchAsync(
+        string? search,
+        int maxResults = 50,
+        CancellationToken ct = default)
+    {
+        // GetPagedAsync with no parentTenantId returns all tenants (System + children).
+        // We exclude the System root by filtering ParentId != null (Level > 0).
+        var (items, _) = await _tenantRepo.GetPagedAsync(
+            page: 1,
+            pageSize: maxResults,
+            parentTenantId: null,
+            search: search,
+            accessibleTenantIds: null,
+            ct: ct
+        );
+
+        return items
+            .Where(t => t.ParentTenantId != null)     // exclude root System tenant (HierarchyLevel == 0)
+            .Select(t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? ""))
+            .ToList();
+    }
 }

@@ -75,6 +75,23 @@ public class StripeConnectController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
+    /// <summary>
+    /// Returns tenants eligible for Stripe Connect onboarding (excludes System/root tenant).
+    /// Used to populate the tenant picker in the platform admin UI.
+    /// MUST be declared before the {tenantId} catch-all to avoid routing conflicts.
+    /// </summary>
+    [HttpGet("accounts/eligible-tenants")]
+    [PermissionRequired("stripe_connect.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<EligibleTenantItem>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetEligibleTenants(
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new GetEligibleTenantsForConnectQuery(search), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
     /// <summary>Create a Stripe Connect Express account for a tenant.</summary>
     [HttpPost("accounts")]
     [PermissionRequired("stripe_connect.create")]

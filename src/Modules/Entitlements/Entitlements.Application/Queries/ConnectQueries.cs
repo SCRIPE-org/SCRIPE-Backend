@@ -65,6 +65,14 @@ public sealed record GetTenantPayoutsQuery(
     int PageSize = 20
 ) : IQuery<PayoutHistoryResponse>;
 
+/// <summary>
+/// Get tenants eligible for Stripe Connect onboarding (excludes the System/root tenant).
+/// Used by the platform admin UI to populate the tenant picker when creating a Connect account.
+/// </summary>
+public sealed record GetEligibleTenantsForConnectQuery(
+    string? Search = null
+) : IQuery<IReadOnlyList<EligibleTenantItem>>;
+
 // ──────────────────────────────────────────────────────────────────
 // RESPONSE DTOs
 // ──────────────────────────────────────────────────────────────────
@@ -148,4 +156,14 @@ public sealed record PayoutHistoryResponse(
     int TotalPayoutsCount,
     DateTime? LastPayoutAt,
     IReadOnlyList<CommissionResponse> RecentCommissions
+);
+
+/// <summary>
+/// Lightweight tenant item returned by GetEligibleTenantsForConnectQuery.
+/// Contains only what the frontend picker needs — id (encrypted), name, code.
+/// </summary>
+public sealed record EligibleTenantItem(
+    string Id,
+    string Name,
+    string Code
 );

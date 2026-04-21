@@ -22,6 +22,17 @@ public interface ITenantInfoResolver
     /// Returns a dictionary keyed by TenantId; missing tenants are omitted.
     /// </summary>
     Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(IEnumerable<Guid> tenantIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Search tenants by name or code.
+    /// Excludes the System/root tenant (Level == 0).
+    /// Used by cross-module pickers (e.g., Stripe Connect eligible-tenants dropdown).
+    /// </summary>
+    Task<IReadOnlyList<TenantBasicInfo>> SearchAsync(
+        string? search,
+        int maxResults = 50,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
