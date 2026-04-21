@@ -52,7 +52,8 @@ public record ConnectWebhookEvent(
     string EventType,
     string? AccountId,
     ConnectAccountUpdate? AccountUpdate,
-    ConnectPayoutEvent? PayoutEvent
+    ConnectPayoutEvent? PayoutEvent,
+    ConnectPaymentIntentEvent? PaymentIntentEvent
 );
 
 /// <summary>Data from account.updated webhook.</summary>
@@ -69,4 +70,13 @@ public record ConnectAccountUpdate(
 public record ConnectPayoutEvent(
     string ConnectedAccountId,
     decimal AmountInCents
+);
+
+/// <summary>Data from payment_intent.succeeded on a Connected Account — used for commission recording.</summary>
+public record ConnectPaymentIntentEvent(
+    string ConnectedAccountId,
+    string PaymentIntentId,
+    decimal AmountInCents,
+    decimal ApplicationFeeInCents,
+    string Currency
 );

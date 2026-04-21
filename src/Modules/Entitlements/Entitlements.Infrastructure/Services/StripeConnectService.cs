@@ -162,6 +162,7 @@ public sealed class StripeConnectService : IStripeConnectService
                         acct.Country,
                         acct.Requirements?.DisabledReason
                     ),
+                    null,
                     null
                 ),
 
@@ -174,6 +175,24 @@ public sealed class StripeConnectService : IStripeConnectService
                     new ConnectPayoutEvent(
                         stripeEvent.Account ?? "",
                         (decimal)payout.Amount
+                    ),
+                    null
+                ),
+
+            // payment_intent.succeeded on a Connected Account — records platform commission
+            "payment_intent.succeeded" when stripeEvent.Data.Object is PaymentIntent pi =>
+                new ConnectWebhookEvent(
+                    stripeEvent.Id,
+                    stripeEvent.Type,
+                    stripeEvent.Account,
+                    null,
+                    null,
+                    new ConnectPaymentIntentEvent(
+                        stripeEvent.Account ?? "",
+                        pi.Id,
+                        (decimal)pi.AmountReceived,           // gross in cents
+                        (decimal)(pi.ApplicationFeeAmount ?? 0), // our fee in cents
+                        pi.Currency ?? "usd"
                     )
                 ),
 
@@ -181,6 +200,7 @@ public sealed class StripeConnectService : IStripeConnectService
                 stripeEvent.Id,
                 stripeEvent.Type,
                 stripeEvent.Account,
+                null,
                 null,
                 null
             )
