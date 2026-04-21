@@ -1052,6 +1052,39 @@ public static class FeatureSeeder
                 "Modules",
                 503
             ),
+            F(
+                "Entitlements.StripeConnect.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Enable Stripe Connect for tenant payouts and commission tracking",
+                "Stripe Connect & Commissions",
+                "سترايب كونكت والعمولات",
+                "Modules",
+                505
+            ),
+            F(
+                "Entitlements.Billing.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Enable platform billing and invoicing",
+                "Platform Billing",
+                "فوترة المنصة",
+                "Modules",
+                506
+            ),
+            F(
+                "Entitlements.Billing.Export.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Allow exporting invoices and transactions",
+                "Billing Export",
+                "تصدير الفواتير",
+                "Modules",
+                507
+            ),
             // ── Tier 2: User-Level Subscriptions ──
             F(
                 "Entitlements.TenantPlans.Enabled",
