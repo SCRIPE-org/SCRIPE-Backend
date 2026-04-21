@@ -3,6 +3,11 @@ using Identity.Application.DTOs.Tenant;
 
 namespace Identity.Application.Commands.DashboardPreset;
 
+/// <summary>
+/// Query to get all dashboard presets visible to the current tenant/admin.
+/// </summary>
+public sealed record GetDashboardPresetsQuery() : IQuery<List<DashboardPresetListResponse>>;
+
 // ═══════════════════════════════════════════════════════════
 // DASHBOARD PRESET COMMANDS
 // ═══════════════════════════════════════════════════════════

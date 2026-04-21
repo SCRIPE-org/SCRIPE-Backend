@@ -1,0 +1,181 @@
+﻿using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Events;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Core.Domain.Enums;
+using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using MediatR;
+using Microsoft.Extensions.Logging;
+using Entitlements.Application.Commands;
+
+namespace Entitlements.Application.Commands.Subscriptions;
+
+/// <summary>Handler for RenewSubscriptionCommand â€ extends subscription period.</summary>
+public sealed class RenewSubscriptionCommandHandler : ICommandHandler<RenewSubscriptionCommand>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionRepository _editionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly ILocalizer _l;
+    private readonly ISubscriptionPricingService _pricingService;
+
+    public RenewSubscriptionCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IEditionRepository editionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        ILocalizer localizer,
+        ISubscriptionPricingService pricingService
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _editionRepo = editionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _l = localizer;
+        _pricingService = pricingService;
+    }
+
+    public async Task<Result> Handle(RenewSubscriptionCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
+
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Can only renew Active or Trialing subscriptions
+        if (
+            subscription.Status != SubscriptionStatus.Active
+            && subscription.Status != SubscriptionStatus.Trialing
+        )
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["subscription.cannotRenewInactive"]
+            );
+
+        // B1: Validate the new billing type is allowed by the edition
+        var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+        if (edition != null)
+        {
+            var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
+                edition,
+                request.NewType
+            );
+            if (billingTypeError != null)
+                return billingTypeError;
+        }
+
+        // Ã¢â€â‚¬Ã¢â€â‚¬ B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) Ã¢â€â‚¬Ã¢â€â‚¬
+        // This preserves a complete revenue audit trail per billing cycle.
+
+        // Get the tracked old entity to mark it Expired
+        var oldTracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (oldTracked == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Mark old subscription as Expired (natural lifecycle end)
+        oldTracked.Status = SubscriptionStatus.Expired;
+        oldTracked.IsActive = false;
+
+        // Ã¢â€â‚¬Ã¢â€â‚¬ RECALCULATE PRICING at current edition rates Ã¢â€â‚¬Ã¢â€â‚¬
+        var pricing = await _pricingService.CalculateAsync(
+            subscription.EditionId,
+            subscription.Currency,
+            request.NewType,
+            tenantId,
+            ct
+        );
+
+        // A1: Check if promotional discount has expired
+        var carryPromoDiscount = subscription.PromotionDiscount;
+        DateTime? carryPromoExpiresAt = subscription.PromotionExpiresAt;
+        Guid? carryPromoId = subscription.AppliedPromotionId;
+        string? carryPromoCode = subscription.AppliedPromoCode;
+        string? carryPromoName = subscription.AppliedPromotionName;
+
+        if (
+            carryPromoDiscount > 0
+            && carryPromoExpiresAt.HasValue
+            && DateTime.UtcNow > carryPromoExpiresAt.Value
+        )
+        {
+            // Promo has expired â€ do NOT carry forward
+            carryPromoDiscount = 0;
+            carryPromoExpiresAt = null;
+        }
+
+        var totalAmount = pricing.TotalAmount;
+        var totalAmountUsd = pricing.TotalAmountUsd;
+        if (carryPromoDiscount > 0)
+        {
+            totalAmount = Math.Max(0, totalAmount - carryPromoDiscount);
+            totalAmountUsd = Math.Max(
+                0,
+                Math.Round(
+                    pricing.TotalAmountUsd - (carryPromoDiscount * pricing.ExchangeRateToUsd),
+                    2
+                )
+            );
+        }
+
+        // Calculate new end date â€ extend from current EndDate (or now if expired)
+        var newEndDate = SubscriptionDateHelper.CalculateRenewalEndDate(
+            request.NewType,
+            subscription.EndDate
+        );
+
+        // Create the new renewal subscription row
+        var renewed = new TenantSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EditionId = subscription.EditionId,
+            Type = request.NewType,
+            // C-3 FIX: Paid renewals require payment confirmation before activation
+            Status =
+                totalAmount > 0 ? SubscriptionStatus.PendingPayment : SubscriptionStatus.Active,
+            IsActive = totalAmount <= 0,
+            StartDate = DateTime.UtcNow,
+            EndDate = newEndDate,
+            TrialEndsAt = null, // Renewing always makes it Active
+            GracePeriodEndsAt =
+                newEndDate.HasValue && edition != null && edition.GracePeriodDays > 0
+                    ? newEndDate.Value.AddDays(edition.GracePeriodDays)
+                    : null,
+            ExpiryBehavior = subscription.ExpiryBehavior,
+            Currency = subscription.Currency,
+            BaseAmount = pricing.BaseAmount,
+            AdjustmentAmount = pricing.AdjustmentAmount,
+            TotalAmount = totalAmount,
+            TotalAmountUsd = totalAmountUsd,
+            ExchangeRateToUsd = pricing.ExchangeRateToUsd,
+            // Carry forward promotion if still valid
+            AppliedPromotionId = carryPromoDiscount > 0 ? carryPromoId : null,
+            AppliedPromoCode = carryPromoDiscount > 0 ? carryPromoCode : null,
+            AppliedPromotionName = carryPromoDiscount > 0 ? carryPromoName : null,
+            PromotionDiscount = carryPromoDiscount,
+            PromotionExpiresAt = carryPromoExpiresAt,
+            // E1: Fresh concurrency stamp
+            ConcurrencyStamp = Guid.NewGuid(),
+        };
+
+        await _subscriptionRepo.AddAsync(renewed, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(tenantId);
+
+        return Result.Success();
+    }
+}
+

@@ -1,0 +1,142 @@
+﻿using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Commands;
+
+
+/// <summary>Handler for UpdateEditionCommand.</summary>
+public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionCommand>
+{
+    private readonly IEditionRepository _editionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
+
+    public UpdateEditionCommandHandler(
+        IEditionRepository editionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        ILocalizer localizer
+    )
+    {
+        _editionRepo = editionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(UpdateEditionCommand request, CancellationToken ct)
+    {
+        var id = _idEncryption.Decrypt(request.Id);
+        if (id == Guid.Empty)
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("edition") }]
+            );
+
+        var edition = await _editionRepo.GetByIdAsync(id, ct);
+        if (edition == null || edition.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (await _editionRepo.NameExistsAsync(request.Name, id, ct))
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("edition"));
+
+        edition.Name = request.Name;
+        edition.DisplayNameEn = request.DisplayNameEn;
+        edition.DisplayNameAr = request.DisplayNameAr;
+        edition.Description = request.Description;
+
+        // Parse and set overflow policy if provided
+        if (!string.IsNullOrEmpty(request.OverflowPolicy))
+        {
+            if (
+                Enum.TryParse<OverflowPolicy>(
+                    request.OverflowPolicy,
+                    ignoreCase: true,
+                    out var policy
+                )
+            )
+                edition.OverflowPolicy = policy;
+        }
+
+        // Set fallback edition with circular chain prevention
+        if (request.FallbackEditionId != null)
+        {
+            if (string.IsNullOrEmpty(request.FallbackEditionId))
+            {
+                // Empty string = clear fallback
+                edition.FallbackEditionId = null;
+            }
+            else
+            {
+                var fallbackId = _idEncryption.Decrypt(request.FallbackEditionId);
+                if (fallbackId == Guid.Empty)
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Invalid fallback edition ID."
+                    );
+
+                if (fallbackId == id)
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "An edition cannot be its own fallback."
+                    );
+
+                // Walk the chain to prevent circular references: Aâ†’Bâ†’Câ†’A
+                var visited = new HashSet<Guid> { id };
+                Guid? walkId = fallbackId;
+                while (walkId.HasValue)
+                {
+                    if (visited.Contains(walkId.Value))
+                        return Error.Validation(
+                            ErrorCodes.ValidationFailed,
+                            "Circular fallback chain detected."
+                        );
+                    visited.Add(walkId.Value);
+                    var walkEdition = await _editionRepo.GetByIdAsync(walkId.Value, ct);
+                    walkId = walkEdition?.FallbackEditionId;
+                }
+
+                var fallback = await _editionRepo.GetByIdAsync(fallbackId, ct);
+                if (fallback == null || fallback.IsDeleted || fallback.IsRetired)
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fallback edition"));
+
+                edition.FallbackEditionId = fallbackId;
+            }
+        }
+
+        // â”€â”€ Billing Controls (patch only if provided) â”€â”€
+        if (request.AllowMonthly.HasValue)
+            edition.AllowMonthly = request.AllowMonthly.Value;
+        if (request.AllowYearly.HasValue)
+            edition.AllowYearly = request.AllowYearly.Value;
+        if (request.AllowLifetime.HasValue)
+            edition.AllowLifetime = request.AllowLifetime.Value;
+        if (request.AllowTrial.HasValue)
+            edition.AllowTrial = request.AllowTrial.Value;
+        if (request.TrialDurationDays.HasValue)
+            edition.TrialDurationDays = request.TrialDurationDays.Value;
+        if (request.TrialIsFree.HasValue)
+            edition.TrialIsFree = request.TrialIsFree.Value;
+        if (request.TrialDiscountPercent.HasValue)
+            edition.TrialDiscountPercent = request.TrialDiscountPercent.Value;
+        if (request.GracePeriodDays.HasValue)
+            edition.GracePeriodDays = request.GracePeriodDays.Value;
+        if (request.TierLevel.HasValue)
+            edition.TierLevel = request.TierLevel.Value;
+        // â”€â”€ Self-Service Controls â”€â”€
+        if (request.IsSelfServiceEnabled.HasValue)
+            edition.IsSelfServiceEnabled = request.IsSelfServiceEnabled.Value;
+        if (request.IsContactSalesOnly.HasValue)
+            edition.IsContactSalesOnly = request.IsContactSalesOnly.Value;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

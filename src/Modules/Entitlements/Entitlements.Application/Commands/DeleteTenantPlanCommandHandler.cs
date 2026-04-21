@@ -1,0 +1,56 @@
+﻿using System.Text.Json;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Commands;
+
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// DELETE TENANT PLAN
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+public sealed class DeleteTenantPlanCommandHandler : ICommandHandler<DeleteTenantPlanCommand>
+{
+    private readonly ITenantPlanRepository _plans;
+    private readonly IIdEncryptionService _enc;
+    private readonly IEntitlementsUnitOfWork _uow;
+    private readonly ILocalizer _l;
+
+    public DeleteTenantPlanCommandHandler(
+        ITenantPlanRepository plans,
+        IIdEncryptionService enc,
+        IEntitlementsUnitOfWork uow,
+        ILocalizer localizer
+    )
+    {
+        _plans = plans;
+        _enc = enc;
+        _uow = uow;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(DeleteTenantPlanCommand request, CancellationToken ct)
+    {
+        var id = _enc.Decrypt(request.Id);
+        var tenantId = _enc.Decrypt(request.TenantId);
+
+        var plan = await _plans.GetByIdAsync(id, ct);
+        if (plan == null || plan.TenantId != tenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
+
+        // Block deletion if there are active subscribers
+        var activeCount = await _plans.CountActiveSubscribersAsync(id, ct);
+        if (activeCount > 0)
+            return Error.Conflict(ErrorCodes.AlreadyExists,
+                _l["entity.cannotDelete", new { entity = _l["entities.plan"] }]);
+
+        _plans.Delete(plan);
+        await _uow.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

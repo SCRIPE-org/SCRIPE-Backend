@@ -1,0 +1,59 @@
+﻿using System.Text.Json;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Commands;
+
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ARCHIVE TENANT PLAN (Published â†’ Archived)
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+public sealed class ArchiveTenantPlanCommandHandler : ICommandHandler<ArchiveTenantPlanCommand>
+{
+    private readonly ITenantPlanRepository _plans;
+    private readonly IIdEncryptionService _enc;
+    private readonly IEntitlementsUnitOfWork _uow;
+    private readonly ILocalizer _l;
+
+    public ArchiveTenantPlanCommandHandler(
+        ITenantPlanRepository plans,
+        IIdEncryptionService enc,
+        IEntitlementsUnitOfWork uow,
+        ILocalizer localizer)
+    {
+        _plans = plans;
+        _enc = enc;
+        _uow = uow;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(ArchiveTenantPlanCommand request, CancellationToken ct)
+    {
+        var id = _enc.Decrypt(request.Id);
+        var tenantId = _enc.Decrypt(request.TenantId);
+
+        var plan = await _plans.GetByIdAsync(id, ct);
+        if (plan == null || plan.TenantId != tenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
+
+        // Only Published or Draft plans can be archived
+        if (plan.Status == PlanStatus.Archived)
+            return Error.Conflict(ErrorCodes.ValidationFailed,
+                "Plan is already archived.");
+
+        plan.Status = PlanStatus.Archived;
+        plan.IsRetired = true;
+        plan.IsActive = false;
+        plan.ModifiedAt = DateTime.UtcNow;
+
+        _plans.Update(plan);
+        await _uow.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

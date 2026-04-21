@@ -1,0 +1,468 @@
+﻿using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Events;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Core.Domain.Enums;
+using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using MediatR;
+using Microsoft.Extensions.Logging;
+using Entitlements.Application.Commands;
+
+namespace Entitlements.Application.Commands.Subscriptions;
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// CHANGE EDITION HANDLER
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+
+/// <summary>Handler for ChangeEditionCommand â€ swaps the base edition.</summary>
+public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionCommand>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionRepository _editionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
+    private readonly ILocalizer _l;
+    private readonly IEditionConstraintValidator _constraintValidator;
+    private readonly ITenantHierarchyService _hierarchyService;
+    private readonly ICurrentUser _currentUser;
+    private readonly ITenantResourceCountProvider _resourceCountProvider;
+    private readonly ITrialSnapshotRepository _snapshotRepo;
+    private readonly IDowngradeImpactValidator _downgradeValidator;
+    private readonly IQuotaCounterProvisioner _quotaProvisioner;
+    private readonly IOverflowPolicyExecutor _overflowExecutor;
+    private readonly ISubscriptionPricingService _pricingService;
+    private readonly IEditionPromotionRepository _promoRepo;
+    private readonly IFeatureOverrideRepository _overrideRepo;
+    private readonly ICurrencyExchangeService _currencyExchange;
+
+    public ChangeEditionCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IEditionRepository editionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        IPublisher publisher,
+        ILocalizer localizer,
+        IEditionConstraintValidator constraintValidator,
+        ITenantHierarchyService hierarchyService,
+        ICurrentUser currentUser,
+        ITenantResourceCountProvider resourceCountProvider,
+        ITrialSnapshotRepository snapshotRepo,
+        IDowngradeImpactValidator downgradeValidator,
+        IQuotaCounterProvisioner quotaProvisioner,
+        IOverflowPolicyExecutor overflowExecutor,
+        ISubscriptionPricingService pricingService,
+        IEditionPromotionRepository promoRepo,
+        IFeatureOverrideRepository overrideRepo,
+        ICurrencyExchangeService currencyExchange
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _editionRepo = editionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _publisher = publisher;
+        _l = localizer;
+        _constraintValidator = constraintValidator;
+        _hierarchyService = hierarchyService;
+        _currentUser = currentUser;
+        _resourceCountProvider = resourceCountProvider;
+        _snapshotRepo = snapshotRepo;
+        _downgradeValidator = downgradeValidator;
+        _quotaProvisioner = quotaProvisioner;
+        _overflowExecutor = overflowExecutor;
+        _pricingService = pricingService;
+        _promoRepo = promoRepo;
+        _overrideRepo = overrideRepo;
+        _currencyExchange = currencyExchange;
+    }
+
+    public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        var newEditionId = _idEncryption.Decrypt(request.NewEditionId);
+
+        if (tenantId == Guid.Empty || newEditionId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
+
+        // Validate new edition
+        var newEdition = await _editionRepo.GetByIdAsync(newEditionId, ct);
+        if (newEdition == null || newEdition.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (newEdition.IsRetired)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot assign a retired edition."
+            );
+
+        // Ã¢â€â‚¬Ã¢â€â‚¬ Billing Type Validation (per-edition controls) Ã¢â€â‚¬Ã¢â€â‚¬
+        var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
+            newEdition,
+            request.NewType
+        );
+        if (billingTypeError != null)
+            return billingTypeError;
+
+        // Ã¢â€â‚¬Ã¢â€â‚¬ Downgrade Pre-Validation Ã¢â€â‚¬Ã¢â€â‚¬
+        // Compare current resource counts against the new edition's limits.
+        var impact = await _downgradeValidator.ValidateAsync(tenantId, newEditionId, ct);
+        if (impact.HasOverflow)
+        {
+            if (newEdition.OverflowPolicy == OverflowPolicy.Block)
+            {
+                // Block mode: reject the change (original behavior)
+                var overflowDetails = string.Join(
+                    "; ",
+                    impact.Overflows.Select(o =>
+                        $"{_l.Entity(o.ResourceType)}: {o.CurrentCount}/{o.NewLimit}"
+                    )
+                );
+                return Error.Validation(
+                    ErrorCodes.DowngradeOverflow,
+                    _l["subscription.downgradeOverflow", new { details = overflowDetails }]
+                );
+            }
+
+            // Auto-execute the overflow policy (SoftDeactivate or GracefulFreeze)
+            await _overflowExecutor.ExecuteAsync(tenantId, impact, newEdition.OverflowPolicy, ct);
+        }
+
+        // Ã¢â€â‚¬Ã¢â€â‚¬ Trial-once-per-edition validation Ã¢â€â‚¬Ã¢â€â‚¬
+        if (request.NewType == SubscriptionType.Trial)
+        {
+            var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+            var alreadyTrialed = history.Any(s =>
+                s.EditionId == newEditionId && s.Type == SubscriptionType.Trial
+            );
+            if (alreadyTrialed)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "This tenant has already used a trial for this edition."
+                );
+        }
+
+        // Child <= Parent Constraint Logic
+        var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(tenantId, ct);
+        var constraintResult = await _constraintValidator.ValidateEditionAssignmentAsync(
+            parentTenantId,
+            newEditionId,
+            ct
+        );
+        if (constraintResult.IsFailure)
+            return constraintResult.Error;
+
+        // Find current base subscription (may be null after cancel/expiry)
+        var currentBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+
+        // If there IS an active subscription, validate it and cancel it
+        if (currentBase != null)
+        {
+            if (currentBase.EditionId == newEditionId)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["subscription.alreadyOnEdition"]
+                );
+
+            // Cancel old subscription
+            var trackedOld = await _subscriptionRepo.GetByIdAsync(currentBase.Id, ct);
+            if (trackedOld != null)
+            {
+                // B6: Track pro-rata refund on old sub for audit trail
+                var originalEndDate = trackedOld.EndDate;
+                trackedOld.Status = SubscriptionStatus.Canceled;
+                trackedOld.IsActive = false;
+                trackedOld.EndDate = DateTime.UtcNow;
+                trackedOld.RefundType = RefundType.ProRata;
+                trackedOld.RefundedAt = DateTime.UtcNow;
+                trackedOld.RefundReason = "Plan changed to new edition.";
+                trackedOld.RefundAmount = SubscriptionDateHelper.ResolveRefundAmount(
+                    trackedOld,
+                    RefundType.ProRata,
+                    null,
+                    originalEndDate
+                );
+            }
+
+            // Ã¢â€â‚¬Ã¢â€â‚¬ Soft-delete old overrides â€ they belong to the old edition's features Ã¢â€â‚¬Ã¢â€â‚¬
+            await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
+
+            // Ã¢â€â‚¬Ã¢â€â‚¬ IMPORTANT: Flush soft-delete to DB so pricing query sees updated state Ã¢â€â‚¬Ã¢â€â‚¬
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        // If no active subscription (e.g. after cancel), we just assign a fresh one
+
+        // Ã¢â€â‚¬Ã¢â€â‚¬ AUTO-CALCULATE EndDate for the new plan Ã¢â€â‚¬Ã¢â€â‚¬
+        var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(
+            request.NewType,
+            trialDurationDays: newEdition.TrialDurationDays
+        );
+
+        // Ã¢â€â‚¬Ã¢â€â‚¬ CALCULATE PRICING (after override cleanup so stale overrides don't leak) Ã¢â€â‚¬Ã¢â€â‚¬
+        var effectiveCurrency =
+            request.Currency ?? currentBase?.Currency ?? Core.Domain.Enums.Currency.USD;
+        var pricing = await _pricingService.CalculateAsync(
+            newEditionId,
+            effectiveCurrency,
+            request.NewType,
+            tenantId,
+            ct
+        );
+
+        // Ã¢â€â‚¬Ã¢â€â‚¬ APPLY PROMOTION (by ID or by PromoCode) Ã¢â€â‚¬Ã¢â€â‚¬
+        Guid? appliedPromoId = null;
+        string? appliedPromotionName = null;
+        decimal promoDiscount = 0;
+
+        EditionPromotion? promo = null;
+
+        // Path 1: PromotionId provided (auto-applied from dropdown)
+        if (!string.IsNullOrWhiteSpace(request.PromotionId))
+        {
+            var promoIdGuid = _idEncryption.Decrypt(request.PromotionId);
+            if (promoIdGuid != Guid.Empty)
+                promo = await _promoRepo.GetByIdAsync(promoIdGuid, ct);
+            if (promo == null || promo.IsDeleted || !promo.IsActive)
+                return Error.Validation("INVALID_PROMOTION", "Invalid or inactive promotion.");
+
+            // Validate promo code if the promotion requires one
+            if (promo.RequiresCode)
+            {
+                // When admin selected promotion by ID, auto-resolve code from entity.
+                // Only require manual code entry when no PromotionId was given (Path 2).
+                var effectiveCode = !string.IsNullOrWhiteSpace(request.PromoCode)
+                    ? request.PromoCode
+                    : promo.PromoCode; // Auto-resolve from entity
+
+                if (string.IsNullOrWhiteSpace(effectiveCode))
+                    return Error.Validation(
+                        "PROMO_CODE_REQUIRED",
+                        "This promotion requires a promo code."
+                    );
+                if (
+                    !string.Equals(
+                        promo.PromoCode,
+                        effectiveCode.Trim(),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                    return Error.Validation(
+                        "INVALID_PROMO_CODE",
+                        "The promo code entered is incorrect."
+                    );
+            }
+        }
+        // Path 2: PromoCode provided (manual entry)
+        else if (!string.IsNullOrWhiteSpace(request.PromoCode))
+        {
+            promo = await _promoRepo.GetByPromoCodeAsync(newEditionId, request.PromoCode, ct);
+            if (promo == null)
+                return Error.Validation("INVALID_PROMO_CODE", "Invalid or expired promo code.");
+        }
+
+        if (promo != null)
+        {
+            var now = DateTime.UtcNow;
+            if (promo.ValidFrom.HasValue && now < promo.ValidFrom.Value)
+                return Error.Validation("PROMO_NOT_STARTED", "This promotion has not started yet.");
+            if (promo.ValidUntil.HasValue && now > promo.ValidUntil.Value)
+                return Error.Validation("PROMO_EXPIRED", "This promotion has expired.");
+            if (
+                promo.MaxRedemptions.HasValue
+                && promo.CurrentRedemptions >= promo.MaxRedemptions.Value
+            )
+                return Error.Validation(
+                    "PROMO_LIMIT_REACHED",
+                    "Promotion redemption limit reached."
+                );
+            if (promo.ApplicableCycle.HasValue)
+            {
+                var subBillingCycle = request.NewType switch
+                {
+                    SubscriptionType.Monthly => BillingCycle.Monthly,
+                    SubscriptionType.Yearly => BillingCycle.Yearly,
+                    SubscriptionType.Lifetime => BillingCycle.Lifetime,
+                    _ => (BillingCycle?)null,
+                };
+                if (subBillingCycle != promo.ApplicableCycle.Value)
+                    return Error.Validation(
+                        "PROMO_CYCLE_MISMATCH",
+                        $"This promotion only applies to {promo.ApplicableCycle} subscriptions."
+                    );
+            }
+
+            if (promo.FirstTimeOnly) // B8: single query for both checks
+            {
+                var promoHistory = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+
+                if (promo.FirstTimeOnly)
+                {
+                    var hasPriorSub = promoHistory.Any(s => s.EditionId == newEditionId);
+                    if (hasPriorSub)
+                        return Error.Validation(
+                            "PROMO_FIRST_TIME_ONLY",
+                            "This promotion is only available for first-time subscribers to this edition."
+                        );
+                }
+
+                var alreadyUsed = promoHistory.Any(s => s.AppliedPromotionId == promo.Id);
+                if (alreadyUsed)
+                    return Error.Validation(
+                        "PROMO_ALREADY_USED",
+                        "This promotion has already been used on this tenant."
+                    );
+            }
+
+            // A2: Calculate discount â€ convert FixedAmount from promo currency to subscription currency
+            if (promo.Type == PromotionType.Percentage)
+            {
+                promoDiscount = pricing.TotalAmount * (promo.DiscountValue / 100m);
+            }
+            else // FixedAmount
+            {
+                var promoAmount = promo.DiscountValue;
+                if (
+                    promo.DiscountCurrency.HasValue
+                    && promo.DiscountCurrency.Value != pricing.Currency
+                )
+                {
+                    promoAmount = await _currencyExchange.ConvertAsync(
+                        promo.DiscountValue,
+                        promo.DiscountCurrency.Value,
+                        pricing.Currency
+                    );
+                }
+                promoDiscount = Math.Min(promoAmount, pricing.TotalAmount);
+            }
+
+            promoDiscount = Math.Round(promoDiscount, 2);
+            appliedPromoId = promo.Id;
+            appliedPromotionName = promo.Name;
+            promo.CurrentRedemptions++;
+        }
+
+        var newSubscription = new TenantSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EditionId = newEditionId,
+            Type = request.NewType,
+            Status = request.NewType switch
+            {
+                SubscriptionType.Trial => SubscriptionStatus.Trialing,
+                // Free editions (zero amount) are immediately Active
+                _ when pricing.TotalAmount <= 0 => SubscriptionStatus.Active,
+                // Paid plans require payment confirmation before activation
+                _ => SubscriptionStatus.PendingPayment,
+            },
+            StartDate = DateTime.UtcNow,
+            EndDate = calculatedEndDate,
+            TrialEndsAt = request.NewType == SubscriptionType.Trial ? calculatedEndDate : null,
+            GracePeriodEndsAt =
+                calculatedEndDate.HasValue && newEdition.GracePeriodDays > 0
+                    ? calculatedEndDate.Value.AddDays(newEdition.GracePeriodDays)
+                    : null,
+            IsActive = request.NewType == SubscriptionType.Trial || pricing.TotalAmount <= 0,
+            // Ã¢â€â‚¬Ã¢â€â‚¬ Pricing fields Ã¢â€â‚¬Ã¢â€â‚¬
+            Currency = pricing.Currency,
+            BaseAmount = pricing.BaseAmount,
+            AdjustmentAmount = pricing.AdjustmentAmount,
+            TotalAmount = pricing.TotalAmount - promoDiscount,
+            TotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd),
+            ExchangeRateToUsd = pricing.ExchangeRateToUsd,
+            // Ã¢â€â‚¬Ã¢â€â‚¬ Promotion tracking Ã¢â€â‚¬Ã¢â€â‚¬
+            AppliedPromotionId = appliedPromoId,
+            AppliedPromoCode = promo?.PromoCode,
+            AppliedPromotionName = appliedPromotionName,
+            PromotionDiscount = promoDiscount,
+            // A1: Track when promo expires (based on DurationDays)
+            PromotionExpiresAt =
+                promo != null && promo.DurationDays > 0
+                    ? DateTime.UtcNow.AddDays(promo.DurationDays)
+                    : null,
+            ExpiryBehavior = request.ExpiryBehavior, // G3: use caller-specified expiry behavior
+        };
+
+        await _subscriptionRepo.AddAsync(newSubscription, ct);
+
+        // Capture trial snapshot for overflow detection on trial expiry
+        if (request.NewType == SubscriptionType.Trial)
+        {
+            var snapshot = new TrialSnapshot
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = newSubscription.Id,
+                TenantId = tenantId,
+                AdminCount = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+                RoleCount = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
+                SubTenantCount = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
+                UserGroupCount = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),
+                CapturedAt = DateTime.UtcNow,
+            };
+            await _snapshotRepo.AddAsync(snapshot, ct);
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        // Invalidate feature cache
+        _featureCache.InvalidateTenant(tenantId);
+
+        // Publish event to sync permissions â€ ONLY if subscription is immediately active
+        // PendingPayment subscriptions will get their permissions granted via webhook after payment
+        var effectiveFeatures = new Dictionary<string, string>();
+        if (newSubscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
+        {
+            var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEdition.Id, ct);
+            var editionFeatures = newEditionWithFeatures?.Features ?? new List<EditionFeature>();
+            foreach (var ef in editionFeatures)
+            {
+                if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                    effectiveFeatures[ef.Feature.Name] = ef.Value;
+            }
+
+            await _publisher.Publish(
+                new DomainEventNotification<SubscriptionChangedEvent>(
+                    new SubscriptionChangedEvent(
+                        TenantId: tenantId,
+                        EditionId: newEdition.Id,
+                        EditionName: newEdition.Name,
+                        EndDate: newSubscription.EndDate,
+                        EffectiveFeatures: effectiveFeatures,
+                        AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                        BundleExpansions: null
+                    )
+                ),
+                ct
+            );
+        }
+
+        // If there was no active subscription (reassigning after cancel/expiry),
+        // publish a Resume event to reactivate the tenant and all its admins
+        // C-1 FIX: ONLY if the new subscription is immediately active (not PendingPayment)
+        if (
+            currentBase == null
+            && newSubscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing
+        )
+        {
+            await _publisher.Publish(
+                new DomainEventNotification<SubscriptionResumedEvent>(
+                    new SubscriptionResumedEvent(TenantId: tenantId)
+                ),
+                ct
+            );
+        }
+
+        // Provision QuotaCounter rows based on new edition features and AdminPoolMode
+        await _quotaProvisioner.ProvisionAsync(tenantId, effectiveFeatures, parentTenantId, ct);
+
+        return Result.Success();
+    }
+}
+

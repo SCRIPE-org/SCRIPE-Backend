@@ -1,0 +1,105 @@
+﻿using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.UserGroup;
+
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// CREATE
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGroupCommand, string>
+{
+    private readonly IUserGroupRepository _repo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ITenantQuotaService _quotaService;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _l;
+
+    public CreateUserGroupCommandHandler(
+        IUserGroupRepository repo,
+        IIdentityUnitOfWork unitOfWork,
+        ITenantQuotaService quotaService,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
+    )
+    {
+        _repo = repo;
+        _unitOfWork = unitOfWork;
+        _quotaService = quotaService;
+        _idEncryption = idEncryption;
+        _l = localizer;
+    }
+
+    public async Task<Result<string>> Handle(CreateUserGroupCommand request, CancellationToken ct)
+    {
+        // TenantId is optional â€” null means a system-level group (like system roles)
+        Guid? tenantId = request.TenantId;
+
+        if (await _repo.CodeExistsInTenantAsync(request.Code, tenantId, ct: ct))
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["entity.alreadyExists", new { entity = "Code" }]
+            );
+        }
+
+        // ===== QUOTA CHECK + CREATE =====
+        try
+        {
+            await _unitOfWork.BeginTransactionAsync(ct);
+
+            if (tenantId.HasValue)
+            {
+                var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, ct);
+                if (quotaResult.IsFailure)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Error.Validation(quotaResult.Error.Message);
+                }
+            }
+
+            var group = new Identity.Domain.Entities.UserGroup
+            {
+                Id = Guid.NewGuid(),
+                NameEn = request.NameEn,
+                NameAr = request.NameAr,
+                Code = request.Code,
+                DescriptionEn = request.DescriptionEn,
+                DescriptionAr = request.DescriptionAr,
+                TenantId = tenantId,
+                IsActive = true,
+            };
+
+            await _repo.AddAsync(group, ct);
+
+            // Process roles
+            if (request.RoleIds != null && request.RoleIds.Count > 0)
+            {
+                var roleIds = request
+                    .RoleIds.Select(id => _idEncryption.Decrypt(id))
+                    .Where(id => id != Guid.Empty)
+                    .ToList();
+                await _repo.SetRolesAsync(group.Id, roleIds, ct);
+            }
+
+            await _unitOfWork.CommitTransactionAsync(ct);
+
+            // Notify quota counter system of the new user group
+            if (tenantId.HasValue)
+                await _quotaService.OnResourceCreatedAsync(tenantId.Value, "usergroup", ct);
+
+            return _idEncryption.Encrypt(group.Id);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(ct);
+            throw;
+        }
+    }
+}

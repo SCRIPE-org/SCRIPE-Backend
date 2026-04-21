@@ -1,0 +1,78 @@
+﻿using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Queries;
+
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// GET USER SUBSCRIPTION BY ID
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+public sealed class GetUserSubscriptionByIdQueryHandler
+    : IQueryHandler<GetUserSubscriptionByIdQuery, UserSubscriptionResponse>
+{
+    private readonly IUserSubscriptionRepository _subs;
+    private readonly IIdEncryptionService _enc;
+    private readonly ILocalizer _l;
+
+    public GetUserSubscriptionByIdQueryHandler(
+        IUserSubscriptionRepository subs,
+        IIdEncryptionService enc,
+        ILocalizer localizer
+    )
+    {
+        _subs = subs;
+        _enc = enc;
+        _l = localizer;
+    }
+
+    public async Task<Result<UserSubscriptionResponse>> Handle(
+        GetUserSubscriptionByIdQuery request,
+        CancellationToken ct
+    )
+    {
+        var id = _enc.Decrypt(request.Id);
+        var tenantId = _enc.Decrypt(request.TenantId);
+
+        var sub = await _subs.GetByIdAsync(id, ct);
+        if (sub == null || sub.TenantId != tenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        return MapToResponse(sub);
+    }
+
+    private UserSubscriptionResponse MapToResponse(UserSubscription sub) =>
+        new(
+            Id: _enc.Encrypt(sub.Id),
+            UserId: _enc.Encrypt(sub.UserId),
+            TenantId: _enc.Encrypt(sub.TenantId),
+            TenantPlanId: _enc.Encrypt(sub.TenantPlanId),
+            PlanName: sub.TenantPlan?.Name ?? string.Empty,
+            Status: sub.Status.ToString(),
+            StartedAt: sub.StartedAt,
+            ExpiresAt: sub.ExpiresAt,
+            CancelledAt: sub.CancelledAt,
+            TrialEndsAt: sub.TrialEndsAt,
+            IsAutoRenew: sub.IsAutoRenew,
+            IsActive: sub.IsActive,
+            IsExpiringSoon: sub.IsExpiringSoon,
+            DaysRemaining: sub.DaysRemaining,
+            ExternalRef: sub.ExternalRef,
+            Notes: sub.Notes,
+            TenantPlanVersionNumber: sub.TenantPlanVersionNumber,
+            PromotionId: sub.PromotionId != null ? _enc.Encrypt(sub.PromotionId.Value) : null,
+            PromotionCode: sub.PromotionCode,
+            DiscountAmount: sub.DiscountAmount,
+            OriginalPrice: sub.OriginalPrice,
+            PaymentMethod: sub.PaymentMethod,
+            IsSelfService: sub.IsSelfService,
+            GracePeriodEndsAt: sub.GracePeriodEndsAt,
+            CreatedAt: sub.CreatedAt,
+            UpdatedAt: sub.ModifiedAt
+        );
+}

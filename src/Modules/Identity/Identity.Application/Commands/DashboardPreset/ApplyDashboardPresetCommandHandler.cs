@@ -1,0 +1,88 @@
+﻿using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Tenant;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using System.Text.RegularExpressions;
+
+namespace Identity.Application.Commands.DashboardPreset;
+
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// APPLY DASHBOARD PRESET TO CURRENT TENANT
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+public sealed class ApplyDashboardPresetCommandHandler
+    : ICommandHandler<ApplyDashboardPresetCommand>
+{
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public ApplyDashboardPresetCommandHandler(
+        ICustomizationRepository customizationRepo,
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _customizationRepo = customizationRepo;
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(ApplyDashboardPresetCommand request, CancellationToken ct)
+    {
+        var presetId = _idEncryption.Decrypt(request.PresetId);
+        if (presetId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("preset") }]);
+
+        var preset = await _customizationRepo.GetDashboardPresetByIdAsync(presetId, ct);
+        if (preset == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("preset"));
+
+        if (string.IsNullOrEmpty(preset.ThemeDataJson))
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["dashboardPreset.emptyTheme"] ?? "This preset has no theme data to apply.");
+
+        var tenantId = _currentUser.TenantId;
+
+        if (tenantId.HasValue)
+        {
+            // Verify the preset is visible to this tenant
+            if (!preset.IsSystem && preset.TenantId != tenantId)
+                return Error.Forbidden(ErrorCodes.Forbidden,
+                    _l["dashboardPreset.notVisible"] ?? "This preset is not available to your tenant.");
+
+            var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
+            if (tenant?.Settings == null)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
+            // Copy-on-apply: snapshot the preset's theme data into tenant settings
+            tenant.Settings.DashboardThemeJson = preset.ThemeDataJson;
+            _tenantRepository.Update(tenant);
+        }
+        else
+        {
+            // System admin â€” apply to system-level defaults
+            var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
+                      ?? new SystemSettings { Id = Guid.NewGuid() };
+            sys.DashboardThemeJson = preset.ThemeDataJson;
+            await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}

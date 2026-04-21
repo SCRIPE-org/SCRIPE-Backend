@@ -1,0 +1,68 @@
+﻿using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Tenant;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using System.Text.RegularExpressions;
+
+namespace Identity.Application.Commands.DashboardPreset;
+
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// DELETE DASHBOARD PRESET (tenant-owned only)
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+public sealed class DeleteDashboardPresetCommandHandler
+    : ICommandHandler<DeleteDashboardPresetCommand>
+{
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public DeleteDashboardPresetCommandHandler(
+        ICustomizationRepository customizationRepo,
+        IIdEncryptionService idEncryption,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _customizationRepo = customizationRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(DeleteDashboardPresetCommand request, CancellationToken ct)
+    {
+        var presetId = _idEncryption.Decrypt(request.PresetId);
+        if (presetId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("preset") }]);
+
+        var preset = await _customizationRepo.GetDashboardPresetByIdAsync(presetId, ct);
+        if (preset == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("preset"));
+
+        // Cannot delete system presets
+        if (preset.IsSystem)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["dashboardPreset.cannotDeleteSystem"] ?? "System presets cannot be deleted.");
+
+        // Only the owning tenant can delete
+        var tenantId = _currentUser.TenantId;
+        if (preset.TenantId != tenantId)
+            return Error.Forbidden(ErrorCodes.Forbidden,
+                _l["dashboardPreset.notOwner"] ?? "You can only delete presets you own.");
+
+        _customizationRepo.DeleteDashboardPreset(preset);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

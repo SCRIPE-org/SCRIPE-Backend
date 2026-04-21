@@ -1,0 +1,73 @@
+﻿using System.Security.Cryptography;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.DTOs;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace Core.Application.Features.Webhooks.Commands;
+
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+//  REPLAY SINGLE DEAD LETTER
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+public sealed class ReplayDeadLetterCommandHandler
+    : ICommandHandler<ReplayDeadLetterCommand>
+{
+    private readonly IWebhookRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+    private readonly ILogger<ReplayDeadLetterCommandHandler> _logger;
+
+    public ReplayDeadLetterCommandHandler(
+        IWebhookRepository repo,
+        IUnitOfWork uow,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
+        ILocalizer localizer,
+        ILogger<ReplayDeadLetterCommandHandler> logger
+    )
+    {
+        _repo = repo;
+        _uow = uow;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _l = localizer;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(ReplayDeadLetterCommand request, CancellationToken ct)
+    {
+        var logId = _idEncryption.TryDecrypt(request.LogId);
+        if (logId is null)
+            return Result.Failure(new Error("Webhook.InvalidId", "Invalid delivery log ID."));
+
+        var log = await _repo.GetDeliveryLogByIdAsync(logId.Value, ct);
+        if (log is null)
+            return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
+
+        // Tenant isolation: verify the parent subscription belongs to the caller
+        var sub = await _repo.GetByIdAsync(log.SubscriptionId, ct);
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+            return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
+
+        if (log.Status != Core.Domain.Enums.DeliveryStatus.DeadLettered)
+            return Result.Failure(new Error("Webhook.NotDeadLettered", "Only dead-lettered deliveries can be replayed."));
+
+        log.Status = Core.Domain.Enums.DeliveryStatus.Retrying;
+        log.NextRetryAt = DateTime.UtcNow;
+        log.AttemptNumber = 0; // Reset attempt counter for replay
+
+        await _repo.UpdateDeliveryLogAsync(log, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Dead-lettered delivery {LogId} queued for replay", log.Id);
+        return Result.Success();
+    }
+}

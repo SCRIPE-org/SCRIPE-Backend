@@ -1,0 +1,104 @@
+﻿using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Queries;
+
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// GET TENANT PLAN BY ID
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+public sealed class GetTenantPlanByIdQueryHandler
+    : IQueryHandler<GetTenantPlanByIdQuery, TenantPlanResponse>
+{
+    private readonly ITenantPlanRepository _plans;
+    private readonly IUserSubscriptionRepository _subs;
+    private readonly IIdEncryptionService _enc;
+    private readonly ILocalizer _l;
+
+    public GetTenantPlanByIdQueryHandler(
+        ITenantPlanRepository plans,
+        IUserSubscriptionRepository subs,
+        IIdEncryptionService enc,
+        ILocalizer localizer
+    )
+    {
+        _plans = plans;
+        _subs = subs;
+        _enc = enc;
+        _l = localizer;
+    }
+
+    public async Task<Result<TenantPlanResponse>> Handle(
+        GetTenantPlanByIdQuery request,
+        CancellationToken ct
+    )
+    {
+        var id = _enc.Decrypt(request.Id);
+        var tenantId = _enc.Decrypt(request.TenantId);
+
+        var plan = await _plans.GetWithFeaturesAsync(id, ct);
+        if (plan == null || plan.TenantId != tenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
+
+        var activeCount = await _subs.CountActiveByPlanAsync(id, ct);
+
+        return MapToResponse(plan, activeCount);
+    }
+
+    private TenantPlanResponse MapToResponse(TenantPlan plan, int activeCount) =>
+        new(
+            Id: _enc.Encrypt(plan.Id),
+            TenantId: _enc.Encrypt(plan.TenantId),
+            Name: plan.Name,
+            DisplayNameEn: plan.DisplayNameEn,
+            DisplayNameAr: plan.DisplayNameAr,
+            Description: plan.Description,
+            Tagline: plan.Tagline,
+            Status: plan.Status.ToString(),
+            IsActive: plan.IsActive,
+            IsPublic: plan.IsPublic,
+            IsRetired: plan.IsRetired,
+            SortOrder: plan.SortOrder,
+            BadgeText: plan.BadgeText,
+            Color: plan.Color,
+            IconName: plan.IconName,
+            MaxSubscribers: plan.MaxSubscribers,
+            MaxUsers: plan.MaxUsers,
+            AllowMonthly: plan.AllowMonthly,
+            AllowYearly: plan.AllowYearly,
+            AllowLifetime: plan.AllowLifetime,
+            AllowTrial: plan.AllowTrial,
+            IsSelfServiceEnabled: plan.IsSelfServiceEnabled,
+            IsContactSalesOnly: plan.IsContactSalesOnly,
+            TrialDays: plan.TrialDays,
+            GracePeriodDays: plan.GracePeriodDays,
+            FallbackPlanId: plan.FallbackPlanId != null ? _enc.Encrypt(plan.FallbackPlanId.Value) : null,
+            TierLevel: plan.TierLevel,
+            CurrentVersion: plan.CurrentVersion,
+            ActiveSubscriberCount: activeCount,
+            CreatedAt: plan.CreatedAt,
+            UpdatedAt: plan.ModifiedAt,
+            Features: plan.Features.Select(f => new TenantPlanFeatureResponse(
+                Id: _enc.Encrypt(f.Id),
+                FeatureDefinitionId: _enc.Encrypt(f.TenantFeatureDefinitionId),
+                Key: f.TenantFeatureDefinition?.Key ?? string.Empty,
+                Value: f.Value,
+                ValueType: f.TenantFeatureDefinition?.ValueType.ToString() ?? "Boolean",
+                DisplayNameEn: f.TenantFeatureDefinition?.DisplayNameEn,
+                DisplayNameAr: f.TenantFeatureDefinition?.DisplayNameAr,
+                Category: f.TenantFeatureDefinition?.Category
+            )).ToList(),
+            Prices: plan.Prices.Select(p => new TenantPlanPriceResponse(
+                Id: _enc.Encrypt(p.Id),
+                Currency: p.Currency,
+                BillingCycle: p.BillingCycle.ToString(),
+                Amount: p.Amount
+            )).ToList()
+        );
+}

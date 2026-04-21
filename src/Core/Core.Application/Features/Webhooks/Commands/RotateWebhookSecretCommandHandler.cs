@@ -1,0 +1,84 @@
+﻿using System.Security.Cryptography;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.DTOs;
+using Core.Application.Localization;
+using Core.Application.Messaging;
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace Core.Application.Features.Webhooks.Commands;
+
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+//  ROTATE SECRET
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+public sealed class RotateWebhookSecretCommandHandler
+    : ICommandHandler<RotateWebhookSecretCommand, WebhookSubscriptionResponse>
+{
+    private readonly IWebhookRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+    private readonly ILogger<RotateWebhookSecretCommandHandler> _logger;
+
+    public RotateWebhookSecretCommandHandler(
+        IWebhookRepository repo,
+        IUnitOfWork uow,
+        IIdEncryptionService idEncryption,
+        ICurrentUser currentUser,
+        ILocalizer localizer,
+        ILogger<RotateWebhookSecretCommandHandler> logger
+    )
+    {
+        _repo = repo;
+        _uow = uow;
+        _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _l = localizer;
+        _logger = logger;
+    }
+
+    public async Task<Result<WebhookSubscriptionResponse>> Handle(
+        RotateWebhookSecretCommand request,
+        CancellationToken ct
+    )
+    {
+        var id = _idEncryption.TryDecrypt(request.Id);
+        if (id is null)
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.InvalidId", "Invalid webhook ID.")
+            );
+
+        var sub = await _repo.GetByIdAsync(id.Value, ct);
+        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.NotFound", _l.NotFound("webhook"))
+            );
+
+        // Move current secret to previous (24h grace period)
+        sub.PreviousSecret = sub.Secret;
+        sub.PreviousSecretExpiresAt = DateTime.UtcNow.AddHours(24);
+
+        // Generate new 64-char hex secret
+        var newSecretBytes = RandomNumberGenerator.GetBytes(32);
+        sub.Secret = Convert.ToHexString(newSecretBytes).ToLowerInvariant();
+
+        await _repo.UpdateAsync(sub, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Webhook {Id} secret rotated. Old secret valid until {ExpiresAt}",
+            sub.Id,
+            sub.PreviousSecretExpiresAt
+        );
+
+        // Return with FULL secret visible (user needs the new secret)
+        return Result.Success(
+            CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(sub, _idEncryption)
+        );
+    }
+}
