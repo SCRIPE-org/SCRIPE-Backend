@@ -51,6 +51,10 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<TenantPlanVersion> TenantPlanVersions => Set<TenantPlanVersion>();
     public DbSet<TenantPlanPromotion> TenantPlanPromotions => Set<TenantPlanPromotion>();
 
+    // ── Stripe Connect ──
+    public DbSet<TenantStripeAccount> TenantStripeAccounts => Set<TenantStripeAccount>();
+    public DbSet<PlatformCommission> PlatformCommissions => Set<PlatformCommission>();
+    public DbSet<ConnectPlatformSettings> ConnectPlatformSettings => Set<ConnectPlatformSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,0 +1,151 @@
+using Core.Application.Common;
+using Core.Application.Messaging;
+
+namespace Entitlements.Application.Queries;
+
+// ──────────────────────────────────────────────────────────────────
+// STRIPE CONNECT QUERIES
+// ──────────────────────────────────────────────────────────────────
+
+/// <summary>Get a tenant's Stripe Connect account status.</summary>
+public sealed record GetConnectAccountQuery(string TenantId)
+    : IQuery<ConnectAccountResponse>;
+
+/// <summary>Get paginated list of all Connect accounts (platform admin).</summary>
+public sealed record GetConnectAccountsQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? Status = null
+) : IQuery<PagedResult<ConnectAccountListResponse>>;
+
+/// <summary>Get the Stripe Express dashboard URL for a tenant.</summary>
+public sealed record GetConnectDashboardLinkQuery(string TenantId)
+    : IQuery<string>;
+
+/// <summary>Get paginated commissions for a specific tenant.</summary>
+public sealed record GetTenantCommissionsQuery(
+    string TenantId,
+    int Page = 1,
+    int PageSize = 20,
+    string? Status = null,
+    DateTime? FromDate = null,
+    DateTime? ToDate = null
+) : IQuery<PagedResult<CommissionResponse>>;
+
+/// <summary>Get paginated commissions across all tenants (platform dashboard).</summary>
+public sealed record GetAllCommissionsQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Status = null,
+    DateTime? FromDate = null,
+    DateTime? ToDate = null
+) : IQuery<PagedResult<CommissionResponse>>;
+
+/// <summary>Get platform-wide commission dashboard stats.</summary>
+public sealed record GetCommissionDashboardQuery()
+    : IQuery<CommissionDashboardResponse>;
+
+/// <summary>Get commission trends for charting (daily aggregates).</summary>
+public sealed record GetCommissionTrendsQuery(
+    int Days = 30,
+    string? TenantId = null
+) : IQuery<IReadOnlyList<CommissionTrendPoint>>;
+
+/// <summary>Get top revenue-generating tenants.</summary>
+public sealed record GetTopTenantsQuery(
+    int Top = 10,
+    DateTime? FromDate = null
+) : IQuery<IReadOnlyList<TopTenantResponse>>;
+
+/// <summary>Get payout history for a specific tenant.</summary>
+public sealed record GetTenantPayoutsQuery(
+    string TenantId,
+    int Page = 1,
+    int PageSize = 20
+) : IQuery<PayoutHistoryResponse>;
+
+// ──────────────────────────────────────────────────────────────────
+// RESPONSE DTOs
+// ──────────────────────────────────────────────────────────────────
+
+public sealed record ConnectAccountResponse(
+    string Id,
+    string TenantId,
+    string StripeAccountId,
+    string AccountType,
+    string OnboardingStatus,
+    bool ChargesEnabled,
+    bool PayoutsEnabled,
+    DateTime? OnboardingCompletedAt,
+    string? DisabledReason,
+    string? DefaultCurrency,
+    string? Country,
+    decimal? CommissionRate,
+    int PayoutDelayDays,
+    DateTime? LastPayoutAt,
+    decimal TotalPayoutsAmount,
+    int TotalPayoutsCount,
+    bool IsFullyOnboarded,
+    decimal EffectiveCommissionRate
+);
+
+public sealed record ConnectAccountListResponse(
+    string Id,
+    string TenantId,
+    string StripeAccountId,
+    string OnboardingStatus,
+    bool ChargesEnabled,
+    bool PayoutsEnabled,
+    string? Country,
+    decimal EffectiveCommissionRate,
+    decimal TotalPayoutsAmount,
+    DateTime CreatedAt
+);
+
+public sealed record CommissionResponse(
+    string Id,
+    string TenantId,
+    string UserSubscriptionId,
+    string StripePaymentIntentId,
+    decimal GrossAmount,
+    decimal CommissionAmount,
+    decimal CommissionRate,
+    decimal NetAmount,
+    string Currency,
+    string Status,
+    DateTime? CollectedAt,
+    DateTime? RefundedAt,
+    decimal? RefundedAmount,
+    DateTime CreatedAt
+);
+
+public sealed record CommissionDashboardResponse(
+    decimal TotalCommission,
+    decimal TotalRefunded,
+    decimal NetCommission,
+    int TotalTransactions,
+    int ActiveTenants,
+    decimal GlobalCommissionRate,
+    IReadOnlyList<CommissionTrendPoint> RecentTrends
+);
+
+public sealed record CommissionTrendPoint(
+    DateTime Date,
+    decimal Amount,
+    int Count
+);
+
+public sealed record TopTenantResponse(
+    string TenantId,
+    decimal TotalCommission,
+    int TransactionCount
+);
+
+public sealed record PayoutHistoryResponse(
+    string TenantId,
+    decimal TotalPayoutsAmount,
+    int TotalPayoutsCount,
+    DateTime? LastPayoutAt,
+    IReadOnlyList<CommissionResponse> RecentCommissions
+);

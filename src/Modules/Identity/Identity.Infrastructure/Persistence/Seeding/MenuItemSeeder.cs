@@ -350,6 +350,34 @@ public static class MenuItemSeeder
                 RequiresTenantContext = true, // Feature definitions are tenant-scoped
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "stripe-connect",
+                NameEn = "Stripe Connect",
+                NameAr = "Stripe Connect",
+                Href = "/entitlements/stripe-connect",
+                Icon = "CreditCard",
+                Order = 8,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "stripe_connect",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "commissions-dashboard",
+                NameEn = "Commission Dashboard",
+                NameAr = "لوحة العمولات",
+                Href = "/entitlements/commissions",
+                Icon = "BarChart3",
+                Order = 9,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "commissions",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),

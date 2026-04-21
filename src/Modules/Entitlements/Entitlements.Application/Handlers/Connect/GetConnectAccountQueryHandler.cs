@@ -1,0 +1,101 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Queries;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Handlers.Connect;
+
+/// <summary>
+/// Returns the Stripe Connect account status for a tenant.
+/// </summary>
+public sealed class GetConnectAccountQueryHandler
+    : IQueryHandler<GetConnectAccountQuery, ConnectAccountResponse>
+{
+    private readonly ITenantStripeAccountRepository _accountRepo;
+    private readonly IStripeConnectService _connectService;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEditionRepository _editionRepo;
+    private readonly ISubscriptionRepository _subscriptionRepo;
+
+    public GetConnectAccountQueryHandler(
+        ITenantStripeAccountRepository accountRepo,
+        IStripeConnectService connectService,
+        IIdEncryptionService idEncryption,
+        IEditionRepository editionRepo,
+        ISubscriptionRepository subscriptionRepo
+    )
+    {
+        _accountRepo = accountRepo;
+        _connectService = connectService;
+        _idEncryption = idEncryption;
+        _editionRepo = editionRepo;
+        _subscriptionRepo = subscriptionRepo;
+    }
+
+    public async Task<Result<ConnectAccountResponse>> Handle(
+        GetConnectAccountQuery request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.Validation("Invalid tenant ID.");
+
+        var account = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
+        if (account == null)
+            return Error.NotFound("Stripe Connect account not found for this tenant.");
+
+        var effectiveRate = await ResolveCommissionRate(account, tenantId, ct);
+
+        return new ConnectAccountResponse(
+            Id: _idEncryption.Encrypt(account.Id),
+            TenantId: _idEncryption.Encrypt(account.TenantId),
+            StripeAccountId: account.StripeAccountId,
+            AccountType: account.AccountType.ToString(),
+            OnboardingStatus: account.OnboardingStatus.ToString(),
+            ChargesEnabled: account.ChargesEnabled,
+            PayoutsEnabled: account.PayoutsEnabled,
+            OnboardingCompletedAt: account.OnboardingCompletedAt,
+            DisabledReason: account.DisabledReason,
+            DefaultCurrency: account.DefaultCurrency,
+            Country: account.Country,
+            CommissionRate: account.CommissionRate,
+            PayoutDelayDays: account.PayoutDelayDays,
+            LastPayoutAt: account.LastPayoutAt,
+            TotalPayoutsAmount: account.TotalPayoutsAmount,
+            TotalPayoutsCount: account.TotalPayoutsCount,
+            IsFullyOnboarded: account.IsFullyOnboarded,
+            EffectiveCommissionRate: effectiveRate
+        );
+    }
+
+    /// <summary>
+    /// Resolves the effective commission rate using the 3-level hierarchy:
+    /// TenantOverride → EditionRate → GlobalDefault
+    /// </summary>
+    private async Task<decimal> ResolveCommissionRate(
+        TenantStripeAccount account,
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        // Level 1: Tenant override
+        if (account.CommissionRate.HasValue)
+            return account.CommissionRate.Value;
+
+        // Level 2: Edition-level rate
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription != null)
+        {
+            var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+            if (edition?.ConnectCommissionRate.HasValue == true)
+                return edition.ConnectCommissionRate.Value;
+        }
+
+        // Level 3: Global default
+        return _connectService.GetDefaultCommissionRate();
+    }
+}

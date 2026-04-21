@@ -1488,6 +1488,74 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.UserSubscriptions.Enabled"
             ),
+            // ═══ STRIPE CONNECT MANAGEMENT (4 permissions) ═══
+            P(
+                "stripe_connect",
+                "view",
+                "View Stripe Connect accounts, onboarding status, and commission rates for tenants.",
+                "عرض حسابات Stripe Connect وحالة التسجيل ومعدلات العمولة للمستأجرين.",
+                "Stripe Connect",
+                "View Connect Accounts",
+                "عرض حسابات Connect",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
+            P(
+                "stripe_connect",
+                "create",
+                "Create Stripe Connect Express accounts for tenants and initiate onboarding.",
+                "إنشاء حسابات Stripe Connect Express للمستأجرين وبدء عملية التسجيل.",
+                "Stripe Connect",
+                "Create Connect Account",
+                "إنشاء حساب Connect",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
+            P(
+                "stripe_connect",
+                "update",
+                "Update Connect account settings, commission rates, and refresh onboarding links.",
+                "تحديث إعدادات حساب Connect ومعدلات العمولة وتحديث روابط التسجيل.",
+                "Stripe Connect",
+                "Update Connect Account",
+                "تعديل حساب Connect",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
+            P(
+                "stripe_connect",
+                "delete",
+                "Deactivate or remove a Stripe Connect account from a tenant.",
+                "إلغاء تفعيل أو إزالة حساب Stripe Connect من مستأجر.",
+                "Stripe Connect",
+                "Delete Connect Account",
+                "حذف حساب Connect",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
+            // ═══ COMMISSION MANAGEMENT (2 permissions) ═══
+            P(
+                "commissions",
+                "view",
+                "View platform commission dashboard, trends, and per-tenant revenue analytics.",
+                "عرض لوحة تحكم عمولات المنصة والاتجاهات وتحليلات الإيرادات لكل مستأجر.",
+                "Commission Management",
+                "View Commissions",
+                "عرض العمولات",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
+            P(
+                "commissions",
+                "export",
+                "Export commission reports and financial data for accounting.",
+                "تصدير تقارير العمولات والبيانات المالية للمحاسبة.",
+                "Commission Management",
+                "Export Commissions",
+                "تصدير العمولات",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
         };
 
     // ── Helper ──

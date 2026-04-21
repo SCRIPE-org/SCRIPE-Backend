@@ -119,6 +119,16 @@ public class Edition : AuditableEntity<Guid>
     [Range(0, 365)]
     public int GracePeriodDays { get; set; } = 0;
 
+    // ── Stripe Connect ──
+
+    /// <summary>
+    /// Per-edition commission rate for Stripe Connect (0.00–1.00).
+    /// Null = use global default from appsettings.
+    /// Resolution chain: TenantOverride → EditionRate → GlobalDefault.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.Column(TypeName = "decimal(5,4)")]
+    public decimal? ConnectCommissionRate { get; set; }
+
     /// <summary>Current published version number. Starts at 1.</summary>
     public int CurrentVersion { get; set; } = 1;
 

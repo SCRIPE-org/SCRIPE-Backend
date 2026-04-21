@@ -663,3 +663,108 @@ public class UserSubscriptionConfiguration : IEntityTypeConfiguration<Entitlemen
         builder.Ignore(s => s.DaysRemaining);
     }
 }
+
+// ═══════════════════════════════════════════════════════════
+// Stripe Connect
+// ═══════════════════════════════════════════════════════════
+
+public class ConnectPlatformSettingsConfiguration : IEntityTypeConfiguration<ConnectPlatformSettings>
+{
+    public void Configure(EntityTypeBuilder<ConnectPlatformSettings> builder)
+    {
+        builder.ToTable("ConnectPlatformSettings");
+        builder.HasKey(s => s.Id);
+
+        builder.Property(s => s.GlobalCommissionRate).HasColumnType("decimal(5,4)");
+
+        // No complex indexes needed — singleton access is always by PK
+        builder.HasIndex(s => s.IsDeleted);
+
+        // NOTE: Initial seed is handled by EntitlementsStartupSeeder, not HasData.
+        // Using HasData for singletons can cause cross-entity ID conflicts in EF.
+    }
+}
+
+public class TenantStripeAccountConfiguration : IEntityTypeConfiguration<TenantStripeAccount>
+{
+    public void Configure(EntityTypeBuilder<TenantStripeAccount> builder)
+    {
+        builder.ToTable("TenantStripeAccounts");
+        builder.HasKey(a => a.Id);
+
+        // Core identity
+        builder.Property(a => a.StripeAccountId).HasMaxLength(255).IsRequired();
+        builder.Property(a => a.AccountType).HasConversion<string>().HasMaxLength(20);
+
+        // Onboarding
+        builder.Property(a => a.OnboardingStatus).HasConversion<string>().HasMaxLength(20);
+        builder.Property(a => a.DisabledReason).HasMaxLength(1000);
+
+        // Configuration
+        builder.Property(a => a.DefaultCurrency).HasMaxLength(3);
+        builder.Property(a => a.Country).HasMaxLength(2);
+        builder.Property(a => a.CommissionRate).HasColumnType("decimal(5,4)");
+
+        // Tracking
+        builder.Property(a => a.TotalPayoutsAmount).HasColumnType("decimal(18,2)");
+
+        // Unique constraints
+        builder.HasIndex(a => a.TenantId).IsUnique();
+        builder.HasIndex(a => a.StripeAccountId).IsUnique();
+
+        // Indexes
+        builder.HasIndex(a => a.OnboardingStatus);
+        builder.HasIndex(a => a.IsDeleted);
+
+        // Ignore computed
+        builder.Ignore(a => a.IsFullyOnboarded);
+    }
+}
+
+public class PlatformCommissionConfiguration : IEntityTypeConfiguration<PlatformCommission>
+{
+    public void Configure(EntityTypeBuilder<PlatformCommission> builder)
+    {
+        builder.ToTable("PlatformCommissions");
+        builder.HasKey(c => c.Id);
+
+        // Stripe IDs
+        builder.Property(c => c.StripePaymentIntentId).HasMaxLength(255).IsRequired();
+        builder.Property(c => c.StripeTransferId).HasMaxLength(255);
+        builder.Property(c => c.StripeChargeId).HasMaxLength(255);
+
+        // Financials
+        builder.Property(c => c.GrossAmount).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.CommissionAmount).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.CommissionRate).HasColumnType("decimal(5,4)");
+        builder.Property(c => c.NetAmount).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.Currency).HasMaxLength(3).IsRequired();
+        builder.Property(c => c.RefundedAmount).HasColumnType("decimal(18,2)");
+
+        // Status
+        builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(30);
+
+        // Indexes
+        builder.HasIndex(c => c.TenantId);
+        builder.HasIndex(c => c.UserSubscriptionId);
+        builder.HasIndex(c => c.StripePaymentIntentId).IsUnique();
+        builder.HasIndex(c => c.Status);
+        builder.HasIndex(c => c.IsDeleted);
+        builder.HasIndex(c => new { c.TenantId, c.CreatedAt }); // Commission dashboard queries
+
+        // Relationships
+        builder
+            .HasOne(c => c.UserSubscription)
+            .WithMany()
+            .HasForeignKey(c => c.UserSubscriptionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasOne(c => c.TenantStripeAccount)
+            .WithMany()
+            .HasForeignKey(c => c.TenantStripeAccountId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}
+

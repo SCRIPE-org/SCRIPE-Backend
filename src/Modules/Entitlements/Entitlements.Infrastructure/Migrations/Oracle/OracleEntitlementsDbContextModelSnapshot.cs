@@ -22,6 +22,69 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.ConnectPlatformSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<bool>("ConnectEnabled")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("CONNECTENABLED");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<int>("DefaultPayoutDelayDays")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("DEFAULTPAYOUTDELAYDAYS");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<decimal>("GlobalCommissionRate")
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("GLOBALCOMMISSIONRATE");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.ToTable("ConnectPlatformSettings", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.DunningNotification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -114,6 +177,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<bool>("AllowYearly")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ALLOWYEARLY");
+
+                    b.Property<decimal?>("ConnectCommissionRate")
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("CONNECTCOMMISSIONRATE");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1103,6 +1170,138 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("PaymentTransactions", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.PlatformCommission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime?>("CollectedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COLLECTEDAT");
+
+                    b.Property<decimal>("CommissionAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("COMMISSIONAMOUNT");
+
+                    b.Property<decimal>("CommissionRate")
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("COMMISSIONRATE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("CURRENCY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("GROSSAMOUNT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("NETAMOUNT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<decimal?>("RefundedAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("REFUNDEDAMOUNT");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("REFUNDEDAT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("NVARCHAR2(30)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<string>("StripeChargeId")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPECHARGEID");
+
+                    b.Property<string>("StripePaymentIntentId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPEPAYMENTINTENTID");
+
+                    b.Property<string>("StripeTransferId")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPETRANSFERID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.Property<Guid?>("TenantStripeAccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTSTRIPEACCOUNTID");
+
+                    b.Property<Guid>("UserSubscriptionId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("USERSUBSCRIPTIONID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("StripePaymentIntentId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantStripeAccountId");
+
+                    b.HasIndex("UserSubscriptionId");
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.ToTable("PlatformCommissions", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.QuotaCounter", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1891,6 +2090,134 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("TenantPlanVersions", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantStripeAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("AccountType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("ACCOUNTTYPE");
+
+                    b.Property<bool>("ChargesEnabled")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("CHARGESENABLED");
+
+                    b.Property<decimal?>("CommissionRate")
+                        .HasColumnType("decimal(5,4)")
+                        .HasColumnName("COMMISSIONRATE");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("VARCHAR2(2)")
+                        .HasColumnName("COUNTRY");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<string>("DefaultCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("VARCHAR2(3)")
+                        .HasColumnName("DEFAULTCURRENCY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("DisabledReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("DISABLEDREASON");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<DateTime?>("LastPayoutAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LASTPAYOUTAT");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime?>("OnboardingCompletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("ONBOARDINGCOMPLETEDAT");
+
+                    b.Property<string>("OnboardingStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasColumnName("ONBOARDINGSTATUS");
+
+                    b.Property<int>("PayoutDelayDays")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PAYOUTDELAYDAYS");
+
+                    b.Property<bool>("PayoutsEnabled")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("PAYOUTSENABLED");
+
+                    b.Property<string>("StripeAccountId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("STRIPEACCOUNTID");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.Property<decimal>("TotalPayoutsAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("TOTALPAYOUTSAMOUNT");
+
+                    b.Property<int>("TotalPayoutsCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("TOTALPAYOUTSCOUNT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("OnboardingStatus");
+
+                    b.HasIndex("StripeAccountId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("TenantStripeAccounts", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantSubscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2512,6 +2839,24 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.PlatformCommission", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantStripeAccount", "TenantStripeAccount")
+                        .WithMany()
+                        .HasForeignKey("TenantStripeAccountId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Entitlements.Domain.Entities.UserSubscription", "UserSubscription")
+                        .WithMany()
+                        .HasForeignKey("UserSubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TenantStripeAccount");
+
+                    b.Navigation("UserSubscription");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantFeatureOverride", b =>

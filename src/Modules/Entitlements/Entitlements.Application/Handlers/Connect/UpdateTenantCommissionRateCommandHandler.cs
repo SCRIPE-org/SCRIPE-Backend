@@ -1,0 +1,70 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands;
+using Entitlements.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+
+namespace Entitlements.Application.Handlers.Connect;
+
+/// <summary>
+/// Updates per-tenant commission rate override.
+/// Null rate = clear override (fall through to edition/global default).
+/// </summary>
+public sealed class UpdateTenantCommissionRateCommandHandler
+    : ICommandHandler<UpdateTenantCommissionRateCommand>
+{
+    private readonly ITenantStripeAccountRepository _accountRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly ILogger<UpdateTenantCommissionRateCommandHandler> _logger;
+
+    public UpdateTenantCommissionRateCommandHandler(
+        ITenantStripeAccountRepository accountRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        ILogger<UpdateTenantCommissionRateCommandHandler> logger
+    )
+    {
+        _accountRepo = accountRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(
+        UpdateTenantCommissionRateCommand request,
+        CancellationToken ct
+    )
+    {
+        if (request.Rate.HasValue && (request.Rate.Value < 0 || request.Rate.Value > 1))
+            return Error.Validation("Commission rate must be between 0.00 and 1.00.");
+
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.Validation("Invalid tenant ID.");
+
+        // Use tracked query for mutation (base GetByIdAsync does NOT use AsNoTracking)
+        var existing = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
+        if (existing == null)
+            return Error.NotFound("Stripe Connect account not found for this tenant.");
+
+        // Re-fetch with tracking via base GetByIdAsync
+        var account = await _accountRepo.GetByIdAsync(existing.Id, ct);
+        if (account == null)
+            return Error.NotFound("Stripe Connect account not found.");
+
+        account.CommissionRate = request.Rate;
+        _accountRepo.Update(account);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Updated commission rate for Tenant {TenantId} to {Rate}",
+            tenantId,
+            request.Rate?.ToString("P2") ?? "default (cleared override)"
+        );
+
+        return Result.Success();
+    }
+}

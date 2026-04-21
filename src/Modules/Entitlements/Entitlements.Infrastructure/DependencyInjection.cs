@@ -69,6 +69,12 @@ public static class DependencyInjection
         services.AddScoped<IUserSubscriptionRepository, UserSubscriptionRepository>();
         services.AddScoped<ITenantFeatureDefinitionRepository, TenantFeatureDefinitionRepository>();
         services.AddScoped<ITenantPlanPromotionRepository, TenantPlanPromotionRepository>();
+
+        // ── Stripe Connect ──
+        services.AddScoped<ITenantStripeAccountRepository, TenantStripeAccountRepository>();
+        services.AddScoped<IPlatformCommissionRepository, PlatformCommissionRepository>();
+        services.AddScoped<IConnectPlatformSettingsRepository, ConnectPlatformSettingsRepository>();
+
         // UserFeatureChecker: Scoped — resolves Tier 2 feature access per request.
         // Replaces the Core NoOpUserFeatureChecker when Entitlements module is loaded.
         services.AddScoped<IUserFeatureChecker, UserFeatureCheckerService>();
@@ -135,6 +141,9 @@ public static class DependencyInjection
         // ── Payment Gateway ──
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
         services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+
+        // Stripe Connect service (Express account lifecycle)
+        services.AddScoped<IStripeConnectService, StripeConnectService>();
 
         // M-05: Set Stripe API key once at startup (thread-safe) instead of per-instance in constructor
         var stripeKey = configuration.GetSection(StripeSettings.SectionName)["SecretKey"];
