@@ -378,6 +378,21 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "payouts",
+                NameEn = "Payouts",
+                NameAr = "المدفوعات",
+                Href = "/entitlements/payouts",
+                Icon = "Landmark",
+                Order = 10,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "billing",
+                IsActive = true,
+                RequiresTenantContext = true, // Payouts are tenant-scoped
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),
