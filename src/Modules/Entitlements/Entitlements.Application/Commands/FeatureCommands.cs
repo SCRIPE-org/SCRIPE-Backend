@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Messaging;
 
@@ -12,9 +13,10 @@ public sealed record CreateFeatureCommand(
     string DefaultValue,
     string Module,
     string? Description
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
+    public string WebhookEventType => "feature.created";
 }
 
 /// <summary>
@@ -27,15 +29,17 @@ public sealed record UpdateFeatureCommand(
     string DefaultValue,
     string Module,
     string? Description
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
+    public string WebhookEventType => "feature.updated";
 }
 
 /// <summary>
 /// Delete a feature (soft delete)
 /// </summary>
-public sealed record DeleteFeatureCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteFeatureCommand(string Id) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
+    public string WebhookEventType => "feature.deleted";
 }

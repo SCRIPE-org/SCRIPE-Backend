@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.OAuthApplication;
@@ -22,7 +23,10 @@ public sealed record CreateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : ICommand<CreateOAuthApplicationResult>;
+) : ICommand<CreateOAuthApplicationResult>, IWebhookEmitter
+{
+    public string WebhookEventType => "oauth_app.created";
+}
 
 /// <summary>
 /// Result of CreateOAuthApplicationCommand — includes the generated client credentials.
@@ -53,19 +57,28 @@ public sealed record UpdateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "oauth_app.updated";
+}
 
 /// <summary>
 /// Delete an OAuth application.
 /// </summary>
-public sealed record DeleteOAuthApplicationCommand(string Id) : ICommand;
+public sealed record DeleteOAuthApplicationCommand(string Id) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "oauth_app.deleted";
+}
 
 /// <summary>
 /// Regenerate the client secret for a confidential OAuth application.
 /// Returns the client ID and new plain secret (shown once).
 /// </summary>
 public sealed record RegenerateOAuthSecretCommand(string Id)
-    : ICommand<RegenerateOAuthSecretResult>;
+    : ICommand<RegenerateOAuthSecretResult>, IWebhookEmitter
+{
+    public string WebhookEventType => "oauth_app.secret_regenerated";
+}
 
 /// <summary>
 /// Result of secret regeneration — matches frontend RegenerateSecretResultJson.

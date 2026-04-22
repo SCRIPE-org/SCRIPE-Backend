@@ -10,16 +10,19 @@ public sealed record SetFeatureOverrideCommand(
     string FeatureId,
     string Value,
     string? Reason
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
     public string RequiredFeatureName => "Entitlements.TenantOverrides.Enabled";
+    public string WebhookEventType => "tenant_feature.overridden";
 }
 
 /// <summary>Remove a feature override for a tenant.</summary>
 public sealed record RemoveFeatureOverrideCommand(string TenantId, string FeatureId)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
+    public string WebhookEventType => "tenant_feature.override_removed";
 }

@@ -43,14 +43,19 @@ public sealed record ChangeAdminPasswordCommand(
     string CurrentPassword,
     string NewPassword,
     string? TwoFactorCode = null
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "security.password_changed";
+}
 
 /// <summary>
 /// Reset admin password (by super admin)
 /// </summary>
 public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword)
     : ICommand,
-        IRequireFeature
+        IRequireFeature,
+        IWebhookEmitter
 {
     public string RequiredFeatureName => "Identity.Admins.ResetPassword.Enabled";
+    public string WebhookEventType => "security.password_reset_requested";
 }

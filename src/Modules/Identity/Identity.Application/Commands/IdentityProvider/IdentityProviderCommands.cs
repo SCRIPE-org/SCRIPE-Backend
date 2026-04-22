@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.IdentityProvider;
@@ -27,7 +28,10 @@ public sealed record CreateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int DisplayOrder
-) : ICommand<string>;
+) : ICommand<string>, IWebhookEmitter
+{
+    public string WebhookEventType => "identity_provider.created";
+}
 
 /// <summary>
 /// Update an existing identity provider (partial update).
@@ -55,12 +59,18 @@ public sealed record UpdateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int? DisplayOrder
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "identity_provider.updated";
+}
 
 /// <summary>
 /// Delete an identity provider.
 /// </summary>
-public sealed record DeleteIdentityProviderCommand(string Id) : ICommand;
+public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "identity_provider.deleted";
+}
 
 /// <summary>
 /// Test the connection to an identity provider's authority.

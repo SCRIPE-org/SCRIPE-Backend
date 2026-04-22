@@ -64,7 +64,10 @@ public sealed record UpdateTenantCommand(
 /// </summary>
 /// <param name="Id">Encrypted tenant ID</param>
 /// <param name="CascadeChildren">If true, soft delete all descendant tenants, their admins, and roles</param>
-public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand;
+public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "tenant.deleted";
+}
 
 /// <summary>
 /// Update a tenant's available permissions
@@ -74,7 +77,9 @@ public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false
 /// <param name="PermissionIds">List of encrypted permission IDs to assign</param>
 public sealed record UpdateTenantPermissionsCommand(string TenantId, List<string> PermissionIds)
     : ICommand,
-        IRequireFeature
+        IRequireFeature,
+        IWebhookEmitter
 {
     public string RequiredFeatureName => "Tenancy.PermissionCustomize.Enabled";
+    public string WebhookEventType => "tenant.permissions_updated";
 }

@@ -26,10 +26,11 @@ public sealed record CreateEditionCommand(
     // ── Self-Service Controls ──
     bool IsSelfServiceEnabled = true,
     bool IsContactSalesOnly = false
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string RequiredFeatureName => "Entitlements.Editions.Enabled";
+    public string WebhookEventType => "edition.created";
 }
 
 /// <summary>Update an existing edition's metadata.</summary>
@@ -54,29 +55,35 @@ public sealed record UpdateEditionCommand(
     // ── Self-Service Controls ──
     bool? IsSelfServiceEnabled = null,
     bool? IsContactSalesOnly = null
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
+    public string WebhookEventType => "edition.updated";
 }
 
 /// <summary>Set a feature value on an edition (add or update).</summary>
 public sealed record SetEditionFeatureCommand(string EditionId, string FeatureId, string Value)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "Features:"];
+    public string WebhookEventType => "edition.feature_changed";
 }
 
 /// <summary>Remove a feature value from an edition.</summary>
 public sealed record RemoveEditionFeatureCommand(string EditionId, string FeatureId)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "Features:"];
+    public string WebhookEventType => "edition.feature_removed";
 }
 
 /// <summary>Delete an edition (soft delete).</summary>
-public sealed record DeleteEditionCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteEditionCommand(string Id) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
+    public string WebhookEventType => "edition.deleted";
 }

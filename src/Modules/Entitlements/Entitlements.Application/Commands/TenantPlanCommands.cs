@@ -36,10 +36,11 @@ public sealed record CreateTenantPlanCommand(
     int SortOrder,
     IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features,
     IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
     public string RequiredFeatureName => "Entitlements.TenantPlans.Enabled";
+    public string WebhookEventType => "tenant_plan.created";
 }
 
 /// <summary>Update an existing tenant plan (replaces feature and price lists).</summary>
@@ -71,9 +72,10 @@ public sealed record UpdateTenantPlanCommand(
     int SortOrder,
     IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features,
     IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
+    public string WebhookEventType => "tenant_plan.updated";
 }
 
 /// <summary>
@@ -81,9 +83,10 @@ public sealed record UpdateTenantPlanCommand(
 /// Blocked if there are active subscribers — callers must migrate users first.
 /// </summary>
 public sealed record DeleteTenantPlanCommand(string Id, string TenantId)
-    : ICommand, IInvalidatesCache
+    : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
+    public string WebhookEventType => "tenant_plan.deleted";
 }
 
 /// <summary>
@@ -94,9 +97,10 @@ public sealed record PublishTenantPlanCommand(
     string Id,
     string TenantId,
     string? ChangeNotes
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlans:", "TenantPlanVersions:"];
+    public string WebhookEventType => "tenant_plan.published";
 }
 
 /// <summary>
@@ -104,9 +108,10 @@ public sealed record PublishTenantPlanCommand(
 /// No new subscriptions allowed, existing maintained.
 /// </summary>
 public sealed record ArchiveTenantPlanCommand(string Id, string TenantId)
-    : ICommand, IInvalidatesCache
+    : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
+    public string WebhookEventType => "tenant_plan.archived";
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -122,10 +127,11 @@ public sealed record CreateUserSubscriptionCommand(
     bool IsAutoRenew,
     string? Notes,
     string? PromotionCode
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
     public string RequiredFeatureName => "Entitlements.UserSubscriptions.Enabled";
+    public string WebhookEventType => "user_subscription.created";
 }
 
 /// <summary>Cancel a user subscription (sets status to Cancelled).</summary>
@@ -133,9 +139,10 @@ public sealed record CancelUserSubscriptionCommand(
     string Id,
     string TenantId,
     string? Reason = null
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
+    public string WebhookEventType => "user_subscription.cancelled";
 }
 
 /// <summary>
@@ -143,9 +150,10 @@ public sealed record CancelUserSubscriptionCommand(
 /// Typically used for admin-managed renewals; Stripe Connect handles automatic renewals in Phase 10.
 /// </summary>
 public sealed record RenewUserSubscriptionCommand(string Id, string TenantId)
-    : ICommand, IInvalidatesCache
+    : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
+    public string WebhookEventType => "user_subscription.renewed";
 }
 
 /// <summary>
@@ -159,7 +167,8 @@ public sealed record ChangeUserPlanCommand(
     string NewTenantPlanId,
     string BillingCycle,
     string? Reason = null
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
+    public string WebhookEventType => "user_subscription.plan_changed";
 }

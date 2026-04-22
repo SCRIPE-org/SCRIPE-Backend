@@ -59,9 +59,11 @@ public sealed record RenewSubscriptionCommand(string TenantId, SubscriptionType 
 /// <summary>Convert a trial subscription into a real (paid) plan.</summary>
 public sealed record ConvertTrialCommand(string TenantId, SubscriptionType NewType)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    public string WebhookEventType => "subscription.trial_converted";
 }
 
 /// <summary>Suspend a subscription (admin action). UseFallback=true auto-downgrades to fallback edition.</summary>
@@ -101,9 +103,10 @@ public sealed record CancelSubscriptionCommand(
 }
 
 /// <summary>Revoke (cancel) a subscription by its ID.</summary>
-public sealed record RevokeSubscriptionCommand(string SubscriptionId) : ICommand, IInvalidatesCache
+public sealed record RevokeSubscriptionCommand(string SubscriptionId) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    public string WebhookEventType => "subscription.revoked";
 }
 
 /// <summary>Re-sync tenant permissions from their current edition (data backfill).</summary>

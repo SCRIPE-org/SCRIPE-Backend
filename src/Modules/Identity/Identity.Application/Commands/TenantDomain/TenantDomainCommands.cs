@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Tenant;
@@ -10,7 +11,10 @@ namespace Identity.Application.Commands.TenantDomain;
 public sealed record AddTenantDomainCommand(
     string TenantId,
     string Domain
-) : ICommand<TenantDomainResponse>;
+) : ICommand<TenantDomainResponse>, IWebhookEmitter
+{
+    public string WebhookEventType => "tenant_domain.added";
+}
 
 /// <summary>
 /// Removes a custom domain from a tenant. Auto-generated domains cannot be removed.
@@ -18,7 +22,10 @@ public sealed record AddTenantDomainCommand(
 public sealed record RemoveTenantDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "tenant_domain.removed";
+}
 
 /// <summary>
 /// Sets a domain as the primary domain for a tenant.
@@ -34,7 +41,10 @@ public sealed record SetPrimaryDomainCommand(
 public sealed record VerifyTenantDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand<TenantDomainResponse>;
+) : ICommand<TenantDomainResponse>, IWebhookEmitter
+{
+    public string WebhookEventType => "tenant_domain.verified";
+}
 
 /// <summary>
 /// Query to get all domains for a tenant.

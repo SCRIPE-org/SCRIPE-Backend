@@ -33,7 +33,10 @@ public record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
 /// <summary>
 /// Command to activate/deactivate user
 /// </summary>
-public record SetUserActiveCommand(string Id, bool IsActive) : ICommand;
+public record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
+{
+    public string ResolveWebhookEventType() => IsActive ? "user.unblocked" : "user.blocked";
+}
 
 /// <summary>
 /// Command to unlock a locked user account
