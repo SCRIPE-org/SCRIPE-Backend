@@ -80,6 +80,7 @@ public sealed record GetEligibleTenantsForConnectQuery(
 public sealed record ConnectAccountResponse(
     string Id,
     string TenantId,
+    string TenantName,
     string StripeAccountId,
     string AccountType,
     string OnboardingStatus,
@@ -101,6 +102,7 @@ public sealed record ConnectAccountResponse(
 public sealed record ConnectAccountListResponse(
     string Id,
     string TenantId,
+    string TenantName,
     string StripeAccountId,
     string OnboardingStatus,
     bool ChargesEnabled,

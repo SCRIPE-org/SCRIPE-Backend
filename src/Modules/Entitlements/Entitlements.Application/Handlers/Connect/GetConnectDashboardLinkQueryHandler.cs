@@ -1,7 +1,9 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Exceptions;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Interfaces;
 
@@ -9,6 +11,7 @@ namespace Entitlements.Application.Handlers.Connect;
 
 /// <summary>
 /// Returns the Stripe Express dashboard login link for a tenant.
+/// Catches StripeConnectException to return localized errors (OWASP A07).
 /// </summary>
 public sealed class GetConnectDashboardLinkQueryHandler
     : IQueryHandler<GetConnectDashboardLinkQuery, string>
@@ -16,16 +19,19 @@ public sealed class GetConnectDashboardLinkQueryHandler
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IStripeConnectService _connectService;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _localizer;
 
     public GetConnectDashboardLinkQueryHandler(
         ITenantStripeAccountRepository accountRepo,
         IStripeConnectService connectService,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
     )
     {
         _accountRepo = accountRepo;
         _connectService = connectService;
         _idEncryption = idEncryption;
+        _localizer = localizer;
     }
 
     public async Task<Result<string>> Handle(
@@ -35,17 +41,24 @@ public sealed class GetConnectDashboardLinkQueryHandler
     {
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
-            return Error.Validation("Invalid tenant ID.");
+            return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
 
         var account = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
         if (account == null)
-            return Error.NotFound("Stripe Connect account not found for this tenant.");
+            return Error.NotFound(_localizer["stripeConnect.accountNotFound"]);
 
         if (!account.IsFullyOnboarded)
-            return Error.Conflict("Connect account is not fully onboarded yet.");
+            return Error.Conflict(_localizer["stripeConnect.notFullyOnboarded"]);
 
-        var url = await _connectService.CreateDashboardLoginLinkAsync(account.StripeAccountId, ct);
-        return url;
+        try
+        {
+            var url = await _connectService.CreateDashboardLoginLinkAsync(account.StripeAccountId, ct);
+            return url;
+        }
+        catch (StripeConnectException)
+        {
+            return Error.Problem(_localizer["stripeConnect.apiError"]);
+        }
     }
 }
 
@@ -57,14 +70,17 @@ public sealed class GetCommissionTrendsQueryHandler
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _localizer;
 
     public GetCommissionTrendsQueryHandler(
         IPlatformCommissionRepository commissionRepo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
     )
     {
         _commissionRepo = commissionRepo;
         _idEncryption = idEncryption;
+        _localizer = localizer;
     }
 
     public async Task<Result<IReadOnlyList<CommissionTrendPoint>>> Handle(
@@ -77,7 +93,7 @@ public sealed class GetCommissionTrendsQueryHandler
         {
             tenantId = _idEncryption.Decrypt(request.TenantId);
             if (tenantId == Guid.Empty)
-                return Error.Validation("Invalid tenant ID.");
+                return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
         }
 
         var trends = await _commissionRepo.GetDailyTrendsAsync(request.Days, tenantId, ct);
@@ -124,3 +140,4 @@ public sealed class GetTopTenantsQueryHandler
         return result;
     }
 }
+

@@ -50,8 +50,15 @@ public class StripeSettings
     /// <summary>Refresh URL if Connect onboarding link expires.</summary>
     public string ConnectOnboardingRefreshUrl { get; set; } = "http://localhost:3000/entitlements/stripe-connect?status=refresh";
 
+    /// <summary>
+    /// Prefix for Stripe metadata keys (e.g. "nexora" → "nexora_tenant_id").
+    /// Must match the prefix used in webhook handlers to ensure producer–consumer parity.
+    /// Defaults to "nexora" — change via appsettings.json for rebranded deployments.
+    /// </summary>
+    public string MetadataPrefix { get; set; } = "nexora";
+
     /// <summary>Whether Stripe Connect is independently enabled (separate from main Stripe billing).</summary>
-    public bool ConnectEnabled { get; set; } = false;
+    public bool ConnectEnabled { get; set; } = true;
 
     /// <summary>Minimum allowed commission rate (floor). Default 0% — fully configurable.</summary>
     public decimal MinCommissionRate { get; set; } = 0m;

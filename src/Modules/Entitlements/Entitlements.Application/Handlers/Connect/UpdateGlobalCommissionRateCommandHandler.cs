@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
@@ -21,16 +22,19 @@ public sealed class UpdateGlobalCommissionRateCommandHandler
 {
     private readonly IConnectPlatformSettingsRepository _settingsRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _localizer;
     private readonly ILogger<UpdateGlobalCommissionRateCommandHandler> _logger;
 
     public UpdateGlobalCommissionRateCommandHandler(
         IConnectPlatformSettingsRepository settingsRepo,
         IEntitlementsUnitOfWork unitOfWork,
+        ILocalizer localizer,
         ILogger<UpdateGlobalCommissionRateCommandHandler> logger
     )
     {
         _settingsRepo = settingsRepo;
         _unitOfWork = unitOfWork;
+        _localizer = localizer;
         _logger = logger;
     }
 
@@ -42,7 +46,7 @@ public sealed class UpdateGlobalCommissionRateCommandHandler
         // Validation is in UpdateGlobalCommissionRateCommandValidator
         // but guard here too (defense in depth)
         if (request.Rate < 0m || request.Rate > 0.5m)
-            return Error.Validation("Commission rate must be between 0% and 50%.");
+            return Error.Validation(_localizer["stripeConnect.globalCommissionRateOutOfRange"]);
 
         var settings = await _settingsRepo.GetAsync(ct);
 

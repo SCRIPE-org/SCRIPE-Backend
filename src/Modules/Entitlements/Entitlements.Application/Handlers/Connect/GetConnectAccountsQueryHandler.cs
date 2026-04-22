@@ -17,16 +17,19 @@ public sealed class GetConnectAccountsQueryHandler
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IStripeConnectService _connectService;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
 
     public GetConnectAccountsQueryHandler(
         ITenantStripeAccountRepository accountRepo,
         IStripeConnectService connectService,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ITenantInfoResolver tenantInfoResolver
     )
     {
         _accountRepo = accountRepo;
         _connectService = connectService;
         _idEncryption = idEncryption;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<PagedResult<ConnectAccountListResponse>>> Handle(
@@ -49,18 +52,28 @@ public sealed class GetConnectAccountsQueryHandler
 
         var defaultRate = _connectService.GetDefaultCommissionRate();
 
-        var responses = items.Select(a => new ConnectAccountListResponse(
-            Id: _idEncryption.Encrypt(a.Id),
-            TenantId: _idEncryption.Encrypt(a.TenantId),
-            StripeAccountId: a.StripeAccountId,
-            OnboardingStatus: a.OnboardingStatus.ToString(),
-            ChargesEnabled: a.ChargesEnabled,
-            PayoutsEnabled: a.PayoutsEnabled,
-            Country: a.Country,
-            EffectiveCommissionRate: a.CommissionRate ?? defaultRate,
-            TotalPayoutsAmount: a.TotalPayoutsAmount,
-            CreatedAt: a.CreatedAt
-        )).ToList();
+        var tenantIds = items.Select(x => x.TenantId).Distinct().ToList();
+        var tenantDict = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
+
+        var responses = items.Select(a =>
+        {
+            tenantDict.TryGetValue(a.TenantId, out var tenantInfo);
+            var tenantName = tenantInfo?.Name ?? "Unknown Tenant";
+
+            return new ConnectAccountListResponse(
+                Id: _idEncryption.Encrypt(a.Id),
+                TenantId: _idEncryption.Encrypt(a.TenantId),
+                TenantName: tenantName,
+                StripeAccountId: a.StripeAccountId,
+                OnboardingStatus: a.OnboardingStatus.ToString(),
+                ChargesEnabled: a.ChargesEnabled,
+                PayoutsEnabled: a.PayoutsEnabled,
+                Country: a.Country,
+                EffectiveCommissionRate: a.CommissionRate ?? defaultRate,
+                TotalPayoutsAmount: a.TotalPayoutsAmount,
+                CreatedAt: a.CreatedAt
+            );
+        }).ToList();
 
         return new PagedResult<ConnectAccountListResponse>(responses, totalCount, request.Page, pageSize);
     }

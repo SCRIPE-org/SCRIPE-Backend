@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
@@ -20,6 +21,7 @@ public sealed class ProcessConnectWebhookCommandHandler
     private readonly IConnectPlatformSettingsRepository _settingsRepo;
     private readonly IStripeConnectService _connectService;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _localizer;
     private readonly ILogger<ProcessConnectWebhookCommandHandler> _logger;
 
     public ProcessConnectWebhookCommandHandler(
@@ -28,6 +30,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         IConnectPlatformSettingsRepository settingsRepo,
         IStripeConnectService connectService,
         IEntitlementsUnitOfWork unitOfWork,
+        ILocalizer localizer,
         ILogger<ProcessConnectWebhookCommandHandler> logger
     )
     {
@@ -36,6 +39,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         _settingsRepo = settingsRepo;
         _connectService = connectService;
         _unitOfWork = unitOfWork;
+        _localizer = localizer;
         _logger = logger;
     }
 
@@ -50,7 +54,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         );
 
         if (webhookEvent == null)
-            return Error.Validation("Invalid webhook signature.");
+            return Error.Validation(_localizer["stripeConnect.invalidWebhookSignature"]);
 
         _logger.LogInformation(
             "Processing Connect webhook: {EventType} ({EventId})",

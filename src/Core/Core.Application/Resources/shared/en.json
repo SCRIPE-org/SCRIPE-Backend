@@ -337,5 +337,17 @@
             "tenantSuspended": "This tenant's subscription has been suspended",
             "tenantDeleted": "This tenant has been deleted",
             "noDomainsConfigured": "No domains configured for this tenant"
+      },
+      "stripeConnect": {
+            "invalidTenantId": "Invalid tenant ID.",
+            "alreadyOnboarded": "This tenant already has a fully onboarded Stripe Connect account.",
+            "accountNotFound": "Stripe Connect account not found for this tenant.",
+            "apiError": "A payment service error occurred. Please try again later or contact support.",
+            "accountInvalid": "The Stripe account configuration is invalid. Please contact support.",
+            "platformNotConnected": "The platform is not enabled for Connect. Please contact the administrator.",
+            "notFullyOnboarded": "Connect account is not fully onboarded yet.",
+            "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
+            "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
+            "invalidWebhookSignature": "Invalid webhook signature."
       }
 }

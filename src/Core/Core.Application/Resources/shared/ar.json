@@ -337,5 +337,17 @@
             "tenantSuspended": "تم تعليق اشتراك هذا المستأجر",
             "tenantDeleted": "تم حذف هذا المستأجر",
             "noDomainsConfigured": "لا توجد نطاقات مُكوّنة لهذا المستأجر"
+      },
+      "stripeConnect": {
+            "invalidTenantId": "معرّف المستأجر غير صالح.",
+            "alreadyOnboarded": "هذا المستأجر لديه بالفعل حساب Stripe Connect مكتمل الإعداد.",
+            "accountNotFound": "حساب Stripe Connect غير موجود لهذا المستأجر.",
+            "apiError": "حدث خطأ في خدمة الدفع. يرجى المحاولة لاحقًا أو التواصل مع الدعم.",
+            "accountInvalid": "تكوين حساب Stripe غير صالح. يرجى التواصل مع الدعم.",
+            "platformNotConnected": "المنصة غير مفعّلة لـ Connect. يرجى التواصل مع المسؤول.",
+            "notFullyOnboarded": "حساب Connect لم يكتمل إعداده بعد.",
+            "commissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0.00 و 1.00.",
+            "globalCommissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0% و 50%.",
+            "invalidWebhookSignature": "توقيع Webhook غير صالح."
       }
 }

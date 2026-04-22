@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries;
@@ -19,13 +20,17 @@ public sealed class GetConnectAccountQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEditionRepository _editionRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ILocalizer _localizer;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
 
     public GetConnectAccountQueryHandler(
         ITenantStripeAccountRepository accountRepo,
         IStripeConnectService connectService,
         IIdEncryptionService idEncryption,
         IEditionRepository editionRepo,
-        ISubscriptionRepository subscriptionRepo
+        ISubscriptionRepository subscriptionRepo,
+        ILocalizer localizer,
+        ITenantInfoResolver tenantInfoResolver
     )
     {
         _accountRepo = accountRepo;
@@ -33,6 +38,8 @@ public sealed class GetConnectAccountQueryHandler
         _idEncryption = idEncryption;
         _editionRepo = editionRepo;
         _subscriptionRepo = subscriptionRepo;
+        _localizer = localizer;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<ConnectAccountResponse>> Handle(
@@ -42,17 +49,20 @@ public sealed class GetConnectAccountQueryHandler
     {
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
-            return Error.Validation("Invalid tenant ID.");
+            return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
 
         var account = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
         if (account == null)
-            return Error.NotFound("Stripe Connect account not found for this tenant.");
+            return Error.NotFound(_localizer["stripeConnect.accountNotFound"]);
 
         var effectiveRate = await ResolveCommissionRate(account, tenantId, ct);
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(account.TenantId, ct);
+        var tenantName = tenantInfo?.Name ?? "Unknown Tenant";
 
         return new ConnectAccountResponse(
             Id: _idEncryption.Encrypt(account.Id),
             TenantId: _idEncryption.Encrypt(account.TenantId),
+            TenantName: tenantName,
             StripeAccountId: account.StripeAccountId,
             AccountType: account.AccountType.ToString(),
             OnboardingStatus: account.OnboardingStatus.ToString(),

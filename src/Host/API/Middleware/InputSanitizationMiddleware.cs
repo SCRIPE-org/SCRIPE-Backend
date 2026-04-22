@@ -14,9 +14,10 @@ public class InputSanitizationOptions
     /// </summary>
     public string[] ExcludedPathPrefixes { get; set; } =
     [
-        "/api/v1/webhooks/",    // Webhook payloads need raw body for HMAC
-        "/api/stripe-webhooks", // Stripe webhook needs raw body for HMAC signature
-        "/connect/",            // OpenIddict OIDC endpoints handle their own validation
+        "/api/v1/webhooks/",            // Webhook payloads need raw body for HMAC
+        "/api/stripe-webhooks",         // Stripe standard webhook — raw body required for HMAC
+        "/api/stripe-connect-webhooks", // Stripe Connect webhook — raw body required for HMAC
+        "/connect/",                    // OpenIddict OIDC endpoints handle their own validation
     ];
 
     /// <summary>

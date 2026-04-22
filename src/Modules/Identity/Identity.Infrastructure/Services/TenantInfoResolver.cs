@@ -43,8 +43,10 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
         int maxResults = 50,
         CancellationToken ct = default)
     {
-        // GetPagedAsync with no parentTenantId returns all tenants (System + children).
-        // We exclude the System root by filtering ParentId != null (Level > 0).
+        // GetPagedAsync returns all non-deleted tenants.
+        // There is no seeded "System" tenant entity to exclude — the system super admin
+        // has TenantId = null (not its own tenant row). All tenants in the DB are legitimate
+        // user-created tenants eligible for Connect onboarding.
         var (items, _) = await _tenantRepo.GetPagedAsync(
             page: 1,
             pageSize: maxResults,
@@ -55,8 +57,16 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
         );
 
         return items
-            .Where(t => t.ParentTenantId != null)     // exclude root System tenant (HierarchyLevel == 0)
             .Select(t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? ""))
             .ToList();
     }
+
+    public async Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default)
+    {
+        var tenant = await _tenantRepo.GetByCodeAsync(code, ct);
+        if (tenant == null) return null;
+
+        return new TenantBasicInfo(tenant.Id, tenant.Name, tenant.Code ?? "");
+    }
+
 }

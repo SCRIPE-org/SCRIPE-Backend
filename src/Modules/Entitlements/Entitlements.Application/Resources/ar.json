@@ -52,5 +52,17 @@
     "NotStarted": "هذا العرض الترويجي لم يبدأ بعد.",
     "Expired": "انتهت صلاحية كود العرض هذا.",
     "LimitReached": "وصل كود العرض هذا إلى الحد الأقصى لعدد مرات الاستخدام."
+  },
+  "stripeConnect": {
+    "invalidTenantId": "معرّف المستأجر غير صالح.",
+    "alreadyOnboarded": "هذا المستأجر لديه بالفعل حساب Stripe Connect مكتمل الإعداد.",
+    "accountNotFound": "لم يتم العثور على حساب Stripe Connect لهذا المستأجر.",
+    "apiError": "حدث خطأ في خدمة الدفع. يرجى المحاولة مرة أخرى لاحقاً أو التواصل مع الدعم.",
+    "accountInvalid": "تكوين حساب Stripe غير صالح. يرجى التواصل مع الدعم.",
+    "platformNotConnected": "المنصة غير مفعّلة لخدمة Connect. يرجى التواصل مع المسؤول.",
+    "notFullyOnboarded": "حساب Connect لم يكتمل إعداده بعد.",
+    "commissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0.00 و 1.00.",
+    "globalCommissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0% و 50%.",
+    "invalidWebhookSignature": "توقيع webhook غير صالح."
   }
 }

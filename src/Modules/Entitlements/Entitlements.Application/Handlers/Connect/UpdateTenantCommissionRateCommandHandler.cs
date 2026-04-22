@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
@@ -18,18 +19,21 @@ public sealed class UpdateTenantCommissionRateCommandHandler
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _localizer;
     private readonly ILogger<UpdateTenantCommissionRateCommandHandler> _logger;
 
     public UpdateTenantCommissionRateCommandHandler(
         ITenantStripeAccountRepository accountRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
+        ILocalizer localizer,
         ILogger<UpdateTenantCommissionRateCommandHandler> logger
     )
     {
         _accountRepo = accountRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _localizer = localizer;
         _logger = logger;
     }
 
@@ -39,21 +43,21 @@ public sealed class UpdateTenantCommissionRateCommandHandler
     )
     {
         if (request.Rate.HasValue && (request.Rate.Value < 0 || request.Rate.Value > 1))
-            return Error.Validation("Commission rate must be between 0.00 and 1.00.");
+            return Error.Validation(_localizer["stripeConnect.commissionRateOutOfRange"]);
 
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
-            return Error.Validation("Invalid tenant ID.");
+            return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
 
         // Use tracked query for mutation (base GetByIdAsync does NOT use AsNoTracking)
         var existing = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
         if (existing == null)
-            return Error.NotFound("Stripe Connect account not found for this tenant.");
+            return Error.NotFound(_localizer["stripeConnect.accountNotFound"]);
 
         // Re-fetch with tracking via base GetByIdAsync
         var account = await _accountRepo.GetByIdAsync(existing.Id, ct);
         if (account == null)
-            return Error.NotFound("Stripe Connect account not found.");
+            return Error.NotFound(_localizer["stripeConnect.accountNotFound"]);
 
         account.CommissionRate = request.Rate;
         _accountRepo.Update(account);

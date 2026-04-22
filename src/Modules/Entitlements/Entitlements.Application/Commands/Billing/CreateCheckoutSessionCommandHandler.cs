@@ -3,12 +3,15 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Helpers;
 using Core.Application.Messaging;
+using Core.Application.Settings;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Constants;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -35,6 +38,7 @@ public sealed class CreateCheckoutSessionCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IQrCodeService _qrCodeService;
     private readonly IEmailSender _emailSender;
+    private readonly BrandingSettings _branding;
     private readonly ILogger<CreateCheckoutSessionCommandHandler> _logger;
 
     public CreateCheckoutSessionCommandHandler(
@@ -45,6 +49,7 @@ public sealed class CreateCheckoutSessionCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IQrCodeService qrCodeService,
         IEmailSender emailSender,
+        IOptions<BrandingSettings> branding,
         ILogger<CreateCheckoutSessionCommandHandler> logger)
     {
         _paymentGateway = paymentGateway;
@@ -54,6 +59,7 @@ public sealed class CreateCheckoutSessionCommandHandler
         _unitOfWork = unitOfWork;
         _qrCodeService = qrCodeService;
         _emailSender = emailSender;
+        _branding = branding.Value;
         _logger = logger;
     }
 
@@ -137,21 +143,22 @@ public sealed class CreateCheckoutSessionCommandHandler
         };
 
         // ── Step 6: Build checkout request ──────────────────────────────────
+        var prefix = _branding.MetricsPrefix;
         var metadata = new Dictionary<string, string>
         {
-            ["nexora_subscription_id"] = subscription.Id.ToString(),
-            ["nexora_tenant_id"] = tenantId.Value.ToString(),
-            ["nexora_edition_id"] = editionId.Value.ToString(),
-            ["nexora_billing_cycle"] = billingCycle.ToString()
+            [StripeMetadataKeys.SubscriptionId(prefix)] = subscription.Id.ToString(),
+            [StripeMetadataKeys.TenantId(prefix)] = tenantId.Value.ToString(),
+            [StripeMetadataKeys.EditionId(prefix)] = editionId.Value.ToString(),
+            [StripeMetadataKeys.BillingCycle(prefix)] = billingCycle.ToString()
         };
 
         // Include promotion audit trail in Stripe metadata
         if (subscription.PromotionDiscount > 0)
         {
-            metadata["nexora_original_amount"] = subscription.BaseAmount.ToString("F2");
-            metadata["nexora_discount_amount"] = subscription.PromotionDiscount.ToString("F2");
+            metadata[StripeMetadataKeys.OriginalAmount(prefix)] = subscription.BaseAmount.ToString("F2");
+            metadata[StripeMetadataKeys.DiscountAmount(prefix)] = subscription.PromotionDiscount.ToString("F2");
             if (!string.IsNullOrEmpty(subscription.AppliedPromotionName))
-                metadata["nexora_promotion_name"] = subscription.AppliedPromotionName;
+                metadata[StripeMetadataKeys.PromotionName(prefix)] = subscription.AppliedPromotionName;
         }
 
         var checkoutRequest = new CheckoutRequest

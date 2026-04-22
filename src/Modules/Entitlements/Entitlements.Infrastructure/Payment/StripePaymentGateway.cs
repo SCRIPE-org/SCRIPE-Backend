@@ -1,4 +1,6 @@
 using Core.Application.Abstractions.Payment;
+using Core.Application.Settings;
+using Entitlements.Application.Constants;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Stripe;
@@ -17,15 +19,18 @@ namespace Entitlements.Infrastructure.Payment;
 public class StripePaymentGateway : IPaymentGateway
 {
     private readonly StripeSettings _settings;
+    private readonly BrandingSettings _branding;
     private readonly ILogger<StripePaymentGateway> _logger;
 
     public string GatewayName => "Stripe";
 
     public StripePaymentGateway(
         IOptions<StripeSettings> settings,
+        IOptions<BrandingSettings> branding,
         ILogger<StripePaymentGateway> logger)
     {
         _settings = settings.Value;
+        _branding = branding.Value;
         _logger = logger;
         // M-05: StripeConfiguration.ApiKey is now set once at startup in DependencyInjection.cs
     }
@@ -61,7 +66,7 @@ public class StripePaymentGateway : IPaymentGateway
                         ProductData = new Stripe.Checkout.SessionLineItemPriceDataProductDataOptions
                         {
                             Name = request.EditionName,
-                            Description = $"NEXORA {request.EditionName} Subscription",
+                            Description = $"{_branding.PlatformName} {request.EditionName} Subscription",
                         },
                         UnitAmount = request.AmountInSmallestUnit,
                         Recurring = isLifetime ? null : new Stripe.Checkout.SessionLineItemPriceDataRecurringOptions
@@ -80,9 +85,9 @@ public class StripePaymentGateway : IPaymentGateway
                 : _settings.CancelUrl,
             Metadata = new Dictionary<string, string>(request.Metadata)
             {
-                ["nexora_subscription_id"] = request.SubscriptionId.ToString(),
-                ["nexora_tenant_id"] = request.TenantId.ToString(),
-                ["nexora_edition_id"] = request.EditionId.ToString(),
+                [StripeMetadataKeys.SubscriptionId(_settings.MetadataPrefix)] = request.SubscriptionId.ToString(),
+                [StripeMetadataKeys.TenantId(_settings.MetadataPrefix)] = request.TenantId.ToString(),
+                [StripeMetadataKeys.EditionId(_settings.MetadataPrefix)] = request.EditionId.ToString(),
             },
         };
 
@@ -175,7 +180,7 @@ public class StripePaymentGateway : IPaymentGateway
                 },
                 Metadata = new Dictionary<string, string>(request.Metadata)
                 {
-                    ["nexora_subscription_id"] = request.SubscriptionId.ToString(),
+                    [StripeMetadataKeys.SubscriptionId(_settings.MetadataPrefix)] = request.SubscriptionId.ToString(),
                 },
             }, cancellationToken: ct);
 

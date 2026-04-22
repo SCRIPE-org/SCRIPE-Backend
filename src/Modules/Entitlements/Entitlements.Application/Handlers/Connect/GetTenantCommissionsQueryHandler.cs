@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Entities;
@@ -15,14 +16,17 @@ public sealed class GetTenantCommissionsQueryHandler
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _localizer;
 
     public GetTenantCommissionsQueryHandler(
         IPlatformCommissionRepository commissionRepo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
     )
     {
         _commissionRepo = commissionRepo;
         _idEncryption = idEncryption;
+        _localizer = localizer;
     }
 
     public async Task<Result<PagedResult<CommissionResponse>>> Handle(
@@ -32,7 +36,7 @@ public sealed class GetTenantCommissionsQueryHandler
     {
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
-            return Error.Validation("Invalid tenant ID.");
+            return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
 
         var pageSize = Math.Min(request.PageSize, 100);
 

@@ -1,4 +1,7 @@
+using Core.Application.Settings;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Constants;
+using Entitlements.Application.Exceptions;
 using Entitlements.Infrastructure.Payment;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,14 +23,17 @@ namespace Entitlements.Infrastructure.Services;
 public sealed class StripeConnectService : IStripeConnectService
 {
     private readonly StripeSettings _settings;
+    private readonly BrandingSettings _branding;
     private readonly ILogger<StripeConnectService> _logger;
 
     public StripeConnectService(
         IOptions<StripeSettings> settings,
+        IOptions<BrandingSettings> branding,
         ILogger<StripeConnectService> logger
     )
     {
         _settings = settings.Value;
+        _branding = branding.Value;
         _logger = logger;
     }
 
@@ -40,38 +46,49 @@ public sealed class StripeConnectService : IStripeConnectService
         // PCI DSS Req 6.5.1: Validate payout delay bounds
         payoutDelayDays = Math.Clamp(payoutDelayDays, 2, 30);
 
-        var accountService = new AccountService();
-        var account = await accountService.CreateAsync(new AccountCreateOptions
+        try
         {
-            Type = "express",
-            Settings = new AccountSettingsOptions
+            var prefix = _settings.MetadataPrefix;
+            var accountService = new AccountService();
+            var account = await accountService.CreateAsync(new AccountCreateOptions
             {
-                Payouts = new AccountSettingsPayoutsOptions
+                Type = "express",
+                Settings = new AccountSettingsOptions
                 {
-                    Schedule = new AccountSettingsPayoutsScheduleOptions
+                    Payouts = new AccountSettingsPayoutsOptions
                     {
-                        DelayDays = payoutDelayDays,
-                        Interval = "daily"
+                        Schedule = new AccountSettingsPayoutsScheduleOptions
+                        {
+                            DelayDays = payoutDelayDays,
+                            Interval = "daily"
+                        }
                     }
+                },
+                Metadata = new Dictionary<string, string>
+                {
+                    [StripeMetadataKeys.TenantId(prefix)] = tenantId.ToString(),
+                    [StripeMetadataKeys.PlatformKey] = _branding.PlatformName.ToLowerInvariant()
                 }
-            },
-            Metadata = new Dictionary<string, string>
-            {
-                ["nexora_tenant_id"] = tenantId.ToString(),
-                ["platform"] = "nexora"
-            }
-        }, cancellationToken: ct);
+            }, cancellationToken: ct);
 
-        _logger.LogInformation(
-            "Created Stripe Express account {AccountId} for tenant {TenantId}",
-            account.Id, tenantId
-        );
+            _logger.LogInformation(
+                "Created Stripe Express account {AccountId} for tenant {TenantId}",
+                account.Id, tenantId
+            );
 
-        return new ConnectAccountCreationResult(
-            account.Id,
-            account.DefaultCurrency,
-            account.Country
-        );
+            return new ConnectAccountCreationResult(
+                account.Id,
+                account.DefaultCurrency,
+                account.Country
+            );
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Stripe API error creating Connect account for Tenant {TenantId}: {Code} — {Message}",
+                tenantId, ex.StripeError?.Code, ex.Message);
+            throw new StripeConnectException(ex.Message, ex.StripeError?.Code, ex);
+        }
     }
 
     public async Task<string> CreateOnboardingLinkAsync(
@@ -85,16 +102,26 @@ public sealed class StripeConnectService : IStripeConnectService
             throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
         }
 
-        var linkService = new AccountLinkService();
-        var link = await linkService.CreateAsync(new AccountLinkCreateOptions
+        try
         {
-            Account = stripeAccountId,
-            RefreshUrl = _settings.ConnectOnboardingRefreshUrl,
-            ReturnUrl = _settings.ConnectOnboardingReturnUrl,
-            Type = "account_onboarding"
-        }, cancellationToken: ct);
+            var linkService = new AccountLinkService();
+            var link = await linkService.CreateAsync(new AccountLinkCreateOptions
+            {
+                Account = stripeAccountId,
+                RefreshUrl = _settings.ConnectOnboardingRefreshUrl,
+                ReturnUrl = _settings.ConnectOnboardingReturnUrl,
+                Type = "account_onboarding"
+            }, cancellationToken: ct);
 
-        return link.Url;
+            return link.Url;
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Stripe API error creating onboarding link for {AccountId}: {Message}",
+                stripeAccountId, ex.Message);
+            throw new StripeConnectException(ex.Message, ex.StripeError?.Code, ex);
+        }
     }
 
     public async Task<string> CreateDashboardLoginLinkAsync(
@@ -108,41 +135,80 @@ public sealed class StripeConnectService : IStripeConnectService
             throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
         }
 
-        var loginLinkService = new Stripe.AccountLoginLinkService();
-        var loginLink = await loginLinkService.CreateAsync(
-            stripeAccountId,
-            null,
-            new RequestOptions(),
-            ct
-        );
+        try
+        {
+            var loginLinkService = new Stripe.AccountLoginLinkService();
+            var loginLink = await loginLinkService.CreateAsync(
+                stripeAccountId,
+                null,
+                new RequestOptions(),
+                ct
+            );
 
-        return loginLink.Url;
+            return loginLink.Url;
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Stripe API error creating dashboard login link for {AccountId}: {Message}",
+                stripeAccountId, ex.Message);
+            throw new StripeConnectException(ex.Message, ex.StripeError?.Code, ex);
+        }
     }
 
     public ConnectWebhookEvent? VerifyAndParseWebhook(string json, string signature)
     {
         // OWASP A07 + PCI DSS Req 6.5.10: HMAC-SHA256 signature verification
-        // Stripe's EventUtility.ConstructEvent handles:
-        // 1. HMAC-SHA256 signature validation against ConnectWebhookSecret
+        // Stripe CLI uses the same signing secret for both --forward-to and --forward-connect-to.
+        // We try ConnectWebhookSecret first, then fall back to WebhookSecret (same value in test mode).
         // 2. Timestamp tolerance (default 300s = 5 min) — prevents replay attacks
         // 3. Multi-signature support — validates ANY valid signature in the header
-        Event stripeEvent;
-        try
+
+        // Determine which secrets to try (Connect-specific first, then shared)
+        var secretsToTry = new List<(string Name, string Secret)>();
+        if (!string.IsNullOrWhiteSpace(_settings.ConnectWebhookSecret))
+            secretsToTry.Add(("ConnectWebhookSecret", _settings.ConnectWebhookSecret));
+        if (!string.IsNullOrWhiteSpace(_settings.WebhookSecret) &&
+            _settings.WebhookSecret != _settings.ConnectWebhookSecret)
+            secretsToTry.Add(("WebhookSecret (fallback)", _settings.WebhookSecret));
+
+        if (secretsToTry.Count == 0)
         {
-            stripeEvent = EventUtility.ConstructEvent(
-                json,
-                signature,
-                _settings.ConnectWebhookSecret,
-                _settings.WebhookToleranceSeconds, // Configurable tolerance (default 300s)
-                throwOnApiVersionMismatch: false
-            );
+            _logger.LogError("No Stripe webhook secrets configured. Set Stripe:ConnectWebhookSecret in appsettings.json.");
+            return null;
         }
-        catch (StripeException ex)
+
+        Event stripeEvent = null!;
+        foreach (var (name, secret) in secretsToTry)
         {
-            // OWASP A09: Log signature failures for monitoring (never log payload — PII risk)
+            try
+            {
+                stripeEvent = EventUtility.ConstructEvent(
+                    json,
+                    signature,
+                    secret,
+                    _settings.WebhookToleranceSeconds,
+                    throwOnApiVersionMismatch: false
+                );
+                _logger.LogDebug("Connect webhook signature verified using {SecretName}", name);
+                break; // success
+            }
+            catch (StripeException ex)
+            {
+                _logger.LogDebug(
+                    "Connect webhook signature check with {SecretName} failed: {Message}",
+                    name, ex.Message
+                );
+            }
+        }
+
+        if (stripeEvent == null)
+        {
             _logger.LogWarning(
-                "Invalid Stripe Connect webhook signature: {Message}",
-                ex.Message
+                "Invalid Stripe Connect webhook signature: No configured secret matched. " +
+                "Tried {Count} secret(s). Ensure Stripe:ConnectWebhookSecret in appsettings.json " +
+                "matches the whsec_ shown by `stripe listen`.",
+                secretsToTry.Count
             );
             return null;
         }

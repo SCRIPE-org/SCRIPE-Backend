@@ -3,15 +3,18 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Messaging;
+using Core.Application.Settings;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 
 using MediatR;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -42,6 +45,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly IDunningNotificationRepository _dunningRepo;
+    private readonly BrandingSettings _branding;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
 
     public ProcessStripeWebhookCommandHandler(
@@ -58,6 +62,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         ITenantInfoResolver tenantInfoResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
+        IOptions<BrandingSettings> branding,
         ILogger<ProcessStripeWebhookCommandHandler> logger)
     {
         _paymentGateway = paymentGateway;
@@ -73,6 +78,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         _tenantInfoResolver = tenantInfoResolver;
         _urlResolver = urlResolver;
         _dunningRepo = dunningRepo;
+        _branding = branding.Value;
         _logger = logger;
     }
 
@@ -142,12 +148,13 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             return Result.Success();
         }
 
-        if (!verification.Metadata.TryGetValue("nexora_subscription_id", out var subIdStr) ||
+        var subscriptionKey = StripeMetadataKeys.SubscriptionId(_branding.MetricsPrefix);
+        if (!verification.Metadata.TryGetValue(subscriptionKey, out var subIdStr) ||
             !Guid.TryParse(subIdStr, out var subscriptionId))
         {
             _logger.LogWarning(
-                "checkout.session.completed missing nexora_subscription_id metadata (EventId: {EventId})",
-                verification.EventId);
+                "checkout.session.completed missing {MetadataKey} metadata (EventId: {EventId})",
+                subscriptionKey, verification.EventId);
             return Result.Success(); // Not our checkout — ignore silently
         }
 

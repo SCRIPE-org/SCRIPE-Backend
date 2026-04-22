@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Messaging;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Entities;
@@ -17,16 +18,19 @@ public sealed class GetTenantPayoutsQueryHandler
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _localizer;
 
     public GetTenantPayoutsQueryHandler(
         ITenantStripeAccountRepository accountRepo,
         IPlatformCommissionRepository commissionRepo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
     )
     {
         _accountRepo = accountRepo;
         _commissionRepo = commissionRepo;
         _idEncryption = idEncryption;
+        _localizer = localizer;
     }
 
     public async Task<Result<PayoutHistoryResponse>> Handle(
@@ -36,11 +40,11 @@ public sealed class GetTenantPayoutsQueryHandler
     {
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
-            return Error.Validation("Invalid tenant ID.");
+            return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
 
         var account = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
         if (account == null)
-            return Error.NotFound("No Stripe Connect account found for this tenant.");
+            return Error.NotFound(_localizer["stripeConnect.accountNotFound"]);
 
         // Cap at 20 for payout history (dense data, no need for 100 rows)
         var pageSize = Math.Clamp(request.PageSize, 1, 20);

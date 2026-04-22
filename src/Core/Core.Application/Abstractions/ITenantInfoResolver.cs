@@ -33,6 +33,13 @@ public interface ITenantInfoResolver
         int maxResults = 50,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Resolves basic info for a tenant by its unique public code.
+    /// Returns null if no tenant with that code exists.
+    /// Used by public-facing endpoints (e.g., plan browsing by tenant code).
+    /// </summary>
+    Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default);
 }
 
 /// <summary>
