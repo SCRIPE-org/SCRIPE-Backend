@@ -1,4 +1,5 @@
 using System.Reflection;
+using Core.Application.Abstractions;
 using Identity.Application.Mapping;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,8 +15,7 @@ public static class DependencyInjection
     /// Add Identity Application services (for MediatR assembly scanning)
     /// </summary>
     public static IServiceCollection AddIdentityApplication(
-        this IServiceCollection services,
-        Core.Application.Abstractions.IWebhookEventRegistry? webhookRegistry = null)
+        this IServiceCollection services)
     {
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
@@ -36,9 +36,8 @@ public static class DependencyInjection
         // AutoMapper profiles (v16+ API requires configuration delegate)
         services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
 
-        // Webhook event catalog — delegates to dedicated file (SRP)
-        if (webhookRegistry is not null)
-            WebhookEventCatalog.Register(webhookRegistry);
+        // Register webhook event catalog (auto-discovered post-build via IWebhookEventCatalog)
+        services.AddSingleton<IWebhookEventCatalog, IdentityWebhookEventCatalog>();
 
         return services;
     }

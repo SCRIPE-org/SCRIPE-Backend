@@ -42,9 +42,9 @@ public static class DependencyInjection
         // independently in Program.cs via AddCoreInfrastructure() — not here.
         // This ensures all containers (not just Identity) get core services.
 
-        // Register Identity Application services (resolvers, AutoMapper profiles, webhook events)
-        var webhookRegistry = services.BuildServiceProvider().GetService<Core.Application.Abstractions.IWebhookEventRegistry>();
-        services.AddIdentityApplication(webhookRegistry);
+        // Register Identity Application services (resolvers, AutoMapper profiles)
+        // Webhook event catalog is registered post-build via InitializeIdentityWebhookEvents()
+        services.AddIdentityApplication();
 
         // Register DbContext using flexible database configuration
         // Uses module-specific config (Database.Modules.Identity) with fallback to shared config

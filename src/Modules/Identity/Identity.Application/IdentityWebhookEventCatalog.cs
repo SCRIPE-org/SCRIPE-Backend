@@ -4,14 +4,14 @@ namespace Identity.Application;
 
 /// <summary>
 /// Declares all webhook event types owned by the Identity module.
-/// Called once during startup by the module's DI registration.
+/// Implements <see cref="IWebhookEventCatalog"/> for auto-discovery at startup.
 ///
 /// Each event key follows the pattern: "{entity}.{action}"
 /// Categories group events in the webhook subscription UI.
 /// </summary>
-internal static class WebhookEventCatalog
+internal sealed class IdentityWebhookEventCatalog : IWebhookEventCatalog
 {
-    public static void Register(IWebhookEventRegistry registry)
+    public void Register(IWebhookEventRegistry registry)
     {
         // ─── Admin Lifecycle ───────────────────────────────────────
         registry.Register("admin.created", "Admin", "New admin account created");

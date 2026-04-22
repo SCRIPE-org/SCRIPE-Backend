@@ -34,9 +34,9 @@ public static class DependencyInjection
         IConfiguration configuration
     )
     {
-        // Register Application services (resolvers, AutoMapper profiles, webhook events)
-        var webhookRegistry = services.BuildServiceProvider().GetService<IWebhookEventRegistry>();
-        services.AddEntitlementsApplication(webhookRegistry);
+        // Register Application services (resolvers, AutoMapper profiles)
+        // Webhook event catalog is registered post-build via InitializeEntitlementsWebhookEvents()
+        services.AddEntitlementsApplication();
 
         // Multi-Database Architecture
         services.AddModuleMultiProviderDatabase<

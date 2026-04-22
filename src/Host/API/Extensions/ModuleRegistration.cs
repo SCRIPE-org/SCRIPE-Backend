@@ -1,0 +1,56 @@
+using Core.Application;
+using Entitlements.Infrastructure;
+using Identity.Application;
+using Identity.Infrastructure;
+
+namespace API.Extensions;
+
+/// <summary>
+/// Conditional module registration for monolith/microservice deployment modes.
+///
+/// MODULE_NAME env var controls which module loads:
+///   - Not set / empty → Monolith: all modules load
+///   - "Gateway"       → No modules (YARP proxy only)
+///   - "Identity"      → Identity module only
+///   - "Entitlements"  → Entitlements module only
+///
+/// IMPORTANT: The nexora CLI (new-module / remove-module) auto-wires this file.
+/// The CLI pattern-matches on:
+///   1. "using {Module}.Infrastructure;" imports at the top
+///   2. "if (isMonolith || moduleName.Equals(..." conditional blocks
+///   3. "builder.Services.AddCoreApplication(" as the insertion anchor
+/// Do NOT change these patterns without updating the CLI accordingly.
+/// </summary>
+public static class ModuleRegistration
+{
+    /// <summary>
+    /// Registers active modules based on MODULE_NAME environment variable.
+    /// </summary>
+    public static void RegisterModules(this WebApplicationBuilder builder)
+    {
+        // ═══════════════════════════════════════════════════════════
+        // Module Registration (conditional in microservice mode)
+        // ═══════════════════════════════════════════════════════════
+        var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
+        var isMonolith = string.IsNullOrEmpty(moduleName);
+
+        // Collect MediatR assembly markers for active modules
+        var mediatRAssemblies = new List<Type>();
+
+        if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatRAssemblies.Add(typeof(global::Identity.Application.DependencyInjection));
+            builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
+        }
+
+        if (isMonolith || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatRAssemblies.Add(typeof(Entitlements.Application.DependencyInjection));
+            mediatRAssemblies.Add(typeof(Entitlements.Infrastructure.DependencyInjection)); // Billing handlers live in Infrastructure (DbContext access)
+            builder.Services.AddEntitlementsModule(builder.Configuration);
+        }
+
+        // Register Core Application (MediatR, Behaviors, Domain Events, Caching)
+        builder.Services.AddCoreApplication(mediatRAssemblies.ToArray());
+    }
+}

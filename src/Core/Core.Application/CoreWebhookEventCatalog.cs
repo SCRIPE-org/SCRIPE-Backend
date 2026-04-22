@@ -6,10 +6,12 @@ namespace Core.Application;
 /// Declares webhook event types owned by the Core infrastructure.
 /// These aren't module-specific — they cover cross-cutting concerns
 /// like notifications, email delivery, audit trails, and webhook testing.
+///
+/// Implements <see cref="IWebhookEventCatalog"/> for auto-discovery at startup.
 /// </summary>
-internal static class WebhookEventCatalog
+internal sealed class CoreWebhookEventCatalog : IWebhookEventCatalog
 {
-    public static void Register(IWebhookEventRegistry registry)
+    public void Register(IWebhookEventRegistry registry)
     {
         registry.Register("notification.sent", "Notification", "Notification dispatched");
         registry.Register("email.sent", "Email", "Email successfully delivered");

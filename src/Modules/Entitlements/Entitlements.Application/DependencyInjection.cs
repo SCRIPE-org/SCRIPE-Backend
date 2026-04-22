@@ -1,4 +1,5 @@
 using System.Reflection;
+using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Mapping;
 using Entitlements.Application.Services;
@@ -15,8 +16,7 @@ public static class DependencyInjection
     /// Add Entitlements Application services (for MediatR assembly scanning)
     /// </summary>
     public static IServiceCollection AddEntitlementsApplication(
-        this IServiceCollection services,
-        Core.Application.Abstractions.IWebhookEventRegistry? webhookRegistry = null)
+        this IServiceCollection services)
     {
         // Register AutoMapper ID encryption resolvers
         services.AddTransient<FeatureIdResolver>();
@@ -45,9 +45,8 @@ public static class DependencyInjection
         // Application Services
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
 
-        // Webhook event catalog — delegates to dedicated file (SRP)
-        if (webhookRegistry is not null)
-            WebhookEventCatalog.Register(webhookRegistry);
+        // Register webhook event catalog (auto-discovered post-build via IWebhookEventCatalog)
+        services.AddSingleton<IWebhookEventCatalog, EntitlementsWebhookEventCatalog>();
 
         return services;
     }
