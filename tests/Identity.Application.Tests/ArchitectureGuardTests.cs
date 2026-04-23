@@ -28,7 +28,10 @@ public class ArchitectureGuardTests
     {
         var files = GetIdentityApplicationCsFiles();
         var violations = new List<string>();
-        var fireAndForgetRegex = new Regex(@"_\s*=\s*[^;]*Async\(", RegexOptions.Compiled);
+        var fireAndForgetRegex = new Regex(
+            @"^\s*_\s*=\s*[^;]*Async\(",
+            RegexOptions.Compiled | RegexOptions.Multiline
+        );
 
         foreach (var file in files)
         {
