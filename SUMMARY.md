@@ -144,7 +144,7 @@ All type conversions (bool, Guid, DateTime, naming) handled automatically per pr
 | **Command Handlers** | 54+ |
 | **Query Handlers** | 33+ |
 | **API Controllers** | 13 |
-| **Total Endpoints** | 119+ |
+| **Total Endpoints** | 380+ |
 | **Permission Categories** | 9 |
 | **Supported Databases** | 3 |
 | **Architecture Patterns** | NEXORA, DDD, Repository, UnitOfWork, Result Pattern, MediatR Pipeline Behaviors |

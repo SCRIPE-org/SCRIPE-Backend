@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -60,7 +60,7 @@ public sealed class PublishTenantPlanCommandHandler : ICommandHandler<PublishTen
         // Increment version
         plan.CurrentVersion++;
         plan.Status = PlanStatus.Published;
-        plan.ModifiedAt = DateTime.UtcNow;
+        // NOTE: ModifiedAt is set automatically by BaseDbContext.HandleAuditableEntities()
 
         // Create immutable version snapshot
         var featureSnapshot = plan.Features.Select(f => new
@@ -87,12 +87,12 @@ public sealed class PublishTenantPlanCommandHandler : ICommandHandler<PublishTen
             Status = PlanVersionStatus.Published,
             PublishedAt = DateTime.UtcNow,
             PublishedBy = _currentUser.Id,
-            CreatedAt = DateTime.UtcNow,
+            // NOTE: CreatedAt is set automatically by BaseDbContext.HandleAuditableEntities()
         };
 
         plan.Versions.Add(version);
 
-        _plans.Update(plan);
+        // NOTE: No _plans.Update() needed — entity is already tracked by EF change tracker
         await _uow.SaveChangesAsync(ct);
         return Result.Success();
     }

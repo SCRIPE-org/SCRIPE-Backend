@@ -4,7 +4,7 @@ namespace Entitlements.Application.DTOs;
 // TENANT PLAN DTOs (Elevated — Tier 1 parity)
 // ──────────────────────────────────────────────────────────────────
 
-/// <summary>Full detail response including features, prices, and lifecycle data.</summary>
+/// <summary>Full detail response including features, prices, versions, and lifecycle data.</summary>
 public sealed record TenantPlanResponse(
     string Id,
     string TenantId,
@@ -38,7 +38,8 @@ public sealed record TenantPlanResponse(
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     IReadOnlyList<TenantPlanFeatureResponse> Features,
-    IReadOnlyList<TenantPlanPriceResponse> Prices
+    IReadOnlyList<TenantPlanPriceResponse> Prices,
+    IReadOnlyList<TenantPlanVersionResponse> Versions
 );
 
 /// <summary>Lightweight list item — no feature or price details loaded.</summary>
@@ -81,6 +82,19 @@ public sealed record TenantPlanPriceResponse(
     string Currency,
     string BillingCycle,
     decimal Amount
+);
+
+/// <summary>An immutable version snapshot created when a plan is published.</summary>
+public sealed record TenantPlanVersionResponse(
+    string Id,
+    int VersionNumber,
+    string? ChangeNotes,
+    string FeatureValuesJson,
+    string? PricingSnapshotJson,
+    string Status,
+    DateTime? PublishedAt,
+    string? PublishedBy,
+    DateTime CreatedAt
 );
 
 /// <summary>Request body for creating a new tenant plan.</summary>

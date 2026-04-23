@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+// System.Text.Json removed — not used in this handler
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -75,7 +75,7 @@ public sealed class UpdateTenantPlanCommandHandler : ICommandHandler<UpdateTenan
         plan.FallbackPlanId = request.FallbackPlanId != null ? _enc.Decrypt(request.FallbackPlanId) : null;
         plan.TierLevel = request.TierLevel;
         plan.SortOrder = request.SortOrder;
-        plan.ModifiedAt = DateTime.UtcNow;
+        // NOTE: ModifiedAt is set automatically by BaseDbContext.HandleAuditableEntities()
 
         // Full replace of feature list
         plan.Features.Clear();
@@ -115,7 +115,7 @@ public sealed class UpdateTenantPlanCommandHandler : ICommandHandler<UpdateTenan
             }
         }
 
-        _plans.Update(plan);
+        // NOTE: No _plans.Update() needed — entity is already tracked by EF change tracker
         await _uow.SaveChangesAsync(ct);
         return Result.Success();
     }

@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
@@ -24,10 +25,12 @@ namespace API.Controllers;
 public class UserAuthController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public UserAuthController(IMediator mediator)
+    public UserAuthController(IMediator mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -91,12 +94,23 @@ public class UserAuthController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
+        // Decrypt encrypted tenant ID from client
+        Guid tenantId;
+        try
+        {
+            tenantId = _idEncryption.Decrypt(request.TenantId);
+        }
+        catch
+        {
+            return BadRequest(new ErrorResponse(400, "INVALID_TENANT_ID", "Invalid tenant ID."));
+        }
+
         var command = new RegisterUserCommand(
             request.Username,
             request.Password,
             request.Email,
             request.PhoneNumber,
-            request.TenantId
+            tenantId
         );
 
         var result = await _mediator.Send(command);

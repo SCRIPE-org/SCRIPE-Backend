@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+// System.Text.Json removed — not used in this handler
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -10,9 +10,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// -------------------------------------------------------------------------------------------------------
 // CREATE TENANT PLAN
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// -------------------------------------------------------------------------------------------------------
 
 public sealed class CreateTenantPlanCommandHandler : ICommandHandler<CreateTenantPlanCommand, string>
 {
@@ -71,7 +71,7 @@ public sealed class CreateTenantPlanCommandHandler : ICommandHandler<CreateTenan
             TierLevel = request.TierLevel,
             SortOrder = request.SortOrder,
             CurrentVersion = 0, // No published version yet
-            CreatedAt = DateTime.UtcNow,
+            // NOTE: CreatedAt + CreatedBy set automatically by BaseDbContext.HandleAuditableEntities()
         };
 
         // Feature assignments (pivot to catalog)

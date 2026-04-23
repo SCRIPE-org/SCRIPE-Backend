@@ -1488,6 +1488,96 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.UserSubscriptions.Enabled"
             ),
+            // ═══ TIER 2: TENANT FEATURE DEFINITIONS (4 permissions) ═══
+            P(
+                "tenant_feature_definitions",
+                "view",
+                "View the feature definition catalog that tenants use to configure their plans.",
+                "عرض كتالوج تعريفات الميزات الذي يستخدمه المستأجرون لتكوين خططهم.",
+                "User Subscription Management",
+                "View Feature Definitions",
+                "عرض تعريفات الميزات",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
+            ),
+            P(
+                "tenant_feature_definitions",
+                "create",
+                "Create new feature definitions in the tenant's feature catalog.",
+                "إنشاء تعريفات ميزات جديدة في كتالوج ميزات المستأجر.",
+                "User Subscription Management",
+                "Create Feature Definition",
+                "إنشاء تعريف ميزة",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
+            ),
+            P(
+                "tenant_feature_definitions",
+                "update",
+                "Modify an existing feature definition in the tenant's catalog.",
+                "تعديل تعريف ميزة موجود في كتالوج المستأجر.",
+                "User Subscription Management",
+                "Update Feature Definition",
+                "تعديل تعريف ميزة",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
+            ),
+            P(
+                "tenant_feature_definitions",
+                "delete",
+                "Delete a feature definition (blocked if assigned to active plans).",
+                "حذف تعريف ميزة (محظور إذا كان مخصصاً لخطط نشطة).",
+                "User Subscription Management",
+                "Delete Feature Definition",
+                "حذف تعريف ميزة",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
+            ),
+            // ═══ TIER 2: TENANT PLAN PROMOTIONS (4 permissions) ═══
+            P(
+                "tenant_plan_promotions",
+                "view",
+                "View discount codes and promotional offers linked to tenant plans.",
+                "عرض رموز الخصم والعروض الترويجية المرتبطة بخطط المستأجر.",
+                "User Subscription Management",
+                "View Plan Promotions",
+                "عرض عروض الخطة",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
+            ),
+            P(
+                "tenant_plan_promotions",
+                "create",
+                "Create new discount codes or promotional offers for tenant plans.",
+                "إنشاء رموز خصم جديدة أو عروض ترويجية لخطط المستأجر.",
+                "User Subscription Management",
+                "Create Plan Promotion",
+                "إنشاء عرض خطة",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
+            ),
+            P(
+                "tenant_plan_promotions",
+                "update",
+                "Update existing promotional codes, discount values, or expiry dates.",
+                "تحديث رموز الترويج الحالية أو قيم الخصم أو تواريخ الانتهاء.",
+                "User Subscription Management",
+                "Update Plan Promotion",
+                "تعديل عرض خطة",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
+            ),
+            P(
+                "tenant_plan_promotions",
+                "delete",
+                "Delete a promotional code from a tenant plan.",
+                "حذف رمز ترويجي من خطة مستأجر.",
+                "User Subscription Management",
+                "Delete Plan Promotion",
+                "حذف عرض خطة",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantPlans.Enabled"
+            ),
             // ═══ STRIPE CONNECT MANAGEMENT (4 permissions) ═══
             P(
                 "stripe_connect",

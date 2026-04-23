@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+// System.Text.Json removed — not used in this handler
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;

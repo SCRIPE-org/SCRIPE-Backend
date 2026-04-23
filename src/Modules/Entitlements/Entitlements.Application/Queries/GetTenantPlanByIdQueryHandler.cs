@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -42,7 +42,7 @@ public sealed class GetTenantPlanByIdQueryHandler
         var id = _enc.Decrypt(request.Id);
         var tenantId = _enc.Decrypt(request.TenantId);
 
-        var plan = await _plans.GetWithFeaturesAsync(id, ct);
+        var plan = await _plans.GetWithFeaturesAndPricesAsync(id, ct);
         if (plan == null || plan.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
 
@@ -99,6 +99,19 @@ public sealed class GetTenantPlanByIdQueryHandler
                 Currency: p.Currency,
                 BillingCycle: p.BillingCycle.ToString(),
                 Amount: p.Amount
-            )).ToList()
+            )).ToList(),
+            Versions: plan.Versions
+                .OrderByDescending(v => v.VersionNumber)
+                .Select(v => new TenantPlanVersionResponse(
+                    Id: _enc.Encrypt(v.Id),
+                    VersionNumber: v.VersionNumber,
+                    ChangeNotes: v.ChangeNotes,
+                    FeatureValuesJson: v.FeatureValuesJson ?? "",
+                    PricingSnapshotJson: v.PricingSnapshotJson,
+                    Status: v.Status.ToString(),
+                    PublishedAt: v.PublishedAt,
+                    PublishedBy: v.PublishedBy?.ToString(),
+                    CreatedAt: v.CreatedAt
+                )).ToList()
         );
 }
