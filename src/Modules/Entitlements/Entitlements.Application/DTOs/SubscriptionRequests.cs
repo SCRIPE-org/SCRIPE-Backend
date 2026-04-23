@@ -10,8 +10,8 @@ public sealed record AssignEditionRequest
     [Required]
     public string EditionId { get; init; } = string.Empty;
 
-    /// <summary>Type of subscription (Lifetime, Monthly, Yearly, Trial).</summary>
-    public SubscriptionType Type { get; init; } = SubscriptionType.Lifetime;
+    /// <summary>Type of subscription (Lifetime, Monthly, Yearly, Trial). Null = auto-resolve from edition.</summary>
+    public SubscriptionType? Type { get; init; }
 
     /// <summary>Optional end date for trials or limited subscriptions.</summary>
     public DateTime? EndDate { get; init; }

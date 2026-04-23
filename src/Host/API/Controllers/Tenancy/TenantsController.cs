@@ -455,12 +455,17 @@ public class TenantsController : ControllerBase
         string? editionAssignmentError = null;
         if (!string.IsNullOrWhiteSpace(request.EditionId))
         {
-            // Parse SubscriptionType — if null/empty, pass default(0) so the handler
-            // auto-resolves the first type the edition permits (Trial → Monthly → Yearly → Lifetime).
+            // Parse SubscriptionType — if null/empty, pass null so the handler
+            // auto-resolves the first type the edition permits.
             // Only hard-reject if the string is non-empty but doesn't match any enum value.
-            Entitlements.Domain.Entities.SubscriptionType subType = default;
-            bool typeParseOk = string.IsNullOrWhiteSpace(request.SubscriptionType)
-                || Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(request.SubscriptionType, true, out subType);
+            Entitlements.Domain.Entities.SubscriptionType? subType = null;
+            bool typeParseOk = true;
+            if (!string.IsNullOrWhiteSpace(request.SubscriptionType))
+            {
+                typeParseOk = Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(
+                    request.SubscriptionType, true, out var parsed);
+                if (typeParseOk) subType = parsed;
+            }
 
             if (!typeParseOk)
             {

@@ -10,7 +10,7 @@ namespace Entitlements.Application.Commands;
 public sealed record AssignEditionCommand(
     string TenantId,
     string EditionId,
-    SubscriptionType Type,
+    SubscriptionType? Type,
     DateTime? EndDate,
     ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback,
     Currency Currency = Currency.USD,
