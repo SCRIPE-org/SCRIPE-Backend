@@ -111,18 +111,15 @@ public class RequestLoggingMiddleware
                     Timestamp = DateTime.UtcNow,
                 };
 
-                // Fire and forget — all values are already captured, no HttpContext access needed
-                _ = Task.Run(async () =>
+                // Persist audit log inline to guarantee delivery and avoid orphaned fire-and-forget tasks
+                try
                 {
-                    try
-                    {
-                        await auditService.WriteLogAsync(log);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to log request audit for {Path}", path);
-                    }
-                });
+                    await auditService.WriteLogAsync(log);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to log request audit for {Path}", path);
+                }
             }
         }
     }

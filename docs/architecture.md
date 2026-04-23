@@ -46,9 +46,9 @@ Host → Module.Infrastructure → Module.Application → Module.Domain
 ```
 Controller → MediatR → [Pipeline Behaviors] → CommandHandler → Repository → Database
                               │
-                    ┌─────────┼──────────┐
-                    │         │          │
-               Validation  Audit  Transaction
+                    ┌─────────┼──────────────────────┐
+                    │         │                      │
+               Validation  Feature Check      Webhook Dispatch
 ```
 
 ```csharp
@@ -90,10 +90,11 @@ All commands/queries pass through these behaviors in order:
 | Order | Behavior | Purpose |
 |-------|----------|---------|
 | 1 | `LoggingBehavior` | Logs entry/exit, timing, errors |
-| 2 | `ValidationBehavior` | Runs FluentValidation |
-| 3 | `AuditBehavior` | Records audit trail |
-| 4 | `TransactionBehavior` | Wraps commands in DB transaction |
-| 5 | Handler | Actual business logic |
+| 2 | `CachingBehavior` | Caches `ICacheable` queries and invalidates on commands |
+| 3 | `ValidationBehavior` | Runs FluentValidation |
+| 4 | `FeatureCheckBehavior` | Edition/feature gating before handler execution |
+| 5 | `WebhookDispatchBehavior` | Dispatches webhook events after handler execution |
+| 6 | Handler | Actual business logic |
 
 ---
 
@@ -190,7 +191,7 @@ Four sources feed into `IAuditService`:
 
 | Source | What It Captures |
 |--------|-----------------|
-| `AuditBehavior` | Every MediatR command |
+| MediatR handlers + manual audit calls | Security/business audit events |
 | `AuditableEntityInterceptor` | Entity create/update/delete diffs |
 | `IAuditService` (manual) | Login attempts, security events |
 | `RequestLoggingMiddleware` | Every HTTP request |

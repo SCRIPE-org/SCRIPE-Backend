@@ -12,13 +12,27 @@ public sealed class HangfireEmailQueue : IEmailQueue
     public ValueTask QueueEmailAsync(EmailMessage message, CancellationToken ct = default)
     {
         // Enqueue to Hangfire - persisted to database
-        BackgroundJob.Enqueue<EmailJobProcessor>(
-            processor => processor.SendEmailAsync(
-                message.To,
-                message.Subject,
-                message.Body
-            )
-        );
+        // Template-aware path uses the dedicated templated processor method.
+        if (!string.IsNullOrWhiteSpace(message.TemplateName) && message.TemplateData is not null)
+        {
+            BackgroundJob.Enqueue<EmailJobProcessor>(
+                processor => processor.SendTemplatedEmailAsync(
+                    message.To,
+                    message.TemplateName,
+                    new Dictionary<string, string>(message.TemplateData)
+                )
+            );
+        }
+        else
+        {
+            BackgroundJob.Enqueue<EmailJobProcessor>(
+                processor => processor.SendEmailAsync(
+                    message.To,
+                    message.Subject,
+                    message.Body
+                )
+            );
+        }
 
         return ValueTask.CompletedTask;
     }

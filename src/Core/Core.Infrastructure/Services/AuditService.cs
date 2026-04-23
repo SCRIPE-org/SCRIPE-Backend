@@ -208,7 +208,7 @@ public class AuditService : IAuditService
             // infinite loop (dashboard GET → audit → SignalR → invalidate → refetch → ∞)
             if (log.EventType != AuditEventTypes.Request)
             {
-                _ = BroadcastAuditEventAsync(log);
+                await BroadcastAuditEventAsync(log);
             }
         }
         catch (Exception ex)
@@ -226,7 +226,7 @@ public class AuditService : IAuditService
     /// <summary>
     /// Broadcast audit event to connected SignalR clients.
     /// Sends to tenant-specific group and global group.
-    /// Fire-and-forget — errors are logged but never propagated.
+    /// Errors are logged but never propagated.
     /// </summary>
     private async Task BroadcastAuditEventAsync(AuditLog log)
     {

@@ -10,6 +10,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Tenant;
@@ -37,11 +38,12 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
     private readonly IFeatureChecker _featureChecker;
-    private readonly IEmailSender _emailSender;
+    private readonly IEmailQueue _emailQueue;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
     private readonly ITenantUrlResolver _urlResolver;
+    private readonly ILogger<CreateTenantCommandHandler> _logger;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -55,11 +57,12 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         IFeatureChecker featureChecker,
-        IEmailSender emailSender,
+        IEmailQueue emailQueue,
         ICurrentUser currentUser,
         ILocalizer localizer,
         IOptions<TenancySettings> tenancySettings,
-        ITenantUrlResolver urlResolver
+        ITenantUrlResolver urlResolver,
+        ILogger<CreateTenantCommandHandler> logger
     )
     {
         _tenantRepository = tenantRepository;
@@ -73,11 +76,12 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
         _featureChecker = featureChecker;
-        _emailSender = emailSender;
+        _emailQueue = emailQueue;
         _currentUser = currentUser;
         _l = localizer;
         _tenancySettings = tenancySettings.Value;
         _urlResolver = urlResolver;
+        _logger = logger;
     }
 
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -380,29 +384,37 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
         var accountSetupUrl = await _urlResolver.GetTenantUrlAsync(tenant.Id, tenant.Code, setupPath, ct);
 
-        // === SEND ACCOUNT SETUP EMAIL (fire-and-forget, after commit) ===
-        _ = Task.Run(async () =>
+        // === QUEUE ACCOUNT SETUP EMAIL (after commit) ===
+        try
         {
-            try
-            {
-                await _emailSender.SendTemplatedEmailAsync(
-                    request.AdminEmail.Trim().ToLowerInvariant(),
-                    "AccountSetup",
-                    new Dictionary<string, string>
+            await _emailQueue.QueueEmailAsync(
+                new EmailMessage(
+                    To: request.AdminEmail.Trim().ToLowerInvariant(),
+                    Subject: "Account setup",
+                    Body: string.Empty,
+                    IsHtml: true,
+                    TemplateName: "AccountSetup",
+                    TemplateData: new Dictionary<string, string>
                     {
                         { "TenantName", tenant.Name },
                         { "Username", adminUsername },
                         { "SetupUrl", accountSetupUrl },
                         { "ExpiryHours", "24" },
-                    },
-                    CancellationToken.None
-                );
-            }
-            catch
-            {
-                // Email failure is non-critical — admin can request resend
-            }
-        }, CancellationToken.None);
+                    }
+                ),
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            // Email queueing failure is non-critical — admin can request resend
+            _logger.LogWarning(
+                ex,
+                "Failed to queue account setup email for tenant {TenantId} admin {Email}",
+                tenant.Id,
+                request.AdminEmail
+            );
+        }
 
         return new CreateTenantResult(
             TenantId: _idEncryption.Encrypt(tenant.Id),

@@ -252,13 +252,13 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Fire-and-forget: don't block login response for audit write
-        _ = _auditService.LogLoginAttemptAsync(
+        // Persist audit attempt before returning response to avoid dropping security logs
+        await _auditService.LogLoginAttemptAsync(
             request.Username,
             true,
             true,
             null,
-            CancellationToken.None
+            ct
         );
 
         // ── GAP-D: Enrich login response with subscription status for tenant admins ──

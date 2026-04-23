@@ -4,13 +4,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
-using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -31,10 +29,8 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     private readonly ITenantPasswordValidator _passwordValidator;
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
-    private readonly ICurrentUser _currentUser;
-    private readonly IEmailSender _emailSender;
+    private readonly IEmailQueue _emailQueue;
     private readonly ITenantUrlResolver _urlResolver;
-    private readonly TenancySettings _tenancySettings;
     private readonly ILogger<CreateAdminCommandHandler> _logger;
     private readonly ILocalizer _l;
 
@@ -49,10 +45,8 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         ITenantPasswordValidator passwordValidator,
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
-        ICurrentUser currentUser,
-        IEmailSender emailSender,
+        IEmailQueue emailQueue,
         ITenantUrlResolver urlResolver,
-        IOptions<TenancySettings> tenancySettings,
         ILogger<CreateAdminCommandHandler> logger,
         ILocalizer localizer
     )
@@ -67,10 +61,8 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         _passwordValidator = passwordValidator;
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
-        _currentUser = currentUser;
-        _emailSender = emailSender;
+        _emailQueue = emailQueue;
         _urlResolver = urlResolver;
-        _tenancySettings = tenancySettings.Value;
         _logger = logger;
         _l = localizer;
     }
@@ -249,58 +241,34 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
                 mustChangePassword = request.MustChangePassword;
             }
 
-            var admin = new Identity.Domain.Entities.Admin
-            {
-                Id = Guid.NewGuid(),
-                Username = username, // Already prefixed with tenant code
-                PasswordHash = passwordHash,
-                FirstName = request.FirstName,
-                LastName = request.LastName,
-                PhoneNumber = request.PhoneNumber,
-                Email = request.Email,
-                Notes = request.Notes,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-                TenantId = request.TenantId,
-                IsSuperAdmin = request.TenantId == null, // System admin if no tenant
-                PasswordLastChanged = request.SendSetupEmail ? null : DateTime.UtcNow,
-                IsAccountActivated = isAccountActivated,
-                MustChangePassword = mustChangePassword,
-                AccountSetupTokenHash = setupTokenHash,
-                AccountSetupTokenExpiry = setupTokenExpiry,
-            };
+            var admin = Identity.Domain.Entities.Admin.Create(
+                id: Guid.NewGuid(),
+                username: username,
+                passwordHash: passwordHash,
+                email: request.Email,
+                tenantId: request.TenantId,
+                isAccountActivated: isAccountActivated,
+                mustChangePassword: mustChangePassword,
+                firstName: request.FirstName,
+                lastName: request.LastName,
+                phoneNumber: request.PhoneNumber,
+                notes: request.Notes,
+                accountSetupTokenHash: setupTokenHash,
+                accountSetupTokenExpiry: setupTokenExpiry,
+                passwordLastChanged: request.SendSetupEmail ? null : DateTime.UtcNow
+            );
 
             // ===== ASSIGN ALL ROLES =====
 
             foreach (var roleId in roleIds)
             {
-                admin.AdminRoles.Add(
-                    new AdminRole
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = admin.Id,
-                        RoleId = roleId,
-                        TenantId = request.TenantId, // Critical: scopes the role to the tenant
-                        InheritToChildren = true,
-                        IsActive = true,
-                        CreatedAt = DateTime.UtcNow,
-                    }
-                );
+                admin.AssignRole(roleId, request.TenantId, inheritToChildren: true);
             }
 
             // ===== ASSIGN ALL GROUPS =====
             foreach (var groupId in groupIds)
             {
-                admin.AdminUserGroups.Add(
-                    new AdminUserGroup
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = admin.Id,
-                        UserGroupId = groupId,
-                        IsActive = true,
-                        CreatedAt = DateTime.UtcNow,
-                    }
-                );
+                admin.AssignUserGroup(groupId);
             }
 
             await _adminRepository.AddAsync(admin, ct);
@@ -310,53 +278,56 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             if (request.TenantId.HasValue)
                 await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
 
-            // ===== SEND SETUP EMAIL (fire-and-forget, after commit) =====
+            // ===== QUEUE SETUP EMAIL (after commit, resilient background processing) =====
             if (request.SendSetupEmail && rawSetupToken != null && !string.IsNullOrWhiteSpace(request.Email))
             {
-                _ = Task.Run(async () =>
+                try
                 {
-                    try
+                    var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
+                    string accountSetupUrl;
+
+                    if (resolvedTenant != null)
                     {
-                        var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
-                        string accountSetupUrl;
+                        // Tenant admin — use tenant-specific URL
+                        accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
+                            resolvedTenant.Id, resolvedTenant.Code, setupPath, ct);
+                    }
+                    else
+                    {
+                        // System admin — use platform root URL
+                        accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
+                    }
 
-                        if (resolvedTenant != null)
-                        {
-                            // Tenant admin — use tenant-specific URL
-                            accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
-                                resolvedTenant.Id, resolvedTenant.Code, setupPath, CancellationToken.None);
-                        }
-                        else
-                        {
-                            // System admin — use platform root URL
-                            accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
-                        }
+                    var tenantName = resolvedTenant?.Name ?? "NEXORA Platform";
 
-                        var tenantName = resolvedTenant?.Name ?? "NEXORA Platform";
-                        await _emailSender.SendTemplatedEmailAsync(
-                            request.Email.Trim().ToLowerInvariant(),
-                            "AccountSetup",
-                            new Dictionary<string, string>
+                    await _emailQueue.QueueEmailAsync(
+                        new EmailMessage(
+                            To: request.Email.Trim().ToLowerInvariant(),
+                            Subject: "Account setup",
+                            Body: string.Empty,
+                            IsHtml: true,
+                            TemplateName: "AccountSetup",
+                            TemplateData: new Dictionary<string, string>
                             {
                                 { "TenantName", tenantName },
                                 { "Username", username },
                                 { "SetupUrl", accountSetupUrl },
                                 { "ExpiryHours", "24" },
-                            },
-                            CancellationToken.None
-                        );
+                            }
+                        ),
+                        ct
+                    );
 
-                        _logger.LogInformation(
-                            "Sent account setup email to {Email} for admin {AdminId}",
-                            request.Email, admin.Id);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex,
-                            "Failed to send account setup email to {Email} for admin {AdminId}",
-                            request.Email, admin.Id);
-                    }
-                }, CancellationToken.None);
+                    _logger.LogInformation(
+                        "Queued account setup email to {Email} for admin {AdminId}",
+                        request.Email, admin.Id);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "Failed to queue account setup email to {Email} for admin {AdminId}",
+                        request.Email, admin.Id);
+                }
             }
 
             return _idEncryption.Encrypt(admin.Id);
