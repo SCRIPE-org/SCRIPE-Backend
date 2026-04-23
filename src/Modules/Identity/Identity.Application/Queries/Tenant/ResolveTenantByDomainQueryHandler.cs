@@ -6,6 +6,7 @@ using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -24,19 +25,22 @@ public sealed class ResolveTenantByDomainQueryHandler
     private readonly ICustomizationRepository _customizationRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ILogger<ResolveTenantByDomainQueryHandler> _logger;
 
     public ResolveTenantByDomainQueryHandler(
         ITenantRepository tenantRepository,
         ITenantDomainRepository domainRepository,
         ICustomizationRepository customizationRepo,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ILogger<ResolveTenantByDomainQueryHandler> logger)
     {
         _tenantRepository = tenantRepository;
         _domainRepository = domainRepository;
         _customizationRepo = customizationRepo;
         _idEncryption = idEncryption;
         _l = localizer;
+        _logger = logger;
     }
 
     public async Task<Result<PublicTenantBrandingDto>> Handle(
@@ -174,7 +178,7 @@ public sealed class ResolveTenantByDomainQueryHandler
     /// Deep-merge page-specific overrides into the base login branding.
     /// Server-side resolution: login tokens + page overrides → merged branding for that page.
     /// </summary>
-    private static string MergePageBranding(string loginBrandingJson, string authPagesJson, string page)
+    private string MergePageBranding(string loginBrandingJson, string authPagesJson, string page)
     {
         try
         {
@@ -195,20 +199,25 @@ public sealed class ResolveTenantByDomainQueryHandler
                     || overridesEl.EnumerateObject().Count() == 0)
                     return loginBrandingJson;
 
-                return DeepMerge(loginBrandingJson, overridesEl.GetRawText());
+                return DeepMerge(loginBrandingJson, overridesEl.GetRawText(), page);
             }
 
             // inherit=false: use overrides as standalone if present, else return login
             if (pageEl.TryGetProperty("overrides", out var standaloneEl)
                 && standaloneEl.ValueKind != JsonValueKind.Null)
             {
-                return DeepMerge(loginBrandingJson, standaloneEl.GetRawText());
+                return DeepMerge(loginBrandingJson, standaloneEl.GetRawText(), page);
             }
 
             return loginBrandingJson;
         }
-        catch
+        catch (JsonException ex)
         {
+            _logger.LogWarning(
+                ex,
+                "Failed to merge auth page branding for page {Page}. Falling back to login branding.",
+                page
+            );
             return loginBrandingJson;
         }
     }
@@ -216,7 +225,7 @@ public sealed class ResolveTenantByDomainQueryHandler
     /// <summary>
     /// Merge source JSON properties over target JSON. Source keys override target.
     /// </summary>
-    private static string DeepMerge(string targetJson, string sourceJson)
+    private string DeepMerge(string targetJson, string sourceJson, string page)
     {
         try
         {
@@ -233,8 +242,13 @@ public sealed class ResolveTenantByDomainQueryHandler
 
             return JsonSerializer.Serialize(merged);
         }
-        catch
+        catch (JsonException ex)
         {
+            _logger.LogWarning(
+                ex,
+                "Failed to deep-merge auth page branding for page {Page}. Keeping target JSON.",
+                page
+            );
             return targetJson;
         }
     }
