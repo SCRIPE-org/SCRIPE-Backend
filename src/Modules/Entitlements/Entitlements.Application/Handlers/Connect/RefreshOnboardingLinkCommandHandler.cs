@@ -5,6 +5,7 @@ using Core.Application.Messaging;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
 using Entitlements.Application.Exceptions;
+using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -12,6 +13,7 @@ namespace Entitlements.Application.Handlers.Connect;
 
 /// <summary>
 /// Generates a fresh onboarding link for a tenant whose link has expired.
+/// Also syncs live account status from Stripe to self-heal missed webhooks.
 /// Catches StripeConnectException to return proper Result.Fail (OWASP A07).
 /// </summary>
 public sealed class RefreshOnboardingLinkCommandHandler
@@ -20,6 +22,7 @@ public sealed class RefreshOnboardingLinkCommandHandler
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IStripeConnectService _connectService;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _localizer;
     private readonly ILogger<RefreshOnboardingLinkCommandHandler> _logger;
 
@@ -27,6 +30,7 @@ public sealed class RefreshOnboardingLinkCommandHandler
         ITenantStripeAccountRepository accountRepo,
         IStripeConnectService connectService,
         IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ILogger<RefreshOnboardingLinkCommandHandler> logger
     )
@@ -34,6 +38,7 @@ public sealed class RefreshOnboardingLinkCommandHandler
         _accountRepo = accountRepo;
         _connectService = connectService;
         _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
         _localizer = localizer;
         _logger = logger;
     }
@@ -51,6 +56,51 @@ public sealed class RefreshOnboardingLinkCommandHandler
         if (account == null)
             return Error.NotFound(_localizer["stripeConnect.accountNotFound"]);
 
+        // ── Self-heal: sync live status from Stripe (handles missed webhooks) ──
+        try
+        {
+            var liveStatus = await _connectService.RetrieveAccountAsync(account.StripeAccountId, ct);
+
+            var tracked = await _accountRepo.GetByIdAsync(account.Id, ct);
+            if (tracked != null)
+            {
+                tracked.ChargesEnabled = liveStatus.ChargesEnabled;
+                tracked.PayoutsEnabled = liveStatus.PayoutsEnabled;
+                tracked.DefaultCurrency = liveStatus.DefaultCurrency;
+                tracked.Country = liveStatus.Country;
+
+                if (tracked.ChargesEnabled && tracked.PayoutsEnabled)
+                {
+                    tracked.OnboardingStatus = ConnectOnboardingStatus.Complete;
+                    tracked.OnboardingCompletedAt ??= DateTime.UtcNow;
+                    tracked.DisabledReason = null;
+                }
+                else if (!string.IsNullOrEmpty(liveStatus.DisabledReason))
+                {
+                    tracked.OnboardingStatus = ConnectOnboardingStatus.Restricted;
+                    tracked.DisabledReason = liveStatus.DisabledReason;
+                }
+
+                _accountRepo.Update(tracked);
+                await _unitOfWork.SaveChangesAsync(ct);
+
+                _logger.LogInformation(
+                    "Synced Stripe account {StripeAccountId} status: Charges={Charges}, Payouts={Payouts}, Status={Status}",
+                    account.StripeAccountId, tracked.ChargesEnabled, tracked.PayoutsEnabled, tracked.OnboardingStatus);
+
+                // If now fully onboarded, no need for another onboarding link
+                if (tracked.IsFullyOnboarded)
+                    return Error.Conflict(_localizer["stripeConnect.alreadyOnboarded"]);
+            }
+        }
+        catch (StripeConnectException ex)
+        {
+            _logger.LogWarning(ex,
+                "Could not sync Stripe account {StripeAccountId} status — continuing with link refresh",
+                account.StripeAccountId);
+        }
+
+        // Re-check original state for non-synced path
         if (account.IsFullyOnboarded)
             return Error.Conflict(_localizer["stripeConnect.alreadyOnboarded"]);
 
@@ -74,5 +124,6 @@ public sealed class RefreshOnboardingLinkCommandHandler
         }
     }
 }
+
 
 

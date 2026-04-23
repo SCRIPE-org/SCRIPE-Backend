@@ -276,4 +276,31 @@ public sealed class StripeConnectService : IStripeConnectService
     public decimal GetDefaultCommissionRate() => _settings.DefaultCommissionRate;
 
     public int GetPayoutDelayDays() => _settings.PayoutDelayDays;
+
+    public async Task<ConnectAccountUpdate> RetrieveAccountAsync(
+        string stripeAccountId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var accountService = new AccountService();
+            var acct = await accountService.GetAsync(stripeAccountId, cancellationToken: ct);
+
+            return new ConnectAccountUpdate(
+                acct.Id,
+                acct.ChargesEnabled,
+                acct.PayoutsEnabled,
+                acct.DefaultCurrency,
+                acct.Country,
+                acct.Requirements?.DisabledReason
+            );
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Failed to retrieve Stripe account {AccountId}: {Message}",
+                stripeAccountId, ex.Message);
+            throw new StripeConnectException(ex.Message, ex.StripeError?.Code, ex);
+        }
+    }
 }

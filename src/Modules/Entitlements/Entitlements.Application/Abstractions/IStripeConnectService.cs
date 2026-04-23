@@ -37,6 +37,12 @@ public interface IStripeConnectService
 
     /// <summary>Get the configured payout delay in days.</summary>
     int GetPayoutDelayDays();
+
+    /// <summary>Retrieve a Connect account from Stripe to sync local status (e.g., after missed webhooks).</summary>
+    Task<ConnectAccountUpdate> RetrieveAccountAsync(
+        string stripeAccountId,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>Result of creating a Connect account via Stripe API.</summary>
