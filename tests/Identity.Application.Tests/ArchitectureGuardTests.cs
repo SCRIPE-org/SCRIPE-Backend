@@ -45,6 +45,28 @@ public class ArchitectureGuardTests
         violations.Should().BeEmpty("unobserved async calls can swallow exceptions and create non-deterministic behavior.");
     }
 
+    [Fact]
+    public void IdentityApplication_ShouldNotUse_BareCatchBlocks()
+    {
+        var files = GetIdentityApplicationCsFiles();
+        var violations = new List<string>();
+        var bareCatchRegex = new Regex(
+            @"^\s*catch\s*$|^\s*catch\s*\{\s*$",
+            RegexOptions.Compiled | RegexOptions.Multiline
+        );
+
+        foreach (var file in files)
+        {
+            var content = File.ReadAllText(file);
+            if (bareCatchRegex.IsMatch(content))
+            {
+                violations.Add(Path.GetRelativePath(GetRepoRoot(), file));
+            }
+        }
+
+        violations.Should().BeEmpty("bare catch blocks hide root causes and make diagnostics difficult.");
+    }
+
     private static IEnumerable<string> GetIdentityApplicationCsFiles()
     {
         var root = GetRepoRoot();

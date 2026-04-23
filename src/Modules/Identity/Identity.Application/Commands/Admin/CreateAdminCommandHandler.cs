@@ -332,7 +332,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 
             return _idEncryption.Encrypt(admin.Id);
         }
-        catch
+        catch (Exception)
         {
             await _unitOfWork.RollbackTransactionAsync(ct);
             throw;

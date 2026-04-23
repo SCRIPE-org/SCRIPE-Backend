@@ -368,9 +368,10 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
 
             await _unitOfWork.CommitTransactionAsync(ct);
         }
-        catch
+        catch (Exception ex)
         {
             await _unitOfWork.RollbackTransactionAsync(ct);
+            _logger.LogError(ex, "Tenant creation transaction failed and was rolled back.");
             throw;
         }
 

@@ -56,8 +56,9 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
         {
             adminId = _idEncryption.Decrypt(request.AdminId);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex, "Invalid encrypted admin id payload in resend account setup flow.");
             return Result.Failure(
                 Error.Validation(ErrorCodes.ValidationFailed, "Invalid admin ID"));
         }

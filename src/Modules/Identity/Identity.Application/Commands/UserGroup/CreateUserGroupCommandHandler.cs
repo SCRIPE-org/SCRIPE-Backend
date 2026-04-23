@@ -96,7 +96,7 @@ public sealed class CreateUserGroupCommandHandler : ICommandHandler<CreateUserGr
 
             return _idEncryption.Encrypt(group.Id);
         }
-        catch
+        catch (Exception)
         {
             await _unitOfWork.RollbackTransactionAsync(ct);
             throw;
