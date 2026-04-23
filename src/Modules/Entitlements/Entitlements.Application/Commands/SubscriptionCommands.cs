@@ -37,7 +37,13 @@ public sealed record ChangeEditionCommand(
     ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback, // G3: configurable expiry behavior
     Currency? Currency = null,
     string? PromoCode = null,
-    string? PromotionId = null
+    string? PromotionId = null,
+    /// <summary>
+    /// When true, skips the payment-gated flow and activates the subscription immediately.
+    /// Use for admin-assisted billing, demos, or manual payment reconciliation.
+    /// Default false — paid editions require checkout completion.
+    /// </summary>
+    bool SkipPayment = false
 ) : ICommand, IInvalidatesCache, IWebhookEmitterDynamic
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];

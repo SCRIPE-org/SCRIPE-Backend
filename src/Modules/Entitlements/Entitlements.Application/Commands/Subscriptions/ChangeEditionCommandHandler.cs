@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
@@ -357,8 +357,8 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
             Status = request.NewType switch
             {
                 SubscriptionType.Trial => SubscriptionStatus.Trialing,
-                // Free editions (zero amount) are immediately Active
-                _ when pricing.TotalAmount <= 0 => SubscriptionStatus.Active,
+                // Free editions or admin-bypassed are immediately Active
+                _ when pricing.TotalAmount <= 0 || request.SkipPayment => SubscriptionStatus.Active,
                 // Paid plans require payment confirmation before activation
                 _ => SubscriptionStatus.PendingPayment,
             },
@@ -369,7 +369,7 @@ public sealed class ChangeEditionCommandHandler : ICommandHandler<ChangeEditionC
                 calculatedEndDate.HasValue && newEdition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(newEdition.GracePeriodDays)
                     : null,
-            IsActive = request.NewType == SubscriptionType.Trial || pricing.TotalAmount <= 0,
+            IsActive = request.NewType == SubscriptionType.Trial || pricing.TotalAmount <= 0 || request.SkipPayment,
             // Ã¢â€â‚¬Ã¢â€â‚¬ Pricing fields Ã¢â€â‚¬Ã¢â€â‚¬
             Currency = pricing.Currency,
             BaseAmount = pricing.BaseAmount,
