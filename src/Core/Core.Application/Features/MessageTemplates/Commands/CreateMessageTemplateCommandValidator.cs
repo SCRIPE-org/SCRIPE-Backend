@@ -70,7 +70,7 @@ public sealed class CreateMessageTemplateCommandValidator
             System.Text.Json.JsonDocument.Parse(json);
             return true;
         }
-        catch
+        catch (System.Text.Json.JsonException)
         {
             return false;
         }

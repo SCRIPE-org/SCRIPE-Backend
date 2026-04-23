@@ -42,6 +42,28 @@ public class ArchitectureGuardTests
         violations.Should().BeEmpty("discarded async calls can swallow exceptions and make flow non-deterministic.");
     }
 
+    [Fact]
+    public void CoreAndEntitlementsApplication_ShouldNotUse_BareCatchBlocks()
+    {
+        var files = GetTargetFiles();
+        var violations = new List<string>();
+        var bareCatchRegex = new Regex(
+            @"^\s*catch\s*$|^\s*catch\s*\{\s*$",
+            RegexOptions.Compiled | RegexOptions.Multiline
+        );
+
+        foreach (var file in files)
+        {
+            var content = File.ReadAllText(file);
+            if (bareCatchRegex.IsMatch(content))
+            {
+                violations.Add(Path.GetRelativePath(GetRepoRoot(), file));
+            }
+        }
+
+        violations.Should().BeEmpty("bare catch blocks hide root causes and degrade diagnostics.");
+    }
+
     private static IEnumerable<string> GetTargetFiles()
     {
         var root = GetRepoRoot();
