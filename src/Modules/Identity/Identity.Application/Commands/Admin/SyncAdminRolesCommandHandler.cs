@@ -238,7 +238,7 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
 
             return true;
         }
-        catch
+        catch (Exception)
         {
             await _unitOfWork.RollbackTransactionAsync(ct);
             throw;

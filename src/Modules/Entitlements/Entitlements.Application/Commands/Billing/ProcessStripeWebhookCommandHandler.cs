@@ -449,9 +449,12 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
                     }
                 }
             }
-            catch
+            catch (System.Text.Json.JsonException ex)
             {
-                _logger.LogWarning("subscription.updated: Could not parse Stripe status from raw JSON");
+                _logger.LogWarning(
+                    ex,
+                    "subscription.updated: Could not parse Stripe status from raw JSON"
+                );
             }
         }
 

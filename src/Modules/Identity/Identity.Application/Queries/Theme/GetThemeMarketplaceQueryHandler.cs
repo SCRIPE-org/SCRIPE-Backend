@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Queries.Theme;
 
@@ -23,15 +24,18 @@ public sealed class GetThemeMarketplaceQueryHandler
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ILogger<GetThemeMarketplaceQueryHandler> _logger;
 
     public GetThemeMarketplaceQueryHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker,
+        ILogger<GetThemeMarketplaceQueryHandler> logger)
     {
         _themeRepo = themeRepo;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
+        _logger = logger;
     }
 
     public async Task<Result<PagedResult<ThemeCardDto>>> Handle(
@@ -80,7 +84,7 @@ public sealed class GetThemeMarketplaceQueryHandler
         return Result.Success(new PagedResult<ThemeCardDto>(cards, totalCount, request.Page, request.PageSize));
     }
 
-    internal static ThemeCardDto MapToCard(
+    internal ThemeCardDto MapToCard(
         LoginTheme t, HashSet<Guid> favIds, string? currentSlug,
         int tenantTierLevel, HashSet<Guid> purchasedIds, bool isSystemAdmin)
     {
@@ -129,11 +133,15 @@ public sealed class GetThemeMarketplaceQueryHandler
         };
     }
 
-    private static string[]? DeserializeTags(string? tagsJson)
+    private string[]? DeserializeTags(string? tagsJson)
     {
         if (string.IsNullOrWhiteSpace(tagsJson)) return null;
         try { return JsonSerializer.Deserialize<string[]>(tagsJson); }
-        catch { return null; }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Invalid theme tags JSON payload: {TagsJson}", tagsJson);
+            return null;
+        }
     }
 
     internal static bool IsThemeAvailable(LoginTheme theme, int tenantTierLevel, HashSet<Guid> purchasedIds)

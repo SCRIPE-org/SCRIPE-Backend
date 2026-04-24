@@ -1,10 +1,11 @@
 using System.ComponentModel.DataAnnotations;
+using Identity.Domain.Events;
 
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Admin entity - PURE DATA CLASS.
-/// All behavior handled by services/command handlers.
+/// Admin aggregate root.
+/// Contains core creation and assignment behaviors plus domain events.
 /// </summary>
 public class Admin : AggregateRoot<Guid>
 {
@@ -157,4 +158,109 @@ public class Admin : AggregateRoot<Guid>
         string RestrictedFieldsJson
     )> GroupRestrictions
     { get; set; } = [];
+
+    /// <summary>
+    /// Domain factory for admin creation.
+    /// Keeps invariant and creation defaults close to the aggregate root.
+    /// </summary>
+    public static Admin Create(
+        Guid id,
+        string username,
+        string passwordHash,
+        string email,
+        Guid? tenantId,
+        bool isAccountActivated,
+        bool mustChangePassword,
+        string? firstName = null,
+        string? lastName = null,
+        string? phoneNumber = null,
+        string? notes = null,
+        string? accountSetupTokenHash = null,
+        DateTime? accountSetupTokenExpiry = null,
+        DateTime? passwordLastChanged = null
+    )
+    {
+        if (id == Guid.Empty)
+            throw new ArgumentException("Admin id cannot be empty.", nameof(id));
+        if (string.IsNullOrWhiteSpace(username))
+            throw new ArgumentException("Username is required.", nameof(username));
+        if (string.IsNullOrWhiteSpace(passwordHash))
+            throw new ArgumentException("Password hash is required.", nameof(passwordHash));
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email is required.", nameof(email));
+
+        var admin = new Admin
+        {
+            Id = id,
+            Username = username,
+            PasswordHash = passwordHash,
+            Email = email,
+            TenantId = tenantId,
+            IsSuperAdmin = tenantId == null,
+            IsActive = true,
+            IsAccountActivated = isAccountActivated,
+            MustChangePassword = mustChangePassword,
+            FirstName = firstName,
+            LastName = lastName,
+            PhoneNumber = phoneNumber,
+            Notes = notes,
+            AccountSetupTokenHash = accountSetupTokenHash,
+            AccountSetupTokenExpiry = accountSetupTokenExpiry,
+            PasswordLastChanged = passwordLastChanged,
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        admin.AddDomainEvent(new AdminCreatedEvent(admin.Id, admin.Username, admin.Email));
+        return admin;
+    }
+
+    /// <summary>
+    /// Domain behavior for assigning a role to this admin.
+    /// </summary>
+    public void AssignRole(Guid roleId, Guid? tenantId, bool inheritToChildren = true)
+    {
+        if (roleId == Guid.Empty)
+            throw new ArgumentException("Role id cannot be empty.", nameof(roleId));
+        if (AdminRoles.Any(r => r.RoleId == roleId && r.TenantId == tenantId && r.IsActive))
+            return;
+
+        AdminRoles.Add(
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = Id,
+                RoleId = roleId,
+                TenantId = tenantId,
+                InheritToChildren = inheritToChildren,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            }
+        );
+
+        AddDomainEvent(new AdminRoleAssignedEvent(Id, roleId, tenantId));
+    }
+
+    /// <summary>
+    /// Domain behavior for assigning a user group to this admin.
+    /// </summary>
+    public void AssignUserGroup(Guid userGroupId)
+    {
+        if (userGroupId == Guid.Empty)
+            throw new ArgumentException("User group id cannot be empty.", nameof(userGroupId));
+        if (AdminUserGroups.Any(g => g.UserGroupId == userGroupId && g.IsActive))
+            return;
+
+        AdminUserGroups.Add(
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = Id,
+                UserGroupId = userGroupId,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            }
+        );
+
+        AddDomainEvent(new AdminUserGroupAssignedEvent(Id, userGroupId));
+    }
 }

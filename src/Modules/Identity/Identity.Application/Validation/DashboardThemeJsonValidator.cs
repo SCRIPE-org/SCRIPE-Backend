@@ -161,7 +161,7 @@ public static partial class DashboardThemeJsonValidator
             using var doc = JsonDocument.Parse(json);
             return doc.RootElement.ValueKind == JsonValueKind.Object;
         }
-        catch
+        catch (JsonException)
         {
             return false;
         }

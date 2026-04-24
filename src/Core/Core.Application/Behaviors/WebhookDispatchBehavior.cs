@@ -137,9 +137,14 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
             {
                 payload[ToCamelCase(prop.Name)] = prop.GetValue(request);
             }
-            catch
+            catch (Exception ex)
             {
                 // Skip properties that throw on access
+                _logger.LogDebug(
+                    ex,
+                    "Skipping property {PropertyName} during webhook payload extraction.",
+                    prop.Name
+                );
             }
         }
 
@@ -155,9 +160,10 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
                 {
                     payload["resultId"] = valueProp.GetValue(response);
                 }
-                catch
+                catch (Exception ex)
                 {
                     // Skip if value access throws
+                    _logger.LogDebug(ex, "Skipping Result.Value during webhook payload extraction.");
                 }
             }
         }

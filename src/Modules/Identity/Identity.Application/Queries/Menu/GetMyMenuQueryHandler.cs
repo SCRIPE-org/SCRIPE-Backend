@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Queries.Menu;
 
@@ -16,6 +17,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureFlagService _featureFlagService;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILogger<GetMyMenuQueryHandler> _logger;
 
     public GetMyMenuQueryHandler(
         IMenuItemRepository menuItemRepository,
@@ -24,7 +26,8 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         IFeatureFlagService featureFlagService,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILogger<GetMyMenuQueryHandler> logger
     )
     {
         _menuItemRepository = menuItemRepository;
@@ -34,6 +37,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         _currentUser = currentUser;
         _featureFlagService = featureFlagService;
         _idEncryption = idEncryption;
+        _logger = logger;
     }
 
     public async Task<Result<MyMenuResponse>> Handle(GetMyMenuQuery request, CancellationToken ct)
@@ -168,9 +172,13 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
                         return false;
                 }
             }
-            catch
+            catch (JsonException ex)
             {
-                // Invalid JSON, treat as no scope
+                _logger.LogWarning(
+                    ex,
+                    "Invalid TenantScopeJson for menu item {MenuItemId}. Ignoring tenant scope.",
+                    item.Id
+                );
             }
         }
 

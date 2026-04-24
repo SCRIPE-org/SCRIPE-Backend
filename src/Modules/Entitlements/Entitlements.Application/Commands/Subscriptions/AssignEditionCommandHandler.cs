@@ -422,8 +422,8 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         // so they don't wait up to 17 hours for the TrialNotificationJob background job.
         if (subscription.Type == SubscriptionType.Trial)
         {
-            // Fire-and-forget: email failure must NOT block the subscription flow
-            _ = SendTrialActivationEmailAsync(tenantId, edition, subscription);
+            // Email failures are handled internally in SendTrialActivationEmailAsync
+            await SendTrialActivationEmailAsync(tenantId, edition, subscription);
         }
 
         return _idEncryption.Encrypt(subscription.Id);
@@ -452,7 +452,7 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
     }
 
     /// <summary>
-    /// Fire-and-forget: sends a trial activation email to the tenant's protected admin.
+    /// Sends a trial activation email to the tenant's protected admin.
     /// </summary>
     private async Task SendTrialActivationEmailAsync(
         Guid tenantId,
@@ -558,4 +558,3 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
             """;
     }
 }
-

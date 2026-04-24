@@ -14,6 +14,11 @@ public sealed record AdminRoleAssignedEvent(Guid AdminId, Guid RoleId, Guid? Ten
     : DomainEvent;
 
 /// <summary>
+/// Event raised when an admin is added to a user group.
+/// </summary>
+public sealed record AdminUserGroupAssignedEvent(Guid AdminId, Guid UserGroupId) : DomainEvent;
+
+/// <summary>
 /// Event raised when a new user registers
 /// </summary>
 public sealed record UserRegisteredEvent(Guid UserId, string Username, string? Email) : DomainEvent;

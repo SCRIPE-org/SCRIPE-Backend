@@ -178,7 +178,7 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
 
             return _idEncryption.Encrypt(role.Id);
         }
-        catch
+        catch (Exception)
         {
             await _unitOfWork.RollbackTransactionAsync(ct);
             throw;

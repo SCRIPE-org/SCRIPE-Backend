@@ -20,7 +20,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IEmailSender _emailSender;
+    private readonly IEmailQueue _emailQueue;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<ResendAccountSetupEmailCommandHandler> _logger;
@@ -28,7 +28,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
     public ResendAccountSetupEmailCommandHandler(
         IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
-        IEmailSender emailSender,
+        IEmailQueue emailQueue,
         IIdEncryptionService idEncryption,
         ITenantUrlResolver urlResolver,
         ILogger<ResendAccountSetupEmailCommandHandler> logger
@@ -36,7 +36,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
     {
         _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
-        _emailSender = emailSender;
+        _emailQueue = emailQueue;
         _idEncryption = idEncryption;
         _urlResolver = urlResolver;
         _logger = logger;
@@ -56,8 +56,9 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
         {
             adminId = _idEncryption.Decrypt(request.AdminId);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex, "Invalid encrypted admin id payload in resend account setup flow.");
             return Result.Failure(
                 Error.Validation(ErrorCodes.ValidationFailed, "Invalid admin ID"));
         }
@@ -110,33 +111,35 @@ public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<Rese
             accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
         }
 
-        // === SEND EMAIL (fire-and-forget) ===
+        // === QUEUE EMAIL ===
         var tenantName = admin.Tenant?.Name ?? "Your Organization";
-        _ = Task.Run(async () =>
+        try
         {
-            try
-            {
-                await _emailSender.SendTemplatedEmailAsync(
-                    admin.Email.Trim().ToLowerInvariant(),
-                    "AccountSetup",
-                    new Dictionary<string, string>
+            await _emailQueue.QueueEmailAsync(
+                new EmailMessage(
+                    To: admin.Email.Trim().ToLowerInvariant(),
+                    Subject: "Account setup",
+                    Body: string.Empty,
+                    IsHtml: true,
+                    TemplateName: "AccountSetup",
+                    TemplateData: new Dictionary<string, string>
                     {
                         { "TenantName", tenantName },
                         { "Username", admin.Username },
                         { "SetupUrl", accountSetupUrl },
                         { "ExpiryHours", "24" },
-                    },
-                    CancellationToken.None
-                );
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to resend account setup email to {Email}", admin.Email);
-            }
-        }, CancellationToken.None);
+                    }
+                ),
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to queue account setup email to {Email}", admin.Email);
+        }
 
         _logger.LogInformation(
-            "Resent account setup email to {Email} for admin {AdminId}",
+            "Queued account setup email to {Email} for admin {AdminId}",
             admin.Email, adminId
         );
 

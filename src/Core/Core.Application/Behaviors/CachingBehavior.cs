@@ -85,8 +85,13 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
             {
                 await _cache.RemoveAsync(cacheKey, cancellationToken);
             }
-            catch
+            catch (Exception removeEx)
             { /* best-effort removal */
+                _logger.LogDebug(
+                    removeEx,
+                    "Best-effort cache removal failed for key: {CacheKey}",
+                    cacheKey
+                );
             }
         }
 

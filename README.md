@@ -37,9 +37,9 @@ src/
 | Pattern | Implementation |
 |---------|---------------|
 | **NEXORA** | Commands (write) / Queries (read) via MediatR |
-| **DDD** | Rich domain entities, value objects, repository pattern |
+| **DDD** | Incrementally enriched aggregates + domain events + repository pattern |
 | **Result Pattern** | No exceptions for flow control — `Result<T>` everywhere |
-| **Mediator Pipeline** | Validation → Authorization → Audit → Handler |
+| **Mediator Pipeline** | Logging → Caching → Validation → Feature Check → Webhook Dispatch → Handler |
 | **Soft Delete** | All entities use `IsDeleted` + `DeletedAt` — never hard delete |
 | **Optimistic Concurrency** | `RowVersion` on all auditable entities |
 

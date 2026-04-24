@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Queries.Theme;
 
@@ -28,19 +29,22 @@ public sealed class ApplyThemeCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ILogger<ApplyThemeCommandHandler> _logger;
 
     public ApplyThemeCommandHandler(
         ILoginThemeRepository themeRepo,
         ITenantRepository tenantRepo,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker,
+        ILogger<ApplyThemeCommandHandler> logger)
     {
         _themeRepo = themeRepo;
         _tenantRepo = tenantRepo;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
+        _logger = logger;
     }
 
     public async Task<Result> Handle(ApplyThemeCommand request, CancellationToken ct)
@@ -95,7 +99,10 @@ public sealed class ApplyThemeCommandHandler
         // CORE: Copy ThemeDataJson â†’ DraftBrandingJson
         if (request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson))
         {
-            settings.DraftBrandingJson = DeepMergeJson(settings.DraftBrandingJson, theme.ThemeDataJson);
+            settings.DraftBrandingJson = DeepMergeJson(
+                settings.DraftBrandingJson,
+                theme.ThemeDataJson
+            );
         }
         else
         {
@@ -126,7 +133,7 @@ public sealed class ApplyThemeCommandHandler
         return Result.Success();
     }
 
-    private static string DeepMergeJson(string targetJson, string? sourceJson)
+    private string DeepMergeJson(string targetJson, string? sourceJson)
     {
         if (string.IsNullOrEmpty(sourceJson)) return targetJson;
 
@@ -145,9 +152,13 @@ public sealed class ApplyThemeCommandHandler
 
             return JsonSerializer.Serialize(merged);
         }
-        catch
+        catch (JsonException ex)
         {
-            return sourceJson!;
+            _logger.LogWarning(
+                ex,
+                "Failed to merge theme JSON. Keeping current draft branding unchanged."
+            );
+            return targetJson;
         }
     }
 }
