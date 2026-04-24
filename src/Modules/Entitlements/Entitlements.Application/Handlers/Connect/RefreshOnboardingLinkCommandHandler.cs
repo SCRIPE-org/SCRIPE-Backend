@@ -80,6 +80,10 @@ public sealed class RefreshOnboardingLinkCommandHandler
                     tracked.OnboardingStatus = ConnectOnboardingStatus.Restricted;
                     tracked.DisabledReason = liveStatus.DisabledReason;
                 }
+                else
+                {
+                    tracked.OnboardingStatus = ConnectOnboardingStatus.Pending;
+                }
 
                 _accountRepo.Update(tracked);
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -124,6 +128,3 @@ public sealed class RefreshOnboardingLinkCommandHandler
         }
     }
 }
-
-
-

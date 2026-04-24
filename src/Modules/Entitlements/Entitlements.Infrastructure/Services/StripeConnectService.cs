@@ -281,6 +281,12 @@ public sealed class StripeConnectService : IStripeConnectService
         string stripeAccountId,
         CancellationToken ct = default)
     {
+        // ASVS V5.1: Validate input format before external call
+        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_"))
+        {
+            throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
+        }
+
         try
         {
             var accountService = new AccountService();

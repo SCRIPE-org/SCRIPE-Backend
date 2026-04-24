@@ -53,4 +53,47 @@ public interface ITenantPlanRepository : IRepository<TenantPlan, Guid>
         Guid? excludeId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Soft-delete all feature assignments for a plan.
+    /// Uses explicit property set to avoid EF change tracker concurrency issues.
+    /// </summary>
+    Task SoftDeleteFeaturesAsync(Guid planId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Soft-delete all price records for a plan.
+    /// Uses explicit property set to avoid EF change tracker concurrency issues.
+    /// </summary>
+    Task SoftDeletePricesAsync(Guid planId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Add a feature assignment directly via DbSet (bypasses tracked collection).
+    /// </summary>
+    Task AddFeatureAsync(TenantPlanFeature feature, CancellationToken ct = default);
+
+    /// <summary>
+    /// Add a price record directly via DbSet (bypasses tracked collection).
+    /// </summary>
+    Task AddPriceAsync(TenantPlanPrice price, CancellationToken ct = default);
+
+    /// <summary>
+    /// Archive all currently-published versions for a plan (set status = Archived).
+    /// Uses direct query to avoid EF tracker concurrency issues.
+    /// </summary>
+    Task ArchivePublishedVersionsAsync(Guid planId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Add a version directly via DbSet (bypasses tracked collection).
+    /// </summary>
+    Task AddVersionAsync(TenantPlanVersion version, CancellationToken ct = default);
+
+    /// <summary>
+    /// Read feature assignments for snapshot (AsNoTracking — safe for serialization).
+    /// </summary>
+    Task<IReadOnlyList<TenantPlanFeature>> GetFeaturesForSnapshotAsync(Guid planId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Read price records for snapshot (AsNoTracking — safe for serialization).
+    /// </summary>
+    Task<IReadOnlyList<TenantPlanPrice>> GetPricesForSnapshotAsync(Guid planId, CancellationToken ct = default);
 }

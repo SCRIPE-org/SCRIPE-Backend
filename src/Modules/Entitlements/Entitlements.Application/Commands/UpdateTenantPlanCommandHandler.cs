@@ -1,4 +1,3 @@
-// System.Text.Json removed — not used in this handler
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -10,9 +9,13 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────────────
 // UPDATE TENANT PLAN
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Uses repository-level soft-delete for child collections (Features/Prices)
+// to avoid EF change-tracker concurrency issues with the soft-delete
+// interceptor in BaseDbContext.
+// Pattern mirrors SetEditionPricesCommandHandler / EditionPriceRepository.
+// ──────────────────────────────────────────────────────────────────────────
 
 public sealed class UpdateTenantPlanCommandHandler : ICommandHandler<UpdateTenantPlanCommand>
 {
@@ -39,8 +42,9 @@ public sealed class UpdateTenantPlanCommandHandler : ICommandHandler<UpdateTenan
         var id = _enc.Decrypt(request.Id);
         var tenantId = _enc.Decrypt(request.TenantId);
 
-        var plan = await _plans.GetWithFeaturesAsync(id, ct);
-        if (plan == null || plan.TenantId != tenantId)
+        // Load plan WITHOUT eager-loading child collections (we manage them via repo)
+        var plan = await _plans.GetByIdAsync(id, ct);
+        if (plan == null || plan.IsDeleted || plan.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
 
         // Block updates on Archived plans
@@ -52,6 +56,7 @@ public sealed class UpdateTenantPlanCommandHandler : ICommandHandler<UpdateTenan
             return Error.Conflict(ErrorCodes.AlreadyExists,
                 _l["validation.unique", new { field = _l["fields.name"] }]);
 
+        // ── Update scalar fields ──
         plan.Name = request.Name.Trim();
         plan.DisplayNameEn = request.DisplayNameEn?.Trim();
         plan.DisplayNameAr = request.DisplayNameAr?.Trim();
@@ -77,45 +82,50 @@ public sealed class UpdateTenantPlanCommandHandler : ICommandHandler<UpdateTenan
         plan.SortOrder = request.SortOrder;
         // NOTE: ModifiedAt is set automatically by BaseDbContext.HandleAuditableEntities()
 
-        // Full replace of feature list
-        plan.Features.Clear();
+        // ── Replace features via repository-level soft-delete ──
         if (request.Features != null)
         {
+            // Soft-delete existing features (explicit IsDeleted = true, no collection.Clear())
+            await _plans.SoftDeleteFeaturesAsync(id, ct);
+
+            // Add new feature assignments directly via DbSet
             foreach (var f in request.Features)
             {
                 var defId = _enc.Decrypt(f.FeatureDefinitionId);
-                plan.Features.Add(new TenantPlanFeature
+                await _plans.AddFeatureAsync(new TenantPlanFeature
                 {
                     Id = Guid.NewGuid(),
-                    TenantPlanId = plan.Id,
+                    TenantPlanId = id,
                     TenantFeatureDefinitionId = defId,
                     Value = f.Value.Trim(),
-                });
+                }, ct);
             }
         }
 
-        // Full replace of pricing matrix
-        plan.Prices.Clear();
+        // ── Replace pricing via repository-level soft-delete ──
         if (request.Prices != null)
         {
+            // Soft-delete existing prices (explicit IsDeleted = true, no collection.Clear())
+            await _plans.SoftDeletePricesAsync(id, ct);
+
+            // Add new price entries directly via DbSet
             foreach (var p in request.Prices)
             {
                 if (!Enum.TryParse<PlanBillingCycle>(p.BillingCycle, true, out var cycle))
                     return Error.Validation(ErrorCodes.ValidationFailed,
                         _l["validation.invalidValue", new { field = "BillingCycle" }]);
 
-                plan.Prices.Add(new TenantPlanPrice
+                await _plans.AddPriceAsync(new TenantPlanPrice
                 {
                     Id = Guid.NewGuid(),
-                    TenantPlanId = plan.Id,
+                    TenantPlanId = id,
                     Currency = p.Currency.Trim().ToUpperInvariant(),
                     BillingCycle = cycle,
                     Amount = p.Amount,
-                });
+                }, ct);
             }
         }
 
-        // NOTE: No _plans.Update() needed — entity is already tracked by EF change tracker
         await _uow.SaveChangesAsync(ct);
         return Result.Success();
     }

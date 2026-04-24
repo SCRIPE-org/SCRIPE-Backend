@@ -10,9 +10,20 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// PUBLISH TENANT PLAN (Draft â†’ Published + Version Snapshot)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────────────
+// PUBLISH TENANT PLAN (Draft → Published + Version Snapshot)
+//
+// Refactored to avoid collection navigation (.Versions, .Features, .Prices)
+// which triggers the soft-delete interceptor and causes
+// DbUpdateConcurrencyException on Oracle.
+//
+// Pattern:
+// 1. Load plan WITHOUT eager-loading child collections
+// 2. Archive old published versions via repository method
+// 3. Read features/prices with AsNoTracking for JSON snapshot
+// 4. Add new version via DbSet
+// 5. Save all in one transaction
+// ──────────────────────────────────────────────────────────────────────────
 
 public sealed class PublishTenantPlanCommandHandler : ICommandHandler<PublishTenantPlanCommand>
 {
@@ -41,8 +52,9 @@ public sealed class PublishTenantPlanCommandHandler : ICommandHandler<PublishTen
         var id = _enc.Decrypt(request.Id);
         var tenantId = _enc.Decrypt(request.TenantId);
 
-        var plan = await _plans.GetWithFeaturesAndPricesAsync(id, ct);
-        if (plan == null || plan.TenantId != tenantId)
+        // Load plan WITHOUT eager-loading child collections
+        var plan = await _plans.GetByIdAsync(id, ct);
+        if (plan == null || plan.IsDeleted || plan.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
 
         // Only Draft or Published plans can be published
@@ -50,32 +62,32 @@ public sealed class PublishTenantPlanCommandHandler : ICommandHandler<PublishTen
             return Error.Conflict(ErrorCodes.ValidationFailed,
                 "Archived plans cannot be re-published.");
 
-        // Archive previous published version(s)
-        foreach (var v in plan.Versions.Where(v => v.Status == PlanVersionStatus.Published))
-        {
-            v.Status = PlanVersionStatus.Archived;
-            v.ArchivedAt = DateTime.UtcNow;
-        }
+        // Archive previous published versions via repository (direct query, no collection nav)
+        await _plans.ArchivePublishedVersionsAsync(id, ct);
 
         // Increment version
         plan.CurrentVersion++;
         plan.Status = PlanStatus.Published;
         // NOTE: ModifiedAt is set automatically by BaseDbContext.HandleAuditableEntities()
 
-        // Create immutable version snapshot
-        var featureSnapshot = plan.Features.Select(f => new
+        // Read features and prices with AsNoTracking for JSON snapshot
+        var features = await _plans.GetFeaturesForSnapshotAsync(id, ct);
+        var prices = await _plans.GetPricesForSnapshotAsync(id, ct);
+
+        var featureSnapshot = features.Select(f => new
         {
             featureDefinitionId = f.TenantFeatureDefinitionId,
             value = f.Value,
         }).ToList();
 
-        var pricingSnapshot = plan.Prices.Select(p => new
+        var pricingSnapshot = prices.Select(p => new
         {
             currency = p.Currency,
             billingCycle = p.BillingCycle.ToString(),
             amount = p.Amount,
         }).ToList();
 
+        // Create immutable version snapshot and add via DbSet
         var version = new TenantPlanVersion
         {
             Id = Guid.NewGuid(),
@@ -90,9 +102,8 @@ public sealed class PublishTenantPlanCommandHandler : ICommandHandler<PublishTen
             // NOTE: CreatedAt is set automatically by BaseDbContext.HandleAuditableEntities()
         };
 
-        plan.Versions.Add(version);
+        await _plans.AddVersionAsync(version, ct);
 
-        // NOTE: No _plans.Update() needed — entity is already tracked by EF change tracker
         await _uow.SaveChangesAsync(ct);
         return Result.Success();
     }

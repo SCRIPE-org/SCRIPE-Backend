@@ -115,4 +115,82 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
                 ct
             );
     }
+
+    /// <inheritdoc />
+    public async Task SoftDeleteFeaturesAsync(Guid planId, CancellationToken ct = default)
+    {
+        var features = await Context.Set<TenantPlanFeature>()
+            .Where(f => f.TenantPlanId == planId && !f.IsDeleted)
+            .ToListAsync(ct);
+
+        foreach (var feature in features)
+        {
+            feature.IsDeleted = true;
+            feature.DeletedAt = DateTime.UtcNow;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SoftDeletePricesAsync(Guid planId, CancellationToken ct = default)
+    {
+        var prices = await Context.Set<TenantPlanPrice>()
+            .Where(p => p.TenantPlanId == planId && !p.IsDeleted)
+            .ToListAsync(ct);
+
+        foreach (var price in prices)
+        {
+            price.IsDeleted = true;
+            price.DeletedAt = DateTime.UtcNow;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task AddFeatureAsync(TenantPlanFeature feature, CancellationToken ct = default)
+    {
+        await Context.Set<TenantPlanFeature>().AddAsync(feature, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task AddPriceAsync(TenantPlanPrice price, CancellationToken ct = default)
+    {
+        await Context.Set<TenantPlanPrice>().AddAsync(price, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task ArchivePublishedVersionsAsync(Guid planId, CancellationToken ct = default)
+    {
+        var publishedVersions = await Context.Set<TenantPlanVersion>()
+            .Where(v => v.TenantPlanId == planId && !v.IsDeleted && v.Status == PlanVersionStatus.Published)
+            .ToListAsync(ct);
+
+        foreach (var version in publishedVersions)
+        {
+            version.Status = PlanVersionStatus.Archived;
+            version.ArchivedAt = DateTime.UtcNow;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task AddVersionAsync(TenantPlanVersion version, CancellationToken ct = default)
+    {
+        await Context.Set<TenantPlanVersion>().AddAsync(version, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantPlanFeature>> GetFeaturesForSnapshotAsync(Guid planId, CancellationToken ct = default)
+    {
+        return await Context.Set<TenantPlanFeature>()
+            .AsNoTracking()
+            .Where(f => f.TenantPlanId == planId && !f.IsDeleted)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantPlanPrice>> GetPricesForSnapshotAsync(Guid planId, CancellationToken ct = default)
+    {
+        return await Context.Set<TenantPlanPrice>()
+            .AsNoTracking()
+            .Where(p => p.TenantPlanId == planId && !p.IsDeleted)
+            .ToListAsync(ct);
+    }
 }
