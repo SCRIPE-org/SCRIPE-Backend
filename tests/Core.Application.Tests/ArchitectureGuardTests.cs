@@ -64,6 +64,22 @@ public class ArchitectureGuardTests
         violations.Should().BeEmpty("bare catch blocks hide root causes and degrade diagnostics.");
     }
 
+    [Fact]
+    public void CoreAndEntitlementsApplication_ShouldNotUse_CancellationTokenNone()
+    {
+        var files = GetTargetFiles();
+        var violations = files
+            .Where(file =>
+                File.ReadAllText(file).Contains("CancellationToken.None", StringComparison.Ordinal)
+            )
+            .Select(file => Path.GetRelativePath(GetRepoRoot(), file))
+            .ToList();
+
+        violations.Should().BeEmpty(
+            "application layer should flow request cancellation tokens explicitly."
+        );
+    }
+
     private static IEnumerable<string> GetTargetFiles()
     {
         var root = GetRepoRoot();

@@ -67,6 +67,22 @@ public class ArchitectureGuardTests
         violations.Should().BeEmpty("bare catch blocks hide root causes and make diagnostics difficult.");
     }
 
+    [Fact]
+    public void IdentityApplication_ShouldNotUse_CancellationTokenNone()
+    {
+        var files = GetIdentityApplicationCsFiles();
+        var violations = files
+            .Where(file =>
+                File.ReadAllText(file).Contains("CancellationToken.None", StringComparison.Ordinal)
+            )
+            .Select(file => Path.GetRelativePath(GetRepoRoot(), file))
+            .ToList();
+
+        violations.Should().BeEmpty(
+            "handlers should propagate provided cancellation tokens instead of CancellationToken.None."
+        );
+    }
+
     private static IEnumerable<string> GetIdentityApplicationCsFiles()
     {
         var root = GetRepoRoot();
