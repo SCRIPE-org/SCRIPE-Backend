@@ -175,6 +175,8 @@ public sealed record UpsertTenantPlanPriceRequest(
 public sealed record UserSubscriptionResponse(
     string Id,
     string UserId,
+    string? UserName,
+    string? UserEmail,
     string TenantId,
     string TenantPlanId,
     string PlanName,
@@ -205,6 +207,8 @@ public sealed record UserSubscriptionResponse(
 public sealed record UserSubscriptionListResponse(
     string Id,
     string UserId,
+    string? UserName,
+    string? UserEmail,
     string TenantPlanId,
     string PlanName,
     string Status,

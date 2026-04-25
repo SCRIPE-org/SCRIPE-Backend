@@ -9,9 +9,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────────────
 // GET MY SUBSCRIPTION (Current User)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────────────
 
 public sealed class GetMyUserSubscriptionQueryHandler
     : IQueryHandler<GetMyUserSubscriptionQuery, UserSubscriptionResponse?>
@@ -19,16 +19,19 @@ public sealed class GetMyUserSubscriptionQueryHandler
     private readonly IUserSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
     private readonly ICurrentUser _currentUser;
+    private readonly IUserInfoResolver _userInfo;
 
     public GetMyUserSubscriptionQueryHandler(
         IUserSubscriptionRepository subs,
         IIdEncryptionService enc,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IUserInfoResolver userInfo
     )
     {
         _subs = subs;
         _enc = enc;
         _currentUser = currentUser;
+        _userInfo = userInfo;
     }
 
     public async Task<Result<UserSubscriptionResponse?>> Handle(
@@ -50,9 +53,14 @@ public sealed class GetMyUserSubscriptionQueryHandler
 
         if (sub == null) return (UserSubscriptionResponse?)null;
 
+        // Resolve user display name
+        var userBasicInfo = await _userInfo.GetByIdAsync(sub.UserId, ct);
+
         return new UserSubscriptionResponse(
             Id: _enc.Encrypt(sub.Id),
             UserId: _enc.Encrypt(sub.UserId),
+            UserName: userBasicInfo?.Name,
+            UserEmail: userBasicInfo?.Email,
             TenantId: _enc.Encrypt(sub.TenantId),
             TenantPlanId: _enc.Encrypt(sub.TenantPlanId),
             PlanName: sub.TenantPlan?.Name ?? string.Empty,

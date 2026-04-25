@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -9,9 +9,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────────────
 // GET USER SUBSCRIPTION BY ID
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────────────
 
 public sealed class GetUserSubscriptionByIdQueryHandler
     : IQueryHandler<GetUserSubscriptionByIdQuery, UserSubscriptionResponse>
@@ -19,16 +19,19 @@ public sealed class GetUserSubscriptionByIdQueryHandler
     private readonly IUserSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
     private readonly ILocalizer _l;
+    private readonly IUserInfoResolver _userInfo;
 
     public GetUserSubscriptionByIdQueryHandler(
         IUserSubscriptionRepository subs,
         IIdEncryptionService enc,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IUserInfoResolver userInfo
     )
     {
         _subs = subs;
         _enc = enc;
         _l = localizer;
+        _userInfo = userInfo;
     }
 
     public async Task<Result<UserSubscriptionResponse>> Handle(
@@ -39,17 +42,22 @@ public sealed class GetUserSubscriptionByIdQueryHandler
         var id = _enc.Decrypt(request.Id);
         var tenantId = _enc.Decrypt(request.TenantId);
 
-        var sub = await _subs.GetByIdAsync(id, ct);
+        var sub = await _subs.GetByIdAsync(id, ["TenantPlan"], ct);
         if (sub == null || sub.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
-        return MapToResponse(sub);
+        // Resolve user display name
+        var userBasicInfo = await _userInfo.GetByIdAsync(sub.UserId, ct);
+
+        return MapToResponse(sub, userBasicInfo);
     }
 
-    private UserSubscriptionResponse MapToResponse(UserSubscription sub) =>
+    private UserSubscriptionResponse MapToResponse(UserSubscription sub, UserBasicInfo? userInfo) =>
         new(
             Id: _enc.Encrypt(sub.Id),
             UserId: _enc.Encrypt(sub.UserId),
+            UserName: userInfo?.Name,
+            UserEmail: userInfo?.Email,
             TenantId: _enc.Encrypt(sub.TenantId),
             TenantPlanId: _enc.Encrypt(sub.TenantPlanId),
             PlanName: sub.TenantPlan?.Name ?? string.Empty,

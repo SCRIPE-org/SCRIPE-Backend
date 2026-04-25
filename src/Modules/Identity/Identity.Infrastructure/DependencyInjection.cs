@@ -252,6 +252,9 @@ public static class DependencyInjection
         // Cross-module tenant info resolution (used by Entitlements billing/invoicing for tenant name/code)
         services.AddScoped<ITenantInfoResolver, TenantInfoResolver>();
 
+        // Cross-module user info resolution (used by Entitlements for subscription list/detail user display names)
+        services.AddScoped<IUserInfoResolver, UserInfoResolver>();
+
         // Cross-module overflow deactivation (used by Entitlements for edition downgrade overflow policies)
         services.AddScoped<IOverflowResourceDeactivator, OverflowResourceDeactivator>();
 

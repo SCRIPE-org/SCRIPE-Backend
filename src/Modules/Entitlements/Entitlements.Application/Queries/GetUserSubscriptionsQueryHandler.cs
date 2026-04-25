@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -9,23 +9,26 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────────────
 // GET USER SUBSCRIPTIONS (Paginated)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────────────
 
 public sealed class GetUserSubscriptionsQueryHandler
     : IQueryHandler<GetUserSubscriptionsQuery, PagedResult<UserSubscriptionListResponse>>
 {
     private readonly IUserSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
+    private readonly IUserInfoResolver _userInfo;
 
     public GetUserSubscriptionsQueryHandler(
         IUserSubscriptionRepository subs,
-        IIdEncryptionService enc
+        IIdEncryptionService enc,
+        IUserInfoResolver userInfo
     )
     {
         _subs = subs;
         _enc = enc;
+        _userInfo = userInfo;
     }
 
     public async Task<Result<PagedResult<UserSubscriptionListResponse>>> Handle(
@@ -50,21 +53,31 @@ public sealed class GetUserSubscriptionsQueryHandler
             request.Search, statusFilter, planIdFilter, ct
         );
 
-        var responses = items.Select(s => new UserSubscriptionListResponse(
-            Id: _enc.Encrypt(s.Id),
-            UserId: _enc.Encrypt(s.UserId),
-            TenantPlanId: _enc.Encrypt(s.TenantPlanId),
-            PlanName: s.TenantPlan?.Name ?? string.Empty,
-            Status: s.Status.ToString(),
-            StartedAt: s.StartedAt,
-            ExpiresAt: s.ExpiresAt,
-            TrialEndsAt: s.TrialEndsAt,
-            IsExpiringSoon: s.IsExpiringSoon,
-            DaysRemaining: s.DaysRemaining,
-            PromotionCode: s.PromotionCode,
-            IsSelfService: s.IsSelfService,
-            CreatedAt: s.CreatedAt
-        )).ToList();
+        // Batch-resolve user display names (avoids N+1 queries)
+        var userIds = items.Select(s => s.UserId).Distinct();
+        var userInfoMap = await _userInfo.GetByIdsAsync(userIds, ct);
+
+        var responses = items.Select(s =>
+        {
+            userInfoMap.TryGetValue(s.UserId, out var userInfo);
+            return new UserSubscriptionListResponse(
+                Id: _enc.Encrypt(s.Id),
+                UserId: _enc.Encrypt(s.UserId),
+                UserName: userInfo?.Name,
+                UserEmail: userInfo?.Email,
+                TenantPlanId: _enc.Encrypt(s.TenantPlanId),
+                PlanName: s.TenantPlan?.Name ?? string.Empty,
+                Status: s.Status.ToString(),
+                StartedAt: s.StartedAt,
+                ExpiresAt: s.ExpiresAt,
+                TrialEndsAt: s.TrialEndsAt,
+                IsExpiringSoon: s.IsExpiringSoon,
+                DaysRemaining: s.DaysRemaining,
+                PromotionCode: s.PromotionCode,
+                IsSelfService: s.IsSelfService,
+                CreatedAt: s.CreatedAt
+            );
+        }).ToList();
 
         return new PagedResult<UserSubscriptionListResponse>(responses, total, request.Page, pageSize);
     }
