@@ -108,7 +108,7 @@ public sealed class ExternalLoginCommandHandler
         }
 
         // Generate tokens
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         // Store refresh token

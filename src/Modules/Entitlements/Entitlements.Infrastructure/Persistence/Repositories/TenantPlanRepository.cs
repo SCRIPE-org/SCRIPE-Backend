@@ -193,4 +193,11 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
             .Where(p => p.TenantPlanId == planId && !p.IsDeleted)
             .ToListAsync(ct);
     }
+
+    /// <inheritdoc />
+    public async Task<Entity?> GetByNameAndTenantAsync(string name, Guid tenantId, CancellationToken ct = default)
+    {
+        return await DbSet
+            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Name == name && !p.IsDeleted, ct);
+    }
 }

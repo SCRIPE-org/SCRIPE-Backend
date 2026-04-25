@@ -22,4 +22,7 @@ public enum UserSubscriptionStatus
 
     /// <summary>Subscription period ended and was not renewed.</summary>
     Expired = 5,
+
+    /// <summary>Awaiting payment via Stripe Checkout (self-service flow).</summary>
+    PendingPayment = 6,
 }

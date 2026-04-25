@@ -353,6 +353,34 @@ public class StripePaymentGateway : IPaymentGateway
                 }
                 metadata["stripe_customer_id"] = subscription.CustomerId ?? string.Empty;
             }
+            else if (stripeEvent.Data.Object is PaymentIntent paymentIntent)
+            {
+                // payment_intent.succeeded / payment_intent.created — Extract PI metadata
+                // This is CRITICAL for Connect destination charges where nexora_user_sub_id
+                // lives in the PaymentIntent metadata set by the simulator.
+                if (paymentIntent.Metadata != null)
+                {
+                    foreach (var kvp in paymentIntent.Metadata)
+                        metadata[kvp.Key] = kvp.Value;
+                }
+                if (!string.IsNullOrEmpty(paymentIntent.CustomerId))
+                    metadata["stripe_customer_id"] = paymentIntent.CustomerId;
+                if (!string.IsNullOrEmpty(paymentIntent.Id))
+                    metadata["stripe_payment_intent_id"] = paymentIntent.Id;
+            }
+            else if (stripeEvent.Data.Object is Charge charge)
+            {
+                // charge.succeeded / charge.refunded — Extract charge metadata
+                if (charge.Metadata != null)
+                {
+                    foreach (var kvp in charge.Metadata)
+                        metadata[kvp.Key] = kvp.Value;
+                }
+                if (!string.IsNullOrEmpty(charge.CustomerId))
+                    metadata["stripe_customer_id"] = charge.CustomerId;
+                if (charge.AmountRefunded > 0)
+                    metadata["amount_refunded"] = (charge.AmountRefunded / 100m).ToString("F2");
+            }
 
             _logger.LogInformation(
                 "Stripe webhook verified: EventType={EventType}, EventId={EventId}",

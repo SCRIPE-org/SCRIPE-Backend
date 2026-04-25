@@ -172,3 +172,18 @@ public sealed record ChangeUserPlanCommand(
     public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
     public string WebhookEventType => "user_subscription.plan_changed";
 }
+
+/// <summary>
+/// Self-service subscription: end-user subscribes to a tenant plan via Stripe Connect checkout.
+/// Creates a PendingPayment subscription — activated by the Connect webhook after payment.
+/// Uses PlanName (stable) instead of encrypted PlanId (non-deterministic across requests).
+/// </summary>
+public sealed record SelfServiceSubscribeCommand(
+    Guid TenantId,
+    Guid UserId,
+    string PlanName,
+    string BillingCycle
+) : ICommand<string>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
+}

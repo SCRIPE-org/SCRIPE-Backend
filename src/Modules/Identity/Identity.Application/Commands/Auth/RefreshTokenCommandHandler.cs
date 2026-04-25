@@ -142,7 +142,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             if (user == null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
-            accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+            accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         }
         else
         {

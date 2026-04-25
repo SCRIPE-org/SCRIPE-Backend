@@ -19,6 +19,9 @@ public static class StripeMetadataKeys
     /// <summary>Maps to the internal Subscription GUID for webhook correlation.</summary>
     public static string SubscriptionId(string prefix) => $"{prefix}_subscription_id";
 
+    /// <summary>Maps to the UserSubscription GUID for Tier 2 (end-user) webhook correlation.</summary>
+    public static string UserSubscriptionId(string prefix) => $"{prefix}_user_sub_id";
+
     /// <summary>Maps to the Tenant GUID who owns this checkout/payment.</summary>
     public static string TenantId(string prefix) => $"{prefix}_tenant_id";
 

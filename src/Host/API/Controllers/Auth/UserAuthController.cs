@@ -25,12 +25,10 @@ namespace API.Controllers;
 public class UserAuthController : ControllerBase
 {
     private readonly IMediator _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public UserAuthController(IMediator mediator, IIdEncryptionService idEncryption)
+    public UserAuthController(IMediator mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -85,7 +83,8 @@ public class UserAuthController : ControllerBase
     }
 
     /// <summary>
-    /// User registration
+    /// User registration — accepts the tenant's public code (not encrypted ID).
+    /// The handler resolves the code to a tenant internally.
     /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
@@ -94,23 +93,12 @@ public class UserAuthController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
-        // Decrypt encrypted tenant ID from client
-        Guid tenantId;
-        try
-        {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
-        }
-        catch
-        {
-            return BadRequest(new ErrorResponse(400, "INVALID_TENANT_ID", "Invalid tenant ID."));
-        }
-
         var command = new RegisterUserCommand(
             request.Username,
             request.Password,
             request.Email,
             request.PhoneNumber,
-            tenantId
+            request.TenantCode
         );
 
         var result = await _mediator.Send(command);

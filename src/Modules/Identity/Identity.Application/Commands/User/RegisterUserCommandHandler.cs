@@ -62,7 +62,7 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             );
         }
 
-        var tenant = await _tenantRepository.GetByIdAsync(request.TenantId, ct);
+        var tenant = await _tenantRepository.GetByCodeAsync(request.TenantCode, ct);
         if (tenant == null)
         {
             return Error.Validation(
@@ -78,13 +78,13 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             PasswordHash = _passwordHasher.Hash(request.Password),
             Email = request.Email,
             PhoneNumber = request.PhoneNumber,
-            TenantId = request.TenantId,
+            TenantId = tenant.Id,
             CreatedAt = DateTime.UtcNow,
         };
 
         await _userRepository.AddAsync(user, ct);
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, tenant.Id);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken

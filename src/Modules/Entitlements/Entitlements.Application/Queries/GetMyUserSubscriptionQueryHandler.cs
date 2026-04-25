@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -41,7 +41,13 @@ public sealed class GetMyUserSubscriptionQueryHandler
         if (userId == Guid.Empty)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Not authenticated.");
 
+        // Try active subscription first (Active, Trial, Free)
         var sub = await _subs.GetActiveForUserAsync(userId, tenantId, ct);
+
+        // Fallback: show PendingPayment subscription if no active one exists
+        // This gives the user immediate visibility after checkout while waiting for webhook
+        sub ??= await _subs.GetPendingForUserAsync(userId, tenantId, ct);
+
         if (sub == null) return (UserSubscriptionResponse?)null;
 
         return new UserSubscriptionResponse(

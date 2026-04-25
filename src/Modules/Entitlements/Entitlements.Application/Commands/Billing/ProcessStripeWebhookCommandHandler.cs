@@ -16,6 +16,8 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+// For UserSubscription activation on payment_intent.succeeded (Connect destination charges)
+
 namespace Entitlements.Application.Commands.Billing;
 
 /// <summary>
@@ -37,6 +39,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly IPaymentTransactionRepository _transactionRepo;
     private readonly IEditionRepository _editionRepo;
+    private readonly IUserSubscriptionRepository _userSubRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IPublisher _publisher;
     private readonly IFeatureCache _featureCache;
@@ -45,6 +48,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly IDunningNotificationRepository _dunningRepo;
+    private readonly IIdEncryptionService _enc;
     private readonly BrandingSettings _branding;
     private readonly ILogger<ProcessStripeWebhookCommandHandler> _logger;
 
@@ -54,6 +58,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         IInvoiceRepository invoiceRepo,
         IPaymentTransactionRepository transactionRepo,
         IEditionRepository editionRepo,
+        IUserSubscriptionRepository userSubRepo,
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         IFeatureCache featureCache,
@@ -62,6 +67,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         ITenantInfoResolver tenantInfoResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
+        IIdEncryptionService enc,
         IOptions<BrandingSettings> branding,
         ILogger<ProcessStripeWebhookCommandHandler> logger)
     {
@@ -70,6 +76,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         _invoiceRepo = invoiceRepo;
         _transactionRepo = transactionRepo;
         _editionRepo = editionRepo;
+        _userSubRepo = userSubRepo;
         _unitOfWork = unitOfWork;
         _publisher = publisher;
         _featureCache = featureCache;
@@ -78,6 +85,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         _tenantInfoResolver = tenantInfoResolver;
         _urlResolver = urlResolver;
         _dunningRepo = dunningRepo;
+        _enc = enc;
         _branding = branding.Value;
         _logger = logger;
     }
@@ -615,8 +623,12 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
 
     /// <summary>
     /// payment_intent.succeeded — Stripe confirmed payment intent.
-    /// Logs confirmation for audit. Actual subscription activation is handled by
-    /// checkout.session.completed and invoice.paid which are the primary flows.
+    /// Records the transaction for audit AND activates any PendingPayment
+    /// UserSubscription linked via nexora_user_sub_id metadata.
+    ///
+    /// IMPORTANT: With Stripe Connect destination charges, payment_intent.succeeded
+    /// fires on the PLATFORM account (here), NOT on the connected account.
+    /// So UserSubscription activation MUST happen in this handler.
     /// </summary>
     private async Task<Result> HandlePaymentIntentSucceeded(
         WebhookVerificationResult verification, CancellationToken ct)
@@ -631,9 +643,10 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             return Result.Success();
         }
 
-        // Parse amount from metadata or raw JSON
+        // Parse amount and payment intent ID from raw JSON
         var amount = 0m;
         var parsedPiCurrency = Currency.USD;
+        var paymentIntentId = "";
         try
         {
             using var jsonDoc = System.Text.Json.JsonDocument.Parse(verification.RawJson);
@@ -649,6 +662,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
                     if (Enum.TryParse<Currency>(currStr, ignoreCase: true, out var parsed) && parsed != 0)
                         parsedPiCurrency = parsed;
                 }
+                if (obj.TryGetProperty("id", out var idProp))
+                    paymentIntentId = idProp.GetString() ?? "";
             }
         }
         catch (Exception ex)
@@ -661,8 +676,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         var tx = new PaymentTransaction
         {
             Id = Guid.NewGuid(),
-            InvoiceId = null, // PI events don't map to a specific invoice directly
-            TenantId = Guid.Empty, // Will link to tenant if subscription mapping exists
+            InvoiceId = null,
+            TenantId = Guid.Empty,
             Gateway = PaymentGatewayType.Stripe,
             GatewayTransactionId = verification.EventId,
             GatewayCustomerId = verification.Metadata.GetValueOrDefault("stripe_customer_id"),
@@ -674,6 +689,61 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         };
 
         await _transactionRepo.AddAsync(tx, ct);
+
+        // ── Activate UserSubscription via nexora_user_sub_id metadata ────────
+        // This handles the Stripe Connect self-service checkout flow:
+        //   Simulator → self-subscribe (PendingPayment) → Stripe Checkout → payment_intent.succeeded
+        // The nexora_user_sub_id is an AES-encrypted Guid set by the simulator in Stripe metadata.
+        const string userSubKey = "nexora_user_sub_id";
+        if (verification.Metadata.TryGetValue(userSubKey, out var userSubIdStr) &&
+            !string.IsNullOrWhiteSpace(userSubIdStr))
+        {
+            var userSubId = _enc.TryDecrypt(userSubIdStr) ?? Guid.Empty;
+
+            // Fallback: try raw Guid parse (for dev/test with unencrypted IDs)
+            if (userSubId == Guid.Empty && !Guid.TryParse(userSubIdStr, out userSubId))
+            {
+                _logger.LogWarning(
+                    "Failed to decrypt/parse nexora_user_sub_id '{EncryptedValue}' — skipping activation",
+                    userSubIdStr);
+                userSubId = Guid.Empty;
+            }
+
+            if (userSubId != Guid.Empty)
+            {
+                var userSub = await _userSubRepo.GetByIdAsync(userSubId, ct);
+                if (userSub != null && userSub.Status == UserSubscriptionStatus.PendingPayment)
+                {
+                    userSub.Status = UserSubscriptionStatus.Active;
+                    userSub.PaymentMethod = "stripe_connect";
+                    userSub.ExternalPaymentId = !string.IsNullOrEmpty(paymentIntentId)
+                        ? paymentIntentId : verification.EventId;
+                    userSub.StartedAt = DateTime.UtcNow;
+
+                    var billingCycle = verification.Metadata.GetValueOrDefault("nexoraBillingCycle", "Monthly");
+                    userSub.ExpiresAt = billingCycle.ToLowerInvariant() switch
+                    {
+                        "monthly" => DateTime.UtcNow.AddMonths(1),
+                        "yearly" => DateTime.UtcNow.AddYears(1),
+                        "lifetime" => null,
+                        _ => DateTime.UtcNow.AddMonths(1),
+                    };
+
+                    _userSubRepo.Update(userSub);
+
+                    _logger.LogInformation(
+                        "UserSubscription {Id} activated for User {UserId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
+                        userSub.Id, userSub.UserId, paymentIntentId, billingCycle);
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "UserSubscription {Id} not found or not in PendingPayment status — skipping activation",
+                        userSubId);
+                }
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(

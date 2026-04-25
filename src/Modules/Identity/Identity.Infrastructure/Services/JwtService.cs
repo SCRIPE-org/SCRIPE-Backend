@@ -73,7 +73,7 @@ public sealed class JwtService : IJwtService
         return GenerateToken(claims);
     }
 
-    public string GenerateUserToken(Guid userId, string username)
+    public string GenerateUserToken(Guid userId, string username, Guid? tenantId = null)
     {
         var claims = new List<Claim>
         {
@@ -81,6 +81,11 @@ public sealed class JwtService : IJwtService
             new(ClaimTypes.Name, username),
             new("admin", "false"),
         };
+
+        if (tenantId.HasValue)
+        {
+            claims.Add(new Claim("tenantId", tenantId.Value.ToString()));
+        }
 
         return GenerateToken(claims);
     }

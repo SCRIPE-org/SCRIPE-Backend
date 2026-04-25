@@ -84,5 +84,6 @@ public record ConnectPaymentIntentEvent(
     string PaymentIntentId,
     decimal AmountInCents,
     decimal ApplicationFeeInCents,
-    string Currency
+    string Currency,
+    Dictionary<string, string> Metadata
 );

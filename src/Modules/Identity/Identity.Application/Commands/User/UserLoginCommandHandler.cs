@@ -103,7 +103,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             );
         }
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken

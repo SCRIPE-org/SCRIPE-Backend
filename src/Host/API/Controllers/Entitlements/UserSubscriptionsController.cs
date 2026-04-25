@@ -54,6 +54,51 @@ public class UserSubscriptionsController : ControllerBase
     }
 
     // ═══════════════════════════════════════════════════════════════
+    // SELF-SERVICE: Subscribe (end-user Stripe Connect checkout flow)
+    // ═══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// End-user self-service subscribe: creates a PendingPayment subscription.
+    /// The subscription is activated by the Stripe Connect webhook after payment.
+    /// Requires a regular user JWT (not admin) — tenantId is derived from the JWT claim.
+    /// </summary>
+    [HttpPost("self-subscribe")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SelfSubscribe(
+        [FromBody] SelfSubscribeRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var tenantId = _currentUser.EffectiveTenantId
+            ?? throw new UnauthorizedAccessException("No tenant context available.");
+        var userId = _currentUser.Id
+            ?? throw new UnauthorizedAccessException("No user context available.");
+
+        var command = new SelfServiceSubscribeCommand(
+            tenantId,
+            userId,
+            request.PlanName,
+            request.BillingCycle
+        );
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                Core.Application.Common.ErrorType.Conflict => Conflict(new { error = result.Error.Message }),
+                Core.Application.Common.ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Created($"/api/v1/user-subscriptions/{result.Value}",
+            new { id = result.Value, status = "PendingPayment" });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
     // SELF-SERVICE: /me (end-user only)
     // ═══════════════════════════════════════════════════════════════
 

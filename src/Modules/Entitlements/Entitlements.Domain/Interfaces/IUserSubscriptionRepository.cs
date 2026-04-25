@@ -62,4 +62,14 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// Count active subscribers (Active + Trial) on a specific plan.
     /// </summary>
     Task<int> CountActiveByPlanAsync(Guid planId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get an existing PendingPayment subscription for a user within a tenant.
+    /// Used to prevent duplicate self-service checkout records.
+    /// </summary>
+    Task<UserSubscription?> GetPendingForUserAsync(
+        Guid userId,
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 }

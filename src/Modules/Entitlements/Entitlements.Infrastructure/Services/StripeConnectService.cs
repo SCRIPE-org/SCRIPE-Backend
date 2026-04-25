@@ -258,7 +258,8 @@ public sealed class StripeConnectService : IStripeConnectService
                         pi.Id,
                         (decimal)pi.AmountReceived,           // gross in cents
                         (decimal)(pi.ApplicationFeeAmount ?? 0), // our fee in cents
-                        pi.Currency ?? "usd"
+                        pi.Currency ?? "usd",
+                        pi.Metadata?.ToDictionary(k => k.Key, v => v.Value) ?? new Dictionary<string, string>()
                     )
                 ),
 

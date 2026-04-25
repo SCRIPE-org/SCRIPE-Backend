@@ -12,7 +12,7 @@ public sealed record RegisterUserCommand(
     string Password,
     string? Email,
     string? PhoneNumber,
-    Guid TenantId
+    string TenantCode
 ) : ICommand<TokenResponse>, IWebhookEmitter
 {
     public string WebhookEventType => "user.created";

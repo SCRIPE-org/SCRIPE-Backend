@@ -19,9 +19,10 @@ public interface IJwtService
     );
 
     /// <summary>
-    /// Generate access token for user
+    /// Generate access token for user.
+    /// Includes tenantId claim so downstream services can resolve tenant context.
     /// </summary>
-    string GenerateUserToken(Guid userId, string username);
+    string GenerateUserToken(Guid userId, string username, Guid? tenantId = null);
 
     /// <summary>
     /// Generate refresh token

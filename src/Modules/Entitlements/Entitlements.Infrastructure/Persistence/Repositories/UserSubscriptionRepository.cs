@@ -130,4 +130,22 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
                 ct
             );
     }
+
+    /// <inheritdoc />
+    public async Task<Entity?> GetPendingForUserAsync(
+        Guid userId,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.TenantPlan)
+            .FirstOrDefaultAsync(s =>
+                s.UserId == userId &&
+                s.TenantId == tenantId &&
+                !s.IsDeleted &&
+                s.Status == UserSubscriptionStatus.PendingPayment,
+                ct
+            );
+    }
 }

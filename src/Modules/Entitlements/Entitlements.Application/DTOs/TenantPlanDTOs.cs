@@ -227,3 +227,9 @@ public sealed record CreateUserSubscriptionRequest(
     string? Notes = null,
     string? PromotionCode = null
 );
+
+/// <summary>Request body for end-user self-service subscription (Stripe Connect checkout flow).</summary>
+public sealed record SelfSubscribeRequest(
+    string PlanName,
+    string BillingCycle = "Monthly"
+);
