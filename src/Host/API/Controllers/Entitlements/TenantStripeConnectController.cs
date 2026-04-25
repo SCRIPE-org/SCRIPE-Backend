@@ -55,6 +55,7 @@ public class TenantStripeConnectController : ControllerBase
 
     /// <summary>Get the Stripe Connect account status for the current tenant.</summary>
     [HttpGet("status")]
+    [PermissionRequired("tenant_stripe_connect.view")]
     [ProducesResponseType(typeof(ConnectAccountResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetStatus(CancellationToken ct = default)
@@ -66,6 +67,7 @@ public class TenantStripeConnectController : ControllerBase
 
     /// <summary>Create a Stripe Connect Express account and return the onboarding URL.</summary>
     [HttpPost("onboard")]
+    [PermissionRequired("tenant_stripe_connect.manage")]
     [ProducesResponseType(typeof(ConnectAccountResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> Onboard(CancellationToken ct = default)
     {
@@ -76,6 +78,7 @@ public class TenantStripeConnectController : ControllerBase
 
     /// <summary>Generate a fresh onboarding link if the previous one expired.</summary>
     [HttpPost("refresh-link")]
+    [PermissionRequired("tenant_stripe_connect.manage")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RefreshLink(CancellationToken ct = default)
@@ -87,6 +90,7 @@ public class TenantStripeConnectController : ControllerBase
 
     /// <summary>Get a login link to the Stripe Express Dashboard.</summary>
     [HttpPost("dashboard")]
+    [PermissionRequired("tenant_stripe_connect.manage")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetDashboardLink(CancellationToken ct = default)

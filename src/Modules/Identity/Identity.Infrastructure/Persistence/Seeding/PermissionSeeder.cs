@@ -1646,6 +1646,29 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.StripeConnect.Enabled"
             ),
+            // ═══ TENANT STRIPE CONNECT SELF-SERVICE (2 permissions) ═══
+            P(
+                "tenant_stripe_connect",
+                "view",
+                "View own Stripe Connect account status and onboarding progress.",
+                "عرض حالة حساب Stripe Connect الخاص وتقدم الإعداد.",
+                "Tenant Stripe Connect",
+                "View Own Connect Account",
+                "عرض حساب Connect الخاص",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
+            P(
+                "tenant_stripe_connect",
+                "manage",
+                "Manage own Stripe Connect account: onboard, refresh onboarding link, and access the Express dashboard.",
+                "إدارة حساب Stripe Connect الخاص: التسجيل وتحديث رابط الإعداد والوصول إلى لوحة تحكم Express.",
+                "Tenant Stripe Connect",
+                "Manage Own Connect Account",
+                "إدارة حساب Connect الخاص",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
         };
 
     // ── Helper ──

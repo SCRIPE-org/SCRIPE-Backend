@@ -393,6 +393,21 @@ public static class MenuItemSeeder
                 RequiresTenantContext = true, // Payouts are tenant-scoped
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "my-stripe-account",
+                NameEn = "My Payment Account",
+                NameAr = "حساب الدفع الخاص بي",
+                Href = "/my-stripe-account",
+                Icon = "CreditCard",
+                Order = 11,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "tenant_stripe_connect",
+                IsActive = true,
+                RequiresTenantContext = true, // Tenant self-service page
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),
