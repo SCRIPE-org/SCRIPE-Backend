@@ -44,7 +44,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         // 2. Get admin's permissions as HashSet for fast lookup
         var adminPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var adminTenantId = _currentUser.TenantId;
-        var isSuperAdmin = _currentUser.HasRole("super_admin");
+        var isSuperAdmin = _currentUser.IsSuperAdmin;
 
         // 3. Get role-level menu visibility overrides
         //    Resolve admin's role GUIDs from DB (JWT stores role codes, not IDs)
