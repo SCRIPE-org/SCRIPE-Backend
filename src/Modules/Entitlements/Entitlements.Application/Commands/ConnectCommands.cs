@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Messaging;
+using Entitlements.Application.Queries;
 
 namespace Entitlements.Application.Commands;
 
@@ -55,3 +56,12 @@ public sealed record ProcessConnectWebhookCommand(
     string StripeEventJson,
     string StripeSignature
 ) : ICommand;
+
+/// <summary>
+/// Manually sync the current tenant's Stripe Connect account data from Stripe API.
+/// Updates: charges/payouts status, currency, country, disabled reason.
+/// Returns the refreshed ConnectAccountResponse for immediate UI update.
+/// Rate-limited per-user to prevent Stripe API abuse.
+/// </summary>
+public sealed record SyncMyAccountCommand(string TenantId)
+    : ICommand<ConnectAccountResponse>;

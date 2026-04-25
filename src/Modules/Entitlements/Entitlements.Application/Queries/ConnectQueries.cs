@@ -66,6 +66,21 @@ public sealed record GetTenantPayoutsQuery(
 ) : IQuery<PayoutHistoryResponse>;
 
 /// <summary>
+/// Get the current tenant's own transactions (JWT-scoped, no admin required).
+/// Includes payments received, refunds, and financial summary.
+/// Industry-standard merchant dashboard data.
+/// </summary>
+public sealed record GetMyTransactionsQuery(
+    string TenantId,
+    int Page = 1,
+    int PageSize = 20,
+    string? Status = null,
+    string? Type = null,
+    DateTime? FromDate = null,
+    DateTime? ToDate = null
+) : IQuery<TenantTransactionsResponse>;
+
+/// <summary>
 /// Get tenants eligible for Stripe Connect onboarding (excludes the System/root tenant).
 /// Used by the platform admin UI to populate the tenant picker when creating a Connect account.
 /// </summary>
@@ -168,4 +183,50 @@ public sealed record EligibleTenantItem(
     string Id,
     string Name,
     string Code
+);
+
+// ──────────────────────────────────────────────────────────────────
+// TENANT SELF-SERVICE RESPONSE DTOs
+// ──────────────────────────────────────────────────────────────────
+
+/// <summary>
+/// Full transactions response for tenant self-service.
+/// Includes financial summary + paginated transaction list.
+/// </summary>
+public sealed record TenantTransactionsResponse(
+    TenantFinancialSummary Summary,
+    PagedResult<TenantTransactionItem> Transactions
+);
+
+/// <summary>
+/// Financial summary for the tenant's merchant account.
+/// Matches industry-standard merchant dashboard KPIs.
+/// </summary>
+public sealed record TenantFinancialSummary(
+    decimal TotalGrossRevenue,
+    decimal TotalPlatformFees,
+    decimal TotalNetRevenue,
+    decimal TotalRefunded,
+    int TotalTransactions,
+    int RefundCount,
+    string Currency
+);
+
+/// <summary>
+/// Single transaction item for the tenant's transaction history.
+/// Covers: Payment, Refund, PartialRefund lifecycle.
+/// </summary>
+public sealed record TenantTransactionItem(
+    string Id,
+    string Type,
+    string Status,
+    decimal GrossAmount,
+    decimal PlatformFee,
+    decimal NetAmount,
+    string Currency,
+    decimal CommissionRate,
+    string? StripePaymentIntentId,
+    decimal? RefundedAmount,
+    DateTime? RefundedAt,
+    DateTime TransactionDate
 );

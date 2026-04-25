@@ -1633,7 +1633,7 @@ public static class PermissionSeeder
                 "View Commissions",
                 "عرض العمولات",
                 "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
+                requiredFeature: "Entitlements.Commissions.Enabled"
             ),
             P(
                 "commissions",
@@ -1644,7 +1644,7 @@ public static class PermissionSeeder
                 "Export Commissions",
                 "تصدير العمولات",
                 "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
+                requiredFeature: "Entitlements.Commissions.Enabled"
             ),
             // ═══ TENANT STRIPE CONNECT SELF-SERVICE (2 permissions) ═══
             P(
@@ -1656,7 +1656,7 @@ public static class PermissionSeeder
                 "View Own Connect Account",
                 "عرض حساب Connect الخاص",
                 "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
+                requiredFeature: "Entitlements.TenantStripeConnect.Enabled"
             ),
             P(
                 "tenant_stripe_connect",
@@ -1667,7 +1667,7 @@ public static class PermissionSeeder
                 "Manage Own Connect Account",
                 "إدارة حساب Connect الخاص",
                 "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
+                requiredFeature: "Entitlements.TenantStripeConnect.Enabled"
             ),
         };
 

@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.Queries;
@@ -85,7 +86,7 @@ public class TenantStripeConnectController : ControllerBase
     {
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(new RefreshOnboardingLinkCommand(tenantId), ct);
-        return result.IsSuccess ? Ok(new { url = result.Value }) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(new { onboardingUrl = result.Value }) : NotFound(new { error = result.Error.Message });
     }
 
     /// <summary>Get a login link to the Stripe Express Dashboard.</summary>
@@ -97,6 +98,66 @@ public class TenantStripeConnectController : ControllerBase
     {
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(new GetConnectDashboardLinkQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(new { url = result.Value }) : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(new { dashboardUrl = result.Value }) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Get the current tenant's transaction history with financial summary.
+    /// Returns paginated commission records (payments received, refunds) 
+    /// plus aggregate KPIs (gross revenue, platform fees, net revenue, total refunded).
+    /// </summary>
+    [HttpGet("transactions")]
+    [PermissionRequired("tenant_stripe_connect.view")]
+    [ProducesResponseType(typeof(TenantTransactionsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMyTransactions(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? status = null,
+        [FromQuery] string? type = null,
+        [FromQuery] DateTime? fromDate = null,
+        [FromQuery] DateTime? toDate = null,
+        CancellationToken ct = default)
+    {
+        // ASVS V13.1.3: Pagination guards
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        // OWASP A04: Date range guard — max 1 year
+        if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
+            return BadRequest(new { error = "Date range must not exceed 1 year." });
+
+        var tenantId = GetEncryptedTenantId();
+        var result = await _mediator.Send(
+            new GetMyTransactionsQuery(tenantId, page, pageSize, status, type, fromDate, toDate), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Manually sync the current tenant's Stripe Connect account data from Stripe API.
+    /// Updates capabilities, currency, country, and onboarding status.
+    /// Returns the refreshed account status for immediate UI update.
+    /// </summary>
+    [HttpPost("sync")]
+    [PermissionRequired("tenant_stripe_connect.manage")]
+    [ProducesResponseType(typeof(ConnectAccountResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SyncFromStripe(CancellationToken ct = default)
+    {
+        var tenantId = GetEncryptedTenantId();
+        var result = await _mediator.Send(new SyncMyAccountCommand(tenantId), ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.Error.Type switch
+            {
+                ErrorType.NotFound => NotFound(new { error = result.Error.Message }),
+                ErrorType.Failure => StatusCode(502, new { error = result.Error.Message }),
+                _ => BadRequest(new { error = result.Error.Message }),
+            };
+        }
+
+        return Ok(result.Value);
     }
 }

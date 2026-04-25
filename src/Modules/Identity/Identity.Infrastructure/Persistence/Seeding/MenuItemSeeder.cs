@@ -28,6 +28,7 @@ public static class MenuItemSeeder
         var entitlementsGroupId = Guid.NewGuid();
         var messagingGroupId = Guid.NewGuid();
         var systemGroupId = Guid.NewGuid();
+        var myAccountGroupId = Guid.NewGuid();
 
         var menuItems = new List<MenuItem>
         {
@@ -393,21 +394,6 @@ public static class MenuItemSeeder
                 RequiresTenantContext = true, // Payouts are tenant-scoped
                 CreatedAt = DateTime.UtcNow,
             },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "my-stripe-account",
-                NameEn = "My Payment Account",
-                NameAr = "حساب الدفع الخاص بي",
-                Href = "/my-stripe-account",
-                Icon = "CreditCard",
-                Order = 11,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "tenant_stripe_connect",
-                IsActive = true,
-                RequiresTenantContext = true, // Tenant self-service page
-                CreatedAt = DateTime.UtcNow,
-            },
             //new()
             //{
             //    Id = Guid.NewGuid(),
@@ -607,6 +593,53 @@ public static class MenuItemSeeder
                 ParentMenuItemId = systemGroupId,
                 Resource = "themes",
                 IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            // ═══════════════════════════════════════════════════
+            //  6. MY ACCOUNT GROUP (tenant self-service pages)
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = myAccountGroupId,
+                Slug = "my-account-group",
+                NameEn = "My Account",
+                NameAr = "حسابي",
+                Href = null,
+                Icon = "Wallet",
+                Order = 6,
+                Resource = null,
+                IsActive = true,
+                RequiresTenantContext = true, // Only visible when a tenant is selected
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "my-subscription",
+                NameEn = "My Subscription",
+                NameAr = "اشتراكي",
+                Href = "/my-subscription",
+                Icon = "CreditCard",
+                Order = 1,
+                ParentMenuItemId = myAccountGroupId,
+                Resource = null, // Any authenticated tenant user
+                IsActive = true,
+                RequiresTenantContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "my-stripe-account",
+                NameEn = "My Payment Account",
+                NameAr = "حساب الدفع الخاص بي",
+                Href = "/my-stripe-account",
+                Icon = "Landmark",
+                Order = 2,
+                ParentMenuItemId = myAccountGroupId,
+                Resource = "tenant_stripe_connect",
+                IsActive = true,
+                RequiresTenantContext = true, // Tenant self-service page
                 CreatedAt = DateTime.UtcNow,
             },
         };

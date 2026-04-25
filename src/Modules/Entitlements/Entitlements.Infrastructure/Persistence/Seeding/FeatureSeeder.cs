@@ -1057,11 +1057,33 @@ public static class FeatureSeeder
                 FeatureValueType.Boolean,
                 "false",
                 "Entitlements",
-                "Enable Stripe Connect for tenant payouts and commission tracking",
-                "Stripe Connect & Commissions",
-                "سترايب كونكت والعمولات",
+                "Enable admin-level Stripe Connect management — create and manage tenant Connect accounts, set commission rates",
+                "Stripe Connect (Admin)",
+                "سترايب كونكت (المشرف)",
                 "Modules",
                 505
+            ),
+            F(
+                "Entitlements.Commissions.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Enable commission dashboard — view platform revenue analytics, trends, and per-tenant commission reports",
+                "Commission Dashboard",
+                "لوحة تحكم العمولات",
+                "Modules",
+                506
+            ),
+            F(
+                "Entitlements.TenantStripeConnect.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Enable tenant self-service Stripe Connect — tenants can set up and manage their own payment account",
+                "Tenant Payment Account (Self-Service)",
+                "حساب الدفع الخاص بالمستأجر (خدمة ذاتية)",
+                "Modules",
+                507
             ),
             F(
                 "Entitlements.Billing.Enabled",
@@ -1072,7 +1094,7 @@ public static class FeatureSeeder
                 "Platform Billing",
                 "فوترة المنصة",
                 "Modules",
-                506
+                508
             ),
             F(
                 "Entitlements.Billing.Export.Enabled",
@@ -1083,7 +1105,7 @@ public static class FeatureSeeder
                 "Billing Export",
                 "تصدير الفواتير",
                 "Modules",
-                507
+                509
             ),
             // ── Tier 2: User-Level Subscriptions ──
             F(
