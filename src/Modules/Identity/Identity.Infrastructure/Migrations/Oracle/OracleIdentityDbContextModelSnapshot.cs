@@ -1875,6 +1875,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PARENTMENUITEMID");
 
+                    b.Property<bool>("RequiresPlatformContext")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("REQUIRESPLATFORMCONTEXT");
+
                     b.Property<bool>("RequiresTenantContext")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("NUMBER(1)")

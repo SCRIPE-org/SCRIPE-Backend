@@ -1871,6 +1871,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("parent_menu_item_id");
 
+                    b.Property<bool>("RequiresPlatformContext")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_platform_context");
+
                     b.Property<bool>("RequiresTenantContext")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

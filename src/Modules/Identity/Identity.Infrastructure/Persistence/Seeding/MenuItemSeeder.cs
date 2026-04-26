@@ -116,6 +116,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = dashboardGroupId,
                 Resource = "subscriptions",
                 IsActive = true,
+                RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             // ═══════════════════════════════════════════════════
@@ -262,6 +263,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "editions",
                 IsActive = true,
+                RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -276,6 +278,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "features",
                 IsActive = true,
+                RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -304,6 +307,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "billing",
                 IsActive = true,
+                RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -363,6 +367,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "stripe_connect",
                 IsActive = true,
+                RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -377,6 +382,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "commissions",
                 IsActive = true,
+                RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -406,6 +412,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "platform_stripe",
                 IsActive = true,
+                RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             //new()

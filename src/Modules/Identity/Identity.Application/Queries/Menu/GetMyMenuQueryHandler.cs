@@ -124,6 +124,11 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         if (item.RequiresTenantContext && !adminTenantId.HasValue)
             return false;
 
+        // Platform-context gate: hide items that require platform context from tenant admins
+        // (or system admins who have drilled down into a tenant)
+        if (item.RequiresPlatformContext && adminTenantId.HasValue)
+            return false;
+
         // Super admin sees everything (that passes tenant-context gate above)
         if (isSuperAdmin)
             return true;

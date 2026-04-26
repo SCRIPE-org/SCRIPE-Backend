@@ -1875,6 +1875,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ParentMenuItemId");
 
+                    b.Property<bool>("RequiresPlatformContext")
+                        .HasColumnType("bit")
+                        .HasColumnName("RequiresPlatformContext");
+
                     b.Property<bool>("RequiresTenantContext")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
