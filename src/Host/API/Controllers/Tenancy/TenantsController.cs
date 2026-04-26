@@ -126,6 +126,7 @@ public class TenantsController : ControllerBase
         [FromQuery] string? parentTenantId = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetTenantsQuery(page, pageSize, search, parentTenantId);
         var result = await _mediator.Send(query);
 
@@ -164,6 +165,7 @@ public class TenantsController : ControllerBase
         [FromQuery] string? search = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetMyChildrenQuery(page, pageSize, search);
         var result = await _mediator.Send(query);
 
@@ -383,6 +385,7 @@ public class TenantsController : ControllerBase
         [FromQuery] string? search = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetTenantAdminsQuery(id, page, pageSize, search);
         var result = await _mediator.Send(query);
 
@@ -403,6 +406,7 @@ public class TenantsController : ControllerBase
         [FromQuery] string? search = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetTenantRolesQuery(id, page, pageSize, search);
         var result = await _mediator.Send(query);
 

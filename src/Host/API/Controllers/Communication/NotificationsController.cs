@@ -53,6 +53,7 @@ public class NotificationsController : ControllerBase
         [FromQuery] string? category = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         Core.Domain.Enums.NotificationCategory? cat = null;
         if (
             !string.IsNullOrEmpty(category)

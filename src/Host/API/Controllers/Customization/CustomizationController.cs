@@ -348,6 +348,7 @@ public class CustomizationController : ControllerBase
         [FromQuery] int pageSize = 20
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetSettingsAuditLogQuery(page, pageSize));
         return result.IsSuccess
             ? Ok(result.Value)

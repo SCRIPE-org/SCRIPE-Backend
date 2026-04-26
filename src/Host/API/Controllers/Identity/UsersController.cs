@@ -40,6 +40,7 @@ public class UsersController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetUsersQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 

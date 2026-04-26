@@ -47,6 +47,7 @@ public class MessageTemplatesController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetMessageTemplatesQuery(
                 page,

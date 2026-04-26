@@ -90,6 +90,7 @@ public class EmailsController : ControllerBase
         [FromQuery] DateTime? toDate = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetSentEmailsQuery(page, pageSize, search, status, fromDate, toDate)
         );

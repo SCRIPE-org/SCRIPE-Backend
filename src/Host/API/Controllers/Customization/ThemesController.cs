@@ -51,6 +51,7 @@ public class ThemesController : ControllerBase
         [FromQuery] string? compatibleLayout = null,
         [FromQuery] string sortBy = "popular")
     {
+        pageSize = Math.Min(pageSize, 100);
         var tagArray = string.IsNullOrWhiteSpace(tags)
             ? null
             : tags.Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -98,6 +99,7 @@ public class ThemesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12)
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetMyFavoriteThemesQuery(page, pageSize));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromError(result.Error));
     }

@@ -44,6 +44,7 @@ public class OAuthApplicationsController : ControllerBase
         CancellationToken ct = default
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetOAuthApplicationsQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 

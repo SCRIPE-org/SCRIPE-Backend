@@ -374,6 +374,7 @@ public class AdminAuthController : ControllerBase
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetMySecurityLogQuery(id, pageSize, page);
         var result = await _mediator.Send(query);
 

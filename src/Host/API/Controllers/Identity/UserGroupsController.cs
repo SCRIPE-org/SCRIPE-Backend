@@ -54,6 +54,7 @@ public class UserGroupsController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetUserGroupsQuery(page, pageSize, tenantId, search, isActive);
         var result = await _mediator.Send(query);
 
@@ -75,6 +76,7 @@ public class UserGroupsController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetMyTenantUserGroupsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 

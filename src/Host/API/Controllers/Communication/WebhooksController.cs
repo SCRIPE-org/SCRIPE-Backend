@@ -43,6 +43,7 @@ public class WebhooksController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetWebhookSubscriptionsQuery(page, pageSize, search, isActive)
         );
@@ -76,6 +77,7 @@ public class WebhooksController : ControllerBase
         [FromQuery] bool? isSuccess = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetWebhookDeliveryLogsQuery(id, page, pageSize, isSuccess)
         );
@@ -242,6 +244,7 @@ public class WebhooksController : ControllerBase
         [FromQuery] int pageSize = 20
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetWebhookDeadLettersQuery(id, page, pageSize));
 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);

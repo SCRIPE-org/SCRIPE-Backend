@@ -56,6 +56,7 @@ public class RolesController : ControllerBase
         [FromQuery] bool strict = false
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetRolesQuery(page, pageSize, search, tenantId, strict);
         var result = await _mediator.Send(query);
 
@@ -81,6 +82,7 @@ public class RolesController : ControllerBase
         [FromQuery] string? search = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetMyTenantRolesQuery(page, pageSize, search);
         var result = await _mediator.Send(query);
 

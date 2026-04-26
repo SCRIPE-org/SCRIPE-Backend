@@ -52,6 +52,7 @@ public class AdminsController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
@@ -75,6 +76,7 @@ public class AdminsController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetAdminsByTenantIdQuery(tenantId, page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
@@ -102,6 +104,7 @@ public class AdminsController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetMyTenantAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 

@@ -44,6 +44,7 @@ public class IdentityProvidersController : ControllerBase
         CancellationToken ct = default
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetIdentityProvidersQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 
