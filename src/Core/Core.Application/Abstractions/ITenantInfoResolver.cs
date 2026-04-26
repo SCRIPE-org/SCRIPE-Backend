@@ -44,10 +44,15 @@ public interface ITenantInfoResolver
 
 /// <summary>
 /// Lightweight tenant info record — contains only the fields that
-/// cross-module consumers (billing, invoicing, export) actually need.
+/// cross-module consumers (billing, invoicing, export, subscription emails) actually need.
+/// Branding fields are optional and populated only when the tenant has settings configured.
 /// </summary>
 public record TenantBasicInfo(
     Guid Id,
     string Name,
-    string Code
+    string Code,
+    string? LogoUrl = null,
+    string? PrimaryColor = null,
+    string? SecondaryColor = null,
+    string? CompanyName = null
 );

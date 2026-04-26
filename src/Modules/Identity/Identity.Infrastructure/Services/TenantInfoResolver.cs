@@ -18,10 +18,19 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
 
     public async Task<TenantBasicInfo?> GetByIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var tenant = await _tenantRepo.GetByIdAsync(tenantId, ct);
+        // Load with settings to populate branding fields for emails/PDFs
+        var tenant = await _tenantRepo.GetByIdWithSettingsAsync(tenantId, ct);
         if (tenant == null) return null;
 
-        return new TenantBasicInfo(tenant.Id, tenant.Name, tenant.Code ?? "");
+        return new TenantBasicInfo(
+            tenant.Id,
+            tenant.Name,
+            tenant.Code ?? "",
+            LogoUrl: tenant.Settings?.LogoUrl,
+            PrimaryColor: tenant.Settings?.PrimaryColor,
+            SecondaryColor: tenant.Settings?.SecondaryColor,
+            CompanyName: tenant.Settings?.CompanyName
+        );
     }
 
     public async Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(
