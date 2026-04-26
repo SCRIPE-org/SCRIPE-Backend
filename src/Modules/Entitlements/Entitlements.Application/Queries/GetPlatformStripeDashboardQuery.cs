@@ -42,21 +42,19 @@ public sealed class GetPlatformStripeDashboardQueryHandler
     {
         try
         {
-            // ── Stripe API calls (live data) — fire all in parallel ──
+            // ── Stripe API calls (live data) — fire all in parallel (HTTP-based, no shared state) ──
             var accountTask = _stripePlatform.GetAccountInfoAsync(ct);
             var balanceTask = _stripePlatform.GetBalanceAsync(ct);
             var transactionsTask = _stripePlatform.GetRecentTransactionsAsync(10, ct);
             var payoutsTask = _stripePlatform.GetRecentPayoutsAsync(5, ct);
 
-            // ── Local DB: Connect account counts + commission stats (SQL-level) ──
-            var accountCountsTask = _accountRepo.GetAccountStatusCountsAsync(ct);
-            var platformStatsTask = _commissionRepo.GetPlatformStatsAsync(ct);
+            // ── Internal database queries — run SEQUENTIALLY (shared scoped DbContext is NOT thread-safe) ──
+            var (totalAccounts, activeAccounts, pendingOnboarding, disabledAccounts) =
+                await _accountRepo.GetAccountStatusCountsAsync(ct);
+            var platformStats = await _commissionRepo.GetPlatformStatsAsync(ct);
 
-            await Task.WhenAll(accountTask, balanceTask, transactionsTask, payoutsTask,
-                accountCountsTask, platformStatsTask);
-
-            var (totalAccounts, activeAccounts, pendingOnboarding, disabledAccounts) = accountCountsTask.Result;
-            var platformStats = platformStatsTask.Result;
+            // ── Now await the parallel Stripe calls ──
+            await Task.WhenAll(accountTask, balanceTask, transactionsTask, payoutsTask);
 
             var connectSummary = new PlatformConnectSummary(
                 TotalAccounts: totalAccounts,
