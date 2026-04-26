@@ -47,7 +47,7 @@ public interface IPlatformCommissionRepository
     );
 
     /// <summary>Get platform-wide commission stats (MRR, total earned).</summary>
-    Task<(decimal TotalCommission, decimal TotalRefunded, int TotalCount, int ActiveTenants)> GetPlatformStatsAsync(
+    Task<(decimal TotalCommission, decimal TotalRefunded, decimal TotalPending, int TotalCount, int ActiveTenants)> GetPlatformStatsAsync(
         CancellationToken ct = default
     );
 

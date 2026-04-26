@@ -60,4 +60,18 @@ public class TenantStripeAccountRepository : Repository<TenantStripeAccount, Gui
 
         return (items, totalCount);
     }
+
+    public async Task<(int Total, int Active, int PendingOnboarding, int Disabled)> GetAccountStatusCountsAsync(
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(a => !a.IsDeleted);
+
+        var total = await query.CountAsync(ct);
+        var active = await query.CountAsync(a => a.ChargesEnabled && a.PayoutsEnabled, ct);
+        var pendingOnboarding = await query.CountAsync(a => !a.ChargesEnabled || !a.PayoutsEnabled, ct);
+        var disabled = await query.CountAsync(a => a.DisabledReason != null, ct);
+
+        return (total, active, pendingOnboarding, disabled);
+    }
 }

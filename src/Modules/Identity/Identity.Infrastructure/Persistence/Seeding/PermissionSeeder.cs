@@ -1669,6 +1669,18 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.TenantStripeConnect.Enabled"
             ),
+            // ═══ PLATFORM STRIPE DASHBOARD (system admins only — 1 permission) ═══
+            P(
+                "platform_stripe",
+                "view",
+                "View the platform Stripe account dashboard (balances, transactions, payouts, and Connect summary).",
+                "عرض لوحة تحكم حساب Stripe الخاص بالمنصة (الأرصدة والمعاملات والتحويلات وملخص Connect).",
+                "Platform Stripe",
+                "View Platform Stripe Dashboard",
+                "عرض لوحة تحكم Stripe للمنصة",
+                "Entitlements",
+                requiredFeature: "Entitlements.StripeConnect.Enabled"
+            ),
         };
 
     // ── Helper ──

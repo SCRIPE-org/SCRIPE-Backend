@@ -394,6 +394,20 @@ public static class MenuItemSeeder
                 RequiresTenantContext = true, // Payouts are tenant-scoped
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "platform-stripe",
+                NameEn = "Platform Stripe",
+                NameAr = "Stripe المنصة",
+                Href = "/entitlements/platform-stripe",
+                Icon = "Wallet",
+                Order = 11,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "platform_stripe",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),

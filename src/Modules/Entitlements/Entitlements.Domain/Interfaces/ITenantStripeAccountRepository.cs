@@ -33,4 +33,9 @@ public interface ITenantStripeAccountRepository
         ConnectOnboardingStatus? status = null,
         CancellationToken ct = default
     );
+
+    /// <summary>Get account counts by status (SQL-level aggregation — no in-memory loading).</summary>
+    Task<(int Total, int Active, int PendingOnboarding, int Disabled)> GetAccountStatusCountsAsync(
+        CancellationToken ct = default
+    );
 }

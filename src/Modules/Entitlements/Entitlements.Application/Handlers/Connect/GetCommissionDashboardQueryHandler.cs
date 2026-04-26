@@ -34,7 +34,7 @@ public sealed class GetCommissionDashboardQueryHandler
         CancellationToken ct
     )
     {
-        var (totalCommission, totalRefunded, totalCount, activeTenants) =
+        var (totalCommission, totalRefunded, _, totalCount, activeTenants) =
             await _commissionRepo.GetPlatformStatsAsync(ct);
 
         var trends = await _commissionRepo.GetDailyTrendsAsync(30, null, ct);

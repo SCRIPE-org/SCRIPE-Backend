@@ -145,6 +145,9 @@ public static class DependencyInjection
         // Stripe Connect service (Express account lifecycle)
         services.AddScoped<IStripeConnectService, StripeConnectService>();
 
+        // Stripe Platform service (platform account mirror dashboard)
+        services.AddScoped<IStripePlatformService, StripePlatformService>();
+
         // M-05: Set Stripe API key once at startup (thread-safe) instead of per-instance in constructor
         var stripeKey = configuration.GetSection(StripeSettings.SectionName)["SecretKey"];
         if (!string.IsNullOrWhiteSpace(stripeKey))

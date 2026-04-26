@@ -86,7 +86,7 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
         return (totalCommission, totalRefunded, totalCount);
     }
 
-    public async Task<(decimal TotalCommission, decimal TotalRefunded, int TotalCount, int ActiveTenants)> GetPlatformStatsAsync(
+    public async Task<(decimal TotalCommission, decimal TotalRefunded, decimal TotalPending, int TotalCount, int ActiveTenants)> GetPlatformStatsAsync(
         CancellationToken ct = default
     )
     {
@@ -100,6 +100,10 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
             .Where(c => c.RefundedAmount.HasValue)
             .SumAsync(c => c.RefundedAmount!.Value, ct);
 
+        var totalPending = await query
+            .Where(c => c.Status == CommissionStatus.Pending)
+            .SumAsync(c => c.CommissionAmount, ct);
+
         var totalCount = await query.CountAsync(ct);
 
         var activeTenants = await query
@@ -107,7 +111,7 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
             .Distinct()
             .CountAsync(ct);
 
-        return (totalCommission, totalRefunded, totalCount, activeTenants);
+        return (totalCommission, totalRefunded, totalPending, totalCount, activeTenants);
     }
 
     public async Task<IReadOnlyList<(DateTime Date, decimal Amount, int Count)>> GetDailyTrendsAsync(
