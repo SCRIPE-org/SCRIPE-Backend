@@ -734,6 +734,21 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
                     _logger.LogInformation(
                         "UserSubscription {Id} activated for User {UserId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
                         userSub.Id, userSub.UserId, paymentIntentId, billingCycle);
+
+                    // ── Publish event to trigger confirmation email with PDF receipt ──
+                    await _publisher.Publish(
+                        new DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>(
+                            new UserSubscriptionActivatedByPaymentEvent(
+                                UserSubscriptionId: userSub.Id,
+                                UserId: userSub.UserId,
+                                TenantId: userSub.TenantId,
+                                TenantPlanId: userSub.TenantPlanId,
+                                PaymentIntentId: paymentIntentId,
+                                AmountPaid: amount,
+                                Currency: parsedPiCurrency.ToString(),
+                                BillingCycle: billingCycle
+                            )
+                        ), ct);
                 }
                 else
                 {

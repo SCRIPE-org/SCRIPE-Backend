@@ -1,12 +1,16 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Application.Messaging;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
 using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Handlers.Connect;
@@ -26,6 +30,7 @@ public sealed class ProcessConnectWebhookCommandHandler
     private readonly IStripeConnectService _connectService;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IPublisher _publisher;
 
     private readonly ILocalizer _localizer;
     private readonly ILogger<ProcessConnectWebhookCommandHandler> _logger;
@@ -38,6 +43,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         IStripeConnectService connectService,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork unitOfWork,
+        IPublisher publisher,
 
         ILocalizer localizer,
         ILogger<ProcessConnectWebhookCommandHandler> logger
@@ -50,6 +56,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         _connectService = connectService;
         _enc = enc;
         _unitOfWork = unitOfWork;
+        _publisher = publisher;
         _localizer = localizer;
         _logger = logger;
     }
@@ -274,6 +281,21 @@ public sealed class ProcessConnectWebhookCommandHandler
                     _logger.LogInformation(
                         "UserSubscription {Id} activated for User {UserId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
                         userSub.Id, userSub.UserId, piEvent.PaymentIntentId, billingCycle);
+
+                    // ── Publish event to trigger confirmation email with PDF receipt ──
+                    await _publisher.Publish(
+                        new DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>(
+                            new UserSubscriptionActivatedByPaymentEvent(
+                                UserSubscriptionId: userSub.Id,
+                                UserId: userSub.UserId,
+                                TenantId: userSub.TenantId,
+                                TenantPlanId: userSub.TenantPlanId,
+                                PaymentIntentId: piEvent.PaymentIntentId,
+                                AmountPaid: grossAmount,
+                                Currency: piEvent.Currency,
+                                BillingCycle: billingCycle
+                            )
+                        ), ct);
                 }
                 else
                 {

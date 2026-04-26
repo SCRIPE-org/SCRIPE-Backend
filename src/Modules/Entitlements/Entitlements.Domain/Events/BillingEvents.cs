@@ -34,3 +34,19 @@ public record SubscriptionActivatedByPaymentEvent(
     Guid EditionId,
     string? StripeSubscriptionId
 ) : DomainEvent;
+
+/// <summary>
+/// Raised when a Tier 2 UserSubscription transitions PendingPayment → Active
+/// after a successful Stripe Connect payment. Triggers the confirmation email
+/// with PDF receipt to the end user.
+/// </summary>
+public record UserSubscriptionActivatedByPaymentEvent(
+    Guid UserSubscriptionId,
+    Guid UserId,
+    Guid TenantId,
+    Guid TenantPlanId,
+    string PaymentIntentId,
+    decimal AmountPaid,
+    string Currency,
+    string BillingCycle
+) : DomainEvent;
