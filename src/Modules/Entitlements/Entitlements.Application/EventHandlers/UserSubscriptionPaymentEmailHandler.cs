@@ -309,7 +309,7 @@ public sealed class UserSubscriptionPaymentEmailHandler
                     {
                         // Tenant brand name (not NEXORA)
                         column.Item().Text(brandName).FontSize(22).Bold().FontColor(Colors.White);
-                        column.Item().PaddingTop(2).Text("Payment Receipt").FontSize(10).FontColor("rgba(255,255,255,0.7)");
+                        column.Item().PaddingTop(2).Text("Payment Receipt").FontSize(10).FontColor("#B3FFFFFF");
                         column.Item().PaddingTop(14).Text($"Receipt #{receiptNumber}")
                             .FontSize(15).SemiBold().FontColor(Colors.White);
                     });
@@ -321,7 +321,7 @@ public sealed class UserSubscriptionPaymentEmailHandler
                             .AlignCenter().Text("PAID").FontSize(11).Bold().FontColor("#065F46");
                         column.Item().PaddingTop(10).AlignRight().Text(text =>
                         {
-                            text.Span("Date: ").FontColor("rgba(255,255,255,0.6)").FontSize(9);
+                            text.Span("Date: ").FontColor("#99FFFFFF").FontSize(9);
                             text.Span($"{paymentDate:MMM dd, yyyy}").FontColor(Colors.White).FontSize(9);
                         });
                     });
