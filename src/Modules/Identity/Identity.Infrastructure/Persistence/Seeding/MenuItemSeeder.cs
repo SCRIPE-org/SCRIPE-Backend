@@ -415,6 +415,21 @@ public static class MenuItemSeeder
                 RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "revenue-analytics",
+                NameEn = "Revenue Analytics",
+                NameAr = "تحليلات الإيرادات",
+                Href = "/entitlements/analytics",
+                Icon = "LineChart",
+                Order = 12,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "analytics",
+                IsActive = true,
+                RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
             //new()
             //{
             //    Id = Guid.NewGuid(),
