@@ -27,7 +27,10 @@ namespace API.Extensions;
 ///       "entitlements-dunning-notification":                 { "Enabled": true, "CronExpression": "0 4 * * *" },
 ///       "entitlements-edition-rollout":                      { "Enabled": true, "CronExpression": "*/5 * * * *" },
 ///       "entitlements-subscription-reconciliation":          { "Enabled": true, "CronExpression": "0 2 * * *" },
-///       "entitlements-user-subscription-reconciliation":     { "Enabled": true, "CronExpression": "0 5 * * *" }
+///       "entitlements-user-subscription-reconciliation":     { "Enabled": true, "CronExpression": "0 5 * * *" },
+///       "entitlements-analytics-snapshot":                    { "Enabled": true, "CronExpression": "0 3 * * *" },
+///       "entitlements-tenant-health-score":                   { "Enabled": true, "CronExpression": "0 4 * * *" },
+///       "entitlements-analytics-report":                      { "Enabled": true, "CronExpression": "0 6 * * *" }
 ///     }
 /// }
 /// </code>
@@ -304,6 +307,15 @@ public static class BackgroundJobsConfiguration
             services.AddScoped<IAutoRegisteredJob>(sp =>
                 sp.GetRequiredService<UserSubscriptionReconciliationJob>()
             );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<AnalyticsSnapshotJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<TenantHealthScoreJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<AnalyticsReportJob>()
+            );
         }
     }
 
@@ -520,6 +532,57 @@ public static class BackgroundJobsConfiguration
                     }
                 );
             }
+
+            // Analytics Snapshot (3:00 AM UTC)
+            var (snapshotEnabled, snapshotCron) = ResolveJobSettings(
+                settings, "entitlements-analytics-snapshot", true, "0 3 * * *");
+            if (snapshotEnabled)
+            {
+                RecurringJob.AddOrUpdate<AnalyticsSnapshotJob>(
+                    "entitlements-analytics-snapshot",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    snapshotCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // Tenant Health Score (4:00 AM UTC — after snapshot job)
+            var (healthEnabled, healthCron) = ResolveJobSettings(
+                settings, "entitlements-tenant-health-score", true, "0 4 * * *");
+            if (healthEnabled)
+            {
+                RecurringJob.AddOrUpdate<TenantHealthScoreJob>(
+                    "entitlements-tenant-health-score",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    healthCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // Analytics Report (6:00 AM UTC — after health scores computed)
+            var (reportEnabled, reportCron) = ResolveJobSettings(
+                settings, "entitlements-analytics-report", true, "0 6 * * *");
+            if (reportEnabled)
+            {
+                RecurringJob.AddOrUpdate<AnalyticsReportJob>(
+                    "entitlements-analytics-report",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    reportCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
         }
 
         // ── Deferred Email Processing ──
@@ -644,6 +707,33 @@ public static class BackgroundJobsConfiguration
                 {
                     RegisterQuartzJob<UserSubscriptionReconciliationJob>(
                         q, "entitlements-user-subscription-reconciliation", ToQuartzCron(userSubReconCron));
+                }
+
+                // Analytics Snapshot
+                var (snapshotEnabled, snapshotCron) = ResolveJobSettings(
+                    settings, "entitlements-analytics-snapshot", true, "0 3 * * *");
+                if (snapshotEnabled)
+                {
+                    RegisterQuartzJob<AnalyticsSnapshotJob>(
+                        q, "entitlements-analytics-snapshot", ToQuartzCron(snapshotCron));
+                }
+
+                // Tenant Health Score
+                var (healthEnabled, healthCron) = ResolveJobSettings(
+                    settings, "entitlements-tenant-health-score", true, "0 4 * * *");
+                if (healthEnabled)
+                {
+                    RegisterQuartzJob<TenantHealthScoreJob>(
+                        q, "entitlements-tenant-health-score", ToQuartzCron(healthCron));
+                }
+
+                // Analytics Report
+                var (reportEnabled, reportCron) = ResolveJobSettings(
+                    settings, "entitlements-analytics-report", true, "0 6 * * *");
+                if (reportEnabled)
+                {
+                    RegisterQuartzJob<AnalyticsReportJob>(
+                        q, "entitlements-analytics-report", ToQuartzCron(reportCron));
                 }
             }
         });

@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
@@ -12,25 +13,31 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 /// Daily background job (6 AM UTC) — generates and emails analytics reports
 /// to admins based on their report preferences (cadence: Daily, Weekly, Monthly).
 /// Rate limited to 50 emails/minute.
+///
+/// Provider-agnostic: implements IAutoRegisteredJob so it works with Native, Hangfire, and Quartz.
+/// Schedule overridable via appsettings.json > BackgroundJobs:Jobs:entitlements-analytics-report
 /// </summary>
-public sealed class AnalyticsReportJob
+public sealed class AnalyticsReportJob : IAutoRegisteredJob
 {
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<AnalyticsReportJob> _logger;
 
     public AnalyticsReportJob(
-        IServiceScopeFactory scopeFactory,
+        IServiceProvider serviceProvider,
         ILogger<AnalyticsReportJob> logger)
     {
-        _scopeFactory = scopeFactory;
+        _serviceProvider = serviceProvider;
         _logger = logger;
     }
+
+    public string JobId => "entitlements-analytics-report";
+    public string CronExpression => "0 6 * * *"; // 6:00 AM UTC daily
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         _logger.LogInformation("[AnalyticsReportJob] Starting scheduled analytics report generation");
 
-        using var scope = _scopeFactory.CreateScope();
+        using var scope = _serviceProvider.CreateScope();
         var prefRepo = scope.ServiceProvider.GetRequiredService<IAnalyticsReportPreferenceRepository>();
         var snapshotRepo = scope.ServiceProvider.GetRequiredService<IAnalyticsSnapshotRepository>();
         var exportService = scope.ServiceProvider.GetRequiredService<IAnalyticsExportService>();
