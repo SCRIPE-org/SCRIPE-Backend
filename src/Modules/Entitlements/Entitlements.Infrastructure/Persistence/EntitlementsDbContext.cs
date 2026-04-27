@@ -56,6 +56,10 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<PlatformCommission> PlatformCommissions => Set<PlatformCommission>();
     public DbSet<ConnectPlatformSettings> ConnectPlatformSettings => Set<ConnectPlatformSettings>();
 
+    // ── Revenue Analytics ──
+    public DbSet<AnalyticsSnapshot> AnalyticsSnapshots => Set<AnalyticsSnapshot>();
+    public DbSet<AnalyticsReportPreference> AnalyticsReportPreferences => Set<AnalyticsReportPreference>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

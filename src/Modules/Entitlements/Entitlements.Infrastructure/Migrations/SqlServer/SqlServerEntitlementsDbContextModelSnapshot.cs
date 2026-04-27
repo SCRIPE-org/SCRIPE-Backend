@@ -22,6 +22,277 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsReportPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("AdminId");
+
+                    b.Property<string>("Cadence")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("Cadence");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasColumnName("Currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("Email");
+
+                    b.Property<bool>("IncludeCohortAnalysis")
+                        .HasColumnType("bit")
+                        .HasColumnName("IncludeCohortAnalysis");
+
+                    b.Property<bool>("IncludeForecasting")
+                        .HasColumnType("bit")
+                        .HasColumnName("IncludeForecasting");
+
+                    b.Property<bool>("IncludeHealthScores")
+                        .HasColumnType("bit")
+                        .HasColumnName("IncludeHealthScores");
+
+                    b.Property<bool>("IncludeTenantBreakdown")
+                        .HasColumnType("bit")
+                        .HasColumnName("IncludeTenantBreakdown");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("LastSentAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("LastSentAt");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId")
+                        .IsUnique();
+
+                    b.HasIndex("Cadence");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.ToTable("AnalyticsReportPreferences", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<int>("ActiveSubscriptions")
+                        .HasColumnType("int")
+                        .HasColumnName("ActiveSubscriptions");
+
+                    b.Property<int>("ActiveUserCount")
+                        .HasColumnType("int")
+                        .HasColumnName("ActiveUserCount");
+
+                    b.Property<int>("AdminLoginCount")
+                        .HasColumnType("int")
+                        .HasColumnName("AdminLoginCount");
+
+                    b.Property<int>("ApiCallCount")
+                        .HasColumnType("int")
+                        .HasColumnName("ApiCallCount");
+
+                    b.Property<decimal>("Arpu")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("Arpu");
+
+                    b.Property<bool>("AtRiskNotified")
+                        .HasColumnType("bit")
+                        .HasColumnName("AtRiskNotified");
+
+                    b.Property<int>("ChurnedSubscriptions")
+                        .HasColumnType("int")
+                        .HasColumnName("ChurnedSubscriptions");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasColumnName("Currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<decimal>("HealthScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("HealthScore");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("Month");
+
+                    b.Property<decimal>("MrrChurn")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("MrrChurn");
+
+                    b.Property<decimal>("MrrContraction")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("MrrContraction");
+
+                    b.Property<decimal>("MrrEnd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("MrrEnd");
+
+                    b.Property<decimal>("MrrExpansion")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("MrrExpansion");
+
+                    b.Property<decimal>("MrrNew")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("MrrNew");
+
+                    b.Property<decimal>("MrrReactivation")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("MrrReactivation");
+
+                    b.Property<decimal>("MrrStart")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("MrrStart");
+
+                    b.Property<int>("NewSubscriptions")
+                        .HasColumnType("int")
+                        .HasColumnName("NewSubscriptions");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<decimal>("PreviousHealthScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("PreviousHealthScore");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<decimal>("TotalRevenue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("TotalRevenue");
+
+                    b.Property<int>("TotalUserCount")
+                        .HasColumnType("int")
+                        .HasColumnName("TotalUserCount");
+
+                    b.Property<int>("TrialConversions")
+                        .HasColumnType("int")
+                        .HasColumnName("TrialConversions");
+
+                    b.Property<int>("TrialSubscriptions")
+                        .HasColumnType("int")
+                        .HasColumnName("TrialSubscriptions");
+
+                    b.Property<int>("UserLoginCount")
+                        .HasColumnType("int")
+                        .HasColumnName("UserLoginCount");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HealthScore");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Month");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("AnalyticsSnapshots", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.ConnectPlatformSettings", b =>
                 {
                     b.Property<Guid>("Id")

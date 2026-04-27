@@ -75,6 +75,12 @@ public static class DependencyInjection
         services.AddScoped<IPlatformCommissionRepository, PlatformCommissionRepository>();
         services.AddScoped<IConnectPlatformSettingsRepository, ConnectPlatformSettingsRepository>();
 
+        // ── Revenue Analytics ──
+        services.AddScoped<IAnalyticsSnapshotRepository, AnalyticsSnapshotRepository>();
+        services.AddScoped<IAnalyticsReportPreferenceRepository, AnalyticsReportPreferenceRepository>();
+        services.AddScoped<IAnalyticsExportService, AnalyticsExportService>();
+        services.AddSingleton<AnalyticsReportJob>();
+
         // UserFeatureChecker: Scoped — resolves Tier 2 feature access per request.
         // Replaces the Core NoOpUserFeatureChecker when Entitlements module is loaded.
         services.AddScoped<IUserFeatureChecker, UserFeatureCheckerService>();

@@ -22,6 +22,277 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsReportPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_id");
+
+                    b.Property<string>("Cadence")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("cadence");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("IncludeCohortAnalysis")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_cohort_analysis");
+
+                    b.Property<bool>("IncludeForecasting")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_forecasting");
+
+                    b.Property<bool>("IncludeHealthScores")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_health_scores");
+
+                    b.Property<bool>("IncludeTenantBreakdown")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_tenant_breakdown");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("LastSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId")
+                        .IsUnique();
+
+                    b.HasIndex("Cadence");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.ToTable("AnalyticsReportPreferences", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("ActiveSubscriptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("active_subscriptions");
+
+                    b.Property<int>("ActiveUserCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("active_user_count");
+
+                    b.Property<int>("AdminLoginCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("admin_login_count");
+
+                    b.Property<int>("ApiCallCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("api_call_count");
+
+                    b.Property<decimal>("Arpu")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("arpu");
+
+                    b.Property<bool>("AtRiskNotified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("at_risk_notified");
+
+                    b.Property<int>("ChurnedSubscriptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("churned_subscriptions");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<decimal>("HealthScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("health_score");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("month");
+
+                    b.Property<decimal>("MrrChurn")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("mrr_churn");
+
+                    b.Property<decimal>("MrrContraction")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("mrr_contraction");
+
+                    b.Property<decimal>("MrrEnd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("mrr_end");
+
+                    b.Property<decimal>("MrrExpansion")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("mrr_expansion");
+
+                    b.Property<decimal>("MrrNew")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("mrr_new");
+
+                    b.Property<decimal>("MrrReactivation")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("mrr_reactivation");
+
+                    b.Property<decimal>("MrrStart")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("mrr_start");
+
+                    b.Property<int>("NewSubscriptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_subscriptions");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal>("PreviousHealthScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("previous_health_score");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("TotalRevenue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("total_revenue");
+
+                    b.Property<int>("TotalUserCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_user_count");
+
+                    b.Property<int>("TrialConversions")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_conversions");
+
+                    b.Property<int>("TrialSubscriptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_subscriptions");
+
+                    b.Property<int>("UserLoginCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_login_count");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HealthScore");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Month");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("AnalyticsSnapshots", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.ConnectPlatformSettings", b =>
                 {
                     b.Property<Guid>("Id")

@@ -769,3 +769,57 @@ public class PlatformCommissionConfiguration : IEntityTypeConfiguration<Platform
     }
 }
 
+// ── Revenue Analytics ────────────────────────────────────────────
+
+public class AnalyticsSnapshotConfiguration : IEntityTypeConfiguration<AnalyticsSnapshot>
+{
+    public void Configure(EntityTypeBuilder<AnalyticsSnapshot> builder)
+    {
+        builder.ToTable("AnalyticsSnapshots");
+        builder.HasKey(s => s.Id);
+
+        // Composite unique index: one snapshot per tenant per month
+        builder.HasIndex(s => new { s.TenantId, s.Month }).IsUnique();
+
+        // Query indexes
+        builder.HasIndex(s => s.TenantId);
+        builder.HasIndex(s => s.Month);
+        builder.HasIndex(s => s.HealthScore);
+        builder.HasIndex(s => s.IsDeleted);
+
+        // Currency
+        builder.Property(s => s.Currency).HasMaxLength(3).IsRequired();
+
+        // All decimal properties already have [Column(TypeName)] annotations
+        // but explicit Precision calls ensure provider-agnostic behavior
+        builder.Property(s => s.MrrStart).HasPrecision(18, 2);
+        builder.Property(s => s.MrrEnd).HasPrecision(18, 2);
+        builder.Property(s => s.MrrNew).HasPrecision(18, 2);
+        builder.Property(s => s.MrrExpansion).HasPrecision(18, 2);
+        builder.Property(s => s.MrrContraction).HasPrecision(18, 2);
+        builder.Property(s => s.MrrChurn).HasPrecision(18, 2);
+        builder.Property(s => s.MrrReactivation).HasPrecision(18, 2);
+        builder.Property(s => s.TotalRevenue).HasPrecision(18, 2);
+        builder.Property(s => s.Arpu).HasPrecision(18, 2);
+        builder.Property(s => s.HealthScore).HasPrecision(5, 2);
+        builder.Property(s => s.PreviousHealthScore).HasPrecision(5, 2);
+    }
+}
+
+public class AnalyticsReportPreferenceConfiguration : IEntityTypeConfiguration<AnalyticsReportPreference>
+{
+    public void Configure(EntityTypeBuilder<AnalyticsReportPreference> builder)
+    {
+        builder.ToTable("AnalyticsReportPreferences");
+        builder.HasKey(p => p.Id);
+
+        // One preference per admin
+        builder.HasIndex(p => p.AdminId).IsUnique();
+        builder.HasIndex(p => p.Cadence);
+        builder.HasIndex(p => p.IsDeleted);
+
+        builder.Property(p => p.Email).HasMaxLength(256);
+        builder.Property(p => p.Currency).HasMaxLength(3).IsRequired();
+        builder.Property(p => p.Cadence).HasConversion<string>().HasMaxLength(20);
+    }
+}

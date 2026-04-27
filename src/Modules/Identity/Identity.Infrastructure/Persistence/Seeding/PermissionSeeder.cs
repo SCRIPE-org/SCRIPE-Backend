@@ -1669,6 +1669,40 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.TenantStripeConnect.Enabled"
             ),
+            // ═══ REVENUE ANALYTICS (3 permissions) ═══
+            P(
+                "analytics",
+                "view",
+                "View revenue analytics: MRR movement, cohort retention, LTV, and forecast dashboards.",
+                "عرض تحليلات الإيرادات: حركة الإيرادات الشهرية والاحتفاظ بالمجموعات والقيمة الدائمة ولوحات التوقعات.",
+                "Revenue Analytics",
+                "View Analytics",
+                "عرض التحليلات",
+                "Entitlements",
+                requiredFeature: "Entitlements.Analytics.Enabled"
+            ),
+            P(
+                "analytics",
+                "view_health",
+                "View tenant health scores, risk levels, and activity signals.",
+                "عرض درجات صحة المستأجرين ومستويات المخاطر وإشارات النشاط.",
+                "Revenue Analytics",
+                "View Tenant Health",
+                "عرض صحة المستأجرين",
+                "Entitlements",
+                requiredFeature: "Entitlements.Analytics.Enabled"
+            ),
+            P(
+                "analytics",
+                "manage_reports",
+                "Configure scheduled analytics report preferences and export data.",
+                "تكوين تفضيلات التقارير التحليلية المجدولة وتصدير البيانات.",
+                "Revenue Analytics",
+                "Manage Analytics Reports",
+                "إدارة تقارير التحليلات",
+                "Entitlements",
+                requiredFeature: "Entitlements.Analytics.Enabled"
+            ),
             // ═══ PLATFORM STRIPE DASHBOARD (system admins only — 1 permission) ═══
             P(
                 "platform_stripe",
