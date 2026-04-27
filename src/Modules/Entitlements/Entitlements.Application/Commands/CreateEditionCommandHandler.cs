@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -116,6 +116,7 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             TrialIsFree = request.TrialIsFree,
             TrialDiscountPercent = request.TrialDiscountPercent,
             GracePeriodDays = request.GracePeriodDays,
+            MaxActiveSubscriptions = request.MaxActiveSubscriptions,
             TierLevel = request.TierLevel,
             // â”€â”€ Self-Service Controls â”€â”€
             IsSelfServiceEnabled = request.IsSelfServiceEnabled,

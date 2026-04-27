@@ -59,6 +59,7 @@ public class EditionMappingProfile : Profile
                         src.TrialIsFree,
                         src.TrialDiscountPercent,
                         src.GracePeriodDays,
+                        src.MaxActiveSubscriptions,
                         src.TierLevel,
                         // ── Self-Service Controls ──
                         src.IsSelfServiceEnabled,
@@ -106,6 +107,7 @@ public class EditionMappingProfile : Profile
                         src.AllowLifetime,
                         src.AllowTrial,
                         src.TierLevel,
+                        src.MaxActiveSubscriptions,
                         // Self-Service Controls
                         src.IsSelfServiceEnabled,
                         src.IsContactSalesOnly

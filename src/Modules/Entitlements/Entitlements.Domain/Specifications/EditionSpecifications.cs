@@ -8,17 +8,19 @@ namespace Entitlements.Domain.Specifications;
 
 /// <summary>
 /// Search editions by name or description (case-insensitive).
+/// Note: EF Core translates .Contains() to LIKE which is case-insensitive on
+/// SQL Server (CI collation) and PostgreSQL (EF converts to ILIKE).
 /// </summary>
 public sealed class EditionSearchSpec : Specification<Edition>
 {
     private readonly string _search;
 
-    public EditionSearchSpec(string search) => _search = search.ToLowerInvariant();
+    public EditionSearchSpec(string search) => _search = search;
 
     public override Expression<Func<Edition, bool>> ToExpression() =>
         e =>
-            e.Name.ToLower().Contains(_search)
-            || (e.Description != null && e.Description.ToLower().Contains(_search));
+            e.Name.Contains(_search)
+            || (e.Description != null && e.Description.Contains(_search));
 }
 
 /// <summary>

@@ -25,6 +25,7 @@ public sealed record EditionResponse(
     bool TrialIsFree,
     int TrialDiscountPercent,
     int GracePeriodDays,
+    int MaxActiveSubscriptions,
     int TierLevel,
     // ── Self-Service Controls ──
     bool IsSelfServiceEnabled,
@@ -49,6 +50,7 @@ public sealed record EditionListResponse(
     bool AllowLifetime,
     bool AllowTrial,
     int TierLevel,
+    int MaxActiveSubscriptions,
     // ── Self-Service Controls ──
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly

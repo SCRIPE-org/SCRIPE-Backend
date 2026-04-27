@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -128,6 +128,8 @@ public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionC
             edition.TrialDiscountPercent = request.TrialDiscountPercent.Value;
         if (request.GracePeriodDays.HasValue)
             edition.GracePeriodDays = request.GracePeriodDays.Value;
+        if (request.MaxActiveSubscriptions.HasValue)
+            edition.MaxActiveSubscriptions = request.MaxActiveSubscriptions.Value;
         if (request.TierLevel.HasValue)
             edition.TierLevel = request.TierLevel.Value;
         // â”€â”€ Self-Service Controls â”€â”€

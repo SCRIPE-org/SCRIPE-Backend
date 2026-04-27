@@ -30,12 +30,13 @@ public sealed class TenantFeatureDefinitionRepository : Repository<Entity, Guid>
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var lower = search.ToLower();
+            // L-10: Use EF.Functions.Like for index-friendly, cross-DB case-insensitive search
+            var pattern = $"%{search}%";
             query = query.Where(f =>
-                f.Key.ToLower().Contains(lower) ||
-                (f.DisplayNameEn != null && f.DisplayNameEn.ToLower().Contains(lower)) ||
-                (f.DisplayNameAr != null && f.DisplayNameAr.ToLower().Contains(lower)) ||
-                (f.Description != null && f.Description.ToLower().Contains(lower))
+                EF.Functions.Like(f.Key, pattern) ||
+                (f.DisplayNameEn != null && EF.Functions.Like(f.DisplayNameEn, pattern)) ||
+                (f.DisplayNameAr != null && EF.Functions.Like(f.DisplayNameAr, pattern)) ||
+                (f.Description != null && EF.Functions.Like(f.Description, pattern))
             );
         }
 

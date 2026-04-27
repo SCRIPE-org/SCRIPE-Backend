@@ -119,6 +119,13 @@ public class Edition : AuditableEntity<Guid>
     [Range(0, 365)]
     public int GracePeriodDays { get; set; } = 0;
 
+    /// <summary>
+    /// Maximum number of active subscriptions allowed for this edition globally.
+    /// -1 = unlimited (default). 0 = no new subscriptions allowed.
+    /// Enforced in AssignEditionCommandHandler before creating a new subscription.
+    /// </summary>
+    public int MaxActiveSubscriptions { get; set; } = -1;
+
     // ── Stripe Connect ──
 
     /// <summary>

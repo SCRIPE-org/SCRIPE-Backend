@@ -405,7 +405,8 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
     }
 
     /// <summary>
-    /// customer.subscription.updated — Phase 5 will add full sync logic.
+    /// customer.subscription.updated — Syncs Stripe status changes to local subscription.
+    /// Handles: past_due, unpaid, active (recovery), canceling (end-of-period).
     /// </summary>
     private async Task<Result> HandleSubscriptionUpdated(
         WebhookVerificationResult verification, CancellationToken ct)

@@ -8,7 +8,7 @@ namespace Entitlements.Application.Commands.Subscriptions;
 /// Shared date/billing helpers used across all subscription command handlers.
 /// Extracted from SubscriptionCommandHandlers.cs for SRP compliance.
 /// </summary>
-internal static class SubscriptionDateHelper
+public static class SubscriptionDateHelper
 {
     /// <summary>
     /// Auto-calculate EndDate from SubscriptionType + optional explicit date.

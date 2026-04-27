@@ -54,23 +54,12 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         CancellationToken ct
     )
     {
-        Console.WriteLine(
-            $"[DEBUG-HANDLER] Received RefreshTokenCommand. Token length: {request.RefreshToken?.Length}, Value: {request.RefreshToken}"
-        );
-
         var token = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
 
         if (token == null)
-        {
-            Console.WriteLine(
-                "[DEBUG-HANDLER] GetByTokenAsync returned NULL. Token not found in DB."
-            );
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
-        }
 
-        Console.WriteLine(
-            $"[DEBUG-HANDLER] DB Token found! RevokedAt: {token.RevokedAt}, ExpiresAt: {token.ExpiresAt}"
-        );
+
 
         if (token.RevokedAt.HasValue)
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
@@ -83,6 +72,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
 
         string accessToken;
         string newRefreshTokenValue = _jwtService.GenerateRefreshToken();
+        var mustChangePassword = false;
 
         var newRefreshToken = new RefreshToken
         {
@@ -135,6 +125,9 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                 tokenData.HierarchyPath,
                 admin.MustChangePassword
             );
+
+            // Capture mustChangePassword from the already-loaded admin
+            mustChangePassword = admin.MustChangePassword;
         }
         else if (token.UserId.HasValue)
         {
@@ -153,16 +146,19 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Query subscription status for tenant-scoped admins
+        // Reuse the admin object already loaded in the admin branch above
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
         if (token.AdminId.HasValue)
         {
-            var admin = await _adminRepository.GetByIdAsync(token.AdminId.Value, ct);
-            if (admin?.TenantId != null)
+            // Use a lightweight read — GetWithRolesAsync was already called above
+            // but we need the TenantId which was available there.
+            var adminForSub = await _adminRepository.GetByIdAsync(token.AdminId.Value, ct);
+            if (adminForSub?.TenantId != null)
             {
                 var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                    admin.TenantId.Value, ct);
+                    adminForSub.TenantId.Value, ct);
                 if (subInfo != null)
                 {
                     subscriptionStatus = subInfo.Status;
@@ -170,14 +166,6 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                     editionName = subInfo.EditionName;
                 }
             }
-        }
-
-        // Check MustChangePassword for the admin (if applicable)
-        var mustChangePassword = false;
-        if (token.AdminId.HasValue)
-        {
-            var adminForFlag = await _adminRepository.GetByIdAsync(token.AdminId.Value, ct);
-            mustChangePassword = adminForFlag?.MustChangePassword ?? false;
         }
 
         return new TokenResponse(

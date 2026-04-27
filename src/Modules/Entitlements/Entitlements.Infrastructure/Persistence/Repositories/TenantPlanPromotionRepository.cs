@@ -20,10 +20,11 @@ public sealed class TenantPlanPromotionRepository : Repository<TenantPlanPromoti
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var lower = search.ToLower();
+            // L-10: Use EF.Functions.Like for index-friendly, cross-DB case-insensitive search
+            var pattern = $"%{search}%";
             query = query.Where(p =>
-                p.Code.ToLower().Contains(lower) ||
-                (p.Description != null && p.Description.ToLower().Contains(lower)));
+                EF.Functions.Like(p.Code, pattern) ||
+                (p.Description != null && EF.Functions.Like(p.Description, pattern)));
         }
 
         var total = await query.CountAsync(ct);

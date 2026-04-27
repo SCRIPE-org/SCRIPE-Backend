@@ -41,8 +41,9 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
         // In practice, search here is by plan name (JOIN applied via Include)
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var lower = search.ToLower();
-            query = query.Where(s => s.TenantPlan != null && s.TenantPlan.Name.ToLower().Contains(lower));
+            // L-10: Use EF.Functions.Like for index-friendly, cross-DB case-insensitive search
+            var pattern = $"%{search}%";
+            query = query.Where(s => s.TenantPlan != null && EF.Functions.Like(s.TenantPlan.Name, pattern));
         }
 
         var total = await query.CountAsync(ct);

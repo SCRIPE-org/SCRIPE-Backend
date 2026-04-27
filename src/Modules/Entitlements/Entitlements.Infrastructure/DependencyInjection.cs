@@ -100,6 +100,9 @@ public static class DependencyInjection
         // SubscriptionPricingService: Scoped — calculates pricing for subscriptions
         services.AddScoped<ISubscriptionPricingService, SubscriptionPricingService>();
 
+        // FallbackDowngradeService: Scoped — shared fallback downgrade logic (ARCH-02)
+        services.AddScoped<IFallbackDowngradeService, FallbackDowngradeService>();
+
         // SubscriptionPricingSummary: Scoped — REPLACES Core NoOp for tenant pricing data
         // Same pattern as IFeatureChecker: provides pricing data to Identity module
         services.AddScoped<ISubscriptionPricingSummary, SubscriptionPricingSummaryImpl>();

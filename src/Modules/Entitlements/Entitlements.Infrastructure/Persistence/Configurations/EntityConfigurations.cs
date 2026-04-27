@@ -336,13 +336,14 @@ public class EditionPromotionConfiguration : IEntityTypeConfiguration<EditionPro
         builder.HasIndex(p => p.IsActive);
         builder.HasIndex(p => p.IsDeleted);
 
-        // Unique promo code per edition (filtered — only non-null codes)
-        // Note: Only filtering on NULL (standard SQL, works across all DB providers).
-        // Global query filter handles soft-delete exclusion from queries.
+        // Unique promo code per edition.
+        // Note: No HasFilter — filtered indexes use provider-specific syntax
+        // (SQL Server: [Column], PostgreSQL: "Column", Oracle: no support).
+        // NULL values are inherently distinct in unique indexes across all 3 providers,
+        // so NULL PromoCode rows won't cause constraint violations.
         builder
             .HasIndex(p => new { p.EditionId, p.PromoCode })
-            .IsUnique()
-            .HasFilter("\"PromoCode\" IS NOT NULL");
+            .IsUnique();
     }
 }
 

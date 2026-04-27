@@ -130,6 +130,18 @@ public sealed class AssignEditionCommandHandler : ICommandHandler<AssignEditionC
         if (billingTypeError != null)
             return billingTypeError;
 
+        // ── E-09: MaxActiveSubscriptions quota check ──
+        // -1 = unlimited, 0 = blocked, N = limit
+        if (edition.MaxActiveSubscriptions >= 0)
+        {
+            var activeForEdition = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(editionId, ct);
+            if (activeForEdition.Count >= edition.MaxActiveSubscriptions)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"This edition has reached its maximum active subscription limit ({edition.MaxActiveSubscriptions})."
+                );
+        }
+
         // Ã¢â€â‚¬Ã¢â€â‚¬ Trial-once-per-edition validation Ã¢â€â‚¬Ã¢â€â‚¬
         if (finalType == SubscriptionType.Trial)
         {
