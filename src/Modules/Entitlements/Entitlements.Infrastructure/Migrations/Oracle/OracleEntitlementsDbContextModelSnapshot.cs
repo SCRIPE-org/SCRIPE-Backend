@@ -253,6 +253,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISSYSTEM");
 
+                    b.Property<int>("MaxActiveSubscriptions")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAXACTIVESUBSCRIPTIONS");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("MODIFIEDAT");
@@ -550,7 +554,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("EditionId", "PromoCode")
                         .IsUnique()
-                        .HasFilter("\"PromoCode\" IS NOT NULL");
+                        .HasFilter("\"PROMOCODE\" IS NOT NULL");
 
                     b.ToTable("EditionPromotions", (string)null);
                 });

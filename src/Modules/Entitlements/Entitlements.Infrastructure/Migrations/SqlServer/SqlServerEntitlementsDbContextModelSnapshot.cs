@@ -253,6 +253,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsSystem");
 
+                    b.Property<int>("MaxActiveSubscriptions")
+                        .HasColumnType("int")
+                        .HasColumnName("MaxActiveSubscriptions");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("ModifiedAt");
@@ -550,7 +554,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("EditionId", "PromoCode")
                         .IsUnique()
-                        .HasFilter("\"PromoCode\" IS NOT NULL");
+                        .HasFilter("[PromoCode] IS NOT NULL");
 
                     b.ToTable("EditionPromotions", (string)null);
                 });

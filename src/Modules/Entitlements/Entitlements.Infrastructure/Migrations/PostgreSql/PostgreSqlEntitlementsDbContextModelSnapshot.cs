@@ -253,6 +253,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_system");
 
+                    b.Property<int>("MaxActiveSubscriptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_active_subscriptions");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("modified_at");
@@ -549,8 +553,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("EditionId", "PromoCode")
-                        .IsUnique()
-                        .HasFilter("\"PromoCode\" IS NOT NULL");
+                        .IsUnique();
 
                     b.ToTable("EditionPromotions", (string)null);
                 });
