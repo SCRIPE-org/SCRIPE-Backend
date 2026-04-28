@@ -360,6 +360,7 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.HasKey(i => i.Id);
 
         builder.Property(i => i.InvoiceNumber).IsRequired().HasMaxLength(50);
+        builder.Property(i => i.SequenceNumber).ValueGeneratedOnAdd();  // DB auto-increment
         builder.Property(i => i.Currency).HasConversion<string>().HasMaxLength(10);
         builder.Property(i => i.SubTotal).HasColumnType("decimal(18,2)");
         builder.Property(i => i.DiscountAmount).HasColumnType("decimal(18,2)");

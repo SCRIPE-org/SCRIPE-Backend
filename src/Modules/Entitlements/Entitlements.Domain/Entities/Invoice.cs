@@ -22,6 +22,12 @@ public class Invoice : AuditableEntity<Guid>
     [MaxLength(50)]
     public string InvoiceNumber { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Auto-incrementing sequence number used for generating InvoiceNumber.
+    /// Managed by the database (IDENTITY/SERIAL/SEQUENCE) for atomicity under concurrency.
+    /// </summary>
+    public int SequenceNumber { get; set; }
+
     // ── Amounts ──
 
     /// <summary>Billing currency for this invoice.</summary>

@@ -76,11 +76,16 @@ public class InvoiceRepository : IInvoiceRepository
 
     public async Task<int> GetNextSequenceNumberAsync(CancellationToken ct = default)
     {
-        // H-04 fix: Use COUNT with IgnoreQueryFilters to include soft-deleted invoices,
-        // preventing number recycling. The unique index on InvoiceNumber is the ultimate
-        // safety net against duplicates in concurrent scenarios.
-        var count = await _db.Invoices.IgnoreQueryFilters().CountAsync(ct);
-        return count + 1;
+        // Best-effort pre-save estimate. The REAL atomicity guarantee comes from
+        // the database auto-increment on SequenceNumber (IDENTITY/SERIAL/SEQUENCE).
+        // After SaveChangesAsync, the DB-assigned SequenceNumber is the authoritative value.
+        // Using MAX (not COUNT) prevents gaps when invoices are soft-deleted.
+        var maxSeq = await _db.Invoices
+            .IgnoreQueryFilters()
+            .Select(i => (int?)i.SequenceNumber)
+            .MaxAsync(ct);
+
+        return (maxSeq ?? 0) + 1;
     }
 
     public async Task<(IReadOnlyList<Invoice> Items, int TotalCount)> GetPagedByTenantAsync(

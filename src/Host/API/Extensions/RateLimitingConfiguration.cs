@@ -51,6 +51,10 @@ public class RateLimitingSettings
     // ─── Export / heavy ───────────────────────────────────────────────
     /// <summary>Export limit: max export/download/report requests per minute per user.</summary>
     public int ExportHeavyLimit { get; set; } = 5;
+
+    // ─── Webhook / unauthenticated ────────────────────────────────────
+    /// <summary>Webhook limit: max webhook POSTs per minute per IP. Protects HMAC-verified endpoints from DDoS.</summary>
+    public int WebhookLimit { get; set; } = 500;
 }
 
 /// <summary>
@@ -212,6 +216,29 @@ public static class RateLimitingConfiguration
                         {
                             PermitLimit = settings.ExportHeavyLimit,
                             Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── Webhook policy: protects unauthenticated webhook endpoints ─
+            // Generous limit (Stripe can burst ~50 events/second during
+            // subscription lifecycle events). Protects against external DDoS
+            // on HMAC verification which is CPU-intensive.
+            options.AddPolicy(
+                "webhook",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        $"webhook:{clientIp}",
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.WebhookLimit,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6, // 10-second segments
                             QueueLimit = 0,
                         }
                     );

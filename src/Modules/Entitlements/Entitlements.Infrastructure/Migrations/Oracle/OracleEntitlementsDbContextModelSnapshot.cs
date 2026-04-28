@@ -1144,6 +1144,13 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("PDFURL");
 
+                    b.Property<int>("SequenceNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SEQUENCENUMBER");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SequenceNumber"));
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
