@@ -11,6 +11,8 @@ public sealed record CreateEditionCommand(
     string? DisplayNameEn,
     string? DisplayNameAr,
     string? Description,
+    string? Tagline,
+    string? RecommendationLabels,
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
     // ── Billing Controls ──
@@ -41,6 +43,8 @@ public sealed record UpdateEditionCommand(
     string? DisplayNameEn,
     string? DisplayNameAr,
     string? Description,
+    string? Tagline,
+    string? RecommendationLabels,
     string? FallbackEditionId,
     string? OverflowPolicy,
     // ── Billing Controls ──

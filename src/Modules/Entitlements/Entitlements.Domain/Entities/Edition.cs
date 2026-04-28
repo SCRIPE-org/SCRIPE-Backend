@@ -25,6 +25,18 @@ public class Edition : AuditableEntity<Guid>
     [MaxLength(1000)]
     public string? Description { get; set; }
 
+    /// <summary>Short marketing tagline for pricing cards (e.g. "Best for growing teams").</summary>
+    [MaxLength(200)]
+    public string? Tagline { get; set; }
+
+    /// <summary>
+    /// JSON array of recommendation badge labels shown on the pricing comparison page.
+    /// E.g. ["Best Value", "Most Popular"]. Empty/null = no badges shown.
+    /// Multiple badges are supported per edition.
+    /// </summary>
+    [MaxLength(1000)]
+    public string? RecommendationLabels { get; set; }
+
     /// <summary>True if created by the platform (not a reseller).</summary>
     public bool IsSystem { get; set; }
 

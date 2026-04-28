@@ -573,7 +573,14 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Core.Do
         builder.Property(x => x.LastDeliveryStatus).HasMaxLength(200);
 
         // Fix EF Core warning: collection with value converter must have a value comparer
-        // so that change tracking correctly detects mutations to the Events array
+        // so that change tracking correctly detects mutations to the Events array.
+        // Use explicit HasConversion + SetValueComparer together.
+        builder.Property(x => x.Events)
+            .HasConversion(
+                v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                v => System.Text.Json.JsonSerializer.Deserialize<string[]>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? Array.Empty<string>()
+            )
+            .HasMaxLength(4000);
         builder.Property(x => x.Events)
             .Metadata.SetValueComparer(
                 new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(

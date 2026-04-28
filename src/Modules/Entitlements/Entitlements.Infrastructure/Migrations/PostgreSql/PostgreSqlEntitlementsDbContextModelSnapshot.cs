@@ -557,6 +557,16 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasDefaultValue("Block")
                         .HasColumnName("overflow_policy");
 
+                    b.Property<string>("RecommendationLabels")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("recommendation_labels");
+
+                    b.Property<string>("Tagline")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("tagline");
+
                     b.Property<int>("TierLevel")
                         .HasColumnType("integer")
                         .HasColumnName("tier_level");

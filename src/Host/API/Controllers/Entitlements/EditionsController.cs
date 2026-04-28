@@ -81,6 +81,8 @@ public class EditionsController : ControllerBase
             request.DisplayNameEn,
             request.DisplayNameAr,
             request.Description,
+            request.Tagline,
+            request.RecommendationLabels,
             request.FallbackEditionId,
             request.Features,
             request.AllowMonthly,
@@ -91,7 +93,10 @@ public class EditionsController : ControllerBase
             request.TrialIsFree,
             request.TrialDiscountPercent,
             request.GracePeriodDays,
-            request.TierLevel
+            request.MaxActiveSubscriptions,
+            request.TierLevel,
+            request.IsSelfServiceEnabled,
+            request.IsContactSalesOnly
         );
 
         var result = await _mediator.Send(command, ct);
@@ -125,6 +130,8 @@ public class EditionsController : ControllerBase
             request.DisplayNameEn,
             request.DisplayNameAr,
             request.Description,
+            request.Tagline,
+            request.RecommendationLabels,
             request.FallbackEditionId,
             request.OverflowPolicy,
             request.AllowMonthly,
@@ -135,7 +142,10 @@ public class EditionsController : ControllerBase
             request.TrialIsFree,
             request.TrialDiscountPercent,
             request.GracePeriodDays,
-            request.TierLevel
+            request.MaxActiveSubscriptions,
+            request.TierLevel,
+            request.IsSelfServiceEnabled,
+            request.IsContactSalesOnly
         );
 
         var result = await _mediator.Send(command, ct);

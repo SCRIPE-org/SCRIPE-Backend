@@ -43,6 +43,8 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.Property(e => e.DisplayNameEn).HasMaxLength(300);
         builder.Property(e => e.DisplayNameAr).HasMaxLength(300);
         builder.Property(e => e.Description).HasMaxLength(1000);
+        builder.Property(e => e.Tagline).HasMaxLength(200);
+        builder.Property(e => e.RecommendationLabels).HasMaxLength(1000);
 
         builder.HasIndex(e => e.Name).IsUnique();
         builder.HasIndex(e => e.CreatedByTenantId);

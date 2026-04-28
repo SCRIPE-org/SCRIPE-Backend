@@ -7,6 +7,8 @@ public sealed record EditionResponse(
     string? DisplayNameEn,
     string? DisplayNameAr,
     string? Description,
+    string? Tagline,
+    string? RecommendationLabels,
     bool IsSystem,
     bool IsRetired,
     string? CreatedByTenantId,
@@ -38,6 +40,8 @@ public sealed record EditionListResponse(
     string Name,
     string? DisplayNameEn,
     string? DisplayNameAr,
+    string? Tagline,
+    string? RecommendationLabels,
     bool IsSystem,
     bool IsRetired,
     string? FallbackEditionName,
@@ -61,5 +65,9 @@ public sealed record EditionFeatureDto(
     string FeatureId,
     string FeatureName,
     string Value,
-    string ValueType
+    string ValueType,
+    string? Category,
+    int SortOrder,
+    string? DisplayNameEn,
+    string? DisplayNameAr
 );

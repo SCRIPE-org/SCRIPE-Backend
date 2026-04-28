@@ -51,6 +51,12 @@ public sealed class UpdateEditionCommandHandler : ICommandHandler<UpdateEditionC
         edition.DisplayNameEn = request.DisplayNameEn;
         edition.DisplayNameAr = request.DisplayNameAr;
         edition.Description = request.Description;
+        edition.Tagline = request.Tagline;
+        // RecommendationLabels: null means "don't change", empty string means "clear"
+        if (request.RecommendationLabels != null)
+            edition.RecommendationLabels = string.IsNullOrEmpty(request.RecommendationLabels)
+                ? null
+                : request.RecommendationLabels;
 
         // Parse and set overflow policy if provided
         if (!string.IsNullOrEmpty(request.OverflowPolicy))

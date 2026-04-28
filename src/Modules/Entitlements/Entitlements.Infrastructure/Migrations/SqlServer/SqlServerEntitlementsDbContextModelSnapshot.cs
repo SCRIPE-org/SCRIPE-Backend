@@ -557,6 +557,16 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasDefaultValue("Block")
                         .HasColumnName("OverflowPolicy");
 
+                    b.Property<string>("RecommendationLabels")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("RecommendationLabels");
+
+                    b.Property<string>("Tagline")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Tagline");
+
                     b.Property<int>("TierLevel")
                         .HasColumnType("int")
                         .HasColumnName("TierLevel");

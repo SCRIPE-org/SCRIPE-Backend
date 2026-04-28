@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -46,11 +46,13 @@ public sealed class GetTenantPlansQueryHandler
             tenantId, request.Page, pageSize, request.Search, request.IsActive, ct
         );
 
-        // Batch-resolve active subscriber counts to avoid N+1
-        var planIds = items.Select(p => p.Id).ToList();
-        var countTasks = planIds.Select(id => _subs.CountActiveByPlanAsync(id, ct));
-        var counts = await Task.WhenAll(countTasks);
-        var countMap = planIds.Zip(counts).ToDictionary(x => x.First, x => x.Second);
+        // Resolve active subscriber counts sequentially — DbContext is NOT thread-safe,
+        // Task.WhenAll would fire parallel queries on the same context instance.
+        var countMap = new Dictionary<Guid, int>();
+        foreach (var plan in items)
+        {
+            countMap[plan.Id] = await _subs.CountActiveByPlanAsync(plan.Id, ct);
+        }
 
         var responses = items.Select(p => new TenantPlanListResponse(
             Id: _enc.Encrypt(p.Id),

@@ -20,7 +20,11 @@ public class EditionMappingProfile : Profile
                         ctx.Mapper.Map<string>(src.FeatureId),
                         src.Feature.Name,
                         src.Value,
-                        src.Feature.ValueType.ToString()
+                        src.Feature.ValueType.ToString(),
+                        src.Feature.Category,
+                        src.Feature.SortOrder,
+                        src.Feature.DisplayNameEn,
+                        src.Feature.DisplayNameAr
                     )
             )
             .ForMember(d => d.FeatureId, opt => opt.MapFrom<EditionFeatureFeatureIdResolver>());
@@ -35,6 +39,8 @@ public class EditionMappingProfile : Profile
                         src.DisplayNameEn,
                         src.DisplayNameAr,
                         src.Description,
+                        src.Tagline,
+                        src.RecommendationLabels,
                         src.IsSystem,
                         src.IsRetired,
                         src.CreatedByTenantId.HasValue
@@ -79,6 +85,8 @@ public class EditionMappingProfile : Profile
                         src.Name,
                         src.DisplayNameEn,
                         src.DisplayNameAr,
+                        src.Tagline,
+                        src.RecommendationLabels,
                         src.IsSystem,
                         src.IsRetired,
                         src.FallbackEdition != null ? src.FallbackEdition.Name : null,

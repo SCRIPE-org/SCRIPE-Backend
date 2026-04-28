@@ -8,6 +8,8 @@ public sealed record CreateEditionRequest(
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
+    [MaxLength(200)] string? Tagline,
+    [MaxLength(1000)] string? RecommendationLabels,
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
     // ── Billing Controls ──
@@ -32,6 +34,8 @@ public sealed record UpdateEditionRequest(
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
+    [MaxLength(200)] string? Tagline,
+    [MaxLength(1000)] string? RecommendationLabels,
     string? FallbackEditionId,
     string? OverflowPolicy,
     // ── Billing Controls ──

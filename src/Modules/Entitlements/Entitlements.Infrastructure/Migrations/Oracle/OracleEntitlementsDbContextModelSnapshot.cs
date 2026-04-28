@@ -557,6 +557,16 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasDefaultValue("Block")
                         .HasColumnName("OVERFLOWPOLICY");
 
+                    b.Property<string>("RecommendationLabels")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("RECOMMENDATIONLABELS");
+
+                    b.Property<string>("Tagline")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TAGLINE");
+
                     b.Property<int>("TierLevel")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("TIERLEVEL");

@@ -103,6 +103,8 @@ public sealed class CreateEditionCommandHandler : ICommandHandler<CreateEditionC
             DisplayNameEn = request.DisplayNameEn,
             DisplayNameAr = request.DisplayNameAr,
             Description = request.Description,
+            Tagline = request.Tagline,
+            RecommendationLabels = request.RecommendationLabels,
             IsSystem = false,
             IsActive = true,
             // Tenant admin creates retail edition â†’ scope to their tenant
