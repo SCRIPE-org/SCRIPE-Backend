@@ -82,6 +82,9 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
             .WithOne(p => p.Edition)
             .HasForeignKey(p => p.EditionId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // MaxActiveSubscriptions: -1 = unlimited, 0 = blocked, N = limit
+        builder.Property(e => e.MaxActiveSubscriptions).HasDefaultValue(-1);
     }
 }
 

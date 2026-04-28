@@ -525,7 +525,9 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("IsSystem");
 
                     b.Property<int>("MaxActiveSubscriptions")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
+                        .HasDefaultValue(-1)
                         .HasColumnName("MaxActiveSubscriptions");
 
                     b.Property<DateTime?>("ModifiedAt")

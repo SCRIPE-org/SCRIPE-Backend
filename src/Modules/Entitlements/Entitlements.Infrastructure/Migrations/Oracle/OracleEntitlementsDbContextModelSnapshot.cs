@@ -525,7 +525,9 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("ISSYSTEM");
 
                     b.Property<int>("MaxActiveSubscriptions")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(-1)
                         .HasColumnName("MAXACTIVESUBSCRIPTIONS");
 
                     b.Property<DateTime?>("ModifiedAt")

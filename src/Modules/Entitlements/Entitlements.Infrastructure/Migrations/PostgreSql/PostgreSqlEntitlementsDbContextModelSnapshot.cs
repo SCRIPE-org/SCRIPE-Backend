@@ -525,7 +525,9 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("is_system");
 
                     b.Property<int>("MaxActiveSubscriptions")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(-1)
                         .HasColumnName("max_active_subscriptions");
 
                     b.Property<DateTime?>("ModifiedAt")
