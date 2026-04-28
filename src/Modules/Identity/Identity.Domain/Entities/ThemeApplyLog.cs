@@ -46,12 +46,12 @@ public class ThemeApplyLog : Entity<Guid>
     /// Whether the applied theme was subsequently published (not just drafted).
     /// Updated asynchronously when the tenant publishes.
     /// </summary>
-    public bool WasPublished { get; set; } = false;
+    public bool WasPublished { get; set; }
 
     /// <summary>
     /// Whether the theme was applied using merge mode (true) or full replace (false).
     /// </summary>
-    public bool MergeMode { get; set; } = false;
+    public bool MergeMode { get; set; }
 
     // Navigation
     public virtual Tenant? Tenant { get; set; }

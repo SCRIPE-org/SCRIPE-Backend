@@ -50,7 +50,7 @@ public class TenantSettings : AuditableEntity<Guid>
     /// <summary>
     /// Require special character in password
     /// </summary>
-    public bool PasswordRequireSpecial { get; set; } = false;
+    public bool PasswordRequireSpecial { get; set; }
 
     /// <summary>
     /// Days until password expires (null = never)
@@ -70,7 +70,7 @@ public class TenantSettings : AuditableEntity<Guid>
     /// <summary>
     /// Require 2FA for all admins
     /// </summary>
-    public bool Require2FA { get; set; } = false;
+    public bool Require2FA { get; set; }
 
     // ===== AUDIT SETTINGS =====
 
@@ -174,7 +174,7 @@ public class TenantSettings : AuditableEntity<Guid>
     /// Whether admins in this tenant can override the dashboard theme for themselves.
     /// Controlled by tenant admin. Overrides are validated against AllowedAdminSettingsJson.
     /// </summary>
-    public bool AllowAdminThemeOverride { get; set; } = false;
+    public bool AllowAdminThemeOverride { get; set; }
 
     /// <summary>
     /// Path-based whitelist for admin theme overrides.
@@ -242,13 +242,13 @@ public class TenantSettings : AuditableEntity<Guid>
     /// Optimistic concurrency version. Incremented on every publish.
     /// Clients must send expectedVersion on publish — server returns 409 if stale.
     /// </summary>
-    public int SettingsVersion { get; set; } = 0;
+    public int SettingsVersion { get; set; }
 
     /// <summary>
     /// Emergency safe mode. When true, all tenant branding is bypassed and platform defaults are used.
     /// Only system admins can toggle this.
     /// </summary>
-    public bool IsSafeMode { get; set; } = false;
+    public bool IsSafeMode { get; set; }
 
     // ===== NAVIGATION =====
     public virtual Tenant Tenant { get; set; } = null!;

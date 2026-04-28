@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -55,6 +55,7 @@ public sealed class GetUserGroupsQueryHandler
             request.Search,
             request.IsActive,
             accessibleTenantIds,
+            false,
             ct
         );
 

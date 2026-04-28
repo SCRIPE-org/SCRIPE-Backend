@@ -48,11 +48,11 @@ public sealed class UserGroupSearchSpec : Specification<UserGroup>
 
     public override Expression<Func<UserGroup, bool>> ToExpression() =>
         g =>
-            g.NameEn.ToLower().Contains(_search)
-            || g.NameAr.ToLower().Contains(_search)
-            || g.Code.ToLower().Contains(_search)
-            || (g.DescriptionEn != null && g.DescriptionEn.ToLower().Contains(_search))
-            || (g.DescriptionAr != null && g.DescriptionAr.ToLower().Contains(_search));
+            g.NameEn.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || g.NameAr.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || g.Code.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || (g.DescriptionEn != null && g.DescriptionEn.Contains(_search, StringComparison.OrdinalIgnoreCase))
+            || (g.DescriptionAr != null && g.DescriptionAr.Contains(_search, StringComparison.OrdinalIgnoreCase));
 }
 
 // ─── Status ─────────────────────────────────────────────────────

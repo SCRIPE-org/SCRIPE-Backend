@@ -59,7 +59,7 @@ public class DashboardPreset : AuditableEntity<Guid>
     /// <summary>
     /// Whether this is a system-built-in preset (cannot be deleted by admins).
     /// </summary>
-    public bool IsSystem { get; set; } = false;
+    public bool IsSystem { get; set; }
 
     /// <summary>
     /// The tenant that owns this preset (null for system presets).
@@ -74,7 +74,7 @@ public class DashboardPreset : AuditableEntity<Guid>
     /// <summary>
     /// Display order for sorting (lower = first).
     /// </summary>
-    public int DisplayOrder { get; set; } = 0;
+    public int DisplayOrder { get; set; }
 
     /// <summary>
     /// Whether the preset is active and visible.

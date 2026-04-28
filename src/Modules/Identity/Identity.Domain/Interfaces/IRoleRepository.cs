@@ -26,8 +26,8 @@ public interface IRoleRepository : IRepository<Role, Guid>
         Guid? tenantId = null,
         string? search = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
-        CancellationToken ct = default,
-        bool strictTenantFilter = false
+        bool strictTenantFilter = false,
+        CancellationToken ct = default
     );
 
     /// <summary>

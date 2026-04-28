@@ -31,9 +31,9 @@ public sealed class IdentityProviderSearchSpec : Specification<IdentityProvider>
 
     public override Expression<Func<IdentityProvider, bool>> ToExpression() =>
         p =>
-            p.Name.ToLower().Contains(_search)
-            || p.Protocol.ToLower().Contains(_search)
-            || (p.ButtonLabel != null && p.ButtonLabel.ToLower().Contains(_search));
+            p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || p.Protocol.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || (p.ButtonLabel != null && p.ButtonLabel.Contains(_search, StringComparison.OrdinalIgnoreCase));
 }
 
 // ─── OAuth Application Specifications ───────────────────────────
@@ -62,7 +62,7 @@ public sealed class OAuthAppSearchSpec : Specification<OAuthApplication>
 
     public override Expression<Func<OAuthApplication, bool>> ToExpression() =>
         a =>
-            a.DisplayName.ToLower().Contains(_search)
-            || a.ClientId.ToLower().Contains(_search)
-            || (a.Description != null && a.Description.ToLower().Contains(_search));
+            a.DisplayName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || a.ClientId.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || (a.Description != null && a.Description.Contains(_search, StringComparison.OrdinalIgnoreCase));
 }

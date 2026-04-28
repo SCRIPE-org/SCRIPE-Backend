@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Messaging;
@@ -161,7 +161,7 @@ public sealed class ExportDashboardSecurityQueryHandler
                     .GroupBy(a => a.Timestamp.Hour)
                     .OrderByDescending(g => g.Count())
                     .First()
-                    .Key.ToString("00") + ":00"
+                    .Key.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ":00"
                 : null;
 
         var exportData = new AuditExportData
@@ -185,7 +185,7 @@ public sealed class ExportDashboardSecurityQueryHandler
             SecurityEvents = securityEvents,
         };
 
-        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         return format switch
         {
             "excel" => new ExportResult(

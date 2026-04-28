@@ -46,8 +46,8 @@ public sealed class GetMyTenantRolesQueryHandler
             tenantId, // Pass exact tenant ID (null for super admins)
             request.Search,
             null, // No accessibleTenantIds - strict match only
-            ct,
-            strictTenantFilter: true // STRICT: exactly match tenantId including null
+            true,
+            ct
         );
 
         var dtos = _mapper.Map<List<RoleListItemResponse>>(items);

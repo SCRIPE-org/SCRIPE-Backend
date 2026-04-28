@@ -114,7 +114,7 @@ public sealed class StripePlatformService : AppAbstractions.IStripePlatformServi
     public AppAbstractions.PlatformStripeLinks GetDashboardLinks()
     {
         var isLive = !string.IsNullOrEmpty(_settings.SecretKey)
-            && _settings.SecretKey.StartsWith("sk_live_");
+            && _settings.SecretKey.StartsWith("sk_live_", StringComparison.OrdinalIgnoreCase);
         var prefix = isLive ? "" : "/test";
 
         return new AppAbstractions.PlatformStripeLinks(

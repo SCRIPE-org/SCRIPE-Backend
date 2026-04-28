@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -48,8 +48,8 @@ public sealed class GetMyTenantUserGroupsQueryHandler
             request.Search,
             request.IsActive,
             null,
-            ct,
-            strictTenantFilter: true // STRICT: exactly match tenantId including null
+            true,
+            ct
         );
 
         var dtos = result

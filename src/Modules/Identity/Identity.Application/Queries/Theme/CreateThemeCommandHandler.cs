@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
@@ -53,7 +53,7 @@ public sealed class CreateThemeCommandHandler
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
-            Slug = request.Slug.ToLower().Trim(),
+            Slug = request.Slug.ToLowerInvariant().Trim(),
             Description = request.Description,
             LongDescription = request.LongDescription,
             AuthorName = request.AuthorName,

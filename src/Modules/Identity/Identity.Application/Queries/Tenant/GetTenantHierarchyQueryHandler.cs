@@ -44,16 +44,16 @@ public sealed class GetTenantHierarchyQueryHandler
 
     public async Task<Result<List<TenantTreeNode>>> Handle(
         GetTenantHierarchyQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         // Get accessible tenant IDs based on user's scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "tenants.view",
-            ct
+            cancellationToken
         );
 
-        var allTenants = await _tenantRepository.GetAllAsync(ct);
+        var allTenants = await _tenantRepository.GetAllAsync(cancellationToken);
         var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
 
         // SECURITY: Filter to only accessible tenants
@@ -65,7 +65,7 @@ public sealed class GetTenantHierarchyQueryHandler
         // Batch-fetch subscription statuses for all visible tenants
         var tenantGuids = activeTenants.Select(t => t.Id).ToList();
         var subscriptionStatuses = await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(
-            tenantGuids, ct);
+            tenantGuids, cancellationToken);
 
         Guid? rootId = null;
         if (!string.IsNullOrEmpty(request.RootTenantId))
@@ -90,7 +90,7 @@ public sealed class GetTenantHierarchyQueryHandler
             .ToList();
 
         // If user's tenant is the root and they want to see it, include it
-        if (rootId.HasValue && !rootTenants.Any())
+        if (rootId.HasValue && rootTenants.Count == 0)
         {
             var rootTenant = activeTenants.FirstOrDefault(t => t.Id == rootId.Value);
             if (rootTenant != null)

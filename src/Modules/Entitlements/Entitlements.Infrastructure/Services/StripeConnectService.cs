@@ -20,7 +20,7 @@ namespace Entitlements.Infrastructure.Services;
 /// - PCI DSS SAQ-A: No cardholder data ever stored — Stripe handles all PCI scope
 /// - ASVS V9.1: TLS for all external service communication
 /// </summary>
-public sealed class StripeConnectService : IStripeConnectService
+public sealed partial class StripeConnectService : IStripeConnectService
 {
     private readonly StripeSettings _settings;
     private readonly BrandingSettings _branding;
@@ -36,6 +36,33 @@ public sealed class StripeConnectService : IStripeConnectService
         _branding = branding.Value;
         _logger = logger;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Created Stripe Express account {AccountId} for tenant {TenantId}")]
+    private partial void LogCreatedExpressAccount(string accountId, Guid tenantId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Stripe API error creating Connect account for Tenant {TenantId}: {Code} — {Message}")]
+    private partial void LogCreateAccountError(Exception ex, Guid tenantId, string? code, string message);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Stripe API error creating onboarding link for {AccountId}: {Message}")]
+    private partial void LogCreateOnboardingLinkError(Exception ex, string accountId, string message);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Stripe API error creating dashboard login link for {AccountId}: {Message}")]
+    private partial void LogCreateDashboardLoginLinkError(Exception ex, string accountId, string message);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "No Stripe webhook secrets configured. Set Stripe:ConnectWebhookSecret in appsettings.json.")]
+    private partial void LogNoWebhookSecrets();
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Connect webhook signature verified using {SecretName}")]
+    private partial void LogWebhookSignatureVerified(string secretName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Connect webhook signature check with {SecretName} failed: {Message}")]
+    private partial void LogWebhookSignatureCheckFailed(string secretName, string message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid Stripe Connect webhook signature: No configured secret matched. Tried {Count} secret(s). Ensure Stripe:ConnectWebhookSecret in appsettings.json matches the whsec_ shown by `stripe listen`.")]
+    private partial void LogInvalidWebhookSignature(int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to retrieve Stripe account {AccountId}: {Message}")]
+    private partial void LogRetrieveAccountError(Exception ex, string accountId, string message);
 
     public async Task<ConnectAccountCreationResult> CreateExpressAccountAsync(
         Guid tenantId,
@@ -71,10 +98,7 @@ public sealed class StripeConnectService : IStripeConnectService
                 }
             }, cancellationToken: ct);
 
-            _logger.LogInformation(
-                "Created Stripe Express account {AccountId} for tenant {TenantId}",
-                account.Id, tenantId
-            );
+            LogCreatedExpressAccount(account.Id, tenantId);
 
             return new ConnectAccountCreationResult(
                 account.Id,
@@ -84,9 +108,7 @@ public sealed class StripeConnectService : IStripeConnectService
         }
         catch (StripeException ex)
         {
-            _logger.LogError(ex,
-                "Stripe API error creating Connect account for Tenant {TenantId}: {Code} — {Message}",
-                tenantId, ex.StripeError?.Code, ex.Message);
+            LogCreateAccountError(ex, tenantId, ex.StripeError?.Code, ex.Message);
             throw new StripeConnectException(ex.Message, ex.StripeError?.Code, ex);
         }
     }
@@ -97,7 +119,7 @@ public sealed class StripeConnectService : IStripeConnectService
     )
     {
         // ASVS V5.1: Validate input format before external call
-        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_"))
+        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
         }
@@ -117,9 +139,7 @@ public sealed class StripeConnectService : IStripeConnectService
         }
         catch (StripeException ex)
         {
-            _logger.LogError(ex,
-                "Stripe API error creating onboarding link for {AccountId}: {Message}",
-                stripeAccountId, ex.Message);
+            LogCreateOnboardingLinkError(ex, stripeAccountId, ex.Message);
             throw new StripeConnectException(ex.Message, ex.StripeError?.Code, ex);
         }
     }
@@ -130,7 +150,7 @@ public sealed class StripeConnectService : IStripeConnectService
     )
     {
         // ASVS V5.1: Validate input format
-        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_"))
+        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
         }
@@ -149,9 +169,7 @@ public sealed class StripeConnectService : IStripeConnectService
         }
         catch (StripeException ex)
         {
-            _logger.LogError(ex,
-                "Stripe API error creating dashboard login link for {AccountId}: {Message}",
-                stripeAccountId, ex.Message);
+            LogCreateDashboardLoginLinkError(ex, stripeAccountId, ex.Message);
             throw new StripeConnectException(ex.Message, ex.StripeError?.Code, ex);
         }
     }
@@ -174,7 +192,7 @@ public sealed class StripeConnectService : IStripeConnectService
 
         if (secretsToTry.Count == 0)
         {
-            _logger.LogError("No Stripe webhook secrets configured. Set Stripe:ConnectWebhookSecret in appsettings.json.");
+            LogNoWebhookSecrets();
             return null;
         }
 
@@ -190,26 +208,18 @@ public sealed class StripeConnectService : IStripeConnectService
                     _settings.WebhookToleranceSeconds,
                     throwOnApiVersionMismatch: false
                 );
-                _logger.LogDebug("Connect webhook signature verified using {SecretName}", name);
+                LogWebhookSignatureVerified(name);
                 break; // success
             }
             catch (StripeException ex)
             {
-                _logger.LogDebug(
-                    "Connect webhook signature check with {SecretName} failed: {Message}",
-                    name, ex.Message
-                );
+                LogWebhookSignatureCheckFailed(name, ex.Message);
             }
         }
 
         if (stripeEvent == null)
         {
-            _logger.LogWarning(
-                "Invalid Stripe Connect webhook signature: No configured secret matched. " +
-                "Tried {Count} secret(s). Ensure Stripe:ConnectWebhookSecret in appsettings.json " +
-                "matches the whsec_ shown by `stripe listen`.",
-                secretsToTry.Count
-            );
+            LogInvalidWebhookSignature(secretsToTry.Count);
             return null;
         }
 
@@ -283,7 +293,7 @@ public sealed class StripeConnectService : IStripeConnectService
         CancellationToken ct = default)
     {
         // ASVS V5.1: Validate input format before external call
-        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_"))
+        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
         }
@@ -304,9 +314,7 @@ public sealed class StripeConnectService : IStripeConnectService
         }
         catch (StripeException ex)
         {
-            _logger.LogError(ex,
-                "Failed to retrieve Stripe account {AccountId}: {Message}",
-                stripeAccountId, ex.Message);
+            LogRetrieveAccountError(ex, stripeAccountId, ex.Message);
             throw new StripeConnectException(ex.Message, ex.StripeError?.Code, ex);
         }
     }

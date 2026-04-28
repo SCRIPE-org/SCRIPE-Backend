@@ -131,14 +131,14 @@ public class LoginTheme : AuditableEntity<Guid>
     /// Minimum edition tier level required (only for EditionGated themes).
     /// 0 = free tier, 1+ = higher tiers. Ignored for Free/StandaloneOnly.
     /// </summary>
-    public int MinTierLevel { get; set; } = 0;
+    public int MinTierLevel { get; set; }
 
     /// <summary>
     /// Whether this EditionGated theme can ALSO be bought individually.
     /// Allows tenants without the right edition to purchase access.
     /// Only meaningful when PricingType == EditionGated.
     /// </summary>
-    public bool IsAlsoBuyable { get; set; } = false;
+    public bool IsAlsoBuyable { get; set; }
 
     /// <summary>
     /// One-time purchase price. Required for StandaloneOnly themes and
@@ -157,12 +157,12 @@ public class LoginTheme : AuditableEntity<Guid>
     /// <summary>
     /// Display order in the marketplace gallery (lower = first).
     /// </summary>
-    public int DisplayOrder { get; set; } = 0;
+    public int DisplayOrder { get; set; }
 
     /// <summary>
     /// Whether this theme is curated/featured in the hero carousel.
     /// </summary>
-    public bool IsFeatured { get; set; } = false;
+    public bool IsFeatured { get; set; }
 
     /// <summary>
     /// Auto-expire featured status after this date (null = no expiry).
@@ -173,19 +173,19 @@ public class LoginTheme : AuditableEntity<Guid>
     /// <summary>
     /// Whether this theme displays a "NEW" badge in the gallery.
     /// </summary>
-    public bool IsNew { get; set; } = false;
+    public bool IsNew { get; set; }
 
     /// <summary>
     /// Number of admins who have favorited/liked this theme.
     /// Denormalized counter — updated atomically on favorite toggle.
     /// </summary>
-    public int LikeCount { get; set; } = 0;
+    public int LikeCount { get; set; }
 
     /// <summary>
     /// Number of tenants that have applied this theme.
     /// Incremented on apply, never decremented.
     /// </summary>
-    public int UsageCount { get; set; } = 0;
+    public int UsageCount { get; set; }
 
     // ===== COMPATIBILITY =====
 
@@ -199,17 +199,17 @@ public class LoginTheme : AuditableEntity<Guid>
     /// <summary>
     /// Whether the theme includes a dark mode palette (split theme mode).
     /// </summary>
-    public bool HasDarkMode { get; set; } = false;
+    public bool HasDarkMode { get; set; }
 
     /// <summary>
     /// Whether the theme ships with WCAG-optimized accessibility tokens.
     /// </summary>
-    public bool HasAccessibilityPreset { get; set; } = false;
+    public bool HasAccessibilityPreset { get; set; }
 
     /// <summary>
     /// Whether the theme includes pre-configured content block data.
     /// </summary>
-    public bool HasContentBlocks { get; set; } = false;
+    public bool HasContentBlocks { get; set; }
 
     // ===== LIFECYCLE =====
 
@@ -222,7 +222,7 @@ public class LoginTheme : AuditableEntity<Guid>
     /// <summary>
     /// Whether this is a system/built-in theme (cannot be deleted by admins).
     /// </summary>
-    public bool IsSystem { get; set; } = false;
+    public bool IsSystem { get; set; }
 
     /// <summary>
     /// When the theme was first published to the marketplace.

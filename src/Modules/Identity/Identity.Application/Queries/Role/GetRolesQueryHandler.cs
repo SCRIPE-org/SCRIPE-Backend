@@ -58,8 +58,8 @@ public sealed class GetRolesQueryHandler
             tenantId,
             request.Search,
             accessibleTenantIds,
-            ct,
-            request.Strict
+            request.Strict,
+            ct
         );
 
         var dtos = _mapper.Map<List<RoleListItemResponse>>(items);

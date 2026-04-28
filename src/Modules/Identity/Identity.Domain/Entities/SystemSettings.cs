@@ -123,5 +123,5 @@ public class SystemSettings : AuditableEntity<Guid>
     /// <summary>
     /// Optimistic concurrency version. Incremented on every publish.
     /// </summary>
-    public int SettingsVersion { get; set; } = 0;
+    public int SettingsVersion { get; set; }
 }

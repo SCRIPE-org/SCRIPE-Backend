@@ -14,6 +14,7 @@ public static class AdditionalServiceRegistration
     /// <summary>
     /// Registers health checks, background jobs, SignalR, gateway, caching, and compression.
     /// </summary>
+    [Obsolete]
     public static void RegisterAdditionalServices(this WebApplicationBuilder builder)
     {
         // Health Checks

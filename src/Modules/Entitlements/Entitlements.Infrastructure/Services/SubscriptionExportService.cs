@@ -673,6 +673,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
     //  Cover → Dashboard (KPIs + 2 charts) → Analytics (2 charts + 3 tables) → Data
     // ════════════════════════════════════════════════════════════════
 
+    [Obsolete]
     public Task<byte[]> GeneratePdfAsync(
         SubscriptionExportData data,
         CancellationToken ct = default

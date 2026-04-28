@@ -77,6 +77,7 @@ public sealed class GetTenantRolesQueryHandler
             tenantId, // Filter to this specific tenant
             request.Search,
             [tenantId], // Also pass as accessible tenant to satisfy data scope validation
+            false,
             ct
         );
 
