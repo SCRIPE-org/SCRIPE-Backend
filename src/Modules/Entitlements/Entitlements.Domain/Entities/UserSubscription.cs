@@ -66,7 +66,7 @@ public class UserSubscription : AuditableEntity<Guid>
 
     /// <summary>Admin notes about this subscription (internal only).</summary>
     [MaxLength(1000)]
-    public string? Notes { get; set; }
+    public new string? Notes { get; set; }
 
     // ── Version Pinning (Grandfathering) ──
 
@@ -127,7 +127,7 @@ public class UserSubscription : AuditableEntity<Guid>
     // ── Computed helpers (not persisted) ── 
 
     /// <summary>True if subscription status is Active, Trial, or Free.</summary>
-    public bool IsActive =>
+    public new bool IsActive =>
         Status == UserSubscriptionStatus.Active ||
         Status == UserSubscriptionStatus.Trial ||
         Status == UserSubscriptionStatus.Free;

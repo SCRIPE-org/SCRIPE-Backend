@@ -113,14 +113,14 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         {
             return verification.EventType switch
             {
-                "checkout.session.completed"      => await HandleCheckoutCompleted(verification, ct),
-                "invoice.paid"                    => await HandleInvoicePaid(verification, ct),
-                "invoice.payment_failed"          => await HandlePaymentFailed(verification, ct),
-                "customer.subscription.deleted"   => await HandleSubscriptionDeleted(verification, ct),
-                "customer.subscription.updated"   => await HandleSubscriptionUpdated(verification, ct),
-                "charge.refunded"                 => await HandleChargeRefunded(verification, ct),
-                "payment_intent.succeeded"        => await HandlePaymentIntentSucceeded(verification, ct),
-                _                                 => HandleUnknownEvent(verification)
+                "checkout.session.completed" => await HandleCheckoutCompleted(verification, ct),
+                "invoice.paid" => await HandleInvoicePaid(verification, ct),
+                "invoice.payment_failed" => await HandlePaymentFailed(verification, ct),
+                "customer.subscription.deleted" => await HandleSubscriptionDeleted(verification, ct),
+                "customer.subscription.updated" => await HandleSubscriptionUpdated(verification, ct),
+                "charge.refunded" => await HandleChargeRefunded(verification, ct),
+                "payment_intent.succeeded" => await HandlePaymentIntentSucceeded(verification, ct),
+                _ => HandleUnknownEvent(verification)
             };
         }
         catch (Exception ex)

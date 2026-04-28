@@ -75,7 +75,7 @@ public class Invoice : AuditableEntity<Guid>
 
     /// <summary>Admin notes (internal only, never exposed to tenants).</summary>
     [MaxLength(1000)]
-    public string? Notes { get; set; }
+    public new string? Notes { get; set; }
 
     // ── Navigation ──
 

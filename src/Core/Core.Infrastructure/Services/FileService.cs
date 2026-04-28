@@ -3,7 +3,7 @@ using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Configuration;
+
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -184,7 +184,7 @@ public sealed class FileService : IFileService
         // Remove URL prefix if present
         foreach (var settings in _schemeSettings.Values)
         {
-            if (relativePath.StartsWith(settings.RequestPath ?? ""))
+            if (relativePath.StartsWith(settings.RequestPath ?? "", StringComparison.Ordinal))
             {
                 relativePath = relativePath.Replace(settings.RequestPath!, settings.StoragePath!);
                 break;

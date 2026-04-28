@@ -60,7 +60,7 @@ public class TenantFeatureDefinition : AuditableEntity<Guid>
     public int SortOrder { get; set; }
 
     /// <summary>Whether this definition is active and available for assignment to plans.</summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     // ── Navigation ──
 

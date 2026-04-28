@@ -100,6 +100,7 @@ public static class BackgroundJobsConfiguration
     //  DI REGISTRATION  (called in Program.cs builder)
     // ─────────────────────────────────────────────────────
 
+    [Obsolete]
     public static IServiceCollection AddBackgroundJobsConfiguration(
         this IServiceCollection services,
         IConfiguration configuration

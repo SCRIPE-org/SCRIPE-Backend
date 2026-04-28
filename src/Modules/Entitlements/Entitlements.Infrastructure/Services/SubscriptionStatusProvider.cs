@@ -80,7 +80,7 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
         {
             < 0.50 => "Warning",   // Phase 1: 0-50%
             < 0.80 => "Reduced",   // Phase 2: 50-80%
-            _      => "Fallback",  // Phase 3: 80-100%
+            _ => "Fallback",  // Phase 3: 80-100%
         };
     }
 
@@ -121,13 +121,13 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
     /// </summary>
     private static int GetStatusPriority(SubscriptionStatus status) => status switch
     {
-        SubscriptionStatus.Active         => 0,
-        SubscriptionStatus.Trialing       => 1,
-        SubscriptionStatus.PastDue        => 2,
+        SubscriptionStatus.Active => 0,
+        SubscriptionStatus.Trialing => 1,
+        SubscriptionStatus.PastDue => 2,
         SubscriptionStatus.PendingPayment => 3,
-        SubscriptionStatus.Suspended      => 4,
-        SubscriptionStatus.Canceled       => 5,
-        SubscriptionStatus.Expired        => 6,
-        _                                 => 99,
+        SubscriptionStatus.Suspended => 4,
+        SubscriptionStatus.Canceled => 5,
+        SubscriptionStatus.Expired => 6,
+        _ => 99,
     };
 }

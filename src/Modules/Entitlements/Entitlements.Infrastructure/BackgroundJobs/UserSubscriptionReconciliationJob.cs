@@ -179,10 +179,10 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
 
                     sub.ExpiresAt = cycle switch
                     {
-                        PlanBillingCycle.Yearly   => baseFrom.AddYears(1),
+                        PlanBillingCycle.Yearly => baseFrom.AddYears(1),
                         PlanBillingCycle.Lifetime => null,   // Lifetime shouldn't reach here (no ExpiresAt)
-                        PlanBillingCycle.Free     => null,   // Free shouldn't expire either
-                        _                         => baseFrom.AddMonths(1),
+                        PlanBillingCycle.Free => null,   // Free shouldn't expire either
+                        _ => baseFrom.AddMonths(1),
                     };
                     sub.ModifiedAt = now;
 

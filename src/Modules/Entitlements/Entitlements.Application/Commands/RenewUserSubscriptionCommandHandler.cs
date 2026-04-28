@@ -92,11 +92,11 @@ public sealed class RenewUserSubscriptionCommandHandler
 
         sub.ExpiresAt = renewalCycle switch
         {
-            PlanBillingCycle.Monthly  => baseFrom.AddMonths(1),
-            PlanBillingCycle.Yearly   => baseFrom.AddYears(1),
+            PlanBillingCycle.Monthly => baseFrom.AddMonths(1),
+            PlanBillingCycle.Yearly => baseFrom.AddYears(1),
             PlanBillingCycle.Lifetime => null,
-            PlanBillingCycle.Free     => null,
-            _                        => baseFrom.AddMonths(1),
+            PlanBillingCycle.Free => null,
+            _ => baseFrom.AddMonths(1),
         };
 
         sub.Status = UserSubscriptionStatus.Active;

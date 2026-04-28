@@ -122,11 +122,11 @@ public sealed class CreateUserSubscriptionCommandHandler
             TrialEndsAt = hasTrial ? now.AddDays(plan.TrialDays) : null,
             ExpiresAt = billingCycle switch
             {
-                PlanBillingCycle.Monthly  => now.AddMonths(1),
-                PlanBillingCycle.Yearly   => now.AddYears(1),
+                PlanBillingCycle.Monthly => now.AddMonths(1),
+                PlanBillingCycle.Yearly => now.AddYears(1),
                 PlanBillingCycle.Lifetime => null,
-                PlanBillingCycle.Free     => null,
-                _                        => now.AddMonths(1),
+                PlanBillingCycle.Free => null,
+                _ => now.AddMonths(1),
             },
             IsAutoRenew = isFree ? false : request.IsAutoRenew,
             IsSelfService = false, // Admin-assigned subscriptions are not self-service

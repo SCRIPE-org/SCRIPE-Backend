@@ -52,7 +52,7 @@ public class TenantPlan : AuditableEntity<Guid>
     public bool IsRetired { get; set; }
 
     /// <summary>Whether this plan is currently active.</summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     // ── Visual / Marketing ──
 

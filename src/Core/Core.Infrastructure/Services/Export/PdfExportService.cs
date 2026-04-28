@@ -284,6 +284,7 @@ public sealed class PdfExportService
     //  Page 2: Dashboard (Charts + KPIs)
     // ────────────────────────────────────────────────────────────────
 
+    [Obsolete]
     private static void BuildDashboardPage(ColumnDescriptor col, AuditExportData data)
     {
         // KPI Row
@@ -565,6 +566,7 @@ public sealed class PdfExportService
     //  Page 4: Security Analysis
     // ────────────────────────────────────────────────────────────────
 
+    [Obsolete]
     private static void BuildSecurityPage(ColumnDescriptor col, AuditExportData data)
     {
         // Security Events Summary
