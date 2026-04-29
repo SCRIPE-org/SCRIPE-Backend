@@ -20,6 +20,26 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(a => a.Username == identifier || a.Email == identifier, ct);
     }
 
+    public async Task<Admin?> GetByIdentifierForLoginAsync(string identifier, Guid? tenantId, CancellationToken ct = default)
+    {
+        var query = AsQueryable().Include(a => a.Tenant).AsQueryable();
+
+        if (tenantId.HasValue)
+        {
+            // Strict domain isolation: if tenant is specified (subdomain), ONLY allow that tenant's admins
+            query = query.Where(a => a.TenantId == tenantId.Value);
+        }
+        else
+        {
+            // Strict domain isolation: if no tenant is specified (root domain), ONLY allow System Admins
+            query = query.Where(a => a.TenantId == null);
+        }
+
+        return await query
+            .Where(a => a.Username == identifier || a.Email == identifier)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<Admin?> GetByEmailAsync(string email, CancellationToken ct = default)
     {
         return await AsQueryable()

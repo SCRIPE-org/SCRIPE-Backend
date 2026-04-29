@@ -6,7 +6,7 @@ namespace Identity.Application.DTOs.Auth;
 /// Request DTO for admin login
 /// </summary>
 public sealed record AdminLoginRequest(
-    [Required] string Username,
+    [Required] string Identifier,
     [Required] string Password,
     string? TenantId,
     string? DeviceInfo

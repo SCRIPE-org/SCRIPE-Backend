@@ -39,7 +39,7 @@ public class AdminAuthController : ControllerBase
     public async Task<IActionResult> Login([FromBody] AdminLoginRequest request)
     {
         var command = new AdminLoginCommand(
-            request.Username,
+            request.Identifier,
             request.Password,
             request.TenantId,
             request.DeviceInfo,
@@ -304,7 +304,7 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
-        var command = new Verify2FACommand(request.Username, request.Password, request.Code);
+        var command = new Verify2FACommand(request.Identifier, request.Password, request.Code, request.TenantId);
 
         var result = await _mediator.Send(command);
 

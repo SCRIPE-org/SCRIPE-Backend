@@ -77,7 +77,7 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// Find a subscription by its Stripe subscription ID (sub_xxx).
     /// Used by webhook handler — direct indexed lookup avoids N+1.
     /// </summary>
-    Task<TenantSubscription?> GetByStripeSubscriptionIdAsync(string stripeSubscriptionId, CancellationToken ct = default);
+    Task<TenantSubscription?> GetByGatewaySubscriptionIdAsync(string gatewaySubscriptionId, CancellationToken ct = default);
 
     // ── SEC-02: Aggregate queries for dashboard (avoid loading all rows into memory) ──
 

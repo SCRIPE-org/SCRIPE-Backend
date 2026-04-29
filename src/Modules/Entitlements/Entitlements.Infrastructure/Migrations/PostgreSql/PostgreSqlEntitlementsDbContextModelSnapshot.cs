@@ -2602,6 +2602,16 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("expiry_behavior");
 
+                    b.Property<string>("GatewayCustomerId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("gateway_customer_id");
+
+                    b.Property<string>("GatewaySubscriptionId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("gateway_subscription_id");
+
                     b.Property<DateTime?>("GracePeriodEndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("grace_period_ends_at");
@@ -2626,6 +2636,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<int>("PaymentGateway")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_gateway");
 
                     b.Property<decimal>("PromotionDiscount")
                         .HasColumnType("decimal(18,2)")
@@ -2664,16 +2678,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("status");
 
-                    b.Property<string>("StripeCustomerId")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("stripe_customer_id");
-
-                    b.Property<string>("StripeSubscriptionId")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("stripe_subscription_id");
-
                     b.Property<string>("SuspensionReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -2707,11 +2711,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("EditionId");
 
+                    b.HasIndex("GatewaySubscriptionId");
+
                     b.HasIndex("GracePeriodEndsAt");
 
                     b.HasIndex("IsDeleted");
-
-                    b.HasIndex("StripeSubscriptionId");
 
                     b.HasIndex("TenantId");
 

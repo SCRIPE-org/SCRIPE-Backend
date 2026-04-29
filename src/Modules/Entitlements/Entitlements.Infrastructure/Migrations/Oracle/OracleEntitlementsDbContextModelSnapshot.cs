@@ -2603,6 +2603,16 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NVARCHAR2(50)")
                         .HasColumnName("EXPIRYBEHAVIOR");
 
+                    b.Property<string>("GatewayCustomerId")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAYCUSTOMERID");
+
+                    b.Property<string>("GatewaySubscriptionId")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("GATEWAYSUBSCRIPTIONID");
+
                     b.Property<DateTime?>("GracePeriodEndsAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("GRACEPERIODENDSAT");
@@ -2627,6 +2637,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<int>("PaymentGateway")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("PAYMENTGATEWAY");
 
                     b.Property<decimal>("PromotionDiscount")
                         .HasColumnType("decimal(18,2)")
@@ -2665,16 +2679,6 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NVARCHAR2(50)")
                         .HasColumnName("STATUS");
 
-                    b.Property<string>("StripeCustomerId")
-                        .HasMaxLength(255)
-                        .HasColumnType("VARCHAR2(255)")
-                        .HasColumnName("STRIPECUSTOMERID");
-
-                    b.Property<string>("StripeSubscriptionId")
-                        .HasMaxLength(255)
-                        .HasColumnType("VARCHAR2(255)")
-                        .HasColumnName("STRIPESUBSCRIPTIONID");
-
                     b.Property<string>("SuspensionReason")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
@@ -2708,11 +2712,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("EditionId");
 
+                    b.HasIndex("GatewaySubscriptionId");
+
                     b.HasIndex("GracePeriodEndsAt");
 
                     b.HasIndex("IsDeleted");
-
-                    b.HasIndex("StripeSubscriptionId");
 
                     b.HasIndex("TenantId");
 

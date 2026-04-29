@@ -25,8 +25,8 @@ public class SubscriptionBuilder
     private decimal _totalAmountUsd = 29.99m;
     private decimal _exchangeRateToUsd = 1.0m;
     private decimal _promotionDiscount;
-    private string? _stripeCustomerId;
-    private string? _stripeSubscriptionId;
+    private string? _gatewayCustomerId;
+    private string? _gatewaySubscriptionId;
     private Edition? _edition;
     private bool _isActive = true;
 
@@ -45,8 +45,8 @@ public class SubscriptionBuilder
     public SubscriptionBuilder WithCurrency(Currency currency) { _currency = currency; return this; }
     public SubscriptionBuilder WithAmount(decimal amount) { _baseAmount = amount; _totalAmount = amount; _totalAmountUsd = amount; return this; }
     public SubscriptionBuilder WithPromoDiscount(decimal discount) { _promotionDiscount = discount; return this; }
-    public SubscriptionBuilder WithStripeCustomerId(string id) { _stripeCustomerId = id; return this; }
-    public SubscriptionBuilder WithStripeSubscriptionId(string id) { _stripeSubscriptionId = id; return this; }
+    public SubscriptionBuilder WithGatewayCustomerId(string id) { _gatewayCustomerId = id; return this; }
+    public SubscriptionBuilder WithGatewaySubscriptionId(string id) { _gatewaySubscriptionId = id; return this; }
     public SubscriptionBuilder WithStartDate(DateTime date) { _startDate = date; return this; }
     public SubscriptionBuilder WithEndDate(DateTime date) { _endDate = date; return this; }
     public SubscriptionBuilder WithGracePeriodEndsAt(DateTime date) { _gracePeriodEndsAt = date; return this; }
@@ -71,8 +71,8 @@ public class SubscriptionBuilder
             TotalAmountUsd = _totalAmountUsd,
             ExchangeRateToUsd = _exchangeRateToUsd,
             PromotionDiscount = _promotionDiscount,
-            StripeCustomerId = _stripeCustomerId,
-            StripeSubscriptionId = _stripeSubscriptionId,
+            GatewayCustomerId = _gatewayCustomerId,
+            GatewaySubscriptionId = _gatewaySubscriptionId,
             Edition = _edition!,
             IsActive = _isActive,
             CreatedAt = DateTime.UtcNow,

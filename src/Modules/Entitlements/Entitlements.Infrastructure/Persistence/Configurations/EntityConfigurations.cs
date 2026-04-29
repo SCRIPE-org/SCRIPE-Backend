@@ -155,9 +155,9 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
         builder.Property(s => s.PromotionDiscount).HasColumnType("decimal(18,2)");
 
         // Payment gateway integration
-        builder.Property(s => s.StripeCustomerId).HasMaxLength(255);
-        builder.Property(s => s.StripeSubscriptionId).HasMaxLength(255);
-        builder.HasIndex(s => s.StripeSubscriptionId);
+        builder.Property(s => s.GatewayCustomerId).HasMaxLength(255);
+        builder.Property(s => s.GatewaySubscriptionId).HasMaxLength(255);
+        builder.HasIndex(s => s.GatewaySubscriptionId);
 
         // Refund tracking
         builder.Property(s => s.RefundType).HasConversion<string>().HasMaxLength(50);

@@ -10,6 +10,9 @@ using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
+using AutoMapper;
+using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -31,6 +34,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     private readonly IAuditService _auditService;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
+    private readonly IMapper _mapper;
+    private readonly ILogger<AdminLoginCommandHandler> _logger;
 
     public AdminLoginCommandHandler(
         IAdminRepository adminRepository,
@@ -44,7 +49,9 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         IOptions<SecurityOptions> securityOptions,
         IAuditService auditService,
         ISubscriptionStatusProvider subscriptionStatusProvider,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IMapper mapper,
+        ILogger<AdminLoginCommandHandler> logger
     )
     {
         _adminRepository = adminRepository;
@@ -59,50 +66,39 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         _auditService = auditService;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
+        _mapper = mapper;
+        _logger = logger;
     }
 
     public async Task<Result<TokenResponse>> Handle(AdminLoginCommand request, CancellationToken ct)
     {
-        // Find admin by username
-        var admin = await _adminRepository.GetByUsernameOrEmailAsync(request.Username, ct);
+        var totalSw = Stopwatch.StartNew();
+        var sw = new Stopwatch();
+        Guid? requestedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            requestedTenantId = _idEncryption.Decrypt(request.TenantId);
+            if (requestedTenantId == Guid.Empty) requestedTenantId = null;
+        }
+
+        // Find admin by username or email using deterministic tenant-aware resolution
+        // This inherently enforces strict domain isolation:
+        // - Root domain (TenantId = null) ONLY finds System Admins
+        // - Subdomain (TenantId = X) ONLY finds Tenant X Admins
+        sw.Start();
+        var admin = await _adminRepository.GetByIdentifierForLoginAsync(request.Identifier, requestedTenantId, ct);
+        sw.Stop();
+        var dbQueryMs = sw.ElapsedMilliseconds;
         if (admin == null)
         {
             await _auditService.LogLoginAttemptAsync(
-                request.Username,
+                request.Identifier,
                 false,
                 true,
-                "User not found",
+                "User not found or does not belong to this domain",
                 ct
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
-        }
-
-        // ── Tenant-scoped login: strict domain isolation (like Shopify/Vercel) ──
-        // When login comes from a tenant domain, ONLY that tenant's admins are allowed.
-        // System admins (TenantId=null) must use the root platform domain.
-        if (!string.IsNullOrWhiteSpace(request.TenantId))
-        {
-            var requestedTenantId = _idEncryption.Decrypt(request.TenantId);
-            if (requestedTenantId != Guid.Empty)
-            {
-                // Case 1: System admin (no tenant) trying to login from tenant domain → reject
-                // Case 2: Tenant admin whose tenant doesn't match → reject
-                var isAllowed = admin.TenantId.HasValue && admin.TenantId.Value == requestedTenantId;
-
-                if (!isAllowed)
-                {
-                    await _auditService.LogLoginAttemptAsync(
-                        request.Username,
-                        false,
-                        true,
-                        admin.TenantId.HasValue
-                            ? $"Admin belongs to tenant {admin.TenantId.Value}, not {requestedTenantId}"
-                            : $"System admin cannot login from tenant domain {requestedTenantId}",
-                        ct
-                    );
-                    return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
-                }
-            }
         }
 
         // Check if tenant is suspended/canceled FIRST (before IsActive check)
@@ -116,7 +112,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             var message = string.IsNullOrEmpty(reason) ? _l[locKey] : $"{_l[locKey]} — {reason}";
 
             await _auditService.LogLoginAttemptAsync(
-                request.Username,
+                request.Identifier,
                 false,
                 true,
                 $"Tenant is {admin.Tenant.SuspensionType}: {reason}",
@@ -129,7 +125,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         if (!admin.IsActive)
         {
             await _auditService.LogLoginAttemptAsync(
-                request.Username,
+                request.Identifier,
                 false,
                 true,
                 "Account deactivated",
@@ -142,7 +138,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         if (!admin.IsAccountActivated)
         {
             await _auditService.LogLoginAttemptAsync(
-                request.Username,
+                request.Identifier,
                 false,
                 true,
                 "Account not yet activated",
@@ -155,7 +151,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
             await _auditService.LogLoginAttemptAsync(
-                request.Username,
+                request.Identifier,
                 false,
                 true,
                 $"Account locked until {admin.LockoutEnd:g}",
@@ -165,7 +161,12 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         }
 
         // Verify password
-        if (!_passwordHasher.Verify(request.Password, admin.PasswordHash))
+        sw.Restart();
+        var isPasswordValid = _passwordHasher.Verify(request.Password, admin.PasswordHash);
+        sw.Stop();
+        var pwdHashMs = sw.ElapsedMilliseconds;
+
+        if (!isPasswordValid)
         {
             // Record failed attempt
             admin.FailedLoginAttempts++;
@@ -176,13 +177,13 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
                 wasLocked = true;
                 await _auditService.LogSecurityEventAsync(
                     AuditEventTypes.AccountLocked,
-                    $"Admin '{request.Username}' locked after {admin.FailedLoginAttempts} failed attempts",
+                    $"Admin '{request.Identifier}' locked after {admin.FailedLoginAttempts} failed attempts",
                     ct
                 );
             }
             await _unitOfWork.SaveChangesAsync(ct);
             await _auditService.LogLoginAttemptAsync(
-                request.Username,
+                request.Identifier,
                 false,
                 true,
                 wasLocked ? "Account locked" : "Invalid password",
@@ -221,6 +222,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             tokenData.IsSystemProtectedAdmin
         );
 
+        sw.Restart();
         // Generate lean JWT (identity claims only — includes mcp claim if forced change needed)
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
@@ -230,6 +232,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             admin.MustChangePassword
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
+        sw.Stop();
+        var tokenGenMs = sw.ElapsedMilliseconds;
 
         // Create refresh token entity
         var refreshToken = new RefreshToken
@@ -254,7 +258,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
 
         // Fire-and-forget: don't block login response for audit write
         _ = _auditService.LogLoginAttemptAsync(
-            request.Username,
+            request.Identifier,
             true,
             true,
             null,
@@ -278,6 +282,15 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             }
         }
 
+        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+
+        totalSw.Stop();
+        if (totalSw.ElapsedMilliseconds > 2000)
+        {
+            _logger.LogWarning("Admin login took abnormally long: {TotalMs}ms (DB: {DbMs}ms, Pwd: {PwdMs}ms, Token: {TokenMs}ms) for identifier {Identifier}",
+                totalSw.ElapsedMilliseconds, dbQueryMs, pwdHashMs, tokenGenMs, request.Identifier);
+        }
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
@@ -285,7 +298,8 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             MustChangePassword: admin.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
-            EditionName: editionName
+            EditionName: editionName,
+            UserProfile: userProfile
         );
     }
 }

@@ -4,11 +4,13 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Command to verify 2FA code during login.
+/// TenantId enables deterministic tenant-aware admin resolution.
 /// </summary>
 public sealed record Verify2FACommand(
-    string Username,
+    string Identifier,
     string Password,
-    string TwoFactorCode
+    string TwoFactorCode,
+    string? TenantId = null
 ) : ICommand<Verify2FAResult>;
 
 /// <summary>
@@ -17,5 +19,9 @@ public sealed record Verify2FACommand(
 public sealed record Verify2FAResult(
     string AccessToken,
     string RefreshToken,
-    DateTime ExpiresAt
+    DateTime ExpiresAt,
+    Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null,
+    string? SubscriptionStatus = null,
+    string? GracePhase = null,
+    string? EditionName = null
 );

@@ -645,7 +645,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("Events")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("Events");
 
                     b.Property<long>("FailedDeliveries")
@@ -915,6 +916,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("AccountSetupTokenHash");
+
+                    b.HasIndex("Email");
 
                     b.HasIndex("IsActive");
 

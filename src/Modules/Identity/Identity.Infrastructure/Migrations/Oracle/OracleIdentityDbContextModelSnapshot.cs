@@ -645,6 +645,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Events")
                         .IsRequired()
+                        .HasMaxLength(4000)
                         .HasColumnType("NCLOB")
                         .HasColumnName("EVENTS");
 
@@ -915,6 +916,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("AccountSetupTokenHash");
+
+                    b.HasIndex("Email");
 
                     b.HasIndex("IsActive");
 

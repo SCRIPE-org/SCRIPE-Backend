@@ -644,7 +644,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("Events")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("events");
 
                     b.Property<long>("FailedDeliveries")
@@ -914,6 +915,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("AccountSetupTokenHash");
+
+                    b.HasIndex("Email");
 
                     b.HasIndex("IsActive");
 

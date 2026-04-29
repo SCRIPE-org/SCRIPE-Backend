@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Auth;
 /// Admin login command
 /// </summary>
 public sealed record AdminLoginCommand(
-    string Username,
+    string Identifier,
     string Password,
     string? TenantId,
     string? DeviceInfo,

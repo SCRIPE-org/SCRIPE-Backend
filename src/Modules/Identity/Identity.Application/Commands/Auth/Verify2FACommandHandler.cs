@@ -10,6 +10,8 @@ using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
+using AutoMapper;
+using Core.Application.Abstractions;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -31,6 +33,9 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
     private readonly IAuditService _auditService;
     private readonly SecurityOptions _securityOptions;
     private readonly ILocalizer _l;
+    private readonly IMapper _mapper;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
 
     public Verify2FACommandHandler(
         IAdminRepository adminRepository,
@@ -43,7 +48,10 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         IAdminPermissionCache permissionCache,
         IAuditService auditService,
         IOptions<SecurityOptions> securityOptions,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IMapper mapper,
+        IIdEncryptionService idEncryption,
+        ISubscriptionStatusProvider subscriptionStatusProvider
     )
     {
         _adminRepository = adminRepository;
@@ -57,6 +65,9 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         _auditService = auditService;
         _securityOptions = securityOptions.Value;
         _l = localizer;
+        _mapper = mapper;
+        _idEncryption = idEncryption;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
     }
 
     public async Task<Result<Verify2FAResult>> Handle(
@@ -64,8 +75,17 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
         CancellationToken ct
     )
     {
-        // Find admin by username
-        var admin = await _adminRepository.GetByUsernameOrEmailAsync(request.Username, ct);
+        // Decrypt TenantId for deterministic tenant-aware resolution
+        Guid? requestedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            requestedTenantId = _idEncryption.Decrypt(request.TenantId);
+            if (requestedTenantId == Guid.Empty) requestedTenantId = null;
+        }
+
+        // Find admin using deterministic tenant-aware resolution
+        // Same isolation as login handler: root domain → system admins only, subdomain → tenant admins only
+        var admin = await _adminRepository.GetByIdentifierForLoginAsync(request.Identifier, requestedTenantId, ct);
         if (admin == null)
         {
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -211,10 +231,33 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             ct
         );
 
+        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+
+        // Enrich with subscription status for tenant admins (same as login handler)
+        string? subscriptionStatus = null;
+        string? gracePhase = null;
+        string? editionName = null;
+
+        if (admin.TenantId.HasValue)
+        {
+            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                admin.TenantId.Value, ct);
+            if (subInfo != null)
+            {
+                subscriptionStatus = subInfo.Status;
+                gracePhase = subInfo.GracePhase;
+                editionName = subInfo.EditionName;
+            }
+        }
+
         return new Verify2FAResult(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1)
+            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            UserProfile: userProfile,
+            SubscriptionStatus: subscriptionStatus,
+            GracePhase: gracePhase,
+            EditionName: editionName
         );
     }
 }

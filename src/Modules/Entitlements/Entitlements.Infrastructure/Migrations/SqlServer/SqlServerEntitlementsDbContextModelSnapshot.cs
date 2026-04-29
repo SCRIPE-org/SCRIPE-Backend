@@ -2603,6 +2603,16 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("ExpiryBehavior");
 
+                    b.Property<string>("GatewayCustomerId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("GatewayCustomerId");
+
+                    b.Property<string>("GatewaySubscriptionId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("GatewaySubscriptionId");
+
                     b.Property<DateTime?>("GracePeriodEndsAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("GracePeriodEndsAt");
@@ -2627,6 +2637,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
+
+                    b.Property<int>("PaymentGateway")
+                        .HasColumnType("int")
+                        .HasColumnName("PaymentGateway");
 
                     b.Property<decimal>("PromotionDiscount")
                         .HasColumnType("decimal(18,2)")
@@ -2665,16 +2679,6 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("Status");
 
-                    b.Property<string>("StripeCustomerId")
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripeCustomerId");
-
-                    b.Property<string>("StripeSubscriptionId")
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .HasColumnName("StripeSubscriptionId");
-
                     b.Property<string>("SuspensionReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
@@ -2708,11 +2712,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("EditionId");
 
+                    b.HasIndex("GatewaySubscriptionId");
+
                     b.HasIndex("GracePeriodEndsAt");
 
                     b.HasIndex("IsDeleted");
-
-                    b.HasIndex("StripeSubscriptionId");
 
                     b.HasIndex("TenantId");
 

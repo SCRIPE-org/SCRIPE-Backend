@@ -101,13 +101,16 @@ public class TenantSubscription : AuditableEntity<Guid>
 
     // ── Payment Gateway Integration ──
 
-    /// <summary>Stripe customer ID for this subscription (cus_xxx).</summary>
-    [MaxLength(255)]
-    public string? StripeCustomerId { get; set; }
+    /// <summary>Which payment gateway manages this subscription (Stripe, PayPal, Paymob, Manual).</summary>
+    public PaymentGatewayType PaymentGateway { get; set; } = PaymentGatewayType.Stripe;
 
-    /// <summary>Stripe subscription ID (sub_xxx).</summary>
+    /// <summary>Gateway customer ID (e.g., Stripe cus_xxx, PayPal payer_id, Paymob token).</summary>
     [MaxLength(255)]
-    public string? StripeSubscriptionId { get; set; }
+    public string? GatewayCustomerId { get; set; }
+
+    /// <summary>Gateway subscription ID (e.g., Stripe sub_xxx, PayPal I-xxx).</summary>
+    [MaxLength(255)]
+    public string? GatewaySubscriptionId { get; set; }
 
     /// <summary>
     /// A1: When the promotional discount expires (calculated from DurationDays at assignment time).

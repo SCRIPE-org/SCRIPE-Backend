@@ -1671,7 +1671,7 @@ public static class PermissionSeeder
             ),
             // ═══ REVENUE ANALYTICS (3 permissions) ═══
             P(
-                "analytics",
+                "revenue_analytics",
                 "view",
                 "View revenue analytics: MRR movement, cohort retention, LTV, and forecast dashboards.",
                 "عرض تحليلات الإيرادات: حركة الإيرادات الشهرية والاحتفاظ بالمجموعات والقيمة الدائمة ولوحات التوقعات.",
@@ -1682,7 +1682,7 @@ public static class PermissionSeeder
                 requiredFeature: "Entitlements.Analytics.Enabled"
             ),
             P(
-                "analytics",
+                "revenue_analytics",
                 "view_health",
                 "View tenant health scores, risk levels, and activity signals.",
                 "عرض درجات صحة المستأجرين ومستويات المخاطر وإشارات النشاط.",
@@ -1693,7 +1693,7 @@ public static class PermissionSeeder
                 requiredFeature: "Entitlements.Analytics.Enabled"
             ),
             P(
-                "analytics",
+                "revenue_analytics",
                 "manage_reports",
                 "Configure scheduled analytics report preferences and export data.",
                 "تكوين تفضيلات التقارير التحليلية المجدولة وتصدير البيانات.",

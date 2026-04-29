@@ -411,7 +411,7 @@ public class UserAuthController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
-        var command = new VerifyUser2FACommand(request.Username, request.Password, request.Code);
+        var command = new VerifyUser2FACommand(request.Identifier, request.Password, request.Code);
 
         var result = await _mediator.Send(command);
 

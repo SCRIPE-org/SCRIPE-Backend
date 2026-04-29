@@ -23,7 +23,7 @@ namespace Entitlements.Application.Commands.Billing;
 /// 2. Find subscription with PendingPayment (or Active) status
 /// 3. Look up edition price for the matching currency + billing cycle
 /// 4. Call IPaymentGateway.CreateCheckoutSessionAsync
-/// 5. Store returned StripeCustomerId on the subscription
+/// 5. Store returned GatewayCustomerId on the subscription
 /// 6. Optionally generate QR code for the checkout URL
 /// 7. Optionally send payment link email to tenant admin
 /// 8. Return session URL (+ QR + email status) for redirect
@@ -31,7 +31,7 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed class CreateCheckoutSessionCommandHandler
     : ICommandHandler<CreateCheckoutSessionCommand, CheckoutSessionResponse>
 {
-    private readonly IPaymentGateway _paymentGateway;
+    private readonly IPaymentGatewayResolver _gatewayResolver;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionPriceRepository _priceRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -42,7 +42,7 @@ public sealed class CreateCheckoutSessionCommandHandler
     private readonly ILogger<CreateCheckoutSessionCommandHandler> _logger;
 
     public CreateCheckoutSessionCommandHandler(
-        IPaymentGateway paymentGateway,
+        IPaymentGatewayResolver gatewayResolver,
         ISubscriptionRepository subscriptionRepo,
         IEditionPriceRepository priceRepo,
         IIdEncryptionService idEncryption,
@@ -52,7 +52,7 @@ public sealed class CreateCheckoutSessionCommandHandler
         IOptions<BrandingSettings> branding,
         ILogger<CreateCheckoutSessionCommandHandler> logger)
     {
-        _paymentGateway = paymentGateway;
+        _gatewayResolver = gatewayResolver;
         _subscriptionRepo = subscriptionRepo;
         _priceRepo = priceRepo;
         _idEncryption = idEncryption;
@@ -172,21 +172,32 @@ public sealed class CreateCheckoutSessionCommandHandler
             BillingInterval = billingInterval,
             CustomerEmail = string.IsNullOrWhiteSpace(request.SendToEmail) ? null : request.SendToEmail.Trim(),
             CustomerName = request.TenantName ?? string.Empty,
-            GatewayCustomerId = subscription.StripeCustomerId,
+            GatewayCustomerId = subscription.GatewayCustomerId,
             PromotionCode = request.PromoCode,
             SuccessUrl = request.SuccessUrl,
             CancelUrl = request.CancelUrl,
             Metadata = metadata
         };
 
-        // ── Step 7: Call payment gateway ────────────────────────────────────
-        var result = await _paymentGateway.CreateCheckoutSessionAsync(checkoutRequest, ct);
+        // Priority: explicit override > tenant default (which handles tenant override → global default)
+        IPaymentGateway gateway;
+        if (request.GatewayOverride.HasValue)
+        {
+            gateway = _gatewayResolver.Resolve(request.GatewayOverride.Value);
+            subscription.PaymentGateway = request.GatewayOverride.Value;
+        }
+        else
+        {
+            gateway = await _gatewayResolver.ResolveForTenantAsync(tenantId.Value, ct);
+        }
+
+        var result = await gateway.CreateCheckoutSessionAsync(checkoutRequest, ct);
 
         // ── Step 8: Store customer ID if returned ───────────────────────────
         if (!string.IsNullOrEmpty(result.GatewayCustomerId)
-            && string.IsNullOrEmpty(subscription.StripeCustomerId))
+            && string.IsNullOrEmpty(subscription.GatewayCustomerId))
         {
-            subscription.StripeCustomerId = result.GatewayCustomerId;
+            subscription.GatewayCustomerId = result.GatewayCustomerId;
             await _unitOfWork.SaveChangesAsync(ct);
         }
 

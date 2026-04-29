@@ -106,8 +106,8 @@ public class ProcessStripeWebhookCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         subscription.Status.Should().Be(SubscriptionStatus.Active);
         subscription.IsActive.Should().BeTrue();
-        subscription.StripeCustomerId.Should().Be("cus_test");
-        subscription.StripeSubscriptionId.Should().Be("sub_test");
+        subscription.GatewayCustomerId.Should().Be("cus_test");
+        subscription.GatewaySubscriptionId.Should().Be("sub_test");
         await _invoiceRepo.Received(1).AddAsync(Arg.Any<Invoice>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -180,7 +180,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange
         var subscription = new SubscriptionBuilder()
             .Active()
-            .WithStripeSubscriptionId("sub_renew")
+            .WithGatewaySubscriptionId("sub_renew")
             .WithAmount(29.99m)
             .Build();
 
@@ -191,7 +191,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _subscriptionRepo.GetByStripeSubscriptionIdAsync("sub_renew", Arg.Any<CancellationToken>())
+        _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_renew", Arg.Any<CancellationToken>())
             .Returns(subscription);
 
         // Act
@@ -226,7 +226,7 @@ public class ProcessStripeWebhookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        await _subscriptionRepo.DidNotReceive().GetByStripeSubscriptionIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _subscriptionRepo.DidNotReceive().GetByGatewaySubscriptionIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange — subscription was PastDue, payment succeeded
         var subscription = new SubscriptionBuilder()
             .PastDue()
-            .WithStripeSubscriptionId("sub_recovery")
+            .WithGatewaySubscriptionId("sub_recovery")
             .Build();
 
         var verification = CreateVerification("invoice.paid", new Dictionary<string, string>
@@ -245,7 +245,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _subscriptionRepo.GetByStripeSubscriptionIdAsync("sub_recovery", Arg.Any<CancellationToken>())
+        _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_recovery", Arg.Any<CancellationToken>())
             .Returns(subscription);
 
         // Act
@@ -268,7 +268,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         var edition = new EditionBuilder().WithGracePeriod(14).Build();
         var subscription = new SubscriptionBuilder()
             .Active()
-            .WithStripeSubscriptionId("sub_fail")
+            .WithGatewaySubscriptionId("sub_fail")
             .WithEditionNav(edition)
             .Build();
 
@@ -280,7 +280,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _subscriptionRepo.GetByStripeSubscriptionIdAsync("sub_fail", Arg.Any<CancellationToken>())
+        _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_fail", Arg.Any<CancellationToken>())
             .Returns(subscription);
         _editionRepo.GetByIdAsync(edition.Id, Arg.Any<CancellationToken>())
             .Returns(edition);
@@ -299,7 +299,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange
         var subscription = new SubscriptionBuilder()
             .Active()
-            .WithStripeSubscriptionId("sub_dunning")
+            .WithGatewaySubscriptionId("sub_dunning")
             .Build();
 
         var verification = CreateVerification("invoice.payment_failed", new Dictionary<string, string>
@@ -309,7 +309,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _subscriptionRepo.GetByStripeSubscriptionIdAsync("sub_dunning", Arg.Any<CancellationToken>())
+        _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_dunning", Arg.Any<CancellationToken>())
             .Returns(subscription);
         _tenantInfoResolver.GetByIdAsync(subscription.TenantId, Arg.Any<CancellationToken>())
             .Returns(new TenantBasicInfo(subscription.TenantId, "TestTenant", "TST"));
@@ -339,7 +339,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange
         var subscription = new SubscriptionBuilder()
             .Active()
-            .WithStripeSubscriptionId("sub_cancel")
+            .WithGatewaySubscriptionId("sub_cancel")
             .Build();
 
         var verification = CreateVerification("customer.subscription.deleted", new Dictionary<string, string>
@@ -348,7 +348,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _subscriptionRepo.GetByStripeSubscriptionIdAsync("sub_cancel", Arg.Any<CancellationToken>())
+        _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_cancel", Arg.Any<CancellationToken>())
             .Returns(subscription);
 
         // Act
@@ -366,7 +366,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange — already canceled
         var subscription = new SubscriptionBuilder()
             .Canceled()
-            .WithStripeSubscriptionId("sub_already_canceled")
+            .WithGatewaySubscriptionId("sub_already_canceled")
             .Build();
 
         var verification = CreateVerification("customer.subscription.deleted", new Dictionary<string, string>
@@ -375,7 +375,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _subscriptionRepo.GetByStripeSubscriptionIdAsync("sub_already_canceled", Arg.Any<CancellationToken>())
+        _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_already_canceled", Arg.Any<CancellationToken>())
             .Returns(subscription);
 
         // Act
@@ -396,7 +396,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange
         var subscription = new SubscriptionBuilder()
             .Active()
-            .WithStripeSubscriptionId("sub_update")
+            .WithGatewaySubscriptionId("sub_update")
             .Build();
 
         var rawJson = "{\"data\":{\"object\":{\"status\":\"past_due\"}}}";
@@ -406,7 +406,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         }, rawJson: rawJson);
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _subscriptionRepo.GetByStripeSubscriptionIdAsync("sub_update", Arg.Any<CancellationToken>())
+        _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_update", Arg.Any<CancellationToken>())
             .Returns(subscription);
 
         // Act
@@ -423,7 +423,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange
         var subscription = new SubscriptionBuilder()
             .PastDue()
-            .WithStripeSubscriptionId("sub_unpaid")
+            .WithGatewaySubscriptionId("sub_unpaid")
             .Build();
 
         var rawJson = "{\"data\":{\"object\":{\"status\":\"unpaid\"}}}";
@@ -433,7 +433,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         }, rawJson: rawJson);
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
-        _subscriptionRepo.GetByStripeSubscriptionIdAsync("sub_unpaid", Arg.Any<CancellationToken>())
+        _subscriptionRepo.GetByGatewaySubscriptionIdAsync("sub_unpaid", Arg.Any<CancellationToken>())
             .Returns(subscription);
 
         // Act

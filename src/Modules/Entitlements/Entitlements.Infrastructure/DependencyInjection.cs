@@ -152,9 +152,31 @@ public static class DependencyInjection
         // ── QR Code Service ──
         services.AddSingleton<IQrCodeService, QrCodeService>();
 
-        // ── Payment Gateway ──
+        // ── Payment Gateways (Multi-Gateway Architecture) ──
+        // Global gateway config
+        services.Configure<PaymentGatewaySettings>(configuration.GetSection(PaymentGatewaySettings.SectionName));
+
+        // Stripe (keyed service)
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
-        services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+        services.AddKeyedScoped<IPaymentGateway, StripePaymentGateway>("Stripe");
+
+        // PayPal (keyed service)
+        services.Configure<PayPalSettings>(configuration.GetSection(PayPalSettings.SectionName));
+        services.AddHttpClient<PayPalHttpClient>();
+        services.AddKeyedScoped<IPaymentGateway, PayPalPaymentGateway>("PayPal");
+
+        // Paymob (keyed service)
+        services.Configure<PaymobSettings>(configuration.GetSection(PaymobSettings.SectionName));
+        services.AddHttpClient<PaymobHttpClient>();
+        services.AddKeyedScoped<IPaymentGateway, PaymobPaymentGateway>("Paymob");
+
+        // Multi-gateway resolver
+        services.AddScoped<IPaymentGatewayResolver, PaymentGatewayResolver>();
+
+        // Backward compatibility: single IPaymentGateway resolves to the default gateway
+        services.AddScoped<IPaymentGateway>(sp =>
+            sp.GetRequiredService<IPaymentGatewayResolver>().Resolve(
+                sp.GetRequiredService<IPaymentGatewayResolver>().DefaultGatewayType));
 
         // Stripe Connect service (Express account lifecycle)
         services.AddScoped<IStripeConnectService, StripeConnectService>();

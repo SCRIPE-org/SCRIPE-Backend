@@ -15,5 +15,7 @@ public sealed record TokenResponse(
     /// <summary>Grace period phase when PastDue (Warning, Reduced, Fallback, Expired). Null otherwise.</summary>
     string? GracePhase = null,
     /// <summary>Edition name the tenant is subscribed to.</summary>
-    string? EditionName = null
+    string? EditionName = null,
+    /// <summary>The user profile of the logged-in admin. Avoids an extra getMe() round-trip.</summary>
+    Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null
 );

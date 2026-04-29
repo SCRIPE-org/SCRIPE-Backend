@@ -178,9 +178,9 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
 
         // Update Stripe customer/subscription IDs
         if (verification.Metadata.TryGetValue("stripe_customer_id", out var customerId))
-            subscription.StripeCustomerId = customerId;
+            subscription.GatewayCustomerId = customerId;
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId))
-            subscription.StripeSubscriptionId = stripeSubId;
+            subscription.GatewaySubscriptionId = stripeSubId;
 
         // ── GAP-B: Activate + grant permissions if still pending ──
         var wasActivated = false;
@@ -253,7 +253,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
             !string.IsNullOrEmpty(stripeSubId))
         {
-            subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
+            subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         }
 
         if (subscription == null)
@@ -320,7 +320,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
             !string.IsNullOrEmpty(stripeSubId))
         {
-            subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
+            subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         }
 
         if (subscription == null)
@@ -384,7 +384,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
             string.IsNullOrEmpty(stripeSubId))
             return Result.Success();
 
-        var subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
+        var subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         if (subscription == null || subscription.Status == SubscriptionStatus.Canceled)
             return Result.Success();
 
@@ -432,7 +432,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         }
 
         // ── Find local subscription ──
-        var subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
+        var subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         if (subscription == null)
         {
             _logger.LogWarning(
@@ -558,7 +558,7 @@ public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<Process
         if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
             !string.IsNullOrEmpty(stripeSubId))
         {
-            subscription = await _subscriptionRepo.GetByStripeSubscriptionIdAsync(stripeSubId, ct);
+            subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         }
 
         // Parse refund amount from metadata or raw JSON

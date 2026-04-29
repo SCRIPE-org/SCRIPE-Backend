@@ -31,6 +31,9 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.HasIndex(a => a.Username).IsUnique();
         // Email unique per tenant (composite index) — allows same email across tenants
         builder.HasIndex(a => new { a.TenantId, a.Email }).IsUnique();
+        // Standalone email index for login-by-email lookups (composite {TenantId,Email} 
+        // can't be used when TenantId is not in the WHERE clause)
+        builder.HasIndex(a => a.Email);
         builder.HasIndex(a => a.IsDeleted);
         builder.HasIndex(a => a.TenantId);
         builder.HasIndex(a => a.IsActive);

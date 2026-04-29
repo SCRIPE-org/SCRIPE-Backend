@@ -25,7 +25,7 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed class CreatePaymentLinkCommandHandler
     : ICommandHandler<CreatePaymentLinkCommand, PaymentLinkResponse>
 {
-    private readonly IPaymentGateway _paymentGateway;
+    private readonly IPaymentGatewayResolver _gatewayResolver;
     private readonly IEditionRepository _editionRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ISubscriptionPricingService _pricingService;
@@ -33,14 +33,14 @@ public sealed class CreatePaymentLinkCommandHandler
     private readonly ILocalizer _l;
 
     public CreatePaymentLinkCommandHandler(
-        IPaymentGateway paymentGateway,
+        IPaymentGatewayResolver gatewayResolver,
         IEditionRepository editionRepo,
         ISubscriptionRepository subscriptionRepo,
         ISubscriptionPricingService pricingService,
         IIdEncryptionService idEncryption,
         ILocalizer localizer)
     {
-        _paymentGateway = paymentGateway;
+        _gatewayResolver = gatewayResolver;
         _editionRepo = editionRepo;
         _subscriptionRepo = subscriptionRepo;
         _pricingService = pricingService;
@@ -131,7 +131,8 @@ public sealed class CreatePaymentLinkCommandHandler
             }
         };
 
-        var result = await _paymentGateway.CreatePaymentLinkAsync(linkRequest, ct);
+        var gateway = await _gatewayResolver.ResolveForTenantAsync(tenantId, ct);
+        var result = await gateway.CreatePaymentLinkAsync(linkRequest, ct);
 
         return new PaymentLinkResponse(result.Url, result.LinkId);
     }

@@ -219,8 +219,8 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .ToListAsync(ct);
     }
 
-    public async Task<TenantSubscription?> GetByStripeSubscriptionIdAsync(
-        string stripeSubscriptionId,
+    public async Task<TenantSubscription?> GetByGatewaySubscriptionIdAsync(
+        string gatewaySubscriptionId,
         CancellationToken ct = default
     )
     {
@@ -229,7 +229,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .Where(s => !s.IsDeleted)
             .Include(s => s.Edition)
             .FirstOrDefaultAsync(
-                s => s.StripeSubscriptionId == stripeSubscriptionId,
+                s => s.GatewaySubscriptionId == gatewaySubscriptionId,
                 ct
             );
     }

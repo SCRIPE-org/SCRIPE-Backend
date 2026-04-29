@@ -20,7 +20,7 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed class CancelStripeSubscriptionCommandHandler
     : ICommandHandler<CancelStripeSubscriptionCommand>
 {
-    private readonly IPaymentGateway _paymentGateway;
+    private readonly IPaymentGatewayResolver _gatewayResolver;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
@@ -30,7 +30,7 @@ public sealed class CancelStripeSubscriptionCommandHandler
     private readonly ILogger<CancelStripeSubscriptionCommandHandler> _logger;
 
     public CancelStripeSubscriptionCommandHandler(
-        IPaymentGateway paymentGateway,
+        IPaymentGatewayResolver gatewayResolver,
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
@@ -39,7 +39,7 @@ public sealed class CancelStripeSubscriptionCommandHandler
         IEditionRepository editionRepo,
         ILogger<CancelStripeSubscriptionCommandHandler> logger)
     {
-        _paymentGateway = paymentGateway;
+        _gatewayResolver = gatewayResolver;
         _subscriptionRepo = subscriptionRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
@@ -62,7 +62,7 @@ public sealed class CancelStripeSubscriptionCommandHandler
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId.Value, ct);
         var match = allSubs
             .FirstOrDefault(s =>
-                !string.IsNullOrEmpty(s.StripeSubscriptionId)
+                !string.IsNullOrEmpty(s.GatewaySubscriptionId)
                 && !s.IsDeleted
                 && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing));
 
@@ -73,9 +73,10 @@ public sealed class CancelStripeSubscriptionCommandHandler
                     "No active Stripe subscription found for this tenant."));
         }
 
-        // Call payment gateway to cancel
-        var success = await _paymentGateway.CancelSubscriptionAsync(
-            match.StripeSubscriptionId!, request.Immediately, ct);
+        // Call the correct payment gateway to cancel
+        var gateway = _gatewayResolver.Resolve(match.PaymentGateway);
+        var success = await gateway.CancelSubscriptionAsync(
+            match.GatewaySubscriptionId!, request.Immediately, ct);
 
         if (!success)
         {
@@ -117,7 +118,7 @@ public sealed class CancelStripeSubscriptionCommandHandler
 
         _logger.LogInformation(
             "Stripe subscription {StripeSubId} canceled for Tenant {TenantId} (immediate: {Immediately})",
-            match.StripeSubscriptionId, tenantId.Value, request.Immediately);
+            match.GatewaySubscriptionId, tenantId.Value, request.Immediately);
 
         return Result.Success();
     }

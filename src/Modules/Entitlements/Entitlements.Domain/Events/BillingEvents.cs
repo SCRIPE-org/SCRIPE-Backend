@@ -32,7 +32,7 @@ public record SubscriptionActivatedByPaymentEvent(
     Guid SubscriptionId,
     Guid TenantId,
     Guid EditionId,
-    string? StripeSubscriptionId
+    string? GatewaySubscriptionId
 ) : DomainEvent;
 
 /// <summary>
