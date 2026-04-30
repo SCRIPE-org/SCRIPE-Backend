@@ -68,7 +68,7 @@ dotnet run --project src/Host/API
 
 ### 5. Open Swagger
 
-Navigate to `https://localhost:5001/swagger` — you'll see all 18 controllers with ~380 endpoints.
+Navigate to `https://localhost:5001/swagger` — you'll see all 18 controllers with ~400 endpoints.
 
 ### 6. Login
 

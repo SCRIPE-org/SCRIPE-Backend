@@ -1,6 +1,6 @@
 # NEXORA Backend Documentation
 
-> Comprehensive documentation for the .NET 8 NEXORA Modular Monolith Backend — 18 controllers, ~380 endpoints, multi-database, multi-tenant.
+> Comprehensive documentation for the .NET 8 NEXORA Modular Monolith Backend — 18 controllers, ~400 endpoints, multi-database, multi-tenant.
 
 ---
 
