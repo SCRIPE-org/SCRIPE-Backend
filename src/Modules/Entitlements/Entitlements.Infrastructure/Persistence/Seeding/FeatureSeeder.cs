@@ -1107,6 +1107,28 @@ public static class FeatureSeeder
                 "Modules",
                 509
             ),
+            F(
+                "Entitlements.Analytics.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Enable revenue analytics dashboards",
+                "Revenue Analytics",
+                "تحليلات الإيرادات",
+                "Modules",
+                510
+            ),
+            F(
+                "Entitlements.TenantGateways.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Entitlements",
+                "Enable tenant self-service payment gateway configuration",
+                "Tenant Payment Gateways",
+                "بوابات دفع المستأجر",
+                "Modules",
+                511
+            ),
             // ── Tier 2: User-Level Subscriptions ──
             F(
                 "Entitlements.TenantPlans.Enabled",

@@ -26,6 +26,7 @@ public static class MenuItemSeeder
         var dashboardGroupId = Guid.NewGuid();
         var mainGroupId = Guid.NewGuid();
         var entitlementsGroupId = Guid.NewGuid();
+        var paymentsGroupId = Guid.NewGuid();
         var messagingGroupId = Guid.NewGuid();
         var systemGroupId = Guid.NewGuid();
         var myAccountGroupId = Guid.NewGuid();
@@ -33,7 +34,7 @@ public static class MenuItemSeeder
         var menuItems = new List<MenuItem>
         {
             // ═══════════════════════════════════════════════════
-            //  1. DASHBOARD GROUP (monitoring & analytics)
+            //  1. DASHBOARD GROUP
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -104,23 +105,9 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "subscriptions-overview",
-                NameEn = "Subscriptions",
-                NameAr = "الاشتراكات",
-                Href = "/entitlements/subscriptions",
-                Icon = "CreditCard",
-                Order = 5,
-                ParentMenuItemId = dashboardGroupId,
-                Resource = "subscriptions",
-                IsActive = true,
-                RequiresPlatformContext = true,
-                CreatedAt = DateTime.UtcNow,
-            },
+
             // ═══════════════════════════════════════════════════
-            //  2. MAIN GROUP (identity, access & tenancy)
+            //  2. MANAGEMENT GROUP
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -161,7 +148,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = mainGroupId,
                 Resource = "users",
                 IsActive = true,
-                RequiresTenantContext = true, // Users are tenant-scoped
+                RequiresTenantContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -172,7 +159,7 @@ public static class MenuItemSeeder
                 NameAr = "الأدوار",
                 Href = "/roles",
                 Icon = "Shield",
-                Order = 2,
+                Order = 3,
                 ParentMenuItemId = mainGroupId,
                 Resource = "roles",
                 IsActive = true,
@@ -186,7 +173,7 @@ public static class MenuItemSeeder
                 NameAr = "مجموعات المستخدمين",
                 Href = "/user-groups",
                 Icon = "Users",
-                Order = 3,
+                Order = 4,
                 ParentMenuItemId = mainGroupId,
                 Resource = "user_groups",
                 IsActive = true,
@@ -200,7 +187,7 @@ public static class MenuItemSeeder
                 NameAr = "الصلاحيات",
                 Href = "/settings/permissions",
                 Icon = "Key",
-                Order = 4,
+                Order = 5,
                 ParentMenuItemId = mainGroupId,
                 Resource = "permissions",
                 IsActive = true,
@@ -214,29 +201,15 @@ public static class MenuItemSeeder
                 NameAr = "المستأجرون",
                 Href = "/tenants",
                 Icon = "Building2",
-                Order = 5,
+                Order = 6,
                 ParentMenuItemId = mainGroupId,
                 Resource = "tenants",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "tenant-settings",
-                NameEn = "Tenant Settings",
-                NameAr = "إعدادات المستأجر",
-                Href = "/customization/branding",
-                Icon = "Building",
-                Order = 6,
-                ParentMenuItemId = mainGroupId,
-                Resource = "tenant_settings",
-                IsActive = true,
-                RequiresTenantContext = true, // Tenant-specific customization
-                CreatedAt = DateTime.UtcNow,
-            },
+
             // ═══════════════════════════════════════════════════
-            //  3. ENTITLEMENTS GROUP (editions & features)
+            //  3. ENTITLEMENTS GROUP
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -284,12 +257,27 @@ public static class MenuItemSeeder
             new()
             {
                 Id = Guid.NewGuid(),
+                Slug = "subscriptions-overview",
+                NameEn = "Subscriptions",
+                NameAr = "الاشتراكات",
+                Href = "/entitlements/subscriptions",
+                Icon = "CreditCard",
+                Order = 3,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "subscriptions",
+                IsActive = true,
+                RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
                 Slug = "invoices",
                 NameEn = "Invoices",
                 NameAr = "الفواتير",
                 Href = "/entitlements/invoices",
                 Icon = "Receipt",
-                Order = 3,
+                Order = 4,
                 ParentMenuItemId = entitlementsGroupId,
                 Resource = "invoices",
                 IsActive = true,
@@ -303,129 +291,9 @@ public static class MenuItemSeeder
                 NameAr = "لوحة الإيرادات",
                 Href = "/entitlements/billing-dashboard",
                 Icon = "DollarSign",
-                Order = 4,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "billing",
-                IsActive = true,
-                RequiresPlatformContext = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "payment-gateways",
-                NameEn = "Payment Gateways",
-                NameAr = "بوابات الدفع",
-                Href = "/payment-gateways",
-                Icon = "CreditCard",
-                Order = 4,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "payment_gateways",
-                IsActive = true,
-                RequiresPlatformContext = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "tenant-plans",
-                NameEn = "Tenant Plans",
-                NameAr = "خطط المستأجر",
-                Href = "/entitlements/tenant-plans",
-                Icon = "LayoutList",
                 Order = 5,
                 ParentMenuItemId = entitlementsGroupId,
-                Resource = "tenant_plans",
-                IsActive = true,
-                RequiresTenantContext = true, // Plans are tenant-scoped
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "user-subscriptions",
-                NameEn = "User Subscriptions",
-                NameAr = "اشتراكات المستخدمين",
-                Href = "/entitlements/user-subscriptions",
-                Icon = "UserCheck",
-                Order = 6,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "user_subscriptions",
-                IsActive = true,
-                RequiresTenantContext = true, // User subscriptions are tenant-scoped
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "tenant-feature-definitions",
-                NameEn = "Feature Definitions",
-                NameAr = "تعريفات الميزات",
-                Href = "/entitlements/tenant-feature-definitions",
-                Icon = "ToggleRight",
-                Order = 7,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "tenant_feature_definitions",
-                IsActive = true,
-                RequiresTenantContext = true, // Feature definitions are tenant-scoped
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "stripe-connect",
-                NameEn = "Stripe Connect",
-                NameAr = "Stripe Connect",
-                Href = "/entitlements/stripe-connect",
-                Icon = "CreditCard",
-                Order = 8,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "stripe_connect",
-                IsActive = true,
-                RequiresPlatformContext = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "commissions-dashboard",
-                NameEn = "Commission Dashboard",
-                NameAr = "لوحة العمولات",
-                Href = "/entitlements/commissions",
-                Icon = "BarChart3",
-                Order = 9,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "commissions",
-                IsActive = true,
-                RequiresPlatformContext = true,
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "payouts",
-                NameEn = "Payouts",
-                NameAr = "المدفوعات",
-                Href = "/entitlements/payouts",
-                Icon = "Landmark",
-                Order = 10,
-                ParentMenuItemId = entitlementsGroupId,
                 Resource = "billing",
-                IsActive = true,
-                RequiresTenantContext = true, // Payouts are tenant-scoped
-                CreatedAt = DateTime.UtcNow,
-            },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                Slug = "platform-stripe",
-                NameEn = "Platform Stripe",
-                NameAr = "Stripe المنصة",
-                Href = "/entitlements/platform-stripe",
-                Icon = "Wallet",
-                Order = 11,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "platform_stripe",
                 IsActive = true,
                 RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
@@ -438,9 +306,41 @@ public static class MenuItemSeeder
                 NameAr = "تحليلات الإيرادات",
                 Href = "/entitlements/analytics",
                 Icon = "LineChart",
-                Order = 12,
+                Order = 6,
                 ParentMenuItemId = entitlementsGroupId,
-                Resource = "analytics",
+                Resource = "revenue_analytics",
+                IsActive = true,
+                RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+
+            // ═══════════════════════════════════════════════════
+            //  4. PAYMENTS GROUP
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = paymentsGroupId,
+                Slug = "payments-group",
+                NameEn = "Payments",
+                NameAr = "عمليات الدفع",
+                Href = null,
+                Icon = "CreditCard",
+                Order = 4,
+                Resource = null,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "payment-gateways",
+                NameEn = "Payment Gateways",
+                NameAr = "بوابات الدفع",
+                Href = "/payment-gateways",
+                Icon = "CreditCard",
+                Order = 1,
+                ParentMenuItemId = paymentsGroupId,
+                Resource = "payment_gateways",
                 IsActive = true,
                 RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
@@ -448,34 +348,81 @@ public static class MenuItemSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                Slug = "my-payment-methods",
-                NameEn = "Payment Methods",
-                NameAr = "طرق الدفع",
-                Href = "/my-payment-methods",
-                Icon = "Wallet",
-                Order = 13,
-                ParentMenuItemId = entitlementsGroupId,
-                Resource = "tenant_payment_gateways",
+                Slug = "stripe-connect",
+                NameEn = "Stripe Connect",
+                NameAr = "Stripe Connect",
+                Href = "/entitlements/stripe-connect",
+                Icon = "CreditCard",
+                Order = 2,
+                ParentMenuItemId = paymentsGroupId,
+                Resource = "stripe_connect",
                 IsActive = true,
-                RequiresTenantContext = true,
+                RequiresPlatformContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
-            //new()
-            //{
-            //    Id = Guid.NewGuid(),
-            //    Slug = "feature-overrides",
-            //    NameEn = "Feature Overrides",
-            //    NameAr = "تجاوزات الميزات",
-            //    Href = "/entitlements/overrides",
-            //    Icon = "Layers",
-            //    Order = 5,
-            //    ParentMenuItemId = entitlementsGroupId,
-            //    Resource = "features",
-            //    IsActive = true,
-            //    CreatedAt = DateTime.UtcNow,
-            //},
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "platform-stripe",
+                NameEn = "Stripe Account",
+                NameAr = "حساب Stripe",
+                Href = "/entitlements/platform-stripe",
+                Icon = "Wallet",
+                Order = 3,
+                ParentMenuItemId = paymentsGroupId,
+                Resource = "platform_stripe",
+                IsActive = true,
+                RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "commissions-dashboard",
+                NameEn = "Commissions",
+                NameAr = "العمولات",
+                Href = "/entitlements/commissions",
+                Icon = "BarChart3",
+                Order = 4,
+                ParentMenuItemId = paymentsGroupId,
+                Resource = "commissions",
+                IsActive = true,
+                RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "commission-ledger",
+                NameEn = "Commission Ledger",
+                NameAr = "سجل العمولات",
+                Href = "/entitlements/commission-ledger",
+                Icon = "ScrollText",
+                Order = 5,
+                ParentMenuItemId = paymentsGroupId,
+                Resource = "commissions",
+                IsActive = true,
+                RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "commission-invoices",
+                NameEn = "Commission Invoices",
+                NameAr = "فواتير العمولات",
+                Href = "/entitlements/commission-invoices",
+                Icon = "Receipt",
+                Order = 6,
+                ParentMenuItemId = paymentsGroupId,
+                Resource = "commissions",
+                IsActive = true,
+                RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+
             // ═══════════════════════════════════════════════════
-            //  4. MESSAGING GROUP (email, notifications, webhooks)
+            //  5. MESSAGING GROUP
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -485,7 +432,7 @@ public static class MenuItemSeeder
                 NameAr = "الرسائل",
                 Href = null,
                 Icon = "Mail",
-                Order = 4,
+                Order = 5,
                 Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -546,8 +493,9 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+
             // ═══════════════════════════════════════════════════
-            //  5. SYSTEM SETTINGS GROUP (configuration & cleanup)
+            //  6. SYSTEM SETTINGS GROUP
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -557,7 +505,7 @@ public static class MenuItemSeeder
                 NameAr = "إعدادات النظام",
                 Href = null,
                 Icon = "Settings",
-                Order = 5,
+                Order = 6,
                 Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -630,7 +578,7 @@ public static class MenuItemSeeder
                 ParentMenuItemId = systemGroupId,
                 Resource = "tenant_settings",
                 IsActive = true,
-                RequiresTenantContext = true, // Customizer edits tenant-specific branding
+                RequiresTenantContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -661,8 +609,9 @@ public static class MenuItemSeeder
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
             },
+
             // ═══════════════════════════════════════════════════
-            //  6. MY ACCOUNT GROUP (tenant self-service pages)
+            //  7. MY ACCOUNT GROUP (Tenant Self-Service)
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -672,10 +621,10 @@ public static class MenuItemSeeder
                 NameAr = "حسابي",
                 Href = null,
                 Icon = "Wallet",
-                Order = 6,
+                Order = 7,
                 Resource = null,
                 IsActive = true,
-                RequiresTenantContext = true, // Only visible when a tenant is selected
+                RequiresTenantContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             new()
@@ -688,7 +637,7 @@ public static class MenuItemSeeder
                 Icon = "CreditCard",
                 Order = 1,
                 ParentMenuItemId = myAccountGroupId,
-                Resource = null, // Any authenticated tenant user
+                Resource = null,
                 IsActive = true,
                 RequiresTenantContext = true,
                 CreatedAt = DateTime.UtcNow,
@@ -705,9 +654,99 @@ public static class MenuItemSeeder
                 ParentMenuItemId = myAccountGroupId,
                 Resource = "tenant_stripe_connect",
                 IsActive = true,
-                RequiresTenantContext = true, // Tenant self-service page
+                RequiresTenantContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "my-payment-methods",
+                NameEn = "Payment Methods",
+                NameAr = "طرق الدفع",
+                Href = "/my-payment-methods",
+                Icon = "Wallet",
+                Order = 3,
+                ParentMenuItemId = myAccountGroupId,
+                Resource = "tenant_payment_gateways",
+                IsActive = true,
+                RequiresTenantContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "tenant-plans",
+                NameEn = "Tenant Plans",
+                NameAr = "خطط المستأجر",
+                Href = "/entitlements/tenant-plans",
+                Icon = "LayoutList",
+                Order = 4,
+                ParentMenuItemId = myAccountGroupId,
+                Resource = "tenant_plans",
+                IsActive = true,
+                RequiresTenantContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "user-subscriptions",
+                NameEn = "User Subscriptions",
+                NameAr = "اشتراكات المستخدمين",
+                Href = "/entitlements/user-subscriptions",
+                Icon = "UserCheck",
+                Order = 5,
+                ParentMenuItemId = myAccountGroupId,
+                Resource = "user_subscriptions",
+                IsActive = true,
+                RequiresTenantContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "tenant-feature-definitions",
+                NameEn = "Feature Definitions",
+                NameAr = "تعريفات الميزات",
+                Href = "/entitlements/tenant-feature-definitions",
+                Icon = "ToggleRight",
+                Order = 6,
+                ParentMenuItemId = myAccountGroupId,
+                Resource = "tenant_feature_definitions",
+                IsActive = true,
+                RequiresTenantContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "payouts",
+                NameEn = "Payouts",
+                NameAr = "المدفوعات",
+                Href = "/entitlements/payouts",
+                Icon = "Landmark",
+                Order = 7,
+                ParentMenuItemId = myAccountGroupId,
+                Resource = "billing",
+                IsActive = true,
+                RequiresTenantContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "tenant-settings",
+                NameEn = "Tenant Settings",
+                NameAr = "إعدادات المستأجر",
+                Href = "/customization/branding",
+                Icon = "Building",
+                Order = 8,
+                ParentMenuItemId = myAccountGroupId,
+                Resource = "tenant_settings",
+                IsActive = true,
+                RequiresTenantContext = true,
+                CreatedAt = DateTime.UtcNow,
+            }
         };
 
         await context.MenuItems.AddRangeAsync(menuItems, ct);

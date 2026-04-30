@@ -432,6 +432,8 @@ public static class EditionSeeder
             ["Entitlements.TenantStripeConnect.Enabled"] = "false",
             ["Entitlements.Billing.Enabled"] = "false",
             ["Entitlements.Billing.Export.Enabled"] = "false",
+            ["Entitlements.Analytics.Enabled"] = "false",
+            ["Entitlements.TenantGateways.Enabled"] = "false",
             // ── Entitlements: Tier 2 (off) ──
             ["Entitlements.TenantPlans.Enabled"] = "false",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
@@ -562,6 +564,8 @@ public static class EditionSeeder
             ["Entitlements.TenantStripeConnect.Enabled"] = "true",
             ["Entitlements.Billing.Enabled"] = "true",
             ["Entitlements.Billing.Export.Enabled"] = "false",
+            ["Entitlements.Analytics.Enabled"] = "true",
+            ["Entitlements.TenantGateways.Enabled"] = "true",
             // ── Entitlements: Tier 2 (enabled with limits) ──
             ["Entitlements.TenantPlans.Enabled"] = "true",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "5",
@@ -692,6 +696,8 @@ public static class EditionSeeder
             ["Entitlements.TenantStripeConnect.Enabled"] = "true",
             ["Entitlements.Billing.Enabled"] = "true",
             ["Entitlements.Billing.Export.Enabled"] = "true",
+            ["Entitlements.Analytics.Enabled"] = "true",
+            ["Entitlements.TenantGateways.Enabled"] = "true",
             // ── Entitlements: Tier 2 (unlimited) ──
             ["Entitlements.TenantPlans.Enabled"] = "true",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "-1",
