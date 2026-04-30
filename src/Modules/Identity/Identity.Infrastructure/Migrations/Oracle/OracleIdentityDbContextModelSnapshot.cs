@@ -659,10 +659,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(19)")
                         .HasColumnName("FAILEDDELIVERIES");
 
-                    b.Property<bool>("IncludeChildren")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("INCLUDECHILDREN");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISACTIVE");
@@ -701,10 +697,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<bool>("PlatformEventsOnly")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("PLATFORMEVENTSONLY");
-
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)
                         .HasColumnType("VARCHAR2(128)")
@@ -713,6 +705,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<DateTime?>("PreviousSecretExpiresAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("PREVIOUSSECRETEXPIRESAT");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SCOPE");
 
                     b.Property<string>("Secret")
                         .IsRequired()

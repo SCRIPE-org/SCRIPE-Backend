@@ -659,10 +659,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bigint")
                         .HasColumnName("FailedDeliveries");
 
-                    b.Property<bool>("IncludeChildren")
-                        .HasColumnType("bit")
-                        .HasColumnName("IncludeChildren");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -701,10 +697,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
-                    b.Property<bool>("PlatformEventsOnly")
-                        .HasColumnType("bit")
-                        .HasColumnName("PlatformEventsOnly");
-
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)")
@@ -713,6 +705,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<DateTime?>("PreviousSecretExpiresAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("PreviousSecretExpiresAt");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("int")
+                        .HasColumnName("Scope");
 
                     b.Property<string>("Secret")
                         .IsRequired()

@@ -658,10 +658,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("bigint")
                         .HasColumnName("failed_deliveries");
 
-                    b.Property<bool>("IncludeChildren")
-                        .HasColumnType("boolean")
-                        .HasColumnName("include_children");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -700,10 +696,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
-                    b.Property<bool>("PlatformEventsOnly")
-                        .HasColumnType("boolean")
-                        .HasColumnName("platform_events_only");
-
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
@@ -712,6 +704,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<DateTime?>("PreviousSecretExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("previous_secret_expires_at");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("integer")
+                        .HasColumnName("scope");
 
                     b.Property<string>("Secret")
                         .IsRequired()
