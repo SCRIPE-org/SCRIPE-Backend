@@ -143,6 +143,18 @@ public sealed class CreateCheckoutSessionCommandHandler
         };
 
         // ── Step 6: Build checkout request ──────────────────────────────────
+        // Resolve EditionPrice ID for GatewayPriceMapping cache (PayPal plan reuse)
+        Guid editionPriceId = Guid.Empty;
+        try
+        {
+            var priceForCache = await _priceRepo.GetAsync(editionId.Value, currency, billingCycle, ct);
+            editionPriceId = priceForCache?.Id ?? Guid.Empty;
+        }
+        catch
+        {
+            // Non-critical — cache lookup fallback will just skip caching for this checkout
+        }
+
         var prefix = _branding.MetricsPrefix;
         var metadata = new Dictionary<string, string>
         {
@@ -163,21 +175,23 @@ public sealed class CreateCheckoutSessionCommandHandler
 
         var checkoutRequest = new CheckoutRequest
         {
-            TenantId = tenantId.Value,
-            EditionId = editionId.Value,
-            SubscriptionId = subscription.Id,
-            EditionName = subscription.Edition?.DisplayNameEn ?? "Subscription",
+            TenantId             = tenantId.Value,
+            EditionId            = editionId.Value,
+            EditionPriceId       = editionPriceId,
+            SubscriptionId       = subscription.Id,
+            EditionName          = subscription.Edition?.DisplayNameEn ?? "Subscription",
             AmountInSmallestUnit = amountInSmallestUnit,
-            Currency = currency.ToString().ToLowerInvariant(),
-            BillingInterval = billingInterval,
-            CustomerEmail = string.IsNullOrWhiteSpace(request.SendToEmail) ? null : request.SendToEmail.Trim(),
-            CustomerName = request.TenantName ?? string.Empty,
-            GatewayCustomerId = subscription.GatewayCustomerId,
-            PromotionCode = request.PromoCode,
-            SuccessUrl = request.SuccessUrl,
-            CancelUrl = request.CancelUrl,
-            Metadata = metadata
+            Currency             = currency.ToString().ToLowerInvariant(),
+            BillingInterval      = billingInterval,
+            CustomerEmail        = string.IsNullOrWhiteSpace(request.SendToEmail) ? null : request.SendToEmail.Trim(),
+            CustomerName         = request.TenantName ?? string.Empty,
+            GatewayCustomerId    = subscription.GatewayCustomerId,
+            PromotionCode        = request.PromoCode,
+            SuccessUrl           = request.SuccessUrl,
+            CancelUrl            = request.CancelUrl,
+            Metadata             = metadata
         };
+
 
         // Priority: explicit override > tenant default (which handles tenant override → global default)
         IPaymentGateway gateway;

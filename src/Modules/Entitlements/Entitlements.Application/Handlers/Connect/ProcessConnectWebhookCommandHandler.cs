@@ -207,7 +207,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         // Determine commission rate: per-tenant override > global DB setting > config fallback
         var commissionRate = account.CommissionRate
             ?? (await _settingsRepo.GetAsync(ct))?.GlobalCommissionRate
-            ?? _connectService.GetDefaultCommissionRate();
+            ?? 0.10m; // hardcoded fallback — ConnectPlatformSettings singleton is the source of truth
 
         var grossAmount = piEvent.AmountInCents / 100m;
         var commissionAmount = piEvent.ApplicationFeeInCents / 100m; // actual fee charged

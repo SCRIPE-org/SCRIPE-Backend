@@ -113,4 +113,15 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// Includes Edition navigation property for grace period and name resolution.
     /// </summary>
     Task<IReadOnlyList<TenantSubscription>> GetPastDueSubscriptionsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get active Paymob tenant subscriptions due for renewal within the given window.
+    /// Used exclusively by PaymobRecurringBillingJob to charge saved card tokens.
+    /// Returns subscriptions where: PaymentGateway = Paymob, Status = Active,
+    ///   EndDate &lt;= renewalWindowEnd, and GatewayCustomerId is not null.
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetPaymobSubscriptionsDueForRenewalAsync(
+        DateTime renewalWindowEnd,
+        CancellationToken ct = default
+    );
 }

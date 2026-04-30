@@ -334,5 +334,24 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
                      && !s.IsDeleted)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetPaymobSubscriptionsDueForRenewalAsync(
+        DateTime renewalWindowEnd,
+        CancellationToken ct = default)
+    {
+        // Tracked — job modifies EndDate and Status on success/failure
+        return await DbSet
+            .Include(s => s.Edition)
+            .ThenInclude(e => e.Prices)
+            .Where(s =>
+                !s.IsDeleted &&
+                s.Status == SubscriptionStatus.Active &&
+                s.PaymentGateway == Core.Domain.Enums.PaymentGatewayType.Paymob &&
+                s.GatewayCustomerId != null &&   // Has saved card token
+                s.EndDate.HasValue &&
+                s.EndDate.Value <= renewalWindowEnd
+            )
+            .ToListAsync(ct);
+    }
 }
 

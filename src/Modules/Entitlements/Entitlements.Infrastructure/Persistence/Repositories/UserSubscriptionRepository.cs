@@ -149,4 +149,25 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
                 ct
             );
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Entity>> GetPaymobUserSubscriptionsDueForRenewalAsync(
+        DateTime renewalWindowEnd,
+        CancellationToken ct = default
+    )
+    {
+        // Tracked — job updates ExpiresAt and Status on charge result
+        return await DbSet
+            .Include(s => s.TenantPlan)
+            .Where(s =>
+                !s.IsDeleted &&
+                s.Status == UserSubscriptionStatus.Active &&
+                s.IsAutoRenew &&
+                s.PaymentMethod == "paymob" &&
+                s.ExternalRef != null &&            // Has saved card token
+                s.ExpiresAt.HasValue &&
+                s.ExpiresAt.Value <= renewalWindowEnd
+            )
+            .ToListAsync(ct);
+    }
 }

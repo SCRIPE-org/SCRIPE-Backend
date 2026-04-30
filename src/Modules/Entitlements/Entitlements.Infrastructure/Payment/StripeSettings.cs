@@ -35,8 +35,6 @@ public class StripeSettings
     /// <summary>Separate webhook signing secret for Connect events (whsec_connect_...).</summary>
     public string ConnectWebhookSecret { get; set; } = string.Empty;
 
-    /// <summary>Default platform commission rate (0.00–1.00). Default 15%.</summary>
-    public decimal DefaultCommissionRate { get; set; } = 0.15m;
 
     /// <summary>Connect account type: "Express" or "Standard". Default Express.</summary>
     public string ConnectAccountType { get; set; } = "Express";
@@ -60,11 +58,6 @@ public class StripeSettings
     /// <summary>Whether Stripe Connect is independently enabled (separate from main Stripe billing).</summary>
     public bool ConnectEnabled { get; set; } = true;
 
-    /// <summary>Minimum allowed commission rate (floor). Default 0% — fully configurable.</summary>
-    public decimal MinCommissionRate { get; set; } = 0m;
-
-    /// <summary>Maximum allowed commission rate (ceiling). Default 50% — safety guard.</summary>
-    public decimal MaxCommissionRate { get; set; } = 0.50m;
 
     /// <summary>Maximum webhook payload size in bytes. Default 1MB — DoS protection (OWASP A04).</summary>
     public int MaxWebhookPayloadBytes { get; set; } = 1_048_576;

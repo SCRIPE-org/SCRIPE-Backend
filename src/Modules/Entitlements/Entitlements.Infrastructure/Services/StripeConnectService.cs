@@ -284,7 +284,6 @@ public sealed partial class StripeConnectService : IStripeConnectService
         };
     }
 
-    public decimal GetDefaultCommissionRate() => _settings.DefaultCommissionRate;
 
     public int GetPayoutDelayDays() => _settings.PayoutDelayDays;
 

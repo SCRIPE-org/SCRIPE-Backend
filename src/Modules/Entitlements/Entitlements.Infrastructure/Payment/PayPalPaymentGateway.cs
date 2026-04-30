@@ -1,5 +1,9 @@
 using System.Text.Json;
 using Core.Application.Abstractions.Payment;
+using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -10,6 +14,9 @@ namespace Entitlements.Infrastructure.Payment;
 /// Uses PayPal REST API v2 (Orders) and v1 (Subscriptions) via <see cref="PayPalHttpClient"/>.
 ///
 /// Checkout: Creates a PayPal subscription (recurring) or order (one-time) → returns approval URL.
+///   — GatewayPriceMapping cache: Product + Plan IDs are cached per EditionPrice in the DB.
+///     On subsequent checkouts for the same plan, the cached IDs are reused to avoid hitting
+///     the PayPal API unnecessarily (prevents rate-limit exhaustion).
 /// Portal: Not supported by PayPal — provides external "Manage on PayPal" link.
 /// Webhook: Verified via PayPal's /v1/notifications/verify-webhook-signature endpoint.
 /// </summary>
@@ -17,6 +24,8 @@ public class PayPalPaymentGateway : IPaymentGateway
 {
     private readonly PayPalHttpClient _client;
     private readonly PayPalSettings _settings;
+    private readonly IGatewayPriceMappingRepository _priceMapping;
+    private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILogger<PayPalPaymentGateway> _logger;
 
     public string GatewayName => "PayPal";
@@ -24,10 +33,14 @@ public class PayPalPaymentGateway : IPaymentGateway
     public PayPalPaymentGateway(
         PayPalHttpClient client,
         IOptions<PayPalSettings> settings,
+        IGatewayPriceMappingRepository priceMapping,
+        IEntitlementsUnitOfWork uow,
         ILogger<PayPalPaymentGateway> logger)
     {
         _client = client;
         _settings = settings.Value;
+        _priceMapping = priceMapping;
+        _uow = uow;
         _logger = logger;
     }
 
@@ -297,69 +310,116 @@ public class PayPalPaymentGateway : IPaymentGateway
     private async Task<CheckoutSessionResult> CreateSubscriptionAsync(
         CheckoutRequest request, CancellationToken ct)
     {
-        // Step 1: Create a product
-        var productBody = new
-        {
-            name = request.EditionName,
-            description = $"{request.EditionName} Subscription",
-            type = "SERVICE",
-            category = "SOFTWARE",
-        };
-        var product = await _client.PostAsync<JsonElement>("/v1/catalogs/products", productBody, ct);
-        var productId = product.GetProperty("id").GetString()!;
-
-        // Step 2: Create a billing plan
         var interval = request.BillingInterval.ToUpperInvariant() switch
         {
             "MONTH" or "MONTHLY" => "MONTH",
-            "YEAR" or "YEARLY" => "YEAR",
-            "WEEK" or "WEEKLY" => "WEEK",
-            "DAY" or "DAILY" => "DAY",
-            _ => "MONTH",
+            "YEAR"  or "YEARLY"  => "YEAR",
+            "WEEK"  or "WEEKLY"  => "WEEK",
+            "DAY"   or "DAILY"   => "DAY",
+            _                    => "MONTH",
         };
 
         var amountDecimal = request.AmountInSmallestUnit / 100m;
 
-        var planBody = new
+        // ── GatewayPriceMapping Cache ──────────────────────────────────
+        // Check if we already have a cached PayPal Plan ID for this
+        // EditionPrice. If so, reuse it — no API calls needed.
+        // This prevents rate-limit exhaustion in production where many
+        // tenants may subscribe to the same edition simultaneously.
+        string planId;
+        bool isCachedPlan = false;
+
+        GatewayPriceMapping? cached = null;
+        if (request.EditionPriceId != Guid.Empty)
         {
-            product_id = productId,
-            name = $"{request.EditionName} Plan",
-            billing_cycles = new[]
+            cached = await _priceMapping.GetActiveAsync(
+                request.EditionPriceId, PaymentGatewayType.PayPal, ct);
+        }
+
+        if (cached is not null && !string.IsNullOrWhiteSpace(cached.GatewayPlanId))
+        {
+            planId = cached.GatewayPlanId;
+            isCachedPlan = true;
+            _logger.LogInformation(
+                "PayPal: Reusing cached Plan {PlanId} for EditionPrice {EditionPriceId}",
+                planId, request.EditionPriceId);
+        }
+        else
+        {
+            // Step 1: Create a product (once per edition name)
+            var productBody = new
             {
-                new
+                name        = request.EditionName,
+                description = $"{request.EditionName} Subscription",
+                type        = "SERVICE",
+                category    = "SOFTWARE",
+            };
+            var product   = await _client.PostAsync<JsonElement>("/v1/catalogs/products", productBody, ct);
+            var productId = product.GetProperty("id").GetString()!;
+
+            // Step 2: Create a billing plan
+            var planBody = new
+            {
+                product_id     = productId,
+                name           = $"{request.EditionName} — {interval}LY Plan",
+                billing_cycles = new[]
                 {
-                    frequency = new { interval_unit = interval, interval_count = 1 },
-                    tenure_type = "REGULAR",
-                    sequence = 1,
-                    total_cycles = 0, // Infinite
-                    pricing_scheme = new
+                    new
                     {
-                        fixed_price = new
+                        frequency      = new { interval_unit = interval, interval_count = 1 },
+                        tenure_type    = "REGULAR",
+                        sequence       = 1,
+                        total_cycles   = 0, // Infinite
+                        pricing_scheme = new
                         {
-                            value = amountDecimal.ToString("F2"),
-                            currency_code = request.Currency.ToUpperInvariant(),
+                            fixed_price = new
+                            {
+                                value         = amountDecimal.ToString("F2"),
+                                currency_code = request.Currency.ToUpperInvariant(),
+                            },
                         },
                     },
                 },
-            },
-            payment_preferences = new
-            {
-                auto_bill_outstanding = true,
-                payment_failure_threshold = 3,
-            },
-        };
-        var plan = await _client.PostAsync<JsonElement>("/v1/billing/plans", planBody, ct);
-        var planId = plan.GetProperty("id").GetString()!;
+                payment_preferences = new
+                {
+                    auto_bill_outstanding   = true,
+                    payment_failure_threshold = 3,
+                },
+            };
+            var plan = await _client.PostAsync<JsonElement>("/v1/billing/plans", planBody, ct);
+            planId   = plan.GetProperty("id").GetString()!;
 
-        // Step 3: Create subscription with approval link
+            // Step 3: Persist the mapping so future checkouts reuse these IDs
+            if (request.EditionPriceId != Guid.Empty)
+            {
+                var mapping = new GatewayPriceMapping
+                {
+                    Id              = Guid.NewGuid(),
+                    EditionPriceId  = request.EditionPriceId,
+                    Gateway         = PaymentGatewayType.PayPal,
+                    GatewayPlanId   = planId,
+                    GatewayProductId = productId,
+                    IsActive        = true,
+                    LastVerifiedAt  = DateTime.UtcNow,
+                };
+                await _priceMapping.AddAsync(mapping, ct);
+                await _uow.SaveChangesAsync(ct);
+
+                _logger.LogInformation(
+                    "PayPal: Cached Product {ProductId} / Plan {PlanId} for EditionPrice {EditionPriceId}",
+                    productId, planId, request.EditionPriceId);
+            }
+        }
+
+        // Step 4: Create a subscription with the plan (always a new subscription per checkout)
         var subBody = new
         {
-            plan_id = planId,
-            custom_id = request.SubscriptionId.ToString(),
+            plan_id     = planId,
+            custom_id   = request.SubscriptionId.ToString(),
             application_context = new
             {
                 brand_name = "NEXORA",
-                locale = "en-US",
+                locale     = "en-US",
                 user_action = "SUBSCRIBE_NOW",
                 return_url = !string.IsNullOrEmpty(request.SuccessUrl)
                     ? request.SuccessUrl : _settings.SuccessUrl,
@@ -367,19 +427,18 @@ public class PayPalPaymentGateway : IPaymentGateway
                     ? request.CancelUrl : _settings.CancelUrl,
             },
         };
-        var subscription = await _client.PostAsync<JsonElement>("/v1/billing/subscriptions", subBody, ct);
-
-        var subId = subscription.GetProperty("id").GetString() ?? string.Empty;
-        var approvalLink = GetLinkFromResponse(subscription, "approve") ?? string.Empty;
+        var subscription  = await _client.PostAsync<JsonElement>("/v1/billing/subscriptions", subBody, ct);
+        var subId         = subscription.GetProperty("id").GetString() ?? string.Empty;
+        var approvalLink  = GetLinkFromResponse(subscription, "approve") ?? string.Empty;
 
         _logger.LogInformation(
-            "PayPal subscription created: {SubId} for Subscription {SubscriptionId}",
-            subId, request.SubscriptionId);
+            "PayPal subscription created: {SubId} for Subscription {SubscriptionId} (cachedPlan: {IsCached})",
+            subId, request.SubscriptionId, isCachedPlan);
 
         return new CheckoutSessionResult
         {
-            SessionId = subId,
-            Url = approvalLink,
+            SessionId         = subId,
+            Url               = approvalLink,
             GatewayCustomerId = null, // Set after approval webhook
         };
     }

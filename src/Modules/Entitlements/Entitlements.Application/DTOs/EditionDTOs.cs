@@ -1,6 +1,6 @@
 namespace Entitlements.Application.DTOs;
 
-/// <summary>Response DTO for edition details.</summary>
+/// <summary>Response DTO for edition details (includes full prices array).</summary>
 public sealed record EditionResponse(
     string Id,
     string Name,
@@ -16,6 +16,10 @@ public sealed record EditionResponse(
     string? FallbackEditionName,
     string OverflowPolicy,
     List<EditionFeatureDto> Features,
+    /// <summary>All prices for this edition (multi-currency × billing cycle).</summary>
+    List<EditionPriceResponse> Prices,
+    /// <summary>Convenience: USD monthly price (null = free or contact-sales).</summary>
+    decimal? BaseMonthlyPriceUsd,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
     // ── Billing Controls ──

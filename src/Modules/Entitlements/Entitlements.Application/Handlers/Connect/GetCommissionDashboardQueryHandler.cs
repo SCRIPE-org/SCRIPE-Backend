@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using Core.Application.Messaging;
-using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Interfaces;
 
@@ -9,23 +8,20 @@ namespace Entitlements.Application.Handlers.Connect;
 /// <summary>
 /// Returns platform-wide commission dashboard stats.
 /// GlobalCommissionRate is read from the DB singleton (ConnectPlatformSettings),
-/// falling back to StripeSettings.DefaultCommissionRate if the singleton is missing.
+/// with a hardcoded 10% fallback if the singleton is missing.
 /// </summary>
 public sealed class GetCommissionDashboardQueryHandler
     : IQueryHandler<GetCommissionDashboardQuery, CommissionDashboardResponse>
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
-    private readonly IStripeConnectService _connectService;
     private readonly IConnectPlatformSettingsRepository _settingsRepo;
 
     public GetCommissionDashboardQueryHandler(
         IPlatformCommissionRepository commissionRepo,
-        IStripeConnectService connectService,
         IConnectPlatformSettingsRepository settingsRepo
     )
     {
         _commissionRepo = commissionRepo;
-        _connectService = connectService;
         _settingsRepo = settingsRepo;
     }
 
@@ -43,10 +39,9 @@ public sealed class GetCommissionDashboardQueryHandler
             .Select(t => new CommissionTrendPoint(t.Date, t.Amount, t.Count))
             .ToList();
 
-        // Read live rate from DB; fall back to appsettings if singleton is missing
+        // Read live rate from DB singleton — single source of truth
         var platformSettings = await _settingsRepo.GetAsync(ct);
-        var globalRate = platformSettings?.GlobalCommissionRate
-            ?? _connectService.GetDefaultCommissionRate();
+        var globalRate = platformSettings?.GlobalCommissionRate ?? 0.10m;
 
         return new CommissionDashboardResponse(
             TotalCommission: totalCommission,

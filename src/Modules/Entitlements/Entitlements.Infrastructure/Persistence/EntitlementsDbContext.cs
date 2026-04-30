@@ -61,6 +61,11 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<AnalyticsSnapshot> AnalyticsSnapshots => Set<AnalyticsSnapshot>();
     public DbSet<AnalyticsReportPreference> AnalyticsReportPreferences => Set<AnalyticsReportPreference>();
 
+    // ── Post-Billing Commission System (PayPal/Paymob Tier 2) ──
+    public DbSet<CommissionLedgerEntry> CommissionLedgerEntries => Set<CommissionLedgerEntry>();
+    public DbSet<CommissionInvoice> CommissionInvoices => Set<CommissionInvoice>();
+    public DbSet<GatewayPriceMapping> GatewayPriceMappings => Set<GatewayPriceMapping>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

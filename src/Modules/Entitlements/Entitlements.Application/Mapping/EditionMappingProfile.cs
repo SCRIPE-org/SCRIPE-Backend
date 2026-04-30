@@ -54,6 +54,22 @@ public class EditionMappingProfile : Profile
                         ctx.Mapper.Map<List<EditionFeatureDto>>(
                             src.Features.Where(ef => !ef.IsDeleted)
                         ),
+                        // Prices: map from navigation property (loaded by GetWithFeaturesAsync)
+                        src.Prices != null
+                            ? src.Prices.Select(p => new EditionPriceResponse(
+                                ctx.Mapper.Map<string>(p.EditionId),
+                                p.Currency.ToString(),
+                                p.BillingCycle.ToString(),
+                                p.Amount
+                            )).ToList()
+                            : new List<EditionPriceResponse>(),
+                        // BaseMonthlyPriceUsd: convenience field from USD Monthly price
+                        src.Prices != null
+                            ? src.Prices
+                                .Where(p => p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly)
+                                .Select(p => (decimal?)p.Amount)
+                                .FirstOrDefault()
+                            : null,
                         src.CreatedAt,
                         src.ModifiedAt,
                         // ── Billing Controls ──
@@ -74,7 +90,9 @@ public class EditionMappingProfile : Profile
             )
             .ForMember(d => d.Id, opt => opt.MapFrom<EditionIdResolver>())
             .ForMember(d => d.CreatedByTenantId, opt => opt.MapFrom<EditionTenantIdResolver>())
-            .ForMember(d => d.FallbackEditionId, opt => opt.Ignore());
+            .ForMember(d => d.FallbackEditionId, opt => opt.Ignore())
+            .ForMember(d => d.Prices, opt => opt.Ignore())
+            .ForMember(d => d.BaseMonthlyPriceUsd, opt => opt.Ignore());
 
         // Edition -> EditionListResponse
         CreateMap<Edition, EditionListResponse>()

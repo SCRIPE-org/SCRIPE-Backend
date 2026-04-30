@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Messaging;
-using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -15,19 +14,19 @@ public sealed class GetConnectAccountsQueryHandler
     : IQueryHandler<GetConnectAccountsQuery, PagedResult<ConnectAccountListResponse>>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
-    private readonly IStripeConnectService _connectService;
+    private readonly IConnectPlatformSettingsRepository _settingsRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantInfoResolver _tenantInfoResolver;
 
     public GetConnectAccountsQueryHandler(
         ITenantStripeAccountRepository accountRepo,
-        IStripeConnectService connectService,
+        IConnectPlatformSettingsRepository settingsRepo,
         IIdEncryptionService idEncryption,
         ITenantInfoResolver tenantInfoResolver
     )
     {
         _accountRepo = accountRepo;
-        _connectService = connectService;
+        _settingsRepo = settingsRepo;
         _idEncryption = idEncryption;
         _tenantInfoResolver = tenantInfoResolver;
     }
@@ -50,7 +49,9 @@ public sealed class GetConnectAccountsQueryHandler
             request.Page, pageSize, request.Search, statusFilter, ct
         );
 
-        var defaultRate = _connectService.GetDefaultCommissionRate();
+        // Commission rate from DB singleton — single source of truth
+        var platformSettings = await _settingsRepo.GetAsync(ct);
+        var defaultRate = platformSettings?.GlobalCommissionRate ?? 0.10m;
 
         var tenantIds = items.Select(x => x.TenantId).Distinct().ToList();
         var tenantDict = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);

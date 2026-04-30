@@ -104,7 +104,9 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .Include(e => e.Features)
             .ThenInclude(ef => ef.Feature)
             .Include(e => e.FallbackEdition)
+            .Include(e => e.Prices) // Needed for BaseMonthlyPriceUsd + full prices in EditionResponse
             .Include(e => e.Versions.Where(v => !v.IsDeleted))
+            .AsSplitQuery() // Avoid cartesian explosion with multiple Includes
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 

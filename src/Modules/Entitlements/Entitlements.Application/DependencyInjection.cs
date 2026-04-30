@@ -45,6 +45,12 @@ public static class DependencyInjection
         // Application Services
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
 
+        // Webhook Orchestrator — shared post-verification processing pipeline for all gateways
+        // NOTE: Also registered in Infrastructure DI. This ensures it's available even in
+        // application-layer tests that don't load the Infrastructure layer.
+        // RegisterServices is idempotent — last-wins for scoped registrations.
+        services.AddScoped<IWebhookOrchestrator, WebhookOrchestrator>();
+
         // Register webhook event catalog (auto-discovered post-build via IWebhookEventCatalog)
         services.AddSingleton<IWebhookEventCatalog, EntitlementsWebhookEventCatalog>();
 

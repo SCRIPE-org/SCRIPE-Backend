@@ -32,9 +32,6 @@ public interface IStripeConnectService
         string signature
     );
 
-    /// <summary>Get the global default commission rate from configuration.</summary>
-    decimal GetDefaultCommissionRate();
-
     /// <summary>Get the configured payout delay in days.</summary>
     int GetPayoutDelayDays();
 

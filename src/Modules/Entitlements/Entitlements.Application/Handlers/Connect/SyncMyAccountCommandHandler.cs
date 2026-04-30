@@ -30,6 +30,7 @@ public sealed class SyncMyAccountCommandHandler
     private readonly IStripeConnectService _connectService;
     private readonly IEditionRepository _editionRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IConnectPlatformSettingsRepository _settingsRepo;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _localizer;
@@ -41,6 +42,7 @@ public sealed class SyncMyAccountCommandHandler
         IStripeConnectService connectService,
         IEditionRepository editionRepo,
         ISubscriptionRepository subscriptionRepo,
+        IConnectPlatformSettingsRepository settingsRepo,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -51,6 +53,7 @@ public sealed class SyncMyAccountCommandHandler
         _connectService = connectService;
         _editionRepo = editionRepo;
         _subscriptionRepo = subscriptionRepo;
+        _settingsRepo = settingsRepo;
         _enc = enc;
         _unitOfWork = unitOfWork;
         _localizer = localizer;
@@ -160,6 +163,8 @@ public sealed class SyncMyAccountCommandHandler
                 return edition.ConnectCommissionRate.Value;
         }
 
-        return _connectService.GetDefaultCommissionRate();
+        // Level 3: Platform global rate from DB singleton
+        var settings = await _settingsRepo.GetAsync(ct);
+        return settings?.GlobalCommissionRate ?? 0.10m;
     }
 }

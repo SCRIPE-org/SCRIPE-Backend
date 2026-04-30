@@ -1,0 +1,107 @@
+using Asp.Versioning;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands;
+using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers;
+
+/// <summary>
+/// Controller for viewing and managing commission invoices.
+/// Tenant admins can view their own, super admins can view all and manage (waive/retry).
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/commission-invoices")]
+[BelongsToModule("Entitlements")]
+[Authorize]
+[EnableRateLimiting("per-user")]
+public class CommissionInvoicesController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public CommissionInvoicesController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get paginated list of commission invoices.
+    /// If user is TenantAdmin, tenantId is forced to their own context (handled via query or context).
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("commission.view")]
+    [ProducesResponseType(typeof(PagedResult<CommissionInvoiceResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetInvoices(
+        [FromQuery] string? tenantId = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? status = null,
+        [FromQuery] DateTime? fromDate = null,
+        [FromQuery] DateTime? toDate = null,
+        CancellationToken ct = default)
+    {
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        page = Math.Max(page, 1);
+
+        if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
+            return BadRequest(new { error = "Date range must not exceed 1 year." });
+
+        var result = await _mediator.Send(
+            new GetCommissionInvoicesQuery(tenantId, page, pageSize, status, fromDate, toDate), ct);
+
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Retry auto-charge for a failed or pending commission invoice.
+    /// Admin only.
+    /// </summary>
+    [HttpPost("{id}/retry-charge")]
+    [AdminOnly]
+    [PermissionRequired("commission.manage")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RetryCharge(string id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new RetryCommissionInvoiceChargeCommand(id), ct);
+
+        return result.IsSuccess
+            ? Ok(new { message = "Invoice marked for retry." })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Waive a commission invoice and all associated ledger entries.
+    /// Admin only.
+    /// </summary>
+    [HttpPost("{id}/waive")]
+    [AdminOnly]
+    [PermissionRequired("commission.waive")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> WaiveInvoice(
+        string id, 
+        [FromBody] WaiveInvoiceRequest request,
+        CancellationToken ct = default)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.Reason))
+            return BadRequest(new { error = "Reason is required to waive an invoice." });
+
+        var result = await _mediator.Send(new WaiveCommissionInvoiceCommand(id, request.Reason), ct);
+
+        return result.IsSuccess
+            ? Ok(new { message = "Invoice waived successfully." })
+            : BadRequest(new { error = result.Error.Message });
+    }
+}
+
+public record WaiveInvoiceRequest(string Reason);

@@ -14,6 +14,7 @@ using Entitlements.Infrastructure.Payment;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Services;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -75,6 +76,14 @@ public static class DependencyInjection
         services.AddScoped<ITenantPaymentGatewayRepository, TenantPaymentGatewayRepository>();
         services.AddScoped<IPlatformCommissionRepository, PlatformCommissionRepository>();
         services.AddScoped<IConnectPlatformSettingsRepository, ConnectPlatformSettingsRepository>();
+
+        // ── Post-Billing Commission System (PayPal/Paymob Tier 2) ──
+        services.AddScoped<ICommissionLedgerRepository, CommissionLedgerRepository>();
+        services.AddScoped<ICommissionInvoiceRepository, CommissionInvoiceRepository>();
+        services.AddScoped<IGatewayPriceMappingRepository, GatewayPriceMappingRepository>();
+
+        // ── WebhookOrchestrator (shared gateway processing pipeline) ──
+        services.AddScoped<IWebhookOrchestrator, WebhookOrchestrator>();
 
         // ── Revenue Analytics ──
         services.AddScoped<IAnalyticsSnapshotRepository, AnalyticsSnapshotRepository>();
@@ -143,6 +152,14 @@ public static class DependencyInjection
         services.AddScoped<TenantHealthScoreJob>();
         services.AddScoped<AnalyticsReportJob>();
 
+        // ── Post-Billing Commission Background Jobs ──
+        // CommissionInvoicingJob: 1st of month at 02:00 UTC — rolls up unbilled commissions into invoices
+        services.AddScoped<CommissionInvoicingJob>();
+        // CommissionAutoChargeJob: daily at 06:00 UTC — retries failed charges + threshold check
+        services.AddScoped<CommissionAutoChargeJob>();
+        // PaymobRecurringBillingJob: daily at 04:00 UTC — charges saved Paymob card tokens
+        services.AddScoped<PaymobRecurringBillingJob>();
+
         // ── Downgrade Pre-Validation ──
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();
         services.AddScoped<IOverflowPolicyExecutor, OverflowPolicyExecutor>();
@@ -163,6 +180,8 @@ public static class DependencyInjection
 
         // PayPal (keyed service)
         services.Configure<PayPalSettings>(configuration.GetSection(PayPalSettings.SectionName));
+        // H-04: Add IMemoryCache for PayPal OAuth token caching (avoids redundant token fetches)
+        services.AddMemoryCache();
         services.AddHttpClient<PayPalHttpClient>();
         services.AddKeyedScoped<IPaymentGateway, PayPalPaymentGateway>("PayPal");
 
@@ -170,6 +189,10 @@ public static class DependencyInjection
         services.Configure<PaymobSettings>(configuration.GetSection(PaymobSettings.SectionName));
         services.AddHttpClient<PaymobHttpClient>();
         services.AddKeyedScoped<IPaymentGateway, PaymobPaymentGateway>("Paymob");
+
+        // PaymobPlatformCharger: background-job-safe charger using platform API key (no tenant context).
+        // Registered as a typed HTTP client singleton so auth token is cached across job runs.
+        services.AddHttpClient<PaymobPlatformCharger>();
 
         // Multi-gateway resolver
         services.AddScoped<IPaymentGatewayResolver, PaymentGatewayResolver>();
@@ -207,6 +230,32 @@ public static class DependencyInjection
                     // Use Console.Error since ILogger is not available during DI configuration
                     Console.Error.WriteLine(
                         $"[WARNING] Stripe:{field} contains 'localhost' ({url}). " +
+                        $"This should be updated to a production URL in {environment} environment.");
+                }
+            }
+
+            // Validate PayPal redirect URLs
+            var paypalSection = configuration.GetSection(PayPalSettings.SectionName);
+            foreach (var field in new[] { "SuccessUrl", "CancelUrl" })
+            {
+                var url = paypalSection[field];
+                if (!string.IsNullOrEmpty(url) && url.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.Error.WriteLine(
+                        $"[WARNING] PayPal:{field} contains 'localhost' ({url}). " +
+                        $"This should be updated to a production URL in {environment} environment.");
+                }
+            }
+
+            // Validate Paymob redirect URLs
+            var paymobSection = configuration.GetSection(PaymobSettings.SectionName);
+            foreach (var field in new[] { "SuccessUrl", "CancelUrl" })
+            {
+                var url = paymobSection[field];
+                if (!string.IsNullOrEmpty(url) && url.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.Error.WriteLine(
+                        $"[WARNING] Paymob:{field} contains 'localhost' ({url}). " +
                         $"This should be updated to a production URL in {environment} environment.");
                 }
             }

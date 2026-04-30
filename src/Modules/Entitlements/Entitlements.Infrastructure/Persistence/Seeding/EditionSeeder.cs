@@ -50,6 +50,11 @@ public static class EditionSeeder
             "Free",
             "مجاني",
             "Basic free plan with limited features and low quotas. Ideal for trial and evaluation.",
+            tierLevel: 0,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false, // Free never needs a trial — it IS the free tier
             GetFreeFeatureValues(featureByName)
         );
 
@@ -59,6 +64,11 @@ public static class EditionSeeder
             "Standard",
             "قياسي",
             "Standard plan with generous quotas, full communication suite, and most security features enabled.",
+            tierLevel: 1,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: false, // Lifetime reserved for Enterprise
+            allowTrial: true,
             GetStandardFeatureValues(featureByName)
         );
 
@@ -68,6 +78,11 @@ public static class EditionSeeder
             "Enterprise",
             "المؤسسات",
             "Full-featured enterprise plan with unlimited quotas, all modules, all security features, and multi-level tenancy.",
+            tierLevel: 2,
+            allowMonthly: true,
+            allowYearly: true,
+            allowLifetime: true,
+            allowTrial: true,
             GetEnterpriseFeatureValues(featureByName)
         );
 
@@ -265,6 +280,11 @@ public static class EditionSeeder
         string displayNameEn,
         string displayNameAr,
         string description,
+        int tierLevel,
+        bool allowMonthly,
+        bool allowYearly,
+        bool allowLifetime,
+        bool allowTrial,
         List<EditionFeature> features
     )
     {
@@ -280,9 +300,16 @@ public static class EditionSeeder
             DisplayNameEn = displayNameEn,
             DisplayNameAr = displayNameAr,
             Description = description,
+            TierLevel = tierLevel,
+            AllowMonthly = allowMonthly,
+            AllowYearly = allowYearly,
+            AllowLifetime = allowLifetime,
+            AllowTrial = allowTrial,
+            TrialDurationDays = allowTrial ? 14 : 0,
+            TrialIsFree = true,
+            TrialDiscountPercent = 100,
             IsSystem = true,
             IsRetired = false,
-            IsActive = true,
             Features = features,
         };
     }

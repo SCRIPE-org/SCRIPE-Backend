@@ -30,6 +30,19 @@ public class ConfigureTenantGatewayCommandHandler : ICommandHandler<ConfigureTen
 
     public async Task<Result<Guid>> Handle(ConfigureTenantGatewayCommand request, CancellationToken ct)
     {
+        // C-06: Block Stripe — tenants must use Stripe Connect (managed by platform).
+        // Allowing tenants to configure their own Stripe keys bypasses the Connect
+        // commission model entirely, causing a revenue leak.
+        if (request.GatewayType == Core.Domain.Enums.PaymentGatewayType.Stripe)
+        {
+            _logger.LogWarning(
+                "Tenant {TenantId} attempted to configure Stripe gateway directly — blocked (Connect only)",
+                request.TenantId);
+            return Result.Failure<Guid>(Error.Validation("Gateway.StripeReserved",
+                "Stripe is managed via Stripe Connect and cannot be configured here. " +
+                "Please configure PayPal or Paymob for your user payment gateway."));
+        }
+
         var existingConfigs = await _repository.GetByTenantAsync(request.TenantId, ct);
         var existingConfig = existingConfigs.FirstOrDefault(g => g.Gateway == request.GatewayType);
 

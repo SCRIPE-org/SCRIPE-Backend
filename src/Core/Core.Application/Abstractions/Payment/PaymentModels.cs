@@ -21,6 +21,13 @@ public record CheckoutRequest
     /// <summary>Internal subscription ID (created before checkout, status=PendingPayment).</summary>
     public Guid SubscriptionId { get; init; }
 
+    /// <summary>
+    /// Internal EditionPrice ID for GatewayPriceMapping cache lookups.
+    /// If provided (non-empty), the PayPal gateway will check the cache before
+    /// creating new Products and Plans in the gateway API.
+    /// </summary>
+    public Guid EditionPriceId { get; init; } = Guid.Empty;
+
     /// <summary>Display name of the edition (e.g., "Professional").</summary>
     public string EditionName { get; init; } = string.Empty;
 

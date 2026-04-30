@@ -20,6 +20,7 @@ public sealed class GetConnectAccountQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEditionRepository _editionRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IConnectPlatformSettingsRepository _settingsRepo;
     private readonly ILocalizer _localizer;
     private readonly ITenantInfoResolver _tenantInfoResolver;
 
@@ -29,6 +30,7 @@ public sealed class GetConnectAccountQueryHandler
         IIdEncryptionService idEncryption,
         IEditionRepository editionRepo,
         ISubscriptionRepository subscriptionRepo,
+        IConnectPlatformSettingsRepository settingsRepo,
         ILocalizer localizer,
         ITenantInfoResolver tenantInfoResolver
     )
@@ -38,6 +40,7 @@ public sealed class GetConnectAccountQueryHandler
         _idEncryption = idEncryption;
         _editionRepo = editionRepo;
         _subscriptionRepo = subscriptionRepo;
+        _settingsRepo = settingsRepo;
         _localizer = localizer;
         _tenantInfoResolver = tenantInfoResolver;
     }
@@ -84,7 +87,7 @@ public sealed class GetConnectAccountQueryHandler
 
     /// <summary>
     /// Resolves the effective commission rate using the 3-level hierarchy:
-    /// TenantOverride → EditionRate → GlobalDefault
+    /// TenantOverride → EditionRate → DB GlobalCommissionRate → 0.10m fallback
     /// </summary>
     private async Task<decimal> ResolveCommissionRate(
         TenantStripeAccount account,
@@ -105,7 +108,8 @@ public sealed class GetConnectAccountQueryHandler
                 return edition.ConnectCommissionRate.Value;
         }
 
-        // Level 3: Global default
-        return _connectService.GetDefaultCommissionRate();
+        // Level 3: Platform global rate from DB singleton
+        var settings = await _settingsRepo.GetAsync(ct);
+        return settings?.GlobalCommissionRate ?? 0.10m;
     }
 }

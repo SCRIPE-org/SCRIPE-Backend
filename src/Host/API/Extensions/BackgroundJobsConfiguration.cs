@@ -30,7 +30,15 @@ namespace API.Extensions;
 ///       "entitlements-user-subscription-reconciliation":     { "Enabled": true, "CronExpression": "0 5 * * *" },
 ///       "entitlements-analytics-snapshot":                    { "Enabled": true, "CronExpression": "0 3 * * *" },
 ///       "entitlements-tenant-health-score":                   { "Enabled": true, "CronExpression": "0 4 * * *" },
-///       "entitlements-analytics-report":                      { "Enabled": true, "CronExpression": "0 6 * * *" }
+///       "entitlements-analytics-report":                      { "Enabled": true, "CronExpression": "0 6 * * *" },
+///
+///       // ── Post-Billing Commission System (PayPal / Paymob) ──
+///       // entitlements-commission-invoicing: 1st of month 02:00 UTC — rolls up unbilled commissions
+///       "entitlements-commission-invoicing":                  { "Enabled": true, "CronExpression": "0 2 1 * *" },
+///       // entitlements-commission-auto-charge: daily 06:00 UTC — retries + threshold trigger
+///       "entitlements-commission-auto-charge":                { "Enabled": true, "CronExpression": "0 6 * * *" },
+///       // entitlements-paymob-recurring-billing: daily 04:00 UTC — charges saved Paymob tokens
+///       "entitlements-paymob-recurring-billing":              { "Enabled": true, "CronExpression": "0 4 * * *" }
 ///     }
 /// }
 /// </code>
@@ -292,6 +300,11 @@ public static class BackgroundJobsConfiguration
             services.AddScoped<EditionRolloutJob>();
             services.AddScoped<UserSubscriptionReconciliationJob>();
 
+            // ── Post-Billing Commission System ──
+            services.AddScoped<CommissionInvoicingJob>();
+            services.AddScoped<CommissionAutoChargeJob>();
+            services.AddScoped<PaymobRecurringBillingJob>();
+
             // Register all IAutoRegisteredJob implementations for Native provider discovery
             services.AddScoped<IAutoRegisteredJob>(sp =>
                 sp.GetRequiredService<SubscriptionReconciliationJob>()
@@ -316,6 +329,17 @@ public static class BackgroundJobsConfiguration
             );
             services.AddScoped<IAutoRegisteredJob>(sp =>
                 sp.GetRequiredService<AnalyticsReportJob>()
+            );
+
+            // ── Commission jobs: IAutoRegisteredJob (Native discovery) ──
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<CommissionInvoicingJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<CommissionAutoChargeJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<PaymobRecurringBillingJob>()
             );
         }
     }
@@ -584,6 +608,62 @@ public static class BackgroundJobsConfiguration
                     }
                 );
             }
+
+            // ── Commission Invoicing (1st of month at 02:00 UTC) ──
+            // Critical: must not overlap with subscription reconciliation (02:30 AM).
+            // MisfireHandling.Ignorable: if server was down on the 1st, next run is the 1st of next month.
+            var (commInvEnabled, commInvCron) = ResolveJobSettings(
+                settings, "entitlements-commission-invoicing", true, "0 2 1 * *");
+            if (commInvEnabled)
+            {
+                RecurringJob.AddOrUpdate<CommissionInvoicingJob>(
+                    "entitlements-commission-invoicing",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    commInvCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Ignorable, // Skip missed month-start runs
+                    }
+                );
+            }
+
+            // ── Commission Auto-Charge Retry + Threshold Check (daily 06:00 UTC) ──
+            // Runs after all other billing jobs to pick up any failures.
+            var (commChargeEnabled, commChargeCron) = ResolveJobSettings(
+                settings, "entitlements-commission-auto-charge", true, "0 6 * * *");
+            if (commChargeEnabled)
+            {
+                RecurringJob.AddOrUpdate<CommissionAutoChargeJob>(
+                    "entitlements-commission-auto-charge",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    commChargeCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // ── Paymob Recurring Billing (daily 04:00 UTC) ──
+            // Runs before auto-charge job (04:00 vs 06:00) so new transactions are
+            // visible to the threshold check within the same daily cycle.
+            var (paymobReccEnabled, paymobReccCron) = ResolveJobSettings(
+                settings, "entitlements-paymob-recurring-billing", true, "0 4 * * *");
+            if (paymobReccEnabled)
+            {
+                RecurringJob.AddOrUpdate<PaymobRecurringBillingJob>(
+                    "entitlements-paymob-recurring-billing",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    paymobReccCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
         }
 
         // ── Deferred Email Processing ──
@@ -735,6 +815,33 @@ public static class BackgroundJobsConfiguration
                 {
                     RegisterQuartzJob<AnalyticsReportJob>(
                         q, "entitlements-analytics-report", ToQuartzCron(reportCron));
+                }
+
+                // ── Commission Invoicing (1st of month 02:00 UTC) ──
+                var (commInvEnabled, commInvCron) = ResolveJobSettings(
+                    settings, "entitlements-commission-invoicing", true, "0 2 1 * *");
+                if (commInvEnabled)
+                {
+                    RegisterQuartzJob<CommissionInvoicingJob>(
+                        q, "entitlements-commission-invoicing", ToQuartzCron(commInvCron));
+                }
+
+                // ── Commission Auto-Charge + Threshold Check (daily 06:00 UTC) ──
+                var (commChargeEnabled, commChargeCron) = ResolveJobSettings(
+                    settings, "entitlements-commission-auto-charge", true, "0 6 * * *");
+                if (commChargeEnabled)
+                {
+                    RegisterQuartzJob<CommissionAutoChargeJob>(
+                        q, "entitlements-commission-auto-charge", ToQuartzCron(commChargeCron));
+                }
+
+                // ── Paymob Recurring Billing (daily 04:00 UTC) ──
+                var (paymobReccEnabled, paymobReccCron) = ResolveJobSettings(
+                    settings, "entitlements-paymob-recurring-billing", true, "0 4 * * *");
+                if (paymobReccEnabled)
+                {
+                    RegisterQuartzJob<PaymobRecurringBillingJob>(
+                        q, "entitlements-paymob-recurring-billing", ToQuartzCron(paymobReccCron));
                 }
             }
         });

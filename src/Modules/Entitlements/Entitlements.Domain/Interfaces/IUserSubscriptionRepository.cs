@@ -72,4 +72,15 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
         Guid tenantId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Get active Paymob user subscriptions due for renewal within the billing window.
+    /// Used exclusively by PaymobRecurringBillingJob to charge saved card tokens.
+    /// Returns: Status = Active, PaymentMethod = "paymob", IsAutoRenew = true,
+    ///   ExpiresAt &lt;= renewalWindowEnd, ExternalRef (card token) is not null.
+    /// </summary>
+    Task<IReadOnlyList<UserSubscription>> GetPaymobUserSubscriptionsDueForRenewalAsync(
+        DateTime renewalWindowEnd,
+        CancellationToken ct = default
+    );
 }
