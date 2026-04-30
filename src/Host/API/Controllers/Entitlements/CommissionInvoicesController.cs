@@ -36,7 +36,7 @@ public class CommissionInvoicesController : ControllerBase
     /// If user is TenantAdmin, tenantId is forced to their own context (handled via query or context).
     /// </summary>
     [HttpGet]
-    [PermissionRequired("commission.view")]
+    [PermissionRequired("commissions.view")]
     [ProducesResponseType(typeof(PagedResult<CommissionInvoiceResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInvoices(
         [FromQuery] string? tenantId = null,
@@ -65,7 +65,7 @@ public class CommissionInvoicesController : ControllerBase
     /// </summary>
     [HttpPost("{id}/retry-charge")]
     [AdminOnly]
-    [PermissionRequired("commission.manage")]
+    [PermissionRequired("commissions.manage")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -84,7 +84,7 @@ public class CommissionInvoicesController : ControllerBase
     /// </summary>
     [HttpPost("{id}/waive")]
     [AdminOnly]
-    [PermissionRequired("commission.waive")]
+    [PermissionRequired("commissions.waive")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

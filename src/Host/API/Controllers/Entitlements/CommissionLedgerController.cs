@@ -36,7 +36,7 @@ public class CommissionLedgerController : ControllerBase
     /// Admin only.
     /// </summary>
     [HttpGet]
-    [PermissionRequired("commission.view")]
+    [PermissionRequired("commissions.view")]
     [ProducesResponseType(typeof(PagedResult<CommissionLedgerResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLedgers(
         [FromQuery] string? tenantId = null,

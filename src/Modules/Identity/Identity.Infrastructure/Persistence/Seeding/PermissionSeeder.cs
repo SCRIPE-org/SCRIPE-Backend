@@ -1657,6 +1657,28 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.Commissions.Enabled"
             ),
+            P(
+                "commissions",
+                "manage",
+                "Retry failed commission invoice charges and manage payment collection.",
+                "إعادة محاولة تحصيل فواتير العمولات الفاشلة وإدارة التحصيل.",
+                "Commission Management",
+                "Manage Commissions",
+                "إدارة العمولات",
+                "Entitlements",
+                requiredFeature: "Entitlements.Commissions.Enabled"
+            ),
+            P(
+                "commissions",
+                "waive",
+                "Waive commission invoices and write off outstanding commission balances.",
+                "التنازل عن فواتير العمولات وشطب أرصدة العمولات المستحقة.",
+                "Commission Management",
+                "Waive Commissions",
+                "التنازل عن العمولات",
+                "Entitlements",
+                requiredFeature: "Entitlements.Commissions.Enabled"
+            ),
             // ═══ TENANT STRIPE CONNECT SELF-SERVICE (2 permissions) ═══
             P(
                 "tenant_stripe_connect",
