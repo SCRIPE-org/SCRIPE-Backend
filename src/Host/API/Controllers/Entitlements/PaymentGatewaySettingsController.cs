@@ -4,6 +4,7 @@ using Core.Infrastructure.Architecture;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Core.Application.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
@@ -17,6 +18,8 @@ namespace API.Controllers;
 [Route("api/v1/payment-gateways")]
 [BelongsToModule("Entitlements")]
 [Authorize]
+[AdminOnly]
+[PermissionRequired("payment_gateways.manage")]
 [EnableRateLimiting("per-user")]
 public class PaymentGatewaySettingsController : ControllerBase
 {

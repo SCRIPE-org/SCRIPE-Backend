@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Entitlements.Application.Abstractions;
+using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -16,6 +18,7 @@ public class PayPalHttpClient
 {
     private readonly HttpClient _http;
     private readonly PayPalSettings _settings;
+    private readonly ITenantPaymentGatewayContext _tenantContext;
     private readonly ILogger<PayPalHttpClient> _logger;
 
     private string? _accessToken;
@@ -31,10 +34,12 @@ public class PayPalHttpClient
     public PayPalHttpClient(
         HttpClient http,
         IOptions<PayPalSettings> settings,
+        ITenantPaymentGatewayContext tenantContext,
         ILogger<PayPalHttpClient> logger)
     {
         _http = http;
         _settings = settings.Value;
+        _tenantContext = tenantContext;
         _logger = logger;
         _http.BaseAddress = new Uri(_settings.BaseUrl);
     }
@@ -89,7 +94,7 @@ public class PayPalHttpClient
             transmission_id = transmissionId,
             transmission_sig = transmissionSig,
             transmission_time = transmissionTime,
-            webhook_id = webhookId,
+            webhook_id = GetWebhookId(),
             webhook_event = JsonSerializer.Deserialize<JsonElement>(webhookEvent),
         };
 
@@ -123,8 +128,11 @@ public class PayPalHttpClient
 
             _logger.LogDebug("Acquiring PayPal OAuth2 access token");
 
+            var clientId = GetClientId();
+            var clientSecret = GetClientSecret();
+            
             var credentials = Convert.ToBase64String(
-                Encoding.UTF8.GetBytes($"{_settings.ClientId}:{_settings.ClientSecret}"));
+                Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
 
             var request = new HttpRequestMessage(HttpMethod.Post, "/v1/oauth2/token");
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
@@ -167,4 +175,16 @@ public class PayPalHttpClient
                 null, response.StatusCode);
         }
     }
+
+    private string GetClientId() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal 
+        ? _tenantContext.ClientId 
+        : _settings.ClientId;
+
+    private string GetClientSecret() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal 
+        ? _tenantContext.SecretKey 
+        : _settings.ClientSecret;
+
+    private string GetWebhookId() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal 
+        ? _tenantContext.WebhookId 
+        : _settings.WebhookId;
 }

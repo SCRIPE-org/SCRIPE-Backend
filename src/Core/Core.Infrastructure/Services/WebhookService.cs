@@ -80,25 +80,35 @@ public sealed class WebhookService : IWebhookService
         // ─── Scope matching ──────────────────────────────────────────
         subs = subs.Where(sub =>
             {
-                if (sub.TenantId is null)
-                    return true;
-                if (!tenantId.HasValue)
-                    return false;
-                if (sub.TenantId == tenantId.Value)
-                    return true;
-                if (sub.IncludeChildren)
-                    return true; // Verified in second pass below
-                return false;
+                switch (sub.Scope)
+                {
+                    case WebhookScope.PlatformOnly:
+                        return tenantId is null;
+                        
+                    case WebhookScope.AllTenants:
+                        return true;
+                        
+                    case WebhookScope.TenantOnly:
+                        return tenantId.HasValue && sub.TenantId == tenantId.Value;
+                        
+                    case WebhookScope.TenantWithChildren:
+                        if (!tenantId.HasValue) return false;
+                        if (sub.TenantId == tenantId.Value) return true;
+                        return true; // Verified in second pass below
+                        
+                    default:
+                        return false;
+                }
             })
             .ToList();
 
-        // Second pass: verify hierarchy for IncludeChildren subscriptions
-        if (tenantId.HasValue && subs.Any(s => s.IncludeChildren && s.TenantId != tenantId.Value))
+        // Second pass: verify hierarchy for TenantWithChildren subscriptions
+        if (tenantId.HasValue && subs.Any(s => s.Scope == WebhookScope.TenantWithChildren && s.TenantId != tenantId.Value))
         {
             var filteredSubs = new List<WebhookSubscription>();
             foreach (var sub in subs)
             {
-                if (sub.TenantId is null || sub.TenantId == tenantId.Value)
+                if (sub.TenantId == tenantId.Value || sub.Scope != WebhookScope.TenantWithChildren)
                 {
                     filteredSubs.Add(sub);
                     continue;
@@ -129,7 +139,7 @@ public sealed class WebhookService : IWebhookService
         {
             try
             {
-                await DispatchToSubscriberAsync(repo, uow, sub, eventType, payloadJson, ct);
+                await DispatchToSubscriberAsync(repo, uow, sub, eventType, payloadJson, tenantId, ct);
             }
             catch (Exception ex)
             {
@@ -148,6 +158,7 @@ public sealed class WebhookService : IWebhookService
         WebhookSubscription sub,
         string eventType,
         string payloadJson,
+        Guid? eventTenantId,
         CancellationToken ct)
     {
         var eventDeliveryId = Guid.NewGuid();
@@ -157,7 +168,7 @@ public sealed class WebhookService : IWebhookService
         await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: true, incrementSuccess: false, incrementFailed: false, ct);
 
         // ─── First attempt (synchronous) ────────────────────────────
-        var log = await _engine.DeliverAsync(sub, eventType, payloadJson, eventDeliveryId, 1, ct);
+        var log = await _engine.DeliverAsync(sub, eventType, payloadJson, eventDeliveryId, 1, eventTenantId, ct);
         log.MaxAttempts = maxAttempts;
 
         if (log.IsSuccess)
@@ -237,7 +248,7 @@ public sealed class WebhookService : IWebhookService
         );
 
         var eventDeliveryId = Guid.NewGuid();
-        var log = await _engine.DeliverAsync(sub, "webhook.test", testPayload, eventDeliveryId, 1, ct);
+        var log = await _engine.DeliverAsync(sub, "webhook.test", testPayload, eventDeliveryId, 1, sub.TenantId, ct);
         log.Status = log.IsSuccess ? DeliveryStatus.Delivered : DeliveryStatus.DeadLettered;
         log.MaxAttempts = 1; // Test pings don't retry
 

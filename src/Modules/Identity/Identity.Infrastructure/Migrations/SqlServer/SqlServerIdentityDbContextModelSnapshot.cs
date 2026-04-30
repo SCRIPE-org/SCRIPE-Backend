@@ -540,6 +540,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("EventDeliveryId");
 
+                    b.Property<Guid?>("EventTenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EventTenantId");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -599,6 +603,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("EventDeliveryId");
+
+                    b.HasIndex("EventTenantId");
 
                     b.HasIndex("IsSuccess");
 
@@ -694,6 +700,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
+
+                    b.Property<bool>("PlatformEventsOnly")
+                        .HasColumnType("bit")
+                        .HasColumnName("PlatformEventsOnly");
 
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)

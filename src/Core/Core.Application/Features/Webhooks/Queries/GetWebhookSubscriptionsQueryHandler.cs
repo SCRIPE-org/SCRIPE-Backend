@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
@@ -53,7 +53,6 @@ public sealed class GetWebhookSubscriptionsQueryHandler
                 Id: _idEncryption.Encrypt(sub.Id),
                 Scope: CreateWebhookSubscriptionCommandHandler.GetScope(sub),
                 TenantName: null, // Could be resolved if needed
-                IncludeChildren: sub.IncludeChildren,
                 Url: sub.Url,
                 Description: sub.Description,
                 Events: sub.Events,

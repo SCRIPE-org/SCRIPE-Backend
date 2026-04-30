@@ -80,4 +80,12 @@ public interface IPaymentGateway
     /// Used for logging and PaymentTransaction.Gateway field.
     /// </summary>
     string GatewayName { get; }
+
+    /// <summary>
+    /// Verifies that the gateway connection is correctly configured.
+    /// Used when a tenant inputs custom gateway credentials to ensure they are valid.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>True if the connection is successful and credentials are valid.</returns>
+    Task<bool> VerifyConnectionAsync(CancellationToken ct = default);
 }

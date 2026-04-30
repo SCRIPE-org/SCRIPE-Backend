@@ -112,7 +112,7 @@ public sealed class WebhookRetryJob : RecurringJobBase, IAutoRegisteredJob
 
         // Execute delivery
         var nextAttempt = log.AttemptNumber + 1;
-        var result = await engine.DeliverAsync(sub, log.EventType, log.PayloadJson, log.EventDeliveryId, nextAttempt, ct);
+        var result = await engine.DeliverAsync(sub, log.EventType, log.PayloadJson, log.EventDeliveryId, nextAttempt, log.EventTenantId, ct);
 
         // Update the existing log with result of THIS attempt
         log.AttemptNumber = nextAttempt;

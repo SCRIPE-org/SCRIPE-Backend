@@ -33,7 +33,9 @@ public sealed class WebhookRepository : IWebhookRepository
         // Client-side evaluation for Events JSON array filter
         // since EF can't translate JSON array contains natively.
         var allActive = await _db
-            .WebhookSubscriptions.Where(s => s.IsActive && !s.IsDeleted)
+            .WebhookSubscriptions
+            .AsNoTracking()
+            .Where(s => s.IsActive && !s.IsDeleted)
             .ToListAsync(ct);
 
         return allActive

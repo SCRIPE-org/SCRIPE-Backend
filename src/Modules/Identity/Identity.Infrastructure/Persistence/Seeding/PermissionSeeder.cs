@@ -1398,6 +1398,17 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.Billing.Enabled"
             ),
+            P(
+                "payment_gateways",
+                "manage",
+                "View and manage payment gateway configurations and statuses.",
+                "عرض وإدارة تكوينات وحالات بوابات الدفع.",
+                "Billing Management",
+                "Manage Payment Gateways",
+                "إدارة بوابات الدفع",
+                "Entitlements",
+                requiredFeature: "Entitlements.Billing.Enabled"
+            ),
             // ═══ TIER 2: TENANT PLAN MANAGEMENT (4 permissions) ═══
             P(
                 "tenant_plans",
@@ -1702,6 +1713,51 @@ public static class PermissionSeeder
                 "إدارة تقارير التحليلات",
                 "Entitlements",
                 requiredFeature: "Entitlements.Analytics.Enabled"
+            ),
+            // ═══ TENANT PAYMENT GATEWAYS (Tier 2 — tenant self-service gateway config) ═══
+            P(
+                "tenant_payment_gateways",
+                "view",
+                "View own payment gateway configurations and connection status.",
+                "عرض تكوينات بوابات الدفع الخاصة وحالة الاتصال.",
+                "Tenant Payment Gateways",
+                "View Payment Gateways",
+                "عرض بوابات الدفع",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantGateways.Enabled"
+            ),
+            P(
+                "tenant_payment_gateways",
+                "configure",
+                "Add or update payment gateway credentials (Stripe, PayPal, Paymob) for own tenant.",
+                "إضافة أو تحديث بيانات اعتماد بوابة الدفع (Stripe, PayPal, Paymob) للمستأجر الخاص.",
+                "Tenant Payment Gateways",
+                "Configure Gateway",
+                "تكوين بوابة الدفع",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantGateways.Enabled"
+            ),
+            P(
+                "tenant_payment_gateways",
+                "verify",
+                "Test and verify payment gateway connection with live API calls.",
+                "اختبار والتحقق من اتصال بوابة الدفع عبر استدعاءات API المباشرة.",
+                "Tenant Payment Gateways",
+                "Verify Gateway",
+                "التحقق من بوابة الدفع",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantGateways.Enabled"
+            ),
+            P(
+                "tenant_payment_gateways",
+                "remove",
+                "Remove a configured payment gateway and its encrypted credentials from own tenant.",
+                "إزالة بوابة دفع مكونة وبياناتها المشفرة من المستأجر الخاص.",
+                "Tenant Payment Gateways",
+                "Remove Gateway",
+                "إزالة بوابة الدفع",
+                "Entitlements",
+                requiredFeature: "Entitlements.TenantGateways.Enabled"
             ),
             // ═══ PLATFORM STRIPE DASHBOARD (system admins only — 1 permission) ═══
             P(

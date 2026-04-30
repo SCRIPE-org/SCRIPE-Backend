@@ -1,6 +1,17 @@
 namespace Core.Domain.Enums;
 
 /// <summary>
+/// Defines the event scoping boundaries for a webhook subscription.
+/// </summary>
+public enum WebhookScope
+{
+    PlatformOnly = 0,         // System-scoped: only events with no tenant context
+    AllTenants = 1,           // System-scoped: firehose — all events from all tenants + platform
+    TenantOnly = 2,           // Tenant-scoped: only this tenant's events
+    TenantWithChildren = 3,   // Tenant-scoped: this tenant + all descendant tenants
+}
+
+/// <summary>
 /// Delivery lifecycle status for a webhook event dispatch.
 ///
 /// Flow:

@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing;
 using Entitlements.Application.DTOs;
@@ -30,8 +31,9 @@ public class BillingController : ControllerBase
     public BillingController(IMediator mediator) => _mediator = mediator;
 
     /// <summary>
-    /// Create a Stripe Checkout Session for a tenant's pending subscription.
-    /// Returns a session ID and URL to redirect the tenant to Stripe's hosted checkout page.
+    /// Create a checkout session for a tenant's pending subscription.
+    /// Returns a session ID and URL to redirect the tenant to the hosted checkout page.
+    /// Supports explicit gateway override via the GatewayOverride field.
     /// </summary>
     [HttpPost("tenants/{tenantId}/checkout")]
     [PermissionRequired("billing.manage")]
@@ -43,6 +45,15 @@ public class BillingController : ControllerBase
         [FromBody] CreateCheckoutRequest request,
         CancellationToken ct = default)
     {
+        // Parse optional gateway override
+        PaymentGatewayType? gatewayOverride = null;
+        if (!string.IsNullOrWhiteSpace(request.GatewayOverride))
+        {
+            if (!Enum.TryParse<PaymentGatewayType>(request.GatewayOverride, true, out var parsed))
+                return BadRequest(new { error = $"Unknown gateway: {request.GatewayOverride}. Supported: Stripe, PayPal, Paymob" });
+            gatewayOverride = parsed;
+        }
+
         var command = new CreateCheckoutSessionCommand(
             tenantId,
             request.EditionId,
@@ -53,7 +64,8 @@ public class BillingController : ControllerBase
             request.CancelUrl,
             request.GenerateQrCode,
             request.SendToEmail,
-            request.TenantName);
+            request.TenantName,
+            gatewayOverride);
 
         var result = await _mediator.Send(command, ct);
 
@@ -91,17 +103,18 @@ public class BillingController : ControllerBase
     }
 
     /// <summary>
-    /// Cancel a tenant's Stripe subscription.
+    /// Cancel a tenant's gateway subscription.
     /// Set immediately=true to cancel now, or false to cancel at end of billing period.
+    /// Works with Stripe, PayPal, and Paymob subscriptions.
     /// </summary>
-    [HttpPost("tenants/{tenantId}/cancel-stripe")]
+    [HttpPost("tenants/{tenantId}/cancel-gateway")]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CancelStripeSubscription(
+    public async Task<IActionResult> CancelGatewaySubscription(
         string tenantId,
-        [FromBody] CancelStripeSubscriptionRequest request,
+        [FromBody] CancelGatewaySubscriptionRequest request,
         CancellationToken ct = default)
     {
         var command = new CancelStripeSubscriptionCommand(tenantId, request.Immediately);
@@ -113,6 +126,20 @@ public class BillingController : ControllerBase
         return result.Error.Type == ErrorType.NotFound
             ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// [DEPRECATED] Use cancel-gateway instead. Kept for backward compatibility.
+    /// </summary>
+    [HttpPost("tenants/{tenantId}/cancel-stripe")]
+    [PermissionRequired("billing.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> CancelStripeSubscription(
+        string tenantId,
+        [FromBody] CancelGatewaySubscriptionRequest request,
+        CancellationToken ct = default)
+    {
+        return await CancelGatewaySubscription(tenantId, request, ct);
     }
 
     /// <summary>

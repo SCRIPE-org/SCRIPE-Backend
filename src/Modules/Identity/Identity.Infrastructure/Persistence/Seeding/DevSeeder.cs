@@ -1101,7 +1101,7 @@ public static class DevSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = tenant.Id,
-                        IncludeChildren = faker.Random.Bool(0.5f),
+                        Scope = faker.Random.Bool(0.5f) ? Core.Domain.Enums.WebhookScope.TenantWithChildren : Core.Domain.Enums.WebhookScope.TenantOnly,
                         Url = $"https://{faker.Internet.DomainName()}/webhooks/nexora",
                         Description = $"Integration: {faker.Commerce.ProductName()}",
                         Events = faker.PickRandom(WebhookEvents, faker.Random.Int(1, 4)).ToArray(),

@@ -26,16 +26,19 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryptionService;
     private readonly ILogger<WebhookDispatchBehavior<TRequest, TResponse>> _logger;
 
     public WebhookDispatchBehavior(
         IServiceProvider serviceProvider,
         ICurrentUser currentUser,
+        IIdEncryptionService idEncryptionService,
         ILogger<WebhookDispatchBehavior<TRequest, TResponse>> logger
     )
     {
         _serviceProvider = serviceProvider;
         _currentUser = currentUser;
+        _idEncryptionService = idEncryptionService;
         _logger = logger;
     }
 
@@ -79,9 +82,14 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
                 return response;
             }
 
-            // Build payload from the command properties + result
+            // Resolve event tenant ID (subject, not actor)
+            var tenantId = ResolveEventTenantId(request);
+
+            // Build payload with full context
             var payload = BuildPayload(request, response, eventType);
-            var tenantId = _currentUser.TenantId;
+            payload["tenantId"] = tenantId?.ToString();                   // Subject tenant
+            payload["actorId"] = _currentUser.Id?.ToString();             // Who did this
+            payload["actorTenantId"] = _currentUser.TenantId?.ToString(); // Actor's tenant
 
             await webhookService.DispatchAsync(eventType, payload, tenantId, cancellationToken);
 
@@ -108,7 +116,7 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
     /// Build a serializable payload from the command and its result.
     /// Includes all public properties of the command + the result value if applicable.
     /// </summary>
-    private static object BuildPayload(TRequest request, TResponse response, string eventType)
+    private static Dictionary<string, object?> BuildPayload(TRequest request, TResponse response, string eventType)
     {
         var payload = new Dictionary<string, object?>
         {
@@ -169,4 +177,36 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
         string.IsNullOrEmpty(name)
             ? name
             : char.ToLowerInvariant(name[0]) + name[1..];
+
+    private Guid? ResolveEventTenantId(TRequest request)
+    {
+        // Priority 1: Explicit IWebhookTenantContext
+        if (request is IWebhookTenantContext ctx)
+            return ctx.WebhookTenantId;
+
+        // Priority 2: Convention — command has a Guid? TenantId property
+        var guidProp = typeof(TRequest).GetProperty("TenantId");
+        if (guidProp != null && guidProp.PropertyType == typeof(Guid?))
+        {
+            var value = guidProp.GetValue(request);
+            if (value is Guid guid)
+                return guid;
+        }
+
+        // Priority 3: Convention — command has an encrypted string TenantId property
+        var stringProp = typeof(TRequest).GetProperty("TenantId");
+        if (stringProp != null && stringProp.PropertyType == typeof(string))
+        {
+            var value = stringProp.GetValue(request) as string;
+            if (!string.IsNullOrEmpty(value))
+            {
+                var decryptedGuid = _idEncryptionService.TryDecrypt(value);
+                if (decryptedGuid.HasValue)
+                    return decryptedGuid.Value;
+            }
+        }
+
+        // Priority 4: Fallback to actor's tenant
+        return _currentUser.TenantId;
+    }
 }

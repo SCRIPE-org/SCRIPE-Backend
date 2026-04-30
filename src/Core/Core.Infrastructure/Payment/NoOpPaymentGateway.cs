@@ -46,4 +46,8 @@ public class NoOpPaymentGateway : IPaymentGateway
         CancellationToken ct = default)
         => throw new NotSupportedException(
             "Payment gateway is not configured. Enable the Entitlements module and configure Stripe settings.");
+
+    public Task<bool> VerifyConnectionAsync(CancellationToken ct = default)
+        => throw new NotSupportedException(
+            "Payment gateway is not configured. Enable the Entitlements module and configure Stripe settings.");
 }

@@ -28,13 +28,19 @@ public record CreateCheckoutRequest(
     /// <summary>When set, sends the payment link to this email address.</summary>
     string? SendToEmail = null,
     /// <summary>Tenant name for the email template.</summary>
-    string? TenantName = null
+    string? TenantName = null,
+    /// <summary>Explicitly select a gateway (Stripe, PayPal, Paymob), overriding tenant/global defaults.</summary>
+    string? GatewayOverride = null
 );
 
 /// <summary>Request DTO for creating a billing portal session.</summary>
 public record CreateBillingPortalRequest(string ReturnUrl);
 
-/// <summary>Request DTO for canceling a Stripe subscription.</summary>
+/// <summary>Request DTO for canceling a gateway subscription (Stripe, PayPal, Paymob).</summary>
+public record CancelGatewaySubscriptionRequest(bool Immediately = false);
+
+/// <summary>Backward-compatible alias.</summary>
+[Obsolete("Use CancelGatewaySubscriptionRequest instead")]
 public record CancelStripeSubscriptionRequest(bool Immediately = false);
 
 /// <summary>Response for creating a reusable payment link (Contact Sales flow).</summary>

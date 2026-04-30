@@ -57,6 +57,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         string payloadJson,
         Guid eventDeliveryId,
         int attemptNumber,
+        Guid? eventTenantId,
         CancellationToken ct = default)
     {
         var logId = Guid.NewGuid();
@@ -75,7 +76,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return CreateLog(logId, subscription.Id, eventDeliveryId, eventType, payloadJson,
                 subscription.Url, null, 0, null, attemptNumber, 0,
                 false, "URL blocked: private/internal addresses are not allowed.",
-                DeliveryStatus.Pending);
+                DeliveryStatus.Pending, eventTenantId);
         }
 
         // ─── 1. HMAC-SHA256 signature: sign "{timestamp}.{payload}" ───
@@ -130,7 +131,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return CreateLog(logId, subscription.Id, eventDeliveryId, eventType, payloadJson,
                 subscription.Url, headersJson, (int)response.StatusCode, responseBody,
                 attemptNumber, sw.Elapsed.TotalMilliseconds, response.IsSuccessStatusCode,
-                null, DeliveryStatus.Pending);
+                null, DeliveryStatus.Pending, eventTenantId);
         }
         catch (OperationCanceledException)
         {
@@ -138,7 +139,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return CreateLog(logId, subscription.Id, eventDeliveryId, eventType, payloadJson,
                 subscription.Url, headersJson, 0, null, attemptNumber,
                 sw.Elapsed.TotalMilliseconds, false, "Request timed out (30s)",
-                DeliveryStatus.Pending);
+                DeliveryStatus.Pending, eventTenantId);
         }
         catch (Exception ex)
         {
@@ -146,7 +147,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return CreateLog(logId, subscription.Id, eventDeliveryId, eventType, payloadJson,
                 subscription.Url, headersJson, 0, null, attemptNumber,
                 sw.Elapsed.TotalMilliseconds, false, ex.Message,
-                DeliveryStatus.Pending);
+                DeliveryStatus.Pending, eventTenantId);
         }
     }
 
@@ -157,13 +158,14 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         string payloadJson, string requestUrl, string? requestHeaders,
         int httpStatusCode, string? responseBody, int attemptNumber,
         double latencyMs, bool isSuccess, string? errorMessage,
-        DeliveryStatus status)
+        DeliveryStatus status, Guid? eventTenantId)
     {
         return new WebhookDeliveryLog
         {
             Id = id,
             SubscriptionId = subscriptionId,
             EventDeliveryId = eventDeliveryId,
+            EventTenantId = eventTenantId,
             EventType = eventType,
             PayloadJson = payloadJson,
             RequestUrl = requestUrl,

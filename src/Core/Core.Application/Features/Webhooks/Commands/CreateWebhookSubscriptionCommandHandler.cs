@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
@@ -75,6 +75,26 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 )
             );
 
+        // Parse scope
+        var scope = request.Scope.ToLowerInvariant() switch
+        {
+            "platform_only" => Core.Domain.Enums.WebhookScope.PlatformOnly,
+            "all_tenants" => Core.Domain.Enums.WebhookScope.AllTenants,
+            "tenant_with_children" => Core.Domain.Enums.WebhookScope.TenantWithChildren,
+            _ => Core.Domain.Enums.WebhookScope.TenantOnly
+        };
+
+        // Validate scope permissions
+        if (_currentUser.TenantId is null && scope != Core.Domain.Enums.WebhookScope.PlatformOnly && scope != Core.Domain.Enums.WebhookScope.AllTenants)
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.InvalidScope", "System admins can only create platform or all-tenants webhooks.")
+            );
+
+        if (_currentUser.TenantId is not null && scope != Core.Domain.Enums.WebhookScope.TenantOnly && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren)
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.InvalidScope", "Tenant admins can only create tenant-scoped webhooks.")
+            );
+
         // Auto-generate 64-char hex secret
         var secretBytes = RandomNumberGenerator.GetBytes(32);
         var secret = Convert.ToHexString(secretBytes).ToLowerInvariant();
@@ -83,7 +103,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         {
             Id = Guid.NewGuid(),
             TenantId = _currentUser.TenantId, // null = System, Guid = Tenant
-            IncludeChildren = request.IncludeChildren,
+            Scope = scope,
             Url = request.Url.Trim(),
             Description = request.Description?.Trim(),
             Events = request.Events,
@@ -107,9 +127,13 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     }
 
     internal static string GetScope(WebhookSubscription sub) =>
-        sub.TenantId is null ? "system"
-        : sub.IncludeChildren ? "hierarchy"
-        : "tenant";
+        sub.Scope switch
+        {
+            Core.Domain.Enums.WebhookScope.PlatformOnly => "platform_only",
+            Core.Domain.Enums.WebhookScope.AllTenants => "all_tenants",
+            Core.Domain.Enums.WebhookScope.TenantWithChildren => "tenant_with_children",
+            _ => "tenant_only"
+        };
 
     /// <summary>
     /// Maps subscription to response with SECRET MASKED.
@@ -142,7 +166,6 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             Scope: GetScope(sub),
             TenantId: sub.TenantId?.ToString(),
             TenantName: tenantName,
-            IncludeChildren: sub.IncludeChildren,
             Url: sub.Url,
             Description: sub.Description,
             Events: sub.Events,

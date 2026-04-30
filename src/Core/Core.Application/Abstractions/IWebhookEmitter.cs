@@ -32,3 +32,17 @@ public interface IWebhookEmitterDynamic
     /// </summary>
     string ResolveWebhookEventType();
 }
+
+/// <summary>
+/// Commands implement this to declare the AFFECTED tenant for webhook dispatch.
+/// When present, WebhookDispatchBehavior uses this instead of ICurrentUser.TenantId.
+/// This ensures correct scoping when a superadmin acts on behalf of a tenant.
+/// </summary>
+public interface IWebhookTenantContext
+{
+    /// <summary>
+    /// The tenant ID that the webhook event should be attributed to.
+    /// Null = platform-level event (no tenant scope).
+    /// </summary>
+    Guid? WebhookTenantId { get; }
+}

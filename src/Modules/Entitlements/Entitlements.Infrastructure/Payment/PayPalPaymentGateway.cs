@@ -489,6 +489,25 @@ public class PayPalPaymentGateway : IPaymentGateway
         return headers;
     }
 
+    /// <inheritdoc />
+    public async Task<bool> VerifyConnectionAsync(CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        try
+        {
+            // Perform a minimal request to verify credentials
+            // PayPal's /v1/catalogs/products with limit=1 is lightweight and requires auth
+            await _client.GetAsync<JsonElement>("/v1/catalogs/products?page_size=1", ct);
+            return true;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "PayPal connection verification failed: {Message}", ex.Message);
+            return false;
+        }
+    }
+
     private void EnsureEnabled()
     {
         if (!_settings.Enabled)

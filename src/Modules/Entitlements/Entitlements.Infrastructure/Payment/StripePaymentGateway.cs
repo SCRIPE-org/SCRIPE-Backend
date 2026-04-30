@@ -446,6 +446,25 @@ public class StripePaymentGateway : IPaymentGateway
         }
     }
 
+    /// <inheritdoc />
+    public async Task<bool> VerifyConnectionAsync(CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        try
+        {
+            var service = new CustomerService();
+            // Perform a minimal, non-mutating request to verify the API key
+            await service.ListAsync(new CustomerListOptions { Limit = 1 }, cancellationToken: ct);
+            return true;
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogWarning(ex, "Stripe connection verification failed: {Message}", ex.Message);
+            return false;
+        }
+    }
+
     /// <summary>
     /// Ensures Stripe integration is enabled. Throws if disabled.
     /// </summary>

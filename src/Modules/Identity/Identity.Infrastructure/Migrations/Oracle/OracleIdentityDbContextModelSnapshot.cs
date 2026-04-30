@@ -540,6 +540,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("EVENTDELIVERYID");
 
+                    b.Property<Guid?>("EventTenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EVENTTENANTID");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -599,6 +603,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("EventDeliveryId");
+
+                    b.HasIndex("EventTenantId");
 
                     b.HasIndex("IsSuccess");
 
@@ -694,6 +700,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<bool>("PlatformEventsOnly")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("PLATFORMEVENTSONLY");
 
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)

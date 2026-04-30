@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
@@ -59,8 +59,26 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
             sub.MaxRetries = request.MaxRetries.Value;
         if (request.MaxConsecutiveFailures.HasValue)
             sub.MaxConsecutiveFailures = request.MaxConsecutiveFailures.Value;
-        if (request.IncludeChildren.HasValue)
-            sub.IncludeChildren = request.IncludeChildren.Value;
+
+        if (request.Scope is not null)
+        {
+            var scope = request.Scope.ToLowerInvariant() switch
+            {
+                "platform_only" => Core.Domain.Enums.WebhookScope.PlatformOnly,
+                "all_tenants" => Core.Domain.Enums.WebhookScope.AllTenants,
+                "tenant_with_children" => Core.Domain.Enums.WebhookScope.TenantWithChildren,
+                _ => Core.Domain.Enums.WebhookScope.TenantOnly
+            };
+
+            // Validate scope permissions
+            if (_currentUser.TenantId is null && scope != Core.Domain.Enums.WebhookScope.PlatformOnly && scope != Core.Domain.Enums.WebhookScope.AllTenants)
+                return Result.Failure(new Error("Webhook.InvalidScope", "System admins can only update to platform or all-tenants webhooks."));
+
+            if (_currentUser.TenantId is not null && scope != Core.Domain.Enums.WebhookScope.TenantOnly && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren)
+                return Result.Failure(new Error("Webhook.InvalidScope", "Tenant admins can only update to tenant-scoped webhooks."));
+
+            sub.Scope = scope;
+        }
 
         await _repo.UpdateAsync(sub, ct);
         await _uow.SaveChangesAsync(ct);

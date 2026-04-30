@@ -1865,6 +1865,112 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.ToTable("TenantFeatureOverrides", (string)null);
                 });
 
+            modelBuilder.Entity("Entitlements.Domain.Entities.TenantPaymentGateway", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("DisplayLabel")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("DISPLAYLABEL");
+
+                    b.Property<string>("EncryptedApiKey")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ENCRYPTEDAPIKEY");
+
+                    b.Property<string>("EncryptedSecretKey")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ENCRYPTEDSECRETKEY");
+
+                    b.Property<string>("EncryptedWebhookSecret")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ENCRYPTEDWEBHOOKSECRET");
+
+                    b.Property<int>("Gateway")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("GATEWAY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDEFAULT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISENABLED");
+
+                    b.Property<bool>("IsTestMode")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISTESTMODE");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISVERIFIED");
+
+                    b.Property<DateTime?>("LastVerifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LASTVERIFIEDAT");
+
+                    b.Property<string>("MerchantId")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("MERCHANTID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Gateway")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = 0");
+
+                    b.ToTable("TenantPaymentGateways", (string)null);
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.TenantPlan", b =>
                 {
                     b.Property<Guid>("Id")

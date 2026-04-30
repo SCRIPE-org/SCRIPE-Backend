@@ -217,7 +217,8 @@ public class PaymobPaymentGateway : IPaymentGateway
             };
 
             var concatenated = string.Join("", hmacFields);
-            var computedHmac = ComputeHmacSha512(concatenated, _settings.HmacSecret);
+            var hmacSecret = _client.GetHmac();
+            var computedHmac = ComputeHmacSha512(concatenated, hmacSecret);
 
             if (!string.Equals(computedHmac, signatureHeader, StringComparison.OrdinalIgnoreCase))
             {
@@ -343,6 +344,24 @@ public class PaymobPaymentGateway : IPaymentGateway
         using var hmac = new HMACSHA512(Encoding.UTF8.GetBytes(secret));
         var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(data));
         return Convert.ToHexStringLower(hash);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> VerifyConnectionAsync(CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        try
+        {
+            // Merely attempting to get an auth token validates the API key
+            await _client.GetAuthTokenAsync(ct);
+            return true;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Paymob connection verification failed: {Message}", ex.Message);
+            return false;
+        }
     }
 
     private void ValidateCurrency(string currency)

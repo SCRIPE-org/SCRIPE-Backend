@@ -1,6 +1,7 @@
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Messaging;
+using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -31,6 +32,8 @@ public sealed class ProcessPayPalWebhookCommandHandler : ICommandHandler<Process
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IPublisher _publisher;
     private readonly IFeatureCache _featureCache;
+    private readonly ITenantPaymentGatewayContext _tenantGatewayContext;
+    private readonly IIdEncryptionService _encryptionService;
     private readonly ILogger<ProcessPayPalWebhookCommandHandler> _logger;
 
     public ProcessPayPalWebhookCommandHandler(
@@ -41,6 +44,8 @@ public sealed class ProcessPayPalWebhookCommandHandler : ICommandHandler<Process
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         IFeatureCache featureCache,
+        ITenantPaymentGatewayContext tenantGatewayContext,
+        IIdEncryptionService encryptionService,
         ILogger<ProcessPayPalWebhookCommandHandler> logger)
     {
         _services = services;
@@ -50,15 +55,49 @@ public sealed class ProcessPayPalWebhookCommandHandler : ICommandHandler<Process
         _unitOfWork = unitOfWork;
         _publisher = publisher;
         _featureCache = featureCache;
+        _tenantGatewayContext = tenantGatewayContext;
+        _encryptionService = encryptionService;
         _logger = logger;
     }
 
     public async Task<Result> Handle(ProcessPayPalWebhookCommand request, CancellationToken ct)
     {
-        // Step 1: Verify webhook signature via PayPal API
+        // Step 0: Extract tenantId from PayPal custom_id for tenant-scoped verification.
+        //         PayPal supports custom_id in orders and subscriptions — we embed tenantId there.
+        var tenantId = ExtractTenantIdFromPayPalPayload(request.Payload);
+        if (tenantId.HasValue)
+        {
+            var tenantGatewayRepo = _services.GetService<ITenantPaymentGatewayRepository>();
+            if (tenantGatewayRepo is not null)
+            {
+                var tenantGateways = await tenantGatewayRepo.GetByTenantAsync(tenantId.Value, ct);
+                var paypalGateway = tenantGateways.FirstOrDefault(g =>
+                    g.Gateway == PaymentGatewayType.PayPal && g.IsEnabled);
+                if (paypalGateway is not null)
+                {
+                    var apiKey = !string.IsNullOrEmpty(paypalGateway.EncryptedApiKey)
+                        ? _encryptionService.DecryptString(paypalGateway.EncryptedApiKey) : "";
+                    var secretKey = !string.IsNullOrEmpty(paypalGateway.EncryptedSecretKey)
+                        ? _encryptionService.DecryptString(paypalGateway.EncryptedSecretKey) : "";
+                    var webhookId = !string.IsNullOrEmpty(paypalGateway.EncryptedWebhookSecret)
+                        ? _encryptionService.DecryptString(paypalGateway.EncryptedWebhookSecret) : "";
+
+                    _tenantGatewayContext.SetOverride(
+                        paypalGateway.Gateway, apiKey, secretKey, webhookId);
+                    _logger.LogInformation(
+                        "PayPal webhook: Using tenant-scoped credentials for Tenant {TenantId}",
+                        tenantId.Value);
+                }
+            }
+        }
+
+        // Step 1: Verify webhook signature via PayPal API (uses tenant override if set)
         var gateway = _services.GetRequiredKeyedService<IPaymentGateway>("PayPal");
         var verification = await gateway.VerifyWebhookAsync(
             request.Payload, request.SignatureHeaders, ct);
+
+        // Clean up tenant context after verification
+        _tenantGatewayContext.Clear();
 
         if (!verification.IsValid)
         {
@@ -255,6 +294,61 @@ public sealed class ProcessPayPalWebhookCommandHandler : ICommandHandler<Process
         if (evt.Metadata.TryGetValue("merchant_order_id", out var merchantOrderId) &&
             Guid.TryParse(merchantOrderId, out var subId2))
             return subId2;
+
+        return null;
+    }
+
+    /// <summary>
+    /// Extracts tenantId from PayPal webhook payload.
+    /// PayPal supports custom_id on orders and subscriptions.
+    /// Format: "{subscriptionId}:{tenantId}" or a direct GUID in custom_id.
+    /// </summary>
+    private static Guid? ExtractTenantIdFromPayPalPayload(string payload)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(payload);
+            var root = doc.RootElement;
+
+            // PayPal: resource.custom_id
+            if (root.TryGetProperty("resource", out var resource) &&
+                resource.TryGetProperty("custom_id", out var customId))
+            {
+                var customIdStr = customId.GetString() ?? "";
+                // Format: "{subscriptionId}:{tenantId}"
+                var separatorIdx = customIdStr.LastIndexOf(':');
+                if (separatorIdx > 0)
+                {
+                    var candidate = customIdStr[(separatorIdx + 1)..];
+                    if (Guid.TryParse(candidate, out var tid)) return tid;
+                }
+                // Direct tenantId
+                if (Guid.TryParse(customIdStr, out var directTid)) return directTid;
+            }
+
+            // PayPal: resource.purchase_units[0].custom_id
+            if (root.TryGetProperty("resource", out var res2) &&
+                res2.TryGetProperty("purchase_units", out var units) &&
+                units.GetArrayLength() > 0)
+            {
+                var firstUnit = units[0];
+                if (firstUnit.TryGetProperty("custom_id", out var puCustomId))
+                {
+                    var puStr = puCustomId.GetString() ?? "";
+                    var separatorIdx = puStr.LastIndexOf(':');
+                    if (separatorIdx > 0)
+                    {
+                        var candidate = puStr[(separatorIdx + 1)..];
+                        if (Guid.TryParse(candidate, out var tid)) return tid;
+                    }
+                    if (Guid.TryParse(puStr, out var directTid)) return directTid;
+                }
+            }
+        }
+        catch
+        {
+            // Not critical — fall back to platform-level verification
+        }
 
         return null;
     }

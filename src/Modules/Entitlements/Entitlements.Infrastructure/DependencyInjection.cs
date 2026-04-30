@@ -70,8 +70,9 @@ public static class DependencyInjection
         services.AddScoped<ITenantFeatureDefinitionRepository, TenantFeatureDefinitionRepository>();
         services.AddScoped<ITenantPlanPromotionRepository, TenantPlanPromotionRepository>();
 
-        // ── Stripe Connect ──
+        // ── Stripe Connect & Tenant Gateways ──
         services.AddScoped<ITenantStripeAccountRepository, TenantStripeAccountRepository>();
+        services.AddScoped<ITenantPaymentGatewayRepository, TenantPaymentGatewayRepository>();
         services.AddScoped<IPlatformCommissionRepository, PlatformCommissionRepository>();
         services.AddScoped<IConnectPlatformSettingsRepository, ConnectPlatformSettingsRepository>();
 
@@ -172,6 +173,7 @@ public static class DependencyInjection
 
         // Multi-gateway resolver
         services.AddScoped<IPaymentGatewayResolver, PaymentGatewayResolver>();
+        services.AddScoped<ITenantPaymentGatewayContext, TenantPaymentGatewayContext>();
 
         // Backward compatibility: single IPaymentGateway resolves to the default gateway
         services.AddScoped<IPaymentGateway>(sp =>

@@ -616,6 +616,7 @@ public class WebhookDeliveryLogConfiguration : IEntityTypeConfiguration<Core.Dom
         builder.HasIndex(x => new { x.Status, x.NextRetryAt });
         builder.HasIndex(x => x.SubscriptionId);
         builder.HasIndex(x => x.EventDeliveryId);
+        builder.HasIndex(x => x.EventTenantId);
         builder.HasIndex(x => x.CreatedAt);
         builder.HasIndex(x => new { x.SubscriptionId, x.CreatedAt });
 

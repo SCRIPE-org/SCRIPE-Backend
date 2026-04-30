@@ -113,7 +113,7 @@ public class WebhooksController : ControllerBase
                 request.Url,
                 request.Description,
                 request.Events,
-                request.IncludeChildren,
+                request.Scope,
                 request.MaxRetries,
                 request.MaxConsecutiveFailures
             )
@@ -140,7 +140,7 @@ public class WebhooksController : ControllerBase
                 request.Url,
                 request.Description,
                 request.Events,
-                request.IncludeChildren,
+                request.Scope,
                 request.MaxRetries,
                 request.MaxConsecutiveFailures
             )

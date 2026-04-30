@@ -1,0 +1,120 @@
+using Core.Application.Abstractions;
+using Core.Domain.Enums;
+using Asp.Versioning;
+using Entitlements.Application.Commands.Billing;
+using Entitlements.Application.DTOs.Billing;
+using Entitlements.Application.Queries.Billing;
+using Core.Application.Authorization;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace Host.API.Controllers.Entitlements;
+
+/// <summary>
+/// Manages tenant-specific payment gateway configurations.
+/// Tenant admins can configure their own Stripe, PayPal, or Paymob credentials.
+///
+/// SECURITY:
+/// - [AdminOnly] ensures only admin-level users (tenant admins) can access
+/// - Per-endpoint permission checks match seeded permissions
+/// - TenantId resolved from JWT — no cross-tenant access possible
+/// - Encrypted credentials are NEVER returned in responses
+/// </summary>
+[ApiController]
+[Route("api/v{version:apiVersion}/tenant-gateways")]
+[ApiVersion("1.0")]
+[Authorize]
+[AdminOnly]
+[EnableRateLimiting("per-user")]
+public class TenantPaymentGatewaysController : ControllerBase
+{
+    private readonly ISender _mediator;
+    private readonly ICurrentUser _currentUser;
+
+    public TenantPaymentGatewaysController(ISender mediator, ICurrentUser currentUser)
+    {
+        _mediator = mediator;
+        _currentUser = currentUser;
+    }
+
+    /// <summary>
+    /// Lists all configured payment gateways for the current tenant.
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("tenant_payment_gateways.view")]
+    public async Task<IActionResult> GetMyGateways(CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId
+            ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
+        var result = await _mediator.Send(new GetTenantGatewaysQuery(tenantId), ct);
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Configures or updates a payment gateway for the current tenant.
+    /// Credentials are AES-encrypted at rest.
+    /// </summary>
+    [HttpPost]
+    [PermissionRequired("tenant_payment_gateways.configure")]
+    public async Task<IActionResult> ConfigureGateway(
+        [FromBody] ConfigureTenantGatewayRequest request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId
+            ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
+        var command = new ConfigureTenantGatewayCommand(
+            tenantId,
+            request.GatewayType,
+            request.ApiKey,
+            request.SecretKey,
+            request.WebhookSecret,
+            request.MerchantId,
+            request.DisplayLabel,
+            request.IsTestMode);
+
+        var result = await _mediator.Send(command, ct);
+        if (result.IsFailure)
+            return BadRequest(new { error = result.Error });
+
+        return Ok(new { id = result.Value });
+    }
+
+    /// <summary>
+    /// Tests connectivity for a configured gateway by making a live API call.
+    /// </summary>
+    [HttpPost("{gatewayType}/verify")]
+    [PermissionRequired("tenant_payment_gateways.verify")]
+    public async Task<IActionResult> VerifyGateway(
+        PaymentGatewayType gatewayType, CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId
+            ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
+        var command = new VerifyTenantGatewayCommand(tenantId, gatewayType);
+
+        var result = await _mediator.Send(command, ct);
+        if (result.IsFailure)
+            return BadRequest(new { error = result.Error });
+
+        return Ok(new { isVerified = result.Value });
+    }
+
+    /// <summary>
+    /// Removes a configured gateway and purges its encrypted credentials.
+    /// </summary>
+    [HttpDelete("{gatewayType}")]
+    [PermissionRequired("tenant_payment_gateways.remove")]
+    public async Task<IActionResult> RemoveGateway(
+        PaymentGatewayType gatewayType, CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId
+            ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
+        var command = new RemoveTenantGatewayCommand(tenantId, gatewayType);
+
+        var result = await _mediator.Send(command, ct);
+        if (result.IsFailure)
+            return BadRequest(new { error = result.Error });
+
+        return NoContent();
+    }
+}

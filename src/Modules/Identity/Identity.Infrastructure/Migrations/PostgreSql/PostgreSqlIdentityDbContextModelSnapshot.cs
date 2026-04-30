@@ -539,6 +539,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("event_delivery_id");
 
+                    b.Property<Guid?>("EventTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_tenant_id");
+
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -598,6 +602,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("EventDeliveryId");
+
+                    b.HasIndex("EventTenantId");
 
                     b.HasIndex("IsSuccess");
 
@@ -693,6 +699,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<bool>("PlatformEventsOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("platform_events_only");
 
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)

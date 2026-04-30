@@ -12,7 +12,6 @@ public sealed record WebhookSubscriptionResponse(
     string Scope,
     string? TenantId,
     string? TenantName,
-    bool IncludeChildren,
     string Url,
     string? Description,
     string[] Events,
@@ -40,7 +39,6 @@ public sealed record WebhookSubscriptionListItem(
     string Id,
     string Scope,
     string? TenantName,
-    bool IncludeChildren,
     string Url,
     string? Description,
     string[] Events,
@@ -188,7 +186,7 @@ public sealed record CreateWebhookRequest(
     string Url,
     string? Description,
     string[] Events,
-    bool IncludeChildren = false,
+    string Scope = "tenant_only",
     int MaxRetries = 3,
     int MaxConsecutiveFailures = 10
 );
@@ -200,7 +198,7 @@ public sealed record UpdateWebhookRequest(
     string? Url,
     string? Description,
     string[]? Events,
-    bool? IncludeChildren,
+    string? Scope,
     int? MaxRetries,
     int? MaxConsecutiveFailures
 );

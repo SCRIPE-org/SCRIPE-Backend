@@ -18,15 +18,25 @@ public class WebhookSubscription : AuditableEntity<Guid>
     public Guid? TenantId { get; set; }
 
     /// <summary>
-    /// When true AND TenantId is set, events from child tenants
-    /// (in the hierarchy) are also delivered. Ignored for System scope.
+    /// The scoping rule for this webhook subscription.
+    /// Replaces the legacy IncludeChildren and PlatformEventsOnly flags.
     /// </summary>
-    public bool IncludeChildren { get; set; }
+    public Core.Domain.Enums.WebhookScope Scope { get; set; } = Core.Domain.Enums.WebhookScope.TenantOnly;
 
     /// <summary>
-    /// System-level webhooks have no owning tenant — they receive ALL events.
+    /// Computed: Is this a system-scoped webhook?
     /// </summary>
     public bool IsSystemScope => TenantId is null;
+
+    /// <summary>
+    /// Computed: Does this webhook include child tenants?
+    /// </summary>
+    public bool IncludesChildren => Scope == Core.Domain.Enums.WebhookScope.TenantWithChildren;
+
+    /// <summary>
+    /// Computed: Is this webhook limited to platform events only?
+    /// </summary>
+    public bool IsPlatformOnly => Scope == Core.Domain.Enums.WebhookScope.PlatformOnly;
 
     // ─── Configuration ────────────────────────────────────────────────
 

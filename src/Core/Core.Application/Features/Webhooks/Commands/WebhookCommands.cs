@@ -12,7 +12,7 @@ public sealed record CreateWebhookSubscriptionCommand(
     string Url,
     string? Description,
     string[] Events,
-    bool IncludeChildren = false,
+    string Scope = "tenant_only",
     int MaxRetries = 3,
     int MaxConsecutiveFailures = 10
 ) : ICommand<WebhookSubscriptionResponse>, IRequireFeature, IInvalidatesCache
@@ -29,7 +29,7 @@ public sealed record UpdateWebhookSubscriptionCommand(
     string? Url,
     string? Description,
     string[]? Events,
-    bool? IncludeChildren,
+    string? Scope,
     int? MaxRetries,
     int? MaxConsecutiveFailures
 ) : ICommand, IInvalidatesCache

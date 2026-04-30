@@ -313,6 +313,21 @@ public static class MenuItemSeeder
             new()
             {
                 Id = Guid.NewGuid(),
+                Slug = "payment-gateways",
+                NameEn = "Payment Gateways",
+                NameAr = "بوابات الدفع",
+                Href = "/payment-gateways",
+                Icon = "CreditCard",
+                Order = 4,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "payment_gateways",
+                IsActive = true,
+                RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
                 Slug = "tenant-plans",
                 NameEn = "Tenant Plans",
                 NameAr = "خطط المستأجر",
@@ -428,6 +443,21 @@ public static class MenuItemSeeder
                 Resource = "analytics",
                 IsActive = true,
                 RequiresPlatformContext = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "my-payment-methods",
+                NameEn = "Payment Methods",
+                NameAr = "طرق الدفع",
+                Href = "/my-payment-methods",
+                Icon = "Wallet",
+                Order = 13,
+                ParentMenuItemId = entitlementsGroupId,
+                Resource = "tenant_payment_gateways",
+                IsActive = true,
+                RequiresTenantContext = true,
                 CreatedAt = DateTime.UtcNow,
             },
             //new()

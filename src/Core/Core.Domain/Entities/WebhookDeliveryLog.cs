@@ -29,6 +29,12 @@ public class WebhookDeliveryLog
     /// </summary>
     public Guid EventDeliveryId { get; set; }
 
+    /// <summary>
+    /// The tenant that this event was attributed to (the SUBJECT tenant, not the actor).
+    /// Null = platform-level event. Enables tenant-filtered delivery log queries.
+    /// </summary>
+    public Guid? EventTenantId { get; set; }
+
     // ─── Event Data ───────────────────────────────────────────────────
 
     /// <summary>

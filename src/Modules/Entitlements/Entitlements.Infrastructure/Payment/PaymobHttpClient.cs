@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Entitlements.Application.Abstractions;
+using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -16,6 +18,7 @@ public class PaymobHttpClient
 {
     private readonly HttpClient _http;
     private readonly PaymobSettings _settings;
+    private readonly ITenantPaymentGatewayContext _tenantContext;
     private readonly ILogger<PaymobHttpClient> _logger;
 
     private string? _authToken;
@@ -31,10 +34,12 @@ public class PaymobHttpClient
     public PaymobHttpClient(
         HttpClient http,
         IOptions<PaymobSettings> settings,
+        ITenantPaymentGatewayContext tenantContext,
         ILogger<PaymobHttpClient> logger)
     {
         _http = http;
         _settings = settings.Value;
+        _tenantContext = tenantContext;
         _logger = logger;
         _http.BaseAddress = new Uri(_settings.BaseUrl);
     }
@@ -92,7 +97,8 @@ public class PaymobHttpClient
 
             _logger.LogDebug("Acquiring Paymob auth token");
 
-            var authBody = new { api_key = _settings.ApiKey };
+            var apiKey = GetApiKey();
+            var authBody = new { api_key = apiKey };
             var content = new StringContent(
                 JsonSerializer.Serialize(authBody),
                 Encoding.UTF8,
@@ -131,4 +137,12 @@ public class PaymobHttpClient
                 null, response.StatusCode);
         }
     }
+
+    private string GetApiKey() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob 
+        ? _tenantContext.ClientId // For Paymob, ClientId stores the API Key
+        : _settings.ApiKey;
+
+    public string GetHmac() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob 
+        ? _tenantContext.SecretKey // For Paymob, SecretKey stores the HMAC
+        : _settings.HmacSecret;
 }
