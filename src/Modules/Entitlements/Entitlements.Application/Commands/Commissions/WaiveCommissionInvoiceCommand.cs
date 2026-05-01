@@ -16,7 +16,7 @@ public class WaiveCommissionInvoiceCommandHandler : ICommandHandler<WaiveCommiss
     private readonly IEntitlementsUnitOfWork _unitOfWork;
 
     public WaiveCommissionInvoiceCommandHandler(
-        ICommissionInvoiceRepository repository, 
+        ICommissionInvoiceRepository repository,
         ICommissionLedgerRepository ledgerRepo,
         IEntitlementsUnitOfWork unitOfWork)
     {

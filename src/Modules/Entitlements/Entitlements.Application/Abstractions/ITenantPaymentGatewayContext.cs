@@ -38,7 +38,7 @@ public interface ITenantPaymentGatewayContext
     /// Sets the override credentials for the current request context.
     /// </summary>
     void SetOverride(PaymentGatewayType type, string clientId, string secretKey, string webhookId);
-    
+
     /// <summary>
     /// Clears any active overrides.
     /// </summary>

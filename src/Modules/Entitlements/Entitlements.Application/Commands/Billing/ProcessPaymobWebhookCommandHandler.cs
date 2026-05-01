@@ -38,9 +38,19 @@ public sealed class ProcessPaymobWebhookCommandHandler : ICommandHandler<Process
     // Currency precision map — Paymob sends amount_cents but precision varies by currency
     private static readonly Dictionary<string, int> CurrencyDecimals = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["EGP"] = 2, ["SAR"] = 2, ["AED"] = 2, ["USD"] = 2, ["EUR"] = 2,
-        ["GBP"] = 2, ["QAR"] = 2, ["BHD"] = 3, ["KWD"] = 3, ["OMR"] = 3, ["JOD"] = 3,
-        ["JPY"] = 0, ["KRW"] = 0,
+        ["EGP"] = 2,
+        ["SAR"] = 2,
+        ["AED"] = 2,
+        ["USD"] = 2,
+        ["EUR"] = 2,
+        ["GBP"] = 2,
+        ["QAR"] = 2,
+        ["BHD"] = 3,
+        ["KWD"] = 3,
+        ["OMR"] = 3,
+        ["JOD"] = 3,
+        ["JPY"] = 0,
+        ["KRW"] = 0,
     };
 
     private readonly IServiceProvider _services;

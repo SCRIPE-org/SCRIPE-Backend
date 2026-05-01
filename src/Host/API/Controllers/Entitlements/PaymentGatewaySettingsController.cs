@@ -36,21 +36,21 @@ public class PaymentGatewaySettingsController : ControllerBase
     [HttpGet]
     public IActionResult GetGateways()
     {
-        var enabled        = _resolver.GetEnabledGateways();
+        var enabled = _resolver.GetEnabledGateways();
         var defaultGateway = _resolver.DefaultGatewayType;
 
         var gateways = Enum.GetValues<PaymentGatewayType>()
             .Where(g => g != PaymentGatewayType.Manual) // Manual is internal-only
             .Select(g => new GatewayStatusDto
             {
-                Gateway            = g.ToString(),
-                Enabled            = enabled.Contains(g),
-                IsDefault          = g == defaultGateway,
-                SupportsRecurring  = g != PaymentGatewayType.Paymob,
+                Gateway = g.ToString(),
+                Enabled = enabled.Contains(g),
+                IsDefault = g == defaultGateway,
+                SupportsRecurring = g != PaymentGatewayType.Paymob,
                 SupportsBillingPortal = g == PaymentGatewayType.Stripe,
-                SupportedFeatures  = GetFeaturesForGateway(g),
-                RequiresApiKeys    = true,
-                RegionNote         = GetRegionNote(g),
+                SupportedFeatures = GetFeaturesForGateway(g),
+                RequiresApiKeys = true,
+                RegionNote = GetRegionNote(g),
             })
             .ToList();
 
@@ -74,14 +74,14 @@ public class PaymentGatewaySettingsController : ControllerBase
 
         return Ok(new GatewayStatusDto
         {
-            Gateway               = gatewayType.ToString(),
-            Enabled               = isEnabled,
-            IsDefault             = gatewayType == _resolver.DefaultGatewayType,
-            SupportsRecurring     = gatewayType != PaymentGatewayType.Paymob,
+            Gateway = gatewayType.ToString(),
+            Enabled = isEnabled,
+            IsDefault = gatewayType == _resolver.DefaultGatewayType,
+            SupportsRecurring = gatewayType != PaymentGatewayType.Paymob,
             SupportsBillingPortal = gatewayType == PaymentGatewayType.Stripe,
-            SupportedFeatures     = GetFeaturesForGateway(gatewayType),
-            RequiresApiKeys       = true,
-            RegionNote            = GetRegionNote(gatewayType),
+            SupportedFeatures = GetFeaturesForGateway(gatewayType),
+            RequiresApiKeys = true,
+            RegionNote = GetRegionNote(gatewayType),
         });
     }
 
@@ -101,7 +101,7 @@ public class PaymentGatewaySettingsController : ControllerBase
             return BadRequest(new
             {
                 success = false,
-                error   = $"Gateway '{gateway}' is not enabled. " +
+                error = $"Gateway '{gateway}' is not enabled. " +
                           $"Set '{gateway}:Enabled' to true in appsettings.json and configure API credentials.",
             });
         }
@@ -126,7 +126,7 @@ public class PaymentGatewaySettingsController : ControllerBase
             {
                 success = false,
                 gateway,
-                error   = $"Gateway '{gateway}' responded but credentials appear invalid. " +
+                error = $"Gateway '{gateway}' responded but credentials appear invalid. " +
                           "Check your ClientId/ClientSecret/ApiKey in appsettings.json.",
             });
         }
@@ -142,7 +142,7 @@ public class PaymentGatewaySettingsController : ControllerBase
             {
                 success = false,
                 gateway,
-                error   = $"Network error while contacting {gateway} API: {ex.Message}",
+                error = $"Network error while contacting {gateway} API: {ex.Message}",
             });
         }
         catch (Exception ex)
@@ -151,7 +151,7 @@ public class PaymentGatewaySettingsController : ControllerBase
             {
                 success = false,
                 gateway,
-                error   = $"Unexpected error testing {gateway} connection: {ex.Message}",
+                error = $"Unexpected error testing {gateway} connection: {ex.Message}",
             });
         }
     }
@@ -196,20 +196,20 @@ public class PaymentGatewaySettingsController : ControllerBase
         // We return the configuration key the operator must change.
         var configKey = gatewayType switch
         {
-            PaymentGatewayType.PayPal  => "PaymentGateways:PayPalEnabled + PayPal:Enabled",
-            PaymentGatewayType.Paymob  => "PaymentGateways:PaymobEnabled + Paymob:Enabled",
-            PaymentGatewayType.Stripe  => "Stripe:Enabled",
+            PaymentGatewayType.PayPal => "PaymentGateways:PayPalEnabled + PayPal:Enabled",
+            PaymentGatewayType.Paymob => "PaymentGateways:PaymobEnabled + Paymob:Enabled",
+            PaymentGatewayType.Stripe => "Stripe:Enabled",
             _ => $"{gateway}:Enabled",
         };
 
         return Ok(new
         {
-            success        = true,
+            success = true,
             gateway,
             requestedState = req.Enabled,
-            currentState   = currentlyEnabled,
+            currentState = currentlyEnabled,
             configKey,
-            message        = $"To {(req.Enabled ? "enable" : "disable")} '{gateway}', " +
+            message = $"To {(req.Enabled ? "enable" : "disable")} '{gateway}', " +
                              $"set '{configKey}' in appsettings.json and restart the application. " +
                              "Hot-reload support is planned for a future release.",
             actionRequired = "config_change",
@@ -236,9 +236,9 @@ public class PaymentGatewaySettingsController : ControllerBase
 
     private static string GetRegionNote(PaymentGatewayType gateway) => gateway switch
     {
-        PaymentGatewayType.Stripe  => "Global",
-        PaymentGatewayType.PayPal  => "Global",
-        PaymentGatewayType.Paymob  => "MENA (Egypt, Saudi Arabia, UAE, Pakistan)",
+        PaymentGatewayType.Stripe => "Global",
+        PaymentGatewayType.PayPal => "Global",
+        PaymentGatewayType.Paymob => "MENA (Egypt, Saudi Arabia, UAE, Pakistan)",
         _ => "Unknown",
     };
 }
@@ -250,12 +250,12 @@ public class ToggleGatewayRequest
 
 public class GatewayStatusDto
 {
-    public string   Gateway               { get; set; } = string.Empty;
-    public bool     Enabled               { get; set; }
-    public bool     IsDefault             { get; set; }
-    public bool     SupportsRecurring     { get; set; }
-    public bool     SupportsBillingPortal { get; set; }
-    public bool     RequiresApiKeys       { get; set; }
-    public string   RegionNote            { get; set; } = string.Empty;
-    public string[] SupportedFeatures     { get; set; } = [];
+    public string Gateway { get; set; } = string.Empty;
+    public bool Enabled { get; set; }
+    public bool IsDefault { get; set; }
+    public bool SupportsRecurring { get; set; }
+    public bool SupportsBillingPortal { get; set; }
+    public bool RequiresApiKeys { get; set; }
+    public string RegionNote { get; set; } = string.Empty;
+    public string[] SupportedFeatures { get; set; } = [];
 }

@@ -138,11 +138,11 @@ public class PaymobHttpClient
         }
     }
 
-    private string GetApiKey() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob 
+    private string GetApiKey() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob
         ? _tenantContext.ClientId // For Paymob, ClientId stores the API Key
         : _settings.ApiKey;
 
-    public string GetHmac() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob 
+    public string GetHmac() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob
         ? _tenantContext.SecretKey // For Paymob, SecretKey stores the HMAC
         : _settings.HmacSecret;
 }

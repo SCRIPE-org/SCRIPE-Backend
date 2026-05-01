@@ -44,22 +44,22 @@ public class VerifyTenantGatewayCommandHandler : ICommandHandler<VerifyTenantGat
         try
         {
             // Decrypt credentials
-            var decryptedApiKey = !string.IsNullOrEmpty(existingConfig.EncryptedApiKey) 
+            var decryptedApiKey = !string.IsNullOrEmpty(existingConfig.EncryptedApiKey)
                 ? _encryptionService.DecryptString(existingConfig.EncryptedApiKey) : string.Empty;
-            var decryptedSecretKey = !string.IsNullOrEmpty(existingConfig.EncryptedSecretKey) 
+            var decryptedSecretKey = !string.IsNullOrEmpty(existingConfig.EncryptedSecretKey)
                 ? _encryptionService.DecryptString(existingConfig.EncryptedSecretKey) : string.Empty;
-            var decryptedWebhookSecret = !string.IsNullOrEmpty(existingConfig.EncryptedWebhookSecret) 
+            var decryptedWebhookSecret = !string.IsNullOrEmpty(existingConfig.EncryptedWebhookSecret)
                 ? _encryptionService.DecryptString(existingConfig.EncryptedWebhookSecret) : string.Empty;
 
             // Set override for the current request scope
             _tenantGatewayContext.SetOverride(
-                existingConfig.Gateway, 
-                decryptedApiKey, 
-                decryptedSecretKey, 
+                existingConfig.Gateway,
+                decryptedApiKey,
+                decryptedSecretKey,
                 decryptedWebhookSecret);
 
             var gateway = _gatewayResolver.Resolve(existingConfig.Gateway);
-            
+
             var isVerified = await gateway.VerifyConnectionAsync(ct);
 
             if (isVerified)

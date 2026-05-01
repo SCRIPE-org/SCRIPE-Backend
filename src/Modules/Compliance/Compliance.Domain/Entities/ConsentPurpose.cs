@@ -43,7 +43,7 @@ public class ConsentPurpose : AuditableEntity<Guid>
     /// <summary>Display order in the consent UI.</summary>
     public int SortOrder { get; set; }
 
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     // Navigation
     public virtual RegulationProfile RegulationProfile { get; set; } = null!;

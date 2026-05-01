@@ -38,7 +38,7 @@ public class RetentionPolicy : AuditableEntity<Guid>
     /// </summary>
     public DateTime NextEvaluationAt { get; set; } = DateTime.UtcNow.AddDays(1);
 
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     // Navigation
     public virtual RegulationProfile RegulationProfile { get; set; } = null!;

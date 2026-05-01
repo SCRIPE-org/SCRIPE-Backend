@@ -91,10 +91,10 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
         if (tenantGatewayRepo is not null)
         {
             var tenantGateways = await tenantGatewayRepo.GetByTenantAsync(tenantId, ct);
-            
+
             // Prefer the gateway configured in their active subscription, otherwise use their first configured gateway
             PaymentGatewayType? preferredGateway = null;
-            
+
             var subscriptionRepo = _services.GetService<ISubscriptionRepository>();
             if (subscriptionRepo is not null)
             {
@@ -107,28 +107,28 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
             }
 
             // Find a matching configured gateway
-            var selectedConfig = preferredGateway.HasValue 
+            var selectedConfig = preferredGateway.HasValue
                 ? tenantGateways.FirstOrDefault(g => g.Gateway == preferredGateway.Value && g.IsEnabled)
                 : tenantGateways.FirstOrDefault(g => g.IsEnabled);
 
             if (selectedConfig is not null && IsEnabled(selectedConfig.Gateway))
             {
-                _logger.LogInformation("Using tenant-provided gateway credentials for {GatewayType} (Tenant: {TenantId})", 
+                _logger.LogInformation("Using tenant-provided gateway credentials for {GatewayType} (Tenant: {TenantId})",
                     selectedConfig.Gateway, tenantId);
 
                 // Decrypt credentials
-                var decryptedApiKey = !string.IsNullOrEmpty(selectedConfig.EncryptedApiKey) 
+                var decryptedApiKey = !string.IsNullOrEmpty(selectedConfig.EncryptedApiKey)
                     ? _encryptionService.DecryptString(selectedConfig.EncryptedApiKey) : string.Empty;
-                var decryptedSecretKey = !string.IsNullOrEmpty(selectedConfig.EncryptedSecretKey) 
+                var decryptedSecretKey = !string.IsNullOrEmpty(selectedConfig.EncryptedSecretKey)
                     ? _encryptionService.DecryptString(selectedConfig.EncryptedSecretKey) : string.Empty;
-                var decryptedWebhookSecret = !string.IsNullOrEmpty(selectedConfig.EncryptedWebhookSecret) 
+                var decryptedWebhookSecret = !string.IsNullOrEmpty(selectedConfig.EncryptedWebhookSecret)
                     ? _encryptionService.DecryptString(selectedConfig.EncryptedWebhookSecret) : string.Empty;
 
                 // Inject into the scoped context so HTTP clients can pick it up
                 _tenantGatewayContext.SetOverride(
-                    selectedConfig.Gateway, 
-                    decryptedApiKey, 
-                    decryptedSecretKey, 
+                    selectedConfig.Gateway,
+                    decryptedApiKey,
+                    decryptedSecretKey,
                     decryptedWebhookSecret);
 
                 return Resolve(selectedConfig.Gateway);

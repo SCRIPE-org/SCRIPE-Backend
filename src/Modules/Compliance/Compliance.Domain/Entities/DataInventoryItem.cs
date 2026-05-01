@@ -39,5 +39,5 @@ public class DataInventoryItem : AuditableEntity<Guid>
     [MaxLength(100)]
     public string LegalBasis { get; set; } = "contract";
 
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 }

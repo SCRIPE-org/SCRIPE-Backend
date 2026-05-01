@@ -89,7 +89,7 @@ public class CommissionInvoicesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> WaiveInvoice(
-        string id, 
+        string id,
         [FromBody] WaiveInvoiceRequest request,
         CancellationToken ct = default)
     {

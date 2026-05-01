@@ -170,6 +170,12 @@ public record RegulationCoverageResponse(
     int TenantsUsingCount
 );
 
+public record ComplianceDashboardExportResponse(
+    string? DownloadUrl,
+    DateTime ExpiresAt,
+    string Message
+);
+
 // ── Data Inventory ────────────────────────────────────────────────────────────
 
 public record DataInventoryItemResponse(

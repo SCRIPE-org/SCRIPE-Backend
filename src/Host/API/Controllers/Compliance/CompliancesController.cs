@@ -34,7 +34,8 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get all active regulation profiles (GDPR, CCPA, etc.)</summary>
     [HttpGet("regulations")]
-    [PermissionRequired("compliance.dashboard.view")]
+    [PermissionRequired("compliance_regulations.view")]
+    [ProducesResponseType(typeof(List<RegulationProfileResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRegulations(CancellationToken ct)
     {
         // TODO: wire GetRegulationsQuery
@@ -43,9 +44,11 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get regulation by ID including consent purposes.</summary>
     [HttpGet("regulations/{id}")]
-    [PermissionRequired("compliance.dashboard.view")]
+    [PermissionRequired("compliance_regulations.view")]
+    [ProducesResponseType(typeof(RegulationProfileResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRegulationById(string id, CancellationToken ct)
     {
+        // TODO: wire GetRegulationByIdQuery
         return Ok();
     }
 
@@ -53,7 +56,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Record a consent grant or withdrawal for the authenticated subject.</summary>
     [HttpPost("consent")]
-    [PermissionRequired("compliance.consent.manage")]
+    [PermissionRequired("compliance_consent.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RecordConsent(
         [FromBody] RecordConsentRequest request,
@@ -93,7 +96,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Admin: view a specific subject's full consent history.</summary>
     [HttpGet("consent/{subjectId}")]
-    [PermissionRequired("compliance.consent.view")]
+    [PermissionRequired("compliance_consent.view")]
     [ProducesResponseType(typeof(List<ConsentStatusResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSubjectConsent(Guid subjectId, CancellationToken ct)
     {
@@ -105,7 +108,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get consent analytics — opt-in rates per purpose.</summary>
     [HttpGet("consent/analytics")]
-    [PermissionRequired("compliance.consent.view")]
+    [PermissionRequired("compliance_consent.view_analytics")]
     [ProducesResponseType(typeof(ConsentAnalyticsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetConsentAnalytics(CancellationToken ct)
     {
@@ -118,7 +121,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Admin: submit a DSR on behalf of a data subject.</summary>
     [HttpPost("dsr")]
-    [PermissionRequired("compliance.dsr.manage")]
+    [PermissionRequired("compliance_dsr.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     public async Task<IActionResult> SubmitDsr(
         [FromBody] SubmitDsrRequest request,
@@ -168,7 +171,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get paginated list of DSRs with filters.</summary>
     [HttpGet("dsr")]
-    [PermissionRequired("compliance.dsr.view")]
+    [PermissionRequired("compliance_dsr.view")]
     [ProducesResponseType(typeof(PagedResult<DsrListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDsrList(
         [FromQuery] DsrStatus? status,
@@ -186,7 +189,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get full DSR detail including status history and module executions.</summary>
     [HttpGet("dsr/{id}")]
-    [PermissionRequired("compliance.dsr.view")]
+    [PermissionRequired("compliance_dsr.view")]
     [ProducesResponseType(typeof(DsrDetailResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDsrById(Guid id, CancellationToken ct)
     {
@@ -196,7 +199,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Admin: approve or reject a DSR.</summary>
     [HttpPut("dsr/{id}/review")]
-    [PermissionRequired("compliance.dsr.manage")]
+    [PermissionRequired("compliance_dsr.review")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ReviewDsr(Guid id, [FromBody] ReviewDsrRequest request, CancellationToken ct)
     {
@@ -207,7 +210,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Nuclear gate: confirm erasure with password + email code verification.</summary>
     [HttpPost("dsr/{id}/confirm-erasure")]
-    [PermissionRequired("compliance.dsr.manage")]
+    [PermissionRequired("compliance_dsr.execute")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ConfirmErasure(Guid id, CancellationToken ct)
     {
@@ -217,7 +220,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Download DSR export file via time-limited session-bound URL.</summary>
     [HttpGet("dsr/{id}/download")]
-    [PermissionRequired("compliance.dsr.view")]
+    [PermissionRequired("compliance_dsr.view")]
     public async Task<IActionResult> DownloadExport(Guid id, CancellationToken ct)
     {
         // TODO: validate signed URL, return redirect to encrypted file
@@ -226,7 +229,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Cancel a pending or approved DSR.</summary>
     [HttpPost("dsr/{id}/cancel")]
-    [PermissionRequired("compliance.dsr.manage")]
+    [PermissionRequired("compliance_dsr.cancel")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> CancelDsr(Guid id, [FromBody] string? reason, CancellationToken ct)
     {
@@ -238,7 +241,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get tenant's retention policies.</summary>
     [HttpGet("retention")]
-    [PermissionRequired("compliance.retention.view")]
+    [PermissionRequired("compliance_retention.view")]
     [ProducesResponseType(typeof(List<RetentionPolicyResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRetentionPolicies(CancellationToken ct)
     {
@@ -247,7 +250,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Update a retention policy (within guardrails).</summary>
     [HttpPut("retention")]
-    [PermissionRequired("compliance.retention.manage")]
+    [PermissionRequired("compliance_retention.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateRetentionPolicy(
         [FromBody] UpdateRetentionPolicyRequest request,
@@ -262,7 +265,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get retention job execution history.</summary>
     [HttpGet("retention/executions")]
-    [PermissionRequired("compliance.retention.view")]
+    [PermissionRequired("compliance_retention.view")]
     [ProducesResponseType(typeof(List<RetentionExecutionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRetentionExecutions(CancellationToken ct)
     {
@@ -273,7 +276,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get PII field registry across all modules.</summary>
     [HttpGet("data-inventory")]
-    [PermissionRequired("compliance.data_inventory.view")]
+    [PermissionRequired("compliance_data_inventory.view")]
     [ProducesResponseType(typeof(List<DataInventoryItemResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDataInventory(CancellationToken ct)
     {
@@ -284,7 +287,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get compliance dashboard KPIs.</summary>
     [HttpGet("dashboard")]
-    [PermissionRequired("compliance.dashboard.view")]
+    [PermissionRequired("compliance_dashboard.view")]
     [ProducesResponseType(typeof(ComplianceDashboardResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboard(CancellationToken ct)
     {
@@ -293,11 +296,25 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
+    /// <summary>Export a compliance dashboard summary (CSV/XLSX).</summary>
+    [HttpGet("dashboard/export")]
+    [PermissionRequired("compliance_dashboard.export")]
+    [ProducesResponseType(typeof(ComplianceDashboardExportResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportDashboard(CancellationToken ct)
+    {
+        // TODO: dispatch export query → generate file → return download session
+        return Ok(new ComplianceDashboardExportResponse(
+            DownloadUrl: null,
+            ExpiresAt: DateTime.UtcNow.AddMinutes(15),
+            Message: "Export generation queued. Download URL will be available shortly."
+        ));
+    }
+
     // ── Compliance Reports ───────────────────────────────────────────────────────
 
     /// <summary>List generated compliance reports.</summary>
     [HttpGet("reports")]
-    [PermissionRequired("compliance.reports.view")]
+    [PermissionRequired("compliance_reports.view")]
     [ProducesResponseType(typeof(List<ComplianceReportResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetReports(CancellationToken ct)
     {
@@ -306,7 +323,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Generate an on-demand compliance report (PDF).</summary>
     [HttpPost("reports/generate")]
-    [PermissionRequired("compliance.reports.generate")]
+    [PermissionRequired("compliance_reports.generate")]
     [ProducesResponseType(typeof(object), StatusCodes.Status202Accepted)]
     public async Task<IActionResult> GenerateReport([FromBody] GenerateReportRequest request, CancellationToken ct)
     {

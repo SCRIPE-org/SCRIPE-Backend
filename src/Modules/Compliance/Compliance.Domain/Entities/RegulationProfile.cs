@@ -39,7 +39,7 @@ public class RegulationProfile : AuditableEntity<Guid>
     public string? ReferenceUrl { get; set; }
 
     /// <summary>Whether this regulation profile is available for tenants to select.</summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     // Navigation
     public virtual ICollection<ConsentPurpose> Purposes { get; set; } = [];

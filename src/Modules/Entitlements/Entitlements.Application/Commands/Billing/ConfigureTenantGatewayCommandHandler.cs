@@ -53,26 +53,26 @@ public class ConfigureTenantGatewayCommandHandler : ICommandHandler<ConfigureTen
         if (existingConfig is not null)
         {
             _logger.LogInformation("Updating existing gateway {GatewayType} configuration for Tenant {TenantId}", request.GatewayType, request.TenantId);
-            
+
             existingConfig.EncryptedApiKey = encryptedApiKey;
             existingConfig.EncryptedSecretKey = encryptedSecretKey;
             existingConfig.EncryptedWebhookSecret = encryptedWebhookSecret;
             existingConfig.MerchantId = request.MerchantId;
             existingConfig.DisplayLabel = request.DisplayLabel;
             existingConfig.IsTestMode = request.IsTestMode;
-            
+
             // Need to re-verify since credentials changed
             existingConfig.IsVerified = false;
-            
+
             _repository.Update(existingConfig);
             await _uow.SaveChangesAsync(ct);
             return Result<Guid>.Success(existingConfig.Id);
         }
 
         _logger.LogInformation("Creating new gateway {GatewayType} configuration for Tenant {TenantId}", request.GatewayType, request.TenantId);
-        
+
         var isFirstConfig = existingConfigs.Count == 0;
-        
+
         var newConfig = new TenantPaymentGateway
         {
             TenantId = request.TenantId,

@@ -84,18 +84,18 @@ public sealed class WebhookService : IWebhookService
                 {
                     case WebhookScope.PlatformOnly:
                         return tenantId is null;
-                        
+
                     case WebhookScope.AllTenants:
                         return true;
-                        
+
                     case WebhookScope.TenantOnly:
                         return tenantId.HasValue && sub.TenantId == tenantId.Value;
-                        
+
                     case WebhookScope.TenantWithChildren:
                         if (!tenantId.HasValue) return false;
                         if (sub.TenantId == tenantId.Value) return true;
                         return true; // Verified in second pass below
-                        
+
                     default:
                         return false;
                 }

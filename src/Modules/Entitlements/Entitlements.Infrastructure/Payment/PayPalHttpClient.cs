@@ -130,7 +130,7 @@ public class PayPalHttpClient
 
             var clientId = GetClientId();
             var clientSecret = GetClientSecret();
-            
+
             var credentials = Convert.ToBase64String(
                 Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
 
@@ -176,15 +176,15 @@ public class PayPalHttpClient
         }
     }
 
-    private string GetClientId() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal 
-        ? _tenantContext.ClientId 
+    private string GetClientId() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
+        ? _tenantContext.ClientId
         : _settings.ClientId;
 
-    private string GetClientSecret() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal 
-        ? _tenantContext.SecretKey 
+    private string GetClientSecret() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
+        ? _tenantContext.SecretKey
         : _settings.ClientSecret;
 
-    private string GetWebhookId() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal 
-        ? _tenantContext.WebhookId 
+    private string GetWebhookId() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
+        ? _tenantContext.WebhookId
         : _settings.WebhookId;
 }

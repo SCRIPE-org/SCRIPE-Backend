@@ -19,7 +19,7 @@ public class DsrStatusHistory : Entity<Guid>
     public Guid? ChangedByAdminId { get; set; }
 
     [MaxLength(1000)]
-    public string? Notes { get; set; }
+    public new string? Notes { get; set; }
 
     public DateTime OccurredAt { get; set; } = DateTime.UtcNow;
 

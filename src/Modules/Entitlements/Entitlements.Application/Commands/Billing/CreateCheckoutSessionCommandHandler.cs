@@ -175,21 +175,21 @@ public sealed class CreateCheckoutSessionCommandHandler
 
         var checkoutRequest = new CheckoutRequest
         {
-            TenantId             = tenantId.Value,
-            EditionId            = editionId.Value,
-            EditionPriceId       = editionPriceId,
-            SubscriptionId       = subscription.Id,
-            EditionName          = subscription.Edition?.DisplayNameEn ?? "Subscription",
+            TenantId = tenantId.Value,
+            EditionId = editionId.Value,
+            EditionPriceId = editionPriceId,
+            SubscriptionId = subscription.Id,
+            EditionName = subscription.Edition?.DisplayNameEn ?? "Subscription",
             AmountInSmallestUnit = amountInSmallestUnit,
-            Currency             = currency.ToString().ToLowerInvariant(),
-            BillingInterval      = billingInterval,
-            CustomerEmail        = string.IsNullOrWhiteSpace(request.SendToEmail) ? null : request.SendToEmail.Trim(),
-            CustomerName         = request.TenantName ?? string.Empty,
-            GatewayCustomerId    = subscription.GatewayCustomerId,
-            PromotionCode        = request.PromoCode,
-            SuccessUrl           = request.SuccessUrl,
-            CancelUrl            = request.CancelUrl,
-            Metadata             = metadata
+            Currency = currency.ToString().ToLowerInvariant(),
+            BillingInterval = billingInterval,
+            CustomerEmail = string.IsNullOrWhiteSpace(request.SendToEmail) ? null : request.SendToEmail.Trim(),
+            CustomerName = request.TenantName ?? string.Empty,
+            GatewayCustomerId = subscription.GatewayCustomerId,
+            PromotionCode = request.PromoCode,
+            SuccessUrl = request.SuccessUrl,
+            CancelUrl = request.CancelUrl,
+            Metadata = metadata
         };
 
 

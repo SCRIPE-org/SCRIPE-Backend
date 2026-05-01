@@ -313,10 +313,10 @@ public class PayPalPaymentGateway : IPaymentGateway
         var interval = request.BillingInterval.ToUpperInvariant() switch
         {
             "MONTH" or "MONTHLY" => "MONTH",
-            "YEAR"  or "YEARLY"  => "YEAR",
-            "WEEK"  or "WEEKLY"  => "WEEK",
-            "DAY"   or "DAILY"   => "DAY",
-            _                    => "MONTH",
+            "YEAR" or "YEARLY" => "YEAR",
+            "WEEK" or "WEEKLY" => "WEEK",
+            "DAY" or "DAILY" => "DAY",
+            _ => "MONTH",
         };
 
         var amountDecimal = request.AmountInSmallestUnit / 100m;
@@ -349,19 +349,19 @@ public class PayPalPaymentGateway : IPaymentGateway
             // Step 1: Create a product (once per edition name)
             var productBody = new
             {
-                name        = request.EditionName,
+                name = request.EditionName,
                 description = $"{request.EditionName} Subscription",
-                type        = "SERVICE",
-                category    = "SOFTWARE",
+                type = "SERVICE",
+                category = "SOFTWARE",
             };
-            var product   = await _client.PostAsync<JsonElement>("/v1/catalogs/products", productBody, ct);
+            var product = await _client.PostAsync<JsonElement>("/v1/catalogs/products", productBody, ct);
             var productId = product.GetProperty("id").GetString()!;
 
             // Step 2: Create a billing plan
             var planBody = new
             {
-                product_id     = productId,
-                name           = $"{request.EditionName} — {interval}LY Plan",
+                product_id = productId,
+                name = $"{request.EditionName} — {interval}LY Plan",
                 billing_cycles = new[]
                 {
                     new
@@ -382,25 +382,25 @@ public class PayPalPaymentGateway : IPaymentGateway
                 },
                 payment_preferences = new
                 {
-                    auto_bill_outstanding   = true,
+                    auto_bill_outstanding = true,
                     payment_failure_threshold = 3,
                 },
             };
             var plan = await _client.PostAsync<JsonElement>("/v1/billing/plans", planBody, ct);
-            planId   = plan.GetProperty("id").GetString()!;
+            planId = plan.GetProperty("id").GetString()!;
 
             // Step 3: Persist the mapping so future checkouts reuse these IDs
             if (request.EditionPriceId != Guid.Empty)
             {
                 var mapping = new GatewayPriceMapping
                 {
-                    Id              = Guid.NewGuid(),
-                    EditionPriceId  = request.EditionPriceId,
-                    Gateway         = PaymentGatewayType.PayPal,
-                    GatewayPlanId   = planId,
+                    Id = Guid.NewGuid(),
+                    EditionPriceId = request.EditionPriceId,
+                    Gateway = PaymentGatewayType.PayPal,
+                    GatewayPlanId = planId,
                     GatewayProductId = productId,
-                    IsActive        = true,
-                    LastVerifiedAt  = DateTime.UtcNow,
+                    IsActive = true,
+                    LastVerifiedAt = DateTime.UtcNow,
                 };
                 await _priceMapping.AddAsync(mapping, ct);
                 await _uow.SaveChangesAsync(ct);
@@ -414,12 +414,12 @@ public class PayPalPaymentGateway : IPaymentGateway
         // Step 4: Create a subscription with the plan (always a new subscription per checkout)
         var subBody = new
         {
-            plan_id     = planId,
-            custom_id   = request.SubscriptionId.ToString(),
+            plan_id = planId,
+            custom_id = request.SubscriptionId.ToString(),
             application_context = new
             {
                 brand_name = "NEXORA",
-                locale     = "en-US",
+                locale = "en-US",
                 user_action = "SUBSCRIBE_NOW",
                 return_url = !string.IsNullOrEmpty(request.SuccessUrl)
                     ? request.SuccessUrl : _settings.SuccessUrl,
@@ -427,9 +427,9 @@ public class PayPalPaymentGateway : IPaymentGateway
                     ? request.CancelUrl : _settings.CancelUrl,
             },
         };
-        var subscription  = await _client.PostAsync<JsonElement>("/v1/billing/subscriptions", subBody, ct);
-        var subId         = subscription.GetProperty("id").GetString() ?? string.Empty;
-        var approvalLink  = GetLinkFromResponse(subscription, "approve") ?? string.Empty;
+        var subscription = await _client.PostAsync<JsonElement>("/v1/billing/subscriptions", subBody, ct);
+        var subId = subscription.GetProperty("id").GetString() ?? string.Empty;
+        var approvalLink = GetLinkFromResponse(subscription, "approve") ?? string.Empty;
 
         _logger.LogInformation(
             "PayPal subscription created: {SubId} for Subscription {SubscriptionId} (cachedPlan: {IsCached})",
@@ -437,8 +437,8 @@ public class PayPalPaymentGateway : IPaymentGateway
 
         return new CheckoutSessionResult
         {
-            SessionId         = subId,
-            Url               = approvalLink,
+            SessionId = subId,
+            Url = approvalLink,
             GatewayCustomerId = null, // Set after approval webhook
         };
     }
