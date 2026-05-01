@@ -273,6 +273,16 @@ public static class DependencyInjection
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
 
 
+        // ── Compliance: Cross-module DSR providers (Phase 14) ───────────────────────
+        // Registered as IEnumerable<T> — Compliance DsrExecutionJob resolves all providers.
+        // New modules implementing these interfaces just register here.
+        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider,
+            Identity.Infrastructure.Compliance.IdentityUserDataProvider>();
+        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataAnonymizer,
+            Identity.Infrastructure.Compliance.IdentityUserDataAnonymizer>();
+        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataRestrictor,
+            Identity.Infrastructure.Compliance.IdentityUserDataRestrictor>();
+
         // Register Demo Data Seeder (realistic multi-tenant demo environment)
         services.AddScoped<Services.DemoDataSeeder>();
 

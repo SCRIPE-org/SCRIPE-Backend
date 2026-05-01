@@ -1793,6 +1793,197 @@ public static class PermissionSeeder
                 "Entitlements",
                 requiredFeature: "Entitlements.StripeConnect.Enabled"
             ),
+            // ═══ COMPLIANCE MODULE PERMISSIONS ═══
+
+            // ── Compliance Dashboard ──
+            P(
+                "compliance_dashboard",
+                "view",
+                "View the compliance overview dashboard with metrics and status.",
+                "عرض لوحة الامتثال العامة بمقاييس الحالة.",
+                "Compliance",
+                "View Compliance Dashboard",
+                "عرض لوحة الامتثال",
+                "Compliance",
+                requiredFeature: "Compliance.Enabled"
+            ),
+            P(
+                "compliance_dashboard",
+                "export",
+                "Export compliance data and reports from the dashboard.",
+                "تصدير بيانات الامتثال والتقارير من لوحة التحكم.",
+                "Compliance",
+                "Export Compliance Data",
+                "تصدير بيانات الامتثال",
+                "Compliance",
+                requiredFeature: "Compliance.Reports.Enabled"
+            ),
+
+            // ── Regulation Profiles ──
+            P(
+                "compliance_regulations",
+                "view",
+                "View regulation profiles (GDPR, CCPA, HIPAA, etc.).",
+                "عرض ملفات اللوائح (GDPR، CCPA، HIPAA وغيرها).",
+                "Compliance",
+                "View Regulation Profiles",
+                "عرض ملفات اللوائح",
+                "Compliance",
+                requiredFeature: "Compliance.Enabled"
+            ),
+
+            // ── Consent Management ──
+            P(
+                "compliance_consent",
+                "view",
+                "View consent records and consent audit history.",
+                "عرض سجلات الموافقة وسجل التدقيق.",
+                "Compliance",
+                "View Consent Records",
+                "عرض سجلات الموافقة",
+                "Compliance",
+                requiredFeature: "Compliance.ConsentManagement.Enabled"
+            ),
+            P(
+                "compliance_consent",
+                "manage",
+                "Create and manage consent records and privacy settings.",
+                "إنشاء وإدارة سجلات الموافقة وإعدادات الخصوصية.",
+                "Compliance",
+                "Manage Consent",
+                "إدارة الموافقة",
+                "Compliance",
+                requiredFeature: "Compliance.ConsentManagement.Enabled"
+            ),
+            P(
+                "compliance_consent",
+                "view_analytics",
+                "View consent analytics, opt-in rates, and trends.",
+                "عرض تحليلات الموافقة ومعدلات الاشتراك والاتجاهات.",
+                "Compliance",
+                "View Consent Analytics",
+                "عرض تحليلات الموافقة",
+                "Compliance",
+                requiredFeature: "Compliance.ConsentManagement.Enabled"
+            ),
+
+            // ── Data Subject Requests (DSR) ──
+            P(
+                "compliance_dsr",
+                "view",
+                "View data subject requests and their current status.",
+                "عرض طلبات أصحاب البيانات وحالتها الحالية.",
+                "Compliance",
+                "View Data Subject Requests",
+                "عرض طلبات أصحاب البيانات",
+                "Compliance",
+                requiredFeature: "Compliance.Dsr.Enabled"
+            ),
+            P(
+                "compliance_dsr",
+                "create",
+                "Submit new data subject access/erasure/portability requests.",
+                "تقديم طلبات جديدة للوصول إلى البيانات أو محوها أو نقلها.",
+                "Compliance",
+                "Submit Data Subject Request",
+                "تقديم طلب صاحب البيانات",
+                "Compliance",
+                requiredFeature: "Compliance.Dsr.Enabled"
+            ),
+            P(
+                "compliance_dsr",
+                "review",
+                "Review and approve/reject data subject requests.",
+                "مراجعة طلبات أصحاب البيانات والموافقة عليها أو رفضها.",
+                "Compliance",
+                "Review Data Subject Requests",
+                "مراجعة طلبات أصحاب البيانات",
+                "Compliance",
+                requiredFeature: "Compliance.Dsr.Enabled"
+            ),
+            P(
+                "compliance_dsr",
+                "execute",
+                "Execute approved DSRs — trigger data erasure or export operations.",
+                "تنفيذ طلبات DSR المعتمدة — تشغيل عمليات محو البيانات أو تصديرها.",
+                "Compliance",
+                "Execute Data Subject Request",
+                "تنفيذ طلب صاحب البيانات",
+                "Compliance",
+                requiredFeature: "Compliance.Dsr.Enabled"
+            ),
+            P(
+                "compliance_dsr",
+                "cancel",
+                "Cancel pending data subject requests.",
+                "إلغاء طلبات أصحاب البيانات المعلقة.",
+                "Compliance",
+                "Cancel Data Subject Request",
+                "إلغاء طلب صاحب البيانات",
+                "Compliance",
+                requiredFeature: "Compliance.Dsr.Enabled"
+            ),
+
+            // ── Retention Policies ──
+            P(
+                "compliance_retention",
+                "view",
+                "View data retention policies and execution history.",
+                "عرض سياسات الاحتفاظ بالبيانات وسجل التنفيذ.",
+                "Compliance",
+                "View Retention Policies",
+                "عرض سياسات الاحتفاظ بالبيانات",
+                "Compliance",
+                requiredFeature: "Compliance.Retention.Enabled"
+            ),
+            P(
+                "compliance_retention",
+                "manage",
+                "Create and manage data retention policies.",
+                "إنشاء وإدارة سياسات الاحتفاظ بالبيانات.",
+                "Compliance",
+                "Manage Retention Policies",
+                "إدارة سياسات الاحتفاظ بالبيانات",
+                "Compliance",
+                requiredFeature: "Compliance.Retention.Enabled"
+            ),
+
+            // ── Data Inventory ──
+            P(
+                "compliance_data_inventory",
+                "view",
+                "View data inventory — categories of personal data processed.",
+                "عرض مخزون البيانات — فئات البيانات الشخصية المعالجة.",
+                "Compliance",
+                "View Data Inventory",
+                "عرض مخزون البيانات",
+                "Compliance",
+                requiredFeature: "Compliance.DataInventory.Enabled"
+            ),
+
+            // ── Compliance Reports ──
+            P(
+                "compliance_reports",
+                "view",
+                "View compliance reports, audit exports, and regulatory summaries.",
+                "عرض تقارير الامتثال وتصدير التدقيق والملخصات التنظيمية.",
+                "Compliance",
+                "View Compliance Reports",
+                "عرض تقارير الامتثال",
+                "Compliance",
+                requiredFeature: "Compliance.Reports.Enabled"
+            ),
+            P(
+                "compliance_reports",
+                "generate",
+                "Generate and download compliance reports on demand.",
+                "إنشاء وتنزيل تقارير الامتثال عند الطلب.",
+                "Compliance",
+                "Generate Compliance Reports",
+                "إنشاء تقارير الامتثال",
+                "Compliance",
+                requiredFeature: "Compliance.Reports.Enabled"
+            ),
         };
 
     // ── Helper ──

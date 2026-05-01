@@ -1,4 +1,5 @@
 using Core.Infrastructure.BackgroundJobs;
+using Compliance.Infrastructure.BackgroundJobs;
 using Entitlements.Infrastructure.BackgroundJobs;
 using Entitlements.Infrastructure.Services;
 using Hangfire;
@@ -342,6 +343,34 @@ public static class BackgroundJobsConfiguration
                 sp.GetRequiredService<PaymobRecurringBillingJob>()
             );
         }
+
+        // Compliance module jobs
+        // NOTE: AddScoped<> registrations for compliance jobs live in
+        // Compliance.Infrastructure.DependencyInjection.AddComplianceModule() where the
+        // DbContext and repository dependencies are already registered.
+        // Here we only register IAutoRegisteredJob factory delegates for Native provider discovery.
+        var complianceLoaded =
+            string.IsNullOrEmpty(moduleName)
+            || moduleName.Equals("Compliance", StringComparison.OrdinalIgnoreCase);
+        if (complianceLoaded)
+        {
+            // IAutoRegisteredJob registrations for Native provider discovery
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<DsrExecutionJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<DsrEscalationJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<DsrExportCleanupJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<RetentionEnforcementJob>()
+            );
+            services.AddScoped<IAutoRegisteredJob>(sp =>
+                sp.GetRequiredService<ConsentExpiryJob>()
+            );
+        }
     }
 
     // ── NATIVE ──
@@ -666,6 +695,113 @@ public static class BackgroundJobsConfiguration
             }
         }
 
+        // \u2500\u2500 Compliance Module Jobs (Hangfire) \u2500\u2500
+        var compModuleLoaded =
+            string.IsNullOrEmpty(moduleName)
+            || moduleName.Equals("Compliance", StringComparison.OrdinalIgnoreCase);
+
+        if (compModuleLoaded)
+        {
+            // Soft-Delete Cleanup (shares global SoftDeleteCleanup schedule)
+            if (cleanupOptions.Enabled)
+            {
+                RecurringJob.AddOrUpdate<ComplianceSoftDeleteCleanupJob>(
+                    "compliance-soft-delete-cleanup",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    cleanupOptions.CronExpression,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // DSR Execution (every 15 min)
+            var (dsrExecEnabled, dsrExecCron) = ResolveJobSettings(
+                settings, "compliance-dsr-execution", true, "*/15 * * * *");
+            if (dsrExecEnabled)
+            {
+                RecurringJob.AddOrUpdate<DsrExecutionJob>(
+                    "compliance-dsr-execution",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    dsrExecCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Ignorable,
+                    }
+                );
+            }
+
+            // DSR Escalation (daily 08:00 UTC)
+            var (dsrEscEnabled, dsrEscCron) = ResolveJobSettings(
+                settings, "compliance-dsr-escalation", true, "0 8 * * *");
+            if (dsrEscEnabled)
+            {
+                RecurringJob.AddOrUpdate<DsrEscalationJob>(
+                    "compliance-dsr-escalation",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    dsrEscCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // DSR Export Cleanup (daily 01:00 UTC)
+            var (dsrCleanEnabled, dsrCleanCron) = ResolveJobSettings(
+                settings, "compliance-dsr-export-cleanup", true, "0 1 * * *");
+            if (dsrCleanEnabled)
+            {
+                RecurringJob.AddOrUpdate<DsrExportCleanupJob>(
+                    "compliance-dsr-export-cleanup",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    dsrCleanCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // Retention Enforcement (daily 02:00 UTC)
+            var (retentionEnabled, retentionCron) = ResolveJobSettings(
+                settings, "compliance-retention-enforcement", true, "0 2 * * *");
+            if (retentionEnabled)
+            {
+                RecurringJob.AddOrUpdate<RetentionEnforcementJob>(
+                    "compliance-retention-enforcement",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    retentionCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+
+            // Consent Expiry (weekly Sunday 03:00 UTC)
+            var (consentExpEnabled, consentExpCron) = ResolveJobSettings(
+                settings, "compliance-consent-expiry", true, "0 3 * * 0");
+            if (consentExpEnabled)
+            {
+                RecurringJob.AddOrUpdate<ConsentExpiryJob>(
+                    "compliance-consent-expiry",
+                    job => job.ExecuteAsync(CancellationToken.None),
+                    consentExpCron,
+                    new RecurringJobOptions
+                    {
+                        TimeZone = TimeZoneInfo.Utc,
+                        MisfireHandling = MisfireHandlingMode.Relaxed,
+                    }
+                );
+            }
+        }
         // ── Deferred Email Processing ──
         RecurringJob.AddOrUpdate<Core.Infrastructure.Services.EmailJobProcessor>(
             "process-pending-deferred-emails",
@@ -845,6 +981,80 @@ public static class BackgroundJobsConfiguration
                 }
             }
         });
+
+        // ── Compliance Module Jobs (Quartz) ──
+        services.AddQuartz(q =>
+        {
+            q.UseMicrosoftDependencyInjectionJobFactory();
+
+            var compModuleLoaded =
+                string.IsNullOrEmpty(moduleName)
+                || moduleName.Equals("Compliance", StringComparison.OrdinalIgnoreCase);
+
+            if (compModuleLoaded)
+            {
+                var compCleanupOptions =
+                    configuration
+                        .GetSection(SoftDeleteCleanupOptions.SectionName)
+                        .Get<SoftDeleteCleanupOptions>()
+                    ?? new SoftDeleteCleanupOptions();
+
+                // Soft-Delete Cleanup
+                if (compCleanupOptions.Enabled)
+                {
+                    RegisterQuartzJob<ComplianceSoftDeleteCleanupJob>(
+                        q, "compliance-soft-delete-cleanup",
+                        ToQuartzCron(compCleanupOptions.CronExpression));
+                }
+
+                // DSR Execution (every 15 min)
+                var (dsrExecEnabled, dsrExecCron) = ResolveJobSettings(
+                    settings, "compliance-dsr-execution", true, "*/15 * * * *");
+                if (dsrExecEnabled)
+                {
+                    RegisterQuartzJob<DsrExecutionJob>(
+                        q, "compliance-dsr-execution", ToQuartzCron(dsrExecCron));
+                }
+
+                // DSR Escalation (daily 08:00 UTC)
+                var (dsrEscEnabled, dsrEscCron) = ResolveJobSettings(
+                    settings, "compliance-dsr-escalation", true, "0 8 * * *");
+                if (dsrEscEnabled)
+                {
+                    RegisterQuartzJob<DsrEscalationJob>(
+                        q, "compliance-dsr-escalation", ToQuartzCron(dsrEscCron));
+                }
+
+                // DSR Export Cleanup (daily 01:00 UTC)
+                var (dsrCleanEnabled, dsrCleanCron) = ResolveJobSettings(
+                    settings, "compliance-dsr-export-cleanup", true, "0 1 * * *");
+                if (dsrCleanEnabled)
+                {
+                    RegisterQuartzJob<DsrExportCleanupJob>(
+                        q, "compliance-dsr-export-cleanup", ToQuartzCron(dsrCleanCron));
+                }
+
+                // Retention Enforcement (daily 02:00 UTC)
+                var (retentionEnabled, retentionCron) = ResolveJobSettings(
+                    settings, "compliance-retention-enforcement", true, "0 2 * * *");
+                if (retentionEnabled)
+                {
+                    RegisterQuartzJob<RetentionEnforcementJob>(
+                        q, "compliance-retention-enforcement", ToQuartzCron(retentionCron));
+                }
+
+                // Consent Expiry (weekly Sunday 03:00 UTC)
+                var (consentExpEnabled, consentExpCron) = ResolveJobSettings(
+                    settings, "compliance-consent-expiry", true, "0 3 * * 0");
+                if (consentExpEnabled)
+                {
+                    RegisterQuartzJob<ConsentExpiryJob>(
+                        q, "compliance-consent-expiry", ToQuartzCron(consentExpCron));
+                }
+            }
+        });
+
+        // ── Compliance Module Jobs (Quartz) ── (comment block end)
 
         // Quartz hosted service runs the scheduler
         services.AddQuartzHostedService(options =>

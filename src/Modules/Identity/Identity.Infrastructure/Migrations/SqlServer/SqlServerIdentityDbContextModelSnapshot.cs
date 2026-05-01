@@ -827,6 +827,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsLastSuperAdminInTenant");
 
+                    b.Property<bool>("IsProcessingRestricted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsProcessingRestricted");
+
                     b.Property<bool>("IsProtected")
                         .HasColumnType("bit")
                         .HasColumnName("IsProtected");
@@ -3643,6 +3647,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsPhoneVerified")
                         .HasColumnType("bit")
                         .HasColumnName("IsPhoneVerified");
+
+                    b.Property<bool>("IsProcessingRestricted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsProcessingRestricted");
 
                     b.Property<bool>("IsTwoFactorEnabled")
                         .ValueGeneratedOnAdd()

@@ -1,4 +1,5 @@
 using Core.Application;
+using Compliance.Infrastructure;
 using Entitlements.Infrastructure;
 using Identity.Application;
 using Identity.Infrastructure;
@@ -13,6 +14,7 @@ namespace API.Extensions;
 ///   - "Gateway"       → No modules (YARP proxy only)
 ///   - "Identity"      → Identity module only
 ///   - "Entitlements"  → Entitlements module only
+///   - "Compliance"    → Compliance module only
 ///
 /// IMPORTANT: The nexora CLI (new-module / remove-module) auto-wires this file.
 /// The CLI pattern-matches on:
@@ -48,6 +50,12 @@ public static class ModuleRegistration
             mediatRAssemblies.Add(typeof(Entitlements.Application.DependencyInjection));
             mediatRAssemblies.Add(typeof(Entitlements.Infrastructure.DependencyInjection)); // Billing handlers live in Infrastructure (DbContext access)
             builder.Services.AddEntitlementsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Compliance", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatRAssemblies.Add(typeof(Compliance.Application.DependencyInjection));
+            builder.Services.AddComplianceModule(builder.Configuration);
         }
 
         // Register Core Application (MediatR, Behaviors, Domain Events, Caching)

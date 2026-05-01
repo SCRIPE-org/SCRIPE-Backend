@@ -40,6 +40,8 @@
     <ProjectReference Include="..\..\Modules\Identity\Identity.Application\Identity.Application.csproj" />
       <ProjectReference Include="..\..\Modules\Entitlements\Entitlements.Infrastructure\Entitlements.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Entitlements\Entitlements.Application\Entitlements.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Compliance\Compliance.Application\Compliance.Application.csproj" />
   </ItemGroup>
 
   <!-- Husky.Net: auto-install git hooks on restore (team auto-wiring) -->

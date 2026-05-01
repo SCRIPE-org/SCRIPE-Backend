@@ -826,6 +826,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_last_super_admin_in_tenant");
 
+                    b.Property<bool>("IsProcessingRestricted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_processing_restricted");
+
                     b.Property<bool>("IsProtected")
                         .HasColumnType("boolean")
                         .HasColumnName("is_protected");
@@ -3637,6 +3641,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsPhoneVerified")
                         .HasColumnType("boolean")
                         .HasColumnName("is_phone_verified");
+
+                    b.Property<bool>("IsProcessingRestricted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_processing_restricted");
 
                     b.Property<bool>("IsTwoFactorEnabled")
                         .ValueGeneratedOnAdd()

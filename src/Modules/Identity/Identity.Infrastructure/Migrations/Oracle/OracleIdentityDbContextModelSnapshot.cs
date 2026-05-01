@@ -827,6 +827,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISLASTSUPERADMININTENANT");
 
+                    b.Property<bool>("IsProcessingRestricted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISPROCESSINGRESTRICTED");
+
                     b.Property<bool>("IsProtected")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISPROTECTED");
@@ -3643,6 +3647,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsPhoneVerified")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISPHONEVERIFIED");
+
+                    b.Property<bool>("IsProcessingRestricted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISPROCESSINGRESTRICTED");
 
                     b.Property<bool>("IsTwoFactorEnabled")
                         .ValueGeneratedOnAdd()

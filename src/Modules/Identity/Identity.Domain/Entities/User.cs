@@ -71,5 +71,11 @@ public class User : AggregateRoot<Guid>
     public string? LastTwoFactorCodeUsed { get; set; }
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
+    /// <summary>
+    /// Set to true when a DSR Restriction request is active for this user.
+    /// Managed by IdentityUserDataRestrictor via DSR workflow.
+    /// </summary>
+    public bool IsProcessingRestricted { get; set; }
+
     public virtual Tenant Tenant { get; set; } = default!;
 }

@@ -28,6 +28,7 @@ public static class MenuItemSeeder
         var entitlementsGroupId = Guid.NewGuid();
         var paymentsGroupId = Guid.NewGuid();
         var messagingGroupId = Guid.NewGuid();
+        var complianceGroupId = Guid.NewGuid();
         var systemGroupId = Guid.NewGuid();
         var myAccountGroupId = Guid.NewGuid();
 
@@ -495,7 +496,116 @@ public static class MenuItemSeeder
             },
 
             // ═══════════════════════════════════════════════════
-            //  6. SYSTEM SETTINGS GROUP
+            //  6. COMPLIANCE & GOVERNANCE GROUP
+            // ═══════════════════════════════════════════════════
+            new()
+            {
+                Id = complianceGroupId,
+                Slug = "compliance-group",
+                NameEn = "Compliance & Governance",
+                NameAr = "الامتثال والحوكمة",
+                Href = null,
+                Icon = "Scale",
+                Order = 6,
+                Resource = null,
+                FeatureFlag = "Compliance.Enabled",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "compliance-dashboard",
+                NameEn = "Compliance Dashboard",
+                NameAr = "لوحة الامتثال",
+                Href = "/compliance",
+                Icon = "ClipboardCheck",
+                Order = 1,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance_dashboard",
+                FeatureFlag = "Compliance.Enabled",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "compliance-dsr",
+                NameEn = "Data Subject Requests",
+                NameAr = "طلبات أصحاب البيانات",
+                Href = "/compliance/dsr",
+                Icon = "ShieldAlert",
+                Order = 2,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance_dsr",
+                FeatureFlag = "Compliance.Dsr.Enabled",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "compliance-consent",
+                NameEn = "Consent Management",
+                NameAr = "إدارة الموافقة",
+                Href = "/compliance/consent",
+                Icon = "FileStack",
+                Order = 3,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance_consent",
+                FeatureFlag = "Compliance.ConsentManagement.Enabled",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "compliance-retention",
+                NameEn = "Retention Policies",
+                NameAr = "سياسات الاحتفاظ بالبيانات",
+                Href = "/compliance/retention",
+                Icon = "Clock",
+                Order = 4,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance_retention",
+                FeatureFlag = "Compliance.Retention.Enabled",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "compliance-inventory",
+                NameEn = "Data Inventory",
+                NameAr = "مخزون البيانات",
+                Href = "/compliance/inventory",
+                Icon = "Database",
+                Order = 5,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance_data_inventory",
+                FeatureFlag = "Compliance.DataInventory.Enabled",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Slug = "compliance-reports",
+                NameEn = "Compliance Reports",
+                NameAr = "تقارير الامتثال",
+                Href = "/compliance/reports",
+                Icon = "FileText",
+                Order = 6,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance_reports",
+                FeatureFlag = "Compliance.Reports.Enabled",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+
+
+            // ═══════════════════════════════════════════════════
+            //  7. SYSTEM SETTINGS GROUP
             // ═══════════════════════════════════════════════════
             new()
             {
@@ -505,7 +615,7 @@ public static class MenuItemSeeder
                 NameAr = "إعدادات النظام",
                 Href = null,
                 Icon = "Settings",
-                Order = 6,
+                Order = 7,
                 Resource = null,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
@@ -621,7 +731,7 @@ public static class MenuItemSeeder
                 NameAr = "حسابي",
                 Href = null,
                 Icon = "Wallet",
-                Order = 7,
+                Order = 8,
                 Resource = null,
                 IsActive = true,
                 RequiresTenantContext = true,

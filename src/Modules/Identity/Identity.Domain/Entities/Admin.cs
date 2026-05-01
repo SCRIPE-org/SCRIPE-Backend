@@ -144,6 +144,13 @@ public class Admin : AggregateRoot<Guid>
     [MaxLength(10000)]
     public string? AdminSettingsJson { get; set; }
 
+    /// <summary>
+    /// Set to true when a DSR Restriction request is active for this admin.
+    /// When true, non-essential data processing (analytics, profiling) must stop.
+    /// Managed by IdentityUserDataRestrictor via DSR workflow.
+    /// </summary>
+    public bool IsProcessingRestricted { get; set; }
+
     // Navigation
     public virtual Tenant? Tenant { get; set; }
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];

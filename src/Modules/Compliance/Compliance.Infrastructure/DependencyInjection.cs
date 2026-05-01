@@ -1,0 +1,88 @@
+using Core.Domain.Abstractions;
+using Core.Infrastructure;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
+using Compliance.Application;
+using Compliance.Application.Abstractions;
+using Compliance.Domain.Interfaces;
+using Compliance.Infrastructure.BackgroundJobs;
+using Compliance.Infrastructure.Persistence;
+using Compliance.Infrastructure.Persistence.Repositories;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Compliance.Infrastructure;
+
+/// <summary>
+/// Compliance module dependency injection registration.
+/// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// This module does NOT register IAuditDbContext or INotificationDbContext.
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add Compliance module services
+    /// </summary>
+    public static IServiceCollection AddComplianceModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Register Application services (resolvers, AutoMapper profiles)
+        services.AddComplianceApplication();
+
+        // Multi-Database Architecture
+        services.AddModuleMultiProviderDatabase<
+            ComplianceDbContext,
+            SqlServerComplianceDbContext,
+            OracleComplianceDbContext,
+            PostgreSqlComplianceDbContext
+        >(configuration, "Compliance");
+
+        // Register UnitOfWork for Compliance context
+        services.AddScoped<IComplianceUnitOfWork, ComplianceUnitOfWork>();
+
+        // Register repositories — generic + all domain-specific
+        services.AddScoped<ICompliancesRepository, CompliancesRepository>();
+        services.AddScoped<IRegulationProfileRepository, RegulationProfileRepository>();
+        services.AddScoped<IConsentPurposeRepository, ConsentPurposeRepository>();
+        services.AddScoped<IConsentRecordRepository, ConsentRecordRepository>();
+        services.AddScoped<IConsentSnapshotRepository, ConsentSnapshotRepository>();
+        services.AddScoped<IDataSubjectRequestRepository, DataSubjectRequestRepository>();
+        services.AddScoped<IDsrModuleExecutionRepository, DsrModuleExecutionRepository>();
+        services.AddScoped<IRetentionPolicyRepository, RetentionPolicyRepository>();
+        services.AddScoped<IRetentionExecutionRepository, RetentionExecutionRepository>();
+        services.AddScoped<IDataInventoryRepository, DataInventoryRepository>();
+        services.AddScoped<IComplianceReportRepository, ComplianceReportRepository>();
+
+        // Register soft-delete cleanup background job
+        services.AddScoped<ComplianceSoftDeleteCleanupJob>();
+
+        // Register domain-specific background jobs
+        services.AddScoped<DsrExecutionJob>();
+        services.AddScoped<DsrEscalationJob>();
+        services.AddScoped<DsrExportCleanupJob>();
+        services.AddScoped<RetentionEnforcementJob>();
+        services.AddScoped<ConsentExpiryJob>();
+
+        // Register module in the Module Registry
+        services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());
+
+        // Register startup seeder (applies migrations on startup)
+        services.AddHostedService<ComplianceStartupSeeder>();
+
+        return services;
+    }
+}
+
+/// <summary>
+/// Compliance module registration (auto-registers in ModuleRegistry at startup)
+/// </summary>
+internal class ComplianceModuleRegistration : IModuleRegistration
+{
+    public void Register(ModuleRegistry registry)
+    {
+        registry.Register("Compliance", "/api/v1/compliances", "1.0");
+    }
+}

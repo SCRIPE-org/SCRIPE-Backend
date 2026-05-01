@@ -1174,6 +1174,142 @@ public static class FeatureSeeder
                 "Quotas",
                 513
             ),
+
+            // ═══════════════════════════════════════════════════════════════
+            //  COMPLIANCE MODULE (800-870)
+            // ═══════════════════════════════════════════════════════════════
+            F(
+                "Compliance.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Compliance",
+                "Enable the Compliance module — GDPR/CCPA/HIPAA data governance center.",
+                "Compliance Module",
+                "وحدة الامتثال",
+                "Modules",
+                800
+            ),
+            F(
+                "Compliance.ConsentManagement.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Compliance",
+                "Enable consent tracking — record and audit user consent for each regulation.",
+                "Consent Management",
+                "إدارة الموافقة",
+                "Modules",
+                801
+            ),
+            F(
+                "Compliance.Dsr.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Compliance",
+                "Enable Data Subject Request (DSR) management — GDPR right-to-access, erasure, portability.",
+                "Data Subject Requests",
+                "طلبات أصحاب البيانات",
+                "Modules",
+                810
+            ),
+            F(
+                "Compliance.Dsr.MaxActivePerTenant",
+                FeatureValueType.Numeric,
+                "0",
+                "Compliance",
+                "Maximum concurrent active DSRs per tenant (-1 = unlimited, 0 = none).",
+                "Max Active DSRs",
+                "الحد الأقصى لطلبات DSR النشطة",
+                "Quotas",
+                811
+            ),
+            F(
+                "Compliance.Dsr.SlaHours",
+                FeatureValueType.Numeric,
+                "720",
+                "Compliance",
+                "SLA window in hours for DSR completion (default 720h = 30 days per GDPR Art. 12).",
+                "DSR SLA Hours",
+                "ساعات معيار مستوى خدمة DSR",
+                "Configuration",
+                812
+            ),
+            F(
+                "Compliance.Retention.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Compliance",
+                "Enable data retention policy management — auto-anonymize or delete data after configured periods.",
+                "Data Retention",
+                "الاحتفاظ بالبيانات",
+                "Modules",
+                820
+            ),
+            F(
+                "Compliance.DataInventory.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Compliance",
+                "Enable data inventory — categorize and document all personal data categories processed.",
+                "Data Inventory",
+                "مخزون البيانات",
+                "Modules",
+                830
+            ),
+            F(
+                "Compliance.Reports.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Compliance",
+                "Enable compliance reporting — generate and export regulatory audit reports.",
+                "Compliance Reports",
+                "تقارير الامتثال",
+                "Modules",
+                840
+            ),
+            F(
+                "Compliance.Reports.MaxPerMonth",
+                FeatureValueType.Numeric,
+                "0",
+                "Compliance",
+                "Maximum compliance reports that can be generated per month (-1 = unlimited, 0 = none).",
+                "Max Monthly Reports",
+                "الحد الأقصى للتقارير الشهرية",
+                "Quotas",
+                841
+            ),
+            F(
+                "Compliance.Regulations.MaxPerTenant",
+                FeatureValueType.Numeric,
+                "1",
+                "Compliance",
+                "Maximum regulation profiles a tenant can activate (-1 = unlimited).",
+                "Max Regulation Profiles",
+                "الحد الأقصى لملفات اللوائح",
+                "Quotas",
+                850
+            ),
+            F(
+                "Compliance.AutoDsrExecution.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Compliance",
+                "Enable automatic DSR execution — approved erasure/export requests are processed by background job without manual trigger.",
+                "Auto DSR Execution",
+                "تنفيذ DSR التلقائي",
+                "Security",
+                860
+            ),
+            F(
+                "Compliance.ConsentExpiry.Enabled",
+                FeatureValueType.Boolean,
+                "false",
+                "Compliance",
+                "Enable consent expiry — flag consent snapshots for re-consent when privacy policy version changes.",
+                "Consent Expiry",
+                "انتهاء صلاحية الموافقة",
+                "Configuration",
+                870
+            ),
         ];
 
 
