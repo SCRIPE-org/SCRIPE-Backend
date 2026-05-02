@@ -15,7 +15,10 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
     public async Task<Tenant?> GetByCodeAsync(string code, CancellationToken ct = default)
     {
-        return await AsNoTracking().FirstOrDefaultAsync(t => t.Code == code, ct);
+        // Normalize to uppercase — codes are stored as uppercase; caller may pass any casing
+        // (e.g. ?_tenant=acme on dev localhost → should resolve same as ACME).
+        var normalizedCode = code.ToUpperInvariant();
+        return await AsNoTracking().FirstOrDefaultAsync(t => t.Code == normalizedCode, ct);
     }
 
     public async Task<Tenant?> GetByIdWithSettingsAsync(Guid id, CancellationToken ct = default)
@@ -29,8 +32,9 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         CancellationToken ct = default
     )
     {
+        var normalizedCode = code.ToUpperInvariant();
         return await AsNoTracking()
-            .AnyAsync(t => t.Code == code && (!excludeId.HasValue || t.Id != excludeId.Value), ct);
+            .AnyAsync(t => t.Code == normalizedCode && (!excludeId.HasValue || t.Id != excludeId.Value), ct);
     }
 
     public async Task<IReadOnlyList<Tenant>> GetChildrenAsync(
