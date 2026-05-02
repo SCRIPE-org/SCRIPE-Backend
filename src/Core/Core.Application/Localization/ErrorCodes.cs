@@ -214,6 +214,9 @@ public static class ErrorCodes
     /// <summary>Account is deactivated</summary>
     public const string AccountDeactivated = "AUTH_ACCOUNT_DEACTIVATED";
 
+    /// <summary>Account has not been activated yet — setup email pending</summary>
+    public const string AccountNotActivated = "AUTH_ACCOUNT_NOT_ACTIVATED";
+
     /// <summary>Invalid password</summary>
     public const string InvalidPassword = "AUTH_INVALID_PASSWORD";
 

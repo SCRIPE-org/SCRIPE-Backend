@@ -1,9 +1,10 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Application.Settings;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
@@ -19,15 +20,18 @@ public sealed class VerifyTenantDomainCommandHandler
     : ICommandHandler<VerifyTenantDomainCommand, TenantDomainResponse>
 {
     private readonly ITenantDomainRepository _domainRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public VerifyTenantDomainCommandHandler(
         ITenantDomainRepository domainRepo,
+        IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer l)
     {
         _domainRepo = domainRepo;
+        _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _l = l;
     }
@@ -57,6 +61,7 @@ public sealed class VerifyTenantDomainCommandHandler
             domain.IsVerified = true;
             domain.VerifiedAt = DateTime.UtcNow;
             _domainRepo.Update(domain);
+            await _unitOfWork.SaveChangesAsync(ct); // Persist verification to DB
         }
 
         return new TenantDomainResponse(

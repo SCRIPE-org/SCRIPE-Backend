@@ -91,6 +91,15 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
+        // Check tenant suspension FIRST (before IsActive)
+        // Suspension deactivates all admins, so show the real reason instead of generic "account deactivated"
+        if (admin.Tenant != null && admin.Tenant.IsSuspended)
+        {
+            var isCanceled = admin.Tenant.SuspensionType == "Canceled";
+            var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+        }
+
         // Block deactivated admins
         if (!admin.IsActive)
         {
@@ -255,6 +264,7 @@ public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, 
             RefreshToken: refreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
             UserProfile: userProfile,
+            MustChangePassword: admin.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName

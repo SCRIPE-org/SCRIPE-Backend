@@ -91,6 +91,14 @@ public sealed class ExternalLoginCommandHandler
         }
         else
         {
+            // ── Security gates: same checks as all other token-issuing paths ──
+            if (!user.IsActive)
+            {
+                return Result.Failure<TokenResponse>(
+                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
+                );
+            }
+
             // Add provider to existing user if not already present
             var currentProviders = (AuthProvider)user.Providers;
             if (!currentProviders.HasFlag(externalUser.Provider))

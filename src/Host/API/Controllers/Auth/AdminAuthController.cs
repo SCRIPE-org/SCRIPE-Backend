@@ -1,10 +1,13 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Admin;
+using global::Identity.Application.Queries.Auth;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -74,6 +77,25 @@ public class AdminAuthController : ControllerBase
         return result.IsSuccess
             ? Ok(result.Value)
             : Unauthorized(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Discover all tenants/workspaces associated with an email address.
+    /// Public endpoint — used to power the workspace picker on the login page.
+    /// Returns only display info (tenant name, code) — never passwords or tokens.
+    /// </summary>
+    [HttpPost("discover-workspaces")]
+    [AllowAnonymous]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(typeof(DiscoverWorkspacesResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> DiscoverWorkspaces(
+        [FromBody] DiscoverWorkspacesRequest request
+    )
+    {
+        var query = new DiscoverWorkspacesQuery(request.Email);
+        var result = await _mediator.Send(query);
+        // Always return 200 — never reveal whether the email exists
+        return Ok(result.IsSuccess ? result.Value : new DiscoverWorkspacesResponse([], false));
     }
 
     /// <summary>
@@ -574,6 +596,69 @@ public class AdminAuthController : ControllerBase
     }
 
     #endregion
+
+    #region Admin Password Reset
+
+    /// <summary>
+    /// Request password reset for an Admin account via email OTP.
+    /// Targets the Admins table — separate from /auth/user/request-password-reset.
+    /// </summary>
+    [HttpPost("request-password-reset")]
+    [AllowAnonymous]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> RequestPasswordReset(
+        [FromBody] AdminPasswordResetRequest request
+    )
+    {
+        var command = new AdminRequestPasswordResetCommand(request.Email, request.TenantId);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+            return BadRequest(ErrorResponse.FromError(result.Error));
+
+        var response = result.Value;
+        if (!response.Sent)
+        {
+            Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new ErrorResponse(
+                    StatusCodes.Status429TooManyRequests,
+                    Core.Application.Localization.ErrorCodes.RateLimitExceeded,
+                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
+                )
+            );
+        }
+
+        return Accepted(response);
+    }
+
+    /// <summary>
+    /// Reset Admin password using OTP code.
+    /// Targets the Admins table — separate from /auth/user/reset-password.
+    /// </summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword([FromBody] AdminResetPasswordRequest request)
+    {
+        var command = new AdminResetPasswordWithOtpCommand(
+            request.Email,
+            request.Code,
+            request.NewPassword,
+            request.TenantId
+        );
+        var result = await _mediator.Send(command);
+
+        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
+    }
+
+    #endregion
 }
 
 // ─── External Linking DTOs ───────────────────────────────
@@ -585,3 +670,16 @@ public record LinkExternalAccountRequest(
     string? Email,
     string? DisplayName
 );
+
+// ─── Admin Password Reset DTOs ────────────────────────────
+
+/// <summary>Request to send a password reset OTP email to an admin.</summary>
+public record AdminPasswordResetRequest(string Email, string? TenantId = null);
+
+/// <summary>Request to reset admin password using OTP code.</summary>
+public record AdminResetPasswordRequest(string Email, string Code, string NewPassword, string? TenantId = null);
+
+// ─── Workspace Discovery DTOs ─────────────────────────────
+
+/// <summary>Request to discover workspaces for a given email address.</summary>
+public record DiscoverWorkspacesRequest(string Email);

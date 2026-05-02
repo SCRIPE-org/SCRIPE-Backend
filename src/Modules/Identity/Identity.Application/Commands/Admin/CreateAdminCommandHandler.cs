@@ -189,7 +189,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 
         if (!string.IsNullOrWhiteSpace(request.Email))
         {
-            var existingByEmail = await _adminRepository.GetByEmailAsync(request.Email, ct);
+            var existingByEmail = await _adminRepository.GetByEmailAsync(request.Email, request.TenantId, ct);
             if (existingByEmail != null && existingByEmail.TenantId == request.TenantId)
             {
                 return Error.Conflict(

@@ -1,9 +1,10 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Application.Settings;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
@@ -20,6 +21,7 @@ public sealed class AddTenantDomainCommandHandler
 {
     private readonly ITenantRepository _tenantRepo;
     private readonly ITenantDomainRepository _domainRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFeatureChecker _featureChecker;
     private readonly ICurrentUser _currentUser;
@@ -29,6 +31,7 @@ public sealed class AddTenantDomainCommandHandler
     public AddTenantDomainCommandHandler(
         ITenantRepository tenantRepo,
         ITenantDomainRepository domainRepo,
+        IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         IFeatureChecker featureChecker,
         ICurrentUser currentUser,
@@ -37,6 +40,7 @@ public sealed class AddTenantDomainCommandHandler
     {
         _tenantRepo = tenantRepo;
         _domainRepo = domainRepo;
+        _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _featureChecker = featureChecker;
         _currentUser = currentUser;
@@ -100,6 +104,7 @@ public sealed class AddTenantDomainCommandHandler
         };
 
         await _domainRepo.AddAsync(tenantDomain, ct);
+        await _unitOfWork.SaveChangesAsync(ct); // Persist to DB — audit interceptor sets CreatedAt
 
         return new TenantDomainResponse(
             _idEncryption.Encrypt(tenantDomain.Id),

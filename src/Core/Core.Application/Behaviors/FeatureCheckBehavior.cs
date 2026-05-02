@@ -48,8 +48,16 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
-        // Only the system protected admin bypasses feature checks
+        // The one fully-protected system admin bypasses everything
         if (_currentUser.IsSystemProtectedAdmin)
+        {
+            return await next();
+        }
+
+        // Platform super admins (TenantId == null AND IsSuperAdmin) bypass feature checks.
+        // Feature gating is tenant-scoped; platform-level super admins operate above
+        // any single tenant and cannot be gated by edition features.
+        if (!_currentUser.TenantId.HasValue && _currentUser.IsSuperAdmin)
         {
             return await next();
         }

@@ -58,7 +58,11 @@ public record ConsentAnalyticsResponse(
 public record SubmitDsrRequest(
     DsrRequestType RequestType,
     string RegulationCode,
-    string? RequesterNotes
+    string? RequesterNotes,
+    // Subject identity — read from body (not query params)
+    Guid? SubjectId,
+    string? SubjectEmail,
+    SubjectType? SubjectType
 );
 
 public record ReviewDsrRequest(

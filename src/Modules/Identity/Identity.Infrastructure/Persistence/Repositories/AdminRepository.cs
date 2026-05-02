@@ -40,11 +40,23 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<Admin?> GetByEmailAsync(string email, CancellationToken ct = default)
+    public async Task<Admin?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default)
     {
-        return await AsQueryable()
-            .Include(a => a.Tenant)
-            .FirstOrDefaultAsync(a => a.Email == email, ct);
+        var query = AsQueryable().Include(a => a.Tenant);
+
+        if (tenantId.HasValue)
+        {
+            // Tenant-scoped: only return admin belonging to that tenant
+            return await query.FirstOrDefaultAsync(
+                a => a.TenantId == tenantId.Value && a.Email == email, ct);
+        }
+
+        // No tenant specified: return platform admin first (TenantId = null), then any match
+        // Platform admin takes priority to preserve existing request-password-reset behaviour
+        return await query
+            .Where(a => a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<bool> UsernameExistsAsync(
@@ -85,6 +97,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .Select(a => new
             {
                 Admin = a,
+                // Include Tenant for suspension checks in handlers
+                Tenant = a.Tenant,
                 // Mirrors ActiveAdminRoleSpec: IsActive + !IsDeleted + not expired
                 // NOTE: Can't use Specification.ToExpression() inside .Select() —
                 // EF Core requires inline lambdas for subquery translation.
@@ -142,6 +156,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         // Re-assemble the entity graph from the flat projection
         var admin = projection.Admin;
+        admin.Tenant = projection.Tenant;
         var adminRoles = new List<AdminRole>();
 
         // 1. Direct roles
@@ -608,5 +623,48 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .Include(a => a.Tenant)
             .Where(a => !a.IsDeleted && a.AccountSetupTokenHash == tokenHash)
             .FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Finds ALL admin accounts for a given email across ALL tenants.
+    /// Used by the workspace discovery flow to show users which organizations they belong to.
+    /// Returns only active, non-deleted admins (including non-activated ones — shown as "setup pending").
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()   // Bypass TenantId global filter to search globally
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admins first
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .AsNoTracking()
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Returns ALL admin records matching the given email across ALL tenants (platform + all tenants).
+    /// Used by the credentials-first multi-workspace login flow:
+    ///   1. Validate credentials
+    ///   2. If only 1 match → issue JWT for that tenant
+    ///   3. If multiple → return workspace list for user to choose
+    /// Ordered: platform admin first, then by tenant name.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()   // Cross-tenant lookup — bypass global TenantId filter
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
+            .Where(a =>
+                !a.IsDeleted &&
+                a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admin first
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);
     }
 }

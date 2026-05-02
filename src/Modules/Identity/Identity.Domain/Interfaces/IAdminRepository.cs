@@ -10,7 +10,11 @@ public interface IAdminRepository : IRepository<Admin, Guid>
 {
     Task<Admin?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
     Task<Admin?> GetByIdentifierForLoginAsync(string identifier, Guid? tenantId, CancellationToken ct = default);
-    Task<Admin?> GetByEmailAsync(string email, CancellationToken ct = default);
+    /// <summary>
+    /// Get admin by email. When tenantId is provided, filters to that tenant only.
+    /// When tenantId is null, returns the first match (platform admin first).
+    /// </summary>
+    Task<Admin?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default);
 
     Task<bool> UsernameExistsAsync(
         string username,
@@ -191,4 +195,18 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Used for the token-based account activation flow.
     /// </summary>
     Task<Admin?> GetBySetupTokenHashAsync(string tokenHash, CancellationToken ct = default);
+
+    /// <summary>
+    /// Find all admin records with the given email across ALL tenants (including platform).
+    /// Used by the credentials-first workspace discovery flow.
+    /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Find all admin records matching an email across all tenants and validate their password.
+    /// Used for the multi-workspace login flow: validate creds → return workspace list.
+    /// Returns all admins whose password hash matches (not locked out, active, activated).
+    /// </summary>
+    Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(string email, CancellationToken ct = default);
 }

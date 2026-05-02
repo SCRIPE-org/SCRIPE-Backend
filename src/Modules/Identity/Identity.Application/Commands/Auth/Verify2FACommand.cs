@@ -21,6 +21,8 @@ public sealed record Verify2FAResult(
     string RefreshToken,
     DateTime ExpiresAt,
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null,
+    /// <summary>When true, admin must change their password before accessing the system.</summary>
+    bool MustChangePassword = false,
     string? SubscriptionStatus = null,
     string? GracePhase = null,
     string? EditionName = null

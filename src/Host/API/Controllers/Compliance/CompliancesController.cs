@@ -1,11 +1,16 @@
 using Asp.Versioning;
 using Compliance.Application.Commands.Consent;
 using Compliance.Application.Commands.Dsr;
+using Compliance.Application.Commands.Reports;
 using Compliance.Application.Commands.Retention;
 using Compliance.Application.DTOs;
 using Compliance.Application.Queries.Consent;
 using Compliance.Application.Queries.Dashboard;
+using Compliance.Application.Queries.DataInventory;
 using Compliance.Application.Queries.Dsr;
+using Compliance.Application.Queries.Regulations;
+using Compliance.Application.Queries.Reports;
+using Compliance.Application.Queries.Retention;
 using Compliance.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -38,8 +43,8 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [ProducesResponseType(typeof(List<RegulationProfileResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRegulations(CancellationToken ct)
     {
-        // TODO: wire GetRegulationsQuery
-        return Ok(Array.Empty<RegulationProfileResponse>());
+        var result = await mediator.Send(new GetRegulationsQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Get regulation by ID including consent purposes.</summary>
@@ -48,8 +53,8 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [ProducesResponseType(typeof(RegulationProfileResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRegulationById(string id, CancellationToken ct)
     {
-        // TODO: wire GetRegulationByIdQuery
-        return Ok();
+        var result = await mediator.Send(new GetRegulationByIdQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
     // ── Consent Management ───────────────────────────────────────────────────────
@@ -83,7 +88,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
 
     /// <summary>Get the current user's consent status across all purposes.</summary>
     [HttpGet("consent/me")]
-    [AllowAnonymous] // handled by JWT presence — both admin and user tokens accepted
+    [AllowAnonymous]
     [ProducesResponseType(typeof(List<ConsentStatusResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyConsent(CancellationToken ct)
     {
@@ -125,16 +130,13 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     public async Task<IActionResult> SubmitDsr(
         [FromBody] SubmitDsrRequest request,
-        [FromQuery] Guid subjectId,
-        [FromQuery] string subjectEmail,
-        [FromQuery] SubjectType subjectType = SubjectType.Admin,
         CancellationToken ct = default)
     {
         var command = new SubmitDsrCommand(
             TenantId: currentUser.TenantId ?? Guid.Empty,
-            SubjectType: subjectType,
-            SubjectId: subjectId,
-            SubjectEmail: subjectEmail,
+            SubjectType: request.SubjectType ?? SubjectType.Admin,
+            SubjectId: request.SubjectId ?? currentUser.Id ?? Guid.Empty,
+            SubjectEmail: request.SubjectEmail ?? currentUser.GetClaim("email") ?? string.Empty,
             RequestType: request.RequestType,
             RegulationCode: request.RegulationCode,
             RequesterNotes: request.RequesterNotes
@@ -198,7 +200,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     }
 
     /// <summary>Admin: approve or reject a DSR.</summary>
-    [HttpPut("dsr/{id}/review")]
+    [HttpPost("dsr/{id}/review")]
     [PermissionRequired("compliance_dsr.review")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ReviewDsr(Guid id, [FromBody] ReviewDsrRequest request, CancellationToken ct)
@@ -223,8 +225,11 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [PermissionRequired("compliance_dsr.view")]
     public async Task<IActionResult> DownloadExport(Guid id, CancellationToken ct)
     {
-        // TODO: validate signed URL, return redirect to encrypted file
-        return NotFound(new { error = "Export not yet available" });
+        var dsr = await mediator.Send(new GetDsrByIdQuery(id), ct);
+        if (!dsr.IsSuccess) return NotFound(new { error = dsr.Error.Message });
+        if (string.IsNullOrEmpty(dsr.Value.ExportFileUrl))
+            return NotFound(new { error = "Export not yet available. Please wait for processing to complete." });
+        return Redirect(dsr.Value.ExportFileUrl);
     }
 
     /// <summary>Cancel a pending or approved DSR.</summary>
@@ -245,7 +250,9 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [ProducesResponseType(typeof(List<RetentionPolicyResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRetentionPolicies(CancellationToken ct)
     {
-        return Ok(Array.Empty<RetentionPolicyResponse>());
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var result = await mediator.Send(new GetRetentionPoliciesQuery(tenantId), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Update a retention policy (within guardrails).</summary>
@@ -267,9 +274,14 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [HttpGet("retention/executions")]
     [PermissionRequired("compliance_retention.view")]
     [ProducesResponseType(typeof(List<RetentionExecutionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetRetentionExecutions(CancellationToken ct)
+    public async Task<IActionResult> GetRetentionExecutions(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
     {
-        return Ok(Array.Empty<RetentionExecutionResponse>());
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var result = await mediator.Send(new GetRetentionExecutionsQuery(tenantId, page, pageSize), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
     // ── Data Inventory ───────────────────────────────────────────────────────────
@@ -278,9 +290,15 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [HttpGet("data-inventory")]
     [PermissionRequired("compliance_data_inventory.view")]
     [ProducesResponseType(typeof(List<DataInventoryItemResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetDataInventory(CancellationToken ct)
+    public async Task<IActionResult> GetDataInventory(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default)
     {
-        return Ok(Array.Empty<DataInventoryItemResponse>());
+        pageSize = Math.Min(pageSize, 100);
+        var result = await mediator.Send(new GetDataInventoryQuery(page, pageSize, search), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
     // ── Compliance Dashboard ─────────────────────────────────────────────────────
@@ -299,15 +317,12 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     /// <summary>Export a compliance dashboard summary (CSV/XLSX).</summary>
     [HttpGet("dashboard/export")]
     [PermissionRequired("compliance_dashboard.export")]
-    [ProducesResponseType(typeof(ComplianceDashboardExportResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ExportDashboard(CancellationToken ct)
+    [ProducesResponseType(StatusCodes.Status501NotImplemented)]
+    public Task<IActionResult> ExportDashboard(CancellationToken ct)
     {
-        // TODO: dispatch export query → generate file → return download session
-        return Ok(new ComplianceDashboardExportResponse(
-            DownloadUrl: null,
-            ExpiresAt: DateTime.UtcNow.AddMinutes(15),
-            Message: "Export generation queued. Download URL will be available shortly."
-        ));
+        // Dashboard export is a future feature — background PDF generation
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status501NotImplemented,
+            new { message = "Dashboard export is not yet available. This feature is planned for a future release." }));
     }
 
     // ── Compliance Reports ───────────────────────────────────────────────────────
@@ -315,19 +330,32 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     /// <summary>List generated compliance reports.</summary>
     [HttpGet("reports")]
     [PermissionRequired("compliance_reports.view")]
-    [ProducesResponseType(typeof(List<ComplianceReportResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetReports(CancellationToken ct)
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetReports(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
     {
-        return Ok(Array.Empty<ComplianceReportResponse>());
+        pageSize = Math.Min(pageSize, 100);
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var result = await mediator.Send(new GetComplianceReportsQuery(tenantId, page, pageSize), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
-    /// <summary>Generate an on-demand compliance report (PDF).</summary>
+    /// <summary>Generate an on-demand compliance report (async — background job completes it).</summary>
     [HttpPost("reports/generate")]
     [PermissionRequired("compliance_reports.generate")]
     [ProducesResponseType(typeof(object), StatusCodes.Status202Accepted)]
     public async Task<IActionResult> GenerateReport([FromBody] GenerateReportRequest request, CancellationToken ct)
     {
-        // TODO: dispatch GenerateComplianceReportCommand → background job
-        return Accepted(new { message = "Report generation queued" });
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var command = new GenerateComplianceReportCommand(
+            tenantId, request.ReportType, request.RegulationCode,
+            request.PeriodStart, request.PeriodEnd);
+
+        var result = await mediator.Send(command, ct);
+        return result.IsSuccess
+            ? Accepted(new { id = result.Value, message = "Report generation queued. Refresh in a few moments.", status = "Pending" })
+            : BadRequest(new { error = result.Error.Message });
     }
 }

@@ -73,6 +73,10 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         string accessToken;
         string newRefreshTokenValue = _jwtService.GenerateRefreshToken();
         var mustChangePassword = false;
+        string? subscriptionStatus = null;
+        string? gracePhase = null;
+        string? editionName = null;
+
 
         var newRefreshToken = new RefreshToken
         {
@@ -96,6 +100,18 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
             if (admin == null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+            // Block admins whose tenant has been suspended/canceled
+            if (admin.TenantId.HasValue)
+            {
+                var tenant = admin.Tenant;
+                if (tenant != null && tenant.IsSuspended)
+                {
+                    var isCanceled = tenant.SuspensionType == "Canceled";
+                    var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                    return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+                }
+            }
 
             // Block deactivated or soft-deleted admins from refreshing tokens
             if (!admin.IsActive || admin.IsDeleted)
@@ -128,6 +144,19 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
 
             // Capture mustChangePassword from the already-loaded admin
             mustChangePassword = admin.MustChangePassword;
+
+            // Query subscription status — reuse the admin already loaded above, no second DB call
+            if (admin.TenantId.HasValue)
+            {
+                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                    admin.TenantId.Value, ct);
+                if (subInfo != null)
+                {
+                    subscriptionStatus = subInfo.Status;
+                    gracePhase = subInfo.GracePhase;
+                    editionName = subInfo.EditionName;
+                }
+            }
         }
         else if (token.UserId.HasValue)
         {
@@ -145,29 +174,6 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         await _refreshTokenRepository.AddAsync(newRefreshToken, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Query subscription status for tenant-scoped admins
-        // Reuse the admin object already loaded in the admin branch above
-        string? subscriptionStatus = null;
-        string? gracePhase = null;
-        string? editionName = null;
-        if (token.AdminId.HasValue)
-        {
-            // Use a lightweight read — GetWithRolesAsync was already called above
-            // but we need the TenantId which was available there.
-            var adminForSub = await _adminRepository.GetByIdAsync(token.AdminId.Value, ct);
-            if (adminForSub?.TenantId != null)
-            {
-                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                    adminForSub.TenantId.Value, ct);
-                if (subInfo != null)
-                {
-                    subscriptionStatus = subInfo.Status;
-                    gracePhase = subInfo.GracePhase;
-                    editionName = subInfo.EditionName;
-                }
-            }
-        }
-
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
@@ -179,3 +185,4 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         );
     }
 }
+

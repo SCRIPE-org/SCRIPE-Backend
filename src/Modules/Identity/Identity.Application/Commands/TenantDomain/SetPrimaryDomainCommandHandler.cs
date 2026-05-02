@@ -1,9 +1,10 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
 using Core.Application.Settings;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
@@ -19,15 +20,18 @@ public sealed class SetPrimaryDomainCommandHandler
     : ICommandHandler<SetPrimaryDomainCommand>
 {
     private readonly ITenantDomainRepository _domainRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public SetPrimaryDomainCommandHandler(
         ITenantDomainRepository domainRepo,
+        IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ILocalizer l)
     {
         _domainRepo = domainRepo;
+        _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _l = l;
     }
@@ -62,6 +66,7 @@ public sealed class SetPrimaryDomainCommandHandler
         // Set new primary
         domain.IsPrimary = true;
         _domainRepo.Update(domain);
+        await _unitOfWork.SaveChangesAsync(ct); // Persist all primary flag changes to DB
 
         return Result.Success();
     }
