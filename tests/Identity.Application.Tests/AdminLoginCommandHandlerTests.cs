@@ -40,6 +40,8 @@ public class AdminLoginCommandHandlerTests
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
         Substitute.For<ISubscriptionStatusProvider>();
+    private readonly ITenantPasswordValidator _tenantPasswordValidator =
+        Substitute.For<ITenantPasswordValidator>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILogger<AdminLoginCommandHandler> _logger = Substitute.For<ILogger<AdminLoginCommandHandler>>();
@@ -72,6 +74,7 @@ public class AdminLoginCommandHandlerTests
             options,
             _auditService,
             _subscriptionStatusProvider,
+            _tenantPasswordValidator,
             _localizer,
             _mapper,
             _logger
@@ -81,7 +84,7 @@ public class AdminLoginCommandHandlerTests
     private AdminLoginCommand CreateCommand(
         string username = "testadmin",
         string password = "Password@123"
-    ) => new(username, password, null, "TestDevice", "127.0.0.1");
+    ) => new(username, password, null, "TestDevice", "127.0.0.1", false);
 
     /// <summary>
     /// Creates a TokenGenerationModel with default values for testing.

@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
 using MediatR;
@@ -21,10 +22,12 @@ namespace API.Controllers;
 public class AccountSetupController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ILocalizer _l;
 
-    public AccountSetupController(IMediator mediator)
+    public AccountSetupController(IMediator mediator, ILocalizer localizer)
     {
         _mediator = mediator;
+        _l = localizer;
     }
 
     /// <summary>
@@ -91,7 +94,7 @@ public class AccountSetupController : ControllerBase
             return BadRequest(new { error = result.Error.Message });
         }
 
-        return Ok(new { success = true, message = "Account setup email has been resent." });
+        return Ok(new { success = true, message = _l["auth.setupEmailResent"] });
     }
 }
 

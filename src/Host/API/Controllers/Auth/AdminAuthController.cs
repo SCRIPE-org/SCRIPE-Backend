@@ -46,7 +46,8 @@ public class AdminAuthController : ControllerBase
             request.Password,
             request.TenantId,
             request.DeviceInfo,
-            HttpContext.Connection.RemoteIpAddress?.ToString()
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            request.IsPlatformAdmin
         );
 
         var result = await _mediator.Send(command);

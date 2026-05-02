@@ -109,7 +109,6 @@ public static class BackgroundJobsConfiguration
     //  DI REGISTRATION  (called in Program.cs builder)
     // ─────────────────────────────────────────────────────
 
-    [Obsolete]
     public static IServiceCollection AddBackgroundJobsConfiguration(
         this IServiceCollection services,
         IConfiguration configuration
@@ -817,7 +816,6 @@ public static class BackgroundJobsConfiguration
 
     // ── QUARTZ.NET ──
 
-    [Obsolete]
     private static void ConfigureQuartz(IServiceCollection services, IConfiguration configuration)
     {
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";

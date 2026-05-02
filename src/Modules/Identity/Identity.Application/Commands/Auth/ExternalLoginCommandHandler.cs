@@ -92,6 +92,16 @@ public sealed class ExternalLoginCommandHandler
         else
         {
             // ── Security gates: same checks as all other token-issuing paths ──
+            // Check tenant suspension FIRST — show the real reason instead of generic deactivated
+            if (user.Tenant != null && user.Tenant.IsSuspended)
+            {
+                var isCanceled = user.Tenant.SuspensionType == "Canceled";
+                var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                return Result.Failure<TokenResponse>(
+                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey])
+                );
+            }
+
             if (!user.IsActive)
             {
                 return Result.Failure<TokenResponse>(

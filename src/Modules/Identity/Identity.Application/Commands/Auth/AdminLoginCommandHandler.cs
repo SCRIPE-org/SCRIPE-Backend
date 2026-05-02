@@ -25,7 +25,12 @@ namespace Identity.Application.Commands.Auth;
 ///   Case A — Tenant-scoped login (tenantId provided in request):
 ///     Strict domain isolation. Only the admin belonging to that exact tenant is found.
 ///
-///   Case B — Platform login (no tenantId):
+///   Case A' — Platform admin explicit selection (IsPlatformAdmin = true):
+///     User chose the Platform Administration workspace from the picker.
+///     Lookup by identifier with TenantId = null → authenticates as platform admin.
+///     Prevents the workspace picker infinite loop.
+///
+///   Case B — Platform login (no tenantId, not isPlatformAdmin):
 ///     Step 1: Look for platform admin (TenantId = null) — if found, authenticate directly.
 ///     Step 2: Search all tenants by email.
 ///       • 0 matches  → invalid credentials
@@ -47,6 +52,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
     private readonly SecurityOptions _securityOptions;
     private readonly IAuditService _auditService;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
+    private readonly ITenantPasswordValidator _tenantPasswordValidator;
     private readonly ILocalizer _l;
     private readonly IMapper _mapper;
     private readonly ILogger<AdminLoginCommandHandler> _logger;
@@ -63,6 +69,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         IOptions<SecurityOptions> securityOptions,
         IAuditService auditService,
         ISubscriptionStatusProvider subscriptionStatusProvider,
+        ITenantPasswordValidator tenantPasswordValidator,
         ILocalizer localizer,
         IMapper mapper,
         ILogger<AdminLoginCommandHandler> logger
@@ -79,6 +86,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         _securityOptions = securityOptions.Value;
         _auditService = auditService;
         _subscriptionStatusProvider = subscriptionStatusProvider;
+        _tenantPasswordValidator = tenantPasswordValidator;
         _l = localizer;
         _mapper = mapper;
         _logger = logger;
@@ -94,6 +102,27 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
         {
             requestedTenantId = _idEncryption.Decrypt(request.TenantId);
             if (requestedTenantId == Guid.Empty) requestedTenantId = null;
+        }
+
+        // ─── CASE A': Platform admin explicit selection ─────────────────────────────
+        // User chose the Platform Administration workspace from the multi-workspace picker.
+        // Authenticate directly against platform (TenantId = null), bypassing CASE B.
+        // This prevents the workspace picker infinite loop caused by tenantId=null
+        // being misinterpreted as a new discovery request.
+        if (request.IsPlatformAdmin && !requestedTenantId.HasValue)
+        {
+            sw.Start();
+            var platformAdmin = await _adminRepository.GetByIdentifierForLoginAsync(request.Identifier, null, ct);
+            sw.Stop();
+
+            if (platformAdmin == null)
+            {
+                await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
+                    "Platform admin not found when explicitly selected", ct);
+                return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+            }
+
+            return await AuthenticateSingleAdminAsync(platformAdmin, request, sw.ElapsedMilliseconds, totalSw, ct);
         }
 
         // ─── CASE A: Tenant-scoped login (/login?_tenant=X or tenant subdomain) ───
@@ -275,7 +304,7 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return new WorkspaceChoiceDto(
                 TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
                 TenantCode: a.Tenant?.Code ?? "",
-                TenantName: a.Tenant?.Name ?? (a.TenantId == null ? "Platform Administration" : "Unknown"),
+                TenantName: a.Tenant?.Name ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
                 LogoUrl: a.Tenant?.Settings?.LogoUrl,
                 IsPlatformAdmin: a.TenantId == null,
                 IsActivated: a.IsAccountActivated,
@@ -371,6 +400,26 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
+        // ── Password expiry check ────────────────────────────────────────────────
+        // Platform admins (TenantId = null) are exempt — they use system-level
+        // password policies configured elsewhere. Expiry only applies to tenant admins.
+        if (admin.TenantId.HasValue)
+        {
+            var isExpired = await _tenantPasswordValidator.IsPasswordExpiredAsync(
+                admin.PasswordLastChanged, admin.TenantId, ct);
+            if (isExpired && !admin.MustChangePassword)
+            {
+                // Mark expired so downstream consumers see it — no need for a separate code path;
+                // the existing MustChangePassword flow handles the redirect to /change-password.
+                admin.MustChangePassword = true;
+                await _unitOfWork.SaveChangesAsync(ct);
+                await _auditService.LogSecurityEventAsync(
+                    AuditEventTypes.PasswordChanged,
+                    $"Password expired for admin '{request.Identifier}' — forcing change",
+                    ct);
+            }
+        }
+
         // Check if 2FA is enabled — return challenge instead of tokens
         if (admin.IsTwoFactorEnabled)
         {
@@ -430,8 +479,12 @@ public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Fire-and-forget: don't block login response for audit write
-        _ = _auditService.LogLoginAttemptAsync(request.Identifier, true, true, null, CancellationToken.None);
+        // Fire-and-forget: don't block login response for audit write.
+        // Use a continuation to capture any exceptions rather than silently discarding them.
+        _ = _auditService.LogLoginAttemptAsync(request.Identifier, true, true, null, CancellationToken.None)
+            .ContinueWith(t => _logger.LogWarning(t.Exception,
+                "Audit log failed for login: {Identifier}", request.Identifier),
+                TaskContinuationOptions.OnlyOnFaulted);
 
         // Enrich login response with subscription status for tenant admins
         string? subscriptionStatus = null;

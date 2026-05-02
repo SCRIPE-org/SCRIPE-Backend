@@ -42,6 +42,8 @@
             "invalidCredentials": "Invalid username or password",
             "accountLocked": "Account is locked due to multiple failed login attempts. Please try again after {minutes} minutes",
             "accountDeactivated": "Account is deactivated",
+            "accountNotActivated": "Your account has not been activated yet. Please check your email for the setup link or contact your administrator",
+            "platformAdministration": "Platform Administration",
             "unauthorized": "You do not have permission to access this resource",
             "notAuthenticated": "Authentication is required to access this resource",
             "tokenExpired": "Your session has expired. Please login again",
@@ -50,6 +52,7 @@
             "loginSuccess": "Login successful",
             "logoutSuccess": "Logout successful",
             "tokenRefreshed": "Token refreshed successfully",
+            "setupEmailResent": "Account setup email has been resent. Please check your inbox",
             "tenantSuspended": "Your organization's subscription has been suspended. Please contact your service provider",
             "tenantCanceled": "Your organization's subscription has been canceled. A new subscription is required to access the system"
       },

@@ -12,5 +12,12 @@ public sealed record AdminLoginCommand(
     string Password,
     string? TenantId,
     string? DeviceInfo,
-    string? IpAddress
+    string? IpAddress,
+    /// <summary>
+    /// When true, the user explicitly chose the Platform Administration workspace
+    /// from the multi-workspace picker. The backend skips CASE B discovery and
+    /// authenticates the admin directly against the platform (TenantId = null),
+    /// preventing the workspace picker infinite loop.
+    /// </summary>
+    bool IsPlatformAdmin = false
 ) : ICommand<TokenResponse>;
