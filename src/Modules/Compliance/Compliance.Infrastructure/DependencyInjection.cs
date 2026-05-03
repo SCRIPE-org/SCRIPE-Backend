@@ -43,6 +43,10 @@ public static class DependencyInjection
         // Register UnitOfWork for Compliance context
         services.AddScoped<IComplianceUnitOfWork, ComplianceUnitOfWork>();
 
+        // Register job dispatcher abstraction (Application → Infrastructure bridge)
+        services.AddScoped<IReportJobDispatcher, HangfireReportJobDispatcher>();
+
+
         // Register repositories — generic + all domain-specific
         services.AddScoped<ICompliancesRepository, CompliancesRepository>();
         services.AddScoped<IRegulationProfileRepository, RegulationProfileRepository>();
@@ -65,6 +69,8 @@ public static class DependencyInjection
         services.AddScoped<DsrExportCleanupJob>();
         services.AddScoped<RetentionEnforcementJob>();
         services.AddScoped<ConsentExpiryJob>();
+        services.AddScoped<ReportGenerationJob>();
+
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());

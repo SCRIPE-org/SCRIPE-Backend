@@ -41,3 +41,32 @@ public class GetComplianceReportsQueryHandler(
         return Result.Success<object>(new { items = paged, totalCount = total, page = request.Page, pageSize = request.PageSize });
     }
 }
+
+// ── Get Compliance Report By Id ────────────────────────────────────────────────
+
+public record GetComplianceReportByIdQuery(Guid Id) : IQuery<ComplianceReportResponse>;
+
+public class GetComplianceReportByIdQueryHandler(
+    IComplianceReportRepository reportRepo
+) : IQueryHandler<GetComplianceReportByIdQuery, ComplianceReportResponse>
+{
+    public async Task<Result<ComplianceReportResponse>> Handle(GetComplianceReportByIdQuery request, CancellationToken ct)
+    {
+        var report = await reportRepo.GetByIdAsync(request.Id);
+        if (report is null)
+            return Result.Failure<ComplianceReportResponse>(Error.NotFound("Report not found"));
+
+        return Result.Success(new ComplianceReportResponse(
+            report.Id.ToString(),
+            report.ReportType,
+            report.Title,
+            report.RegulationProfile?.Code,
+            report.PeriodStart,
+            report.PeriodEnd,
+            report.FileUrl,
+            report.FileSizeBytes,
+            report.IsReady,
+            report.GeneratedAt
+        ));
+    }
+}

@@ -1,3 +1,4 @@
+using Compliance.Application.Abstractions;
 using Compliance.Application.DTOs;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
@@ -17,7 +18,8 @@ public record GenerateComplianceReportCommand(
 public class GenerateComplianceReportCommandHandler(
     IComplianceReportRepository reportRepo,
     IRegulationProfileRepository regulationRepo,
-    IComplianceUnitOfWork uow
+    IComplianceUnitOfWork uow,
+    IReportJobDispatcher reportJobDispatcher
 ) : ICommandHandler<GenerateComplianceReportCommand, string>
 {
     public async Task<Result<string>> Handle(
@@ -51,11 +53,15 @@ public class GenerateComplianceReportCommandHandler(
             RegulationProfileId = regulation?.Id,
             PeriodStart = request.PeriodStart,
             PeriodEnd = request.PeriodEnd,
-            IsReady = false,   // Background job will flip to true once generated
+            IsReady = false,
         };
 
         await reportRepo.AddAsync(report, ct);
         await uow.SaveChangesAsync(ct);
+
+        // ── CRITICAL FIX: Dispatch background job to mark report as Ready ──────
+        // Previously missing — reports stayed Pending indefinitely without this.
+        reportJobDispatcher.EnqueueReportGeneration(report.Id);
 
         return Result.Success(report.Id.ToString());
     }

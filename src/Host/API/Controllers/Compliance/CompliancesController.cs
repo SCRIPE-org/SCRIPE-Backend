@@ -342,6 +342,64 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
+    /// <summary>Get a single compliance report by ID.</summary>
+    [HttpGet("reports/{id}")]
+    [PermissionRequired("compliance_reports.view")]
+    [ProducesResponseType(typeof(ComplianceReportResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetReportById(Guid id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetComplianceReportByIdQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Download a generated compliance report.
+    /// MVP: returns a JSON data summary of the report.
+    /// Returns 409 if the report is not yet Ready.
+    /// </summary>
+    [HttpGet("reports/{id}/download")]
+    [PermissionRequired("compliance_reports.view")]
+    public async Task<IActionResult> DownloadReport(Guid id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetComplianceReportByIdQuery(id), ct);
+        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+
+        var report = result.Value;
+        if (!report.IsReady)
+            return Conflict(new
+            {
+                error = "Report is not yet ready. Please wait for generation to complete.",
+                status = "Pending"
+            });
+
+        // If a real file URL exists, redirect to it (Phase 2 / blob storage)
+        if (!string.IsNullOrEmpty(report.FileUrl))
+            return Redirect(report.FileUrl);
+
+        // MVP: return a JSON summary as a downloadable file
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var summary = new
+        {
+            reportId = report.Id,
+            reportType = report.ReportType,
+            title = report.Title,
+            regulation = report.RegulationCode,
+            periodStart = report.PeriodStart,
+            periodEnd = report.PeriodEnd,
+            generatedAt = report.GeneratedAt,
+            tenantId = tenantId,
+            exportedAt = DateTime.UtcNow,
+            note = "This is an MVP data export. Full PDF generation is planned for a future release."
+        };
+
+        var json = System.Text.Json.JsonSerializer.Serialize(summary,
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+        var filename = $"compliance-report-{report.ReportType}-{DateTime.UtcNow:yyyyMMdd}.json";
+
+        return File(bytes, "application/json", filename);
+    }
+
     /// <summary>Generate an on-demand compliance report (async — background job completes it).</summary>
     [HttpPost("reports/generate")]
     [PermissionRequired("compliance_reports.generate")]
