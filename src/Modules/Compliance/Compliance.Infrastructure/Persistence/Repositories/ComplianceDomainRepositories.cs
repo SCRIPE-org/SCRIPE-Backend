@@ -233,4 +233,11 @@ public class ComplianceReportRepository(ComplianceDbContext context)
         => await AsNoTracking()
             .Where(r => r.GeneratedAt.HasValue && r.GeneratedAt.Value < threshold && r.IsReady)
             .ToListAsync(ct);
+
+    public async Task<List<ComplianceReport>> GetPendingReportsAsync(CancellationToken ct = default)
+        => await context.Set<ComplianceReport>()
+            .Where(r => !r.IsReady && !r.IsDeleted)
+            .OrderBy(r => r.CreatedAt)
+            .Take(50)
+            .ToListAsync(ct);
 }

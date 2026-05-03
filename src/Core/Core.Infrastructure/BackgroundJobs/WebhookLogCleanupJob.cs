@@ -1,37 +1,20 @@
 using Core.Domain.Abstractions;
-using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Core.Infrastructure.Services;
+namespace Core.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Background job that cleans up old webhook delivery logs.
-///
-/// - Runs daily at 4:00 AM (configurable)
-/// - Deletes logs where Status = Delivered AND CreatedAt < now - RetentionDays
-/// - NEVER deletes Retrying or DeadLettered logs (preserve for replay/audit)
-/// - Batch deletes to avoid long transactions
-///
-/// Config (appsettings.json):
-///   "BackgroundJobs": {
-///     "WebhookLogCleanup": {
-///       "RetentionDays": 90,
-///       "BatchSize": 1000
-///     },
-///     "Jobs": {
-///       "webhook-log-cleanup": { "Enabled": true, "CronExpression": "0 4 * * *" }
-///     }
-///   }
 /// </summary>
-public sealed class WebhookLogCleanupJob : RecurringJobBase, IAutoRegisteredJob
+public sealed class WebhookLogCleanupJob : RecurringJobBase
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IConfiguration _configuration;
 
     public override string JobId => "webhook-log-cleanup";
-    public string CronExpression => "0 4 * * *"; // Daily at 4:00 AM
+    public override string CronExpression => "0 4 * * *";
 
     private int RetentionDays =>
         _configuration.GetValue("BackgroundJobs:WebhookLogCleanup:RetentionDays", 90);
@@ -58,7 +41,9 @@ public sealed class WebhookLogCleanupJob : RecurringJobBase, IAutoRegisteredJob
 
         Logger.LogInformation(
             "[{JobId}] Cleaning up webhook delivery logs older than {Cutoff} (RetentionDays={Days})",
-            JobId, cutoffDate, RetentionDays
+            JobId,
+            cutoffDate,
+            RetentionDays
         );
 
         var totalDeleted = 0;
@@ -74,11 +59,13 @@ public sealed class WebhookLogCleanupJob : RecurringJobBase, IAutoRegisteredJob
                 Logger.LogDebug("[{JobId}] Deleted batch of {Count} logs", JobId, batchDeleted);
             }
         }
-        while (batchDeleted == BatchSize); // Continue if batch was full (more to delete)
+        while (batchDeleted == BatchSize);
 
         Logger.LogInformation(
             "[{JobId}] Cleanup complete: {Total} logs deleted (retention: {Days} days)",
-            JobId, totalDeleted, RetentionDays
+            JobId,
+            totalDeleted,
+            RetentionDays
         );
     }
 }

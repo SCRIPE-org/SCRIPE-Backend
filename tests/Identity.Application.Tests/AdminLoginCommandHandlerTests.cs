@@ -155,7 +155,7 @@ public class AdminLoginCommandHandlerTests
                 "unknown",
                 false,
                 true,
-                "User not found or does not belong to this domain",
+                "Platform admin not found by username — use email or log in via tenant domain",
                 Arg.Any<CancellationToken>()
             );
     }

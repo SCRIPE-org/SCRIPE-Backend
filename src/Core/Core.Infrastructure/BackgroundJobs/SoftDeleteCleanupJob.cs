@@ -52,8 +52,8 @@ public class SoftDeleteCleanupOptions
 public abstract class SoftDeleteCleanupJob<TContext> : RecurringJobBase
     where TContext : DbContext
 {
-    protected readonly TContext Context;
-    protected readonly SoftDeleteCleanupOptions Options;
+    protected TContext Context { get; }
+    protected SoftDeleteCleanupOptions Options { get; }
 
     protected SoftDeleteCleanupJob(
         TContext context,
@@ -65,6 +65,8 @@ public abstract class SoftDeleteCleanupJob<TContext> : RecurringJobBase
         Context = context;
         Options = options.Value;
     }
+
+    public override string CronExpression => Options.CronExpression;
 
     /// <summary>
     /// Override to run custom logic BEFORE the cleanup starts.

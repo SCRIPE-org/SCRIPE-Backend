@@ -64,12 +64,16 @@ public sealed class AuditSearchSpec : Specification<AuditLog>
 
     public AuditSearchSpec(string search) => _search = search.ToLowerInvariant();
 
+    // Keep ToLower().Contains(...) inside the expression tree for EF provider translation.
+    // StringComparison overloads and ToLowerInvariant can fail translation on some providers.
+#pragma warning disable CA1304, CA1311, CA1862
     public override Expression<Func<AuditLog, bool>> ToExpression() =>
         a =>
             (a.Username != null && a.Username.ToLower().Contains(_search))
             || (a.EntityType != null && a.EntityType.ToLower().Contains(_search))
             || (a.CorrelationId != null && a.CorrelationId.ToLower().Contains(_search))
             || (a.Endpoint != null && a.Endpoint.ToLower().Contains(_search));
+#pragma warning restore CA1304, CA1311, CA1862
 }
 
 /// <summary>
@@ -190,9 +194,13 @@ public sealed class MessageTemplateSearchSpec : Specification<MessageTemplate>
 
     public MessageTemplateSearchSpec(string search) => _search = search.ToLowerInvariant();
 
+    // Keep ToLower().Contains(...) inside the expression tree for EF provider translation.
+    // StringComparison overloads and ToLowerInvariant can fail translation on some providers.
+#pragma warning disable CA1304, CA1311, CA1862
     public override Expression<Func<MessageTemplate, bool>> ToExpression() =>
         t =>
             t.Key.ToLower().Contains(_search)
             || (t.Subject != null && t.Subject.ToLower().Contains(_search))
             || (t.Description != null && t.Description.ToLower().Contains(_search));
+#pragma warning restore CA1304, CA1311, CA1862
 }

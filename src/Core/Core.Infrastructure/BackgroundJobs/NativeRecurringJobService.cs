@@ -29,6 +29,7 @@ public sealed class NativeRecurringJobService : BackgroundService
     private readonly IConfiguration _configuration;
     private readonly ILogger<NativeRecurringJobService> _logger;
     private readonly TimeSpan _tickInterval;
+    private readonly Dictionary<string, DateTime> _lastRunOccurrences = new(StringComparer.OrdinalIgnoreCase);
 
     public NativeRecurringJobService(
         IServiceProvider serviceProvider,
@@ -81,11 +82,19 @@ public sealed class NativeRecurringJobService : BackgroundService
                 if (!enabled)
                     continue;
 
-                if (!IsDue(cron, now))
+                var dueOccurrence = GetDueOccurrence(cron, now);
+                if (dueOccurrence is null)
+                    continue;
+
+                if (
+                    _lastRunOccurrences.TryGetValue(job.JobId, out var lastRun)
+                    && lastRun == dueOccurrence.Value
+                )
                     continue;
 
                 _logger.LogInformation("[NativeJobService] Executing job: {JobId}", job.JobId);
                 await job.ExecuteAsync(ct);
+                _lastRunOccurrences[job.JobId] = dueOccurrence.Value;
                 _logger.LogInformation("[NativeJobService] Completed job: {JobId}", job.JobId);
             }
             catch (Exception ex)
@@ -115,17 +124,17 @@ public sealed class NativeRecurringJobService : BackgroundService
     /// <summary>
     /// Check if a CRON expression is due within the current minute.
     /// </summary>
-    private static bool IsDue(string cronExpression, DateTime now)
+    private static DateTime? GetDueOccurrence(string cronExpression, DateTime now)
     {
         try
         {
             var schedule = CrontabSchedule.Parse(cronExpression);
             var next = schedule.GetNextOccurrence(now.AddMinutes(-1));
-            return next <= now;
+            return next <= now ? next : null;
         }
         catch
         {
-            return false;
+            return null;
         }
     }
 }

@@ -4,6 +4,7 @@ using Core.Application.Authorization;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Events;
 using Core.Infrastructure.Localization;
@@ -18,6 +19,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Oracle.EntityFrameworkCore.Infrastructure;
 
 namespace Core.Infrastructure;
 
@@ -191,18 +193,23 @@ public static class DependencyInjection
         }
 
         // Register Background Job Service and Email Queue
-        // Check if Hangfire is enabled (requires database connection)
-        var useHangfire = configuration.GetValue<bool>("BackgroundJobs:UseHangfire", false);
-
+        var backgroundJobsEnabled = configuration.GetValue("BackgroundJobs:Enabled", true);
+        var backgroundJobsProvider = configuration["BackgroundJobs:Provider"];
+        var legacyUseHangfire = configuration.GetValue<bool>("BackgroundJobs:UseHangfire", false);
+        var resolvedBackgroundJobsProvider = !string.IsNullOrWhiteSpace(backgroundJobsProvider)
+            ? backgroundJobsProvider
+            : legacyUseHangfire ? "Hangfire" : "Native";
+        var useHangfire =
+            backgroundJobsEnabled
+            && resolvedBackgroundJobsProvider.Equals("Hangfire", StringComparison.OrdinalIgnoreCase);
         if (useHangfire)
         {
             // Hangfire-backed queue (database persisted, survives restarts)
             services.AddSingleton<IBackgroundJobService, HangfireBackgroundJobService>();
             services.AddSingleton<IEmailQueue, HangfireEmailQueue>();
-            services.AddScoped<EmailJobProcessor>();
             // Note: Hangfire server is configured in Program.cs (Host layer)
-            // Deferred email processing is handled by a Hangfire recurring job
-            // (registered in BackgroundJobsConfiguration.RegisterRecurringJobs)
+            // Deferred email processing is owned by the module that registers
+            // EmailProcessingJob and its persistence dependencies.
         }
         else
         {
@@ -210,8 +217,8 @@ public static class DependencyInjection
             services.AddSingleton<IEmailQueue, EmailQueue>();
             services.AddHostedService<EmailQueueWorker>();
 
-            // Fallback: use BackgroundService to poll for deferred emails
-            services.AddHostedService<EmailSendingWorker>();
+            // Deferred email processing is owned by the module that registers
+            // EmailProcessingJob and its persistence dependencies.
         }
 
 
@@ -238,16 +245,11 @@ public static class DependencyInjection
         // ── Outbox Pattern ──
         services.AddScoped<OutboxInterceptor>();
         services.AddSingleton<OutboxProcessor>();
-        services.AddSingleton<OutboxCleanupJob>();
+        services.AddScoped<OutboxCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxCleanupJob>());
 
-        // Register OutboxDbContext (uses same connection string as main DB)
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
-        if (!string.IsNullOrEmpty(connectionString))
-        {
-            services.AddDbContext<OutboxDbContext>(options =>
-                options.UseSqlServer(connectionString)
-            );
-        }
+        // Register OutboxDbContext against the configured platform database provider.
+        AddOutboxDbContext(services, configuration);
 
         // ── Distributed Locking (config-driven: InMemory | Redis) ──
         var lockProvider =
@@ -284,5 +286,57 @@ public static class DependencyInjection
         services.AddSingleton<ModuleRegistry>();
 
         return services;
+    }
+
+    private static void AddOutboxDbContext(IServiceCollection services, IConfiguration configuration)
+    {
+        var options = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
+
+        if (string.IsNullOrWhiteSpace(options.ConnectionString))
+        {
+            options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+        }
+
+        var provider = options.GetProvider();
+
+        services.AddDbContext<OutboxDbContext>(dbOptions =>
+        {
+            switch (provider)
+            {
+                case DatabaseProvider.SqlServer:
+                    dbOptions.UseSqlServer(options.ConnectionString, sqlOptions =>
+                    {
+                        sqlOptions.CommandTimeout(options.CommandTimeout);
+                        if (options.EnableRetryOnFailure)
+                        {
+                            sqlOptions.EnableRetryOnFailure(options.MaxRetryCount);
+                        }
+                    });
+                    break;
+
+                case DatabaseProvider.Oracle:
+                    dbOptions.UseOracle(options.ConnectionString, oracleOptions =>
+                    {
+                        oracleOptions.CommandTimeout(options.CommandTimeout);
+                        oracleOptions.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+                    });
+                    break;
+
+                case DatabaseProvider.PostgreSql:
+                    dbOptions.UseNpgsql(options.ConnectionString, npgsqlOptions =>
+                    {
+                        npgsqlOptions.CommandTimeout(options.CommandTimeout);
+                        if (options.EnableRetryOnFailure)
+                        {
+                            npgsqlOptions.EnableRetryOnFailure(options.MaxRetryCount);
+                        }
+                    });
+                    break;
+
+                default:
+                    throw new NotSupportedException($"Database provider '{provider}' is not supported");
+            }
+        });
     }
 }

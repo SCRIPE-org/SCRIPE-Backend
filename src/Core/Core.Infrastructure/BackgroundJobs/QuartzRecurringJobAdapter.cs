@@ -7,7 +7,7 @@ namespace Core.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Quartz.NET IJob adapter that wraps an IAutoRegisteredJob.
-/// This bridges Quartz's IJob interface with our IRecurringJob pattern.
+/// This bridges Quartz's IJob interface with the auto-registered job contract.
 ///
 /// The job type is resolved from DI at execution time via the JobDataMap.
 /// </summary>
@@ -44,18 +44,18 @@ public sealed class QuartzRecurringJobAdapter : IJob
         }
 
         using var scope = _serviceProvider.CreateScope();
-        var job = scope.ServiceProvider.GetService(jobType) as IRecurringJob;
+        var job = scope.ServiceProvider.GetService(jobType) as IAutoRegisteredJob;
 
         if (job is null)
         {
             _logger.LogError(
-                "[QuartzAdapter] Could not resolve IRecurringJob for type: {TypeName}",
+                "[QuartzAdapter] Could not resolve IAutoRegisteredJob for type: {TypeName}",
                 jobTypeName
             );
             return;
         }
 
-        var jobId = (job as IAutoRegisteredJob)?.JobId ?? jobTypeName;
+        var jobId = job.JobId;
         _logger.LogInformation("[QuartzAdapter] Executing job: {JobId}", jobId);
 
         try

@@ -3,12 +3,14 @@ using System.Text;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
+using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Services;
 using Identity.Application;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.BackgroundJobs;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Services;
@@ -87,6 +89,7 @@ public static class DependencyInjection
         services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();
         services.AddScoped<ISentEmailLogRepository, SentEmailLogRepository>();
         services.AddScoped<ITemplateRenderer, TemplateRenderer>();
+        services.AddScoped<EmailJobProcessor>();
 
         // Webhook System (Phase 10.5 — Persistent Retry Architecture)
         services.AddScoped<IWebhookRepository, WebhookRepository>();
@@ -271,6 +274,22 @@ public static class DependencyInjection
 
         // Register tenant guardian service for protection rules
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
+
+        // Register Identity-backed recurring jobs. These live with Identity because
+        // their repositories and Core IUnitOfWork binding are provided by this module.
+        services.AddScoped<EmailProcessingJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<EmailProcessingJob>());
+        services.AddScoped<WebhookRetryJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<WebhookRetryJob>());
+        services.AddScoped<WebhookLogCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<WebhookLogCleanupJob>());
+
+        services.AddScoped<IdentitySoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<IdentitySoftDeleteCleanupJob>());
 
 
         // ── Compliance: Cross-module DSR providers (Phase 14) ───────────────────────

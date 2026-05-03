@@ -19,7 +19,7 @@ public static class AdditionalServiceRegistration
         // Health Checks
         builder.Services.AddHealthCheckConfiguration();
 
-        // Background Jobs (Hangfire-ready, see comments in BackgroundJobsConfiguration.cs)
+        // Background Jobs (Native, Hangfire, or Quartz by configuration)
         builder.Services.AddBackgroundJobsConfiguration(builder.Configuration);
 
         // SignalR for real-time audit event broadcasting

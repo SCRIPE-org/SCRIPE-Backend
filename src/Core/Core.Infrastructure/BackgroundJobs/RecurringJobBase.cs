@@ -1,15 +1,14 @@
-using Hangfire;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Base class for recurring jobs with common functionality.
-/// Provides logging, error handling, and execution timing.
+/// Base class for recurring jobs with logging, error handling, and execution timing.
+/// Provider-agnostic: no Hangfire or Quartz dependencies.
 /// </summary>
-public abstract class RecurringJobBase : IRecurringJob
+public abstract class RecurringJobBase : IAutoRegisteredJob
 {
-    protected readonly ILogger Logger;
+    protected ILogger Logger { get; }
 
     protected RecurringJobBase(ILogger logger)
     {
@@ -17,6 +16,7 @@ public abstract class RecurringJobBase : IRecurringJob
     }
 
     public abstract string JobId { get; }
+    public abstract string CronExpression { get; }
 
     /// <summary>
     /// Override this to implement job logic.
@@ -24,9 +24,8 @@ public abstract class RecurringJobBase : IRecurringJob
     protected abstract Task ExecuteJobAsync(CancellationToken ct);
 
     /// <summary>
-    /// Entry point called by Hangfire. Handles logging and error handling.
+    /// Entry point called by any provider. Handles logging and error handling.
     /// </summary>
-    [AutomaticRetry(Attempts = 3, DelaysInSeconds = [60, 300, 900])]
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var startTime = DateTime.UtcNow;
@@ -47,7 +46,7 @@ public abstract class RecurringJobBase : IRecurringJob
         catch (Exception ex)
         {
             Logger.LogError(ex, "[{JobId}] Failed with error: {Message}", JobId, ex.Message);
-            throw; // Re-throw to trigger Hangfire retry
+            throw;
         }
     }
 }

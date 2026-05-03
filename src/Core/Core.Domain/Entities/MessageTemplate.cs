@@ -97,7 +97,7 @@ public class MessageTemplate : AuditableEntity<Guid>
     /// <summary>
     /// How many times this template was used to send an email.
     /// </summary>
-    public int UsageCount { get; set; } = 0;
+    public int UsageCount { get; set; }
 
     /// <summary>
     /// Last time this template was used to send an email.

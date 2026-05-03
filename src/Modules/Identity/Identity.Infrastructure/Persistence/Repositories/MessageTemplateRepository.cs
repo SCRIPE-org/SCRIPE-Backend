@@ -103,12 +103,12 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
         return (items, total);
     }
 
-    public async Task AddAsync(MessageTemplate template, CancellationToken ct = default) =>
-        await _db.MessageTemplates.AddAsync(template, ct);
+    public async Task AddAsync(MessageTemplate messageTemplate, CancellationToken ct = default) =>
+        await _db.MessageTemplates.AddAsync(messageTemplate, ct);
 
-    public Task DeleteAsync(MessageTemplate template, CancellationToken ct = default)
+    public Task DeleteAsync(MessageTemplate messageTemplate, CancellationToken ct = default)
     {
-        template.IsDeleted = true;
+        messageTemplate.IsDeleted = true;
         return Task.CompletedTask;
     }
 }

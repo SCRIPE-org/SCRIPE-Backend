@@ -7,9 +7,10 @@ using Microsoft.Extensions.Logging;
 namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// Email job processor for Hangfire.
-/// Handles both immediate email sending (fire-and-forget) and
-/// deferred email processing (recurring job for the delayed queue).
+/// Email job processor for immediate and deferred email sending.
+/// Immediate sends are queued by Hangfire when that provider is enabled.
+/// Deferred sends are driven by EmailProcessingJob through the configured
+/// recurring background-job provider.
 /// </summary>
 public class EmailJobProcessor
 {
@@ -60,15 +61,14 @@ public class EmailJobProcessor
 
     /// <summary>
     /// Process pending deferred emails whose ScheduledAt time has passed.
-    /// Called by Hangfire as a recurring job (every 30 seconds).
-    /// Visible in Hangfire Dashboard under "Recurring Jobs".
+    /// Called by EmailProcessingJob so it works with Native, Hangfire, and Quartz.
     /// </summary>
     [AutomaticRetry(Attempts = 1)]
     [JobDisplayName("Process Pending Deferred Emails")]
-    public async Task ProcessPendingEmailsAsync()
+    public async Task ProcessPendingEmailsAsync(CancellationToken ct = default)
     {
         const int batchSize = 50;
-        var dueEmails = await _logRepo.GetPendingEmailsDueAsync(DateTime.UtcNow, batchSize);
+        var dueEmails = await _logRepo.GetPendingEmailsDueAsync(DateTime.UtcNow, batchSize, ct);
 
         if (dueEmails.Count == 0)
             return;
@@ -98,7 +98,8 @@ public class EmailJobProcessor
                         ',',
                         StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
                     ),
-                    attachments
+                    attachments,
+                    ct
                 );
 
                 email.Status = EmailDeliveryStatus.Sent;
@@ -119,10 +120,10 @@ public class EmailJobProcessor
                 _logger.LogError(ex, "Failed to send email: Id={Id}, To={To}", email.Id, email.To);
             }
 
-            await _logRepo.UpdateAsync(email);
+            await _logRepo.UpdateAsync(email, ct);
         }
 
-        await _unitOfWork.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync(ct);
     }
 
     /// <summary>

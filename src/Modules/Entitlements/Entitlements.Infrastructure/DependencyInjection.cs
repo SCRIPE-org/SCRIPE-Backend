@@ -3,6 +3,7 @@ using Core.Application.Abstractions.Payment;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Entitlements.Application;
@@ -89,7 +90,6 @@ public static class DependencyInjection
         services.AddScoped<IAnalyticsSnapshotRepository, AnalyticsSnapshotRepository>();
         services.AddScoped<IAnalyticsReportPreferenceRepository, AnalyticsReportPreferenceRepository>();
         services.AddScoped<IAnalyticsExportService, AnalyticsExportService>();
-        services.AddSingleton<AnalyticsReportJob>();
 
         // UserFeatureChecker: Scoped — resolves Tier 2 feature access per request.
         // Replaces the Core NoOpUserFeatureChecker when Entitlements module is loaded.
@@ -131,34 +131,58 @@ public static class DependencyInjection
 
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<EntitlementsSoftDeleteCleanupJob>());
 
         // Register trial reconciliation background job
         services.AddScoped<SubscriptionReconciliationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<SubscriptionReconciliationJob>());
 
         // Register trial notification background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<TrialNotificationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<TrialNotificationJob>());
 
         // Register dunning notification background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<DunningNotificationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<DunningNotificationJob>());
 
         // Register edition rollout background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<EditionRolloutJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<EditionRolloutJob>());
 
         // Register Tier 2 user subscription reconciliation job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<UserSubscriptionReconciliationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<UserSubscriptionReconciliationJob>());
 
         // Register analytics background jobs (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<AnalyticsSnapshotJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<AnalyticsSnapshotJob>());
         services.AddScoped<TenantHealthScoreJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<TenantHealthScoreJob>());
         services.AddScoped<AnalyticsReportJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<AnalyticsReportJob>());
 
         // ── Post-Billing Commission Background Jobs ──
         // CommissionInvoicingJob: 1st of month at 02:00 UTC — rolls up unbilled commissions into invoices
         services.AddScoped<CommissionInvoicingJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<CommissionInvoicingJob>());
         // CommissionAutoChargeJob: daily at 06:00 UTC — retries failed charges + threshold check
         services.AddScoped<CommissionAutoChargeJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<CommissionAutoChargeJob>());
         // PaymobRecurringBillingJob: daily at 04:00 UTC — charges saved Paymob card tokens
         services.AddScoped<PaymobRecurringBillingJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<PaymobRecurringBillingJob>());
 
         // ── Downgrade Pre-Validation ──
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();

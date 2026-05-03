@@ -39,10 +39,10 @@ public interface IMessageTemplateRepository
     /// <summary>
     /// Add a new template.
     /// </summary>
-    Task AddAsync(MessageTemplate template, CancellationToken ct = default);
+    Task AddAsync(MessageTemplate messageTemplate, CancellationToken ct = default);
 
     /// <summary>
     /// Delete a template.
     /// </summary>
-    Task DeleteAsync(MessageTemplate template, CancellationToken ct = default);
+    Task DeleteAsync(MessageTemplate messageTemplate, CancellationToken ct = default);
 }

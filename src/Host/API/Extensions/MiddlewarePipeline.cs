@@ -125,7 +125,7 @@ public static class MiddlewarePipeline
         // Background Jobs Dashboard (accessible at /hangfire)
         app.UseBackgroundJobsConfiguration(configuration);
 
-        // Register recurring jobs (hard delete cleanup, etc.)
+        // Register discovered recurring jobs for providers that need explicit scheduling.
         app.RegisterRecurringJobs(configuration);
 
         // Rate Limiting middleware

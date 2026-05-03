@@ -45,7 +45,6 @@ public static class DependencyInjection
 
         // Register job dispatcher abstraction (Application → Infrastructure bridge)
         // Uses centralized IBackgroundJobService — respects UseHangfire config
-        services.AddScoped<IReportJobDispatcher, ReportJobDispatcher>();
 
 
         // Register repositories — generic + all domain-specific
@@ -63,14 +62,28 @@ public static class DependencyInjection
 
         // Register soft-delete cleanup background job
         services.AddScoped<ComplianceSoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<ComplianceSoftDeleteCleanupJob>());
 
         // Register domain-specific background jobs
         services.AddScoped<DsrExecutionJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<DsrExecutionJob>());
         services.AddScoped<DsrEscalationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<DsrEscalationJob>());
         services.AddScoped<DsrExportCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<DsrExportCleanupJob>());
         services.AddScoped<RetentionEnforcementJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<RetentionEnforcementJob>());
         services.AddScoped<ConsentExpiryJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<ConsentExpiryJob>());
         services.AddScoped<ReportGenerationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<ReportGenerationJob>());
 
 
         // Register module in the Module Registry

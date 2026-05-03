@@ -9,19 +9,10 @@ using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Entitlements.Infrastructure.Services;
+namespace Entitlements.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Background job that processes scheduled and staged edition version rollouts.
-///
-/// Runs every 5 minutes to:
-/// 1. Find Pending versions with ScheduledAt &lt;= now → apply and mark Completed
-/// 2. Find Rolling versions → expand canary to remaining tenants (Phase 2)
-///
-/// Note: AtRenewal versions are handled by the SubscriptionReconciliationJob
-/// when subscriptions renew, not by this job.
-///
-/// Provider-agnostic: implements IAutoRegisteredJob so it works with Native, Hangfire, and Quartz.
 /// </summary>
 public sealed class EditionRolloutJob : IAutoRegisteredJob
 {
@@ -37,7 +28,7 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
     }
 
     public string JobId => "entitlements-edition-rollout";
-    public string CronExpression => "*/5 * * * *"; // Every 5 minutes
+    public string CronExpression => "*/5 * * * *";
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
@@ -50,7 +41,6 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
 
-        // Find all editions with pending scheduled versions
         var editions = await editionRepo.GetEditionsWithPendingVersionsAsync(ct);
 
         foreach (var edition in editions)
@@ -67,8 +57,6 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
             {
                 try
                 {
-                    // Apply version features to edition
-                    // Snapshot stores RAW GUIDs (not encrypted)
                     var snapshot =
                         JsonSerializer.Deserialize<Dictionary<string, string>>(
                             version.FeatureValuesJson
@@ -93,7 +81,6 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
 
                     await unitOfWork.SaveChangesAsync(ct);
 
-                    // Sync all tenants on this edition — publish SubscriptionChangedEvent
                     await SyncTenantsOnEditionAsync(
                         edition,
                         editionRepo,
@@ -104,7 +91,7 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
                     );
 
                     _logger.LogInformation(
-                        "[{JobId}] Scheduled rollout completed: Edition {EditionId} → Version {Version}",
+                        "[{JobId}] Scheduled rollout completed: Edition {EditionId} to Version {Version}",
                         JobId,
                         edition.Id,
                         version.VersionNumber
@@ -124,10 +111,6 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         }
     }
 
-    /// <summary>
-    /// After applying version features, find all tenants subscribed to this edition
-    /// and publish SubscriptionChangedEvent so Identity syncs their permissions.
-    /// </summary>
     private async Task SyncTenantsOnEditionAsync(
         Edition edition,
         IEditionRepository editionRepo,
@@ -145,13 +128,12 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         if (activeSubscriptions.Count == 0)
         {
             _logger.LogInformation(
-                "No active subscriptions for edition {EditionId} — skipping tenant sync",
+                "No active subscriptions for edition {EditionId}; skipping tenant sync",
                 edition.Id
             );
             return;
         }
 
-        // Re-fetch edition with features loaded (the tracked entity may not have Feature nav loaded)
         var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(edition.Id, ct);
         var effectiveFeatures = new Dictionary<string, string>();
         if (editionWithFeatures != null)
@@ -175,7 +157,7 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
                         EditionName: edition.Name,
                         EndDate: sub.EndDate,
                         EffectiveFeatures: effectiveFeatures,
-                        AssignedByAdminId: Guid.Empty, // Background job — no admin context
+                        AssignedByAdminId: Guid.Empty,
                         BundleExpansions: null
                     )
                 ),

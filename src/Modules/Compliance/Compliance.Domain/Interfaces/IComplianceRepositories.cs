@@ -64,4 +64,5 @@ public interface IDataInventoryRepository : IRepository<DataInventoryItem, Guid>
 public interface IComplianceReportRepository : IRepository<ComplianceReport, Guid>
 {
     Task<List<ComplianceReport>> GetExpiredAsync(DateTime threshold, CancellationToken ct = default);
+    Task<List<ComplianceReport>> GetPendingReportsAsync(CancellationToken ct = default);
 }
