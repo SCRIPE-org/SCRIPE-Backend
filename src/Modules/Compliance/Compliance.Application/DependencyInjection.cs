@@ -16,6 +16,8 @@ public static class DependencyInjection
     {
         // AutoMapper profiles (v16+ API requires configuration delegate)
         services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
+        // Register webhook events
+        services.AddSingleton<Core.Application.Abstractions.IWebhookEventCatalog, ComplianceWebhookEventCatalog>();
 
         return services;
     }

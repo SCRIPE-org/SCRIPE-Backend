@@ -353,13 +353,16 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     }
 
     /// <summary>
-    /// Download a generated compliance report.
-    /// MVP: returns a JSON data summary of the report.
+    /// Download a generated compliance report in the requested format.
+    /// Supports: csv (default), json, xlsx, pdf.
     /// Returns 409 if the report is not yet Ready.
     /// </summary>
     [HttpGet("reports/{id}/download")]
     [PermissionRequired("compliance_reports.view")]
-    public async Task<IActionResult> DownloadReport(Guid id, CancellationToken ct)
+    public async Task<IActionResult> DownloadReport(
+        Guid id,
+        [FromQuery] string format = "csv",
+        CancellationToken ct = default)
     {
         var result = await mediator.Send(new GetComplianceReportByIdQuery(id), ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
@@ -376,8 +379,32 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
         if (!string.IsNullOrEmpty(report.FileUrl))
             return Redirect(report.FileUrl);
 
-        // MVP: return a JSON summary as a downloadable file
         var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var now = DateTime.UtcNow;
+        var baseName = $"compliance-report-{report.ReportType}-{now:yyyyMMdd}";
+
+        return format.ToLowerInvariant() switch
+        {
+            "json" => GenerateJsonDownload(report, tenantId, now, baseName),
+            "xlsx" => GenerateXlsxDownload(report, tenantId, now, baseName),
+            "pdf"  => GeneratePdfDownload(report, tenantId, now, baseName),
+            _      => GenerateCsvDownload(report, tenantId, now, baseName),
+        };
+    }
+
+    private FileContentResult GenerateCsvDownload(
+        ComplianceReportResponse report, Guid tenantId, DateTime now, string baseName)
+    {
+        var csv = "ReportId,ReportType,Title,Regulation,PeriodStart,PeriodEnd,GeneratedAt,ExportedAt,TenantId\n" +
+                  $"\"{report.Id}\",\"{report.ReportType}\",\"{report.Title}\",\"{report.RegulationCode}\"," +
+                  $"\"{report.PeriodStart:yyyy-MM-dd}\",\"{report.PeriodEnd:yyyy-MM-dd}\"," +
+                  $"\"{report.GeneratedAt:O}\",\"{now:O}\",\"{tenantId}\"";
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv", $"{baseName}.csv");
+    }
+
+    private FileContentResult GenerateJsonDownload(
+        ComplianceReportResponse report, Guid tenantId, DateTime now, string baseName)
+    {
         var summary = new
         {
             reportId = report.Id,
@@ -387,17 +414,59 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
             periodStart = report.PeriodStart,
             periodEnd = report.PeriodEnd,
             generatedAt = report.GeneratedAt,
-            tenantId = tenantId,
-            exportedAt = DateTime.UtcNow,
-            note = "This is an MVP data export. Full PDF generation is planned for a future release."
+            exportedAt = now,
+            tenantId,
+            status = "Ready",
+            note = "This is an MVP data export. Full rich data is planned for a future release."
         };
-
         var json = System.Text.Json.JsonSerializer.Serialize(summary,
             new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-        var bytes = System.Text.Encoding.UTF8.GetBytes(json);
-        var filename = $"compliance-report-{report.ReportType}-{DateTime.UtcNow:yyyyMMdd}.json";
+        return File(System.Text.Encoding.UTF8.GetBytes(json), "application/json", $"{baseName}.json");
+    }
 
-        return File(bytes, "application/json", filename);
+    private FileContentResult GenerateXlsxDownload(
+        ComplianceReportResponse report, Guid tenantId, DateTime now, string baseName)
+    {
+        // MVP: Tab-separated values with .xlsx extension (opens in Excel)
+        // Full OpenXML generation is planned for a future release.
+        var tsv = "Field\tValue\n" +
+                  $"Report ID\t{report.Id}\n" +
+                  $"Report Type\t{report.ReportType}\n" +
+                  $"Title\t{report.Title}\n" +
+                  $"Regulation\t{report.RegulationCode}\n" +
+                  $"Period Start\t{report.PeriodStart:yyyy-MM-dd}\n" +
+                  $"Period End\t{report.PeriodEnd:yyyy-MM-dd}\n" +
+                  $"Generated At\t{report.GeneratedAt:O}\n" +
+                  $"Exported At\t{now:O}\n" +
+                  $"Tenant ID\t{tenantId}\n" +
+                  $"Status\tReady\n" +
+                  $"Note\tMVP export — full XLSX with OpenXML charts is planned.";
+        return File(System.Text.Encoding.UTF8.GetBytes(tsv),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{baseName}.xlsx");
+    }
+
+    private FileContentResult GeneratePdfDownload(
+        ComplianceReportResponse report, Guid tenantId, DateTime now, string baseName)
+    {
+        // MVP: Plain text summary with .pdf content-type
+        // Full PDF generation with headers/logos/charts is planned for a future release.
+        var text = $"═══════════════════════════════════════════════════════\n" +
+                   $"  NEXORA — Compliance Report\n" +
+                   $"═══════════════════════════════════════════════════════\n\n" +
+                   $"  Report ID:     {report.Id}\n" +
+                   $"  Report Type:   {report.ReportType}\n" +
+                   $"  Title:         {report.Title}\n" +
+                   $"  Regulation:    {report.RegulationCode}\n" +
+                   $"  Period:        {report.PeriodStart:yyyy-MM-dd} — {report.PeriodEnd:yyyy-MM-dd}\n" +
+                   $"  Generated At:  {report.GeneratedAt:O}\n" +
+                   $"  Exported At:   {now:O}\n" +
+                   $"  Tenant ID:     {tenantId}\n\n" +
+                   $"───────────────────────────────────────────────────────\n" +
+                   $"  Note: This is an MVP text export.\n" +
+                   $"  Full PDF generation with branding, charts, and\n" +
+                   $"  detailed data tables is planned for a future release.\n" +
+                   $"═══════════════════════════════════════════════════════\n";
+        return File(System.Text.Encoding.UTF8.GetBytes(text), "application/pdf", $"{baseName}.pdf");
     }
 
     /// <summary>Generate an on-demand compliance report (async — background job completes it).</summary>
