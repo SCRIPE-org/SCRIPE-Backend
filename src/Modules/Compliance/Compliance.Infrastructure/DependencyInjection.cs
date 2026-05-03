@@ -44,7 +44,8 @@ public static class DependencyInjection
         services.AddScoped<IComplianceUnitOfWork, ComplianceUnitOfWork>();
 
         // Register job dispatcher abstraction (Application → Infrastructure bridge)
-        services.AddScoped<IReportJobDispatcher, HangfireReportJobDispatcher>();
+        // Uses centralized IBackgroundJobService — respects UseHangfire config
+        services.AddScoped<IReportJobDispatcher, ReportJobDispatcher>();
 
 
         // Register repositories — generic + all domain-specific
