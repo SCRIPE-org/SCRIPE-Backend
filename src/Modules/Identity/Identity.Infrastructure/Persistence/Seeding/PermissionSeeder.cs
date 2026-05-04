@@ -1960,6 +1960,41 @@ public static class PermissionSeeder
                 "Compliance",
                 requiredFeature: "Compliance.DataInventory.Enabled"
             ),
+            P(
+                "compliance_data_inventory",
+                "manage",
+                "Create and manage data inventory categories.",
+                "إنشاء وإدارة فئات مخزون البيانات.",
+                "Compliance",
+                "Manage Data Inventory",
+                "إدارة مخزون البيانات",
+                "Compliance",
+                requiredFeature: "Compliance.DataInventory.Enabled"
+            ),
+
+            // ── Regulations ──
+            P(
+                "compliance_regulations",
+                "view",
+                "View compliance regulations and consent purposes.",
+                "عرض لوائح الامتثال وأغراض الموافقة.",
+                "Compliance",
+                "View Regulations",
+                "عرض اللوائح",
+                "Compliance",
+                requiredFeature: "Compliance.Regulations.Enabled"
+            ),
+            P(
+                "compliance_regulations",
+                "manage",
+                "Create and manage compliance regulations and consent purposes.",
+                "إنشاء وإدارة لوائح الامتثال وأغراض الموافقة.",
+                "Compliance",
+                "Manage Regulations",
+                "إدارة اللوائح",
+                "Compliance",
+                requiredFeature: "Compliance.Regulations.Enabled"
+            ),
 
             // ── Compliance Reports ──
             P(

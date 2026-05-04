@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-namespace API.Controllers.Compliance;
+namespace API.Controllers;
 
 /// <summary>
 /// Compliance retention policies management endpoints.
@@ -66,4 +66,31 @@ public class ComplianceRetentionController(IMediator mediator, ICurrentUser curr
         var result = await mediator.Send(new GetRetentionExecutionsQuery(tenantId, page, pageSize), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>Create a retention policy.</summary>
+    [HttpPost]
+    [PermissionRequired("compliance_retention.manage")]
+    [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
+    public async Task<IActionResult> CreateRetentionPolicy([FromBody] CreateRetentionPolicyRequest request, CancellationToken ct)
+    {
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var command = new global::Compliance.Application.Commands.Retention.CreateRetentionPolicyCommand(
+            tenantId, request.Category, request.Name, request.Description,
+            request.RetentionDays, request.ExpiryAction, request.IsActive);
+        var result = await mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Delete a retention policy.</summary>
+    [HttpDelete("{id}")]
+    [PermissionRequired("compliance_retention.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteRetentionPolicy(string id, CancellationToken ct)
+    {
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var policyId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var polGuid) ? polGuid : Guid.Empty);
+        var result = await mediator.Send(new global::Compliance.Application.Commands.Retention.DeleteRetentionPolicyCommand(tenantId, policyId), ct);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
 }
+

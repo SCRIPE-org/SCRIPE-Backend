@@ -1,0 +1,23 @@
+using Compliance.Domain.Entities;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Compliance.Domain.Interfaces;
+
+namespace Compliance.Application.Commands.Regulations;
+
+public class DeleteRegulationCommandHandler(IUnitOfWork unitOfWork, IRegulationProfileRepository repository) : ICommandHandler<DeleteRegulationCommand>
+{
+    public async Task<Result> Handle(DeleteRegulationCommand request, CancellationToken cancellationToken)
+    {
+        
+        var regulation = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        if (regulation == null)
+            return Error.NotFound("NotFound", "Regulation not found");
+
+        repository.Delete(regulation);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

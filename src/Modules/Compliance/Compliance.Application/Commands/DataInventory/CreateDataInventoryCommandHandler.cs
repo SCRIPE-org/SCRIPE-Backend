@@ -1,0 +1,29 @@
+using Compliance.Domain.Entities;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Compliance.Domain.Interfaces;
+
+namespace Compliance.Application.Commands.DataInventory;
+
+public class CreateDataInventoryCommandHandler(IUnitOfWork unitOfWork, IDataInventoryRepository repository) : ICommandHandler<CreateDataInventoryCommand, Guid>
+{
+    public async Task<Result<Guid>> Handle(CreateDataInventoryCommand request, CancellationToken cancellationToken)
+    {
+        var item = new DataInventoryItem
+        {
+            ModuleName = request.ModuleName,
+            EntityName = request.EntityName,
+            FieldName = request.FieldName,
+            DataCategory = request.Category,
+            IsAnonymizedOnErasure = request.IsErasable,
+            IsIncludedInExport = request.IsExportable,
+            LegalBasis = request.LegalBasis
+        };
+
+        
+        await repository.AddAsync(item, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<Guid>.Success(item.Id);
+    }
+}

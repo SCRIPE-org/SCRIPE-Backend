@@ -1,0 +1,30 @@
+using Compliance.Domain.Entities;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Compliance.Domain.Interfaces;
+
+namespace Compliance.Application.Commands.Regulations;
+
+public class UpdateConsentPurposeCommandHandler(IUnitOfWork unitOfWork, IConsentPurposeRepository repository) : ICommandHandler<UpdateConsentPurposeCommand>
+{
+    public async Task<Result> Handle(UpdateConsentPurposeCommand request, CancellationToken cancellationToken)
+    {
+        
+        var purpose = await repository.GetByIdAsync(request.PurposeId, cancellationToken);
+
+        if (purpose == null)
+            return Error.NotFound("NotFound", "Consent purpose not found");
+
+        purpose.Key = request.Key;
+        purpose.Name = request.Name;
+        purpose.Description = request.Description;
+        purpose.LegalBasis = request.LegalBasis;
+        purpose.IsRequired = request.IsRequired;
+        purpose.SortOrder = request.SortOrder;
+
+        repository.Update(purpose);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

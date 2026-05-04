@@ -1,0 +1,15 @@
+using Core.Application.Abstractions;
+
+namespace Compliance.Application.Commands.DataInventory;
+
+public record UpdateDataInventoryCommand(
+    Guid Id,
+    string ModuleName,
+    string EntityName,
+    string FieldName,
+    string Category,
+    string Sensitivity,
+    bool IsErasable,
+    bool IsExportable,
+    string LegalBasis
+) : ICommand;
