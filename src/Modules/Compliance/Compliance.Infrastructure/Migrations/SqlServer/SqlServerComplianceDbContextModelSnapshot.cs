@@ -885,6 +885,11 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("Description");
+
                     b.Property<string>("ExpiryAction")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -914,6 +919,12 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Name");
 
                     b.Property<DateTime>("NextEvaluationAt")
                         .HasColumnType("datetime2")

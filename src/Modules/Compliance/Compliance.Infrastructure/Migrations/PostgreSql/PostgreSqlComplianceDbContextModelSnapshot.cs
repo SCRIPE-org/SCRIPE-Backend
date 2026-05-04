@@ -885,6 +885,11 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
                     b.Property<string>("ExpiryAction")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -914,6 +919,12 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
 
                     b.Property<DateTime>("NextEvaluationAt")
                         .HasColumnType("timestamp with time zone")

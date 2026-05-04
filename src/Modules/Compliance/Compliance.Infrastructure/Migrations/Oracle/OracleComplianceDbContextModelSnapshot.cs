@@ -885,6 +885,11 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("DESCRIPTION");
+
                     b.Property<string>("ExpiryAction")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -914,6 +919,12 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
 
                     b.Property<DateTime>("NextEvaluationAt")
                         .HasColumnType("TIMESTAMP")
