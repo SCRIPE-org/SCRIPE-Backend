@@ -1,0 +1,46 @@
+using Asp.Versioning;
+using Compliance.Application.Queries.Dashboard;
+using Compliance.Application.DTOs;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers.Compliance;
+
+/// <summary>
+/// Compliance dashboard endpoints.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/compliance/dashboard")]
+[BelongsToModule("Compliance")]
+[Authorize]
+[EnableRateLimiting("per-user")]
+public class ComplianceDashboardController(IMediator mediator, ICurrentUser currentUser) : ControllerBase
+{
+    /// <summary>Get compliance dashboard KPIs.</summary>
+    [HttpGet]
+    [PermissionRequired("compliance_dashboard.view")]
+    [ProducesResponseType(typeof(ComplianceDashboardResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDashboard(CancellationToken ct)
+    {
+        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var result = await mediator.Send(new GetComplianceDashboardQuery(tenantId), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Export a compliance dashboard summary (CSV/XLSX).</summary>
+    [HttpGet("export")]
+    [PermissionRequired("compliance_dashboard.export")]
+    [ProducesResponseType(StatusCodes.Status501NotImplemented)]
+    public Task<IActionResult> ExportDashboard(CancellationToken ct)
+    {
+        // Dashboard export is a future feature — background PDF generation
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status501NotImplemented,
+            new { message = "Dashboard export is not yet available. This feature is planned for a future release." }));
+    }
+}

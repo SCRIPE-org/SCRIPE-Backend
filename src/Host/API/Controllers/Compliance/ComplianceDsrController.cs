@@ -1,0 +1,150 @@
+using Asp.Versioning;
+using Compliance.Application.Commands.Dsr;
+using Compliance.Application.Queries.Dsr;
+using Compliance.Application.DTOs;
+using Compliance.Domain.Enums;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers.Compliance;
+
+/// <summary>
+/// Compliance Data Subject Requests (DSR) management endpoints.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/compliance/dsr")]
+[BelongsToModule("Compliance")]
+[Authorize]
+[EnableRateLimiting("per-user")]
+public class ComplianceDsrController(IMediator mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
+{
+    /// <summary>Get paginated list of DSRs with filters.</summary>
+    [HttpGet]
+    [PermissionRequired("compliance_dsr.view")]
+    [ProducesResponseType(typeof(PagedResult<DsrListResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDsrList(
+        [FromQuery] DsrStatus? status,
+        [FromQuery] DsrRequestType? requestType,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default)
+    {
+        pageSize = Math.Min(pageSize, 100);
+        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var result = await mediator.Send(new GetDsrListQuery(tenantId, status, requestType, page, pageSize, search), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Admin: submit a DSR on behalf of a data subject.</summary>
+    [HttpPost]
+    [PermissionRequired("compliance_dsr.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    public async Task<IActionResult> SubmitDsr(
+        [FromBody] SubmitDsrRequest request,
+        CancellationToken ct = default)
+    {
+        var command = new SubmitDsrCommand(
+            TenantId: currentUser.TenantId ?? Guid.Empty,
+            SubjectType: request.SubjectType ?? SubjectType.Admin,
+            SubjectId: request.SubjectId ?? currentUser.Id ?? Guid.Empty,
+            SubjectEmail: request.SubjectEmail ?? currentUser.GetClaim("email") ?? string.Empty,
+            RequestType: request.RequestType,
+            RegulationCode: request.RegulationCode,
+            RequesterNotes: request.RequesterNotes
+        );
+
+        var result = await mediator.Send(command, ct);
+        return result.IsSuccess
+            ? Created($"/api/v1/compliance/dsr/{result.Value}", new { id = result.Value })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Self-service: authenticated user submits a DSR for their own data.</summary>
+    [HttpPost("me")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    public async Task<IActionResult> SubmitDsrSelf(
+        [FromBody] SubmitDsrRequest request,
+        CancellationToken ct)
+    {
+        var command = new SubmitDsrCommand(
+            TenantId: currentUser.TenantId ?? Guid.Empty,
+            SubjectType: SubjectType.Admin,
+            SubjectId: currentUser.Id ?? Guid.Empty,
+            SubjectEmail: currentUser.GetClaim("email") ?? currentUser.Username ?? string.Empty,
+            RequestType: request.RequestType,
+            RegulationCode: request.RegulationCode,
+            RequesterNotes: request.RequesterNotes
+        );
+
+        var result = await mediator.Send(command, ct);
+        return result.IsSuccess
+            ? Created($"/api/v1/compliance/dsr/{result.Value}", new { id = result.Value })
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Get full DSR detail including status history and module executions.</summary>
+    [HttpGet("{id}")]
+    [PermissionRequired("compliance_dsr.view")]
+    [ProducesResponseType(typeof(DsrDetailResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDsrById(string id, CancellationToken ct)
+    {
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new GetDsrByIdQuery(dsrId), ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
+    /// <summary>Admin: approve or reject a DSR.</summary>
+    [HttpPost("{id}/review")]
+    [PermissionRequired("compliance_dsr.review")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ReviewDsr(string id, [FromBody] ReviewDsrRequest request, CancellationToken ct)
+    {
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var command = new ReviewDsrCommand(dsrId, request.IsApproved, currentUser.Id ?? Guid.Empty, request.Resolution);
+        var result = await mediator.Send(command, ct);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Nuclear gate: confirm erasure with password + email code verification.</summary>
+    [HttpPost("{id}/confirm-erasure")]
+    [PermissionRequired("compliance_dsr.execute")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ConfirmErasure(string id, CancellationToken ct)
+    {
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new ConfirmErasureCommand(dsrId, currentUser.Id ?? Guid.Empty), ct);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Download DSR export file via time-limited session-bound URL.</summary>
+    [HttpGet("{id}/download")]
+    [PermissionRequired("compliance_dsr.view")]
+    public async Task<IActionResult> DownloadExport(string id, CancellationToken ct)
+    {
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var dsr = await mediator.Send(new GetDsrByIdQuery(dsrId), ct);
+        if (!dsr.IsSuccess) return NotFound(new { error = dsr.Error.Message });
+        if (string.IsNullOrEmpty(dsr.Value.ExportFileUrl))
+            return NotFound(new { error = "Export not yet available. Please wait for processing to complete." });
+        return Redirect(dsr.Value.ExportFileUrl);
+    }
+
+    /// <summary>Cancel a pending or approved DSR.</summary>
+    [HttpPost("{id}/cancel")]
+    [PermissionRequired("compliance_dsr.cancel")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> CancelDsr(string id, [FromBody] string? reason, CancellationToken ct)
+    {
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new CancelDsrCommand(dsrId, currentUser.Id ?? Guid.Empty, reason), ct);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+}

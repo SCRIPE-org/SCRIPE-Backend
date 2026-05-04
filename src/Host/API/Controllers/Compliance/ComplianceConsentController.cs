@@ -1,0 +1,94 @@
+using Asp.Versioning;
+using Compliance.Application.Commands.Consent;
+using Compliance.Application.Queries.Consent;
+using Compliance.Application.DTOs;
+using Compliance.Domain.Enums;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers.Compliance;
+
+/// <summary>
+/// Compliance consent management endpoints.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/compliance/consent")]
+[BelongsToModule("Compliance")]
+[Authorize]
+[EnableRateLimiting("per-user")]
+public class ComplianceConsentController(IMediator mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
+{
+    /// <summary>Record a consent grant or withdrawal for the authenticated subject.</summary>
+    [HttpPost]
+    [PermissionRequired("compliance_consent.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RecordConsent(
+        [FromBody] RecordConsentRequest request,
+        CancellationToken ct)
+    {
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var subjectId = currentUser.Id;
+
+        // Decrypt encrypted PurposeId from frontend before passing to domain
+        var decryptedPurposeId = idEnc.TryDecrypt(request.PurposeId)
+            ?? (Guid.TryParse(request.PurposeId, out var pGuid) ? pGuid : Guid.Empty);
+
+        var command = new RecordConsentCommand(
+            TenantId: tenantId,
+            SubjectType: SubjectType.Admin,
+            SubjectId: subjectId ?? Guid.Empty,
+            PurposeId: decryptedPurposeId,
+            Action: request.Action,
+            ConsentVersion: request.ConsentVersion,
+            IpAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+            UserAgent: Request.Headers.UserAgent.ToString(),
+            CollectionMethod: request.CollectionMethod
+        );
+
+        var result = await mediator.Send(command, ct);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Get the current user's consent status across all purposes.</summary>
+    [HttpGet("me")]
+    [ProducesResponseType(typeof(List<ConsentStatusResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyConsent(CancellationToken ct)
+    {
+        var subjectId = currentUser.Id ?? Guid.Empty;
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var query = new GetMyConsentQuery(subjectId, SubjectType.Admin, tenantId);
+        var result = await mediator.Send(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Admin: view a specific subject's full consent history.</summary>
+    [HttpGet("{subjectId}")]
+    [PermissionRequired("compliance_consent.view")]
+    [ProducesResponseType(typeof(List<ConsentStatusResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSubjectConsent(string subjectId, CancellationToken ct)
+    {
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var decryptedSubjectId = idEnc.TryDecrypt(subjectId) ?? (Guid.TryParse(subjectId, out var g) ? g : Guid.Empty);
+        var query = new GetMyConsentQuery(decryptedSubjectId, SubjectType.Admin, tenantId);
+        var result = await mediator.Send(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Get consent analytics — opt-in rates per purpose.</summary>
+    [HttpGet("analytics")]
+    [PermissionRequired("compliance_consent.view_analytics")]
+    [ProducesResponseType(typeof(ConsentAnalyticsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetConsentAnalytics(CancellationToken ct)
+    {
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var result = await mediator.Send(new GetConsentAnalyticsQuery(tenantId), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+}
