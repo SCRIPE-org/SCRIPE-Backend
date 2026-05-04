@@ -1,0 +1,52 @@
+using Compliance.Domain.Entities;
+using Compliance.Domain.Enums;
+using Compliance.Domain.Interfaces;
+
+namespace Compliance.Application.Commands.Dsr;
+
+public class ReviewDsrCommandHandler(
+    IDataSubjectRequestRepository dsrRepo,
+    IComplianceUnitOfWork uow
+) : ICommandHandler<ReviewDsrCommand>
+{
+    public async Task<Result> Handle(ReviewDsrCommand request, CancellationToken ct)
+    {
+        var dsr = await dsrRepo.GetWithHistoryAsync(request.DsrId, ct);
+        if (dsr is null) return Result.Failure(Error.NotFound("DSR not found"));
+        if (dsr.Status != DsrStatus.Pending && dsr.Status != DsrStatus.InReview)
+            return Result.Failure(Error.Validation("DSR cannot be reviewed in its current status"));
+
+        var newStatus = request.IsApproved ? DsrStatus.Approved : DsrStatus.Rejected;
+
+        // For erasure: calculate adaptive grace period
+        if (request.IsApproved && dsr.RequestType == DsrRequestType.Erasure)
+        {
+            var timeToDeadline = dsr.Deadline - DateTime.UtcNow;
+            var gracePeriod = timeToDeadline.TotalHours < 48
+                ? TimeSpan.FromHours(2)   // Near SLA — minimum grace
+                : TimeSpan.FromHours(24);
+            dsr.ErasureExecuteAfter = DateTime.UtcNow.Add(gracePeriod);
+        }
+
+        dsr.Status = newStatus;
+        dsr.Resolution = request.Resolution;
+        dsr.AssignedToAdminId = request.ReviewingAdminId;
+
+        var history = new DsrStatusHistory
+        {
+            Id = Guid.NewGuid(),
+            DataSubjectRequestId = dsr.Id,
+            FromStatus = DsrStatus.InReview,
+            ToStatus = newStatus,
+            ChangedByAdminId = request.ReviewingAdminId,
+            Notes = request.Resolution,
+            OccurredAt = DateTime.UtcNow,
+        };
+
+        dsr.StatusHistory.Add(history);
+        dsrRepo.Update(dsr);
+        await uow.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

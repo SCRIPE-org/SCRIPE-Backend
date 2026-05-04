@@ -1,0 +1,13 @@
+using Compliance.Application.DTOs;
+using Compliance.Domain.Enums;
+
+namespace Compliance.Application.Queries.Dsr;
+
+public record GetDsrListQuery(
+    Guid? TenantId,
+    DsrStatus? Status,
+    DsrRequestType? RequestType,
+    int Page,
+    int PageSize,
+    string? Search
+) : IQuery<PagedResult<DsrListResponse>>;

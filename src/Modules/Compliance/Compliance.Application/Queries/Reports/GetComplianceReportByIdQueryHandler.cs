@@ -1,0 +1,32 @@
+using Compliance.Application.DTOs;
+using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
+
+namespace Compliance.Application.Queries.Reports;
+
+public class GetComplianceReportByIdQueryHandler(
+    IComplianceReportRepository reportRepo,
+    IIdEncryptionService enc
+) : IQueryHandler<GetComplianceReportByIdQuery, ComplianceReportResponse>
+{
+    public async Task<Result<ComplianceReportResponse>> Handle(
+        GetComplianceReportByIdQuery request, CancellationToken ct)
+    {
+        var report = await reportRepo.GetByIdAsync(request.Id, ct);
+        if (report is null)
+            return Result.Failure<ComplianceReportResponse>(Error.NotFound("Report not found"));
+
+        return Result.Success(new ComplianceReportResponse(
+            enc.Encrypt(report.Id),
+            report.ReportType,
+            report.Title,
+            report.RegulationProfile?.Code,
+            report.PeriodStart,
+            report.PeriodEnd,
+            report.FileUrl,
+            report.FileSizeBytes,
+            report.IsReady,
+            report.GeneratedAt
+        ));
+    }
+}

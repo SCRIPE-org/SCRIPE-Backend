@@ -1,0 +1,35 @@
+using Compliance.Application.DTOs;
+using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
+
+namespace Compliance.Application.Queries.Regulations;
+
+public class GetRegulationsQueryHandler(
+    IRegulationProfileRepository regulationRepo,
+    IConsentPurposeRepository purposeRepo,
+    IIdEncryptionService enc
+) : IQueryHandler<GetRegulationsQuery, List<RegulationProfileResponse>>
+{
+    public async Task<Result<List<RegulationProfileResponse>>> Handle(
+        GetRegulationsQuery request, CancellationToken ct)
+    {
+        var regulations = await regulationRepo.GetAllActiveAsync(ct);
+
+        var responses = new List<RegulationProfileResponse>();
+        foreach (var reg in regulations)
+        {
+            var purposes = await purposeRepo.GetByRegulationAsync(reg.Id, ct);
+            var purposeResponses = purposes.Select(p => new ConsentPurposeResponse(
+                enc.Encrypt(p.Id), p.Key, p.Name, p.NameAr, p.Description,
+                p.LegalBasis, p.IsRequired, p.SortOrder
+            )).ToList();
+
+            responses.Add(new RegulationProfileResponse(
+                enc.Encrypt(reg.Id), reg.Code, reg.Name, reg.Jurisdiction,
+                reg.DsrDeadlineDays, reg.ReferenceUrl, reg.IsActive, purposeResponses
+            ));
+        }
+
+        return Result.Success(responses);
+    }
+}

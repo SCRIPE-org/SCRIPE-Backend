@@ -1,0 +1,29 @@
+using Compliance.Application.DTOs;
+using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
+
+namespace Compliance.Application.Queries.Consent;
+
+public class GetMyConsentQueryHandler(
+    IConsentSnapshotRepository snapshotRepo,
+    IIdEncryptionService enc
+) : IQueryHandler<GetMyConsentQuery, List<ConsentStatusResponse>>
+{
+    public async Task<Result<List<ConsentStatusResponse>>> Handle(
+        GetMyConsentQuery request, CancellationToken ct)
+    {
+        var snapshots = await snapshotRepo.GetBySubjectAsync(
+            request.SubjectId, request.SubjectType, ct);
+
+        var result = snapshots.Select(s => new ConsentStatusResponse(
+            PurposeId: enc.Encrypt(s.PurposeId),
+            PurposeKey: s.Purpose?.Key ?? string.Empty,
+            PurposeName: s.Purpose?.Name ?? string.Empty,
+            CurrentAction: s.CurrentAction,
+            RequiresReConsent: s.RequiresReConsent,
+            LastUpdatedAt: s.LastUpdatedAt
+        )).ToList();
+
+        return Result.Success<List<ConsentStatusResponse>>(result);
+    }
+}

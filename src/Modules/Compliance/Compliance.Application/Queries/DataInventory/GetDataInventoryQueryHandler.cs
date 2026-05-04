@@ -1,21 +1,16 @@
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
 
 namespace Compliance.Application.Queries.DataInventory;
 
-// ── Get Data Inventory ─────────────────────────────────────────────────────────
-
-public record GetDataInventoryQuery(
-    int Page,
-    int PageSize,
-    string? Search
-) : IQuery<object>;
-
 public class GetDataInventoryQueryHandler(
-    IDataInventoryRepository inventoryRepo
+    IDataInventoryRepository inventoryRepo,
+    IIdEncryptionService enc
 ) : IQueryHandler<GetDataInventoryQuery, object>
 {
-    public async Task<Result<object>> Handle(GetDataInventoryQuery request, CancellationToken ct)
+    public async Task<Result<object>> Handle(
+        GetDataInventoryQuery request, CancellationToken ct)
     {
         var all = await inventoryRepo.FindAsync(
             i => string.IsNullOrWhiteSpace(request.Search)
@@ -30,11 +25,17 @@ public class GetDataInventoryQueryHandler(
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(i => new DataInventoryItemResponse(
-                i.Id.ToString(), i.ModuleName, i.EntityName, i.FieldName,
+                enc.Encrypt(i.Id), i.ModuleName, i.EntityName, i.FieldName,
                 i.Description, i.DataCategory, i.IsAnonymizedOnErasure,
                 i.IsIncludedInExport, i.LegalBasis
             )).ToList();
 
-        return Result.Success<object>(new { items = paged, totalCount = total, page = request.Page, pageSize = request.PageSize });
+        return Result.Success<object>(new
+        {
+            items = paged,
+            totalCount = total,
+            page = request.Page,
+            pageSize = request.PageSize
+        });
     }
 }

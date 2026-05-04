@@ -1,0 +1,81 @@
+using Compliance.Application.DTOs;
+using Compliance.Domain.Enums;
+using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
+
+namespace Compliance.Application.Queries.Dashboard;
+
+public class GetComplianceDashboardQueryHandler(
+    IDataSubjectRequestRepository dsrRepo,
+    IConsentSnapshotRepository snapshotRepo,
+    IRegulationProfileRepository regulationRepo,
+    IIdEncryptionService enc
+) : IQueryHandler<GetComplianceDashboardQuery, ComplianceDashboardResponse>
+{
+    public async Task<Result<ComplianceDashboardResponse>> Handle(
+        GetComplianceDashboardQuery request, CancellationToken ct)
+    {
+        // Fetch all active DSRs (not completed/cancelled/rejected)
+        var allDsrs = await dsrRepo.FindAsync(d =>
+            (!request.TenantId.HasValue || d.TenantId == request.TenantId) &&
+            d.Status != DsrStatus.Completed &&
+            d.Status != DsrStatus.Cancelled &&
+            d.Status != DsrStatus.Rejected, ct);
+
+        var overdue = allDsrs.Where(d => d.Deadline < DateTime.UtcNow).ToList();
+        var pending = allDsrs.Where(d => d.Status == DsrStatus.Pending).ToList();
+
+        // SLA compliance: DSRs completed before deadline / total completed
+        var completedDsrs = await dsrRepo.FindAsync(d =>
+            d.Status == DsrStatus.Completed &&
+            (!request.TenantId.HasValue || d.TenantId == request.TenantId), ct);
+
+        var totalCompleted = completedDsrs.Count;
+        var completedOnTime = completedDsrs.Count(d => d.CompletedAt <= d.Deadline);
+        var slaPercent = totalCompleted > 0
+            ? Math.Round((double)completedOnTime / totalCompleted * 100, 1)
+            : 100.0;
+
+        // Consent analytics — compute opt-in rate and re-consent count
+        var consentOptInRate = 0;
+        var subjectsRequiringReConsent = 0;
+        if (request.TenantId.HasValue)
+        {
+            var optInCounts = await snapshotRepo.GetOptInRatesAsync(request.TenantId.Value, ct);
+            var totalOptIns = optInCounts.Values.DefaultIfEmpty(0).Sum();
+            var purposeCount = optInCounts.Count;
+            consentOptInRate = purposeCount > 0 ? (int)Math.Round((double)totalOptIns / purposeCount) : 0;
+
+            var reConsentSubjects = await snapshotRepo.GetSubjectsRequiringReConsentAsync(request.TenantId.Value, ct);
+            subjectsRequiringReConsent = reConsentSubjects.Count;
+        }
+
+        var regulations = await regulationRepo.GetAllActiveAsync(ct);
+        var regulationCoverage = regulations
+            .Select(r => new RegulationCoverageResponse(r.Code, r.Name, r.IsActive, 0))
+            .ToList();
+
+        var recentDsrs = allDsrs
+            .OrderByDescending(d => d.CreatedAt)
+            .Take(10)
+            .Select(dsr => new DsrListResponse(
+                enc.Encrypt(dsr.Id), dsr.SubjectEmail, dsr.SubjectType, dsr.RequestType, dsr.Status,
+                dsr.RegulationProfile?.Code ?? string.Empty, dsr.Deadline,
+                Math.Max(0, (int)(dsr.Deadline - DateTime.UtcNow).TotalDays),
+                (int)Math.Min(100, (DateTime.UtcNow - dsr.CreatedAt).TotalDays /
+                    Math.Max(1, (dsr.Deadline - dsr.CreatedAt).TotalDays) * 100),
+                dsr.CreatedAt))
+            .ToList();
+
+        return Result.Success<ComplianceDashboardResponse>(new ComplianceDashboardResponse(
+            OpenDsrCount: allDsrs.Count,
+            PendingDsrCount: pending.Count,
+            OverdueDsrCount: overdue.Count,
+            SlaCompliancePercent: slaPercent,
+            ConsentOptInRate: consentOptInRate,
+            SubjectsRequiringReConsent: subjectsRequiringReConsent,
+            RegulationCoverage: regulationCoverage,
+            RecentDsrs: recentDsrs
+        ));
+    }
+}

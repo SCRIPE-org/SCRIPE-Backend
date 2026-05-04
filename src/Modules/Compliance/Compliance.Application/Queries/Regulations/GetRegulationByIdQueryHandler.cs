@@ -1,0 +1,45 @@
+using Compliance.Application.DTOs;
+using Compliance.Domain.Entities;
+using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
+
+namespace Compliance.Application.Queries.Regulations;
+
+public class GetRegulationByIdQueryHandler(
+    IRegulationProfileRepository regulationRepo,
+    IConsentPurposeRepository purposeRepo,
+    IIdEncryptionService enc
+) : IQueryHandler<GetRegulationByIdQuery, RegulationProfileResponse>
+{
+    public async Task<Result<RegulationProfileResponse>> Handle(
+        GetRegulationByIdQuery request, CancellationToken ct)
+    {
+        RegulationProfile? found = null;
+
+        // Try decrypting first (preferred)
+        var decrypted = enc.TryDecrypt(request.Id);
+        if (decrypted.HasValue)
+            found = await regulationRepo.GetByIdAsync(decrypted.Value, ct);
+
+        // Fall back to GUID parse (legacy) then by code
+        if (found is null && Guid.TryParse(request.Id, out var guid))
+            found = await regulationRepo.GetByIdAsync(guid, ct);
+
+        if (found is null)
+            found = await regulationRepo.GetByCodeAsync(request.Id.ToUpperInvariant(), ct);
+
+        if (found is null)
+            return Result.Failure<RegulationProfileResponse>(Error.NotFound("Regulation not found"));
+
+        var purposes = await purposeRepo.GetByRegulationAsync(found.Id, ct);
+        var purposeResponses = purposes.Select(p => new ConsentPurposeResponse(
+            enc.Encrypt(p.Id), p.Key, p.Name, p.NameAr, p.Description,
+            p.LegalBasis, p.IsRequired, p.SortOrder
+        )).ToList();
+
+        return Result.Success(new RegulationProfileResponse(
+            enc.Encrypt(found.Id), found.Code, found.Name, found.Jurisdiction,
+            found.DsrDeadlineDays, found.ReferenceUrl, found.IsActive, purposeResponses
+        ));
+    }
+}

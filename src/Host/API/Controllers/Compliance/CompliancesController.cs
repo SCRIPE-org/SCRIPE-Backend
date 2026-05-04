@@ -33,7 +33,7 @@ namespace API.Controllers.Compliance;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ComplianceController(IMediator mediator, ICurrentUser currentUser) : ControllerBase
+public class ComplianceController(IMediator mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
 {
     // ── Regulation Profiles ──────────────────────────────────────────────────────
 
@@ -53,6 +53,7 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [ProducesResponseType(typeof(RegulationProfileResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRegulationById(string id, CancellationToken ct)
     {
+        // Accepts encrypted ID or regulation code (handled inside the query handler)
         var result = await mediator.Send(new GetRegulationByIdQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
@@ -70,11 +71,15 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var subjectId = currentUser.Id;
 
+        // Decrypt encrypted PurposeId from frontend before passing to domain
+        var decryptedPurposeId = idEnc.TryDecrypt(request.PurposeId)
+            ?? (Guid.TryParse(request.PurposeId, out var pGuid) ? pGuid : Guid.Empty);
+
         var command = new RecordConsentCommand(
             TenantId: tenantId,
             SubjectType: SubjectType.Admin,
             SubjectId: subjectId ?? Guid.Empty,
-            PurposeId: request.PurposeId,
+            PurposeId: decryptedPurposeId,
             Action: request.Action,
             ConsentVersion: request.ConsentVersion,
             IpAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
@@ -103,10 +108,11 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [HttpGet("consent/{subjectId}")]
     [PermissionRequired("compliance_consent.view")]
     [ProducesResponseType(typeof(List<ConsentStatusResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetSubjectConsent(Guid subjectId, CancellationToken ct)
+    public async Task<IActionResult> GetSubjectConsent(string subjectId, CancellationToken ct)
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
-        var query = new GetMyConsentQuery(subjectId, SubjectType.Admin, tenantId);
+        var decryptedSubjectId = idEnc.TryDecrypt(subjectId) ?? (Guid.TryParse(subjectId, out var g) ? g : Guid.Empty);
+        var query = new GetMyConsentQuery(decryptedSubjectId, SubjectType.Admin, tenantId);
         var result = await mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
@@ -193,9 +199,10 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [HttpGet("dsr/{id}")]
     [PermissionRequired("compliance_dsr.view")]
     [ProducesResponseType(typeof(DsrDetailResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetDsrById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetDsrById(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetDsrByIdQuery(id), ct);
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new GetDsrByIdQuery(dsrId), ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
@@ -203,9 +210,10 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [HttpPost("dsr/{id}/review")]
     [PermissionRequired("compliance_dsr.review")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> ReviewDsr(Guid id, [FromBody] ReviewDsrRequest request, CancellationToken ct)
+    public async Task<IActionResult> ReviewDsr(string id, [FromBody] ReviewDsrRequest request, CancellationToken ct)
     {
-        var command = new ReviewDsrCommand(id, request.IsApproved, currentUser.Id ?? Guid.Empty, request.Resolution);
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var command = new ReviewDsrCommand(dsrId, request.IsApproved, currentUser.Id ?? Guid.Empty, request.Resolution);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
@@ -214,18 +222,20 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [HttpPost("dsr/{id}/confirm-erasure")]
     [PermissionRequired("compliance_dsr.execute")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> ConfirmErasure(Guid id, CancellationToken ct)
+    public async Task<IActionResult> ConfirmErasure(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new ConfirmErasureCommand(id, currentUser.Id ?? Guid.Empty), ct);
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new ConfirmErasureCommand(dsrId, currentUser.Id ?? Guid.Empty), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Download DSR export file via time-limited session-bound URL.</summary>
     [HttpGet("dsr/{id}/download")]
     [PermissionRequired("compliance_dsr.view")]
-    public async Task<IActionResult> DownloadExport(Guid id, CancellationToken ct)
+    public async Task<IActionResult> DownloadExport(string id, CancellationToken ct)
     {
-        var dsr = await mediator.Send(new GetDsrByIdQuery(id), ct);
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var dsr = await mediator.Send(new GetDsrByIdQuery(dsrId), ct);
         if (!dsr.IsSuccess) return NotFound(new { error = dsr.Error.Message });
         if (string.IsNullOrEmpty(dsr.Value.ExportFileUrl))
             return NotFound(new { error = "Export not yet available. Please wait for processing to complete." });
@@ -236,9 +246,10 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [HttpPost("dsr/{id}/cancel")]
     [PermissionRequired("compliance_dsr.cancel")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> CancelDsr(Guid id, [FromBody] string? reason, CancellationToken ct)
+    public async Task<IActionResult> CancelDsr(string id, [FromBody] string? reason, CancellationToken ct)
     {
-        var result = await mediator.Send(new CancelDsrCommand(id, currentUser.Id ?? Guid.Empty, reason), ct);
+        var dsrId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new CancelDsrCommand(dsrId, currentUser.Id ?? Guid.Empty, reason), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 
@@ -264,8 +275,11 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
         CancellationToken ct)
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
+        // Decrypt encrypted PolicyId from frontend before passing to domain
+        var policyId = idEnc.TryDecrypt(request.PolicyId)
+            ?? (Guid.TryParse(request.PolicyId, out var polGuid) ? polGuid : Guid.Empty);
         var command = new UpdateRetentionPolicyCommand(
-            tenantId, Guid.Parse(request.PolicyId), request.RetentionDays, request.ExpiryAction, request.IsActive);
+            tenantId, policyId, request.RetentionDays, request.ExpiryAction, request.IsActive);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
@@ -346,9 +360,10 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     [HttpGet("reports/{id}")]
     [PermissionRequired("compliance_reports.view")]
     [ProducesResponseType(typeof(ComplianceReportResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetReportById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetReportById(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetComplianceReportByIdQuery(id), ct);
+        var reportId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
@@ -356,117 +371,33 @@ public class ComplianceController(IMediator mediator, ICurrentUser currentUser) 
     /// Download a generated compliance report in the requested format.
     /// Supports: csv (default), json, xlsx, pdf.
     /// Returns 409 if the report is not yet Ready.
+    /// Controller responsibility: decrypt ID, redirect if blob URL exists, otherwise delegate entirely.
     /// </summary>
     [HttpGet("reports/{id}/download")]
     [PermissionRequired("compliance_reports.view")]
     public async Task<IActionResult> DownloadReport(
-        Guid id,
+        string id,
         [FromQuery] string format = "csv",
         CancellationToken ct = default)
     {
-        var result = await mediator.Send(new GetComplianceReportByIdQuery(id), ct);
-        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        var reportId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
 
-        var report = result.Value;
-        if (!report.IsReady)
-            return Conflict(new
-            {
-                error = "Report is not yet ready. Please wait for generation to complete.",
-                status = "Pending"
-            });
+        // If a real blob URL exists, redirect without building anything (Phase 2 / blob storage)
+        var peek = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
+        if (!peek.IsSuccess) return NotFound(new { error = peek.Error.Message });
+        if (!string.IsNullOrEmpty(peek.Value.FileUrl)) return Redirect(peek.Value.FileUrl);
 
-        // If a real file URL exists, redirect to it (Phase 2 / blob storage)
-        if (!string.IsNullOrEmpty(report.FileUrl))
-            return Redirect(report.FileUrl);
+        // All format logic lives in the handler — controller is a pure dispatcher
+        var tenantIdEnc = idEnc.Encrypt(currentUser.TenantId ?? Guid.Empty);
+        var query = new DownloadComplianceReportQuery(reportId, tenantIdEnc, format);
+        var result = await mediator.Send(query, ct);
 
-        var tenantId = currentUser.TenantId ?? Guid.Empty;
-        var now = DateTime.UtcNow;
-        var baseName = $"compliance-report-{report.ReportType}-{now:yyyyMMdd}";
+        if (!result.IsSuccess)
+            return result.Error.Code == "Error.Validation"
+                ? Conflict(new { error = result.Error.Message, status = "Pending" })
+                : NotFound(new { error = result.Error.Message });
 
-        return format.ToLowerInvariant() switch
-        {
-            "json" => GenerateJsonDownload(report, tenantId, now, baseName),
-            "xlsx" => GenerateXlsxDownload(report, tenantId, now, baseName),
-            "pdf"  => GeneratePdfDownload(report, tenantId, now, baseName),
-            _      => GenerateCsvDownload(report, tenantId, now, baseName),
-        };
-    }
-
-    private FileContentResult GenerateCsvDownload(
-        ComplianceReportResponse report, Guid tenantId, DateTime now, string baseName)
-    {
-        var csv = "ReportId,ReportType,Title,Regulation,PeriodStart,PeriodEnd,GeneratedAt,ExportedAt,TenantId\n" +
-                  $"\"{report.Id}\",\"{report.ReportType}\",\"{report.Title}\",\"{report.RegulationCode}\"," +
-                  $"\"{report.PeriodStart:yyyy-MM-dd}\",\"{report.PeriodEnd:yyyy-MM-dd}\"," +
-                  $"\"{report.GeneratedAt:O}\",\"{now:O}\",\"{tenantId}\"";
-        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv", $"{baseName}.csv");
-    }
-
-    private FileContentResult GenerateJsonDownload(
-        ComplianceReportResponse report, Guid tenantId, DateTime now, string baseName)
-    {
-        var summary = new
-        {
-            reportId = report.Id,
-            reportType = report.ReportType,
-            title = report.Title,
-            regulation = report.RegulationCode,
-            periodStart = report.PeriodStart,
-            periodEnd = report.PeriodEnd,
-            generatedAt = report.GeneratedAt,
-            exportedAt = now,
-            tenantId,
-            status = "Ready",
-            note = "This is an MVP data export. Full rich data is planned for a future release."
-        };
-        var json = System.Text.Json.JsonSerializer.Serialize(summary,
-            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-        return File(System.Text.Encoding.UTF8.GetBytes(json), "application/json", $"{baseName}.json");
-    }
-
-    private FileContentResult GenerateXlsxDownload(
-        ComplianceReportResponse report, Guid tenantId, DateTime now, string baseName)
-    {
-        // MVP: Tab-separated values with .xlsx extension (opens in Excel)
-        // Full OpenXML generation is planned for a future release.
-        var tsv = "Field\tValue\n" +
-                  $"Report ID\t{report.Id}\n" +
-                  $"Report Type\t{report.ReportType}\n" +
-                  $"Title\t{report.Title}\n" +
-                  $"Regulation\t{report.RegulationCode}\n" +
-                  $"Period Start\t{report.PeriodStart:yyyy-MM-dd}\n" +
-                  $"Period End\t{report.PeriodEnd:yyyy-MM-dd}\n" +
-                  $"Generated At\t{report.GeneratedAt:O}\n" +
-                  $"Exported At\t{now:O}\n" +
-                  $"Tenant ID\t{tenantId}\n" +
-                  $"Status\tReady\n" +
-                  $"Note\tMVP export — full XLSX with OpenXML charts is planned.";
-        return File(System.Text.Encoding.UTF8.GetBytes(tsv),
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{baseName}.xlsx");
-    }
-
-    private FileContentResult GeneratePdfDownload(
-        ComplianceReportResponse report, Guid tenantId, DateTime now, string baseName)
-    {
-        // MVP: Plain text summary with .pdf content-type
-        // Full PDF generation with headers/logos/charts is planned for a future release.
-        var text = $"═══════════════════════════════════════════════════════\n" +
-                   $"  NEXORA — Compliance Report\n" +
-                   $"═══════════════════════════════════════════════════════\n\n" +
-                   $"  Report ID:     {report.Id}\n" +
-                   $"  Report Type:   {report.ReportType}\n" +
-                   $"  Title:         {report.Title}\n" +
-                   $"  Regulation:    {report.RegulationCode}\n" +
-                   $"  Period:        {report.PeriodStart:yyyy-MM-dd} — {report.PeriodEnd:yyyy-MM-dd}\n" +
-                   $"  Generated At:  {report.GeneratedAt:O}\n" +
-                   $"  Exported At:   {now:O}\n" +
-                   $"  Tenant ID:     {tenantId}\n\n" +
-                   $"───────────────────────────────────────────────────────\n" +
-                   $"  Note: This is an MVP text export.\n" +
-                   $"  Full PDF generation with branding, charts, and\n" +
-                   $"  detailed data tables is planned for a future release.\n" +
-                   $"═══════════════════════════════════════════════════════\n";
-        return File(System.Text.Encoding.UTF8.GetBytes(text), "application/pdf", $"{baseName}.pdf");
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
     /// <summary>Generate an on-demand compliance report (async — background job completes it).</summary>

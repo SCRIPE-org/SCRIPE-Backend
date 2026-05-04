@@ -43,12 +43,7 @@ public static class DependencyInjection
         // Register UnitOfWork for Compliance context
         services.AddScoped<IComplianceUnitOfWork, ComplianceUnitOfWork>();
 
-        // Register job dispatcher abstraction (Application → Infrastructure bridge)
-        // Uses centralized IBackgroundJobService — respects UseHangfire config
-
-
-        // Register repositories — generic + all domain-specific
-        services.AddScoped<ICompliancesRepository, CompliancesRepository>();
+        // Register repositories — all 10 real compliance domain repositories
         services.AddScoped<IRegulationProfileRepository, RegulationProfileRepository>();
         services.AddScoped<IConsentPurposeRepository, ConsentPurposeRepository>();
         services.AddScoped<IConsentRecordRepository, ConsentRecordRepository>();
@@ -85,7 +80,6 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<ReportGenerationJob>());
 
-
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());
 
@@ -103,6 +97,6 @@ internal class ComplianceModuleRegistration : IModuleRegistration
 {
     public void Register(ModuleRegistry registry)
     {
-        registry.Register("Compliance", "/api/v1/compliances", "1.0");
+        registry.Register("Compliance", "/api/v1/compliance", "1.0");
     }
 }

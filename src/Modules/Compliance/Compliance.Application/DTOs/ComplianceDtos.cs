@@ -215,3 +215,14 @@ public record GenerateReportRequest(
     DateTime? PeriodStart,
     DateTime? PeriodEnd
 );
+
+/// <summary>
+/// Result of a report download query — carries ready-to-stream file data.
+/// Controller calls: return File(result.Content, result.ContentType, result.FileName)
+/// No format logic belongs in the controller.
+/// </summary>
+public record ReportFileDownload(
+    byte[] Content,
+    string ContentType,
+    string FileName
+);
