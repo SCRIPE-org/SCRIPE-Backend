@@ -577,21 +577,20 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Core.Do
 
         // Fix EF Core warning: collection with value converter must have a value comparer
         // so that change tracking correctly detects mutations to the Events array.
-        // Use explicit HasConversion + SetValueComparer together.
+        // Pass both the converter and comparer directly to HasConversion.
+        var converter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<string[], string>(
+            v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+            v => System.Text.Json.JsonSerializer.Deserialize<string[]>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? Array.Empty<string>()
+        );
+        var comparer = new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(
+            (c1, c2) => (c1 ?? Array.Empty<string>()).SequenceEqual(c2 ?? Array.Empty<string>()),
+            c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
+            c => c.ToArray()
+        );
+
         builder.Property(x => x.Events)
-            .HasConversion(
-                v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
-                v => System.Text.Json.JsonSerializer.Deserialize<string[]>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? Array.Empty<string>()
-            )
+            .HasConversion(converter, comparer)
             .HasMaxLength(4000);
-        builder.Property(x => x.Events)
-            .Metadata.SetValueComparer(
-                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(
-                    (a, b) => (a ?? Array.Empty<string>()).SequenceEqual(b ?? Array.Empty<string>()),
-                    c => c.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
-                    c => c.ToArray()
-                )
-            );
 
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.IsActive);

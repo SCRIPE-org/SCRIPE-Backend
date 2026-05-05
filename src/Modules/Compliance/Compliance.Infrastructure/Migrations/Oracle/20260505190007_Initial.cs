@@ -6,24 +6,24 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Compliance.Infrastructure.Migrations.Oracle
 {
     /// <inheritdoc />
-    public partial class AddComplianceFoundation : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "DATAINVENTORYITEMS",
+                name: "DataInventoryItems",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     MODULENAME = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
-                    ENTITYNAME = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
-                    FIELDNAME = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
+                    ENTITYNAME = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
+                    FIELDNAME = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
                     DESCRIPTION = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: true),
                     DATACATEGORY = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
                     ISANONYMIZEDONERASURE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISINCLUDEDINEXPORT = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    LEGALBASIS = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
+                    LEGALBASIS = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -36,19 +36,19 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_DATAINVENTORYITEMS", x => x.ID);
+                    table.PrimaryKey("PK_DataInventoryItems", x => x.ID);
                 });
 
             migrationBuilder.CreateTable(
-                name: "REGULATIONPROFILES",
+                name: "RegulationProfiles",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    CODE = table.Column<string>(type: "VARCHAR2(20)", maxLength: 20, nullable: false),
+                    CODE = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
                     NAME = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
-                    JURISDICTION = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: true),
+                    JURISDICTION = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: true),
                     DSRDEADLINEDAYS = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    DEFAULTRETENTIONJSON = table.Column<string>(type: "CLOB", maxLength: 5000, nullable: true),
+                    DEFAULTRETENTIONJSON = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
                     REFERENCEURL = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
@@ -62,21 +62,21 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_REGULATIONPROFILES", x => x.ID);
+                    table.PrimaryKey("PK_RegulationProfiles", x => x.ID);
                 });
 
             migrationBuilder.CreateTable(
-                name: "COMPLIANCEREPORTS",
+                name: "ComplianceReports",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANTID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    REPORTTYPE = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
-                    TITLE = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    REPORTTYPE = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
+                    TITLE = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: true),
                     REGULATIONPROFILEID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     PERIODSTART = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     PERIODEND = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    FILEURL = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
+                    FILEURL = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     FILESIZEBYTES = table.Column<long>(type: "NUMBER(19)", nullable: true),
                     ISREADY = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     GENERATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -93,16 +93,17 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_COMPLIANCEREPORTS", x => x.ID);
+                    table.PrimaryKey("PK_ComplianceReports", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_COMPLIANCEREPORTS_REGULATIONPROFILES_REGULATIONPROFILEID",
+                        name: "FK_ComplianceReports_RegulationProfiles_REGULATIONPROFILEID",
                         column: x => x.REGULATIONPROFILEID,
-                        principalTable: "REGULATIONPROFILES",
-                        principalColumn: "ID");
+                        principalTable: "RegulationProfiles",
+                        principalColumn: "ID",
+                        onDelete: ReferentialAction.SetNull);
                 });
 
             migrationBuilder.CreateTable(
-                name: "CONSENTPURPOSES",
+                name: "ConsentPurposes",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -127,36 +128,36 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_CONSENTPURPOSES", x => x.ID);
+                    table.PrimaryKey("PK_ConsentPurposes", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_CONSENTPURPOSES_REGULATIONPROFILES_REGULATIONPROFILEID",
+                        name: "FK_ConsentPurposes_RegulationProfiles_REGULATIONPROFILEID",
                         column: x => x.REGULATIONPROFILEID,
-                        principalTable: "REGULATIONPROFILES",
+                        principalTable: "RegulationProfiles",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "DATASUBJECTREQUESTS",
+                name: "DataSubjectRequests",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANTID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     SUBJECTTYPE = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     SUBJECTID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    SUBJECTEMAIL = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: false),
+                    SUBJECTEMAIL = table.Column<string>(type: "VARCHAR2(255)", maxLength: 255, nullable: false),
                     REQUESTTYPE = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     REGULATIONPROFILEID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     STATUS = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     DEADLINE = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     ASSIGNEDTOADMINID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    RESOLUTION = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
-                    EXPORTFILEURL = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
+                    RESOLUTION = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: true),
+                    EXPORTFILEURL = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     EXPORTGENERATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     COMPLETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     ERASURECONFIRMED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ERASUREEXECUTEAFTER = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    REQUESTERNOTES = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
+                    REQUESTERNOTES = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: true),
                     ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -169,27 +170,29 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_DATASUBJECTREQUESTS", x => x.ID);
+                    table.PrimaryKey("PK_DataSubjectRequests", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_DATASUBJECTREQUESTS_REGULATIONPROFILES_REGULATIONPROFILEID",
+                        name: "FK_DataSubjectRequests_RegulationProfiles_REGULATIONPROFILEID",
                         column: x => x.REGULATIONPROFILEID,
-                        principalTable: "REGULATIONPROFILES",
+                        principalTable: "RegulationProfiles",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "RETENTIONPOLICIES",
+                name: "RetentionPolicies",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANTID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     REGULATIONPROFILEID = table.Column<Guid>(type: "RAW(16)", nullable: false),
+                    NAME = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
+                    DESCRIPTION = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: true),
                     CATEGORY = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     RETENTIONDAYS = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     MINRETENTIONDAYS = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     MAXRETENTIONDAYS = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    EXPIRYACTION = table.Column<string>(type: "VARCHAR2(20)", maxLength: 20, nullable: false),
+                    EXPIRYACTION = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
                     NEXTEVALUATIONAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     ISACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
@@ -203,17 +206,17 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_RETENTIONPOLICIES", x => x.ID);
+                    table.PrimaryKey("PK_RetentionPolicies", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_RETENTIONPOLICIES_REGULATIONPROFILES_REGULATIONPROFILEID",
+                        name: "FK_RetentionPolicies_RegulationProfiles_REGULATIONPROFILEID",
                         column: x => x.REGULATIONPROFILEID,
-                        principalTable: "REGULATIONPROFILES",
+                        principalTable: "RegulationProfiles",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "CONSENTRECORDS",
+                name: "ConsentRecords",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -223,7 +226,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     PURPOSEID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     ACTION = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     CONSENTVERSION = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
-                    IPADDRESS = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: true),
+                    IPADDRESS = table.Column<string>(type: "VARCHAR2(45)", maxLength: 45, nullable: true),
                     USERAGENT = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
                     REGULATIONBASIS = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
                     COLLECTIONMETHOD = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
@@ -236,17 +239,17 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_CONSENTRECORDS", x => x.ID);
+                    table.PrimaryKey("PK_ConsentRecords", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_CONSENTRECORDS_CONSENTPURPOSES_PURPOSEID",
+                        name: "FK_ConsentRecords_ConsentPurposes_PURPOSEID",
                         column: x => x.PURPOSEID,
-                        principalTable: "CONSENTPURPOSES",
+                        principalTable: "ConsentPurposes",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "CONSENTSNAPSHOTS",
+                name: "ConsentSnapshots",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -255,7 +258,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     SUBJECTID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     PURPOSEID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     CURRENTACTION = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    CONSENTVERSION = table.Column<string>(type: "CLOB", nullable: false),
+                    CONSENTVERSION = table.Column<string>(type: "VARCHAR2(50)", maxLength: 50, nullable: false),
                     LASTUPDATEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     REQUIRESRECONSENT = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
@@ -266,17 +269,17 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_CONSENTSNAPSHOTS", x => x.ID);
+                    table.PrimaryKey("PK_ConsentSnapshots", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_CONSENTSNAPSHOTS_CONSENTPURPOSES_PURPOSEID",
+                        name: "FK_ConsentSnapshots_ConsentPurposes_PURPOSEID",
                         column: x => x.PURPOSEID,
-                        principalTable: "CONSENTPURPOSES",
+                        principalTable: "ConsentPurposes",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "DSRMODULEEXECUTIONS",
+                name: "DsrModuleExecutions",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -284,7 +287,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     MODULENAME = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
                     ISCOMPLETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     PROCESSEDCOUNT = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    ERRORMESSAGE = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
+                    ERRORMESSAGE = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: true),
                     RETRYCOUNT = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     COMPLETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     STARTEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
@@ -296,17 +299,17 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_DSRMODULEEXECUTIONS", x => x.ID);
+                    table.PrimaryKey("PK_DsrModuleExecutions", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_DSRMODULEEXECUTIONS_DATASUBJECTREQUESTS_DATASUBJECTREQUESTID",
+                        name: "FK_DsrModuleExecutions_DataSubjectRequests_DATASUBJECTREQUESTID",
                         column: x => x.DATASUBJECTREQUESTID,
-                        principalTable: "DATASUBJECTREQUESTS",
+                        principalTable: "DataSubjectRequests",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "DSRSTATUSHISTORIES",
+                name: "DsrStatusHistories",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -323,17 +326,17 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_DSRSTATUSHISTORIES", x => x.ID);
+                    table.PrimaryKey("PK_DsrStatusHistories", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_DSRSTATUSHISTORIES_DATASUBJECTREQUESTS_DATASUBJECTREQUESTID",
+                        name: "FK_DsrStatusHistories_DataSubjectRequests_DATASUBJECTREQUESTID",
                         column: x => x.DATASUBJECTREQUESTID,
-                        principalTable: "DATASUBJECTREQUESTS",
+                        principalTable: "DataSubjectRequests",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "RETENTIONEXECUTIONS",
+                name: "RetentionExecutions",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -342,7 +345,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     RECORDSANONYMIZED = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     RECORDSDELETED = table.Column<int>(type: "NUMBER(10)", nullable: false),
                     ISSUCCESSFUL = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    ERRORMESSAGE = table.Column<string>(type: "VARCHAR2(2000)", maxLength: 2000, nullable: true),
+                    ERRORMESSAGE = table.Column<string>(type: "VARCHAR2(1000)", maxLength: 1000, nullable: true),
                     STARTEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     COMPLETEDAT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     ISDELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
@@ -353,96 +356,141 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_RETENTIONEXECUTIONS", x => x.ID);
+                    table.PrimaryKey("PK_RetentionExecutions", x => x.ID);
                     table.ForeignKey(
-                        name: "FK_RETENTIONEXECUTIONS_RETENTIONPOLICIES_RETENTIONPOLICYID",
+                        name: "FK_RetentionExecutions_RetentionPolicies_RETENTIONPOLICYID",
                         column: x => x.RETENTIONPOLICYID,
-                        principalTable: "RETENTIONPOLICIES",
+                        principalTable: "RetentionPolicies",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_COMPLIANCEREPORTS_REGULATIONPROFILEID",
-                table: "COMPLIANCEREPORTS",
+                name: "IX_ComplianceReports_REGULATIONPROFILEID",
+                table: "ComplianceReports",
                 column: "REGULATIONPROFILEID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_CONSENTPURPOSES_REGULATIONPROFILEID",
-                table: "CONSENTPURPOSES",
-                column: "REGULATIONPROFILEID");
+                name: "IX_ComplianceReports_TENANTID",
+                table: "ComplianceReports",
+                column: "TENANTID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_CONSENTRECORDS_PURPOSEID",
-                table: "CONSENTRECORDS",
+                name: "IX_ConsentPurposes_REGULATIONPROFILEID_KEY",
+                table: "ConsentPurposes",
+                columns: new[] { "REGULATIONPROFILEID", "KEY" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ConsentRecords_PURPOSEID",
+                table: "ConsentRecords",
                 column: "PURPOSEID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_CONSENTSNAPSHOTS_PURPOSEID",
-                table: "CONSENTSNAPSHOTS",
+                name: "IX_ConsentRecords_TENANTID_SUBJECTID",
+                table: "ConsentRecords",
+                columns: new[] { "TENANTID", "SUBJECTID" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ConsentSnapshots_PURPOSEID",
+                table: "ConsentSnapshots",
                 column: "PURPOSEID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_DATASUBJECTREQUESTS_REGULATIONPROFILEID",
-                table: "DATASUBJECTREQUESTS",
+                name: "IX_ConsentSnapshots_TENANTID_SUBJECTID_PURPOSEID",
+                table: "ConsentSnapshots",
+                columns: new[] { "TENANTID", "SUBJECTID", "PURPOSEID" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DataInventoryItems_MODULENAME_ENTITYNAME_FIELDNAME",
+                table: "DataInventoryItems",
+                columns: new[] { "MODULENAME", "ENTITYNAME", "FIELDNAME" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DataSubjectRequests_REGULATIONPROFILEID",
+                table: "DataSubjectRequests",
                 column: "REGULATIONPROFILEID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_DSRMODULEEXECUTIONS_DATASUBJECTREQUESTID",
-                table: "DSRMODULEEXECUTIONS",
+                name: "IX_DataSubjectRequests_STATUS",
+                table: "DataSubjectRequests",
+                column: "STATUS");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DataSubjectRequests_TENANTID",
+                table: "DataSubjectRequests",
+                column: "TENANTID");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DsrModuleExecutions_DATASUBJECTREQUESTID_MODULENAME",
+                table: "DsrModuleExecutions",
+                columns: new[] { "DATASUBJECTREQUESTID", "MODULENAME" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DsrStatusHistories_DATASUBJECTREQUESTID",
+                table: "DsrStatusHistories",
                 column: "DATASUBJECTREQUESTID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_DSRSTATUSHISTORIES_DATASUBJECTREQUESTID",
-                table: "DSRSTATUSHISTORIES",
-                column: "DATASUBJECTREQUESTID");
+                name: "IX_RegulationProfiles_CODE",
+                table: "RegulationProfiles",
+                column: "CODE",
+                unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_RETENTIONEXECUTIONS_RETENTIONPOLICYID",
-                table: "RETENTIONEXECUTIONS",
+                name: "IX_RetentionExecutions_RETENTIONPOLICYID",
+                table: "RetentionExecutions",
                 column: "RETENTIONPOLICYID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_RETENTIONPOLICIES_REGULATIONPROFILEID",
-                table: "RETENTIONPOLICIES",
+                name: "IX_RetentionPolicies_REGULATIONPROFILEID",
+                table: "RetentionPolicies",
                 column: "REGULATIONPROFILEID");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RetentionPolicies_TENANTID",
+                table: "RetentionPolicies",
+                column: "TENANTID");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "COMPLIANCEREPORTS");
+                name: "ComplianceReports");
 
             migrationBuilder.DropTable(
-                name: "CONSENTRECORDS");
+                name: "ConsentRecords");
 
             migrationBuilder.DropTable(
-                name: "CONSENTSNAPSHOTS");
+                name: "ConsentSnapshots");
 
             migrationBuilder.DropTable(
-                name: "DATAINVENTORYITEMS");
+                name: "DataInventoryItems");
 
             migrationBuilder.DropTable(
-                name: "DSRMODULEEXECUTIONS");
+                name: "DsrModuleExecutions");
 
             migrationBuilder.DropTable(
-                name: "DSRSTATUSHISTORIES");
+                name: "DsrStatusHistories");
 
             migrationBuilder.DropTable(
-                name: "RETENTIONEXECUTIONS");
+                name: "RetentionExecutions");
 
             migrationBuilder.DropTable(
-                name: "CONSENTPURPOSES");
+                name: "ConsentPurposes");
 
             migrationBuilder.DropTable(
-                name: "DATASUBJECTREQUESTS");
+                name: "DataSubjectRequests");
 
             migrationBuilder.DropTable(
-                name: "RETENTIONPOLICIES");
+                name: "RetentionPolicies");
 
             migrationBuilder.DropTable(
-                name: "REGULATIONPROFILES");
+                name: "RegulationProfiles");
         }
     }
 }

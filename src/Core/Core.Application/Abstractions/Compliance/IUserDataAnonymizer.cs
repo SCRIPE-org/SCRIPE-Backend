@@ -20,4 +20,17 @@ public interface IUserDataAnonymizer
         string anonymizedToken,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Enforces a retention policy for the given category across all module data for the tenant.
+    /// Implementation should find data older than retentionDays and apply the expiryAction (Anonymize/Delete).
+    /// Returns the number of records processed.
+    /// </summary>
+    Task<int> EnforceRetentionPolicyAsync(
+        Guid tenantId,
+        string category,
+        int retentionDays,
+        string expiryAction,
+        CancellationToken ct = default
+    );
 }

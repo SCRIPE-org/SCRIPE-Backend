@@ -33,15 +33,43 @@ public class RetentionEnforcementJob(
 
             try
             {
-                _ = anonymizers;
+                int totalProcessed = 0;
+                var allSuccessful = true;
 
-                execution.IsSuccessful = true;
+                foreach (var anonymizer in anonymizers)
+                {
+                    try
+                    {
+                        var processed = await anonymizer.EnforceRetentionPolicyAsync(
+                            policy.TenantId,
+                            policy.Category.ToString(),
+                            policy.RetentionDays,
+                            policy.ExpiryAction,
+                            ct);
+
+                        totalProcessed += processed;
+                    }
+                    catch (Exception ex)
+                    {
+                        allSuccessful = false;
+                        logger.LogError(ex, "[{JobId}] Anonymizer {ModuleName} failed on policy {PolicyId}", JobId, anonymizer.ModuleName, policy.Id);
+                    }
+                }
+
+                execution.IsSuccessful = allSuccessful;
+                execution.RecordsProcessed = totalProcessed;
+                execution.RecordsAnonymized = policy.ExpiryAction == "Anonymize" ? totalProcessed : 0;
+                execution.RecordsDeleted = policy.ExpiryAction == "Delete" ? totalProcessed : 0;
                 execution.CompletedAt = DateTime.UtcNow;
+
+                if (!allSuccessful)
+                {
+                    execution.ErrorMessage = "One or more anonymizers failed to execute the policy.";
+                }
+
                 logger.LogInformation(
-                    "[{JobId}] Policy {PolicyId} processed for tenant {TenantId}",
-                    JobId,
-                    policy.Id,
-                    policy.TenantId);
+                    "[{JobId}] Policy {PolicyId} processed for tenant {TenantId}. Records affected: {Count}",
+                    JobId, policy.Id, policy.TenantId, totalProcessed);
             }
             catch (Exception ex)
             {

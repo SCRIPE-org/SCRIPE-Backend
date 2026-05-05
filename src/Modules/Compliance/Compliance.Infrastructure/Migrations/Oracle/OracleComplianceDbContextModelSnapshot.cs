@@ -55,8 +55,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("FILESIZEBYTES");
 
                     b.Property<string>("FileUrl")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("FILEURL");
 
                     b.Property<DateTime?>("GeneratedAt")
@@ -102,8 +102,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ReportType")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("REPORTTYPE");
 
                     b.Property<Guid>("TenantId")
@@ -111,15 +111,17 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("TENANTID");
 
                     b.Property<string>("Title")
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("TITLE");
 
                     b.HasKey("Id");
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("COMPLIANCEREPORTS");
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("ComplianceReports", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentPurpose", b =>
@@ -213,9 +215,10 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RegulationProfileId");
+                    b.HasIndex("RegulationProfileId", "Key")
+                        .IsUnique();
 
-                    b.ToTable("CONSENTPURPOSES");
+                    b.ToTable("ConsentPurposes", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentRecord", b =>
@@ -250,8 +253,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<string>("IpAddress")
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(45)
+                        .HasColumnType("VARCHAR2(45)")
                         .HasColumnName("IPADDRESS");
 
                     b.Property<bool>("IsActive")
@@ -302,7 +305,9 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PurposeId");
 
-                    b.ToTable("CONSENTRECORDS");
+                    b.HasIndex("TenantId", "SubjectId");
+
+                    b.ToTable("ConsentRecords", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentSnapshot", b =>
@@ -314,7 +319,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ConsentVersion")
                         .IsRequired()
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("CONSENTVERSION");
 
                     b.Property<int>("CurrentAction")
@@ -370,7 +376,10 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("PurposeId");
 
-                    b.ToTable("CONSENTSNAPSHOTS");
+                    b.HasIndex("TenantId", "SubjectId", "PurposeId")
+                        .IsUnique();
+
+                    b.ToTable("ConsentSnapshots", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataInventoryItem", b =>
@@ -409,14 +418,14 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("EntityName")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("ENTITYNAME");
 
                     b.Property<string>("FieldName")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("FIELDNAME");
 
                     b.Property<bool>("IsActive")
@@ -437,8 +446,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("LegalBasis")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("LEGALBASIS");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -462,7 +471,10 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.ToTable("DATAINVENTORYITEMS");
+                    b.HasIndex("ModuleName", "EntityName", "FieldName")
+                        .IsUnique();
+
+                    b.ToTable("DataInventoryItems", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataSubjectRequest", b =>
@@ -509,8 +521,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("ERASUREEXECUTEAFTER");
 
                     b.Property<string>("ExportFileUrl")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("EXPORTFILEURL");
 
                     b.Property<DateTime?>("ExportGeneratedAt")
@@ -547,13 +559,13 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("REQUESTTYPE");
 
                     b.Property<string>("RequesterNotes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
                         .HasColumnName("REQUESTERNOTES");
 
                     b.Property<string>("Resolution")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
                         .HasColumnName("RESOLUTION");
 
                     b.Property<int>("Status")
@@ -562,8 +574,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("SubjectEmail")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("VARCHAR2(500)")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
                         .HasColumnName("SUBJECTEMAIL");
 
                     b.Property<Guid>("SubjectId")
@@ -582,7 +594,11 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("DATASUBJECTREQUESTS");
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("DataSubjectRequests", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrModuleExecution", b =>
@@ -609,8 +625,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
                         .HasColumnName("ERRORMESSAGE");
 
                     b.Property<bool>("IsActive")
@@ -650,9 +666,10 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DataSubjectRequestId");
+                    b.HasIndex("DataSubjectRequestId", "ModuleName")
+                        .IsUnique();
 
-                    b.ToTable("DSRMODULEEXECUTIONS");
+                    b.ToTable("DsrModuleExecutions", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrStatusHistory", b =>
@@ -707,7 +724,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("DataSubjectRequestId");
 
-                    b.ToTable("DSRSTATUSHISTORIES");
+                    b.ToTable("DsrStatusHistories", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RegulationProfile", b =>
@@ -719,8 +736,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("VARCHAR2(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("CODE");
 
                     b.Property<DateTime>("CreatedAt")
@@ -732,8 +749,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("CREATEDBY");
 
                     b.Property<string>("DefaultRetentionJson")
-                        .HasMaxLength(5000)
-                        .HasColumnType("CLOB")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("DEFAULTRETENTIONJSON");
 
                     b.Property<DateTime?>("DeletedAt")
@@ -757,8 +774,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("ISDELETED");
 
                     b.Property<string>("Jurisdiction")
-                        .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("JURISDICTION");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -787,7 +804,10 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.ToTable("REGULATIONPROFILES");
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("RegulationProfiles", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionExecution", b =>
@@ -810,8 +830,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnName("DELETEDBY");
 
                     b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
                         .HasColumnName("ERRORMESSAGE");
 
                     b.Property<bool>("IsActive")
@@ -855,7 +875,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("RetentionPolicyId");
 
-                    b.ToTable("RETENTIONEXECUTIONS");
+                    b.ToTable("RetentionExecutions", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionPolicy", b =>
@@ -892,8 +912,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ExpiryAction")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("VARCHAR2(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("EXPIRYACTION");
 
                     b.Property<bool>("IsActive")
@@ -951,14 +971,17 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("RETENTIONPOLICIES");
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("RetentionPolicies", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ComplianceReport", b =>
                 {
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
-                        .HasForeignKey("RegulationProfileId");
+                        .HasForeignKey("RegulationProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("RegulationProfile");
                 });
@@ -979,7 +1002,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasOne("Compliance.Domain.Entities.ConsentPurpose", "Purpose")
                         .WithMany()
                         .HasForeignKey("PurposeId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Purpose");
@@ -990,7 +1013,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasOne("Compliance.Domain.Entities.ConsentPurpose", "Purpose")
                         .WithMany()
                         .HasForeignKey("PurposeId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Purpose");
@@ -1001,7 +1024,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
                         .HasForeignKey("RegulationProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("RegulationProfile");
@@ -1045,7 +1068,7 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
                         .HasForeignKey("RegulationProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("RegulationProfile");

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Compliance.Infrastructure.Migrations.PostgreSql
 {
     [DbContext(typeof(PostgreSqlComplianceDbContext))]
-    [Migration("20260501005415_AddComplianceFoundation")]
-    partial class AddComplianceFoundation
+    [Migration("20260505190021_Initial")]
+    partial class Initial
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -58,8 +58,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("file_size_bytes");
 
                     b.Property<string>("FileUrl")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("file_url");
 
                     b.Property<DateTime?>("GeneratedAt")
@@ -105,8 +105,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ReportType")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("report_type");
 
                     b.Property<Guid>("TenantId")
@@ -114,15 +114,17 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("Title")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("title");
 
                     b.HasKey("Id");
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("compliance_reports");
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("ComplianceReports", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentPurpose", b =>
@@ -216,9 +218,10 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RegulationProfileId");
+                    b.HasIndex("RegulationProfileId", "Key")
+                        .IsUnique();
 
-                    b.ToTable("consent_purposes");
+                    b.ToTable("ConsentPurposes", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentRecord", b =>
@@ -253,8 +256,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("deleted_by");
 
                     b.Property<string>("IpAddress")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
                         .HasColumnName("ip_address");
 
                     b.Property<bool>("IsActive")
@@ -305,7 +308,9 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("PurposeId");
 
-                    b.ToTable("consent_records");
+                    b.HasIndex("TenantId", "SubjectId");
+
+                    b.ToTable("ConsentRecords", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentSnapshot", b =>
@@ -317,7 +322,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ConsentVersion")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("consent_version");
 
                     b.Property<int>("CurrentAction")
@@ -373,7 +379,10 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("PurposeId");
 
-                    b.ToTable("consent_snapshots");
+                    b.HasIndex("TenantId", "SubjectId", "PurposeId")
+                        .IsUnique();
+
+                    b.ToTable("ConsentSnapshots", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataInventoryItem", b =>
@@ -412,14 +421,14 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("EntityName")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("entity_name");
 
                     b.Property<string>("FieldName")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("field_name");
 
                     b.Property<bool>("IsActive")
@@ -440,8 +449,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("LegalBasis")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("legal_basis");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -465,7 +474,10 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.ToTable("data_inventory_items");
+                    b.HasIndex("ModuleName", "EntityName", "FieldName")
+                        .IsUnique();
+
+                    b.ToTable("DataInventoryItems", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataSubjectRequest", b =>
@@ -512,8 +524,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("erasure_execute_after");
 
                     b.Property<string>("ExportFileUrl")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("export_file_url");
 
                     b.Property<DateTime?>("ExportGeneratedAt")
@@ -550,13 +562,13 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("request_type");
 
                     b.Property<string>("RequesterNotes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("requester_notes");
 
                     b.Property<string>("Resolution")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("resolution");
 
                     b.Property<int>("Status")
@@ -565,8 +577,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("SubjectEmail")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("subject_email");
 
                     b.Property<Guid>("SubjectId")
@@ -585,7 +597,11 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("data_subject_requests");
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("DataSubjectRequests", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrModuleExecution", b =>
@@ -612,8 +628,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("deleted_by");
 
                     b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("error_message");
 
                     b.Property<bool>("IsActive")
@@ -653,9 +669,10 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DataSubjectRequestId");
+                    b.HasIndex("DataSubjectRequestId", "ModuleName")
+                        .IsUnique();
 
-                    b.ToTable("dsr_module_executions");
+                    b.ToTable("DsrModuleExecutions", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrStatusHistory", b =>
@@ -710,7 +727,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("DataSubjectRequestId");
 
-                    b.ToTable("dsr_status_histories");
+                    b.ToTable("DsrStatusHistories", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RegulationProfile", b =>
@@ -722,8 +739,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("code");
 
                     b.Property<DateTime>("CreatedAt")
@@ -735,8 +752,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("created_by");
 
                     b.Property<string>("DefaultRetentionJson")
-                        .HasMaxLength(5000)
-                        .HasColumnType("character varying(5000)")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
                         .HasColumnName("default_retention_json");
 
                     b.Property<DateTime?>("DeletedAt")
@@ -760,8 +777,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("is_deleted");
 
                     b.Property<string>("Jurisdiction")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("jurisdiction");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -790,7 +807,10 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.ToTable("regulation_profiles");
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("RegulationProfiles", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionExecution", b =>
@@ -813,8 +833,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("deleted_by");
 
                     b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("error_message");
 
                     b.Property<bool>("IsActive")
@@ -858,7 +878,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("RetentionPolicyId");
 
-                    b.ToTable("retention_executions");
+                    b.ToTable("RetentionExecutions", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionPolicy", b =>
@@ -888,10 +908,15 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
                     b.Property<string>("ExpiryAction")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("expiry_action");
 
                     b.Property<bool>("IsActive")
@@ -918,6 +943,12 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("modified_by");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
                     b.Property<DateTime>("NextEvaluationAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_evaluation_at");
@@ -943,14 +974,17 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("retention_policies");
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("RetentionPolicies", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ComplianceReport", b =>
                 {
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
-                        .HasForeignKey("RegulationProfileId");
+                        .HasForeignKey("RegulationProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("RegulationProfile");
                 });
@@ -971,7 +1005,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasOne("Compliance.Domain.Entities.ConsentPurpose", "Purpose")
                         .WithMany()
                         .HasForeignKey("PurposeId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Purpose");
@@ -982,7 +1016,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasOne("Compliance.Domain.Entities.ConsentPurpose", "Purpose")
                         .WithMany()
                         .HasForeignKey("PurposeId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Purpose");
@@ -993,7 +1027,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
                         .HasForeignKey("RegulationProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("RegulationProfile");
@@ -1037,7 +1071,7 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
                         .HasForeignKey("RegulationProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("RegulationProfile");

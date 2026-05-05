@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Compliance.Infrastructure.Migrations.SqlServer
 {
     /// <inheritdoc />
-    public partial class AddComplianceFoundation : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -17,13 +17,13 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     ModuleName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    EntityName = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    FieldName = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    EntityName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    FieldName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     Description = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     DataCategory = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     IsAnonymizedOnErasure = table.Column<bool>(type: "bit", nullable: false),
                     IsIncludedInExport = table.Column<bool>(type: "bit", nullable: false),
-                    LegalBasis = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    LegalBasis = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
@@ -44,11 +44,11 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
+                    Code = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    Jurisdiction = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    Jurisdiction = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     DsrDeadlineDays = table.Column<int>(type: "int", nullable: false),
-                    DefaultRetentionJson = table.Column<string>(type: "nvarchar(max)", maxLength: 5000, nullable: true),
+                    DefaultRetentionJson = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
                     ReferenceUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
@@ -71,12 +71,12 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    ReportType = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Title = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    ReportType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    Title = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
                     RegulationProfileId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     PeriodStart = table.Column<DateTime>(type: "datetime2", nullable: true),
                     PeriodEnd = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    FileUrl = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    FileUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     FileSizeBytes = table.Column<long>(type: "bigint", nullable: true),
                     IsReady = table.Column<bool>(type: "bit", nullable: false),
                     GeneratedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
@@ -98,7 +98,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         name: "FK_ComplianceReports_RegulationProfiles_RegulationProfileId",
                         column: x => x.RegulationProfileId,
                         principalTable: "RegulationProfiles",
-                        principalColumn: "Id");
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
                 });
 
             migrationBuilder.CreateTable(
@@ -144,19 +145,19 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     SubjectType = table.Column<int>(type: "int", nullable: false),
                     SubjectId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    SubjectEmail = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    SubjectEmail = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
                     RequestType = table.Column<int>(type: "int", nullable: false),
                     RegulationProfileId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     Status = table.Column<int>(type: "int", nullable: false),
                     Deadline = table.Column<DateTime>(type: "datetime2", nullable: false),
                     AssignedToAdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Resolution = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    ExportFileUrl = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    Resolution = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    ExportFileUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     ExportGeneratedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     CompletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     ErasureConfirmed = table.Column<bool>(type: "bit", nullable: false),
                     ErasureExecuteAfter = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    RequesterNotes = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    RequesterNotes = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
@@ -175,7 +176,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         column: x => x.RegulationProfileId,
                         principalTable: "RegulationProfiles",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -185,11 +186,13 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     RegulationProfileId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     Category = table.Column<int>(type: "int", nullable: false),
                     RetentionDays = table.Column<int>(type: "int", nullable: false),
                     MinRetentionDays = table.Column<int>(type: "int", nullable: false),
                     MaxRetentionDays = table.Column<int>(type: "int", nullable: false),
-                    ExpiryAction = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
+                    ExpiryAction = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     NextEvaluationAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
@@ -209,7 +212,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         column: x => x.RegulationProfileId,
                         principalTable: "RegulationProfiles",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -223,7 +226,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     PurposeId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     Action = table.Column<int>(type: "int", nullable: false),
                     ConsentVersion = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    IpAddress = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    IpAddress = table.Column<string>(type: "nvarchar(45)", maxLength: 45, nullable: true),
                     UserAgent = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     RegulationBasis = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     CollectionMethod = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
@@ -242,7 +245,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         column: x => x.PurposeId,
                         principalTable: "ConsentPurposes",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -255,7 +258,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     SubjectId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     PurposeId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     CurrentAction = table.Column<int>(type: "int", nullable: false),
-                    ConsentVersion = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ConsentVersion = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     LastUpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     RequiresReConsent = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
@@ -272,7 +275,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         column: x => x.PurposeId,
                         principalTable: "ConsentPurposes",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -284,7 +287,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     ModuleName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     IsCompleted = table.Column<bool>(type: "bit", nullable: false),
                     ProcessedCount = table.Column<int>(type: "int", nullable: false),
-                    ErrorMessage = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    ErrorMessage = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     RetryCount = table.Column<int>(type: "int", nullable: false),
                     CompletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     StartedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
@@ -342,7 +345,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     RecordsAnonymized = table.Column<int>(type: "int", nullable: false),
                     RecordsDeleted = table.Column<int>(type: "int", nullable: false),
                     IsSuccessful = table.Column<bool>(type: "bit", nullable: false),
-                    ErrorMessage = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    ErrorMessage = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     StartedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CompletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
@@ -368,9 +371,15 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                 column: "RegulationProfileId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ConsentPurposes_RegulationProfileId",
+                name: "IX_ComplianceReports_TenantId",
+                table: "ComplianceReports",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ConsentPurposes_RegulationProfileId_Key",
                 table: "ConsentPurposes",
-                column: "RegulationProfileId");
+                columns: new[] { "RegulationProfileId", "Key" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_ConsentRecords_PurposeId",
@@ -378,9 +387,26 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                 column: "PurposeId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_ConsentRecords_TenantId_SubjectId",
+                table: "ConsentRecords",
+                columns: new[] { "TenantId", "SubjectId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ConsentSnapshots_PurposeId",
                 table: "ConsentSnapshots",
                 column: "PurposeId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ConsentSnapshots_TenantId_SubjectId_PurposeId",
+                table: "ConsentSnapshots",
+                columns: new[] { "TenantId", "SubjectId", "PurposeId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DataInventoryItems_ModuleName_EntityName_FieldName",
+                table: "DataInventoryItems",
+                columns: new[] { "ModuleName", "EntityName", "FieldName" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_DataSubjectRequests_RegulationProfileId",
@@ -388,14 +414,31 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                 column: "RegulationProfileId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_DsrModuleExecutions_DataSubjectRequestId",
+                name: "IX_DataSubjectRequests_Status",
+                table: "DataSubjectRequests",
+                column: "Status");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DataSubjectRequests_TenantId",
+                table: "DataSubjectRequests",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DsrModuleExecutions_DataSubjectRequestId_ModuleName",
                 table: "DsrModuleExecutions",
-                column: "DataSubjectRequestId");
+                columns: new[] { "DataSubjectRequestId", "ModuleName" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_DsrStatusHistories_DataSubjectRequestId",
                 table: "DsrStatusHistories",
                 column: "DataSubjectRequestId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RegulationProfiles_Code",
+                table: "RegulationProfiles",
+                column: "Code",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_RetentionExecutions_RetentionPolicyId",
@@ -406,6 +449,11 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                 name: "IX_RetentionPolicies_RegulationProfileId",
                 table: "RetentionPolicies",
                 column: "RegulationProfileId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RetentionPolicies_TenantId",
+                table: "RetentionPolicies",
+                column: "TenantId");
         }
 
         /// <inheritdoc />

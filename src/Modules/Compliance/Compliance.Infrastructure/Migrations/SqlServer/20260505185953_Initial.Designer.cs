@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Compliance.Infrastructure.Migrations.SqlServer
 {
     [DbContext(typeof(SqlServerComplianceDbContext))]
-    [Migration("20260501005348_AddComplianceFoundation")]
-    partial class AddComplianceFoundation
+    [Migration("20260505185953_Initial")]
+    partial class Initial
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -58,8 +58,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("FileSizeBytes");
 
                     b.Property<string>("FileUrl")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
                         .HasColumnName("FileUrl");
 
                     b.Property<DateTime?>("GeneratedAt")
@@ -105,8 +105,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("ReportType")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("ReportType");
 
                     b.Property<Guid>("TenantId")
@@ -114,15 +114,17 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("TenantId");
 
                     b.Property<string>("Title")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("Title");
 
                     b.HasKey("Id");
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("ComplianceReports");
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("ComplianceReports", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentPurpose", b =>
@@ -216,9 +218,10 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RegulationProfileId");
+                    b.HasIndex("RegulationProfileId", "Key")
+                        .IsUnique();
 
-                    b.ToTable("ConsentPurposes");
+                    b.ToTable("ConsentPurposes", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentRecord", b =>
@@ -253,8 +256,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DeletedBy");
 
                     b.Property<string>("IpAddress")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)")
                         .HasColumnName("IpAddress");
 
                     b.Property<bool>("IsActive")
@@ -305,7 +308,9 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PurposeId");
 
-                    b.ToTable("ConsentRecords");
+                    b.HasIndex("TenantId", "SubjectId");
+
+                    b.ToTable("ConsentRecords", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ConsentSnapshot", b =>
@@ -317,7 +322,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("ConsentVersion")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("ConsentVersion");
 
                     b.Property<int>("CurrentAction")
@@ -373,7 +379,10 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("PurposeId");
 
-                    b.ToTable("ConsentSnapshots");
+                    b.HasIndex("TenantId", "SubjectId", "PurposeId")
+                        .IsUnique();
+
+                    b.ToTable("ConsentSnapshots", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataInventoryItem", b =>
@@ -412,14 +421,14 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("EntityName")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("EntityName");
 
                     b.Property<string>("FieldName")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("FieldName");
 
                     b.Property<bool>("IsActive")
@@ -440,8 +449,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("LegalBasis")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("LegalBasis");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -465,7 +474,10 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.ToTable("DataInventoryItems");
+                    b.HasIndex("ModuleName", "EntityName", "FieldName")
+                        .IsUnique();
+
+                    b.ToTable("DataInventoryItems", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DataSubjectRequest", b =>
@@ -512,8 +524,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("ErasureExecuteAfter");
 
                     b.Property<string>("ExportFileUrl")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
                         .HasColumnName("ExportFileUrl");
 
                     b.Property<DateTime?>("ExportGeneratedAt")
@@ -550,13 +562,13 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("RequestType");
 
                     b.Property<string>("RequesterNotes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
                         .HasColumnName("RequesterNotes");
 
                     b.Property<string>("Resolution")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
                         .HasColumnName("Resolution");
 
                     b.Property<int>("Status")
@@ -565,8 +577,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("SubjectEmail")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
                         .HasColumnName("SubjectEmail");
 
                     b.Property<Guid>("SubjectId")
@@ -585,7 +597,11 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("DataSubjectRequests");
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("DataSubjectRequests", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrModuleExecution", b =>
@@ -612,8 +628,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DeletedBy");
 
                     b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
                         .HasColumnName("ErrorMessage");
 
                     b.Property<bool>("IsActive")
@@ -653,9 +669,10 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DataSubjectRequestId");
+                    b.HasIndex("DataSubjectRequestId", "ModuleName")
+                        .IsUnique();
 
-                    b.ToTable("DsrModuleExecutions");
+                    b.ToTable("DsrModuleExecutions", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsrStatusHistory", b =>
@@ -710,7 +727,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("DataSubjectRequestId");
 
-                    b.ToTable("DsrStatusHistories");
+                    b.ToTable("DsrStatusHistories", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RegulationProfile", b =>
@@ -722,8 +739,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("Code");
 
                     b.Property<DateTime>("CreatedAt")
@@ -735,8 +752,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("CreatedBy");
 
                     b.Property<string>("DefaultRetentionJson")
-                        .HasMaxLength(5000)
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
                         .HasColumnName("DefaultRetentionJson");
 
                     b.Property<DateTime?>("DeletedAt")
@@ -760,8 +777,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("IsDeleted");
 
                     b.Property<string>("Jurisdiction")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("Jurisdiction");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -790,7 +807,10 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.ToTable("RegulationProfiles");
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("RegulationProfiles", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionExecution", b =>
@@ -813,8 +833,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("DeletedBy");
 
                     b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
                         .HasColumnName("ErrorMessage");
 
                     b.Property<bool>("IsActive")
@@ -858,7 +878,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("RetentionPolicyId");
 
-                    b.ToTable("RetentionExecutions");
+                    b.ToTable("RetentionExecutions", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.RetentionPolicy", b =>
@@ -888,10 +908,15 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("Description");
+
                     b.Property<string>("ExpiryAction")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .HasColumnName("ExpiryAction");
 
                     b.Property<bool>("IsActive")
@@ -918,6 +943,12 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ModifiedBy");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("Name");
+
                     b.Property<DateTime>("NextEvaluationAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("NextEvaluationAt");
@@ -943,14 +974,17 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("RegulationProfileId");
 
-                    b.ToTable("RetentionPolicies");
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("RetentionPolicies", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.ComplianceReport", b =>
                 {
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
-                        .HasForeignKey("RegulationProfileId");
+                        .HasForeignKey("RegulationProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("RegulationProfile");
                 });
@@ -971,7 +1005,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasOne("Compliance.Domain.Entities.ConsentPurpose", "Purpose")
                         .WithMany()
                         .HasForeignKey("PurposeId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Purpose");
@@ -982,7 +1016,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasOne("Compliance.Domain.Entities.ConsentPurpose", "Purpose")
                         .WithMany()
                         .HasForeignKey("PurposeId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Purpose");
@@ -993,7 +1027,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
                         .HasForeignKey("RegulationProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("RegulationProfile");
@@ -1037,7 +1071,7 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")
                         .WithMany()
                         .HasForeignKey("RegulationProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("RegulationProfile");
