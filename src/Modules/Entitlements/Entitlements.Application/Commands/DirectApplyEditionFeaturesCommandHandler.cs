@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -8,14 +8,14 @@ using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands;
 
 
 /// <summary>
-/// Handler for DirectApplyEditionFeaturesCommand â€” applies feature changes immediately
+/// Handler for DirectApplyEditionFeaturesCommand — applies feature changes immediately
 /// without versioning, then syncs all affected tenants.
 /// </summary>
 public sealed class DirectApplyEditionFeaturesCommandHandler
@@ -70,7 +70,7 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
-        // Resolve featureName â†’ featureId from loaded features
+        // Resolve featureName → featureId from loaded features
         var nameToFeature = edition
             .Features.Where(f => !f.IsDeleted && f.Feature != null)
             .ToDictionary(f => f.Feature.Name, f => f);

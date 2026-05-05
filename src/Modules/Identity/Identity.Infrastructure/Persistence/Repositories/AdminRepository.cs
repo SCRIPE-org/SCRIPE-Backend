@@ -2,6 +2,7 @@ using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Models;
 using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
@@ -665,6 +666,51 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 a.Email == email)
             .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admin first
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Gets active admin role assignments that expire within the requested UTC window.
+    /// </summary>
+    public async Task<IReadOnlyList<ExpiringAdminRoleProjection>> GetExpiringRoleAssignmentsAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        int withinDays,
+        CancellationToken ct = default)
+    {
+        if (accessibleTenantIds is { Count: 0 })
+            return Array.Empty<ExpiringAdminRoleProjection>();
+
+        var context = (IdentityDbContext)Context;
+        var now = DateTime.UtcNow;
+        var cutoff = now.AddDays(Math.Max(0, withinDays));
+
+        var query = context
+            .AdminRoles.AsNoTracking()
+            .Where(ar =>
+                ar.IsActive
+                && !ar.IsDeleted
+                && ar.ExpiresAt.HasValue
+                && ar.ExpiresAt.Value >= now
+                && ar.ExpiresAt.Value <= cutoff
+                && ar.Admin.IsActive
+                && !ar.Admin.IsDeleted
+                && ar.Role.IsActive
+                && !ar.Role.IsDeleted);
+
+        if (accessibleTenantIds != null)
+        {
+            query = query.Where(ar =>
+                ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value));
+        }
+
+        return await query
+            .OrderBy(ar => ar.ExpiresAt)
+            .ThenBy(ar => ar.Admin.Username)
+            .Select(ar => new ExpiringAdminRoleProjection(
+                ar.Admin.Username,
+                ar.Role.NameEn,
+                ar.ExpiresAt!.Value,
+                ar.Tenant != null ? ar.Tenant.Name : null))
             .ToListAsync(ct);
     }
 }

@@ -5,7 +5,7 @@ using Core.Application.Messaging;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Interfaces;
 
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing;

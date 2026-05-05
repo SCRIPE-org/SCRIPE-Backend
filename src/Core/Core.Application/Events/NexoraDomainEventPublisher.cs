@@ -1,16 +1,16 @@
+using Core.Application.Messaging;
 using Core.Domain.Events;
-using MediatR;
 
 namespace Core.Application.Events;
 
 /// <summary>
-/// MediatR-based domain event publisher
+/// NEXORA mediator-based domain event publisher.
 /// </summary>
-public class MediatRDomainEventPublisher : IDomainEventPublisher
+public class NexoraDomainEventPublisher : IDomainEventPublisher
 {
     private readonly IPublisher _publisher;
 
-    public MediatRDomainEventPublisher(IPublisher publisher)
+    public NexoraDomainEventPublisher(IPublisher publisher)
     {
         _publisher = publisher;
     }

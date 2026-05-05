@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
@@ -8,14 +8,14 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Entitlements.Application.Commands;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 // CREATE USER SUBSCRIPTION (Assign User to Plan)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 
 public sealed class CreateUserSubscriptionCommandHandler
     : ICommandHandler<CreateUserSubscriptionCommand, string>
@@ -101,9 +101,9 @@ public sealed class CreateUserSubscriptionCommandHandler
         var isFree = billingCycle == PlanBillingCycle.Free;
 
         // Determine initial status:
-        //   Free plans â†’ UserSubscriptionStatus.Free (no payment, no expiry)
-        //   Plans with trial â†’ Trial â†’ will convert to Active via reconciliation job
-        //   All other plans â†’ Active immediately
+        //   Free plans → UserSubscriptionStatus.Free (no payment, no expiry)
+        //   Plans with trial → Trial → will convert to Active via reconciliation job
+        //   All other plans → Active immediately
         var initialStatus = isFree
             ? UserSubscriptionStatus.Free
             : hasTrial

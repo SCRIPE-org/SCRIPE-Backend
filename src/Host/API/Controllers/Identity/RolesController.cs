@@ -9,7 +9,7 @@ using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.Queries.Role;
 using global::Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

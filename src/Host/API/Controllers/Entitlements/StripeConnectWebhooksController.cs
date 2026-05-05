@@ -1,6 +1,6 @@
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

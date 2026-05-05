@@ -3,7 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.Dashboard;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

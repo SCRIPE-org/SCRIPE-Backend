@@ -7,7 +7,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 

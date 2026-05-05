@@ -6,12 +6,12 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Auth;
 
 public class VerifyUser2FACommandHandler
-    : IRequestHandler<VerifyUser2FACommand, Result<TokenResponse>>
+    : ICommandHandler<VerifyUser2FACommand, TokenResponse>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;

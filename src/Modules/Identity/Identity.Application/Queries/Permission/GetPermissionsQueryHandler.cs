@@ -1,4 +1,4 @@
-using AutoMapper;
+using Core.Application.Mapping;
 using Core.Application.Common;
 using Core.Application.Messaging;
 using Identity.Application.DTOs.Permission;

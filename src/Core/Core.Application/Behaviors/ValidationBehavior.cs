@@ -1,18 +1,17 @@
 using Core.Application.Common;
 using FluentValidation;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// MediatR pipeline behavior that validates requests using FluentValidation.
+/// NEXORA mediator pipeline behavior that validates requests using FluentValidation.
 /// Runs before the handler and returns validation errors as Result.Failure.
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type</typeparam>
 public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
-    where TResponse : Result
 {
     private readonly IEnumerable<IValidator<TRequest>> _validators;
 
@@ -27,6 +26,11 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
         CancellationToken cancellationToken)
     {
         if (!_validators.Any())
+        {
+            return await next();
+        }
+
+        if (!typeof(Result).IsAssignableFrom(typeof(TResponse)))
         {
             return await next();
         }

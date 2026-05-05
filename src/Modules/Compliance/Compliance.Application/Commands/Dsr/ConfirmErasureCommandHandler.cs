@@ -10,7 +10,7 @@ public class ConfirmErasureCommandHandler(
 {
     public async Task<Result> Handle(ConfirmErasureCommand request, CancellationToken ct)
     {
-        var dsr = await dsrRepo.GetByIdAsync(request.DsrId, ct);
+        var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
         if (dsr is null) return Result.Failure(Error.NotFound("DSR not found"));
         if (dsr.RequestType != DsrRequestType.Erasure)
             return Result.Failure(Error.Validation("Confirmation gate only applies to Erasure DSRs"));
@@ -18,7 +18,7 @@ public class ConfirmErasureCommandHandler(
             return Result.Failure(Error.Validation("DSR must be approved before confirming erasure"));
 
         dsr.ErasureConfirmed = true;
-        dsrRepo.Update(dsr);
+        // No dsrRepo.Update() needed — tracked entity, SaveChangesAsync detects changes
         await uow.SaveChangesAsync(ct);
 
         return Result.Success();

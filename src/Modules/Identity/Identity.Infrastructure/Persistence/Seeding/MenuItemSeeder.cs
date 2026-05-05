@@ -590,12 +590,27 @@ public static class MenuItemSeeder
             new()
             {
                 Id = Guid.NewGuid(),
+                Slug = "compliance-regulations",
+                NameEn = "Regulations",
+                NameAr = "اللوائح والأطر",
+                Href = "/compliance/regulations",
+                Icon = "BookOpen",
+                Order = 6,
+                ParentMenuItemId = complianceGroupId,
+                Resource = "compliance_regulations",
+                FeatureFlag = "Compliance.Enabled",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
                 Slug = "compliance-reports",
                 NameEn = "Compliance Reports",
                 NameAr = "تقارير الامتثال",
                 Href = "/compliance/reports",
                 Icon = "FileText",
-                Order = 6,
+                Order = 7,
                 ParentMenuItemId = complianceGroupId,
                 Resource = "compliance_reports",
                 FeatureFlag = "Compliance.Reports.Enabled",

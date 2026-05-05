@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -8,13 +8,13 @@ using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands;
 
 
-/// <summary>Handler for PublishEditionVersionCommand â€” starts rollout.</summary>
+/// <summary>Handler for PublishEditionVersionCommand — starts rollout.</summary>
 public sealed class PublishEditionVersionCommandHandler
     : ICommandHandler<PublishEditionVersionCommand>
 {

@@ -29,7 +29,7 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Register Application services (resolvers, AutoMapper profiles)
+        // Register Application services
         services.AddComplianceApplication();
 
         // Multi-Database Architecture

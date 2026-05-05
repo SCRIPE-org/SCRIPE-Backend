@@ -7,7 +7,7 @@ using Core.Application.Features.Notification.Commands;
 using Core.Application.Features.Notification.Queries;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Features.Notification.Queries;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

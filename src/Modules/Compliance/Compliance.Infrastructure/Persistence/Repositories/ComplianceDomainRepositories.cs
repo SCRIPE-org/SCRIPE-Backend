@@ -136,6 +136,15 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
         => await AsNoTracking()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
             .FirstOrDefaultAsync(d => d.Id == id, ct);
+
+    /// <summary>
+    /// Tracked variant — use ONLY for write operations to prevent DbUpdateConcurrencyException.
+    /// EF change tracking is active; do NOT call dsrRepo.Update() after mutating — SaveChangesAsync detects changes automatically.
+    /// </summary>
+    public async Task<DataSubjectRequest?> GetWithHistoryForUpdateAsync(Guid id, CancellationToken ct = default)
+        => await context.Set<DataSubjectRequest>()
+            .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
+            .FirstOrDefaultAsync(d => d.Id == id, ct);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

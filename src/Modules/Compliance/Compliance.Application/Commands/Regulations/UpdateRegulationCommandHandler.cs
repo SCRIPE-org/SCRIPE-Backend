@@ -1,19 +1,17 @@
+using Compliance.Application.Abstractions;
 using Compliance.Domain.Entities;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public class UpdateRegulationCommandHandler(IUnitOfWork unitOfWork, IRegulationProfileRepository repository) : ICommandHandler<UpdateRegulationCommand>
+public class UpdateRegulationCommandHandler(IComplianceUnitOfWork uow, IRegulationProfileRepository repository) : ICommandHandler<UpdateRegulationCommand>
 {
     public async Task<Result> Handle(UpdateRegulationCommand request, CancellationToken cancellationToken)
     {
-        
         var regulation = await repository.GetByIdAsync(request.Id, cancellationToken);
 
         if (regulation == null)
-            return Error.NotFound("NotFound", "Regulation not found");
+            return Result.Failure(Error.NotFound("Regulation not found"));
 
         regulation.Code = request.Code;
         regulation.Name = request.Name;
@@ -24,7 +22,7 @@ public class UpdateRegulationCommandHandler(IUnitOfWork unitOfWork, IRegulationP
         regulation.IsActive = request.IsActive;
 
         repository.Update(regulation);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await uow.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }

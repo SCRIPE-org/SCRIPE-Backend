@@ -10,7 +10,7 @@ using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
-using AutoMapper;
+using Core.Application.Mapping;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using AdminEntity = Identity.Domain.Entities.Admin;

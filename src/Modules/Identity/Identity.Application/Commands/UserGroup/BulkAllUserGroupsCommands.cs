@@ -1,5 +1,5 @@
 using Identity.Application.DTOs.UserGroup;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.UserGroup;
 
@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.UserGroup;
 public record BulkDeleteAllUserGroupsCommand(
     BulkUserGroupsFilterRequest Filter,
     bool CascadeAdmins = false
-) : IRequest<int>;
+) : ICommand<int>;
 
 /// <summary>
 /// Bulk update status of all user groups matching filter
@@ -18,4 +18,4 @@ public record BulkUpdateAllUserGroupsStatusCommand(
     BulkUserGroupsFilterRequest Filter,
     bool IsActive,
     bool CascadeAdmins = false
-) : IRequest<int>;
+) : ICommand<int>;

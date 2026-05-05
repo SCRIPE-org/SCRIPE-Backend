@@ -1,4 +1,4 @@
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.UserGroup;
 
@@ -6,7 +6,7 @@ namespace Identity.Application.Commands.UserGroup;
 /// Bulk delete user groups by IDs
 /// </summary>
 public record BulkDeleteUserGroupsCommand(List<string> Ids, bool CascadeAdmins = false)
-    : IRequest<int>;
+    : ICommand<int>;
 
 /// <summary>
 /// Bulk update user groups status (activate/deactivate) by IDs
@@ -15,4 +15,4 @@ public record BulkUpdateUserGroupsStatusCommand(
     List<string> Ids,
     bool IsActive,
     bool CascadeAdmins = false
-) : IRequest<int>;
+) : ICommand<int>;

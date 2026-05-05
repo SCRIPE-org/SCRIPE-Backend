@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using Core.Application.Mapping;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -9,7 +9,7 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries;
 
 
-/// <summary>Handler for GetAllSubscriptionsQuery â€” returns all active subscriptions across all tenants.</summary>
+/// <summary>Handler for GetAllSubscriptionsQuery — returns all active subscriptions across all tenants.</summary>
 public sealed class GetAllSubscriptionsQueryHandler
     : IQueryHandler<GetAllSubscriptionsQuery, List<GlobalSubscriptionItem>>
 {

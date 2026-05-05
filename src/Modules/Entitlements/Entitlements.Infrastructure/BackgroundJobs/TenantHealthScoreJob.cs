@@ -3,7 +3,7 @@ using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

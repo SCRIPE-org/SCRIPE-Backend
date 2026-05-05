@@ -16,8 +16,4 @@
     <ProjectReference Include="..\..\..\Core\Core.Domain\Core.Domain.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="MediatR.Contracts" Version="2.*" />
-  </ItemGroup>
-
 </Project>

@@ -5,7 +5,7 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.DataInventory;
 
-public class DeleteDataInventoryCommandHandler(IUnitOfWork unitOfWork, IDataInventoryRepository repository) : ICommandHandler<DeleteDataInventoryCommand>
+public class DeleteDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork, IDataInventoryRepository repository) : ICommandHandler<DeleteDataInventoryCommand>
 {
     public async Task<Result> Handle(DeleteDataInventoryCommand request, CancellationToken cancellationToken)
     {

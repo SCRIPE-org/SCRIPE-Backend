@@ -5,7 +5,7 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Retention;
 
-public class DeleteRetentionPolicyCommandHandler(IUnitOfWork unitOfWork, IRetentionPolicyRepository repository) : ICommandHandler<DeleteRetentionPolicyCommand>
+public class DeleteRetentionPolicyCommandHandler(IComplianceUnitOfWork unitOfWork, IRetentionPolicyRepository repository) : ICommandHandler<DeleteRetentionPolicyCommand>
 {
     public async Task<Result> Handle(DeleteRetentionPolicyCommand request, CancellationToken cancellationToken)
     {

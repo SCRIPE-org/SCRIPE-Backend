@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
@@ -8,14 +8,14 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Entitlements.Application.Commands;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 // RENEW USER SUBSCRIPTION (Manual)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 
 public sealed class RenewUserSubscriptionCommandHandler
     : ICommandHandler<RenewUserSubscriptionCommand>
@@ -54,17 +54,17 @@ public sealed class RenewUserSubscriptionCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
         // Only Active, Trial, and PastDue subscriptions can be renewed.
-        // Cancelled â†’ admin must create a new subscription (Cancel + Replace pattern).
+        // Cancelled → admin must create a new subscription (Cancel + Replace pattern).
         if (sub.Status == UserSubscriptionStatus.Cancelled)
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["subscription.alreadyCanceled"]);
 
-        // Expired â†’ admin must create a new subscription for clean audit trail.
+        // Expired → admin must create a new subscription for clean audit trail.
         if (sub.Status == UserSubscriptionStatus.Expired)
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["subscription.expired"]);
 
-        // Free â†’ never expires, renewing makes no sense. Cancel and assign a paid plan instead.
+        // Free → never expires, renewing makes no sense. Cancel and assign a paid plan instead.
         if (sub.Status == UserSubscriptionStatus.Free)
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["validation.invalidValue", new { field = "subscription" }]);

@@ -11,7 +11,7 @@ public class ReviewDsrCommandHandler(
 {
     public async Task<Result> Handle(ReviewDsrCommand request, CancellationToken ct)
     {
-        var dsr = await dsrRepo.GetWithHistoryAsync(request.DsrId, ct);
+        var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
         if (dsr is null) return Result.Failure(Error.NotFound("DSR not found"));
         if (dsr.Status != DsrStatus.Pending && dsr.Status != DsrStatus.InReview)
             return Result.Failure(Error.Validation("DSR cannot be reviewed in its current status"));
@@ -44,7 +44,7 @@ public class ReviewDsrCommandHandler(
         };
 
         dsr.StatusHistory.Add(history);
-        dsrRepo.Update(dsr);
+        // No dsrRepo.Update() needed — tracked entity, SaveChangesAsync detects changes
         await uow.SaveChangesAsync(ct);
 
         return Result.Success();

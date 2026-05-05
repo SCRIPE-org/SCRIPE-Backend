@@ -1,7 +1,7 @@
 using Core.Application.Abstractions.Payment;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Core.Application.Authorization;

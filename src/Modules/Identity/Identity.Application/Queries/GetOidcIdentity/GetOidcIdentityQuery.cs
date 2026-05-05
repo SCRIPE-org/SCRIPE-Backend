@@ -1,16 +1,16 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
 
-public record GetOidcIdentityQuery(string RefreshToken) : IRequest<Result<OidcIdentityDto>>;
+public record GetOidcIdentityQuery(string RefreshToken) : IQuery<OidcIdentityDto>;
 
 public record OidcIdentityDto(Guid Id, string Username, bool IsAdmin, Guid? TenantId);
 
 public class GetOidcIdentityQueryHandler
-    : IRequestHandler<GetOidcIdentityQuery, Result<OidcIdentityDto>>
+    : IQueryHandler<GetOidcIdentityQuery, OidcIdentityDto>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminRepository _adminRepository;

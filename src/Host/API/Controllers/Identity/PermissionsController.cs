@@ -3,7 +3,7 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.Queries.Permission;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

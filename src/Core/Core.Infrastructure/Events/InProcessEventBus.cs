@@ -1,26 +1,27 @@
 using Core.Application.Events;
-using MediatR;
+using Core.Application.Messaging;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Events;
 
 /// <summary>
-/// In-process event bus implementation using MediatR.
+/// In-process event bus implementation using the NEXORA mediator.
 /// Default for monolith mode — zero external dependencies.
 /// <para>
 /// Integration events are wrapped in <see cref="IntegrationEventNotification{TEvent}"/>
-/// and published as MediatR notifications, so any <c>INotificationHandler&lt;IntegrationEventNotification&lt;TEvent&gt;&gt;</c>
+/// and published as NEXORA notifications, so any <c>INotificationHandler&lt;IntegrationEventNotification&lt;TEvent&gt;&gt;</c>
 /// in any module will receive them.
 /// </para>
 /// </summary>
 public class InProcessEventBus : IEventBus
 {
-    private readonly IPublisher _publisher;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<InProcessEventBus> _logger;
 
-    public InProcessEventBus(IPublisher publisher, ILogger<InProcessEventBus> logger)
+    public InProcessEventBus(IServiceScopeFactory scopeFactory, ILogger<InProcessEventBus> logger)
     {
-        _publisher = publisher;
+        _scopeFactory = scopeFactory;
         _logger = logger;
     }
 
@@ -34,7 +35,9 @@ public class InProcessEventBus : IEventBus
         );
 
         var notification = new IntegrationEventNotification<TEvent>(@event);
-        await _publisher.Publish(notification, ct);
+        using var scope = _scopeFactory.CreateScope();
+        var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
+        await publisher.Publish(notification, ct);
 
         _logger.LogInformation(
             "Published integration event {EventType} ({EventId}) successfully",
@@ -58,7 +61,9 @@ public class InProcessEventBus : IEventBus
 
         if (notification != null)
         {
-            await _publisher.Publish(notification, ct);
+            using var scope = _scopeFactory.CreateScope();
+            var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
+            await publisher.Publish(notification, ct);
         }
 
         _logger.LogInformation(

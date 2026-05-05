@@ -5,7 +5,7 @@ using Entitlements.Application.Commands.Billing;
 using Entitlements.Application.DTOs.Billing;
 using Entitlements.Application.Queries.Billing;
 using Core.Application.Authorization;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;

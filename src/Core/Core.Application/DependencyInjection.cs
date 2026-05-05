@@ -1,7 +1,10 @@
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
+using Core.Application.Mapping;
+using Core.Application.Messaging;
 using Core.Application.Services;
 using FluentValidation;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application;
@@ -16,28 +19,31 @@ public static class ApplicationServiceExtensions
     /// </summary>
     public static IServiceCollection AddCoreApplication(
         this IServiceCollection services,
+        IConfiguration? configuration = null,
         params Type[] handlerAssemblyMarkerTypes
     )
     {
-        // Register MediatR with specified assemblies
-        services.AddMediatR(cfg =>
+        if (configuration is not null)
         {
-            cfg.RegisterServicesFromAssemblyContaining(typeof(ApplicationServiceExtensions));
+            services.Configure<MediatorOptions>(
+                configuration.GetSection(MediatorOptions.SectionName));
+        }
+        else
+        {
+            services.AddOptions<MediatorOptions>();
+        }
 
-            foreach (var markerType in handlerAssemblyMarkerTypes)
-            {
-                cfg.RegisterServicesFromAssemblyContaining(markerType);
-            }
+        var mediatorOptions = configuration?
+            .GetSection(MediatorOptions.SectionName)
+            .Get<MediatorOptions>() ?? new MediatorOptions();
 
-            // Add pipeline behaviors in order
-            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+        // Register NEXORA mediator with specified assemblies and configurable startup coverage validation.
+        services.AddNexoraMediator(
+            validateRequestCoverage: mediatorOptions.ValidateRequestHandlerCoverage,
+            assemblyMarkerTypes: handlerAssemblyMarkerTypes);
 
-            cfg.AddOpenBehavior(typeof(CachingBehavior<,>)); // Smart caching
-            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
-            cfg.AddOpenBehavior(typeof(FeatureCheckBehavior<,>)); // Edition-based feature gating
-            cfg.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>)); // Post-handler webhook dispatch
-            // AuditBehavior removed — AuditableEntityInterceptor is the single source of truth
-        });
+        RegisterConfiguredPipelineBehaviors(services, mediatorOptions);
+        // AuditBehavior removed - AuditableEntityInterceptor is the single source of truth
 
         // Register validators from all specified assemblies
         services.AddValidatorsFromAssemblyContaining(typeof(ApplicationServiceExtensions));
@@ -49,6 +55,10 @@ public static class ApplicationServiceExtensions
         // Register DateTimeProvider
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
+        // Register NEXORA object mapping facade
+        services.AddScoped<EncryptedIdMapper>();
+        services.AddScoped<IMapper, NexoraObjectMapper>();
+
         // Register Webhook Event Registry (singleton — populated by IWebhookEventCatalog implementations)
         services.AddSingleton<IWebhookEventRegistry, WebhookEventRegistry>();
 
@@ -56,12 +66,124 @@ public static class ApplicationServiceExtensions
         services.AddSingleton<IWebhookEventCatalog, CoreWebhookEventCatalog>();
 
         // Register Domain Event Publisher
-        services.AddScoped<Events.IDomainEventPublisher, Events.MediatRDomainEventPublisher>();
+        services.AddScoped<Events.IDomainEventPublisher, Events.NexoraDomainEventPublisher>();
 
         // Register Memory Cache (used by MemoryCacheService fallback)
         services.AddMemoryCache();
 
         return services;
+    }
+
+    /// <summary>
+    /// Registers built-in mediator pipeline behaviors using the configured order.
+    /// </summary>
+    /// <param name="services">The service collection to update.</param>
+    /// <param name="options">Mediator options loaded from configuration.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the configured pipeline contains unknown, duplicate, or unsafe behavior ordering.
+    /// </exception>
+    private static void RegisterConfiguredPipelineBehaviors(
+        IServiceCollection services,
+        MediatorOptions options)
+    {
+        var behaviorCatalog = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
+        {
+            [PipelineBehaviorNames.Logging] = typeof(LoggingBehavior<,>),
+            [PipelineBehaviorNames.Validation] = typeof(ValidationBehavior<,>),
+            [PipelineBehaviorNames.FeatureCheck] = typeof(FeatureCheckBehavior<,>),
+            [PipelineBehaviorNames.WebhookDispatch] = typeof(WebhookDispatchBehavior<,>),
+            [PipelineBehaviorNames.Caching] = typeof(CachingBehavior<,>)
+        };
+
+        var configuredOrder = options.PipelineOrder is { Length: > 0 }
+            ? options.PipelineOrder
+            : MediatorOptions.DefaultPipelineOrder;
+
+        var behaviorTypes = configuredOrder
+            .Select(name => ResolveBehaviorType(name, behaviorCatalog))
+            .ToArray();
+
+        var duplicateBehavior = behaviorTypes
+            .GroupBy(type => type)
+            .FirstOrDefault(group => group.Skip(1).Any());
+
+        if (duplicateBehavior is not null)
+        {
+            throw new InvalidOperationException(
+                $"Mediator pipeline behavior '{duplicateBehavior.Key.Name}' is registered more than once.");
+        }
+
+        if (options.EnforceSecurityPipelineOrder)
+        {
+            ValidateSecurityPipelineOrder(behaviorTypes);
+        }
+
+        foreach (var behaviorType in behaviorTypes)
+        {
+            services.AddScoped(typeof(IPipelineBehavior<,>), behaviorType);
+        }
+    }
+
+    /// <summary>
+    /// Resolves a configured behavior name to its open generic implementation type.
+    /// </summary>
+    /// <param name="name">Behavior name from configuration.</param>
+    /// <param name="behaviorCatalog">Known built-in behavior names and types.</param>
+    /// <returns>The open generic pipeline behavior implementation type.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the configured name is unknown.</exception>
+    private static Type ResolveBehaviorType(
+        string name,
+        IReadOnlyDictionary<string, Type> behaviorCatalog)
+    {
+        if (behaviorCatalog.TryGetValue(name.Trim(), out var behaviorType))
+            return behaviorType;
+
+        var allowedNames = string.Join(", ", behaviorCatalog.Keys.OrderBy(k => k));
+        throw new InvalidOperationException(
+            $"Unknown mediator pipeline behavior '{name}'. Allowed values: {allowedNames}.");
+    }
+
+    /// <summary>
+    /// Enforces secure default ordering for validation, feature gating, caching, and webhook dispatch.
+    /// </summary>
+    /// <param name="behaviorTypes">Open generic pipeline behavior types in configured registration order.</param>
+    /// <exception cref="InvalidOperationException">Thrown when caching would run before security gates.</exception>
+    private static void ValidateSecurityPipelineOrder(IReadOnlyList<Type> behaviorTypes)
+    {
+        var cachingIndex = IndexOfBehavior(behaviorTypes, typeof(CachingBehavior<,>));
+        if (cachingIndex < 0)
+            return;
+
+        var validationIndex = IndexOfBehavior(behaviorTypes, typeof(ValidationBehavior<,>));
+        if (validationIndex > cachingIndex)
+        {
+            throw new InvalidOperationException(
+                "Mediator pipeline order is unsafe: Validation must run before Caching.");
+        }
+
+        var featureCheckIndex = IndexOfBehavior(behaviorTypes, typeof(FeatureCheckBehavior<,>));
+        if (featureCheckIndex > cachingIndex)
+        {
+            throw new InvalidOperationException(
+                "Mediator pipeline order is unsafe: FeatureCheck must run before Caching.");
+        }
+    }
+
+    /// <summary>
+    /// Finds the configured index of one open generic pipeline behavior type.
+    /// </summary>
+    /// <param name="behaviorTypes">Open generic behavior types in registration order.</param>
+    /// <param name="behaviorType">Open generic behavior type to locate.</param>
+    /// <returns>The zero-based index when found; otherwise -1.</returns>
+    private static int IndexOfBehavior(IReadOnlyList<Type> behaviorTypes, Type behaviorType)
+    {
+        for (var index = 0; index < behaviorTypes.Count; index++)
+        {
+            if (behaviorTypes[index] == behaviorType)
+                return index;
+        }
+
+        return -1;
     }
 }
 

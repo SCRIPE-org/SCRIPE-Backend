@@ -2,7 +2,7 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.Queries;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

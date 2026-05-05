@@ -22,13 +22,13 @@ public sealed class GetMyTenantSubscriptionQueryHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
-    private readonly AutoMapper.IMapper _mapper;
+    private readonly Core.Application.Mapping.IMapper _mapper;
 
     public GetMyTenantSubscriptionQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        AutoMapper.IMapper mapper
+        Core.Application.Mapping.IMapper mapper
     )
     {
         _subscriptionRepo = subscriptionRepo;

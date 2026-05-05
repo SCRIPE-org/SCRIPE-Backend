@@ -3,7 +3,7 @@ namespace Core.Application.Events;
 /// <summary>
 /// Abstraction for publishing integration events across module boundaries.
 /// <para>
-/// In monolith mode: wraps MediatR (in-process).
+/// In monolith mode: wraps the NEXORA mediator (in-process).
 /// In microservice mode: publishes to RabbitMQ/Kafka via MassTransit.
 /// </para>
 /// <para>

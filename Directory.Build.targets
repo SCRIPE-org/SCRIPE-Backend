@@ -1,0 +1,15 @@
+<Project>
+  <Target Name="BlockRetiredMediatorMapperPackages" BeforeTargets="CollectPackageReferences">
+    <ItemGroup>
+      <RetiredMediatorMapperPackage Include="@(PackageReference)"
+        Condition="'%(PackageReference.Identity)' == 'MediatR'
+          Or '%(PackageReference.Identity)' == 'MediatR.Extensions.Microsoft.DependencyInjection'
+          Or '%(PackageReference.Identity)' == 'AutoMapper'
+          Or '%(PackageReference.Identity)' == 'AutoMapper.Extensions.Microsoft.DependencyInjection'" />
+    </ItemGroup>
+
+    <Error
+      Condition="'@(RetiredMediatorMapperPackage)' != ''"
+      Text="NEXORA uses Core.Application.Messaging and Core.Application.Mapping. Remove retired package reference(s): @(RetiredMediatorMapperPackage)." />
+  </Target>
+</Project>

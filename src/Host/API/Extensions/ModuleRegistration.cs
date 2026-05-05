@@ -36,29 +36,29 @@ public static class ModuleRegistration
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
         var isMonolith = string.IsNullOrEmpty(moduleName);
 
-        // Collect MediatR assembly markers for active modules
-        var mediatRAssemblies = new List<Type>();
+        // Collect mediator assembly markers for active modules
+        var mediatorAssemblies = new List<Type>();
 
         if (isMonolith || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase))
         {
-            mediatRAssemblies.Add(typeof(global::Identity.Application.DependencyInjection));
+            mediatorAssemblies.Add(typeof(global::Identity.Application.DependencyInjection));
             builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
         }
 
         if (isMonolith || moduleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase))
         {
-            mediatRAssemblies.Add(typeof(Entitlements.Application.DependencyInjection));
-            mediatRAssemblies.Add(typeof(Entitlements.Infrastructure.DependencyInjection)); // Billing handlers live in Infrastructure (DbContext access)
+            mediatorAssemblies.Add(typeof(Entitlements.Application.DependencyInjection));
+            mediatorAssemblies.Add(typeof(Entitlements.Infrastructure.DependencyInjection)); // Billing handlers live in Infrastructure (DbContext access)
             builder.Services.AddEntitlementsModule(builder.Configuration);
         }
 
         if (isMonolith || moduleName.Equals("Compliance", StringComparison.OrdinalIgnoreCase))
         {
-            mediatRAssemblies.Add(typeof(Compliance.Application.DependencyInjection));
+            mediatorAssemblies.Add(typeof(Compliance.Application.DependencyInjection));
             builder.Services.AddComplianceModule(builder.Configuration);
         }
 
-        // Register Core Application (MediatR, Behaviors, Domain Events, Caching)
-        builder.Services.AddCoreApplication(mediatRAssemblies.ToArray());
+        // Register Core Application (mediator, behaviors, Domain Events, Caching)
+        builder.Services.AddCoreApplication(builder.Configuration, mediatorAssemblies.ToArray());
     }
 }

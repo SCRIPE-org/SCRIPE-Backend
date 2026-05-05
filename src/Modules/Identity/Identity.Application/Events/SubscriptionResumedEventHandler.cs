@@ -2,7 +2,7 @@ using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Events;

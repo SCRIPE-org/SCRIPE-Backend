@@ -1,7 +1,8 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Role;
 
@@ -10,9 +11,9 @@ public class BulkDeleteRolesCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer
-) : IRequestHandler<BulkDeleteRolesCommand, int>
+) : ICommandHandler<BulkDeleteRolesCommand, int>
 {
-    public async Task<int> Handle(
+    public async Task<Result<int>> Handle(
         BulkDeleteRolesCommand request,
         CancellationToken cancellationToken
     )
@@ -26,7 +27,7 @@ public class BulkDeleteRolesCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
+                return Error.Forbidden(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Ids);

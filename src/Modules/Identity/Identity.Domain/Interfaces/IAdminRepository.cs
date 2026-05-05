@@ -1,5 +1,6 @@
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
+using Identity.Domain.Models;
 
 namespace Identity.Domain.Interfaces;
 
@@ -209,4 +210,17 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Returns all admins whose password hash matches (not locked out, active, activated).
     /// </summary>
     Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets active admin role assignments that expire within the requested window.
+    /// </summary>
+    /// <param name="accessibleTenantIds">
+    /// Tenant IDs the current caller may inspect, or null for unrestricted platform scope.
+    /// </param>
+    /// <param name="withinDays">Number of days from now to include in the alert window.</param>
+    /// <param name="ct">Cancellation token.</param>
+    Task<IReadOnlyList<ExpiringAdminRoleProjection>> GetExpiringRoleAssignmentsAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        int withinDays,
+        CancellationToken ct = default);
 }

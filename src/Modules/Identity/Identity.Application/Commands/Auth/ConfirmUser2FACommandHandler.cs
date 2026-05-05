@@ -3,11 +3,11 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Auth;
 
-public class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FACommand, Result<bool>>
+public class ConfirmUser2FACommandHandler : ICommandHandler<ConfirmUser2FACommand, bool>
 {
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;

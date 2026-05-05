@@ -8,7 +8,7 @@ using Entitlements.Application.Commands.Billing;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using FluentAssertions;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;

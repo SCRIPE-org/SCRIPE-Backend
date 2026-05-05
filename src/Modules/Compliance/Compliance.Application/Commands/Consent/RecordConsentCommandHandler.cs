@@ -1,7 +1,7 @@
 using Compliance.Domain.Enums;
 using Compliance.Domain.Events;
 using Compliance.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Compliance.Application.Commands.Consent;
 

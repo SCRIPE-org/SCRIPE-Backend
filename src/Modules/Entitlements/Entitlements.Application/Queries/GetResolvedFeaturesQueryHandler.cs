@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using Core.Application.Mapping;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -11,7 +11,7 @@ namespace Entitlements.Application.Queries;
 
 
 /// <summary>
-/// Handler for GetResolvedFeaturesQuery â€” returns all features with their effective values
+/// Handler for GetResolvedFeaturesQuery — returns all features with their effective values
 /// for a given tenant, showing the resolution source (Default, Edition, or Override).
 /// </summary>
 public sealed class GetResolvedFeaturesQueryHandler
@@ -84,7 +84,7 @@ public sealed class GetResolvedFeaturesQueryHandler
             }
         }
 
-        // Resolve each feature using the chain: Override â†’ Edition â†’ Default
+        // Resolve each feature using the chain: Override → Edition → Default
         var result = activeFeatures
             .Select(f =>
             {
@@ -131,12 +131,12 @@ public sealed class GetResolvedFeaturesQueryHandler
     {
         return valueType switch
         {
-            // Boolean: OR â€” if either is true, result is true
+            // Boolean: OR — if either is true, result is true
             FeatureValueType.Boolean => (existingValue == "true" || newValue == "true")
                 ? "true"
                 : "false",
 
-            // Numeric: MAX â€” take the higher value (-1 = unlimited = always wins)
+            // Numeric: MAX — take the higher value (-1 = unlimited = always wins)
             FeatureValueType.Numeric => MergeNumeric(existingValue, newValue),
 
             // String: last one wins (for now)

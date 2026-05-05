@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Theme;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

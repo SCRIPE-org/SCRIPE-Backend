@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
@@ -8,14 +8,14 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Entitlements.Application.Commands;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 // CHANGE USER PLAN (Upgrade / Downgrade)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 
 public sealed class ChangeUserPlanCommandHandler
     : ICommandHandler<ChangeUserPlanCommand, string>
@@ -53,7 +53,7 @@ public sealed class ChangeUserPlanCommandHandler
         var currentSubId = _enc.Decrypt(request.CurrentSubscriptionId);
         var newPlanId = _enc.Decrypt(request.NewTenantPlanId);
 
-        // â”€â”€ Validate current subscription â”€â”€
+        // ── Validate current subscription ──
         var currentSub = await _subs.GetByIdAsync(currentSubId, ct);
         if (currentSub == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
@@ -61,7 +61,7 @@ public sealed class ChangeUserPlanCommandHandler
         if (currentSub.TenantId != tenantId)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["errors.forbidden"]);
 
-        // â”€â”€ Validate new plan â”€â”€
+        // ── Validate new plan ──
         var newPlan = await _plans.GetByIdAsync(newPlanId, ct);
         if (newPlan == null || newPlan.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
@@ -74,19 +74,19 @@ public sealed class ChangeUserPlanCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed,
                 "User is already on this plan.");
 
-        // â”€â”€ Parse billing cycle â”€â”€
+        // ── Parse billing cycle ──
         if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))
             return Error.Validation(ErrorCodes.ValidationFailed,
                 _l["validation.invalidValue", new { field = "billingCycle" }]);
 
-        // â”€â”€ Cancel current subscription â”€â”€
+        // ── Cancel current subscription ──
         currentSub.Status = UserSubscriptionStatus.Cancelled;
         currentSub.CancelledAt = DateTime.UtcNow;
         currentSub.ModifiedAt = DateTime.UtcNow;
         currentSub.Notes = request.Reason ?? $"Plan changed to {newPlan.Name}";
         _subs.Update(currentSub);
 
-        // â”€â”€ Create new subscription on the new plan â”€â”€
+        // ── Create new subscription on the new plan ──
         var newSub = new UserSubscription
         {
             Id = Guid.NewGuid(),

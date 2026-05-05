@@ -6,7 +6,7 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.UserGroup;
 using global::Identity.Application.DTOs.UserGroup;
 using global::Identity.Application.Queries.UserGroup;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -351,10 +351,10 @@ public class UserGroupsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkActivate([FromBody] BulkUserGroupsActionRequest request)
     {
-        var count = await _mediator.Send(
+        var result = await _mediator.Send(
             new BulkUpdateUserGroupsStatusCommand(request.Ids, true, request.CascadeAdmins)
         );
-        return Ok(count);
+        return ToBulkActionResult(result);
     }
 
     /// <summary>
@@ -365,10 +365,10 @@ public class UserGroupsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkUserGroupsActionRequest request)
     {
-        var count = await _mediator.Send(
+        var result = await _mediator.Send(
             new BulkUpdateUserGroupsStatusCommand(request.Ids, false, request.CascadeAdmins)
         );
-        return Ok(count);
+        return ToBulkActionResult(result);
     }
 
     /// <summary>
@@ -379,10 +379,10 @@ public class UserGroupsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDelete([FromBody] BulkUserGroupsActionRequest request)
     {
-        var count = await _mediator.Send(
+        var result = await _mediator.Send(
             new BulkDeleteUserGroupsCommand(request.Ids, request.CascadeAdmins)
         );
-        return Ok(count);
+        return ToBulkActionResult(result);
     }
 
     /// <summary>
@@ -393,10 +393,10 @@ public class UserGroupsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkActivateAll([FromBody] BulkUserGroupsFilterRequest filter)
     {
-        var count = await _mediator.Send(
+        var result = await _mediator.Send(
             new BulkUpdateAllUserGroupsStatusCommand(filter, true, filter.CascadeAdmins)
         );
-        return Ok(count);
+        return ToBulkActionResult(result);
     }
 
     /// <summary>
@@ -409,10 +409,10 @@ public class UserGroupsController : ControllerBase
         [FromBody] BulkUserGroupsFilterRequest filter
     )
     {
-        var count = await _mediator.Send(
+        var result = await _mediator.Send(
             new BulkUpdateAllUserGroupsStatusCommand(filter, false, filter.CascadeAdmins)
         );
-        return Ok(count);
+        return ToBulkActionResult(result);
     }
 
     /// <summary>
@@ -423,9 +423,25 @@ public class UserGroupsController : ControllerBase
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeleteAll([FromBody] BulkUserGroupsFilterRequest filter)
     {
-        var count = await _mediator.Send(
+        var result = await _mediator.Send(
             new BulkDeleteAllUserGroupsCommand(filter, filter.CascadeAdmins)
         );
-        return Ok(count);
+        return ToBulkActionResult(result);
+    }
+
+    private static IActionResult ToBulkActionResult(Result<int> result)
+    {
+        if (result.IsSuccess)
+            return new OkObjectResult(result.Value);
+
+        return result.Error.Type switch
+        {
+            ErrorType.Forbidden => new ObjectResult(new { error = result.Error.Message })
+            {
+                StatusCode = StatusCodes.Status403Forbidden,
+            },
+            ErrorType.Validation => new BadRequestObjectResult(new { error = result.Error.Message }),
+            _ => new BadRequestObjectResult(new { error = result.Error.Message }),
+        };
     }
 }

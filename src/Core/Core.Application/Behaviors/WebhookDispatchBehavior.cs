@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// MediatR pipeline behavior that automatically dispatches webhook events
+/// NEXORA mediator pipeline behavior that automatically dispatches webhook events
 /// after successful command execution.
 ///
 /// Commands opt-in by implementing:
@@ -22,7 +22,6 @@ namespace Core.Application.Behaviors;
 public sealed class WebhookDispatchBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
-    where TResponse : Result
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ICurrentUser _currentUser;
@@ -54,11 +53,16 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
             return await next();
         }
 
+        if (!typeof(Result).IsAssignableFrom(typeof(TResponse)))
+        {
+            return await next();
+        }
+
         // Execute the handler first
         var response = await next();
 
         // Only dispatch on success
-        if (!response.IsSuccess)
+        if (response is not Result result || !result.IsSuccess)
             return response;
 
         // Resolve the event type

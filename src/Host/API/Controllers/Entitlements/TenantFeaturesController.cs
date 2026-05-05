@@ -4,7 +4,7 @@ using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;

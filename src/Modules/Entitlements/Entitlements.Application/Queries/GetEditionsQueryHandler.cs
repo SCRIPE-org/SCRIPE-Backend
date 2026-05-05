@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using Core.Application.Mapping;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -36,7 +36,7 @@ public sealed class GetEditionsQueryHandler
         // Determine tenant scoping for edition visibility:
         // 1. If the query explicitly provides VisibleToTenantId, use it (e.g., creating child for specific parent)
         // 2. Else if the caller is a tenant admin or super admin in tenant context, scope to their effective tenant
-        // 3. Else (super admin, no context) â†’ show system editions only (visibleToTenantId = null)
+        // 3. Else (super admin, no context) → show system editions only (visibleToTenantId = null)
         var visibleToTenantId =
             request.VisibleToTenantId
             ?? (
@@ -46,7 +46,7 @@ public sealed class GetEditionsQueryHandler
             );
 
         // When viewing in any tenant context (drill-down or tenant admin),
-        // show ONLY that tenant's editions â€” exclude system editions.
+        // show ONLY that tenant's editions — exclude system editions.
         // Super admin without context sees system editions only.
         var excludeSystemEditions = visibleToTenantId.HasValue;
 

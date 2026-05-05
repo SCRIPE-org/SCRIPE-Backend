@@ -2,13 +2,13 @@ using System.Security.Claims;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 using OpenIddict.Abstractions;
 
 namespace Identity.Application.Queries.GetOidcProfileClaims;
 
 public record GetOidcProfileClaimsQuery(Guid UserId, bool IsAdmin, IEnumerable<string> Scopes)
-    : IRequest<Result<OidcProfileDto>>;
+    : IQuery<OidcProfileDto>;
 
 public record OidcProfileDto(
     string? Email,
@@ -20,7 +20,7 @@ public record OidcProfileDto(
 );
 
 public class GetOidcProfileClaimsQueryHandler
-    : IRequestHandler<GetOidcProfileClaimsQuery, Result<OidcProfileDto>>
+    : IQueryHandler<GetOidcProfileClaimsQuery, OidcProfileDto>
 {
     private readonly IUserRepository _userRepository;
     private readonly IAdminRepository _adminRepository;

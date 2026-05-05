@@ -2,7 +2,7 @@ using System.Security.Claims;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcProfileClaims;
 using global::Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;

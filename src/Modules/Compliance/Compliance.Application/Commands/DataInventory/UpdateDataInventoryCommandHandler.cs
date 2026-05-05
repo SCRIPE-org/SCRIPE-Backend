@@ -5,7 +5,7 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.DataInventory;
 
-public class UpdateDataInventoryCommandHandler(IUnitOfWork unitOfWork, IDataInventoryRepository repository) : ICommandHandler<UpdateDataInventoryCommand>
+public class UpdateDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork, IDataInventoryRepository repository) : ICommandHandler<UpdateDataInventoryCommand>
 {
     public async Task<Result> Handle(UpdateDataInventoryCommand request, CancellationToken cancellationToken)
     {

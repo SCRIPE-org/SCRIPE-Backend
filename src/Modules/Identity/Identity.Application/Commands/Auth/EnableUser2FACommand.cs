@@ -1,7 +1,6 @@
-using Core.Application.Common;
 using Identity.Application.DTOs.Auth;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Auth;
 
-public record EnableUser2FACommand(Guid UserId) : IRequest<Result<Enable2FAResult>>;
+public record EnableUser2FACommand(Guid UserId) : ICommand<Enable2FAResult>;

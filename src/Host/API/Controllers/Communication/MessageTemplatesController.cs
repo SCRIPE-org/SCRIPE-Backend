@@ -5,7 +5,7 @@ using Core.Application.Common;
 using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Features.MessageTemplates.Queries;
 using Core.Infrastructure.Architecture;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -81,7 +81,7 @@ public static class ObservabilityConfiguration
                         .SetSampler(new TraceIdRatioBasedSampler(options.TraceSampleRatio))
                         .AddSource(NexoraDiagnostics.ServiceName)
                         .AddSource($"{NexoraDiagnostics.ServiceName}.*") // Module-specific sources
-                        .AddSource("NEXORA.MediatR") // TracingBehavior spans
+                        .AddSource("NEXORA.Mediator") // TracingBehavior spans
                         .AddAspNetCoreInstrumentation(opts =>
                         {
                             // Filter out noise: health, swagger, hangfire, static files

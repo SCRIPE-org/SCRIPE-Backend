@@ -77,7 +77,7 @@ public class OutboxProcessor
                 }
                 else if (@event is not null)
                 {
-                    // Domain event — publish via MediatR domain event publisher
+                    // Domain event: publish via the NEXORA domain event publisher.
                     var domainEventPublisher =
                         scope.ServiceProvider.GetRequiredService<Application.Events.IDomainEventPublisher>();
 

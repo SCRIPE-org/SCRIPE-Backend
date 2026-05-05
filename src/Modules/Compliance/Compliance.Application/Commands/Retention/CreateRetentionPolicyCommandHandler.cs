@@ -6,7 +6,7 @@ using Compliance.Domain.Enums;
 
 namespace Compliance.Application.Commands.Retention;
 
-public class CreateRetentionPolicyCommandHandler(IUnitOfWork unitOfWork, IRetentionPolicyRepository repository, IRegulationProfileRepository regulationRepo) : ICommandHandler<CreateRetentionPolicyCommand, Guid>
+public class CreateRetentionPolicyCommandHandler(IComplianceUnitOfWork unitOfWork, IRetentionPolicyRepository repository, IRegulationProfileRepository regulationRepo) : ICommandHandler<CreateRetentionPolicyCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(CreateRetentionPolicyCommand request, CancellationToken cancellationToken)
     {

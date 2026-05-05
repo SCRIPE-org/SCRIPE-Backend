@@ -44,7 +44,7 @@ public static class DependencyInjection
         // independently in Program.cs via AddCoreInfrastructure() — not here.
         // This ensures all containers (not just Identity) get core services.
 
-        // Register Identity Application services (resolvers, AutoMapper profiles)
+        // Register Identity Application services (mapping rules)
         // Webhook event catalog is registered post-build via InitializeIdentityWebhookEvents()
         services.AddIdentityApplication();
 
@@ -507,7 +507,7 @@ public static class DependencyInjection
                 options.UseAspNetCore();
             });
 
-        // Note: AutoMapper is registered in Identity.Application.AddIdentityApplication()
+        // Note: mapping rules are registered in Identity.Application.AddIdentityApplication()
 
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();

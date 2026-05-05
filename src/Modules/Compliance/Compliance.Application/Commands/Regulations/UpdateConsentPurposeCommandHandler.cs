@@ -5,7 +5,7 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public class UpdateConsentPurposeCommandHandler(IUnitOfWork unitOfWork, IConsentPurposeRepository repository) : ICommandHandler<UpdateConsentPurposeCommand>
+public class UpdateConsentPurposeCommandHandler(IComplianceUnitOfWork unitOfWork, IConsentPurposeRepository repository) : ICommandHandler<UpdateConsentPurposeCommand>
 {
     public async Task<Result> Handle(UpdateConsentPurposeCommand request, CancellationToken cancellationToken)
     {

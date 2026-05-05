@@ -1,10 +1,10 @@
 using Core.Domain.Events;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Core.Application.Events;
 
 /// <summary>
-/// Wrapper to publish domain events via MediatR
+/// Wrapper to publish domain events via the NEXORA mediator.
 /// </summary>
 public class DomainEventNotification<TEvent> : INotification where TEvent : IDomainEvent
 {

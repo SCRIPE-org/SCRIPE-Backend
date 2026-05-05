@@ -8,7 +8,7 @@ using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using FluentAssertions;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Builders;

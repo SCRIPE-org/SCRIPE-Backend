@@ -45,12 +45,12 @@ public static class NexoraDiagnostics
         ActiveSignalRConnections = Meter.CreateUpDownCounter<int>(
             $"{_metricsPrefix}.signalr.connections.active", "connections",
             "Number of active SignalR connections");
-        MediatRRequestCount = Meter.CreateCounter<long>(
-            $"{_metricsPrefix}.mediatr.requests.total", "requests",
-            "Total number of MediatR requests processed");
-        MediatRRequestDuration = Meter.CreateHistogram<double>(
-            $"{_metricsPrefix}.mediatr.requests.duration", "ms",
-            "MediatR request processing duration in milliseconds");
+        MediatorRequestCount = Meter.CreateCounter<long>(
+            $"{_metricsPrefix}.mediator.requests.total", "requests",
+            "Total number of mediator requests processed");
+        MediatorRequestDuration = Meter.CreateHistogram<double>(
+            $"{_metricsPrefix}.mediator.requests.duration", "ms",
+            "Mediator request processing duration in milliseconds");
     }
 
     /// <summary>Current service name (from BrandingSettings or default).</summary>
@@ -96,15 +96,15 @@ public static class NexoraDiagnostics
             "nexora.signalr.connections.active", "connections",
             "Number of active SignalR connections");
 
-    /// <summary>Total MediatR commands/queries processed (tagged by handler type).</summary>
-    public static Counter<long> MediatRRequestCount = Meter.CreateCounter<long>(
-        "nexora.mediatr.requests.total", "requests",
-        "Total number of MediatR requests processed");
+    /// <summary>Total mediator commands/queries processed (tagged by handler type).</summary>
+    public static Counter<long> MediatorRequestCount = Meter.CreateCounter<long>(
+        "nexora.mediator.requests.total", "requests",
+        "Total number of mediator requests processed");
 
-    /// <summary>MediatR request duration in milliseconds (tagged by handler type).</summary>
-    public static Histogram<double> MediatRRequestDuration = Meter.CreateHistogram<double>(
-        "nexora.mediatr.requests.duration", "ms",
-        "MediatR request processing duration in milliseconds");
+    /// <summary>Mediator request duration in milliseconds (tagged by handler type).</summary>
+    public static Histogram<double> MediatorRequestDuration = Meter.CreateHistogram<double>(
+        "nexora.mediator.requests.duration", "ms",
+        "Mediator request processing duration in milliseconds");
 
     // ── Helper Methods ───────────────────────────────────────────
 

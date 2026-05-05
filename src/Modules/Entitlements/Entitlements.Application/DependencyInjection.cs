@@ -1,5 +1,6 @@
 using System.Reflection;
 using Core.Application.Abstractions;
+using Core.Application.Mapping;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Mapping;
 using Entitlements.Application.Services;
@@ -13,34 +14,13 @@ namespace Entitlements.Application;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Add Entitlements Application services (for MediatR assembly scanning)
+    /// Add Entitlements Application services (for mediator assembly scanning)
     /// </summary>
     public static IServiceCollection AddEntitlementsApplication(
         this IServiceCollection services)
     {
-        // Register AutoMapper ID encryption resolvers
-        services.AddTransient<FeatureIdResolver>();
-        services.AddTransient<EditionIdResolver>();
-        services.AddTransient<EditionTenantIdResolver>();
-        services.AddTransient<EditionFeatureIdResolver>();
-        services.AddTransient<EditionFeatureFeatureIdResolver>();
-        services.AddTransient<SubscriptionIdResolver>();
-        services.AddTransient<SubscriptionTenantIdResolver>();
-        services.AddTransient<SubscriptionEditionIdResolver>();
-        services.AddTransient<OverrideIdResolver>();
-        services.AddTransient<OverrideTenantIdResolver>();
-        services.AddTransient<OverrideFeatureIdResolver>();
-        // Billing resolvers
-        services.AddTransient<InvoiceIdResolver>();
-        services.AddTransient<InvoiceTenantIdResolver>();
-        services.AddTransient<InvoiceSubscriptionIdResolver>();
-        services.AddTransient<InvoiceLineItemIdResolver>();
-        services.AddTransient<TransactionIdResolver>();
-        services.AddTransient<TransactionInvoiceIdResolver>();
-        services.AddTransient<TransactionTenantIdResolver>();
-
-        // AutoMapper profiles (v16+ API requires configuration delegate)
-        services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
+        // Register explicit DTO mapping rules
+        services.AddScoped<IObjectMappingRule, EntitlementsMappingRule>();
 
         // Application Services
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
@@ -58,7 +38,7 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Get assembly for MediatR registration
+    /// Get assembly for mediator registration
     /// </summary>
     public static Assembly GetAssembly() => typeof(DependencyInjection).Assembly;
 }

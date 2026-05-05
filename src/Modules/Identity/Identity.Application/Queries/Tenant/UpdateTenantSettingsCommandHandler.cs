@@ -8,7 +8,7 @@ using Core.Domain.Events;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Application.Validation;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Queries.Tenant;
 

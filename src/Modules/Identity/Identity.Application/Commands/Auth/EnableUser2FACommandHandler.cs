@@ -6,12 +6,12 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Auth;
 
 public class EnableUser2FACommandHandler
-    : IRequestHandler<EnableUser2FACommand, Result<Enable2FAResult>>
+    : ICommandHandler<EnableUser2FACommand, Enable2FAResult>
 {
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;

@@ -35,7 +35,15 @@ public interface IDataSubjectRequestRepository : IRepository<DataSubjectRequest,
     Task<List<DataSubjectRequest>> GetApprovedForExecutionAsync(int batchSize, CancellationToken ct = default);
     Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(CancellationToken ct = default);
     Task<List<DataSubjectRequest>> GetExpiredExportsAsync(DateTime threshold, CancellationToken ct = default);
+    /// <summary>
+    /// Returns DSR with StatusHistory using AsNoTracking — for read-only queries only.
+    /// </summary>
     Task<DataSubjectRequest?> GetWithHistoryAsync(Guid id, CancellationToken ct = default);
+    /// <summary>
+    /// Returns DSR with StatusHistory using EF change tracking — use ONLY for write operations
+    /// (ReviewDsr, CancelDsr, ConfirmErasure). This prevents DbUpdateConcurrencyException.
+    /// </summary>
+    Task<DataSubjectRequest?> GetWithHistoryForUpdateAsync(Guid id, CancellationToken ct = default);
 }
 
 public interface IDsrModuleExecutionRepository : IRepository<DsrModuleExecution, Guid>

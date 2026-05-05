@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using FluentAssertions;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 

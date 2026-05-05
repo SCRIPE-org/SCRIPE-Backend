@@ -1,6 +1,6 @@
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 

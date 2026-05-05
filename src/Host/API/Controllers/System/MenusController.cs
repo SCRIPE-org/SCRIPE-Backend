@@ -6,7 +6,7 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Menu;
 using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.Queries.Menu;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -5,12 +5,12 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Tenant;
 
 public class UploadTenantLogoCommandHandler
-    : IRequestHandler<UploadTenantLogoCommand, Result<string>>
+    : ICommandHandler<UploadTenantLogoCommand, string>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IFileService _fileService;

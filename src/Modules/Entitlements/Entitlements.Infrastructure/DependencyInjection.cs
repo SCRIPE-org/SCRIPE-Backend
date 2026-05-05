@@ -36,7 +36,7 @@ public static class DependencyInjection
         IConfiguration configuration
     )
     {
-        // Register Application services (resolvers, AutoMapper profiles)
+        // Register Application services (mapping rules)
         // Webhook event catalog is registered post-build via InitializeEntitlementsWebhookEvents()
         services.AddEntitlementsApplication();
 

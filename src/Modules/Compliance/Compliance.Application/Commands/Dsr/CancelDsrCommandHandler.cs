@@ -11,7 +11,7 @@ public class CancelDsrCommandHandler(
 {
     public async Task<Result> Handle(CancelDsrCommand request, CancellationToken ct)
     {
-        var dsr = await dsrRepo.GetWithHistoryAsync(request.DsrId, ct);
+        var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
         if (dsr is null) return Result.Failure(Error.NotFound("DSR not found"));
 
         var cancellableStatuses = new[] { DsrStatus.Pending, DsrStatus.InReview, DsrStatus.Approved };
@@ -32,7 +32,7 @@ public class CancelDsrCommandHandler(
         dsr.Status = DsrStatus.Cancelled;
         dsr.StatusHistory.Add(history);
 
-        dsrRepo.Update(dsr);
+        // No dsrRepo.Update() needed — tracked entity, SaveChangesAsync detects changes
         await uow.SaveChangesAsync(ct);
 
         return Result.Success();

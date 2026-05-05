@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using Core.Application.Mapping;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -9,9 +9,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 //  GetInvoiceByIdQueryHandler
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 
 /// <summary>
 /// Returns full invoice detail including line items and payment transactions.
@@ -52,7 +52,7 @@ public sealed class GetInvoiceByIdQueryHandler
         var tenantName = tenantInfo?.Name ?? "Unknown";
 
         var mapped = _mapper.Map<InvoiceResponse>(invoice);
-        // Inject tenant name (AutoMapper can't resolve cross-entity data)
+        // Inject tenant name from cross-entity data.
         return mapped with { TenantName = tenantName };
     }
 }

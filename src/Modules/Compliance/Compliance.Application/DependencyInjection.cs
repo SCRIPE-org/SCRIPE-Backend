@@ -9,13 +9,11 @@ namespace Compliance.Application;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Add Compliance Application services (for MediatR assembly scanning)
+    /// Add Compliance Application services (for mediator assembly scanning)
     /// </summary>
     public static IServiceCollection AddComplianceApplication(
         this IServiceCollection services)
     {
-        // AutoMapper profiles (v16+ API requires configuration delegate)
-        services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
         // Register webhook events
         services.AddSingleton<Core.Application.Abstractions.IWebhookEventCatalog, ComplianceWebhookEventCatalog>();
 
@@ -23,7 +21,7 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Get assembly for MediatR registration
+    /// Get assembly for mediator registration
     /// </summary>
     public static Assembly GetAssembly() => typeof(DependencyInjection).Assembly;
 }

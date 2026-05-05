@@ -5,7 +5,7 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.User;
 using global::Identity.Application.DTOs.User;
 using global::Identity.Application.Queries.User;
-using MediatR;
+using Core.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

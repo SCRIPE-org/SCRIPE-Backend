@@ -4,11 +4,11 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Core.Application.Messaging;
 
 namespace Identity.Application.Commands.Auth;
 
-public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FACommand, Result<bool>>
+public class DisableUser2FACommandHandler : ICommandHandler<DisableUser2FACommand, bool>
 {
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
