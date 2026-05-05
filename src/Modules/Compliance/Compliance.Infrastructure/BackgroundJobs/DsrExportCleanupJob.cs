@@ -1,6 +1,7 @@
 using Compliance.Domain.Interfaces;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 
 namespace Compliance.Infrastructure.BackgroundJobs;
 
@@ -10,6 +11,7 @@ namespace Compliance.Infrastructure.BackgroundJobs;
 public class DsrExportCleanupJob(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow,
+    IConfiguration configuration,
     ILogger<DsrExportCleanupJob> logger
 ) : IAutoRegisteredJob
 {
@@ -18,7 +20,8 @@ public class DsrExportCleanupJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        var threshold = DateTime.UtcNow.AddHours(-24);
+        var hours = configuration.GetValue<int>("Compliance:DsrExportCleanupHours", 24);
+        var threshold = DateTime.UtcNow.AddHours(-hours);
         var expired = await dsrRepo.GetExpiredExportsAsync(threshold, ct);
 
         foreach (var dsr in expired)

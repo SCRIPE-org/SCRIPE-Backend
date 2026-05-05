@@ -38,6 +38,14 @@ public class RegulationProfile : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? ReferenceUrl { get; set; }
 
+    /// <summary>
+    /// Semantic version of the current active consent text (e.g. "1.0", "2.1").
+    /// When this changes, ConsentExpiryJob flags all active consents as RequiresReConsent.
+    /// GDPR Art. 7 — consent must be re-collected after material changes to terms.
+    /// </summary>
+    [MaxLength(50)]
+    public string? CurrentConsentVersion { get; set; }
+
     /// <summary>Whether this regulation profile is available for tenants to select.</summary>
     public new bool IsActive { get; set; } = true;
 

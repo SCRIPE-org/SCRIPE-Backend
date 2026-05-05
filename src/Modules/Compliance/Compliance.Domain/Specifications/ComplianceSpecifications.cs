@@ -118,16 +118,29 @@ public sealed class PendingReportsSpec : Specification<ComplianceReport>
 // ── Data Inventory Specifications ─────────────────────────────────────────────
 
 /// <summary>
-/// Searches data inventory items by module name, entity name, or field name.
+/// Searches data inventory items by module name, entity name, or field name within a tenant.
 /// </summary>
 public sealed class DataInventorySearchSpec : Specification<DataInventoryItem>
 {
+    private readonly Guid? _tenantId;
     private readonly string? _search;
-    public DataInventorySearchSpec(string? search) => _search = search?.ToLowerInvariant();
+
+    /// <param name="tenantId">
+    /// Tenant scope. Pass null for SuperAdmin (sees all items across all tenants).
+    /// Non-null returns tenant-specific items + platform-global items (TenantId = null).
+    /// </param>
+    public DataInventorySearchSpec(Guid? tenantId, string? search)
+    {
+        _tenantId = tenantId;
+        _search = search?.ToLowerInvariant();
+    }
 
     public override Expression<Func<DataInventoryItem, bool>> ToExpression() => i =>
-        _search == null ||
-        i.ModuleName.ToLower().Contains(_search) ||
-        i.EntityName.ToLower().Contains(_search) ||
-        i.FieldName.ToLower().Contains(_search);
+        // SuperAdmin (tenantId = null) → see everything
+        // Tenant admin → see own items + platform-global (null TenantId) items
+        (_tenantId == null || i.TenantId == null || i.TenantId == _tenantId) &&
+        (_search == null ||
+         i.ModuleName.ToLower().Contains(_search) ||
+         i.EntityName.ToLower().Contains(_search) ||
+         i.FieldName.ToLower().Contains(_search));
 }

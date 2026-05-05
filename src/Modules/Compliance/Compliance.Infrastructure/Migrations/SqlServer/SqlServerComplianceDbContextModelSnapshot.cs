@@ -418,14 +418,14 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("EntityName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("EntityName");
 
                     b.Property<string>("FieldName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("FieldName");
 
                     b.Property<bool>("IsActive")
@@ -446,8 +446,8 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("LegalBasis")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("LegalBasis");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -464,15 +464,27 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("ModuleName");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("Note");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ModuleName", "EntityName", "FieldName")
-                        .IsUnique();
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ModuleName", "EntityName", "FieldName")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
 
                     b.ToTable("DataInventoryItems", (string)null);
                 });
@@ -747,6 +759,11 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
+
+                    b.Property<string>("CurrentConsentVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("CurrentConsentVersion");
 
                     b.Property<string>("DefaultRetentionJson")
                         .HasMaxLength(2000)

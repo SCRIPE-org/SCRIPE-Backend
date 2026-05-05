@@ -418,14 +418,14 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("EntityName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("entity_name");
 
                     b.Property<string>("FieldName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("field_name");
 
                     b.Property<bool>("IsActive")
@@ -446,8 +446,8 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("LegalBasis")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("legal_basis");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -464,14 +464,25 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(100)")
                         .HasColumnName("module_name");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("note");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ModuleName", "EntityName", "FieldName")
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ModuleName", "EntityName", "FieldName")
                         .IsUnique();
 
                     b.ToTable("DataInventoryItems", (string)null);
@@ -747,6 +758,11 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<string>("CurrentConsentVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("current_consent_version");
 
                     b.Property<string>("DefaultRetentionJson")
                         .HasMaxLength(2000)

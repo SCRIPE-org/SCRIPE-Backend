@@ -6,9 +6,13 @@ namespace Compliance.Domain.Entities;
 /// Registry of PII fields across all modules.
 /// Provides a centralized data inventory for compliance officers.
 /// Seeded by each module's provider and kept current by the DataInventoryJob.
+/// Items can be platform-seeded or tenant-specific (if TenantId is provided).
 /// </summary>
 public class DataInventoryItem : AuditableEntity<Guid>
 {
+    /// <summary>Optional tenant identifier for tenant-specific processing activities.</summary>
+    public Guid? TenantId { get; set; }
+
     /// <summary>Module that owns this field (e.g., "Identity", "Entitlements").</summary>
     [Required, MaxLength(100)]
     public string ModuleName { get; set; } = null!;
@@ -24,6 +28,10 @@ public class DataInventoryItem : AuditableEntity<Guid>
     /// <summary>Human-readable description of what this field stores.</summary>
     [MaxLength(1000)]
     public string? Description { get; set; }
+
+    /// <summary>Optional notes regarding compliance or specific processing context.</summary>
+    [MaxLength(2000)]
+    public string? Note { get; set; }
 
     /// <summary>Data category: "Contact", "Identity", "Financial", "Behavioral", "Technical".</summary>
     [MaxLength(100)]

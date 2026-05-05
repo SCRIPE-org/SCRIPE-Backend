@@ -2,10 +2,12 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
+using Core.Domain.Abstractions;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Compliance.Infrastructure.Persistence.Repositories;
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  RegulationProfileRepository
@@ -104,7 +106,21 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
             .Select(s => s.SubjectId)
             .Distinct()
             .ToListAsync(ct);
+
+    /// <inheritdoc/>
+    public async Task<List<ConsentSnapshot>> GetSnapshotsWithStaleVersionAsync(
+        Guid purposeId,
+        string currentVersion,
+        CancellationToken ct = default)
+        // Track these for write — ConsentExpiryJob will call Update() then SaveChanges()
+        => await context.Set<ConsentSnapshot>()
+            .Where(s => s.PurposeId == purposeId
+                     && s.CurrentAction == ConsentAction.Granted
+                     && s.ConsentVersion != currentVersion
+                     && !s.RequiresReConsent)        // skip already-flagged
+            .ToListAsync(ct);
 }
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  DataSubjectRequestRepository
@@ -122,10 +138,12 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
 
     public async Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(CancellationToken ct = default)
         => await AsNoTracking()
+            .Include(d => d.StatusHistory)           // needed for SLA escalation idempotency check
             .Where(d => (d.Status == DsrStatus.Pending || d.Status == DsrStatus.InReview) && !d.IsDeleted)
             .Where(d => d.Deadline > DateTime.UtcNow)
             .OrderBy(d => d.Deadline)
             .ToListAsync(ct);
+
 
     public async Task<List<DataSubjectRequest>> GetExpiredExportsAsync(DateTime threshold, CancellationToken ct = default)
         => await context.Set<DataSubjectRequest>()
@@ -211,12 +229,38 @@ public class DataInventoryRepository(ComplianceDbContext context)
             .OrderBy(i => i.EntityName)
             .ToListAsync(ct);
 
+    /// <summary>
+    /// Server-side paginated query via specification predicate — avoids loading all rows.
+    /// Returns (items, totalCount) for proper paginated responses.
+    /// </summary>
+    public async Task<(IReadOnlyList<DataInventoryItem> Items, int Total)> ListPagedAsync(
+        ISpecification<DataInventoryItem> spec,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        var query = AsNoTracking().Where(spec.ToExpression());
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(i => i.ModuleName)
+            .ThenBy(i => i.EntityName)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+        return (items, total);
+    }
+
     public async Task BulkUpsertAsync(IEnumerable<DataInventoryItem> items, CancellationToken ct = default)
     {
         foreach (var item in items)
         {
+            // Match by TenantId + ModuleName + EntityName + FieldName (tenant-aware GDPR Art. 30 key)
             var existing = await context.Set<DataInventoryItem>()
-                .FirstOrDefaultAsync(i => i.ModuleName == item.ModuleName && i.EntityName == item.EntityName, ct);
+                .FirstOrDefaultAsync(i =>
+                    i.TenantId == item.TenantId &&
+                    i.ModuleName == item.ModuleName &&
+                    i.EntityName == item.EntityName &&
+                    i.FieldName == item.FieldName, ct);
             if (existing is null)
                 await context.Set<DataInventoryItem>().AddAsync(item, ct);
             else
@@ -231,6 +275,7 @@ public class DataInventoryRepository(ComplianceDbContext context)
         }
     }
 }
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  ComplianceReportRepository

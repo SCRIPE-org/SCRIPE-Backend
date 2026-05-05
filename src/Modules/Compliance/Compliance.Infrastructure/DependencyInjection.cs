@@ -76,9 +76,7 @@ public static class DependencyInjection
         services.AddScoped<ConsentExpiryJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<ConsentExpiryJob>());
-        services.AddScoped<ReportGenerationJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<ReportGenerationJob>());
+
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());

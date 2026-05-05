@@ -20,6 +20,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/compliance/reports")]
 [BelongsToModule("Compliance")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceReportsController(IMediator mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
 {

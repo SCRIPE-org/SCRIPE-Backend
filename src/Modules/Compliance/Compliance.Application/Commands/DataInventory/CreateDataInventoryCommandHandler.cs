@@ -11,10 +11,12 @@ public class CreateDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork,
     {
         var item = new DataInventoryItem
         {
+            TenantId = request.TenantId == Guid.Empty ? null : request.TenantId,
             ModuleName = request.ModuleName,
             EntityName = request.EntityName,
             FieldName = request.FieldName,
             DataCategory = request.Category,
+            Description = request.Description,
             IsAnonymizedOnErasure = request.IsErasable,
             IsIncludedInExport = request.IsExportable,
             LegalBasis = request.LegalBasis

@@ -19,6 +19,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/compliance/dashboard")]
 [BelongsToModule("Compliance")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceDashboardController(IMediator mediator, ICurrentUser currentUser) : ControllerBase
 {

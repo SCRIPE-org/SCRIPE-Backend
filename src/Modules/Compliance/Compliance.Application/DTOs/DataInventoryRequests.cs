@@ -5,6 +5,7 @@ public record CreateDataInventoryRequest(
     string EntityName,
     string FieldName,
     string Category,
+    string? Description,
     string Sensitivity,
     bool IsErasable,
     bool IsExportable,
@@ -16,8 +17,10 @@ public record UpdateDataInventoryRequest(
     string EntityName,
     string FieldName,
     string Category,
+    string? Description,
     string Sensitivity,
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
 );
+

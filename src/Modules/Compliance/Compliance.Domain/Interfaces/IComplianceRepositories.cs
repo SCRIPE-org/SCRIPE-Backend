@@ -28,6 +28,17 @@ public interface IConsentSnapshotRepository : IRepository<ConsentSnapshot, Guid>
     Task UpsertAsync(ConsentSnapshot snapshot, CancellationToken ct = default);
     Task<Dictionary<string, int>> GetOptInRatesAsync(Guid tenantId, CancellationToken ct = default);
     Task<List<Guid>> GetSubjectsRequiringReConsentAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns all active (Granted) snapshots for <paramref name="purposeId"/>
+    /// whose ConsentVersion does not match <paramref name="currentVersion"/>.
+    /// Used by ConsentExpiryJob to detect stale consents after policy text changes.
+    /// GDPR Art. 7 compliance hook.
+    /// </summary>
+    Task<List<ConsentSnapshot>> GetSnapshotsWithStaleVersionAsync(
+        Guid purposeId,
+        string currentVersion,
+        CancellationToken ct = default);
 }
 
 public interface IDataSubjectRequestRepository : IRepository<DataSubjectRequest, Guid>
@@ -67,7 +78,18 @@ public interface IDataInventoryRepository : IRepository<DataInventoryItem, Guid>
 {
     Task<List<DataInventoryItem>> GetByModuleAsync(string moduleName, CancellationToken ct = default);
     Task BulkUpsertAsync(IEnumerable<DataInventoryItem> items, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns a paged result with server-side filtering via specification.
+    /// Returns (items, totalCount) tuple for GDPR Art. 30 RoPA paginated views.
+    /// </summary>
+    Task<(IReadOnlyList<DataInventoryItem> Items, int Total)> ListPagedAsync(
+        ISpecification<DataInventoryItem> spec,
+        int page,
+        int pageSize,
+        CancellationToken ct = default);
 }
+
 
 public interface IComplianceReportRepository : IRepository<ComplianceReport, Guid>
 {

@@ -21,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/compliance/retention")]
 [BelongsToModule("Compliance")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceRetentionController(IMediator mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
 {

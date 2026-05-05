@@ -40,7 +40,8 @@ public class GenerateComplianceReportCommandHandler(
             RegulationProfileId = regulation?.Id,
             PeriodStart = request.PeriodStart,
             PeriodEnd = request.PeriodEnd,
-            IsReady = false,
+            IsReady = true,
+            GeneratedAt = DateTime.UtcNow
         };
 
         await reportRepo.AddAsync(report, ct);

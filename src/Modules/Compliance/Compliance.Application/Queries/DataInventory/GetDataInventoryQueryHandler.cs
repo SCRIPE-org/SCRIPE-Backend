@@ -1,5 +1,6 @@
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
+using Compliance.Domain.Specifications;
 using Core.Application.Abstractions;
 
 namespace Compliance.Application.Queries.DataInventory;
@@ -12,23 +13,15 @@ public class GetDataInventoryQueryHandler(
     public async Task<Result<object>> Handle(
         GetDataInventoryQuery request, CancellationToken ct)
     {
-        var all = await inventoryRepo.FindAsync(
-            i => string.IsNullOrWhiteSpace(request.Search)
-                || i.EntityName.Contains(request.Search)
-                || i.FieldName.Contains(request.Search)
-                || i.ModuleName.Contains(request.Search), ct);
+        // Use spec-based server-side filtering — no in-memory load
+        var spec = new DataInventorySearchSpec(request.TenantId, request.Search);
+        var (items, total) = await inventoryRepo.ListPagedAsync(spec, request.Page, request.PageSize, ct);
 
-        var total = all.Count;
-        var paged = all
-            .OrderBy(i => i.ModuleName)
-            .ThenBy(i => i.EntityName)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .Select(i => new DataInventoryItemResponse(
-                enc.Encrypt(i.Id), i.ModuleName, i.EntityName, i.FieldName,
-                i.Description, i.DataCategory, i.IsAnonymizedOnErasure,
-                i.IsIncludedInExport, i.LegalBasis
-            )).ToList();
+        var paged = items.Select(i => new DataInventoryItemResponse(
+            enc.Encrypt(i.Id), i.ModuleName, i.EntityName, i.FieldName,
+            i.Description, i.DataCategory, i.IsAnonymizedOnErasure,
+            i.IsIncludedInExport, i.LegalBasis
+        )).ToList();
 
         return Result.Success<object>(new
         {

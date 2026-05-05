@@ -418,14 +418,14 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("EntityName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("ENTITYNAME");
 
                     b.Property<string>("FieldName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("FIELDNAME");
 
                     b.Property<bool>("IsActive")
@@ -446,8 +446,8 @@ namespace Compliance.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("LegalBasis")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("LEGALBASIS");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -464,15 +464,27 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("MODULENAME");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("NOTE");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ModuleName", "EntityName", "FieldName")
-                        .IsUnique();
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ModuleName", "EntityName", "FieldName")
+                        .IsUnique()
+                        .HasFilter("\"TENANTID\" IS NOT NULL");
 
                     b.ToTable("DataInventoryItems", (string)null);
                 });
@@ -747,6 +759,11 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATEDBY");
+
+                    b.Property<string>("CurrentConsentVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("CURRENTCONSENTVERSION");
 
                     b.Property<string>("DefaultRetentionJson")
                         .HasMaxLength(2000)

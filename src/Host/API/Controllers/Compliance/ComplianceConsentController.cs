@@ -42,7 +42,7 @@ public class ComplianceConsentController(IMediator mediator, ICurrentUser curren
 
         var command = new RecordConsentCommand(
             TenantId: tenantId,
-            SubjectType: SubjectType.Admin,
+            SubjectType: currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User,
             SubjectId: subjectId ?? Guid.Empty,
             PurposeId: decryptedPurposeId,
             Action: request.Action,
@@ -63,7 +63,7 @@ public class ComplianceConsentController(IMediator mediator, ICurrentUser curren
     {
         var subjectId = currentUser.Id ?? Guid.Empty;
         var tenantId = currentUser.TenantId ?? Guid.Empty;
-        var query = new GetMyConsentQuery(subjectId, SubjectType.Admin, tenantId);
+        var query = new GetMyConsentQuery(subjectId, currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User, tenantId);
         var result = await mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }

@@ -1,6 +1,8 @@
 using Asp.Versioning;
+using Compliance.Application.Commands.Regulations;
 using Compliance.Application.Queries.Regulations;
 using Compliance.Application.DTOs;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Core.Application.Messaging;
@@ -12,14 +14,18 @@ namespace API.Controllers;
 
 /// <summary>
 /// Compliance regulation profiles endpoints.
+/// Only accessible to admins — regulations are platform/tenant-level governance data.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/regulations")]
 [BelongsToModule("Compliance")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ComplianceRegulationsController(IMediator mediator) : ControllerBase
+public class ComplianceRegulationsController(
+    IMediator mediator,
+    IIdEncryptionService idEnc) : ControllerBase
 {
     /// <summary>Get all active regulation profiles (GDPR, CCPA, etc.)</summary>
     [HttpGet]
@@ -31,7 +37,7 @@ public class ComplianceRegulationsController(IMediator mediator) : ControllerBas
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
-    /// <summary>Get regulation by ID including consent purposes.</summary>
+    /// <summary>Get regulation by encrypted ID or regulation code (e.g. "GDPR").</summary>
     [HttpGet("{id}")]
     [PermissionRequired("compliance_regulations.view")]
     [ProducesResponseType(typeof(RegulationProfileResponse), StatusCodes.Status200OK)]
@@ -48,21 +54,24 @@ public class ComplianceRegulationsController(IMediator mediator) : ControllerBas
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateRegulation([FromBody] CreateRegulationRequest request, CancellationToken ct)
     {
-        var command = new global::Compliance.Application.Commands.Regulations.CreateRegulationCommand(
+        var command = new CreateRegulationCommand(
             request.Code, request.Name, request.Jurisdiction, request.DsrDeadlineDays,
             request.DefaultRetentionJson, request.ReferenceUrl, request.IsActive);
         var result = await mediator.Send(command, ct);
-        return result.IsSuccess ? CreatedAtAction(nameof(GetRegulationById), new { id = result.Value }, result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetRegulationById), new { id = idEnc.Encrypt(result.Value) }, idEnc.Encrypt(result.Value))
+            : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Update an existing regulation profile.</summary>
     [HttpPut("{id}")]
     [PermissionRequired("compliance_regulations.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> UpdateRegulation(Guid id, [FromBody] UpdateRegulationRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateRegulation(string id, [FromBody] UpdateRegulationRequest request, CancellationToken ct)
     {
-        var command = new global::Compliance.Application.Commands.Regulations.UpdateRegulationCommand(
-            id, request.Code, request.Name, request.Jurisdiction, request.DsrDeadlineDays,
+        var regulationId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var command = new UpdateRegulationCommand(
+            regulationId, request.Code, request.Name, request.Jurisdiction, request.DsrDeadlineDays,
             request.DefaultRetentionJson, request.ReferenceUrl, request.IsActive);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
@@ -72,9 +81,10 @@ public class ComplianceRegulationsController(IMediator mediator) : ControllerBas
     [HttpDelete("{id}")]
     [PermissionRequired("compliance_regulations.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> DeleteRegulation(Guid id, CancellationToken ct)
+    public async Task<IActionResult> DeleteRegulation(string id, CancellationToken ct)
     {
-        var result = await mediator.Send(new global::Compliance.Application.Commands.Regulations.DeleteRegulationCommand(id), ct);
+        var regulationId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new DeleteRegulationCommand(regulationId), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 
@@ -82,33 +92,38 @@ public class ComplianceRegulationsController(IMediator mediator) : ControllerBas
     [HttpPost("{id}/purposes")]
     [PermissionRequired("compliance_regulations.manage")]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
-    public async Task<IActionResult> AddConsentPurpose(Guid id, [FromBody] AddConsentPurposeRequest request, CancellationToken ct)
+    public async Task<IActionResult> AddConsentPurpose(string id, [FromBody] AddConsentPurposeRequest request, CancellationToken ct)
     {
-        var command = new global::Compliance.Application.Commands.Regulations.AddConsentPurposeCommand(
-            id, request.Key, request.Name, request.Description, request.LegalBasis, request.IsRequired, request.SortOrder);
+        var regulationId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var command = new AddConsentPurposeCommand(
+            regulationId, request.Key, request.Name, request.Description,
+            request.LegalBasis, request.IsRequired, request.SortOrder);
         var result = await mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? Ok(idEnc.Encrypt(result.Value)) : BadRequest(new { error = result.Error.Message });
     }
 
     /// <summary>Update a consent purpose.</summary>
     [HttpPut("{id}/purposes/{purposeId}")]
     [PermissionRequired("compliance_regulations.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> UpdateConsentPurpose(Guid id, Guid purposeId, [FromBody] UpdateConsentPurposeRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateConsentPurpose(string id, string purposeId, [FromBody] UpdateConsentPurposeRequest request, CancellationToken ct)
     {
-        var command = new global::Compliance.Application.Commands.Regulations.UpdateConsentPurposeCommand(
-            purposeId, request.Key, request.Name, request.Description, request.LegalBasis, request.IsRequired, request.SortOrder);
+        var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? (Guid.TryParse(purposeId, out var pg) ? pg : Guid.Empty);
+        var command = new UpdateConsentPurposeCommand(
+            decryptedPurposeId, request.Key, request.Name, request.Description,
+            request.LegalBasis, request.IsRequired, request.SortOrder);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 
-    /// <summary>Remove a consent purpose.</summary>
+    /// <summary>Remove a consent purpose from a regulation.</summary>
     [HttpDelete("{id}/purposes/{purposeId}")]
     [PermissionRequired("compliance_regulations.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> RemoveConsentPurpose(Guid id, Guid purposeId, CancellationToken ct)
+    public async Task<IActionResult> RemoveConsentPurpose(string id, string purposeId, CancellationToken ct)
     {
-        var result = await mediator.Send(new global::Compliance.Application.Commands.Regulations.RemoveConsentPurposeCommand(purposeId), ct);
+        var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? (Guid.TryParse(purposeId, out var pg) ? pg : Guid.Empty);
+        var result = await mediator.Send(new RemoveConsentPurposeCommand(decryptedPurposeId), ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }
 }

@@ -74,9 +74,14 @@ public class ComplianceDsrController(IMediator mediator, ICurrentUser currentUse
         [FromBody] SubmitDsrRequest request,
         CancellationToken ct)
     {
+        // Determine the subject type from the caller's JWT role.
+        // Admins (users with tenant-admin JWT) have SubjectType.Admin;
+        // end users (client-facing JWT) have SubjectType.User.
+        var subjectType = currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User;
+
         var command = new SubmitDsrCommand(
             TenantId: currentUser.TenantId ?? Guid.Empty,
-            SubjectType: SubjectType.Admin,
+            SubjectType: subjectType,
             SubjectId: currentUser.Id ?? Guid.Empty,
             SubjectEmail: currentUser.GetClaim("email") ?? currentUser.Username ?? string.Empty,
             RequestType: request.RequestType,

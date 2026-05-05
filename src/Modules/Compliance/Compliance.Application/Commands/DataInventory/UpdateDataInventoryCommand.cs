@@ -8,6 +8,7 @@ public record UpdateDataInventoryCommand(
     string EntityName,
     string FieldName,
     string Category,
+    string? Description,
     string Sensitivity,
     bool IsErasable,
     bool IsExportable,

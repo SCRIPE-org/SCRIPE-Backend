@@ -19,6 +19,7 @@ public class UpdateDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork,
         item.EntityName = request.EntityName;
         item.FieldName = request.FieldName;
         item.DataCategory = request.Category;
+        item.Description = request.Description;
         item.IsAnonymizedOnErasure = request.IsErasable;
         item.IsIncludedInExport = request.IsExportable;
         item.LegalBasis = request.LegalBasis;

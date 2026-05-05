@@ -92,14 +92,19 @@ public class DataInventoryItemConfiguration : IEntityTypeConfiguration<DataInven
     {
         builder.ToTable("DataInventoryItems");
 
+        builder.Property(x => x.TenantId);
         builder.Property(x => x.ModuleName).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.EntityName).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.FieldName).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.EntityName).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.FieldName).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.Property(x => x.Note).HasMaxLength(2000);
         builder.Property(x => x.DataCategory).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.LegalBasis).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.LegalBasis).HasMaxLength(100).IsRequired();
 
-        builder.HasIndex(x => new { x.ModuleName, x.EntityName, x.FieldName }).IsUnique();
+        // Tenant-aware unique constraint: same field can exist across tenants,
+        // but cannot be duplicated within a single tenant (or within global entries).
+        builder.HasIndex(x => new { x.TenantId, x.ModuleName, x.EntityName, x.FieldName }).IsUnique();
+        builder.HasIndex(x => x.TenantId);
     }
 }
 
@@ -168,10 +173,12 @@ public class RegulationProfileConfiguration : IEntityTypeConfiguration<Regulatio
         builder.Property(x => x.Jurisdiction).HasMaxLength(100);
         builder.Property(x => x.DefaultRetentionJson).HasMaxLength(2000);
         builder.Property(x => x.ReferenceUrl).HasMaxLength(500);
+        builder.Property(x => x.CurrentConsentVersion).HasMaxLength(50);
 
         builder.HasIndex(x => x.Code).IsUnique();
     }
 }
+
 
 public class RetentionExecutionConfiguration : IEntityTypeConfiguration<RetentionExecution>
 {

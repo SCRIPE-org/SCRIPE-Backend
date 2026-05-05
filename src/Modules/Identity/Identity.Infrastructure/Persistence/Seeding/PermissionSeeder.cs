@@ -1973,17 +1973,7 @@ public static class PermissionSeeder
             ),
 
             // ── Regulations ──
-            P(
-                "compliance_regulations",
-                "view",
-                "View compliance regulations and consent purposes.",
-                "عرض لوائح الامتثال وأغراض الموافقة.",
-                "Compliance",
-                "View Regulations",
-                "عرض اللوائح",
-                "Compliance",
-                requiredFeature: "Compliance.Regulations.Enabled"
-            ),
+
             P(
                 "compliance_regulations",
                 "manage",
