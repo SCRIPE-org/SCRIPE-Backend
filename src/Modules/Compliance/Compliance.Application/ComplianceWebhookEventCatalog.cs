@@ -13,6 +13,7 @@ internal sealed class ComplianceWebhookEventCatalog : IWebhookEventCatalog
         // ─── DSR Lifecycle ─────────────────────────────────────────
         registry.Register("compliance.dsr_submitted", "Compliance DSR", "Data Subject Request submitted");
         registry.Register("compliance.dsr_status_changed", "Compliance DSR", "DSR status changed (e.g., InProgress, Approved, Rejected)");
+        registry.Register("compliance.dsr_sla_escalated", "Compliance DSR", "DSR SLA deadline approached and escalated");
         registry.Register("compliance.dsr_completed", "Compliance DSR", "DSR execution completed");
         registry.Register("compliance.dsr_erasure_confirmed", "Compliance DSR", "DSR erasure confirmed and executed");
         registry.Register("compliance.dsr_cancelled", "Compliance DSR", "DSR cancelled");

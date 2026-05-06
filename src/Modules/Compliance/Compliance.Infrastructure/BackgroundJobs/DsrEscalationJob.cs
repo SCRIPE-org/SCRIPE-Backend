@@ -1,6 +1,7 @@
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +19,7 @@ namespace Compliance.Infrastructure.BackgroundJobs;
 public class DsrEscalationJob(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow,
+    IWebhookService webhookService,
     ILogger<DsrEscalationJob> logger
 ) : IAutoRegisteredJob
 {
@@ -102,9 +104,21 @@ public class DsrEscalationJob(
 
         dsrRepo.Update(tracked);
 
-        // Future: inject INotificationService / IWebhookDispatcher here
-        // to push escalation notifications to admins and data-protection officers.
-        // e.g.: await notificationService.SendDsrEscalationAsync(tracked, tier, ct);
+        // Dispatch webhook event
+        await webhookService.DispatchAsync(
+            "compliance.dsr_sla_escalated",
+            new
+            {
+                DataSubjectRequestId = tracked.Id,
+                SubjectEmail = tracked.SubjectEmail,
+                RequestType = tracked.RequestType.ToString(),
+                Tier = tier,
+                Deadline = tracked.Deadline,
+                Message = notes
+            },
+            tracked.TenantId,
+            ct
+        );
     }
 
     /// <summary>

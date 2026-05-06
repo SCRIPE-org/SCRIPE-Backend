@@ -12,6 +12,7 @@ using Compliance.Infrastructure.Persistence;
 using Compliance.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Compliance.Infrastructure.Providers;
 
 namespace Compliance.Infrastructure;
 
@@ -77,6 +78,9 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<ConsentExpiryJob>());
 
+        // Register user data anonymization and provision services
+        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider, ComplianceUserDataProvider>();
+        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataAnonymizer, ComplianceUserDataAnonymizer>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());
@@ -91,7 +95,7 @@ public static class DependencyInjection
 /// <summary>
 /// Compliance module registration (auto-registers in ModuleRegistry at startup)
 /// </summary>
-internal class ComplianceModuleRegistration : IModuleRegistration
+internal sealed class ComplianceModuleRegistration : IModuleRegistration
 {
     public void Register(ModuleRegistry registry)
     {
