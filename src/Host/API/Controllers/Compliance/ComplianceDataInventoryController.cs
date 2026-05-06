@@ -59,7 +59,7 @@ public class ComplianceDataInventoryController(
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var command = new CreateDataInventoryCommand(
             tenantId, request.ModuleName, request.EntityName, request.FieldName,
-            request.Category, request.Description, request.Sensitivity,
+            request.Category, request.Description,
             request.IsErasable, request.IsExportable, request.LegalBasis);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
@@ -76,7 +76,7 @@ public class ComplianceDataInventoryController(
         var itemId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
         var command = new UpdateDataInventoryCommand(
             itemId, request.ModuleName, request.EntityName, request.FieldName, request.Category,
-            request.Description, request.Sensitivity, request.IsErasable, request.IsExportable, request.LegalBasis);
+            request.Description, request.IsErasable, request.IsExportable, request.LegalBasis);
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
     }

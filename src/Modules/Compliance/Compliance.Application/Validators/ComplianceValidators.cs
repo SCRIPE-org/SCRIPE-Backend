@@ -268,16 +268,12 @@ public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataI
     private static readonly string[] ValidDataCategories =
         ["Personal", "Sensitive", "Financial", "Health", "Behavioral", "Technical", "Legal"];
 
-    private static readonly string[] ValidSensitivityLevels =
-        ["Low", "Medium", "High", "Critical"];
-
     private static readonly string[] ValidLegalBases =
         ["Consent", "Contract", "LegalObligation", "VitalInterests", "PublicTask", "LegitimateInterests"];
 
     public CreateDataInventoryCommandValidator()
     {
-        RuleFor(x => x.TenantId)
-            .NotEmpty().WithMessage("Tenant ID is required.");
+        // TenantId can be empty for platform-level inventory items (SuperAdmin creation)
 
         RuleFor(x => x.ModuleName)
             .NotEmpty().WithMessage("Module name is required.")
@@ -296,11 +292,6 @@ public class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataI
             .Must(c => ValidDataCategories.Contains(c))
             .WithMessage($"Data category must be one of: {string.Join(", ", ValidDataCategories)}.");
 
-        RuleFor(x => x.Sensitivity)
-            .NotEmpty().WithMessage("Sensitivity level is required.")
-            .Must(s => ValidSensitivityLevels.Contains(s))
-            .WithMessage($"Sensitivity must be one of: {string.Join(", ", ValidSensitivityLevels)}.");
-
         RuleFor(x => x.LegalBasis)
             .NotEmpty().WithMessage("Legal basis is required.")
             .Must(lb => ValidLegalBases.Contains(lb))
@@ -316,9 +307,6 @@ public class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataI
 {
     private static readonly string[] ValidDataCategories =
         ["Personal", "Sensitive", "Financial", "Health", "Behavioral", "Technical", "Legal"];
-
-    private static readonly string[] ValidSensitivityLevels =
-        ["Low", "Medium", "High", "Critical"];
 
     private static readonly string[] ValidLegalBases =
         ["Consent", "Contract", "LegalObligation", "VitalInterests", "PublicTask", "LegitimateInterests"];
@@ -344,11 +332,6 @@ public class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataI
             .NotEmpty().WithMessage("Data category is required.")
             .Must(c => ValidDataCategories.Contains(c))
             .WithMessage($"Data category must be one of: {string.Join(", ", ValidDataCategories)}.");
-
-        RuleFor(x => x.Sensitivity)
-            .NotEmpty().WithMessage("Sensitivity level is required.")
-            .Must(s => ValidSensitivityLevels.Contains(s))
-            .WithMessage($"Sensitivity must be one of: {string.Join(", ", ValidSensitivityLevels)}.");
 
         RuleFor(x => x.LegalBasis)
             .NotEmpty().WithMessage("Legal basis is required.")
