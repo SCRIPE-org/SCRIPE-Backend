@@ -6,6 +6,10 @@ namespace Identity.Domain.Entities;
 /// MenuItem entity for dynamic navigation menus.
 /// Supports hierarchical structure, permission-based filtering,
 /// bilingual names, and role-level visibility control.
+///
+/// WorkspaceId links this item to a Workspace for the Nexus dual-rail layout.
+/// IsSystem = true → managed by an IModuleMenuProvider (smart-sync protected).
+/// IsSystem = false → created by a SuperAdmin (fully user-editable).
 /// </summary>
 public class MenuItem : AuditableEntity<Guid>
 {
@@ -72,8 +76,23 @@ public class MenuItem : AuditableEntity<Guid>
     [MaxLength(100)]
     public string? FeatureFlag { get; set; }
 
+    /// <summary>
+    /// The workspace this menu item belongs to (for Nexus dual-rail layout).
+    /// Null = visible in all workspaces (legacy / fallback behaviour).
+    /// </summary>
+    public Guid? WorkspaceId { get; set; }
+
+    /// <summary>
+    /// True when this item was seeded by an IModuleMenuProvider.
+    /// Provider-seeded items are upserted on startup; display names and routes
+    /// are refreshed, but admin-only fields (Order, TenantScopeJson) are preserved.
+    /// False items are created by SuperAdmins and are never auto-modified by seeders.
+    /// </summary>
+    public bool IsSystem { get; set; } = true;
+
     // Navigation
     public virtual MenuItem? ParentMenuItem { get; set; }
     public virtual ICollection<MenuItem> Children { get; set; } = [];
     public virtual ICollection<RoleMenuItem> RoleMenuItems { get; set; } = [];
+    public virtual Workspace? Workspace { get; set; }
 }

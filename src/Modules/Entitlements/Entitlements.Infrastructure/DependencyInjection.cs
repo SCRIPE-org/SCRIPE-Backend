@@ -15,6 +15,8 @@ using Entitlements.Infrastructure.Payment;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Services;
+using Entitlements.Infrastructure.Providers;
+using Core.Application.Abstractions.Seeding;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -288,6 +290,10 @@ public static class DependencyInjection
         // Register startup seeder (FeatureSeeder)
         services.AddHostedService<EntitlementsStartupSeeder>();
 
+        // Register module-level permission, menu, and feature providers (discovered by DatabaseSeeder / FeatureSeeder)
+        services.AddSingleton<IModulePermissionProvider, EntitlementsPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, EntitlementsMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, EntitlementsFeatureProvider>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new EntitlementsModuleRegistration());

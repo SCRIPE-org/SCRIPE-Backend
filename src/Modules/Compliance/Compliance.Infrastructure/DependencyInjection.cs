@@ -13,6 +13,7 @@ using Compliance.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Compliance.Infrastructure.Providers;
+using Core.Application.Abstractions.Seeding;
 
 namespace Compliance.Infrastructure;
 
@@ -81,6 +82,10 @@ public static class DependencyInjection
         // Register user data anonymization and provision services
         services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider, ComplianceUserDataProvider>();
         services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataAnonymizer, ComplianceUserDataAnonymizer>();
+
+        // Register module-level permission and menu providers (discovered by DatabaseSeeder)
+        services.AddSingleton<IModulePermissionProvider, CompliancePermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, ComplianceMenuProvider>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());

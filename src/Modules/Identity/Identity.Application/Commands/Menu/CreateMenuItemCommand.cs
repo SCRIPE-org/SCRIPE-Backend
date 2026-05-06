@@ -17,6 +17,7 @@ public sealed record CreateMenuItemCommand(
     string? Resource,
     string? TenantScopeJson,
     string? FeatureFlag,
+    Guid? WorkspaceId = null,
     bool RequiresTenantContext = false
 ) : ICommand<Guid>, IInvalidatesCache
 {

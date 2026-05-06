@@ -13,6 +13,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly IAdminRepository _adminRepository;
+    private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureFlagService _featureFlagService;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,6 +23,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         IRoleMenuItemRepository roleMenuItemRepository,
         ITenantMenuOverrideRepository overrideRepository,
         IAdminRepository adminRepository,
+        IWorkspaceRepository workspaceRepository,
         ICurrentUser currentUser,
         IFeatureFlagService featureFlagService,
         IIdEncryptionService idEncryption
@@ -31,6 +33,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         _roleMenuItemRepository = roleMenuItemRepository;
         _overrideRepository = overrideRepository;
         _adminRepository = adminRepository;
+        _workspaceRepository = workspaceRepository;
         _currentUser = currentUser;
         _featureFlagService = featureFlagService;
         _idEncryption = idEncryption;
@@ -47,9 +50,6 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         var isSuperAdmin = _currentUser.IsSuperAdmin;
 
         // 3. Get role-level menu visibility overrides
-        //    Resolve admin's role GUIDs from DB (JWT stores role codes, not IDs)
-        //    Use lightweight GetRoleIdsForAdminAsync instead of GetWithRolesAsync
-        //    to avoid loading the entire permission tree (544k+ AdminRoles)
         var roleIds = new List<Guid>();
         if (_currentUser.Id.HasValue)
         {
@@ -59,7 +59,6 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         var roleMenuItems =
             roleIds.Count > 0 ? await _roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct) : [];
 
-        // Build lookup sets for explicitly visible/hidden items across all admin's roles
         var explicitlyVisible = roleMenuItems
             .Where(rm => rm.IsVisible)
             .Select(rm => rm.MenuItemId)
@@ -68,7 +67,6 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             .Where(rm => !rm.IsVisible)
             .Select(rm => rm.MenuItemId)
             .ToHashSet();
-        // If any role explicitly shows it, the item is visible (most permissive wins)
         explicitlyHidden.ExceptWith(explicitlyVisible);
 
         // 4. Filter by permissions, tenant scope, and role visibility
@@ -85,27 +83,81 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             )
             .ToList();
 
-        // 5. Resolve tenant/user overrides (simple 2-level: User > Tenant)
+        // 5. Resolve tenant/user overrides
         var overrides = await _overrideRepository.GetResolvedOverridesAsync(
             _currentUser.Id,
             adminTenantId,
             ct
         );
-
-        // Apply overrides: resolve per menu item (highest priority wins)
         var resolvedOverrides = ResolveOverrides(overrides);
         visibleItems = ApplyOverrides(visibleItems, resolvedOverrides);
 
-        // 6. Build tree structure
-        var tree = BuildTree(visibleItems, null, adminPermissions, isSuperAdmin);
+        // ── Workspace-grouped path (no WorkspaceKey → Nexus layout / WorkspaceProvider) ──
+        if (request.WorkspaceKey is null)
+        {
+            var workspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
 
-        // 7. Prune empty parents (parents with no children and no href)
-        var prunedTree = PruneEmptyParents(tree);
+            // Items with no WorkspaceId go into the first/default workspace (admin)
+            var defaultWorkspaceId = workspaces.FirstOrDefault()?.Id;
 
-        // 8. Extract all routes
-        var routes = ExtractRoutes(prunedTree);
+            var groups = new List<WorkspaceMenuGroup>();
+            var allRoutes = new List<string>();
 
-        return new MyMenuResponse(prunedTree, routes);
+            foreach (var workspace in workspaces)
+            {
+                // Items belonging to this workspace (or fallback to default)
+                var workspaceItems = visibleItems
+                    .Where(m =>
+                        m.WorkspaceId == workspace.Id
+                        || (m.WorkspaceId is null && workspace.Id == defaultWorkspaceId)
+                    )
+                    .ToList();
+
+                var tree = BuildTree(workspaceItems, null, adminPermissions, isSuperAdmin);
+                var pruned = PruneEmptyParents(tree);
+                var routes = ExtractRoutes(pruned);
+
+                allRoutes.AddRange(routes);
+
+                // Only include workspace if it has accessible menu items
+                if (pruned.Count == 0 && !isSuperAdmin)
+                    continue;
+
+                groups.Add(
+                    new WorkspaceMenuGroup(
+                        WorkspaceId: _idEncryption.Encrypt(workspace.Id),
+                        WorkspaceKey: workspace.Key,
+                        WorkspaceNameEn: workspace.NameEn,
+                        WorkspaceNameAr: workspace.NameAr,
+                        WorkspaceIcon: workspace.Icon,
+                        WorkspaceSortOrder: workspace.SortOrder,
+                        ColorHue: workspace.ColorHue,
+                        ColorChroma: workspace.ColorChroma,
+                        MenuItems: pruned,
+                        Routes: routes
+                    )
+                );
+            }
+
+            // Backward-compat: also expose flat MenuItems (first workspace) + allRoutes
+            var firstTree = groups.FirstOrDefault()?.MenuItems ?? [];
+            return new MyMenuResponse(firstTree, allRoutes.Distinct().ToList(), groups);
+        }
+
+        // ── Single-workspace path (WorkspaceKey provided → legacy flat sidebar) ──
+        var targetWorkspace = await _workspaceRepository.GetByKeyAsync(request.WorkspaceKey, ct);
+        if (targetWorkspace is not null)
+        {
+            visibleItems = visibleItems
+                .Where(m => m.WorkspaceId == targetWorkspace.Id)
+                .ToList();
+        }
+
+        var singleTree = BuildTree(visibleItems, null, adminPermissions, isSuperAdmin);
+        var singlePruned = PruneEmptyParents(singleTree);
+        var singleRoutes = ExtractRoutes(singlePruned);
+
+        return new MyMenuResponse(singlePruned, singleRoutes);
     }
 
     private bool IsVisible(
@@ -117,38 +169,27 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         HashSet<Guid> explicitlyHidden
     )
     {
-        // Tenant-context gate: hide items that require tenant context from system admins
-        // who have NOT drilled down into a tenant. adminTenantId already resolves
-        // ContextTenantId (drill-down) via ICurrentUser.TenantId, so drilled-down
-        // admins and impersonating admins will pass this check.
         if (item.RequiresTenantContext && !adminTenantId.HasValue)
             return false;
 
-        // Platform-context gate: hide items that require platform context from tenant admins
-        // (or system admins who have drilled down into a tenant)
         if (item.RequiresPlatformContext && adminTenantId.HasValue)
             return false;
 
-        // Super admin sees everything (that passes tenant-context gate above)
         if (isSuperAdmin)
             return true;
 
-        // Explicitly hidden by role override
         if (explicitlyHidden.Contains(item.Id))
             return false;
 
-        // Explicitly visible by role override (skip permission check)
         if (explicitlyVisible.Contains(item.Id))
             return true;
 
-        // Check feature flag (if set, feature must be enabled)
         if (!string.IsNullOrEmpty(item.FeatureFlag))
         {
             if (!_featureFlagService.IsEnabledForCurrentUser(item.FeatureFlag))
                 return false;
         }
 
-        // Check resource permission (if resource is set, admin needs {resource}.view)
         if (!string.IsNullOrEmpty(item.Resource))
         {
             var viewPermission = $"{item.Resource}.view";
@@ -156,7 +197,6 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
                 return false;
         }
 
-        // Check tenant scope
         if (!string.IsNullOrEmpty(item.TenantScopeJson))
         {
             try
@@ -164,11 +204,8 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
                 var scopedTenants = JsonSerializer.Deserialize<List<Guid>>(item.TenantScopeJson);
                 if (scopedTenants != null && scopedTenants.Count > 0)
                 {
-                    // If admin has no tenant, they can't see tenant-scoped items
                     if (!adminTenantId.HasValue)
                         return false;
-
-                    // Check if admin's tenant is in the allowed list
                     if (!scopedTenants.Contains(adminTenantId.Value))
                         return false;
                 }
@@ -248,41 +285,26 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         return routes;
     }
 
-    /// <summary>
-    /// Resolve overrides per menu item. Priority: User > Tenant.
-    /// Returns a dictionary keyed by MenuItemId with the winning override.
-    /// </summary>
     private static Dictionary<Guid, Identity.Domain.Entities.TenantMenuOverride> ResolveOverrides(
         IReadOnlyList<Identity.Domain.Entities.TenantMenuOverride> overrides
     )
     {
         var result = new Dictionary<Guid, Identity.Domain.Entities.TenantMenuOverride>();
-
-        // Group by menu item
         var grouped = overrides.GroupBy(o => o.MenuItemId);
-
         foreach (var group in grouped)
         {
-            // Pick highest priority: User (0) beats Tenant (1)
-            // Lower enum value = higher priority
             var winner = group.OrderBy(o => o.Scope).First();
             result[group.Key] = winner;
         }
-
         return result;
     }
 
-    /// <summary>
-    /// Apply resolved overrides to menu items.
-    /// Modifies NameEn, NameAr, Order, ParentMenuItemId and removes hidden items.
-    /// </summary>
     private static List<Identity.Domain.Entities.MenuItem> ApplyOverrides(
         List<Identity.Domain.Entities.MenuItem> items,
         Dictionary<Guid, Identity.Domain.Entities.TenantMenuOverride> overrides
     )
     {
         var result = new List<Identity.Domain.Entities.MenuItem>();
-
         foreach (var item in items)
         {
             if (!overrides.TryGetValue(item.Id, out var ov))
@@ -290,31 +312,21 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
                 result.Add(item);
                 continue;
             }
-
-            // Skip hidden items
             if (ov.IsHidden)
                 continue;
 
-            // Apply field overrides (mutate in place, these are already in-memory copies)
-            if (!string.IsNullOrEmpty(ov.NameEnOverride))
-                item.NameEn = ov.NameEnOverride;
-            if (!string.IsNullOrEmpty(ov.NameArOverride))
-                item.NameAr = ov.NameArOverride;
-            if (ov.OrderOverride.HasValue)
-                item.Order = ov.OrderOverride.Value;
+            if (!string.IsNullOrEmpty(ov.NameEnOverride)) item.NameEn = ov.NameEnOverride;
+            if (!string.IsNullOrEmpty(ov.NameArOverride)) item.NameAr = ov.NameArOverride;
+            if (ov.OrderOverride.HasValue) item.Order = ov.OrderOverride.Value;
             if (ov.ParentMenuItemIdOverride.HasValue)
             {
-                // Guid.Empty is the sentinel for "move to root" (no parent)
-                // BuildTree filters roots by ParentMenuItemId == null, so convert to null
                 item.ParentMenuItemId =
                     ov.ParentMenuItemIdOverride.Value == Guid.Empty
                         ? null
                         : ov.ParentMenuItemIdOverride.Value;
             }
-
             result.Add(item);
         }
-
         return result;
     }
 }

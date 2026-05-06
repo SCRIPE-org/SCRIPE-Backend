@@ -1855,6 +1855,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
 
+                    b.Property<bool>("IsSystem")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ISSYSTEM");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("MODIFIEDAT");
@@ -1914,6 +1920,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("TENANTSCOPEJSON");
 
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("WORKSPACEID");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsDeleted");
@@ -1922,6 +1932,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("WorkspaceId");
 
                     b.ToTable("MENUITEMS", (string)null);
                 });
@@ -3979,6 +3991,111 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.ToTable("USERGROUPROLES", (string)null);
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.Workspace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<double?>("ColorChroma")
+                        .HasColumnType("BINARY_DOUBLE")
+                        .HasColumnName("COLORCHROMA");
+
+                    b.Property<int?>("ColorHue")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("COLORHUE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("ICON");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ISENABLED");
+
+                    b.Property<bool>("IsSystem")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ISSYSTEM");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("KEY");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAMEAR");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAMEEN");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORTORDER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("IsEnabled");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("SortOrder");
+
+                    b.ToTable("WORKSPACES", (string)null);
+                });
+
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication", b =>
                 {
                     b.Property<string>("Id")
@@ -4317,7 +4434,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasForeignKey("ParentMenuItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Identity.Domain.Entities.Workspace", "Workspace")
+                        .WithMany("MenuItems")
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("ParentMenuItem");
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.OAuthApplication", b =>
@@ -4682,6 +4806,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Navigation("UserGroupRestrictions");
 
                     b.Navigation("UserGroupRoles");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.Workspace", b =>
+                {
+                    b.Navigation("MenuItems");
                 });
 
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication", b =>

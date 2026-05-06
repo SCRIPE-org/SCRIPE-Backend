@@ -1,6 +1,7 @@
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Core.Application.Abstractions.Seeding;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -10,18 +11,12 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 /// Seeds the initial Feature catalog on application startup.
 /// Uses upsert logic — safe to run multiple times (idempotent).
 ///
-/// Features are defined by the platform and represent controllable
-/// capabilities/quotas that editions can configure.
+/// Feature discovery order (highest priority first):
+///   1. All registered IModuleFeatureProvider implementations (DI-discovered)
+///   2. Legacy static GetFeatureDefinitions() list (backward compat)
 ///
-/// Name = stable system key (e.g. "Identity.Admins.MaxPerTenant").
-/// DisplayNameEn/Ar = user-facing labels for the UI.
-///
-/// ┌──────────────────────────────────────────────────────────────────┐
-/// │  FEATURE CATALOG — organized by Module → Category → SortOrder   │
-/// │                                                                  │
-/// │  Modules:  Identity, Tenancy, Communication, Media, Entitlements │
-/// │  Categories: Modules, Quotas, Security, Configuration            │
-/// └──────────────────────────────────────────────────────────────────┘
+/// If a key exists in both the provider AND the static list, the provider definition wins.
+/// Features not found in the DB are created; existing features skip creation (no destructive update).
 /// </summary>
 public static class FeatureSeeder
 {
@@ -33,10 +28,57 @@ public static class FeatureSeeder
         var logger = loggerFactory.CreateLogger("FeatureSeeder");
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
 
-        var features = GetFeatureDefinitions();
+        // ── 1. Collect features from IModuleFeatureProvider (provider-based, future-proof) ──
+        var providers = scope.ServiceProvider.GetServices<IModuleFeatureProvider>().ToList();
+        var providerFeatures = providers
+            .SelectMany(p => p.GetFeatures())
+            .GroupBy(f => f.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.Last()) // last provider wins for duplicate keys
+            .ToList();
+
+        // ── 2. Collect features from legacy static list (backward compat) ──
+        var legacyFeatures = GetFeatureDefinitions();
+
+        // ── 3. Merge: provider keys override legacy keys ──
+        var providerKeys = new HashSet<string>(
+            providerFeatures.Select(f => f.Key),
+            StringComparer.OrdinalIgnoreCase
+        );
+        var mergedLegacy = legacyFeatures
+            .Where(f => !providerKeys.Contains(f.Name))
+            .ToList();
+
         var created = 0;
 
-        foreach (var def in features)
+        // ── 4. Upsert provider-based features ──
+        foreach (var def in providerFeatures)
+        {
+            var existing = await repo.GetByNameAsync(def.Key);
+            if (existing != null)
+                continue;
+
+            var valueType = ParseValueType(def.ValueType);
+            await repo.AddAsync(new Feature
+            {
+                Id = Guid.NewGuid(),
+                Name = def.Key,
+                DisplayNameEn = def.NameEn,
+                DisplayNameAr = def.NameAr,
+                Description = def.DescriptionEn,
+                ValueType = valueType,
+                DefaultValue = def.DefaultValue,
+                Module = DeriveModule(def.Key),
+                Category = def.Category,
+                SortOrder = def.SortOrder,
+                IsVisibleInUI = true,
+                IsSystem = true,
+                IsActive = true,
+            });
+            created++;
+        }
+
+        // ── 5. Upsert legacy features not covered by providers ──
+        foreach (var def in mergedLegacy)
         {
             var existing = await repo.GetByNameAsync(def.Name);
             if (existing != null)
@@ -68,11 +110,38 @@ public static class FeatureSeeder
         {
             await unitOfWork.SaveChangesAsync();
             logger.LogInformation(
-                "FeatureSeeder: Created {Count} new features (total catalog: {Total})",
+                "FeatureSeeder: Created {Count} new features (providers: {ProviderCount}, legacy: {LegacyCount})",
                 created,
-                features.Count
+                providerFeatures.Count,
+                mergedLegacy.Count
             );
         }
+        else
+        {
+            logger.LogDebug(
+                "FeatureSeeder: All {Total} features already exist — skipping",
+                providerFeatures.Count + mergedLegacy.Count
+            );
+        }
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private static FeatureValueType ParseValueType(string valueType) =>
+        valueType?.Trim().ToLowerInvariant() switch
+        {
+            "numeric" => FeatureValueType.Numeric,
+            "string" => FeatureValueType.String,
+            _ => FeatureValueType.Boolean, // default
+        };
+
+    /// <summary>
+    /// Derives the Module name from the key's first segment (e.g. "Identity.Admins.X" → "Identity").
+    /// </summary>
+    private static string DeriveModule(string key)
+    {
+        var dot = key.IndexOf('.');
+        return dot > 0 ? key[..dot] : key;
     }
 
     private static List<FeatureDef> GetFeatureDefinitions() =>

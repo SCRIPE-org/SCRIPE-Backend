@@ -219,6 +219,32 @@ public class AdminRoleConfiguration : IEntityTypeConfiguration<AdminRole>
     }
 }
 
+// ═══════════════════════════════════════════════════════════════
+// Workspace Configuration
+// ═══════════════════════════════════════════════════════════════
+
+public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
+{
+    public void Configure(EntityTypeBuilder<Workspace> builder)
+    {
+        builder.ToTable("Workspaces");
+        builder.HasKey(w => w.Id);
+
+        builder.Property(w => w.Key).IsRequired().HasMaxLength(50);
+        builder.Property(w => w.NameEn).IsRequired().HasMaxLength(200);
+        builder.Property(w => w.NameAr).IsRequired().HasMaxLength(200);
+        builder.Property(w => w.Icon).HasMaxLength(100);
+        builder.Property(w => w.IsSystem).HasDefaultValue(true);
+        builder.Property(w => w.IsEnabled).HasDefaultValue(true);
+
+        // Key is the natural sync identifier — globally unique
+        builder.HasIndex(w => w.Key).IsUnique();
+        builder.HasIndex(w => w.SortOrder);
+        builder.HasIndex(w => w.IsEnabled);
+        builder.HasIndex(w => w.IsDeleted);
+    }
+}
+
 public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> builder)
@@ -345,10 +371,12 @@ public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder.Property(m => m.TenantScopeJson).HasMaxLength(2000);
         builder.Property(m => m.FeatureFlag).HasMaxLength(100);
         builder.Property(m => m.RequiresTenantContext).HasDefaultValue(false);
+        builder.Property(m => m.IsSystem).HasDefaultValue(true);
 
         builder.HasIndex(m => m.Slug).IsUnique();
         builder.HasIndex(m => m.IsDeleted);
         builder.HasIndex(m => m.ParentMenuItemId);
+        builder.HasIndex(m => m.WorkspaceId);
 
         // Self-referencing relationship
         builder
@@ -357,6 +385,14 @@ public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
             .HasForeignKey(m => m.ParentMenuItemId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Workspace FK — nullable so existing items without a workspace keep working
+        builder
+            .HasOne(m => m.Workspace)
+            .WithMany(w => w.MenuItems)
+            .HasForeignKey(m => m.WorkspaceId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

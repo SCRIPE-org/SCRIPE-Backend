@@ -17,7 +17,11 @@ public sealed record MenuItemResponse(
     bool IsActive = true,
     bool RequiresTenantContext = false,
     MenuItemOverrideInfo? UserOverride = null,
-    MenuItemOverrideInfo? TenantOverride = null
+    MenuItemOverrideInfo? TenantOverride = null,
+    /// <summary>Encrypted Workspace DB Id. Null = item appears in all workspaces (legacy/global).</summary>
+    string? WorkspaceId = null,
+    /// <summary>True when seeded by a module provider — protects against accidental destructive edits.</summary>
+    bool IsSystem = true
 );
 
 /// <summary>
@@ -27,8 +31,33 @@ public sealed record ActionsDto(bool CanView, bool CanCreate, bool CanUpdate, bo
 
 /// <summary>
 /// Full menu response with routes.
+/// WorkspaceGroups is populated when WorkspaceKey is null (Nexus layout / WorkspaceProvider).
+/// MenuItems + Routes are populated when WorkspaceKey is set (legacy flat sidebar, backward compat).
 /// </summary>
 public sealed record MyMenuResponse(
+    IReadOnlyList<MenuItemResponse> MenuItems,
+    IReadOnlyList<string> Routes,
+    IReadOnlyList<WorkspaceMenuGroup>? WorkspaceGroups = null
+);
+
+/// <summary>
+/// A workspace group with its filtered menu tree.
+/// Returned when GET /api/menus/my is called without a WorkspaceKey filter.
+///
+/// Field names use the workspace* prefix so the frontend NavigationMapper can
+/// deserialise them directly without additional aliasing.
+/// </summary>
+public sealed record WorkspaceMenuGroup(
+    /// <summary>Encrypted workspace DB Id (for frontend FK references in menu management).</summary>
+    string WorkspaceId,
+    /// <summary>Stable lowercase slug identifier (e.g. "admin", "crm").</summary>
+    string WorkspaceKey,
+    string WorkspaceNameEn,
+    string WorkspaceNameAr,
+    string? WorkspaceIcon,
+    int WorkspaceSortOrder,
+    int? ColorHue,
+    double? ColorChroma,
     IReadOnlyList<MenuItemResponse> MenuItems,
     IReadOnlyList<string> Routes
 );

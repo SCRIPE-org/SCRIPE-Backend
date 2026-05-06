@@ -140,7 +140,9 @@ public sealed class GetAllMenuItemsQueryHandler
                     m.IsActive,
                     m.RequiresTenantContext,
                     userOv,
-                    tenantOv
+                    tenantOv,
+                    WorkspaceId: m.WorkspaceId.HasValue ? _idEncryption.Encrypt(m.WorkspaceId.Value) : null,
+                    IsSystem: m.IsSystem
                 );
             })
             .ToList();

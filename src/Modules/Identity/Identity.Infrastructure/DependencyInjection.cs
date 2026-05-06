@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.BackgroundJobs;
@@ -13,6 +14,7 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.BackgroundJobs;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
+using Identity.Infrastructure.Persistence.Seeding;
 using Identity.Infrastructure.Services;
 using Identity.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -76,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IOtpCodeRepository, OtpCodeRepository>();
         services.AddScoped<IMenuItemRepository, MenuItemRepository>();
+        services.AddScoped<IWorkspaceRepository, WorkspaceRepository>();
         services.AddScoped<IRoleMenuItemRepository, RoleMenuItemRepository>();
         services.AddScoped<ITenantPermissionRepository, TenantPermissionRepository>();
         services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();
@@ -508,6 +511,13 @@ public static class DependencyInjection
             });
 
         // Note: mapping rules are registered in Identity.Application.AddIdentityApplication()
+
+        // ── Module Provider Registrations (Workspace Architecture) ─────────────
+        // Each provider is registered as Singleton (stateless, definition-only).
+        // The DatabaseSeeder discovers them via GetServices<IModulePermissionProvider>()
+        // and GetServices<IModuleMenuProvider>() at startup.
+        services.AddSingleton<IModulePermissionProvider, IdentityPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, IdentityMenuProvider>();
 
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();

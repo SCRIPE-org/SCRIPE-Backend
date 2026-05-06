@@ -59,14 +59,15 @@ public class MenusController : ControllerBase
 
     /// <summary>
     /// Get menu items for the current authenticated admin.
-    /// Returns filtered menu tree based on permissions and tenant scope.
+    /// When workspace is omitted → returns workspace-grouped response (Nexus layout).
+    /// When workspace is provided → returns only that workspace's flat tree (legacy sidebar).
     /// </summary>
     [HttpGet("my")]
     [Authorize]
     [ProducesResponseType(typeof(MyMenuResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyMenu()
+    public async Task<IActionResult> GetMyMenu([FromQuery] string? workspace = null)
     {
-        var result = await _mediator.Send(new GetMyMenuQuery());
+        var result = await _mediator.Send(new GetMyMenuQuery(workspace));
 
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });
@@ -121,6 +122,9 @@ public class MenusController : ControllerBase
                 ? _idEncryption.Decrypt(request.ParentMenuItemId)
                 : null;
 
+        Guid? workspaceId =
+            request.WorkspaceId != null ? _idEncryption.Decrypt(request.WorkspaceId) : null;
+
         var command = new CreateMenuItemCommand(
             request.Slug,
             request.NameEn,
@@ -132,6 +136,7 @@ public class MenusController : ControllerBase
             request.Resource,
             request.TenantScopeJson,
             request.FeatureFlag,
+            workspaceId,
             request.RequiresTenantContext
         );
 
@@ -168,6 +173,9 @@ public class MenusController : ControllerBase
                 ? _idEncryption.Decrypt(request.ParentMenuItemId)
                 : null;
 
+        Guid? workspaceId =
+            request.WorkspaceId != null ? _idEncryption.Decrypt(request.WorkspaceId) : null;
+
         var command = new UpdateMenuItemCommand(
             decryptedId,
             request.Slug,
@@ -181,6 +189,7 @@ public class MenusController : ControllerBase
             request.TenantScopeJson,
             request.FeatureFlag,
             request.IsActive,
+            workspaceId,
             request.RequiresTenantContext
         );
 

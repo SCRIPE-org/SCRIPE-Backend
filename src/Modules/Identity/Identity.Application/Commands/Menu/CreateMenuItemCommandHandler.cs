@@ -49,8 +49,10 @@ public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuIte
             Resource = request.Resource,
             TenantScopeJson = request.TenantScopeJson,
             FeatureFlag = request.FeatureFlag,
+            WorkspaceId = request.WorkspaceId,
             RequiresTenantContext = request.RequiresTenantContext,
             IsActive = true,
+            IsSystem = false, // Admin-created items are not system items
             CreatedAt = DateTime.UtcNow,
         };
 

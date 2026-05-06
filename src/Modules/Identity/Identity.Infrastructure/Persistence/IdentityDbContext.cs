@@ -38,6 +38,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<TenantPermission> TenantPermissions => Set<TenantPermission>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();

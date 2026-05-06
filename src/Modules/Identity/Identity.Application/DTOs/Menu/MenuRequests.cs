@@ -16,6 +16,7 @@ public sealed record CreateMenuItemRequest(
     [MaxLength(100)] string? Resource,
     [MaxLength(2000)] string? TenantScopeJson,
     [MaxLength(100)] string? FeatureFlag,
+    string? WorkspaceId = null,
     bool RequiresTenantContext = false
 );
 
@@ -34,6 +35,7 @@ public sealed record UpdateMenuItemRequest(
     [MaxLength(2000)] string? TenantScopeJson,
     [MaxLength(100)] string? FeatureFlag,
     bool IsActive,
+    string? WorkspaceId = null,
     bool RequiresTenantContext = false
 );
 

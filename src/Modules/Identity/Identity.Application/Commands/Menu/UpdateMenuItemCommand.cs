@@ -19,6 +19,7 @@ public sealed record UpdateMenuItemCommand(
     string? TenantScopeJson,
     string? FeatureFlag,
     bool IsActive,
+    Guid? WorkspaceId = null,
     bool RequiresTenantContext = false
 ) : ICommand, IInvalidatesCache
 {

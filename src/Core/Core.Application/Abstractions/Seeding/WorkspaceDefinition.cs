@@ -1,0 +1,29 @@
+namespace Core.Application.Abstractions.Seeding;
+
+/// <summary>
+/// Declares a workspace that a module wants to register or contribute to.
+/// Workspaces are the top-level navigation contexts in the Nexus layout
+/// (e.g. "Admin Console", "CRM", "HRMS", "ERP").
+///
+/// Multiple providers can share the same Key. The WorkspaceSeeder de-duplicates
+/// by Key so registering "admin" from both Identity and Compliance is safe.
+///
+/// Color is expressed as OKLCH components for perceptually uniform theming.
+/// The frontend maps (Hue, Chroma) → CSS custom properties per workspace.
+/// </summary>
+/// <param name="Key">Stable lowercase identifier (e.g. "admin", "crm", "hrms"). Never change once deployed.</param>
+/// <param name="NameEn">English workspace title (e.g. "Admin Console").</param>
+/// <param name="NameAr">Arabic workspace title (e.g. "لوحة التحكم").</param>
+/// <param name="Icon">Lucide icon name for the primary rail button (e.g. "Shield", "Users").</param>
+/// <param name="SortOrder">Display order in the primary rail (lower = higher).</param>
+/// <param name="ColorHue">OKLCH hue angle 0-360. Admin=270(violet), CRM=280, HRMS=160(emerald), ERP=240(sapphire).</param>
+/// <param name="ColorChroma">OKLCH chroma 0.0-0.4. Controls color saturation. Default ~0.18.</param>
+public sealed record WorkspaceDefinition(
+    string Key,
+    string NameEn,
+    string NameAr,
+    string? Icon = null,
+    int SortOrder = 0,
+    int? ColorHue = null,
+    double? ColorChroma = null
+);

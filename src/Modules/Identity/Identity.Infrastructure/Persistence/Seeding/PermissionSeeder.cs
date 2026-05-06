@@ -1,3 +1,4 @@
+using Core.Application.Abstractions.Seeding;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -5,25 +6,74 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Smart permission seeder — syncs permission definitions on every startup.
-/// • New permissions in code → inserted into DB + assigned to SYSTEM_SUPER_ADMIN
-/// • Deleted permissions from DB → re-inserted
-/// • Existing permissions → descriptions/names/category updated if changed
-/// Natural key: Resource + Action (unique pair)
+/// Smart permission seeder â€” syncs permission definitions on every startup.
+///
+/// NEW (provider-based): Collects definitions from all IModulePermissionProvider
+/// registrations discovered via DI. Each module owns its own permissions.
+/// â€¢ New permissions â†’ inserted + assigned to SYSTEM_SUPER_ADMIN
+/// â€¢ Changed metadata â†’ updated (descriptions, names, category)
+/// â€¢ Natural key: Resource + Action (globally unique pair)
+///
+/// LEGACY FALLBACK: SyncAsync(context, logger, ct) uses GetIdentityDefinitions()
+/// directly, and is kept for backward-compatibility during the migration period.
 /// </summary>
 public static class PermissionSeeder
 {
     /// <summary>
-    /// Sync all defined permissions with the database.
-    /// Returns the full list of permissions for downstream use (role assignment).
+    /// NEW: Provider-aware sync â€” aggregates definitions from all registered
+    /// IModulePermissionProvider instances (auto-discovered from DI).
+    /// This is the recommended path for all new modules.
+    /// </summary>
+    public static async Task<List<Permission>> SyncFromProvidersAsync(
+        IdentityDbContext context,
+        IEnumerable<IModulePermissionProvider> providers,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        // Flatten all provider definitions into a unified list.
+        // Duplicate resource+action keys are rejected â€” each module must own unique resources.
+        var definitions = providers
+            .SelectMany(p =>
+                p.GetPermissions().Select(d => new PermissionDef(
+                    d.Resource, d.Action,
+                    d.DescriptionEn, d.DescriptionAr,
+                    d.Category ?? string.Empty,
+                    d.NameEn, d.NameAr,
+                    d.RequiredModule ?? p.ModuleName,
+                    d.RequiredFeature
+                ))
+            )
+            .ToList();
+
+        logger.LogDebug(
+            "Permission sync: {Count} definitions collected from {Providers} providers",
+            definitions.Count,
+            providers.Count()
+        );
+
+        return await SyncDefinitionsAsync(context, definitions, logger, ct);
+    }
+
+    /// <summary>
+    /// LEGACY: Sync using the built-in Identity GetIdentityDefinitions() list.
+    /// Kept for backward-compatibility. The DatabaseSeeder will call
+    /// SyncFromProvidersAsync once all modules have registered providers.
     /// </summary>
     public static async Task<List<Permission>> SyncAsync(
         IdentityDbContext context,
         ILogger logger,
         CancellationToken ct
+    ) => await SyncDefinitionsAsync(context, GetIdentityDefinitions(), logger, ct);
+
+    // â”€â”€ Shared sync engine â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    private static async Task<List<Permission>> SyncDefinitionsAsync(
+        IdentityDbContext context,
+        List<PermissionDef> definitions,
+        ILogger logger,
+        CancellationToken ct
     )
     {
-        var definitions = GetDefinitions();
         var existingPermissions = await context.Permissions.ToListAsync(ct);
 
         // Build lookup by natural key (resource.action)
@@ -42,7 +92,7 @@ public static class PermissionSeeder
 
             if (existingByKey.TryGetValue(key, out var existing))
             {
-                // ── EXISTS — update metadata if changed ──
+                // â”€â”€ EXISTS â€” update metadata if changed â”€â”€
                 var changed = false;
 
                 if (existing.DescriptionEn != def.DescriptionEn)
@@ -87,7 +137,7 @@ public static class PermissionSeeder
             }
             else
             {
-                // ── MISSING — insert new permission ──
+                // â”€â”€ MISSING â€” insert new permission â”€â”€
                 var perm = new Permission
                 {
                     Id = Guid.NewGuid(),
@@ -131,17 +181,22 @@ public static class PermissionSeeder
         return allPermissions;
     }
 
-    // ═══════════════════════════════════════════════════════════
-    //  PERMISSION DEFINITIONS — single source of truth
-    //  To add a new permission: just add a new entry here.
-    //  It will be auto-seeded and assigned to SYSTEM_SUPER_ADMIN
-    //  on next application startup.
-    // ═══════════════════════════════════════════════════════════
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    //  IDENTITY PERMISSION DEFINITIONS â€” owned by this module.
+    //  To add a permission: add a P(...) entry below.
+    //  Future modules register their own via IModulePermissionProvider.
+    //  The CLI (nexora new-module) now generates a PermissionProvider.cs
+    //  instead of appending to this file.
+    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-    public static List<PermissionDef> GetDefinitions() =>
+    /// <summary>
+    /// Returns all Identity-module-owned permission definitions.
+    /// Called by IdentityPermissionProvider and the legacy SyncAsync fallback.
+    /// </summary>
+    public static List<PermissionDef> GetIdentityDefinitions() =>
         new()
         {
-            // ═══ ADMIN MANAGEMENT (12 permissions) ═══
+            // â•â•â• ADMIN MANAGEMENT (12 permissions) â•â•â•
             P(
                 "admins",
                 "view",
@@ -262,7 +317,7 @@ public static class PermissionSeeder
                 "نقل مشرف",
                 requiredFeature: "Identity.Admins.Transfer.Enabled"
             ),
-            // ═══ ROLE MANAGEMENT (6 permissions) ═══
+            // â•â•â• ROLE MANAGEMENT (6 permissions) â•â•â•
             P(
                 "roles",
                 "view",
@@ -323,7 +378,7 @@ public static class PermissionSeeder
                 "نسخ دور",
                 requiredFeature: "Identity.Roles.Clone.Enabled"
             ),
-            // ═══ USER GROUP MANAGEMENT (4 permissions) ═══
+            // â•â•â• USER GROUP MANAGEMENT (4 permissions) â•â•â•
             P(
                 "user_groups",
                 "view",
@@ -364,7 +419,7 @@ public static class PermissionSeeder
                 "حذف مجموعة المستخدمين",
                 requiredFeature: "Identity.UserGroups.Enabled"
             ),
-            // ═══ PERMISSION MANAGEMENT (1 permission) ═══
+            // â•â•â• PERMISSION MANAGEMENT (1 permission) â•â•â•
             P(
                 "permissions",
                 "view",
@@ -375,7 +430,7 @@ public static class PermissionSeeder
                 "عرض الصلاحيات",
                 requiredFeature: "Identity.Roles.Enabled"
             ),
-            // ═══ TENANT MANAGEMENT (12 permissions) ═══
+            // â•â•â• TENANT MANAGEMENT (12 permissions) â•â•â•
             P(
                 "tenants",
                 "view",
@@ -496,7 +551,7 @@ public static class PermissionSeeder
                 "إدارة الإعدادات",
                 requiredFeature: "Tenancy.Settings.Enabled"
             ),
-            // ═══ MENU MANAGEMENT (7 permissions) ═══
+            // â•â•â• MENU MANAGEMENT (7 permissions) â•â•â•
             P(
                 "menus",
                 "view",
@@ -567,7 +622,7 @@ public static class PermissionSeeder
                 "تخصيص قائمة المستأجر",
                 requiredFeature: "Identity.MenuCustomization.Enabled"
             ),
-            // ═══ AUDIT MANAGEMENT (4 permissions) ═══
+            // â•â•â• AUDIT MANAGEMENT (4 permissions) â•â•â•
             P(
                 "audit",
                 "view",
@@ -608,7 +663,7 @@ public static class PermissionSeeder
                 "تصدير تدقيق PDF",
                 requiredFeature: "Identity.Audit.Export.Enabled"
             ),
-            // ═══ DASHBOARD (2 permissions) ═══
+            // â•â•â• DASHBOARD (2 permissions) â•â•â•
             P(
                 "dashboard",
                 "view",
@@ -629,7 +684,7 @@ public static class PermissionSeeder
                 "عرض لوحة التحكم الشاملة",
                 requiredFeature: "Identity.Dashboard.ExportReports.Enabled"
             ),
-            // ═══ SECURITY MONITORING (2 permissions) ═══
+            // â•â•â• SECURITY MONITORING (2 permissions) â•â•â•
             P(
                 "security",
                 "view",
@@ -650,7 +705,7 @@ public static class PermissionSeeder
                 "إدارة إعدادات الأمان",
                 requiredFeature: "Identity.SecurityPage.Enabled"
             ),
-            // ═══ ANALYTICS (3 permissions) ═══
+            // â•â•â• ANALYTICS (3 permissions) â•â•â•
             P(
                 "analytics",
                 "view",
@@ -681,12 +736,12 @@ public static class PermissionSeeder
                 "تصدير التحليلات",
                 requiredFeature: "Identity.Dashboard.ExportReports.Enabled"
             ),
-            // ═══ SYSTEM MANAGEMENT (2 permissions) ═══
+            // â•â•â• SYSTEM MANAGEMENT (2 permissions) â•â•â•
             P(
                 "system",
                 "impersonate",
                 "Gain emergency access to the system as a super administrator.",
-                "الحصول على وصول طارئ للنظام بصفتك مدير النظام الاعلى.",
+                "الحصول على وصول طارئ للنظام بصفتك مدير النظام الأعلى.",
                 "System Management",
                 "System Impersonation",
                 "انتحال صفة النظام",
@@ -702,7 +757,7 @@ public static class PermissionSeeder
                 "إعدادات النظام",
                 requiredFeature: "Tenancy.Settings.Enabled"
             ),
-            // ═══ TENANT SETTINGS (2 permissions) ═══
+            // â•â•â• TENANT SETTINGS (2 permissions) â•â•â•
             P(
                 "tenant_settings",
                 "view",
@@ -723,7 +778,7 @@ public static class PermissionSeeder
                 "تعديل إعدادات المستأجر",
                 requiredFeature: "Tenancy.Settings.Enabled"
             ),
-            // ═══ RECYCLE BIN (2 permissions) ═══
+            // â•â•â• RECYCLE BIN (2 permissions) â•â•â•
             P(
                 "recycle_bin",
                 "view",
@@ -744,7 +799,7 @@ public static class PermissionSeeder
                 "استعادة العناصر المحذوفة",
                 requiredFeature: "Identity.RecycleBin.Enabled"
             ),
-            // ═══ NOTIFICATION MANAGEMENT (4 permissions) ═══
+            // â•â•â• NOTIFICATION MANAGEMENT (4 permissions) â•â•â•
             P(
                 "notifications",
                 "view",
@@ -789,7 +844,7 @@ public static class PermissionSeeder
                 "Communication",
                 requiredFeature: "Communication.Notifications.Enabled"
             ),
-            // ═══ MESSAGE TEMPLATES (4 permissions) ═══
+            // â•â•â• MESSAGE TEMPLATES (4 permissions) â•â•â•
             P(
                 "message-templates",
                 "view",
@@ -834,7 +889,7 @@ public static class PermissionSeeder
                 "Communication",
                 requiredFeature: "Communication.EmailTemplates.Enabled"
             ),
-            // ═══ MANUAL EMAILS (2 permissions) ═══
+            // â•â•â• MANUAL EMAILS (2 permissions) â•â•â•
             P(
                 "emails",
                 "view",
@@ -850,14 +905,14 @@ public static class PermissionSeeder
                 "emails",
                 "create",
                 "Compose and send manual emails to admins or users.",
-                "تأليف وإرسال رسائل بريد إلكتروني يدويًا للمشرفين أو المستخدمين.",
+                "تأليف وإرسال رسائل بريد إلكتروني يدوياً للمشرفين أو المستخدمين.",
                 "Messaging",
                 "Send Email",
                 "إرسال بريد إلكتروني",
                 "Communication",
                 requiredFeature: "Communication.ManualEmails.Enabled"
             ),
-            // ═══ WEBHOOK MANAGEMENT (4 permissions) ═══
+            // â•â•â• WEBHOOK MANAGEMENT (4 permissions) â•â•â•
             P(
                 "webhooks",
                 "view",
@@ -901,1113 +956,6 @@ public static class PermissionSeeder
                 "حذف ويب هوك",
                 "Communication",
                 requiredFeature: "Communication.Webhooks.Enabled"
-            ),
-            // ═══ FEATURE MANAGEMENT (4 permissions) ═══
-            P(
-                "features",
-                "view",
-                "View the list of features and their basic information.",
-                "عرض قائمة Features ومعلوماتهم الأساسية.",
-                "Feature Management",
-                "View Features",
-                "عرض Features",
-                "Entitlements",
-                requiredFeature: "Entitlements.Features.Enabled"
-            ),
-            P(
-                "features",
-                "create",
-                "Create new feature records.",
-                "إنشاء سجلات Feature جديدة.",
-                "Feature Management",
-                "Create Feature",
-                "إنشاء Feature",
-                "Entitlements",
-                requiredFeature: "Entitlements.Features.Enabled"
-            ),
-            P(
-                "features",
-                "update",
-                "Modify existing feature details.",
-                "تعديل تفاصيل Feature الحالي.",
-                "Feature Management",
-                "Update Feature",
-                "تعديل Feature",
-                "Entitlements",
-                requiredFeature: "Entitlements.Features.Enabled"
-            ),
-            P(
-                "features",
-                "delete",
-                "Delete a feature record (soft delete).",
-                "حذف سجل Feature (حذف مؤقت).",
-                "Feature Management",
-                "Delete Feature",
-                "حذف Feature",
-                "Entitlements",
-                requiredFeature: "Entitlements.Features.Enabled"
-            ),
-            // ═══ EDITION MANAGEMENT (5 permissions) ═══
-            P(
-                "editions",
-                "view",
-                "View the list of editions and their feature configurations.",
-                "عرض قائمة الإصدارات وتكويناتها.",
-                "Edition Management",
-                "View Editions",
-                "عرض الإصدارات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            P(
-                "editions",
-                "create",
-                "Create new editions with feature bundles.",
-                "إنشاء إصدارات جديدة مع حزم الميزات.",
-                "Edition Management",
-                "Create Edition",
-                "إنشاء إصدار",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            P(
-                "editions",
-                "update",
-                "Modify edition details and feature values.",
-                "تعديل تفاصيل الإصدار وقيم الميزات.",
-                "Edition Management",
-                "Update Edition",
-                "تعديل إصدار",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            P(
-                "editions",
-                "delete",
-                "Delete an edition (soft delete).",
-                "حذف إصدار (حذف مؤقت).",
-                "Edition Management",
-                "Delete Edition",
-                "حذف إصدار",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            P(
-                "editions",
-                "assign",
-                "Assign an edition to a tenant subscription.",
-                "تعيين إصدار لاشتراك مستأجر.",
-                "Edition Management",
-                "Assign Edition",
-                "تعيين إصدار",
-                "Entitlements",
-                requiredFeature: "Entitlements.Subscriptions.Enabled"
-            ),
-            // ═══ FEATURE OVERRIDE MANAGEMENT (2 permissions) ═══
-            P(
-                "features",
-                "override",
-                "Set or remove per-tenant feature overrides (custom deals).",
-                "تعيين أو إزالة تجاوزات الميزات لكل مستأجر (صفقات مخصصة).",
-                "Feature Management",
-                "Override Features",
-                "تجاوز الميزات",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantOverrides.Enabled"
-            ),
-            P(
-                "features",
-                "resolve",
-                "View resolved (effective) feature values for a tenant.",
-                "عرض قيم الميزات الفعلية (المحسوبة) للمستأجر.",
-                "Feature Management",
-                "Resolve Features",
-                "حساب الميزات",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantOverrides.Enabled"
-            ),
-            // ═══ BUNDLE MANAGEMENT (5 permissions) ═══
-            P(
-                "bundles",
-                "view",
-                "View the list of permission bundles.",
-                "عرض قائمة حزم الصلاحيات.",
-                "Bundle Management",
-                "View Bundles",
-                "عرض الحزم",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            P(
-                "bundles",
-                "view_details",
-                "View detailed permission and feature rules of a bundle.",
-                "عرض قواعد الصلاحيات والميزات التفصيلية لحزمة.",
-                "Bundle Management",
-                "View Bundle Details",
-                "عرض تفاصيل الحزمة",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            P(
-                "bundles",
-                "create",
-                "Create a new permission bundle with grant/deny rules.",
-                "إنشاء حزمة صلاحيات جديدة مع قواعد منح/رفض.",
-                "Bundle Management",
-                "Create Bundle",
-                "إنشاء حزمة",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            P(
-                "bundles",
-                "update",
-                "Modify an existing bundle's rules and settings.",
-                "تعديل قواعد وإعدادات حزمة موجودة.",
-                "Bundle Management",
-                "Update Bundle",
-                "تعديل الحزمة",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            P(
-                "bundles",
-                "delete",
-                "Soft-delete a permission bundle.",
-                "حذف حزمة الصلاحيات.",
-                "Bundle Management",
-                "Delete Bundle",
-                "حذف الحزمة",
-                "Entitlements",
-                requiredFeature: "Entitlements.Editions.Enabled"
-            ),
-            // ═══ SUBSCRIPTION MANAGEMENT (2 permissions) ═══
-            P(
-                "subscriptions",
-                "view",
-                "View all tenant subscriptions, pricing, and MRR overview.",
-                "عرض جميع اشتراكات المستأجرين والتسعير ونظرة عامة على الإيرادات الشهرية.",
-                "Subscription Management",
-                "View Subscriptions",
-                "عرض الاشتراكات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Subscriptions.Enabled"
-            ),
-            P(
-                "subscriptions",
-                "assign",
-                "Assign, change, renew, suspend, or cancel tenant subscriptions.",
-                "تعيين أو تغيير أو تجديد أو تعليق أو إلغاء اشتراكات المستأجرين.",
-                "Subscription Management",
-                "Manage Subscriptions",
-                "إدارة الاشتراكات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Subscriptions.Enabled"
-            ),
-            // ═══ IDENTITY PROVIDER MANAGEMENT (4 permissions) ═══
-            P(
-                "identity_providers",
-                "view",
-                "View configured external identity providers (OIDC, OAuth2, SAML).",
-                "عرض موفري الهوية الخارجيين المكونين (OIDC, OAuth2, SAML).",
-                "Identity Provider Management",
-                "View Identity Providers",
-                "عرض موفري الهوية",
-                requiredFeature: "Identity.IdentityProviders.Enabled"
-            ),
-            P(
-                "identity_providers",
-                "create",
-                "Configure a new external identity provider for SSO login.",
-                "تكوين موفر هوية خارجي جديد لتسجيل الدخول الأحادي.",
-                "Identity Provider Management",
-                "Create Identity Provider",
-                "إنشاء موفر هوية",
-                requiredFeature: "Identity.IdentityProviders.Enabled"
-            ),
-            P(
-                "identity_providers",
-                "update",
-                "Modify identity provider configuration, claim mappings, and branding.",
-                "تعديل تكوين موفر الهوية وتعيينات المطالبات والعلامة التجارية.",
-                "Identity Provider Management",
-                "Update Identity Provider",
-                "تعديل موفر الهوية",
-                requiredFeature: "Identity.IdentityProviders.Enabled"
-            ),
-            P(
-                "identity_providers",
-                "delete",
-                "Remove an identity provider configuration from the system.",
-                "إزالة تكوين موفر هوية من النظام.",
-                "Identity Provider Management",
-                "Delete Identity Provider",
-                "حذف موفر الهوية",
-                requiredFeature: "Identity.IdentityProviders.Enabled"
-            ),
-            // ═══ OAUTH APPLICATION MANAGEMENT (4 permissions) ═══
-            P(
-                "oauth_apps",
-                "view",
-                "View registered third-party OAuth applications (OIDC Server clients).",
-                "عرض تطبيقات OAuth المسجلة من أطراف ثالثة (عملاء خادم OIDC).",
-                "OAuth Application Management",
-                "View OAuth Apps",
-                "عرض تطبيقات OAuth",
-                requiredFeature: "Identity.OAuthApps.Enabled"
-            ),
-            P(
-                "oauth_apps",
-                "create",
-                "Register a new third-party application to authenticate via NEXORA.",
-                "تسجيل تطبيق جديد من طرف ثالث للمصادقة عبر NEXORA.",
-                "OAuth Application Management",
-                "Create OAuth App",
-                "إنشاء تطبيق OAuth",
-                requiredFeature: "Identity.OAuthApps.Enabled"
-            ),
-            P(
-                "oauth_apps",
-                "update",
-                "Modify OAuth application settings, redirect URIs, and secret regeneration.",
-                "تعديل إعدادات تطبيق OAuth وعناوين URI للتحويل وإعادة إنشاء المفتاح السري.",
-                "OAuth Application Management",
-                "Update OAuth App",
-                "تعديل تطبيق OAuth",
-                requiredFeature: "Identity.OAuthApps.Enabled"
-            ),
-            P(
-                "oauth_apps",
-                "delete",
-                "Remove a registered OAuth application.",
-                "إزالة تطبيق OAuth مسجل.",
-                "OAuth Application Management",
-                "Delete OAuth App",
-                "حذف تطبيق OAuth",
-                requiredFeature: "Identity.OAuthApps.Enabled"
-            ),
-
-            // ═══ THEME MANAGEMENT (4 permissions) ═══
-            P(
-                "themes",
-                "view",
-                "Browse and view the theme marketplace and manage themes.",
-                "تصفح وعرض سوق السمات وإدارة السمات.",
-                "Theme Management",
-                "View Themes",
-                "عرض السمات",
-                requiredFeature: "Identity.ThemeMarketplace.Enabled"
-            ),
-            P(
-                "themes",
-                "create",
-                "Create new marketplace themes.",
-                "إنشاء سمات جديدة في السوق.",
-                "Theme Management",
-                "Create Theme",
-                "إنشاء سمة",
-                requiredFeature: "Identity.ThemeMarketplace.Enabled"
-            ),
-            P(
-                "themes",
-                "update",
-                "Modify existing marketplace themes, deprecate, reorder.",
-                "تعديل السمات الموجودة في السوق وإيقافها وإعادة ترتيبها.",
-                "Theme Management",
-                "Update Theme",
-                "تعديل سمة",
-                requiredFeature: "Identity.ThemeMarketplace.Enabled"
-            ),
-            P(
-                "themes",
-                "delete",
-                "Delete marketplace themes (soft delete).",
-                "حذف السمات من السوق (حذف مؤقت).",
-                "Theme Management",
-                "Delete Theme",
-                "حذف سمة",
-                requiredFeature: "Identity.ThemeMarketplace.Enabled"
-            ),
-            // ═══ DASHBOARD BUILDER (7 permissions) ═══
-            P(
-                "settings",
-                "dashboard_builder.view",
-                "View the Dashboard Builder in the Customizer Studio to inspect current dashboard settings.",
-                "عرض منشئ لوحة التحكم في استوديو التخصيص لمراجعة إعدادات لوحة التحكم الحالية.",
-                "Dashboard Builder",
-                "View Dashboard Builder",
-                "عرض منشئ لوحة التحكم",
-                requiredFeature: "Identity.DashboardBuilder.Enabled"
-            ),
-            P(
-                "settings",
-                "dashboard_builder.update",
-                "Modify dashboard theme settings including colors, layouts, component styles, and behavior toggles.",
-                "تعديل إعدادات سمة لوحة التحكم بما في ذلك الألوان والتخطيطات وأنماط المكونات ومفاتيح السلوك.",
-                "Dashboard Builder",
-                "Update Dashboard Settings",
-                "تعديل إعدادات لوحة التحكم",
-                requiredFeature: "Identity.DashboardBuilder.Enabled"
-            ),
-            P(
-                "settings",
-                "dashboard_builder.publish",
-                "Publish draft dashboard settings to live, applying them as tenant defaults for all admins.",
-                "نشر مسودة إعدادات لوحة التحكم للعرض المباشر وتطبيقها كإعدادات افتراضية للمستأجر لجميع المشرفين.",
-                "Dashboard Builder",
-                "Publish Dashboard Settings",
-                "نشر إعدادات لوحة التحكم",
-                requiredFeature: "Identity.DashboardBuilder.Enabled"
-            ),
-            P(
-                "settings",
-                "dashboard_builder.admin_override",
-                "Configure which dashboard settings individual admins can override via AllowAdminThemeOverride and path whitelists.",
-                "تكوين إعدادات لوحة التحكم التي يمكن للمشرفين الأفراد تجاوزها عبر السماح بتجاوز سمة المشرف وقوائم المسارات المسموح بها.",
-                "Dashboard Builder",
-                "Configure Admin Overrides",
-                "تكوين تجاوزات المشرفين",
-                requiredFeature: "Identity.DashboardBuilder.AdminOverride.Enabled"
-            ),
-            P(
-                "settings",
-                "dashboard_builder.presets",
-                "Browse and apply dashboard presets from the preset gallery.",
-                "تصفح وتطبيق إعدادات لوحة التحكم المسبقة من معرض الإعدادات المسبقة.",
-                "Dashboard Builder",
-                "Use Dashboard Presets",
-                "استخدام الإعدادات المسبقة",
-                requiredFeature: "Identity.DashboardBuilder.Presets.Enabled"
-            ),
-            P(
-                "settings",
-                "dashboard_builder.save_presets",
-                "Save the current dashboard configuration as a reusable custom preset.",
-                "حفظ تكوين لوحة التحكم الحالي كإعداد مسبق مخصص قابل لإعادة الاستخدام.",
-                "Dashboard Builder",
-                "Save Custom Presets",
-                "حفظ الإعدادات المسبقة المخصصة",
-                requiredFeature: "Identity.DashboardBuilder.Presets.Enabled"
-            ),
-            P(
-                "settings",
-                "dashboard_builder.export",
-                "Export dashboard settings as JSON and import external configurations.",
-                "تصدير إعدادات لوحة التحكم بصيغة JSON واستيراد تكوينات خارجية.",
-                "Dashboard Builder",
-                "Export/Import Settings",
-                "تصدير/استيراد الإعدادات",
-                requiredFeature: "Identity.DashboardBuilder.ExportImport.Enabled"
-            ),
-
-            // ═══ USER MANAGEMENT (4 permissions) ═══
-            P(
-                "users",
-                "view",
-                "View list of client/end users and their profile information.",
-                "عرض قائمة المستخدمين النهائيين ومعلومات ملفاتهم الشخصية.",
-                "User Management",
-                "View Users",
-                "عرض المستخدمين",
-                requiredFeature: "Identity.Users.Enabled"
-            ),
-            P(
-                "users",
-                "update",
-                "Modify client user profile details and status.",
-                "تعديل تفاصيل وحالة الملف الشخصي للمستخدم.",
-                "User Management",
-                "Update Users",
-                "تعديل المستخدمين",
-                requiredFeature: "Identity.Users.Enabled"
-            ),
-            P(
-                "users",
-                "delete",
-                "Soft-delete client user accounts.",
-                "حذف حسابات المستخدمين مؤقتاً.",
-                "User Management",
-                "Delete Users",
-                "حذف المستخدمين",
-                requiredFeature: "Identity.Users.Enabled"
-            ),
-            P(
-                "users",
-                "unlock",
-                "Unlock locked client user accounts after failed login attempts.",
-                "فتح حسابات المستخدمين المغلقة بعد محاولات تسجيل دخول فاشلة.",
-                "User Management",
-                "Unlock Users",
-                "فتح حسابات المستخدمين",
-                requiredFeature: "Identity.Users.Enabled"
-            ),
-            // ═══ BILLING MANAGEMENT (4 permissions) ═══
-            P(
-                "invoices",
-                "view",
-                "View invoices and billing history for tenants.",
-                "عرض الفواتير وسجل الفوترة للمستأجرين.",
-                "Billing Management",
-                "View Invoices",
-                "عرض الفواتير",
-                "Entitlements",
-                requiredFeature: "Entitlements.Billing.Enabled"
-            ),
-            P(
-                "invoices",
-                "export",
-                "Export invoices as PDF or CSV for accounting purposes.",
-                "تصدير الفواتير بصيغة PDF أو CSV لأغراض المحاسبة.",
-                "Billing Management",
-                "Export Invoices",
-                "تصدير الفواتير",
-                "Entitlements",
-                requiredFeature: "Entitlements.Billing.Export.Enabled"
-            ),
-            P(
-                "transactions",
-                "view",
-                "View payment transaction history and gateway details.",
-                "عرض سجل معاملات الدفع وتفاصيل بوابة الدفع.",
-                "Billing Management",
-                "View Transactions",
-                "عرض المعاملات المالية",
-                "Entitlements",
-                requiredFeature: "Entitlements.Billing.Enabled"
-            ),
-            P(
-                "billing",
-                "manage",
-                "Manage billing settings, generate payment links, and issue manual invoices.",
-                "إدارة إعدادات الفوترة وإنشاء روابط الدفع وإصدار الفواتير اليدوية.",
-                "Billing Management",
-                "Manage Billing",
-                "إدارة الفوترة",
-                "Entitlements",
-                requiredFeature: "Entitlements.Billing.Enabled"
-            ),
-            P(
-                "invoices",
-                "manage",
-                "Download, send, or manage tenant invoices.",
-                "تنزيل أو إرسال أو إدارة فواتير المستأجر.",
-                "Billing Management",
-                "Manage Invoices",
-                "إدارة الفواتير",
-                "Entitlements",
-                requiredFeature: "Entitlements.Billing.Enabled"
-            ),
-            P(
-                "payment_gateways",
-                "manage",
-                "View and manage payment gateway configurations and statuses.",
-                "عرض وإدارة تكوينات وحالات بوابات الدفع.",
-                "Billing Management",
-                "Manage Payment Gateways",
-                "إدارة بوابات الدفع",
-                "Entitlements",
-                requiredFeature: "Entitlements.Billing.Enabled"
-            ),
-            // ═══ TIER 2: TENANT PLAN MANAGEMENT (4 permissions) ═══
-            P(
-                "tenant_plans",
-                "view",
-                "View the plans a tenant has defined for their end-users.",
-                "عرض الخطط التي حددها المستأجر لمستخدميه النهائيين.",
-                "User Subscription Management",
-                "View Tenant Plans",
-                "عرض خطط المستأجر",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_plans",
-                "create",
-                "Create new subscription plans for a tenant's end-users.",
-                "إنشاء خطط اشتراك جديدة للمستخدمين النهائيين للمستأجر.",
-                "User Subscription Management",
-                "Create Tenant Plan",
-                "إنشاء خطة مستأجر",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_plans",
-                "update",
-                "Modify or deactivate an existing tenant subscription plan.",
-                "تعديل أو إلغاء تفعيل خطة اشتراك مستأجر موجودة.",
-                "User Subscription Management",
-                "Update Tenant Plan",
-                "تعديل خطة مستأجر",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_plans",
-                "delete",
-                "Delete a tenant subscription plan (blocked if subscribers exist).",
-                "حذف خطة اشتراك مستأجر (محظور إذا كان هناك مشتركون).",
-                "User Subscription Management",
-                "Delete Tenant Plan",
-                "حذف خطة مستأجر",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            // ═══ TIER 2: USER SUBSCRIPTION MANAGEMENT (4 permissions) ═══
-            P(
-                "user_subscriptions",
-                "view",
-                "View the list of users subscribed to tenant plans.",
-                "عرض قائمة المستخدمين المشتركين في خطط المستأجر.",
-                "User Subscription Management",
-                "View User Subscriptions",
-                "عرض اشتراكات المستخدمين",
-                "Entitlements",
-                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
-            ),
-            P(
-                "user_subscriptions",
-                "create",
-                "Assign a user to a tenant subscription plan.",
-                "تعيين مستخدم إلى خطة اشتراك مستأجر.",
-                "User Subscription Management",
-                "Assign User Subscription",
-                "تعيين اشتراك مستخدم",
-                "Entitlements",
-                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
-            ),
-            P(
-                "user_subscriptions",
-                "update",
-                "Cancel or renew a user's subscription to a tenant plan.",
-                "إلغاء أو تجديد اشتراك مستخدم في خطة مستأجر.",
-                "User Subscription Management",
-                "Manage User Subscription",
-                "إدارة اشتراك مستخدم",
-                "Entitlements",
-                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
-            ),
-            P(
-                "user_subscriptions",
-                "delete",
-                "Hard-remove a user subscription record (use cancel for soft lifecycle management).",
-                "حذف سجل اشتراك مستخدم بشكل دائم (استخدم الإلغاء لإدارة دورة الحياة).",
-                "User Subscription Management",
-                "Delete User Subscription",
-                "حذف اشتراك مستخدم",
-                "Entitlements",
-                requiredFeature: "Entitlements.UserSubscriptions.Enabled"
-            ),
-            // ═══ TIER 2: TENANT FEATURE DEFINITIONS (4 permissions) ═══
-            P(
-                "tenant_feature_definitions",
-                "view",
-                "View the feature definition catalog that tenants use to configure their plans.",
-                "عرض كتالوج تعريفات الميزات الذي يستخدمه المستأجرون لتكوين خططهم.",
-                "User Subscription Management",
-                "View Feature Definitions",
-                "عرض تعريفات الميزات",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_feature_definitions",
-                "create",
-                "Create new feature definitions in the tenant's feature catalog.",
-                "إنشاء تعريفات ميزات جديدة في كتالوج ميزات المستأجر.",
-                "User Subscription Management",
-                "Create Feature Definition",
-                "إنشاء تعريف ميزة",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_feature_definitions",
-                "update",
-                "Modify an existing feature definition in the tenant's catalog.",
-                "تعديل تعريف ميزة موجود في كتالوج المستأجر.",
-                "User Subscription Management",
-                "Update Feature Definition",
-                "تعديل تعريف ميزة",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_feature_definitions",
-                "delete",
-                "Delete a feature definition (blocked if assigned to active plans).",
-                "حذف تعريف ميزة (محظور إذا كان مخصصاً لخطط نشطة).",
-                "User Subscription Management",
-                "Delete Feature Definition",
-                "حذف تعريف ميزة",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            // ═══ TIER 2: TENANT PLAN PROMOTIONS (4 permissions) ═══
-            P(
-                "tenant_plan_promotions",
-                "view",
-                "View discount codes and promotional offers linked to tenant plans.",
-                "عرض رموز الخصم والعروض الترويجية المرتبطة بخطط المستأجر.",
-                "User Subscription Management",
-                "View Plan Promotions",
-                "عرض عروض الخطة",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_plan_promotions",
-                "create",
-                "Create new discount codes or promotional offers for tenant plans.",
-                "إنشاء رموز خصم جديدة أو عروض ترويجية لخطط المستأجر.",
-                "User Subscription Management",
-                "Create Plan Promotion",
-                "إنشاء عرض خطة",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_plan_promotions",
-                "update",
-                "Update existing promotional codes, discount values, or expiry dates.",
-                "تحديث رموز الترويج الحالية أو قيم الخصم أو تواريخ الانتهاء.",
-                "User Subscription Management",
-                "Update Plan Promotion",
-                "تعديل عرض خطة",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            P(
-                "tenant_plan_promotions",
-                "delete",
-                "Delete a promotional code from a tenant plan.",
-                "حذف رمز ترويجي من خطة مستأجر.",
-                "User Subscription Management",
-                "Delete Plan Promotion",
-                "حذف عرض خطة",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantPlans.Enabled"
-            ),
-            // ═══ STRIPE CONNECT MANAGEMENT (4 permissions) ═══
-            P(
-                "stripe_connect",
-                "view",
-                "View Stripe Connect accounts, onboarding status, and commission rates for tenants.",
-                "عرض حسابات Stripe Connect وحالة التسجيل ومعدلات العمولة للمستأجرين.",
-                "Stripe Connect",
-                "View Connect Accounts",
-                "عرض حسابات Connect",
-                "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
-            ),
-            P(
-                "stripe_connect",
-                "create",
-                "Create Stripe Connect Express accounts for tenants and initiate onboarding.",
-                "إنشاء حسابات Stripe Connect Express للمستأجرين وبدء عملية التسجيل.",
-                "Stripe Connect",
-                "Create Connect Account",
-                "إنشاء حساب Connect",
-                "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
-            ),
-            P(
-                "stripe_connect",
-                "update",
-                "Update Connect account settings, commission rates, and refresh onboarding links.",
-                "تحديث إعدادات حساب Connect ومعدلات العمولة وتحديث روابط التسجيل.",
-                "Stripe Connect",
-                "Update Connect Account",
-                "تعديل حساب Connect",
-                "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
-            ),
-            P(
-                "stripe_connect",
-                "delete",
-                "Deactivate or remove a Stripe Connect account from a tenant.",
-                "إلغاء تفعيل أو إزالة حساب Stripe Connect من مستأجر.",
-                "Stripe Connect",
-                "Delete Connect Account",
-                "حذف حساب Connect",
-                "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
-            ),
-            // ═══ COMMISSION MANAGEMENT (2 permissions) ═══
-            P(
-                "commissions",
-                "view",
-                "View platform commission dashboard, trends, and per-tenant revenue analytics.",
-                "عرض لوحة تحكم عمولات المنصة والاتجاهات وتحليلات الإيرادات لكل مستأجر.",
-                "Commission Management",
-                "View Commissions",
-                "عرض العمولات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Commissions.Enabled"
-            ),
-            P(
-                "commissions",
-                "export",
-                "Export commission reports and financial data for accounting.",
-                "تصدير تقارير العمولات والبيانات المالية للمحاسبة.",
-                "Commission Management",
-                "Export Commissions",
-                "تصدير العمولات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Commissions.Enabled"
-            ),
-            P(
-                "commissions",
-                "manage",
-                "Retry failed commission invoice charges and manage payment collection.",
-                "إعادة محاولة تحصيل فواتير العمولات الفاشلة وإدارة التحصيل.",
-                "Commission Management",
-                "Manage Commissions",
-                "إدارة العمولات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Commissions.Enabled"
-            ),
-            P(
-                "commissions",
-                "waive",
-                "Waive commission invoices and write off outstanding commission balances.",
-                "التنازل عن فواتير العمولات وشطب أرصدة العمولات المستحقة.",
-                "Commission Management",
-                "Waive Commissions",
-                "التنازل عن العمولات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Commissions.Enabled"
-            ),
-            // ═══ TENANT STRIPE CONNECT SELF-SERVICE (2 permissions) ═══
-            P(
-                "tenant_stripe_connect",
-                "view",
-                "View own Stripe Connect account status and onboarding progress.",
-                "عرض حالة حساب Stripe Connect الخاص وتقدم الإعداد.",
-                "Tenant Stripe Connect",
-                "View Own Connect Account",
-                "عرض حساب Connect الخاص",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantStripeConnect.Enabled"
-            ),
-            P(
-                "tenant_stripe_connect",
-                "manage",
-                "Manage own Stripe Connect account: onboard, refresh onboarding link, and access the Express dashboard.",
-                "إدارة حساب Stripe Connect الخاص: التسجيل وتحديث رابط الإعداد والوصول إلى لوحة تحكم Express.",
-                "Tenant Stripe Connect",
-                "Manage Own Connect Account",
-                "إدارة حساب Connect الخاص",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantStripeConnect.Enabled"
-            ),
-            // ═══ REVENUE ANALYTICS (3 permissions) ═══
-            P(
-                "revenue_analytics",
-                "view",
-                "View revenue analytics: MRR movement, cohort retention, LTV, and forecast dashboards.",
-                "عرض تحليلات الإيرادات: حركة الإيرادات الشهرية والاحتفاظ بالمجموعات والقيمة الدائمة ولوحات التوقعات.",
-                "Revenue Analytics",
-                "View Analytics",
-                "عرض التحليلات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Analytics.Enabled"
-            ),
-            P(
-                "revenue_analytics",
-                "view_health",
-                "View tenant health scores, risk levels, and activity signals.",
-                "عرض درجات صحة المستأجرين ومستويات المخاطر وإشارات النشاط.",
-                "Revenue Analytics",
-                "View Tenant Health",
-                "عرض صحة المستأجرين",
-                "Entitlements",
-                requiredFeature: "Entitlements.Analytics.Enabled"
-            ),
-            P(
-                "revenue_analytics",
-                "manage_reports",
-                "Configure scheduled analytics report preferences and export data.",
-                "تكوين تفضيلات التقارير التحليلية المجدولة وتصدير البيانات.",
-                "Revenue Analytics",
-                "Manage Analytics Reports",
-                "إدارة تقارير التحليلات",
-                "Entitlements",
-                requiredFeature: "Entitlements.Analytics.Enabled"
-            ),
-            // ═══ TENANT PAYMENT GATEWAYS (Tier 2 — tenant self-service gateway config) ═══
-            P(
-                "tenant_payment_gateways",
-                "view",
-                "View own payment gateway configurations and connection status.",
-                "عرض تكوينات بوابات الدفع الخاصة وحالة الاتصال.",
-                "Tenant Payment Gateways",
-                "View Payment Gateways",
-                "عرض بوابات الدفع",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantGateways.Enabled"
-            ),
-            P(
-                "tenant_payment_gateways",
-                "configure",
-                "Add or update payment gateway credentials (Stripe, PayPal, Paymob) for own tenant.",
-                "إضافة أو تحديث بيانات اعتماد بوابة الدفع (Stripe, PayPal, Paymob) للمستأجر الخاص.",
-                "Tenant Payment Gateways",
-                "Configure Gateway",
-                "تكوين بوابة الدفع",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantGateways.Enabled"
-            ),
-            P(
-                "tenant_payment_gateways",
-                "verify",
-                "Test and verify payment gateway connection with live API calls.",
-                "اختبار والتحقق من اتصال بوابة الدفع عبر استدعاءات API المباشرة.",
-                "Tenant Payment Gateways",
-                "Verify Gateway",
-                "التحقق من بوابة الدفع",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantGateways.Enabled"
-            ),
-            P(
-                "tenant_payment_gateways",
-                "remove",
-                "Remove a configured payment gateway and its encrypted credentials from own tenant.",
-                "إزالة بوابة دفع مكونة وبياناتها المشفرة من المستأجر الخاص.",
-                "Tenant Payment Gateways",
-                "Remove Gateway",
-                "إزالة بوابة الدفع",
-                "Entitlements",
-                requiredFeature: "Entitlements.TenantGateways.Enabled"
-            ),
-            // ═══ PLATFORM STRIPE DASHBOARD (system admins only — 1 permission) ═══
-            P(
-                "platform_stripe",
-                "view",
-                "View the platform Stripe account dashboard (balances, transactions, payouts, and Connect summary).",
-                "عرض لوحة تحكم حساب Stripe الخاص بالمنصة (الأرصدة والمعاملات والتحويلات وملخص Connect).",
-                "Platform Stripe",
-                "View Platform Stripe Dashboard",
-                "عرض لوحة تحكم Stripe للمنصة",
-                "Entitlements",
-                requiredFeature: "Entitlements.StripeConnect.Enabled"
-            ),
-            // ═══ COMPLIANCE MODULE PERMISSIONS ═══
-
-            // ── Compliance Dashboard ──
-            P(
-                "compliance_dashboard",
-                "view",
-                "View the compliance overview dashboard with metrics and status.",
-                "عرض لوحة الامتثال العامة بمقاييس الحالة.",
-                "Compliance",
-                "View Compliance Dashboard",
-                "عرض لوحة الامتثال",
-                "Compliance",
-                requiredFeature: "Compliance.Enabled"
-            ),
-            P(
-                "compliance_dashboard",
-                "export",
-                "Export compliance data and reports from the dashboard.",
-                "تصدير بيانات الامتثال والتقارير من لوحة التحكم.",
-                "Compliance",
-                "Export Compliance Data",
-                "تصدير بيانات الامتثال",
-                "Compliance",
-                requiredFeature: "Compliance.Reports.Enabled"
-            ),
-
-            // ── Regulation Profiles ──
-            P(
-                "compliance_regulations",
-                "view",
-                "View regulation profiles (GDPR, CCPA, HIPAA, etc.).",
-                "عرض ملفات اللوائح (GDPR، CCPA، HIPAA وغيرها).",
-                "Compliance",
-                "View Regulation Profiles",
-                "عرض ملفات اللوائح",
-                "Compliance",
-                requiredFeature: "Compliance.Enabled"
-            ),
-
-            // ── Consent Management ──
-            P(
-                "compliance_consent",
-                "view",
-                "View consent records and consent audit history.",
-                "عرض سجلات الموافقة وسجل التدقيق.",
-                "Compliance",
-                "View Consent Records",
-                "عرض سجلات الموافقة",
-                "Compliance",
-                requiredFeature: "Compliance.ConsentManagement.Enabled"
-            ),
-            P(
-                "compliance_consent",
-                "manage",
-                "Create and manage consent records and privacy settings.",
-                "إنشاء وإدارة سجلات الموافقة وإعدادات الخصوصية.",
-                "Compliance",
-                "Manage Consent",
-                "إدارة الموافقة",
-                "Compliance",
-                requiredFeature: "Compliance.ConsentManagement.Enabled"
-            ),
-            P(
-                "compliance_consent",
-                "view_analytics",
-                "View consent analytics, opt-in rates, and trends.",
-                "عرض تحليلات الموافقة ومعدلات الاشتراك والاتجاهات.",
-                "Compliance",
-                "View Consent Analytics",
-                "عرض تحليلات الموافقة",
-                "Compliance",
-                requiredFeature: "Compliance.ConsentManagement.Enabled"
-            ),
-
-            // ── Data Subject Requests (DSR) ──
-            P(
-                "compliance_dsr",
-                "view",
-                "View data subject requests and their current status.",
-                "عرض طلبات أصحاب البيانات وحالتها الحالية.",
-                "Compliance",
-                "View Data Subject Requests",
-                "عرض طلبات أصحاب البيانات",
-                "Compliance",
-                requiredFeature: "Compliance.Dsr.Enabled"
-            ),
-            P(
-                "compliance_dsr",
-                "create",
-                "Submit new data subject access/erasure/portability requests.",
-                "تقديم طلبات جديدة للوصول إلى البيانات أو محوها أو نقلها.",
-                "Compliance",
-                "Submit Data Subject Request",
-                "تقديم طلب صاحب البيانات",
-                "Compliance",
-                requiredFeature: "Compliance.Dsr.Enabled"
-            ),
-            P(
-                "compliance_dsr",
-                "review",
-                "Review and approve/reject data subject requests.",
-                "مراجعة طلبات أصحاب البيانات والموافقة عليها أو رفضها.",
-                "Compliance",
-                "Review Data Subject Requests",
-                "مراجعة طلبات أصحاب البيانات",
-                "Compliance",
-                requiredFeature: "Compliance.Dsr.Enabled"
-            ),
-            P(
-                "compliance_dsr",
-                "execute",
-                "Execute approved DSRs — trigger data erasure or export operations.",
-                "تنفيذ طلبات DSR المعتمدة — تشغيل عمليات محو البيانات أو تصديرها.",
-                "Compliance",
-                "Execute Data Subject Request",
-                "تنفيذ طلب صاحب البيانات",
-                "Compliance",
-                requiredFeature: "Compliance.Dsr.Enabled"
-            ),
-            P(
-                "compliance_dsr",
-                "cancel",
-                "Cancel pending data subject requests.",
-                "إلغاء طلبات أصحاب البيانات المعلقة.",
-                "Compliance",
-                "Cancel Data Subject Request",
-                "إلغاء طلب صاحب البيانات",
-                "Compliance",
-                requiredFeature: "Compliance.Dsr.Enabled"
-            ),
-
-            // ── Retention Policies ──
-            P(
-                "compliance_retention",
-                "view",
-                "View data retention policies and execution history.",
-                "عرض سياسات الاحتفاظ بالبيانات وسجل التنفيذ.",
-                "Compliance",
-                "View Retention Policies",
-                "عرض سياسات الاحتفاظ بالبيانات",
-                "Compliance",
-                requiredFeature: "Compliance.Retention.Enabled"
-            ),
-            P(
-                "compliance_retention",
-                "manage",
-                "Create and manage data retention policies.",
-                "إنشاء وإدارة سياسات الاحتفاظ بالبيانات.",
-                "Compliance",
-                "Manage Retention Policies",
-                "إدارة سياسات الاحتفاظ بالبيانات",
-                "Compliance",
-                requiredFeature: "Compliance.Retention.Enabled"
-            ),
-
-            // ── Data Inventory ──
-            P(
-                "compliance_data_inventory",
-                "view",
-                "View data inventory — categories of personal data processed.",
-                "عرض مخزون البيانات — فئات البيانات الشخصية المعالجة.",
-                "Compliance",
-                "View Data Inventory",
-                "عرض مخزون البيانات",
-                "Compliance",
-                requiredFeature: "Compliance.DataInventory.Enabled"
-            ),
-            P(
-                "compliance_data_inventory",
-                "manage",
-                "Create and manage data inventory categories.",
-                "إنشاء وإدارة فئات مخزون البيانات.",
-                "Compliance",
-                "Manage Data Inventory",
-                "إدارة مخزون البيانات",
-                "Compliance",
-                requiredFeature: "Compliance.DataInventory.Enabled"
-            ),
-
-            // ── Regulations ──
-
-            P(
-                "compliance_regulations",
-                "manage",
-                "Create and manage compliance regulations and consent purposes.",
-                "إنشاء وإدارة لوائح الامتثال وأغراض الموافقة.",
-                "Compliance",
-                "Manage Regulations",
-                "إدارة اللوائح",
-                "Compliance",
-                requiredFeature: "Compliance.Regulations.Enabled"
-            ),
-
-            // ── Compliance Reports ──
-            P(
-                "compliance_reports",
-                "view",
-                "View compliance reports, audit exports, and regulatory summaries.",
-                "عرض تقارير الامتثال وتصدير التدقيق والملخصات التنظيمية.",
-                "Compliance",
-                "View Compliance Reports",
-                "عرض تقارير الامتثال",
-                "Compliance",
-                requiredFeature: "Compliance.Reports.Enabled"
-            ),
-            P(
-                "compliance_reports",
-                "generate",
-                "Generate and download compliance reports on demand.",
-                "إنشاء وتنزيل تقارير الامتثال عند الطلب.",
-                "Compliance",
-                "Generate Compliance Reports",
-                "إنشاء تقارير الامتثال",
-                "Compliance",
-                requiredFeature: "Compliance.Reports.Enabled"
             ),
         };
 
