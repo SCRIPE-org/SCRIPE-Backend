@@ -440,19 +440,19 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "false",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
 
-            // ── Compliance (all off for Free) ──
-            ["Compliance.Enabled"] = "false",
-            ["Compliance.ConsentManagement.Enabled"] = "false",
-            ["Compliance.Dsr.Enabled"] = "false",
-            ["Compliance.Dsr.MaxActivePerTenant"] = "0",
+            // ── Compliance (Legally required — enabled for all tiers) ──
+            ["Compliance.Enabled"] = "true",
+            ["Compliance.ConsentManagement.Enabled"] = "true",
+            ["Compliance.Dsr.Enabled"] = "true",
+            ["Compliance.Dsr.MaxActivePerTenant"] = "-1",
             ["Compliance.Dsr.SlaHours"] = "720",
-            ["Compliance.Retention.Enabled"] = "false",
-            ["Compliance.DataInventory.Enabled"] = "false",
-            ["Compliance.Reports.Enabled"] = "false",
-            ["Compliance.Reports.MaxPerMonth"] = "0",
-            ["Compliance.Regulations.MaxPerTenant"] = "1",
-            ["Compliance.AutoDsrExecution.Enabled"] = "false",
-            ["Compliance.ConsentExpiry.Enabled"] = "false",
+            ["Compliance.Retention.Enabled"] = "true",
+            ["Compliance.DataInventory.Enabled"] = "true",
+            ["Compliance.Reports.Enabled"] = "true",
+            ["Compliance.Reports.MaxPerMonth"] = "-1",
+            ["Compliance.Regulations.MaxPerTenant"] = "-1",
+            ["Compliance.AutoDsrExecution.Enabled"] = "true",
+            ["Compliance.ConsentExpiry.Enabled"] = "true",
         };
 
         return BuildFeatures(features, values);
@@ -586,18 +586,18 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "true",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "100",
 
-            // ── Compliance (Standard — core features, regulated quotas) ──
+            // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
             ["Compliance.Dsr.Enabled"] = "true",
-            ["Compliance.Dsr.MaxActivePerTenant"] = "50",
+            ["Compliance.Dsr.MaxActivePerTenant"] = "-1",
             ["Compliance.Dsr.SlaHours"] = "168",  // 7-day SLA for Standard
             ["Compliance.Retention.Enabled"] = "true",
-            ["Compliance.DataInventory.Enabled"] = "false",
+            ["Compliance.DataInventory.Enabled"] = "true",
             ["Compliance.Reports.Enabled"] = "true",
-            ["Compliance.Reports.MaxPerMonth"] = "10",
-            ["Compliance.Regulations.MaxPerTenant"] = "3",
-            ["Compliance.AutoDsrExecution.Enabled"] = "false",
+            ["Compliance.Reports.MaxPerMonth"] = "-1",
+            ["Compliance.Regulations.MaxPerTenant"] = "-1",
+            ["Compliance.AutoDsrExecution.Enabled"] = "true",
             ["Compliance.ConsentExpiry.Enabled"] = "true",
         };
 
@@ -732,7 +732,7 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "true",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "-1",
 
-            // ── Compliance (Enterprise — fully enabled, unlimited quotas, auto-execution) ──
+            // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
             ["Compliance.Dsr.Enabled"] = "true",
