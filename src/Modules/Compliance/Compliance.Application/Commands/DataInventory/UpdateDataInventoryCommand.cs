@@ -9,7 +9,6 @@ public record UpdateDataInventoryCommand(
     string FieldName,
     string Category,
     string? Description,
-    string Sensitivity,
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
