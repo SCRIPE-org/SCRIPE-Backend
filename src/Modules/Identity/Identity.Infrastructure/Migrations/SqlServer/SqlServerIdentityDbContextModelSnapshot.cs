@@ -4082,6 +4082,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("SortOrder");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Admin")
+                        .HasColumnName("Type");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsDeleted");

@@ -3,6 +3,17 @@ using System.ComponentModel.DataAnnotations;
 namespace Identity.Domain.Entities;
 
 /// <summary>
+/// Classifies a workspace as a platform admin control plane or an enterprise module workspace.
+/// </summary>
+public enum WorkspaceType
+{
+    /// <summary>Admin workspaces: Identity, Tenants, Settings, Analytics, Compliance.</summary>
+    Admin = 0,
+    /// <summary>Module workspaces: CRM, HRMS, Finance, ERP — rendered as colored pills in the primary rail.</summary>
+    Module = 1,
+}
+
+/// <summary>
 /// A workspace is a top-level navigation context in the Nexus dual-rail layout.
 /// Examples: "Admin Console", "CRM", "HRMS", "ERP".
 ///
@@ -74,6 +85,13 @@ public class Workspace : AuditableEntity<Guid>
     /// Null → uses the application default.
     /// </summary>
     public double? ColorChroma { get; set; }
+
+    /// <summary>
+    /// Workspace classification. Admin = system/tenant admin pages (Dashboard, Users, Roles, Settings).
+    /// Module = enterprise workspace (CRM, HRMS, Finance) rendered as a colored pill in the primary rail.
+    /// Defaults to Admin for backward compatibility with migrated data.
+    /// </summary>
+    public WorkspaceType Type { get; set; } = WorkspaceType.Admin;
 
     // Navigation
     public virtual ICollection<MenuItem> MenuItems { get; set; } = [];

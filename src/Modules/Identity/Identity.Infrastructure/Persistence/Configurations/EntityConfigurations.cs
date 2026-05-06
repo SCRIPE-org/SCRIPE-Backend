@@ -236,6 +236,12 @@ public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
         builder.Property(w => w.Icon).HasMaxLength(100);
         builder.Property(w => w.IsSystem).HasDefaultValue(true);
         builder.Property(w => w.IsEnabled).HasDefaultValue(true);
+        // Store as string for cross-DB readability (Oracle VARCHAR2, PostgreSQL text, SQL Server nvarchar)
+        builder.Property(w => w.Type)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(WorkspaceType.Admin);
+
 
         // Key is the natural sync identifier — globally unique
         builder.HasIndex(w => w.Key).IsUnique();

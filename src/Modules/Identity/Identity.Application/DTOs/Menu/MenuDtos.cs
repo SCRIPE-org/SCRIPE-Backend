@@ -58,9 +58,17 @@ public sealed record WorkspaceMenuGroup(
     int WorkspaceSortOrder,
     int? ColorHue,
     double? ColorChroma,
+    /// <summary>
+    /// Workspace classification: "Admin" or "Module".
+    /// Admin workspaces appear as icon buttons in the primary rail.
+    /// Module workspaces appear as colored pills below the MODULES divider.
+    /// Frontend uses this to drive the layout mode switch — no client heuristics needed.
+    /// </summary>
+    string WorkspaceType,
     IReadOnlyList<MenuItemResponse> MenuItems,
     IReadOnlyList<string> Routes
 );
+
 
 /// <summary>
 /// Light override info attached to each menu item (admin view only).

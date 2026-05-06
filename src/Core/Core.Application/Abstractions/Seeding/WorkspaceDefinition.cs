@@ -1,6 +1,19 @@
 namespace Core.Application.Abstractions.Seeding;
 
 /// <summary>
+/// Classifies a workspace as a platform admin control plane or an enterprise module workspace.
+/// Defined in Core.Application so WorkspaceDefinition (the seeding contract) can reference it
+/// without any dependency on Identity.Domain.
+/// </summary>
+public enum WorkspaceType
+{
+    /// <summary>Admin workspaces: Identity, Tenants, Settings, Analytics, Compliance.</summary>
+    Admin = 0,
+    /// <summary>Module workspaces: CRM, HRMS, Finance, ERP — rendered as colored pills in the primary rail.</summary>
+    Module = 1,
+}
+
+/// <summary>
 /// Declares a workspace that a module wants to register or contribute to.
 /// Workspaces are the top-level navigation contexts in the Nexus layout
 /// (e.g. "Admin Console", "CRM", "HRMS", "ERP").
@@ -18,6 +31,9 @@ namespace Core.Application.Abstractions.Seeding;
 /// <param name="SortOrder">Display order in the primary rail (lower = higher).</param>
 /// <param name="ColorHue">OKLCH hue angle 0-360. Admin=270(violet), CRM=280, HRMS=160(emerald), ERP=240(sapphire).</param>
 /// <param name="ColorChroma">OKLCH chroma 0.0-0.4. Controls color saturation. Default ~0.18.</param>
+/// <param name="Type">Workspace classification: Admin (system/tenant admin pages) or Module (CRM, HRMS, Finance, etc.).
+/// Module workspaces render as colored pills in the primary rail and trigger layout mode switch on selection.
+/// Defaults to Admin for backward compatibility.</param>
 public sealed record WorkspaceDefinition(
     string Key,
     string NameEn,
@@ -25,5 +41,6 @@ public sealed record WorkspaceDefinition(
     string? Icon = null,
     int SortOrder = 0,
     int? ColorHue = null,
-    double? ColorChroma = null
+    double? ColorChroma = null,
+    WorkspaceType Type = WorkspaceType.Admin
 );

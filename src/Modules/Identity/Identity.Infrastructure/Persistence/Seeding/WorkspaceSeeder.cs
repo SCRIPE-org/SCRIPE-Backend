@@ -82,6 +82,16 @@ public static class WorkspaceSeeder
                     changed = true;
                 }
 
+                // Sync workspace type classification (admin vs module)
+                var targetType = def.Type == Core.Application.Abstractions.Seeding.WorkspaceType.Module
+                    ? Identity.Domain.Entities.WorkspaceType.Module
+                    : Identity.Domain.Entities.WorkspaceType.Admin;
+                if (existing.Type != targetType)
+                {
+                    existing.Type = targetType;
+                    changed = true;
+                }
+
                 // Restore soft-deleted system workspaces
                 if (existing.IsDeleted)
                 {
@@ -104,12 +114,16 @@ public static class WorkspaceSeeder
                     NameAr = def.NameAr,
                     Icon = def.Icon,
                     SortOrder = def.SortOrder,
+                    Type = def.Type == Core.Application.Abstractions.Seeding.WorkspaceType.Module
+                        ? Identity.Domain.Entities.WorkspaceType.Module
+                        : Identity.Domain.Entities.WorkspaceType.Admin,
                     IsSystem = true,
                     IsEnabled = true,
                     ColorHue = def.ColorHue,
                     ColorChroma = def.ColorChroma,
                     CreatedAt = DateTime.UtcNow,
                 };
+
                 await context.Workspaces.AddAsync(workspace, ct);
                 inserted++;
             }

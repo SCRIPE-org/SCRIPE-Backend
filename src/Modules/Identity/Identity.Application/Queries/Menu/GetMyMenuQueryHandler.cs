@@ -133,10 +133,12 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
                         WorkspaceSortOrder: workspace.SortOrder,
                         ColorHue: workspace.ColorHue,
                         ColorChroma: workspace.ColorChroma,
+                        WorkspaceType: workspace.Type.ToString(),
                         MenuItems: pruned,
                         Routes: routes
                     )
                 );
+
             }
 
             // Backward-compat: also expose flat MenuItems (first workspace) + allRoutes

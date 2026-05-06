@@ -4082,6 +4082,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SORTORDER");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasDefaultValue("Admin")
+                        .HasColumnName("TYPE");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsDeleted");
