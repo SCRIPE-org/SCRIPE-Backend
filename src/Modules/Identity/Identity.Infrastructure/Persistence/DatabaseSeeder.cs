@@ -70,22 +70,12 @@ public class DatabaseSeeder : IHostedService
         await GuardianTriggerSeeder.EnsureAsync(context, _logger, cancellationToken);
 
         // ── 2. Permissions — provider-based smart sync ──────────────────────
-        //    Falls back to Identity-only definitions if no providers are registered.
-        List<Identity.Domain.Entities.Permission> allPermissions;
+        List<Identity.Domain.Entities.Permission> allPermissions = new();
         if (permissionProviders.Count > 0)
         {
             allPermissions = await PermissionSeeder.SyncFromProvidersAsync(
                 context,
                 permissionProviders,
-                _logger,
-                cancellationToken
-            );
-        }
-        else
-        {
-            // Legacy fallback — uses PermissionSeeder.GetIdentityDefinitions()
-            allPermissions = await PermissionSeeder.SyncAsync(
-                context,
                 _logger,
                 cancellationToken
             );

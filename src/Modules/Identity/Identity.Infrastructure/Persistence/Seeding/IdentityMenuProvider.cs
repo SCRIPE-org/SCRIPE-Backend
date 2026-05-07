@@ -152,6 +152,26 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
             ),
 
             // ═══════════════════════════════════════════════════
+            //  GROUP 9: Modules (Navigation bridge → Module workspaces)
+            //  Tenant-scoped: only shown when a tenant is selected.
+            //  Each child links to a module workspace (CRM, HRMS, etc.).
+            // ═══════════════════════════════════════════════════
+            new(
+                Slug: "modules-group",
+                NameEn: "Modules",
+                NameAr: "الوحدات",
+                Icon: "Boxes",
+                SortOrder: 9,
+                RequiresTenantContext: true,
+                Children: new List<MenuItemDefinition>
+                {
+                    new(Slug: "module-crm", NameEn: "CRM", NameAr: "إدارة العملاء",
+                        Route: null, Icon: "Users", SortOrder: 1,
+                        RequiresTenantContext: true),
+                }.AsReadOnly()
+            ),
+
+            // ═══════════════════════════════════════════════════
             //  GROUP 8: My Account (Tenant Self-Service)
             // ═══════════════════════════════════════════════════
             new(

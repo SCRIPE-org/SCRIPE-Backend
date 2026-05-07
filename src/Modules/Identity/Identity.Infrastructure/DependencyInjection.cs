@@ -518,6 +518,7 @@ public static class DependencyInjection
         // and GetServices<IModuleMenuProvider>() at startup.
         services.AddSingleton<IModulePermissionProvider, IdentityPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, IdentityMenuProvider>();
+        services.AddSingleton<IModuleMenuProvider, CrmMenuProvider>();
 
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();
