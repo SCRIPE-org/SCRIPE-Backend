@@ -6,8 +6,8 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// Identity module menu provider.
 ///
 /// Declares the "admin" workspace — the primary management workspace shown
-/// in the Nexus primary rail. This workspace contains all Identity, Compliance,
-/// Entitlements, and System management menus.
+/// in the Nexus primary rail. This workspace contains all Identity, Messaging,
+/// System, and My-Account management menus.
 ///
 /// WORKSPACE KEY: "admin"  |  SORT ORDER: 1 (appears first in the primary rail)
 /// COLOR: OKLCH hue 270 (violet) — professional admin palette
@@ -39,7 +39,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP: Dashboard
+            //  GROUP 1: Dashboard
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "dashboard-group",
@@ -61,7 +61,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
             ),
 
             // ═══════════════════════════════════════════════════
-            //  GROUP: Management
+            //  GROUP 2: Management
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "main-group",
@@ -88,67 +88,79 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
             ),
 
             // ═══════════════════════════════════════════════════
-            //  GROUP: Messaging
+            //  GROUP 5: Messaging
+            //  NOTE: SortOrder 5 — leaves 3 & 4 for Entitlements/Payments
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "messaging-group",
                 NameEn: "Messaging",
                 NameAr: "الرسائل",
-                Icon: "MessageSquare",
+                Icon: "Mail",
                 SortOrder: 5,
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "messages", NameEn: "Messages", NameAr: "الرسائل",
-                        Route: "/messages", Icon: "Mail", SortOrder: 1, Resource: "messages"),
-                    new(Slug: "message-templates", NameEn: "Templates", NameAr: "القوالب",
-                        Route: "/message-templates", Icon: "LayoutTemplate", SortOrder: 2,
+                    new(Slug: "email-composer", NameEn: "Email Composer",
+                        NameAr: "محرر البريد الإلكتروني",
+                        Route: "/messaging/email-composer", Icon: "Mail", SortOrder: 1, Resource: "emails"),
+                    new(Slug: "notifications-page", NameEn: "Notification Sender",
+                        NameAr: "مُرسل الإشعارات",
+                        Route: "/messaging/notifications", Icon: "Bell", SortOrder: 2, Resource: "notifications"),
+                    new(Slug: "message-templates", NameEn: "Message Templates",
+                        NameAr: "قوالب الرسائل",
+                        Route: "/messaging/templates", Icon: "FileText", SortOrder: 3,
                         Resource: "message_templates"),
-                    new(Slug: "webhooks", NameEn: "Webhooks", NameAr: "الأحداث",
-                        Route: "/webhooks", Icon: "Webhook", SortOrder: 3, Resource: "webhooks"),
+                    new(Slug: "webhooks", NameEn: "Webhooks", NameAr: "الويب هوك",
+                        Route: "/messaging/webhooks", Icon: "Webhook", SortOrder: 4, Resource: "webhooks"),
                 }.AsReadOnly()
             ),
 
             // ═══════════════════════════════════════════════════
-            //  GROUP: System
+            //  GROUP 7: System Settings
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "system-group",
-                NameEn: "System",
-                NameAr: "النظام",
-                Icon: "Settings2",
+                NameEn: "System Settings",
+                NameAr: "إعدادات النظام",
+                Icon: "Settings",
                 SortOrder: 7,
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "system-settings", NameEn: "Settings", NameAr: "الإعدادات",
-                        Route: "/settings", Icon: "Settings", SortOrder: 1, Resource: "system_settings"),
-                    new(Slug: "menus", NameEn: "Menu Manager", NameAr: "مدير القوائم",
-                        Route: "/settings/menus", Icon: "Menu", SortOrder: 2, Resource: "menus"),
-                    new(Slug: "customization", NameEn: "Customization", NameAr: "التخصيص",
-                        Route: "/settings/customization", Icon: "Palette", SortOrder: 3,
-                        Resource: "customization"),
-                    new(Slug: "login-themes", NameEn: "Login Themes", NameAr: "سمات تسجيل الدخول",
-                        Route: "/settings/login-themes", Icon: "Layout", SortOrder: 4,
-                        Resource: "login_themes"),
+                    new(Slug: "menus", NameEn: "Menus", NameAr: "القوائم",
+                        Route: "/customization/menus", Icon: "Menu", SortOrder: 1,
+                        Resource: "menus"),
+                    new(Slug: "recycle-bin", NameEn: "Recycle Bin", NameAr: "سلة المحذوفات",
+                        Route: "/recycle-bin", Icon: "Trash2", SortOrder: 2,
+                        Resource: "recycle_bin"),
                     new(Slug: "identity-providers", NameEn: "Identity Providers",
-                        NameAr: "مزودو الهوية", Route: "/settings/identity-providers",
-                        Icon: "Lock", SortOrder: 5, Resource: "identity_providers"),
+                        NameAr: "موفرو الهوية",
+                        Route: "/settings/identity-providers", Icon: "Fingerprint", SortOrder: 3,
+                        Resource: "identity_providers"),
                     new(Slug: "oauth-apps", NameEn: "OAuth Apps", NameAr: "تطبيقات OAuth",
-                        Route: "/settings/oauth-apps", Icon: "Key", SortOrder: 6,
+                        Route: "/settings/oauth-apps", Icon: "KeyRound", SortOrder: 4,
                         Resource: "oauth_apps"),
-                    new(Slug: "api-keys", NameEn: "API Keys", NameAr: "مفاتيح API",
-                        Route: "/api-keys", Icon: "KeySquare", SortOrder: 7, Resource: "api_keys"),
+                    new(Slug: "customizer-studio", NameEn: "Customizer Studio",
+                        NameAr: "استوديو التخصيص",
+                        Route: "/customization/menus", Icon: "Paintbrush", SortOrder: 5,
+                        Resource: "tenant_settings", RequiresTenantContext: true),
+                    new(Slug: "theme-management", NameEn: "Themes", NameAr: "السمات",
+                        Route: "/customization/themes", Icon: "Palette", SortOrder: 6,
+                        Resource: "themes"),
+                    new(Slug: "theme-gallery", NameEn: "Theme Gallery", NameAr: "معرض السمات",
+                        Route: "/customization/gallery", Icon: "Store", SortOrder: 7,
+                        Resource: "themes"),
                 }.AsReadOnly()
             ),
 
             // ═══════════════════════════════════════════════════
-            //  GROUP: My Account
+            //  GROUP 8: My Account (Tenant Self-Service)
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "my-account-group",
                 NameEn: "My Account",
                 NameAr: "حسابي",
-                Icon: "CircleUser",
+                Icon: "Wallet",
                 SortOrder: 8,
+                RequiresTenantContext: true,
                 Children: new List<MenuItemDefinition>
                 {
                     new(Slug: "profile", NameEn: "Profile", NameAr: "الملف الشخصي",
@@ -157,7 +169,37 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Route: "/profile/sessions", Icon: "MonitorSmartphone", SortOrder: 2,
                         Resource: "profile"),
                     new(Slug: "notifications", NameEn: "Notifications", NameAr: "الإشعارات",
-                        Route: "/notifications", Icon: "Bell", SortOrder: 3, Resource: "notifications"),
+                        Route: "/notifications", Icon: "Bell", SortOrder: 3,
+                        Resource: "notifications"),
+                    new(Slug: "my-subscription", NameEn: "My Subscription", NameAr: "اشتراكي",
+                        Route: "/my-subscription", Icon: "CreditCard", SortOrder: 4,
+                        RequiresTenantContext: true),
+                    new(Slug: "my-stripe-account", NameEn: "My Payment Account",
+                        NameAr: "حساب الدفع الخاص بي",
+                        Route: "/my-stripe-account", Icon: "Landmark", SortOrder: 5,
+                        Resource: "tenant_stripe_connect", RequiresTenantContext: true),
+                    new(Slug: "my-payment-methods", NameEn: "Payment Methods",
+                        NameAr: "طرق الدفع",
+                        Route: "/my-payment-methods", Icon: "Wallet", SortOrder: 6,
+                        Resource: "tenant_payment_gateways", RequiresTenantContext: true),
+                    new(Slug: "tenant-plans", NameEn: "Tenant Plans", NameAr: "خطط المستأجر",
+                        Route: "/tenant-plans", Icon: "LayoutList", SortOrder: 7,
+                        Resource: "tenant_plans", RequiresTenantContext: true),
+                    new(Slug: "user-subscriptions", NameEn: "User Subscriptions",
+                        NameAr: "اشتراكات المستخدمين",
+                        Route: "/user-subscriptions", Icon: "UserCheck", SortOrder: 8,
+                        Resource: "user_subscriptions", RequiresTenantContext: true),
+                    new(Slug: "tenant-feature-definitions", NameEn: "Feature Definitions",
+                        NameAr: "تعريفات الميزات",
+                        Route: "/tenant-feature-definitions", Icon: "ToggleRight", SortOrder: 9,
+                        Resource: "tenant_feature_definitions", RequiresTenantContext: true),
+                    new(Slug: "payouts", NameEn: "Payouts", NameAr: "المدفوعات",
+                        Route: "/payouts", Icon: "Landmark", SortOrder: 10,
+                        Resource: "billing", RequiresTenantContext: true),
+                    new(Slug: "tenant-settings", NameEn: "Tenant Settings",
+                        NameAr: "إعدادات المستأجر",
+                        Route: "/customization/branding", Icon: "Building", SortOrder: 11,
+                        Resource: "tenant_settings", RequiresTenantContext: true),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

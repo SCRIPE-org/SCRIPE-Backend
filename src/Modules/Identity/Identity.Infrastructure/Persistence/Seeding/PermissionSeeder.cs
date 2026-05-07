@@ -957,6 +957,211 @@ public static class PermissionSeeder
                 "Communication",
                 requiredFeature: "Communication.Webhooks.Enabled"
             ),
+            // ═══ IDENTITY PROVIDERS (4 permissions) ═══
+            P(
+                "identity_providers",
+                "view",
+                "View configured OIDC/OAuth2/SAML identity providers.",
+                "عرض موفري الهوية OIDC/OAuth2/SAML المُهيأين.",
+                "SSO & Identity",
+                "View Identity Providers",
+                "عرض موفري الهوية",
+                requiredFeature: "Identity.IdentityProviders.Enabled"
+            ),
+            P(
+                "identity_providers",
+                "create",
+                "Add new OIDC, OAuth2 or SAML identity provider configurations.",
+                "إضافة تكوينات موفر هوية OIDC أو OAuth2 أو SAML جديدة.",
+                "SSO & Identity",
+                "Create Identity Provider",
+                "إنشاء موفر هوية",
+                requiredFeature: "Identity.IdentityProviders.Enabled"
+            ),
+            P(
+                "identity_providers",
+                "update",
+                "Modify existing identity provider settings, credentials, and claim mappings.",
+                "تعديل إعدادات موفر الهوية الحالية والبيانات الاعتمادية وتعيينات المطالبات.",
+                "SSO & Identity",
+                "Update Identity Provider",
+                "تعديل موفر الهوية",
+                requiredFeature: "Identity.IdentityProviders.Enabled"
+            ),
+            P(
+                "identity_providers",
+                "delete",
+                "Remove an identity provider configuration.",
+                "إزالة تكوين موفر الهوية.",
+                "SSO & Identity",
+                "Delete Identity Provider",
+                "حذف موفر الهوية",
+                requiredFeature: "Identity.IdentityProviders.Enabled"
+            ),
+            // ═══ OAUTH APPLICATIONS (4 permissions) ═══
+            P(
+                "oauth_apps",
+                "view",
+                "View registered OAuth2 client applications and their settings.",
+                "عرض تطبيقات عميل OAuth2 المسجلة وإعداداتها.",
+                "SSO & Identity",
+                "View OAuth Apps",
+                "عرض تطبيقات OAuth"
+            ),
+            P(
+                "oauth_apps",
+                "create",
+                "Register new OAuth2 client applications and generate credentials.",
+                "تسجيل تطبيقات عميل OAuth2 جديدة وإنشاء بيانات الاعتماد.",
+                "SSO & Identity",
+                "Create OAuth App",
+                "إنشاء تطبيق OAuth"
+            ),
+            P(
+                "oauth_apps",
+                "update",
+                "Modify OAuth2 application settings, redirect URIs and scopes.",
+                "تعديل إعدادات تطبيق OAuth2 وعناوين URI للإعادة التوجيه والنطاقات.",
+                "SSO & Identity",
+                "Update OAuth App",
+                "تعديل تطبيق OAuth"
+            ),
+            P(
+                "oauth_apps",
+                "delete",
+                "Delete an OAuth2 application and revoke all its issued tokens.",
+                "حذف تطبيق OAuth2 وإبطال جميع الرموز المُصدَرة له.",
+                "SSO & Identity",
+                "Delete OAuth App",
+                "حذف تطبيق OAuth"
+            ),
+            // ═══ THEMES (4 permissions) ═══
+            P(
+                "themes",
+                "view",
+                "View available UI themes and the active theme.",
+                "عرض سمات واجهة المستخدم المتاحة والسمة النشطة.",
+                "Customization",
+                "View Themes",
+                "عرض السمات",
+                requiredFeature: "Customization.Themes.Enabled"
+            ),
+            P(
+                "themes",
+                "create",
+                "Create and upload custom UI themes.",
+                "إنشاء وتحميل سمات واجهة مستخدم مخصصة.",
+                "Customization",
+                "Create Theme",
+                "إنشاء سمة",
+                requiredFeature: "Customization.Themes.Enabled"
+            ),
+            P(
+                "themes",
+                "update",
+                "Modify theme settings, color palettes, typography, and set the active theme.",
+                "تعديل إعدادات السمة ولوحات الألوان والطباعة وتعيين السمة النشطة.",
+                "Customization",
+                "Update Theme",
+                "تعديل السمة",
+                requiredFeature: "Customization.Themes.Enabled"
+            ),
+            P(
+                "themes",
+                "delete",
+                "Remove a custom theme from the theme library.",
+                "إزالة سمة مخصصة من مكتبة السمات.",
+                "Customization",
+                "Delete Theme",
+                "حذف السمة",
+                requiredFeature: "Customization.Themes.Enabled"
+            ),
+            // ═══ USER MANAGEMENT (7 permissions) ═══
+            P(
+                "users",
+                "view",
+                "View the list of end-users (clients) and their basic information.",
+                "عرض قائمة المستخدمين النهائيين (العملاء) ومعلوماتهم الأساسية.",
+                "User Management",
+                "View Users",
+                "عرض المستخدمين"
+            ),
+            P(
+                "users",
+                "update",
+                "Modify user account details, status, and profile information.",
+                "تعديل تفاصيل حساب المستخدم والحالة ومعلومات الملف الشخصي.",
+                "User Management",
+                "Update User",
+                "تعديل المستخدم"
+            ),
+            P(
+                "users",
+                "delete",
+                "Soft-delete a user account from the system.",
+                "حذف حساب مستخدم من النظام (حذف ناعم).",
+                "User Management",
+                "Delete User",
+                "حذف المستخدم"
+            ),
+            P(
+                "users",
+                "unlock",
+                "Unlock a user account that has been locked due to failed login attempts.",
+                "إلغاء قفل حساب مستخدم تم قفله بسبب محاولات تسجيل دخول فاشلة.",
+                "User Management",
+                "Unlock User",
+                "إلغاء قفل المستخدم"
+            ),
+            P(
+                "users",
+                "reset_password",
+                "Force a password reset for a user account.",
+                "فرض إعادة تعيين كلمة المرور لحساب المستخدم.",
+                "User Management",
+                "Reset User Password",
+                "إعادة تعيين كلمة مرور المستخدم",
+                requiredFeature: "Identity.Users.ResetPassword.Enabled"
+            ),
+            P(
+                "users",
+                "impersonate",
+                "Log in as an end-user to perform actions on their behalf.",
+                "تسجيل الدخول كمستخدم نهائي للقيام بإجراءات نيابة عنه.",
+                "User Management",
+                "Impersonate User",
+                "انتحال صفة مستخدم",
+                requiredFeature: "Identity.Impersonation.Enabled"
+            ),
+            P(
+                "users",
+                "assign_group",
+                "Assign or remove users from user groups.",
+                "تعيين المستخدمين أو إزالتهم من مجموعات المستخدمين.",
+                "User Management",
+                "Assign User to Group",
+                "تعيين مستخدم لمجموعة",
+                requiredFeature: "Identity.UserGroups.Enabled"
+            ),
+            // ═══ PROFILE (2 permissions) ═══
+            P(
+                "profile",
+                "view",
+                "View own admin profile, activity history, and linked accounts.",
+                "عرض ملف المشرف الشخصي وسجل النشاط والحسابات المرتبطة.",
+                "Profile",
+                "View Profile",
+                "عرض الملف الشخصي"
+            ),
+            P(
+                "profile",
+                "update",
+                "Update own admin profile details, password, and notification preferences.",
+                "تحديث تفاصيل ملف المشرف الشخصي وكلمة المرور وتفضيلات الإشعارات.",
+                "Profile",
+                "Update Profile",
+                "تعديل الملف الشخصي"
+            ),
         };
 
     // ── Helper ──

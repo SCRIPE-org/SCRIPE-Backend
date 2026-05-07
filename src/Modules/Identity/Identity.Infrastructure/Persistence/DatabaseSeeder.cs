@@ -17,7 +17,6 @@ namespace Identity.Infrastructure.Persistence;
 ///   3. Roles + Super Admin  → SMART RECOVERY (re-create if deleted, fix missing assignments)
 ///   4. Workspaces           → SMART SYNC via IModuleMenuProvider (workspace metadata)
 ///   5. Menu Items           → SMART SYNC via IModuleMenuProvider (upsert by Slug)
-///                             FALLBACK: seed-once if no providers registered
 ///   6. Message Templates    → SEED ONCE (only if table is empty)
 ///   7. Login Themes         → SEED ONCE (only if table is empty)
 ///   8. Dashboard Presets    → SEED ONCE (only if table is empty)
@@ -120,8 +119,9 @@ public class DatabaseSeeder : IHostedService
         }
         else
         {
-            // Legacy fallback — seed-once (only when table is completely empty)
-            await MenuItemSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
+            // No providers registered — menu items will not be seeded.
+            // Register at least one IModuleMenuProvider to populate the menu.
+            _logger.LogWarning("No IModuleMenuProvider registrations found. Menu items will not be seeded.");
         }
 
         // ── 6. Message Templates — seed once ────────────────────────────────

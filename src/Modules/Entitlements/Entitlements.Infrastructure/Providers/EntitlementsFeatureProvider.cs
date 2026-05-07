@@ -278,19 +278,120 @@ public sealed class EntitlementsFeatureProvider : IModuleFeatureProvider
         new("Entitlements.TenantGateways.Enabled", "Tenant Payment Gateways", "بوابات دفع المستأجر",
             "Enable tenant self-service payment gateway configuration", null, "Boolean", "false", "Modules", 413),
 
+        // Entitlements self-owned top-level toggle
+        new("Entitlements.Enabled", "Entitlements Module", "وحدة الاستحقاقات",
+            "Enable entitlements management module", null, "Boolean", "false", "Modules", 414),
+
+        // Tier-2 quotas
+        new("Entitlements.TenantPlans.MaxPerTenant", "Max Tenant Plans", "الحد الأقصى لخطط المستأجر",
+            "Maximum plans a tenant can create (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 415),
+
+        new("Entitlements.UserSubscriptions.MaxPerTenant", "Max User Subscriptions", "الحد الأقصى لاشتراكات المستخدمين",
+            "Maximum user subscriptions per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 416),
+
         // ═══════════════════════════════════════════════════════════════
-        //  COMPLIANCE MODULE
+        //  COMMUNICATION MODULE
+        // ═══════════════════════════════════════════════════════════════
+        new("Communication.Enabled", "Communication Module", "وحدة الاتصالات",
+            "Enable communication module (emails, templates, webhooks)", null, "Boolean", "false", "Modules", 500),
+
+        new("Communication.EmailTemplates.Enabled", "Email Templates", "قوالب البريد الإلكتروني",
+            "Enable custom email/message template management", null, "Boolean", "false", "Modules", 501),
+
+        new("Communication.EmailTemplates.MaxPerTenant", "Max Templates", "الحد الأقصى للقوالب",
+            "Maximum email templates per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 502),
+
+        new("Communication.ManualEmails.Enabled", "Manual Emails", "إرسال البريد اليدوي",
+            "Allow sending manual emails to users/admins", null, "Boolean", "false", "Modules", 503),
+
+        new("Communication.ManualEmails.MaxPerDay", "Max Emails/Day", "الحد الأقصى للبريد يومياً",
+            "Maximum manual emails per day per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 504),
+
+        new("Communication.BulkEmails.Enabled", "Bulk Emails", "البريد الجماعي",
+            "Allow sending bulk emails to multiple recipients at once", null, "Boolean", "false", "Modules", 505),
+
+        new("Communication.Notifications.Enabled", "Send Notifications", "إرسال الإشعارات",
+            "Enable sending notifications from communication module", null, "Boolean", "false", "Modules", 506),
+
+        new("Communication.Webhooks.Enabled", "Webhooks", "خطافات الويب",
+            "Enable webhook subscription management", null, "Boolean", "false", "Modules", 510),
+
+        new("Communication.Webhooks.MaxPerTenant", "Max Webhooks", "الحد الأقصى للخطافات",
+            "Maximum webhook subscriptions per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 511),
+
+        // ═══════════════════════════════════════════════════════════════
+        //  MEDIA MODULE
+        // ═══════════════════════════════════════════════════════════════
+        new("Media.Enabled", "Media Module", "وحدة الوسائط",
+            "Enable media/file upload module", null, "Boolean", "false", "Modules", 600),
+
+        new("Media.MaxStorageMB", "Max Storage (MB)", "الحد الأقصى للتخزين (ميجا)",
+            "Maximum storage per tenant in MB (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 601),
+
+        new("Media.MaxFileSizeMB", "Max File Size (MB)", "الحد الأقصى لحجم الملف (ميجا)",
+            "Maximum single file upload size in MB", null, "Numeric", "0", "Quotas", 602),
+
+        new("Media.ImageProcessing.Enabled", "Image Processing", "معالجة الصور",
+            "Enable image resizing and thumbnail generation", null, "Boolean", "false", "Modules", 603),
+
+        new("Media.AllowedTypes", "Allowed File Types", "أنواع الملفات المسموحة",
+            "Allowed MIME types for uploads (comma-separated)", null, "String", "image/*,application/pdf,text/*", "Configuration", 604),
+
+        // ═══════════════════════════════════════════════════════════════
+        //  TENANCY EXTENDED — Custom Domains
+        // ═══════════════════════════════════════════════════════════════
+        new("Tenancy.CustomDomain.Enabled", "Custom Domain", "نطاق مخصص",
+            "Allow tenants to use custom domain names", null, "Boolean", "false", "Modules", 314),
+
+        new("Tenancy.MaxCustomDomains", "Max Custom Domains", "الحد الأقصى للنطاقات المخصصة",
+            "Maximum custom domains per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 315),
+
+        // ═══════════════════════════════════════════════════════════════
+        //  COMPLIANCE MODULE (full coverage)
         // ═══════════════════════════════════════════════════════════════
         new("Compliance.DataSubjectRequests.Enabled", "Data Subject Requests", "طلبات موضوع البيانات",
-            "Enable GDPR/privacy data subject request (DSR) processing", null, "Boolean", "false", "Modules", 500),
+            "Enable GDPR/privacy data subject request (DSR) processing", null, "Boolean", "false", "Modules", 700),
 
         new("Compliance.DataRetention.Enabled", "Data Retention Policies", "سياسات الاحتفاظ بالبيانات",
-            "Enable configuring and enforcing data retention policies", null, "Boolean", "false", "Modules", 501),
+            "Enable configuring and enforcing data retention policies", null, "Boolean", "false", "Modules", 701),
 
         new("Compliance.ConsentManagement.Enabled", "Consent Management", "إدارة الموافقة",
-            "Enable tracking and managing user consent records", null, "Boolean", "false", "Modules", 502),
+            "Enable tracking and managing user consent records", null, "Boolean", "false", "Modules", 702),
 
         new("Compliance.AuditTrail.Enabled", "Compliance Audit Trail", "مسار التدقيق للامتثال",
-            "Enable compliance-grade immutable audit trail", null, "Boolean", "false", "Modules", 503),
+            "Enable compliance-grade immutable audit trail", null, "Boolean", "false", "Modules", 703),
+
+        new("Compliance.Enabled", "Compliance Module", "وحدة الامتثال",
+            "Enable the Compliance module — GDPR/CCPA/HIPAA data governance center", null, "Boolean", "false", "Modules", 704),
+
+        new("Compliance.Dsr.Enabled", "Data Subject Requests (DSR)", "طلبات أصحاب البيانات",
+            "Enable DSR management — GDPR right-to-access, erasure, portability", null, "Boolean", "false", "Modules", 710),
+
+        new("Compliance.Dsr.MaxActivePerTenant", "Max Active DSRs", "الحد الأقصى لطلبات DSR النشطة",
+            "Maximum concurrent active DSRs per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 711),
+
+        new("Compliance.Dsr.SlaHours", "DSR SLA Hours", "ساعات معيار مستوى خدمة DSR",
+            "SLA window in hours for DSR completion (default 720h = 30 days per GDPR Art. 12)", null, "Numeric", "720", "Configuration", 712),
+
+        new("Compliance.Retention.Enabled", "Data Retention", "الاحتفاظ بالبيانات",
+            "Enable data retention policy management — auto-anonymize or delete data after configured periods", null, "Boolean", "false", "Modules", 720),
+
+        new("Compliance.DataInventory.Enabled", "Data Inventory", "مخزون البيانات",
+            "Enable data inventory — categorize and document all personal data categories processed", null, "Boolean", "false", "Modules", 730),
+
+        new("Compliance.Reports.Enabled", "Compliance Reports", "تقارير الامتثال",
+            "Enable compliance reporting — generate and export regulatory audit reports", null, "Boolean", "false", "Modules", 740),
+
+        new("Compliance.Reports.MaxPerMonth", "Max Monthly Reports", "الحد الأقصى للتقارير الشهرية",
+            "Maximum compliance reports that can be generated per month (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 741),
+
+        new("Compliance.Regulations.MaxPerTenant", "Max Regulation Profiles", "الحد الأقصى لملفات اللوائح",
+            "Maximum regulation profiles a tenant can activate (-1 = unlimited)", null, "Numeric", "1", "Quotas", 750),
+
+        new("Compliance.AutoDsrExecution.Enabled", "Auto DSR Execution", "تنفيذ DSR التلقائي",
+            "Enable automatic DSR execution — approved erasure/export requests are processed by background job without manual trigger", null, "Boolean", "false", "Security", 760),
+
+        new("Compliance.ConsentExpiry.Enabled", "Consent Expiry", "انتهاء صلاحية الموافقة",
+            "Enable consent expiry — flag consent snapshots for re-consent when privacy policy version changes", null, "Boolean", "false", "Configuration", 770),
     ];
 }

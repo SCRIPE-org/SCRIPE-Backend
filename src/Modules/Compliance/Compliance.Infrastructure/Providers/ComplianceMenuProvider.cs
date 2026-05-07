@@ -11,9 +11,13 @@ namespace Compliance.Infrastructure.Providers;
 ///
 /// WORKSPACE KEY: "admin"  |  SORT ORDER: 6 (after Identity groups)
 ///
-/// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
-/// New items are inserted; existing items update metadata but preserve
-/// admin-set overrides (IsSystem = false on the MenuItem entity).
+/// SLUG CANON: Slugs here are the stable natural keys used for smart-sync.
+/// They MUST match the slugs in MenuItemSeeder.SeedIfEmptyAsync (the fallback)
+/// so that the upsert is idempotent regardless of which path runs.
+///
+/// KEY NOTE: The slug for data inventory is "compliance-inventory" (NOT
+/// "compliance-data-inventory") to match the original seeder. The Route is
+/// /compliance/data-inventory which is the actual Next.js page path.
 /// </summary>
 public sealed class ComplianceMenuProvider : IModuleMenuProvider
 {
@@ -33,39 +37,51 @@ public sealed class ComplianceMenuProvider : IModuleMenuProvider
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP: Compliance
+            //  GROUP 6: Compliance & Governance
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "compliance-group",
-                NameEn: "Compliance",
-                NameAr: "الامتثال",
-                Icon: "ShieldCheck",
+                NameEn: "Compliance & Governance",
+                NameAr: "الامتثال والحوكمة",
+                Icon: "Scale",
                 SortOrder: 6,
+                FeatureFlag: "Compliance.Enabled",
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "compliance-dashboard", NameEn: "Dashboard", NameAr: "لوحة التحكم",
-                        Route: "/compliance", Icon: "LayoutDashboard", SortOrder: 1,
-                        Resource: "compliance_dashboard"),
-                    new(Slug: "compliance-regulations", NameEn: "Regulations", NameAr: "اللوائح",
-                        Route: "/compliance/regulations", Icon: "BookOpen", SortOrder: 2,
-                        Resource: "compliance_regulations"),
-                    new(Slug: "compliance-consent", NameEn: "Consent", NameAr: "الموافقة",
-                        Route: "/compliance/consent", Icon: "CheckSquare", SortOrder: 3,
-                        Resource: "compliance_consent"),
-                    new(Slug: "compliance-dsr", NameEn: "Data Requests", NameAr: "طلبات البيانات",
-                        Route: "/compliance/dsr", Icon: "FileSearch", SortOrder: 4,
-                        Resource: "compliance_dsr"),
+                    new(Slug: "compliance-dashboard", NameEn: "Compliance Dashboard",
+                        NameAr: "لوحة الامتثال",
+                        Route: "/compliance", Icon: "ClipboardCheck", SortOrder: 1,
+                        Resource: "compliance_dashboard", FeatureFlag: "Compliance.Enabled"),
+                    new(Slug: "compliance-dsr", NameEn: "Data Subject Requests",
+                        NameAr: "طلبات أصحاب البيانات",
+                        Route: "/compliance/dsr", Icon: "ShieldAlert", SortOrder: 2,
+                        Resource: "compliance_dsr", FeatureFlag: "Compliance.Dsr.Enabled"),
+                    new(Slug: "compliance-consent", NameEn: "Consent Management",
+                        NameAr: "إدارة الموافقة",
+                        Route: "/compliance/consent", Icon: "FileStack", SortOrder: 3,
+                        Resource: "compliance_consent",
+                        FeatureFlag: "Compliance.ConsentManagement.Enabled"),
                     new(Slug: "compliance-retention", NameEn: "Retention Policies",
-                        NameAr: "سياسات الاحتفاظ",
-                        Route: "/compliance/retention", Icon: "Clock", SortOrder: 5,
-                        Resource: "compliance_retention"),
-                    new(Slug: "compliance-data-inventory", NameEn: "Data Inventory",
+                        NameAr: "سياسات الاحتفاظ بالبيانات",
+                        Route: "/compliance/retention", Icon: "Clock", SortOrder: 4,
+                        Resource: "compliance_retention",
+                        FeatureFlag: "Compliance.Retention.Enabled"),
+                    // Slug "compliance-inventory" matches the original seeder slug exactly.
+                    // Route /compliance/data-inventory is the correct Next.js page path.
+                    new(Slug: "compliance-inventory", NameEn: "Data Inventory",
                         NameAr: "مخزون البيانات",
-                        Route: "/compliance/data-inventory", Icon: "Database", SortOrder: 6,
-                        Resource: "compliance_data_inventory"),
-                    new(Slug: "compliance-reports", NameEn: "Reports", NameAr: "التقارير",
-                        Route: "/compliance/reports", Icon: "FileBarChart", SortOrder: 7,
-                        Resource: "compliance_reports"),
+                        Route: "/compliance/data-inventory", Icon: "Database", SortOrder: 5,
+                        Resource: "compliance_data_inventory",
+                        FeatureFlag: "Compliance.DataInventory.Enabled"),
+                    new(Slug: "compliance-regulations", NameEn: "Regulations",
+                        NameAr: "اللوائح والأطر",
+                        Route: "/compliance/regulations", Icon: "BookOpen", SortOrder: 6,
+                        Resource: "compliance_regulations", FeatureFlag: "Compliance.Enabled"),
+                    new(Slug: "compliance-reports", NameEn: "Compliance Reports",
+                        NameAr: "تقارير الامتثال",
+                        Route: "/compliance/reports", Icon: "FileText", SortOrder: 7,
+                        Resource: "compliance_reports",
+                        FeatureFlag: "Compliance.Reports.Enabled"),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

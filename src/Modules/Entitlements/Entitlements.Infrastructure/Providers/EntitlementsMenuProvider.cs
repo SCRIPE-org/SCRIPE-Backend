@@ -10,6 +10,10 @@ namespace Entitlements.Infrastructure.Providers;
 /// Identity and Compliance is safe.
 ///
 /// WORKSPACE KEY: "admin"  |  GROUP SORT ORDERS: 3 (Entitlements), 4 (Payments)
+///
+/// SLUG CANON: Slugs here are the stable natural keys used for smart-sync.
+/// They MUST match the slugs in MenuItemSeeder.SeedIfEmptyAsync (the fallback)
+/// so that the upsert is idempotent regardless of which path runs.
 /// </summary>
 public sealed class EntitlementsMenuProvider : IModuleMenuProvider
 {
@@ -29,54 +33,76 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP: Entitlements
+            //  GROUP 3: Entitlements
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "entitlements-group",
                 NameEn: "Entitlements",
                 NameAr: "الاستحقاقات",
-                Icon: "Layers",
+                Icon: "Crown",
                 SortOrder: 3,
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "features", NameEn: "Features", NameAr: "الميزات",
-                        Route: "/features", Icon: "Zap", SortOrder: 1, Resource: "features"),
                     new(Slug: "editions", NameEn: "Editions", NameAr: "الإصدارات",
-                        Route: "/editions", Icon: "Star", SortOrder: 2, Resource: "editions"),
-                    new(Slug: "subscriptions", NameEn: "Subscriptions", NameAr: "الاشتراكات",
-                        Route: "/subscriptions", Icon: "CreditCard", SortOrder: 3,
-                        Resource: "subscriptions"),
+                        Route: "/entitlements/editions", Icon: "Crown", SortOrder: 1, Resource: "editions",
+                        RequiresPlatformContext: true),
+                    new(Slug: "features", NameEn: "Features", NameAr: "الميزات",
+                        Route: "/entitlements/features", Icon: "ToggleRight", SortOrder: 2, Resource: "features",
+                        RequiresPlatformContext: true),
+                    // Slug "subscriptions-overview" matches the old seeder slug exactly
+                    new(Slug: "subscriptions-overview", NameEn: "Subscriptions",
+                        NameAr: "الاشتراكات",
+                        Route: "/entitlements/subscriptions", Icon: "CreditCard", SortOrder: 3,
+                        Resource: "subscriptions", RequiresPlatformContext: true),
+                    new(Slug: "invoices", NameEn: "Invoices", NameAr: "الفواتير",
+                        Route: "/entitlements/invoices", Icon: "Receipt", SortOrder: 4, Resource: "invoices"),
+                    new(Slug: "billing-dashboard", NameEn: "Revenue Dashboard",
+                        NameAr: "لوحة الإيرادات",
+                        Route: "/entitlements/billing-dashboard", Icon: "DollarSign", SortOrder: 5,
+                        Resource: "billing", RequiresPlatformContext: true),
                     new(Slug: "revenue-analytics", NameEn: "Revenue Analytics",
                         NameAr: "تحليلات الإيرادات",
-                        Route: "/revenue-analytics", Icon: "TrendingUp", SortOrder: 4,
-                        Resource: "revenue_analytics"),
-                    new(Slug: "stripe-connect", NameEn: "Stripe Connect", NameAr: "Stripe Connect",
-                        Route: "/stripe-connect", Icon: "Plug", SortOrder: 5,
-                        Resource: "stripe_connect"),
-                    new(Slug: "commissions", NameEn: "Commissions", NameAr: "العمولات",
-                        Route: "/commissions", Icon: "Percent", SortOrder: 6,
-                        Resource: "commissions"),
+                        Route: "/entitlements/analytics", Icon: "LineChart", SortOrder: 6,
+                        Resource: "revenue_analytics", RequiresPlatformContext: true),
                 }.AsReadOnly()
             ),
 
             // ═══════════════════════════════════════════════════
-            //  GROUP: Payments
+            //  GROUP 4: Payments
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "payments-group",
                 NameEn: "Payments",
-                NameAr: "المدفوعات",
-                Icon: "Wallet",
+                NameAr: "عمليات الدفع",
+                Icon: "CreditCard",
                 SortOrder: 4,
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "invoices", NameEn: "Invoices", NameAr: "الفواتير",
-                        Route: "/invoices", Icon: "FileText", SortOrder: 1, Resource: "invoices"),
-                    new(Slug: "transactions", NameEn: "Transactions", NameAr: "المعاملات",
-                        Route: "/transactions", Icon: "ArrowLeftRight", SortOrder: 2,
-                        Resource: "transactions"),
-                    new(Slug: "coupons", NameEn: "Coupons", NameAr: "القسائم",
-                        Route: "/coupons", Icon: "Tag", SortOrder: 3, Resource: "coupons"),
+                    new(Slug: "payment-gateways", NameEn: "Payment Gateways",
+                        NameAr: "بوابات الدفع",
+                        Route: "/payment-gateways", Icon: "CreditCard", SortOrder: 1,
+                        Resource: "payment_gateways", RequiresPlatformContext: true),
+                    new(Slug: "stripe-connect", NameEn: "Stripe Connect",
+                        NameAr: "Stripe Connect",
+                        Route: "/entitlements/stripe-connect", Icon: "CreditCard", SortOrder: 2,
+                        Resource: "stripe_connect", RequiresPlatformContext: true),
+                    new(Slug: "platform-stripe", NameEn: "Stripe Account",
+                        NameAr: "حساب Stripe",
+                        Route: "/entitlements/platform-stripe", Icon: "Wallet", SortOrder: 3,
+                        Resource: "platform_stripe", RequiresPlatformContext: true),
+                    // Slug "commissions-dashboard" matches old seeder slug exactly
+                    new(Slug: "commissions-dashboard", NameEn: "Commissions",
+                        NameAr: "العمولات",
+                        Route: "/entitlements/commissions", Icon: "BarChart3", SortOrder: 4,
+                        Resource: "commissions", RequiresPlatformContext: true),
+                    new(Slug: "commission-ledger", NameEn: "Commission Ledger",
+                        NameAr: "سجل العمولات",
+                        Route: "/entitlements/commission-ledger", Icon: "ScrollText", SortOrder: 5,
+                        Resource: "commissions", RequiresPlatformContext: true),
+                    new(Slug: "commission-invoices", NameEn: "Commission Invoices",
+                        NameAr: "فواتير العمولات",
+                        Route: "/entitlements/commission-invoices", Icon: "Receipt", SortOrder: 6,
+                        Resource: "commissions", RequiresPlatformContext: true),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();
