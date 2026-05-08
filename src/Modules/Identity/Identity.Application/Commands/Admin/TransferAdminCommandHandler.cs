@@ -152,98 +152,57 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
             return guardianResult;
         }
 
-        // Start Transaction to ensure atomicity
-        await _unitOfWork.BeginTransactionAsync(ct);
+        // Execute in retriable transaction
+        var oldTenantId = admin.TenantId;
 
+        Result txResult;
         try
         {
-            // 4. Perform Transfer
-            var oldTenantId = admin.TenantId;
-
-            // Step 1: Hard delete all existing roles (direct DB operation)
-            await _adminRepository.RemoveAllRolesAsync(admin.Id, ct);
-
-            // Step 2: Determine new Username (KEEP ORIGINAL AS REQUESTED)
-            // User requested: "username must still the same"
-            var newUsername = admin.Username;
-
-            // Check if username exists (sanity check, though unlikely to change if keeping same)
-            // Only check if we are moving to a context where it might conflict (e.g. if we were un-prefixing)
-            // Since we are keeping it as-is, and it's already unique in the system, this check is less critical
-            // but good for safety if the target tenant somehow has a conflict (e.g. manual DB insert).
-            // However, since we are NOT changing the username, checking if "admin.Username" exists
-            // will return true (itself!). We must exclude self.
-            if (await _adminRepository.UsernameExistsAsync(newUsername, admin.Id, ct))
+            txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(async (cancellationToken) =>
             {
-                await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict(
-                    ErrorCodes.AlreadyExists,
-                    _l["validation.unique", new { field = _l["fields.username"] }]
-                );
-            }
+                // 4. Perform Transfer
 
-            // Step 3: Direct Update Admin (TenantId + IsSuperAdmin + Username)
-            // Auto-set IsSuperAdmin = true if moving to System (TargetTenant is null)
-            var isSuperAdmin = targetTenant == null;
+                // Step 1: Hard delete all existing roles (direct DB operation)
+                await _adminRepository.RemoveAllRolesAsync(admin.Id, cancellationToken);
 
-            await _adminRepository.UpdateDirectAsync(
-                admin.Id,
-                targetTenant?.Id,
-                isSuperAdmin,
-                newUsername,
-                ct
-            );
+                // Step 2: Determine new Username (KEEP ORIGINAL AS REQUESTED)
+                // User requested: "username must still the same"
+                var newUsername = admin.Username;
 
-            // Step 4: Direct Insert new AdminRole via DbSet (NOT via navigation property!)
-            // This is the KEY fix: we insert directly to AdminRoles table,
-            // avoiding any ChangeTracker interaction with the Admin entity.
-            // TenantId should be the NEW tenant (or null for System).
-            await _adminRepository.AddRoleDirectAsync(
-                admin.Id,
-                targetRole.Id,
-                targetTenant?.Id,
-                ct
-            );
-
-            // Step 5: Commit Transaction
-            // Note: AddRoleDirectAsync internally calls SaveChanges for the insert.
-            // But we still need to commit the outer transaction to finalize RemoveAllRolesAsync and UpdateDirectAsync.
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            // Recalculate cached flags for both source and target tenants
-            await _guardianService.RecalculateLastSuperAdminFlags(oldTenantId, ct);
-            if (targetTenant != null)
-            {
-                await _guardianService.RecalculateLastSuperAdminFlags(targetTenant.Id, ct);
-            }
-
-            // 6. Log Audit (after commit)
-            await _auditService.WriteLogAsync(
-                new AuditLog
+                // Check if username exists (sanity check — exclude self)
+                if (await _adminRepository.UsernameExistsAsync(newUsername, admin.Id, cancellationToken))
                 {
-                    EventType = "Transfer",
-                    EntityType = "Admin",
-                    EntityId = request.AdminId,
-                    Metadata =
-                        $"{{ \"details\": \"Transferred admin from tenant {oldTenantId} to {targetTenant?.Id}\" }}",
-                    UserId = _currentUser.Id,
-                    Username = _currentUser.Username,
-                    IsAdmin = _currentUser.IsAdmin,
-                    Timestamp = DateTime.UtcNow,
-                },
-                ct
-            );
+                    return Error.Conflict(
+                        ErrorCodes.AlreadyExists,
+                        _l["validation.unique", new { field = _l["fields.username"] }]
+                    );
+                }
 
-            // Invalidate the admin's permission cache — their entire role set has changed
-            _permissionCache.InvalidateAdmin(decryptedAdminId);
+                // Step 3: Direct Update Admin (TenantId + IsSuperAdmin + Username)
+                // Auto-set IsSuperAdmin = true if moving to System (TargetTenant is null)
+                var isSuperAdmin = targetTenant == null;
 
-            return Result.Success();
+                await _adminRepository.UpdateDirectAsync(
+                    admin.Id,
+                    targetTenant?.Id,
+                    isSuperAdmin,
+                    newUsername,
+                    cancellationToken
+                );
+
+                // Step 4: Direct Insert new AdminRole via DbSet (NOT via navigation property!)
+                await _adminRepository.AddRoleDirectAsync(
+                    admin.Id,
+                    targetRole.Id,
+                    targetTenant?.Id,
+                    cancellationToken
+                );
+
+                return Result.Success();
+            }, ct);
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            // ... (rest is same)
-
             // Reload entity
             var currentAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(
                 decryptedAdminId,
@@ -256,10 +215,37 @@ public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminC
 
             return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["system.internalError"]);
         }
-        catch (Exception)
+
+        if (txResult.IsFailure)
+            return txResult;
+
+        // Post-commit: Recalculate cached flags for both source and target tenants
+        await _guardianService.RecalculateLastSuperAdminFlags(oldTenantId, ct);
+        if (targetTenant != null)
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
+            await _guardianService.RecalculateLastSuperAdminFlags(targetTenant.Id, ct);
         }
+
+        // Post-commit: Audit Log
+        await _auditService.WriteLogAsync(
+            new AuditLog
+            {
+                EventType = "Transfer",
+                EntityType = "Admin",
+                EntityId = request.AdminId,
+                Metadata =
+                    $"{{ \"details\": \"Transferred admin from tenant {oldTenantId} to {targetTenant?.Id}\" }}",
+                UserId = _currentUser.Id,
+                Username = _currentUser.Username,
+                IsAdmin = _currentUser.IsAdmin,
+                Timestamp = DateTime.UtcNow,
+            },
+            ct
+        );
+
+        // Post-commit: Invalidate the admin's permission cache — their entire role set has changed
+        _permissionCache.InvalidateAdmin(decryptedAdminId);
+
+        return Result.Success();
     }
 }

@@ -86,8 +86,8 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
         if (superAdminRole == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
+        // Execute in retriable transaction
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(async (cancellationToken) =>
         {
             // 1. Perform the transfer
             fromAdmin.IsProtected = false;
@@ -98,28 +98,26 @@ public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferP
 
             // 2. Assign Tenant Super Admin role to the new admin (if they don't already have it)
             // We use AddRoleDirectAsync to bypass entity tracking complexities during transfer
-            var currentRoleIds = await _adminRepository.GetRoleIdsForAdminAsync(toAdmin.Id, ct);
+            var currentRoleIds = await _adminRepository.GetRoleIdsForAdminAsync(toAdmin.Id, cancellationToken);
             if (!currentRoleIds.Contains(superAdminRole.Id))
             {
                 await _adminRepository.AddRoleDirectAsync(
                     toAdmin.Id,
                     superAdminRole.Id,
                     toAdmin.TenantId,
-                    ct
+                    cancellationToken
                 );
             }
 
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            // 3. Recalculate Guardian Flags (must be done after commit)
-            await _guardianService.RecalculateLastSuperAdminFlags(toAdmin.TenantId, ct);
-
             return Result.Success();
-        }
-        catch (Exception)
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+        }, ct);
+
+        if (txResult.IsFailure)
+            return txResult;
+
+        // 3. Recalculate Guardian Flags (must be done after commit)
+        await _guardianService.RecalculateLastSuperAdminFlags(toAdmin.TenantId, ct);
+
+        return Result.Success();
     }
 }

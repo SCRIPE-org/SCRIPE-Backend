@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Messaging;
@@ -57,18 +57,15 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
             );
         }
 
-        // ===== QUOTA CHECK + CREATE =====
-        try
+        // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
         {
-            await _unitOfWork.BeginTransactionAsync(ct);
-
             // Only enforce quota for tenant-scoped groups
             if (tenantId.HasValue)
             {
-                var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, ct);
+                var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, cancellationToken);
                 if (quotaResult.IsFailure)
                 {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
                     return Error.Validation(quotaResult.Error.Message);
                 }
             }
@@ -85,7 +82,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
                 IsActive = true,
             };
 
-            await _repo.AddAsync(group, ct);
+            await _repo.AddAsync(group, cancellationToken);
 
             // Process roles
             if (request.RoleIds != null && request.RoleIds.Count > 0)
@@ -94,21 +91,21 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
                     .RoleIds.Select(id => _idEncryption.Decrypt(id))
                     .Where(id => id != Guid.Empty)
                     .ToList();
-                await _repo.SetRolesAsync(group.Id, roleIds, ct);
+                await _repo.SetRolesAsync(group.Id, roleIds, cancellationToken);
             }
 
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            // Notify quota counter system of the new user group
-            if (tenantId.HasValue)
-                await _quotaService.OnResourceCreatedAsync(tenantId.Value, "usergroup", ct);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return _idEncryption.Encrypt(group.Id);
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+        }, ct);
+
+        if (txResult.IsFailure)
+            return txResult;
+
+        // Notify quota counter system of the new user group (outside transaction, after commit)
+        if (tenantId.HasValue)
+            await _quotaService.OnResourceCreatedAsync(tenantId.Value, "usergroup", ct);
+
+        return txResult;
     }
 }

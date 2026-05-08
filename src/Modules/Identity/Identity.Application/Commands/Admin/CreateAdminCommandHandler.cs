@@ -199,20 +199,21 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             }
         }
 
-        try
-        {
-            await _unitOfWork.BeginTransactionAsync(ct);
+        // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
+        Identity.Domain.Entities.Admin admin = null!;
+        string? rawSetupToken = null;
 
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
+        {
             // 2. Re-check admin quota inside the transaction
             if (request.TenantId.HasValue)
             {
                 var quotaResult = await _quotaService.CanCreateAdminAsync(
                     request.TenantId.Value,
-                    ct
+                    cancellationToken
                 );
                 if (quotaResult.IsFailure)
                 {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
                     return Error.Validation(quotaResult.Error.Message);
                 }
             }
@@ -225,7 +226,6 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             bool mustChangePassword;
             string? setupTokenHash = null;
             DateTime? setupTokenExpiry = null;
-            string? rawSetupToken = null;
 
             if (request.SendSetupEmail)
             {
@@ -249,7 +249,7 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
                 mustChangePassword = request.MustChangePassword;
             }
 
-            var admin = new Identity.Domain.Entities.Admin
+            admin = new Identity.Domain.Entities.Admin
             {
                 Id = Guid.NewGuid(),
                 Username = username, // Already prefixed with tenant code
@@ -303,69 +303,69 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
                 );
             }
 
-            await _adminRepository.AddAsync(admin, ct);
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            // Notify quota counter system of the new admin
-            if (request.TenantId.HasValue)
-                await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
-
-            // ===== SEND SETUP EMAIL (fire-and-forget, after commit) =====
-            if (request.SendSetupEmail && rawSetupToken != null && !string.IsNullOrWhiteSpace(request.Email))
-            {
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
-                        string accountSetupUrl;
-
-                        if (resolvedTenant != null)
-                        {
-                            // Tenant admin — use tenant-specific URL
-                            accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
-                                resolvedTenant.Id, resolvedTenant.Code, setupPath, CancellationToken.None);
-                        }
-                        else
-                        {
-                            // System admin — use platform root URL
-                            accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
-                        }
-
-                        var tenantName = resolvedTenant?.Name ?? "NEXORA Platform";
-                        await _emailSender.SendTemplatedEmailAsync(
-                            request.Email.Trim().ToLowerInvariant(),
-                            "AccountSetup",
-                            new Dictionary<string, string>
-                            {
-                                { "TenantName", tenantName },
-                                { "Username", username },
-                                { "SetupUrl", accountSetupUrl },
-                                { "ExpiryHours", "24" },
-                            },
-                            CancellationToken.None
-                        );
-
-                        _logger.LogInformation(
-                            "Sent account setup email to {Email} for admin {AdminId}",
-                            request.Email, admin.Id);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex,
-                            "Failed to send account setup email to {Email} for admin {AdminId}",
-                            request.Email, admin.Id);
-                    }
-                }, CancellationToken.None);
-            }
+            await _adminRepository.AddAsync(admin, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return _idEncryption.Encrypt(admin.Id);
-        }
-        catch
+        }, ct);
+
+        if (txResult.IsFailure)
+            return txResult;
+
+        // Notify quota counter system of the new admin (outside transaction, after commit)
+        if (request.TenantId.HasValue)
+            await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
+
+        // ===== SEND SETUP EMAIL (fire-and-forget, after commit) =====
+        if (request.SendSetupEmail && rawSetupToken != null && !string.IsNullOrWhiteSpace(request.Email))
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
+                    string accountSetupUrl;
+
+                    if (resolvedTenant != null)
+                    {
+                        // Tenant admin — use tenant-specific URL
+                        accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
+                            resolvedTenant.Id, resolvedTenant.Code, setupPath, CancellationToken.None);
+                    }
+                    else
+                    {
+                        // System admin — use platform root URL
+                        accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
+                    }
+
+                    var tenantName = resolvedTenant?.Name ?? "NEXORA Platform";
+                    await _emailSender.SendTemplatedEmailAsync(
+                        request.Email.Trim().ToLowerInvariant(),
+                        "AccountSetup",
+                        new Dictionary<string, string>
+                        {
+                            { "TenantName", tenantName },
+                            { "Username", username },
+                            { "SetupUrl", accountSetupUrl },
+                            { "ExpiryHours", "24" },
+                        },
+                        CancellationToken.None
+                    );
+
+                    _logger.LogInformation(
+                        "Sent account setup email to {Email} for admin {AdminId}",
+                        request.Email, admin.Id);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "Failed to send account setup email to {Email} for admin {AdminId}",
+                        request.Email, admin.Id);
+                }
+            }, CancellationToken.None);
         }
+
+        return txResult;
     }
 
     private static string GenerateSecureToken()

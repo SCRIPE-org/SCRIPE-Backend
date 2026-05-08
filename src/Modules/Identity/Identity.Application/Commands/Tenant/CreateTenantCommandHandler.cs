@@ -216,26 +216,24 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         // === DECLARE HERE SO IT'S ACCESSIBLE AFTER TRANSACTION ===
         Identity.Domain.Entities.Admin superAdminUser = null!;
 
-        // ===== QUOTA CHECK + CREATE (Transaction with row-level locking) =====
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
+        // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
+        await _unitOfWork.ExecuteInTransactionAsync(async (cancellationToken) =>
         {
             // Check sub-tenant quota INSIDE the transaction (holds row lock)
             if (resolvedParentId.HasValue)
             {
                 var quotaResult = await _quotaService.CanCreateSubTenantAsync(
                     resolvedParentId.Value,
-                    ct
+                    cancellationToken
                 );
                 if (quotaResult.IsFailure)
                 {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
-                    return Error.Validation(quotaResult.Error.Message);
+                    throw new InvalidOperationException(quotaResult.Error.Message);
                 }
             }
 
             // === ADD ENTITIES TO CHANGE TRACKER ===
-            await _tenantRepository.AddAsync(tenant, ct);
+            await _tenantRepository.AddAsync(tenant, cancellationToken);
 
             // ===== AUTO-GENERATE SUBDOMAIN (Shopify-like pattern) =====
             var platformDomain = _tenancySettings.PlatformDomain;
@@ -262,7 +260,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                     AssignedBy = _currentUser.Id ?? Guid.Empty,
                     AssignedAt = DateTime.UtcNow,
                 });
-                await _tenantPermissionRepository.AddRangeAsync(tenantPermissions, ct);
+                await _tenantPermissionRepository.AddRangeAsync(tenantPermissions, cancellationToken);
             }
 
             // === AUTO-CREATE ROLES ===
@@ -299,7 +297,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 );
             }
 
-            await _roleRepository.AddAsync(superAdminRole, ct);
+            await _roleRepository.AddAsync(superAdminRole, cancellationToken);
 
             // 2. Create {CODE}_DEFAULT role with 0 permissions
             var defaultRole = new Identity.Domain.Entities.Role
@@ -316,7 +314,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 IsDefaultRole = true,
             };
 
-            await _roleRepository.AddAsync(defaultRole, ct);
+            await _roleRepository.AddAsync(defaultRole, cancellationToken);
 
             // === AUTO-CREATE LOCKED ADMIN USER (no plaintext password) ===
             // Password is a random hash — admin cannot log in until account setup is complete
@@ -353,22 +351,15 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 }
             );
 
-            await _adminRepository.AddAsync(superAdminUser, ct);
+            await _adminRepository.AddAsync(superAdminUser, cancellationToken);
 
             // ── Phase 1: Save with permissions UNLOCKED ──
-            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             // ── Phase 2: Now LOCK the SuperAdmin role permissions ──
             superAdminRole.IsPermissionLocked = true;
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            await _unitOfWork.CommitTransactionAsync(ct);
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }, ct);
 
         // Notify quota counter system of the new sub-tenant (outside transaction, after commit)
         if (resolvedParentId.HasValue)

@@ -166,7 +166,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 Children: new List<MenuItemDefinition>
                 {
                     new(Slug: "module-crm", NameEn: "CRM", NameAr: "إدارة العملاء",
-                        Route: null, Icon: "Users", SortOrder: 1,
+                        Route: "#workspace:crm", Icon: "Users", SortOrder: 1,
                         RequiresTenantContext: true),
                 }.AsReadOnly()
             ),

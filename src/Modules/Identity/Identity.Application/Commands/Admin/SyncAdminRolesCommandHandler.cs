@@ -187,13 +187,11 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
             }
         }
 
-        // 6. Start Transaction
-        await _unitOfWork.BeginTransactionAsync(ct);
-
-        try
+        // 6. Execute in retriable transaction
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async (cancellationToken) =>
         {
             // 7. NUKE: Remove existing roles SCOPED to the target tenant (or global)
-            await _adminRepository.RemoveRolesByScopeAsync(adminId.Value, scopeTenantId, ct);
+            await _adminRepository.RemoveRolesByScopeAsync(adminId.Value, scopeTenantId, cancellationToken);
 
             // 8. PAVE: Insert new roles directly
             if (decryptedAssignments.Count > 0)
@@ -212,36 +210,33 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
                     })
                     .ToList();
 
-                await _adminRepository.AddRolesDirectAsync(newAdminRoles, ct);
+                await _adminRepository.AddRolesDirectAsync(newAdminRoles, cancellationToken);
             }
 
-            // 9. Commit Transaction
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            // Recalculate cached flags after role changes
-            await _guardianService.RecalculateLastSuperAdminFlags(scopeTenantId, ct);
-
-            // 10. Audit Log (after commit)
-            await _auditService.LogAdminRolesSyncAsync(
-                new AdminRolesSyncAuditEvent(
-                    AdminId: adminId.Value,
-                    AddedRoleIds: addedRoleIds,
-                    RemovedRoleIds: removedRoleIds,
-                    PerformedBy: _currentUser.Id,
-                    OccurredAt: DateTime.UtcNow
-                ),
-                ct
-            );
-
-            // Invalidate the admin's permission cache — their roles have been completely replaced
-            _permissionCache.InvalidateAdmin(adminId.Value);
-
             return true;
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+        }, ct);
+
+        if (txResult.IsFailure)
+            return txResult;
+
+        // Post-commit: Recalculate cached flags after role changes
+        await _guardianService.RecalculateLastSuperAdminFlags(scopeTenantId, ct);
+
+        // Post-commit: Audit Log
+        await _auditService.LogAdminRolesSyncAsync(
+            new AdminRolesSyncAuditEvent(
+                AdminId: adminId.Value,
+                AddedRoleIds: addedRoleIds,
+                RemovedRoleIds: removedRoleIds,
+                PerformedBy: _currentUser.Id,
+                OccurredAt: DateTime.UtcNow
+            ),
+            ct
+        );
+
+        // Post-commit: Invalidate the admin's permission cache — their roles have been completely replaced
+        _permissionCache.InvalidateAdmin(adminId.Value);
+
+        return true;
     }
 }
