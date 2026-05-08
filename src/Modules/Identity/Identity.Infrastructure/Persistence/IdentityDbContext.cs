@@ -27,6 +27,14 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     )
         : base(options, databaseOptions, currentUser) { }
 
+    /// <summary>
+    /// Identity is the platform host module — it owns the outbox/inbox table migrations.
+    /// In Single-mode, all modules share this database's tables.
+    /// In Multi-mode, the <see cref="Core.Infrastructure.Outbox.OutboxTableInitializer"/>
+    /// ensures tables exist in other module databases.
+    /// </summary>
+    protected override bool IncludeOutboxInMigrations => true;
+
     // Identity Entities
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<User> Users => Set<User>();

@@ -446,10 +446,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("commission_invoice_id");
 
-                    b.Property<Guid?>("CommissionInvoiceId1")
-                        .HasColumnType("uuid")
-                        .HasColumnName("commission_invoice_id1");
-
                     b.Property<decimal>("CommissionRate")
                         .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
@@ -536,8 +532,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasKey("Id");
 
                     b.HasIndex("CommissionInvoiceId");
-
-                    b.HasIndex("CommissionInvoiceId1");
 
                     b.HasIndex("GatewayTransactionId")
                         .IsUnique();
@@ -3494,15 +3488,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionLedgerEntry", b =>
                 {
-                    b.HasOne("Entitlements.Domain.Entities.CommissionInvoice", null)
+                    b.HasOne("Entitlements.Domain.Entities.CommissionInvoice", "CommissionInvoice")
                         .WithMany("LedgerEntries")
                         .HasForeignKey("CommissionInvoiceId")
                         .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Entitlements.Domain.Entities.CommissionInvoice", "CommissionInvoice")
-                        .WithMany()
-                        .HasForeignKey("CommissionInvoiceId1")
-                        .HasConstraintName("FK_CommissionLedgerEntries_CommissionInvoices_commission_invo~1");
 
                     b.Navigation("CommissionInvoice");
                 });

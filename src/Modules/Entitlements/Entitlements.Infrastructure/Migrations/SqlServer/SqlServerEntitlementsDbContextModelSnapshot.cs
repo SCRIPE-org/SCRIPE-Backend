@@ -446,10 +446,6 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CommissionInvoiceId");
 
-                    b.Property<Guid?>("CommissionInvoiceId1")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CommissionInvoiceId1");
-
                     b.Property<decimal>("CommissionRate")
                         .HasPrecision(5, 4)
                         .HasColumnType("decimal(5,4)")
@@ -536,8 +532,6 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("CommissionInvoiceId");
-
-                    b.HasIndex("CommissionInvoiceId1");
 
                     b.HasIndex("GatewayTransactionId")
                         .IsUnique();
@@ -3495,14 +3489,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionLedgerEntry", b =>
                 {
-                    b.HasOne("Entitlements.Domain.Entities.CommissionInvoice", null)
+                    b.HasOne("Entitlements.Domain.Entities.CommissionInvoice", "CommissionInvoice")
                         .WithMany("LedgerEntries")
                         .HasForeignKey("CommissionInvoiceId")
                         .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Entitlements.Domain.Entities.CommissionInvoice", "CommissionInvoice")
-                        .WithMany()
-                        .HasForeignKey("CommissionInvoiceId1");
 
                     b.Navigation("CommissionInvoice");
                 });

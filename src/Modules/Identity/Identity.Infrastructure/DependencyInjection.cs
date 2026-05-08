@@ -59,6 +59,9 @@ public static class DependencyInjection
             PostgreSqlIdentityDbContext
         >(configuration, "Identity");
 
+        // Register Identity context in the outbox processing registry
+        services.AddOutboxProcessing<IdentityDbContext>();
+
         // Register UnitOfWork for Identity context
         services.AddScoped<IIdentityUnitOfWork, IdentityUnitOfWork>();
 

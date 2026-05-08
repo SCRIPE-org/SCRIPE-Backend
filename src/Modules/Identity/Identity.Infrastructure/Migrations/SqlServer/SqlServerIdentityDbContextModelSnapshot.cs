@@ -747,6 +747,71 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.ToTable("WebhookSubscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EventId");
+
+                    b.Property<string>("HandlerName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("HandlerName");
+
+                    b.Property<DateTime>("ProcessedOn")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ProcessedOn");
+
+                    b.HasKey("EventId", "HandlerName");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+
+                    b.ToTable("InboxMessages", (string)null);
+                });
+
+            modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Content");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Error");
+
+                    b.Property<DateTime>("OccurredOn")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OccurredOn");
+
+                    b.Property<DateTime?>("ProcessedOn")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ProcessedOn");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int")
+                        .HasColumnName("RetryCount");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+
+                    b.ToTable("OutboxMessages", (string)null);
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.Admin", b =>
                 {
                     b.Property<Guid>("Id")

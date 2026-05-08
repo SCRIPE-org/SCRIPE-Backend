@@ -42,6 +42,9 @@ public static class DependencyInjection
             PostgreSqlComplianceDbContext
         >(configuration, "Compliance");
 
+        // Register Compliance context in the outbox processing registry
+        services.AddOutboxProcessing<ComplianceDbContext>();
+
         // Register UnitOfWork for Compliance context
         services.AddScoped<IComplianceUnitOfWork, ComplianceUnitOfWork>();
 

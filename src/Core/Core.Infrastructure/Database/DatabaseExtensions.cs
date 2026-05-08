@@ -1,3 +1,4 @@
+using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -469,5 +470,26 @@ public static class DatabaseExtensions
                 npgsqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             }
         );
+    }
+}
+
+/// <summary>
+/// Extension methods for registering module DbContexts in the outbox processing system.
+/// </summary>
+public static class OutboxContextRegistryExtensions
+{
+    /// <summary>
+    /// Registers a module's DbContext type in the <see cref="OutboxContextRegistry"/>
+    /// so the outbox processor and cleanup jobs will include this module's database.
+    /// <para>
+    /// Call this in each module's <c>DependencyInjection.cs</c> after registering the DbContext:
+    /// <code>services.AddOutboxProcessing&lt;IdentityDbContext&gt;();</code>
+    /// </para>
+    /// </summary>
+    public static IServiceCollection AddOutboxProcessing<TContext>(this IServiceCollection services)
+        where TContext : BaseDbContext
+    {
+        services.AddSingleton(new OutboxContextRegistration(typeof(TContext)));
+        return services;
     }
 }

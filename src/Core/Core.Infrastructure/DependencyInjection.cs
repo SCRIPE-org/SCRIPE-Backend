@@ -248,7 +248,8 @@ public static class DependencyInjection
         }
 
         // ── Outbox Pattern ──
-        services.AddScoped<OutboxInterceptor>();
+        services.AddSingleton<OutboxContextRegistry>();
+        services.AddHostedService<OutboxTableInitializer>();
         services.AddScoped<OutboxProcessorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();

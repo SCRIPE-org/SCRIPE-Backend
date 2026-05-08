@@ -31,15 +31,11 @@ public sealed record ActionsDto(bool CanView, bool CanCreate, bool CanUpdate, bo
 
 /// <summary>
 /// Full menu response with routes.
-/// WorkspaceGroups is populated when WorkspaceKey is null (Nexus layout / WorkspaceProvider).
-/// MenuItems + Routes are populated when WorkspaceKey is set (legacy flat sidebar, backward compat).
-/// WorkspaceStubs is populated by GET /Menus/my/workspaces — metadata only, no menu items.
+/// MenuItems + Routes are populated when WorkspaceKey is provided or fallback to the default workspace.
 /// </summary>
 public sealed record MyMenuResponse(
     IReadOnlyList<MenuItemResponse> MenuItems,
-    IReadOnlyList<string> Routes,
-    IReadOnlyList<WorkspaceMenuGroup>? WorkspaceGroups = null,
-    IReadOnlyList<WorkspaceStub>? WorkspaceStubs = null
+    IReadOnlyList<string> Routes
 );
 
 /// <summary>

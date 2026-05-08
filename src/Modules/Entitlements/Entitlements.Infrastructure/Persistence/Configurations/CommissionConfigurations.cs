@@ -78,7 +78,7 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
 
         // One-to-many: CommissionInvoice → CommissionLedgerEntries
         builder.HasMany(i => i.LedgerEntries)
-            .WithOne()
+            .WithOne(e => e.CommissionInvoice)
             .HasForeignKey(e => e.CommissionInvoiceId)
             .OnDelete(DeleteBehavior.SetNull);
 

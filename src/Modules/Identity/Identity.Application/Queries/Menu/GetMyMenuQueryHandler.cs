@@ -93,8 +93,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         visibleItems = ApplyOverrides(visibleItems, resolvedOverrides);
 
         // ── JIT Workspace path (no WorkspaceKey) ────────────────────────────────────
-        // Returns ONLY the default (admin) workspace's menu tree plus lightweight
-        // WorkspaceStub metadata for ALL workspaces.
+        // Returns ONLY the default (admin) workspace's menu tree.
         // Module workspace menus are NOT loaded here — they are fetched on demand
         // via GET /Menus/my?workspace={key} when the user navigates to that module.
         // ─────────────────────────────────────────────────────────────────────────────
@@ -112,7 +111,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
                 ?? ordered.FirstOrDefault();
 
             if (defaultWorkspace is null)
-                return new MyMenuResponse([], [], [], []);
+                return new MyMenuResponse([], []);
 
             // ── Build menu only for the default workspace ────────────────────────────
             var defaultWorkspaceItems = visibleItems
@@ -126,52 +125,18 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             var defaultPruned = PruneEmptyParents(defaultTree);
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
-            // ── Build full menu groups for the DEFAULT workspace only ─────────────────
-            var defaultGroup = new WorkspaceMenuGroup(
-                WorkspaceId:      _idEncryption.Encrypt(defaultWorkspace.Id),
-                WorkspaceKey:     defaultWorkspace.Key,
-                WorkspaceNameEn:  defaultWorkspace.NameEn,
-                WorkspaceNameAr:  defaultWorkspace.NameAr,
-                WorkspaceIcon:    defaultWorkspace.Icon,
-                WorkspaceSortOrder: defaultWorkspace.SortOrder,
-                ColorHue:         defaultWorkspace.ColorHue,
-                ColorChroma:      defaultWorkspace.ColorChroma,
-                WorkspaceType:    defaultWorkspace.Type.ToString(),
-                MenuItems:        defaultPruned,
-                Routes:           defaultRoutes
-            );
-
-            // ── Build lightweight stubs for ALL workspaces (no menu items) ────────────
-            var stubs = ordered
-                .Select(w => new WorkspaceStub(
-                    WorkspaceId:        _idEncryption.Encrypt(w.Id),
-                    WorkspaceKey:       w.Key,
-                    WorkspaceNameEn:    w.NameEn,
-                    WorkspaceNameAr:    w.NameAr,
-                    WorkspaceIcon:      w.Icon,
-                    WorkspaceSortOrder: w.SortOrder,
-                    ColorHue:           w.ColorHue,
-                    ColorChroma:        w.ColorChroma,
-                    WorkspaceType:      w.Type.ToString()
-                ))
-                .ToList();
-
-            return new MyMenuResponse(
-                defaultPruned,
-                defaultRoutes,
-                WorkspaceGroups: [defaultGroup],
-                WorkspaceStubs:  stubs
-            );
+            return new MyMenuResponse(defaultPruned, defaultRoutes);
         }
 
-        // ── Single-workspace path (WorkspaceKey provided → legacy flat sidebar) ──
         var targetWorkspace = await _workspaceRepository.GetByKeyAsync(request.WorkspaceKey, ct);
-        if (targetWorkspace is not null)
+        if (targetWorkspace is null)
         {
-            visibleItems = visibleItems
-                .Where(m => m.WorkspaceId == targetWorkspace.Id)
-                .ToList();
+            return new MyMenuResponse([], []);
         }
+
+        visibleItems = visibleItems
+            .Where(m => m.WorkspaceId == targetWorkspace.Id)
+            .ToList();
 
         var singleTree = BuildTree(visibleItems, null, adminPermissions, isSuperAdmin);
         var singlePruned = PruneEmptyParents(singleTree);

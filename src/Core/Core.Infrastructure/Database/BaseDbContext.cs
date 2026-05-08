@@ -1,21 +1,31 @@
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Primitives;
+using Core.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Database;
 
 /// <summary>
 /// Base DbContext with common functionality for all modules.
-/// Handles: Auditing (with user tracking), database conventions.
+/// Handles: Auditing (with user tracking), database conventions, and outbox event capture.
 /// NOTE: Global query filters for soft delete are removed due to Oracle provider issues.
 /// Soft delete must be handled at the repository level.
 /// </summary>
 public abstract class BaseDbContext : DbContext
 {
+
     private readonly DatabaseOptions _databaseOptions;
     private readonly ICurrentUser? _currentUser;
+
+    private static readonly JsonSerializerOptions OutboxJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false,
+    };
 
     protected BaseDbContext(
         DbContextOptions options,
@@ -27,6 +37,34 @@ public abstract class BaseDbContext : DbContext
         _databaseOptions = databaseOptions;
         _currentUser = currentUser;
     }
+
+    // ══════════════════════════════════════════════════════════════
+    // Outbox / Inbox DbSets — inherited by ALL module DbContexts
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Outbox messages for at-least-once domain event delivery.
+    /// Populated automatically during SaveChangesAsync from domain events.
+    /// </summary>
+    public DbSet<OutboxMessage> OutboxMessages { get; set; } = null!;
+
+    /// <summary>
+    /// Inbox messages for idempotent event consumption.
+    /// Prevents double-processing of the same integration event.
+    /// </summary>
+    public DbSet<InboxMessage> InboxMessages { get; set; } = null!;
+
+    /// <summary>
+    /// Override in module DbContext to include outbox/inbox tables in that module's EF migrations.
+    /// Default is <c>false</c> — tables are excluded from migrations (uses ExcludeFromMigrations).
+    /// Set to <c>true</c> in the "platform host" module (Identity) so it owns the table creation.
+    /// In Multi-mode deployments, <see cref="OutboxTableInitializer"/> ensures tables exist per-DB.
+    /// </summary>
+    protected virtual bool IncludeOutboxInMigrations => false;
+
+    // ══════════════════════════════════════════════════════════════
+    // Provider & Schema Detection
+    // ══════════════════════════════════════════════════════════════
 
     /// <summary>
     /// Get the current database provider.
@@ -63,8 +101,11 @@ public abstract class BaseDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // Apply entity configurations from this assembly
+        // Apply entity configurations from the derived module's assembly
         ApplyConfigurations(modelBuilder);
+
+        // Apply outbox/inbox entity configurations (from Core, not module assembly)
+        ApplyOutboxConfigurations(modelBuilder);
 
         // Apply database-specific conventions (handles Guid/DateTime/String naming)
         // Uses DetectProvider() which reads the ACTUAL EF provider, not shared config
@@ -77,6 +118,113 @@ public abstract class BaseDbContext : DbContext
         // Apply tenant isolation filters (optional - call from derived context if needed)
         // This is safe for Oracle because it uses Guid comparison, not boolean.
     }
+
+    /// <summary>
+    /// Configure OutboxMessage and InboxMessage entities.
+    /// Uses <see cref="IncludeOutboxInMigrations"/> to conditionally exclude from EF migrations.
+    /// Only the "platform host" module (Identity) includes these in migrations;
+    /// other modules use the tables but don't generate migration steps for them.
+    /// </summary>
+    private void ApplyOutboxConfigurations(ModelBuilder modelBuilder)
+    {
+        var includeInMigrations = IncludeOutboxInMigrations;
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.ToTable("OutboxMessages", t =>
+            {
+                if (!includeInMigrations)
+                    t.ExcludeFromMigrations();
+            });
+
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Type).IsRequired().HasMaxLength(500);
+            entity.Property(x => x.Content).IsRequired();
+            entity.Property(x => x.OccurredOn).IsRequired();
+            entity.HasIndex(x => x.ProcessedOn)
+                .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+        });
+
+        modelBuilder.Entity<InboxMessage>(entity =>
+        {
+            entity.ToTable("InboxMessages", t =>
+            {
+                if (!includeInMigrations)
+                    t.ExcludeFromMigrations();
+            });
+
+            entity.HasKey(x => new { x.EventId, x.HandlerName });
+            entity.Property(x => x.HandlerName).IsRequired().HasMaxLength(500);
+            entity.Property(x => x.ProcessedOn).IsRequired();
+            entity.HasIndex(x => x.ProcessedOn)
+                .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+        });
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // SaveChanges — Auditing + Outbox Capture (same transaction)
+    // ══════════════════════════════════════════════════════════════
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        CaptureOutboxMessages();
+        HandleAuditableEntities();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        CaptureOutboxMessages();
+        HandleAuditableEntities();
+        return base.SaveChanges();
+    }
+
+    /// <summary>
+    /// Captures domain events from all aggregate roots in the change tracker
+    /// and adds them as <see cref="OutboxMessage"/> entities to the SAME context.
+    /// Because this runs BEFORE <c>base.SaveChangesAsync()</c>, the outbox messages
+    /// are included in the same database transaction — guaranteeing atomicity.
+    /// </summary>
+    private void CaptureOutboxMessages()
+    {
+        var aggregatesWithEvents = ChangeTracker
+            .Entries<Core.Domain.Primitives.IHasDomainEvents>()
+            .Where(e => e.Entity.DomainEvents.Count > 0)
+            .Select(e => e.Entity)
+            .ToList();
+
+        if (aggregatesWithEvents.Count == 0)
+            return;
+
+        foreach (var aggregate in aggregatesWithEvents)
+        {
+            foreach (var domainEvent in aggregate.DomainEvents)
+            {
+                OutboxMessages.Add(new OutboxMessage
+                {
+                    Id = domainEvent.EventId,
+                    Type = domainEvent.GetType().AssemblyQualifiedName
+                           ?? domainEvent.GetType().FullName!,
+                    Content = JsonSerializer.Serialize(
+                        domainEvent,
+                        domainEvent.GetType(),
+                        OutboxJsonOptions
+                    ),
+                    OccurredOn = domainEvent.OccurredOn,
+                    ProcessedOn = null,
+                    RetryCount = 0,
+                    Error = null,
+                });
+            }
+
+            // Clear domain events so they aren't published again
+            aggregate.ClearDomainEvents();
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // Provider / Schema Detection
+    // ══════════════════════════════════════════════════════════════
 
     /// <summary>
     /// Detect the actual database provider from EF Core's configured provider.
@@ -113,6 +261,10 @@ public abstract class BaseDbContext : DbContext
     /// Get current user's tenant ID for filtering
     /// </summary>
     protected Guid? CurrentTenantId => _currentUser?.TenantId;
+
+    // ══════════════════════════════════════════════════════════════
+    // Tenant Isolation
+    // ══════════════════════════════════════════════════════════════
 
     /// <summary>
     /// Apply tenant isolation filters to all entities implementing ITenantAwareEntity.
@@ -175,17 +327,9 @@ public abstract class BaseDbContext : DbContext
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        HandleAuditableEntities();
-        return base.SaveChangesAsync(cancellationToken);
-    }
-
-    public override int SaveChanges()
-    {
-        HandleAuditableEntities();
-        return base.SaveChanges();
-    }
+    // ══════════════════════════════════════════════════════════════
+    // Auditing
+    // ══════════════════════════════════════════════════════════════
 
     private void HandleAuditableEntities()
     {

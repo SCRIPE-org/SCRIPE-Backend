@@ -617,22 +617,19 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Core.Do
         builder.Property(x => x.PreviousSecret).HasMaxLength(128);
         builder.Property(x => x.LastDeliveryStatus).HasMaxLength(200);
 
-        // Fix EF Core warning: collection with value converter must have a value comparer
-        // so that change tracking correctly detects mutations to the Events array.
-        // Pass both the converter and comparer directly to HasConversion.
-        var converter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<string[], string>(
+        var eventsConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<string[], string>(
             v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
             v => System.Text.Json.JsonSerializer.Deserialize<string[]>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? Array.Empty<string>()
         );
-        var comparer = new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(
-            (c1, c2) => (c1 ?? Array.Empty<string>()).SequenceEqual(c2 ?? Array.Empty<string>()),
-            c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
-            c => c.ToArray()
-        );
+
+        var eventsComparer = new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(
+            (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
+            c => c == null ? 0 : c.Aggregate(0, (a, v) => HashCode.Combine(a, v != null ? v.GetHashCode() : 0)),
+            c => c == null ? Array.Empty<string>() : c.ToArray());
 
         builder.Property(x => x.Events)
-            .HasConversion(converter, comparer)
-            .HasMaxLength(4000);
+            .HasMaxLength(4000)
+            .HasConversion(eventsConverter, eventsComparer);
 
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.IsActive);

@@ -50,6 +50,9 @@ public static class DependencyInjection
             PostgreSqlEntitlementsDbContext
         >(configuration, "Entitlements");
 
+        // Register Entitlements context in the outbox processing registry
+        services.AddOutboxProcessing<EntitlementsDbContext>();
+
         // Register UnitOfWork for Entitlements context
         services.AddScoped<IEntitlementsUnitOfWork, EntitlementsUnitOfWork>();
 

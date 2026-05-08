@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Core.Application.Events;
 using Core.Infrastructure.BackgroundJobs;
@@ -10,13 +9,18 @@ using Microsoft.Extensions.Logging;
 namespace Core.Infrastructure.Outbox;
 
 /// <summary>
-/// Background processor that polls the outbox table for unprocessed messages
-/// and publishes them via <see cref="IEventBus"/>.
-/// Designed to be invoked by Hangfire as a recurring job per module context.
+/// Background processor that polls the outbox table in EACH registered module database
+/// for unprocessed messages and publishes them via <see cref="IEventBus"/>.
+/// <para>
+/// In Single-mode: all modules share one DB, so the processor reads one shared table.
+/// In Multi-mode: each module has its own DB with its own outbox table; the processor
+/// iterates all registered contexts via <see cref="OutboxContextRegistry"/>.
+/// </para>
 /// </summary>
 public class OutboxProcessorJob : IAutoRegisteredJob
 {
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly OutboxContextRegistry _registry;
     private readonly ILogger<OutboxProcessorJob> _logger;
     private const int BatchSize = 50;
     private const int MaxRetries = 5;
@@ -26,23 +30,47 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    public string JobId => "outbox-processor-core";
+    public string JobId => "outbox-processor";
     public string CronExpression => "* * * * *"; // Every minute
 
-    public OutboxProcessorJob(IServiceScopeFactory scopeFactory, ILogger<OutboxProcessorJob> logger)
+    public OutboxProcessorJob(
+        IServiceScopeFactory scopeFactory,
+        OutboxContextRegistry registry,
+        ILogger<OutboxProcessorJob> logger)
     {
         _scopeFactory = scopeFactory;
+        _registry = registry;
         _logger = logger;
     }
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        foreach (var contextType in _registry.ContextTypes)
+        {
+            try
+            {
+                await ProcessContextAsync(contextType, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "[{JobId}] Error processing outbox for context {ContextType}",
+                    JobId,
+                    contextType.Name);
+            }
+        }
+    }
+
+    private async Task ProcessContextAsync(Type contextType, CancellationToken ct)
+    {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ICoreDbContext>();
+        var dbContext = (BaseDbContext)scope.ServiceProvider.GetRequiredService(contextType);
         var eventBus = scope.ServiceProvider.GetRequiredService<IEventBus>();
 
         var messages = await dbContext
-            .OutboxMessages.Where(m => m.ProcessedOn == null && m.RetryCount < MaxRetries)
+            .OutboxMessages
+            .Where(m => m.ProcessedOn == null && m.RetryCount < MaxRetries)
             .OrderBy(m => m.OccurredOn)
             .Take(BatchSize)
             .ToListAsync(ct);
@@ -50,7 +78,9 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         if (messages.Count == 0)
             return;
 
-        _logger.LogInformation("[{JobId}] Processing {Count} outbox messages", JobId, messages.Count);
+        _logger.LogInformation(
+            "[{JobId}] Processing {Count} outbox messages from {Context}",
+            JobId, messages.Count, contextType.Name);
 
         foreach (var message in messages)
         {
@@ -62,8 +92,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                     _logger.LogError(
                         "Cannot resolve type {TypeName} for outbox message {MessageId}. Marking as dead-letter.",
                         message.Type,
-                        message.Id
-                    );
+                        message.Id);
                     message.Error = $"Type not found: {message.Type}";
                     message.RetryCount = MaxRetries; // Dead-letter
                     continue;
@@ -76,11 +105,10 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 }
                 else if (@event is not null)
                 {
-                    // Domain event: publish via the NEXORA domain event publisher.
+                    // Domain event: publish via the domain event publisher
                     var domainEventPublisher =
                         scope.ServiceProvider.GetRequiredService<Application.Events.IDomainEventPublisher>();
 
-                    // Use reflection to call PublishAsync<TEvent>
                     var publishMethod = typeof(Application.Events.IDomainEventPublisher)
                         .GetMethod(nameof(Application.Events.IDomainEventPublisher.PublishAsync))!
                         .MakeGenericMethod(eventType);
@@ -95,8 +123,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 _logger.LogDebug(
                     "Processed outbox message {MessageId} ({EventType})",
                     message.Id,
-                    message.Type
-                );
+                    message.Type);
             }
             catch (Exception ex)
             {
@@ -110,8 +137,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                         "Outbox message {MessageId} ({EventType}) exceeded max retries ({MaxRetries}). Dead-lettered.",
                         message.Id,
                         message.Type,
-                        MaxRetries
-                    );
+                        MaxRetries);
                 }
                 else
                 {
@@ -121,8 +147,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                         message.Id,
                         message.Type,
                         message.RetryCount,
-                        MaxRetries
-                    );
+                        MaxRetries);
                 }
             }
         }
@@ -132,10 +157,10 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         var processed = messages.Count(m => m.ProcessedOn != null);
         var failed = messages.Count(m => m.ProcessedOn == null);
         _logger.LogInformation(
-            "[{JobId}] Outbox batch complete: {Processed} published, {Failed} failed/retrying",
+            "[{JobId}] Outbox batch complete ({Context}): {Processed} published, {Failed} failed/retrying",
             JobId,
+            contextType.Name,
             processed,
-            failed
-        );
+            failed);
     }
 }
