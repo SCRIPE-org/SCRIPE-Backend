@@ -86,11 +86,8 @@ public class MenusController : ControllerBase
 
     /// <summary>
     /// Get lightweight workspace metadata stubs (no menu items) for the primary rail workspace switcher.
-    ///
-    /// This is the FIRST call made by the NavigationProvider on login.
-    /// It returns only workspace IDs, keys, names, icons, and types — no menu items at all.
+    /// Returns only workspace IDs, keys, names, icons, and types — no menu items at all.
     /// Menu items for each workspace are loaded lazily on demand via GET /Menus/my?workspace={key}.
-    ///
     /// Payload: O(N workspaces × ~8 fields) instead of O(N × M menu items × K children).
     /// </summary>
     [HttpGet("my/workspaces")]
@@ -99,6 +96,40 @@ public class MenusController : ControllerBase
     public async Task<IActionResult> GetMyWorkspaces()
     {
         var result = await _mediator.Send(new GetMyWorkspacesQuery());
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Get a flat list of ALL routes the current admin can access, across every workspace.
+    ///
+    /// This is called ONCE on login (Option B / Eager Routes strategy).
+    /// The response feeds the frontend NavigationStore's allRoutes Set, giving the
+    /// route guard a complete registry before any workspace menu tree is loaded.
+    /// This eliminates the entire class of "not-authorized" race conditions during
+    /// JIT workspace fetches.
+    ///
+    /// Payload: ~2 KB for a typical admin (route strings only, no tree structure).
+    /// Also returns WorkspaceRouteMap so the frontend can pre-seed per-workspace
+    /// route sets for instant workspace switching without refetching.
+    /// </summary>
+    [HttpGet("my/routes")]
+    [Authorize]
+    [ProducesResponseType(typeof(MyRoutesResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyRoutes()
+    {
+        var result = await _mediator.Send(new GetMyRoutesQuery());
 
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });

@@ -1,0 +1,151 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Messaging;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Menu;
+
+/// <summary>
+/// Handler for <see cref="GetMyRoutesQuery"/>.
+///
+/// Applies the SAME visibility rules as <see cref="GetMyMenuQueryHandler"/>
+/// but returns ONLY route strings — no icons, names, or tree structure.
+/// This keeps the payload tiny (~2 KB) while giving the frontend a complete
+/// route registry before any JIT workspace fetch happens.
+/// </summary>
+public sealed class GetMyRoutesQueryHandler : IQueryHandler<GetMyRoutesQuery, MyRoutesResponse>
+{
+    private readonly IMenuItemRepository _menuItemRepository;
+    private readonly IRoleMenuItemRepository _roleMenuItemRepository;
+    private readonly IAdminRepository _adminRepository;
+    private readonly IWorkspaceRepository _workspaceRepository;
+    private readonly ITenantMenuOverrideRepository _overrideRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly IFeatureFlagService _featureFlagService;
+
+    public GetMyRoutesQueryHandler(
+        IMenuItemRepository menuItemRepository,
+        IRoleMenuItemRepository roleMenuItemRepository,
+        IAdminRepository adminRepository,
+        IWorkspaceRepository workspaceRepository,
+        ITenantMenuOverrideRepository overrideRepository,
+        ICurrentUser currentUser,
+        IFeatureFlagService featureFlagService
+    )
+    {
+        _menuItemRepository = menuItemRepository;
+        _roleMenuItemRepository = roleMenuItemRepository;
+        _adminRepository = adminRepository;
+        _workspaceRepository = workspaceRepository;
+        _overrideRepository = overrideRepository;
+        _currentUser = currentUser;
+        _featureFlagService = featureFlagService;
+    }
+
+    public async Task<Result<MyRoutesResponse>> Handle(GetMyRoutesQuery request, CancellationToken ct)
+    {
+        // 1. All active items
+        var allMenuItems = await _menuItemRepository.GetAllActiveAsync(ct);
+
+        var adminPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var adminTenantId = _currentUser.TenantId;
+        var isSuperAdmin = _currentUser.IsSuperAdmin;
+
+        // 2. Role-based visibility overrides
+        var roleIds = new List<Guid>();
+        if (_currentUser.Id.HasValue)
+            roleIds = await _adminRepository.GetRoleIdsForAdminAsync(_currentUser.Id.Value, ct);
+
+        var roleMenuItems = roleIds.Count > 0
+            ? await _roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct)
+            : [];
+
+        var explicitlyVisible = roleMenuItems.Where(rm => rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
+        var explicitlyHidden  = roleMenuItems.Where(rm => !rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
+        explicitlyHidden.ExceptWith(explicitlyVisible);
+
+        // 3. Filter visible items
+        var visibleItems = allMenuItems
+            .Where(m => IsVisible(m, adminPermissions, adminTenantId, isSuperAdmin, explicitlyVisible, explicitlyHidden))
+            .ToList();
+
+        // 4. Apply tenant/user overrides (hidden items removed)
+        var overrides = await _overrideRepository.GetResolvedOverridesAsync(_currentUser.Id, adminTenantId, ct);
+        visibleItems = ApplyHiddenOverrides(visibleItems, overrides);
+
+        // 5. Get all workspaces (filter module workspaces for super-admins with no tenant)
+        var workspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
+        var ordered = workspaces.OrderBy(w => w.SortOrder).ThenBy(w => w.Key).ToList();
+
+        if (!adminTenantId.HasValue)
+            ordered = ordered.Where(w => w.Type != Identity.Domain.Entities.WorkspaceType.Module).ToList();
+
+        // 6. Build workspace → routes map
+        var workspaceRouteMap = new Dictionary<string, IReadOnlyList<string>>();
+        var allRoutes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var ws in ordered)
+        {
+            var wsItems = visibleItems
+                .Where(m => m.WorkspaceId == ws.Id || m.WorkspaceId is null)
+                .ToList();
+
+            var routes = ExtractRoutes(wsItems)
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .ToList();
+
+            workspaceRouteMap[ws.Key] = routes;
+            foreach (var r in routes) allRoutes.Add(r);
+        }
+
+        return new MyRoutesResponse(
+            Routes: allRoutes.Order().ToList(),
+            WorkspaceRouteMap: workspaceRouteMap
+        );
+    }
+
+    private bool IsVisible(
+        Identity.Domain.Entities.MenuItem item,
+        HashSet<string> permissions,
+        Guid? adminTenantId,
+        bool isSuperAdmin,
+        HashSet<Guid> explicitlyVisible,
+        HashSet<Guid> explicitlyHidden
+    )
+    {
+        if (item.RequiresTenantContext && !adminTenantId.HasValue) return false;
+        if (item.RequiresPlatformContext && adminTenantId.HasValue) return false;
+        if (isSuperAdmin) return true;
+        if (explicitlyHidden.Contains(item.Id)) return false;
+        if (explicitlyVisible.Contains(item.Id)) return true;
+
+        if (!string.IsNullOrEmpty(item.FeatureFlag) && !_featureFlagService.IsEnabledForCurrentUser(item.FeatureFlag))
+            return false;
+
+        if (!string.IsNullOrEmpty(item.Resource) && !permissions.Contains($"{item.Resource}.view"))
+            return false;
+
+        return true;
+    }
+
+    private static List<Identity.Domain.Entities.MenuItem> ApplyHiddenOverrides(
+        List<Identity.Domain.Entities.MenuItem> items,
+        IReadOnlyList<Identity.Domain.Entities.TenantMenuOverride> overrides
+    )
+    {
+        var hiddenIds = overrides
+            .Where(o => o.IsHidden)
+            .Select(o => o.MenuItemId)
+            .ToHashSet();
+        return items.Where(m => !hiddenIds.Contains(m.Id)).ToList();
+    }
+
+    private static IEnumerable<string> ExtractRoutes(IEnumerable<Identity.Domain.Entities.MenuItem> items)
+    {
+        foreach (var item in items)
+        {
+            if (!string.IsNullOrEmpty(item.Href) && !item.Href.StartsWith('#'))
+                yield return item.Href;
+        }
+    }
+}
