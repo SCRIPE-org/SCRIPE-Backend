@@ -33,11 +33,13 @@ public sealed record ActionsDto(bool CanView, bool CanCreate, bool CanUpdate, bo
 /// Full menu response with routes.
 /// WorkspaceGroups is populated when WorkspaceKey is null (Nexus layout / WorkspaceProvider).
 /// MenuItems + Routes are populated when WorkspaceKey is set (legacy flat sidebar, backward compat).
+/// WorkspaceStubs is populated by GET /Menus/my/workspaces — metadata only, no menu items.
 /// </summary>
 public sealed record MyMenuResponse(
     IReadOnlyList<MenuItemResponse> MenuItems,
     IReadOnlyList<string> Routes,
-    IReadOnlyList<WorkspaceMenuGroup>? WorkspaceGroups = null
+    IReadOnlyList<WorkspaceMenuGroup>? WorkspaceGroups = null,
+    IReadOnlyList<WorkspaceStub>? WorkspaceStubs = null
 );
 
 /// <summary>
@@ -67,6 +69,23 @@ public sealed record WorkspaceMenuGroup(
     string WorkspaceType,
     IReadOnlyList<MenuItemResponse> MenuItems,
     IReadOnlyList<string> Routes
+);
+
+/// <summary>
+/// Lightweight workspace metadata stub — no menu items.
+/// Returned by GET /Menus/my/workspaces so the primary rail can render workspace icons
+/// and names without loading any menu items (JIT loading pattern).
+/// </summary>
+public sealed record WorkspaceStub(
+    string WorkspaceId,
+    string WorkspaceKey,
+    string WorkspaceNameEn,
+    string WorkspaceNameAr,
+    string? WorkspaceIcon,
+    int WorkspaceSortOrder,
+    int? ColorHue,
+    double? ColorChroma,
+    string WorkspaceType
 );
 
 

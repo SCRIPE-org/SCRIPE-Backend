@@ -59,8 +59,9 @@ public class MenusController : ControllerBase
 
     /// <summary>
     /// Get menu items for the current authenticated admin.
-    /// When workspace is omitted → returns workspace-grouped response (Nexus layout).
-    /// When workspace is provided → returns only that workspace's flat tree (legacy sidebar).
+    /// When workspace is omitted → returns only the DEFAULT workspace's menu tree
+    ///   + lightweight WorkspaceStub metadata for all other workspaces (JIT pattern).
+    /// When workspace is provided → returns only that workspace's flat tree (JIT load on switch).
     /// </summary>
     [HttpGet("my")]
     [Authorize]
@@ -68,6 +69,36 @@ public class MenusController : ControllerBase
     public async Task<IActionResult> GetMyMenu([FromQuery] string? workspace = null)
     {
         var result = await _mediator.Send(new GetMyMenuQuery(workspace));
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Get lightweight workspace metadata stubs (no menu items) for the primary rail workspace switcher.
+    ///
+    /// This is the FIRST call made by the NavigationProvider on login.
+    /// It returns only workspace IDs, keys, names, icons, and types — no menu items at all.
+    /// Menu items for each workspace are loaded lazily on demand via GET /Menus/my?workspace={key}.
+    ///
+    /// Payload: O(N workspaces × ~8 fields) instead of O(N × M menu items × K children).
+    /// </summary>
+    [HttpGet("my/workspaces")]
+    [Authorize]
+    [ProducesResponseType(typeof(IReadOnlyList<WorkspaceStub>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyWorkspaces()
+    {
+        var result = await _mediator.Send(new GetMyWorkspacesQuery());
 
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });

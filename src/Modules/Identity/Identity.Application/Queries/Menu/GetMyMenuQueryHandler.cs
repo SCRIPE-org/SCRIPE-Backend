@@ -92,58 +92,76 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         var resolvedOverrides = ResolveOverrides(overrides);
         visibleItems = ApplyOverrides(visibleItems, resolvedOverrides);
 
-        // ── Workspace-grouped path (no WorkspaceKey → Nexus layout / WorkspaceProvider) ──
+        // ── JIT Workspace path (no WorkspaceKey) ────────────────────────────────────
+        // Returns ONLY the default (admin) workspace's menu tree plus lightweight
+        // WorkspaceStub metadata for ALL workspaces.
+        // Module workspace menus are NOT loaded here — they are fetched on demand
+        // via GET /Menus/my?workspace={key} when the user navigates to that module.
+        // ─────────────────────────────────────────────────────────────────────────────
         if (request.WorkspaceKey is null)
         {
             var workspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
 
-            // Items with no WorkspaceId go into the first/default workspace (admin)
-            var defaultWorkspaceId = workspaces.FirstOrDefault()?.Id;
+            // Sort deterministically so the "first" workspace is always the admin workspace
+            var ordered = workspaces.OrderBy(w => w.SortOrder).ThenBy(w => w.Key).ToList();
 
-            var groups = new List<WorkspaceMenuGroup>();
-            var allRoutes = new List<string>();
+            // The default workspace is the first Admin-type workspace; fall back to
+            // index 0 if no Admin type is found (e.g. a fresh/minimal seed).
+            var defaultWorkspace =
+                ordered.FirstOrDefault(w => w.Type.ToString().Equals("Admin", StringComparison.OrdinalIgnoreCase))
+                ?? ordered.FirstOrDefault();
 
-            foreach (var workspace in workspaces)
-            {
-                // Items belonging to this workspace (or fallback to default)
-                var workspaceItems = visibleItems
-                    .Where(m =>
-                        m.WorkspaceId == workspace.Id
-                        || (m.WorkspaceId is null && workspace.Id == defaultWorkspaceId)
-                    )
-                    .ToList();
+            if (defaultWorkspace is null)
+                return new MyMenuResponse([], [], [], []);
 
-                var tree = BuildTree(workspaceItems, null, adminPermissions, isSuperAdmin);
-                var pruned = PruneEmptyParents(tree);
-                var routes = ExtractRoutes(pruned);
+            // ── Build menu only for the default workspace ────────────────────────────
+            var defaultWorkspaceItems = visibleItems
+                .Where(m =>
+                    m.WorkspaceId == defaultWorkspace.Id
+                    || m.WorkspaceId is null          // legacy items with no workspace FK
+                )
+                .ToList();
 
-                allRoutes.AddRange(routes);
+            var defaultTree   = BuildTree(defaultWorkspaceItems, null, adminPermissions, isSuperAdmin);
+            var defaultPruned = PruneEmptyParents(defaultTree);
+            var defaultRoutes = ExtractRoutes(defaultPruned);
 
-                // Only include workspace if it has accessible menu items
-                if (pruned.Count == 0 && !isSuperAdmin)
-                    continue;
+            // ── Build full menu groups for the DEFAULT workspace only ─────────────────
+            var defaultGroup = new WorkspaceMenuGroup(
+                WorkspaceId:      _idEncryption.Encrypt(defaultWorkspace.Id),
+                WorkspaceKey:     defaultWorkspace.Key,
+                WorkspaceNameEn:  defaultWorkspace.NameEn,
+                WorkspaceNameAr:  defaultWorkspace.NameAr,
+                WorkspaceIcon:    defaultWorkspace.Icon,
+                WorkspaceSortOrder: defaultWorkspace.SortOrder,
+                ColorHue:         defaultWorkspace.ColorHue,
+                ColorChroma:      defaultWorkspace.ColorChroma,
+                WorkspaceType:    defaultWorkspace.Type.ToString(),
+                MenuItems:        defaultPruned,
+                Routes:           defaultRoutes
+            );
 
-                groups.Add(
-                    new WorkspaceMenuGroup(
-                        WorkspaceId: _idEncryption.Encrypt(workspace.Id),
-                        WorkspaceKey: workspace.Key,
-                        WorkspaceNameEn: workspace.NameEn,
-                        WorkspaceNameAr: workspace.NameAr,
-                        WorkspaceIcon: workspace.Icon,
-                        WorkspaceSortOrder: workspace.SortOrder,
-                        ColorHue: workspace.ColorHue,
-                        ColorChroma: workspace.ColorChroma,
-                        WorkspaceType: workspace.Type.ToString(),
-                        MenuItems: pruned,
-                        Routes: routes
-                    )
-                );
+            // ── Build lightweight stubs for ALL workspaces (no menu items) ────────────
+            var stubs = ordered
+                .Select(w => new WorkspaceStub(
+                    WorkspaceId:        _idEncryption.Encrypt(w.Id),
+                    WorkspaceKey:       w.Key,
+                    WorkspaceNameEn:    w.NameEn,
+                    WorkspaceNameAr:    w.NameAr,
+                    WorkspaceIcon:      w.Icon,
+                    WorkspaceSortOrder: w.SortOrder,
+                    ColorHue:           w.ColorHue,
+                    ColorChroma:        w.ColorChroma,
+                    WorkspaceType:      w.Type.ToString()
+                ))
+                .ToList();
 
-            }
-
-            // Backward-compat: also expose flat MenuItems (first workspace) + allRoutes
-            var firstTree = groups.FirstOrDefault()?.MenuItems ?? [];
-            return new MyMenuResponse(firstTree, allRoutes.Distinct().ToList(), groups);
+            return new MyMenuResponse(
+                defaultPruned,
+                defaultRoutes,
+                WorkspaceGroups: [defaultGroup],
+                WorkspaceStubs:  stubs
+            );
         }
 
         // ── Single-workspace path (WorkspaceKey provided → legacy flat sidebar) ──
