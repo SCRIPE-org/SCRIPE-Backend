@@ -249,12 +249,10 @@ public static class DependencyInjection
 
         // ── Outbox Pattern ──
         services.AddScoped<OutboxInterceptor>();
-        services.AddSingleton<OutboxProcessor>();
+        services.AddScoped<OutboxProcessorJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxCleanupJob>());
-
-        // Register OutboxDbContext against the configured platform database provider.
-        AddOutboxDbContext(services, configuration);
 
         // ── Distributed Locking (config-driven: InMemory | Redis) ──
         var lockProvider =
@@ -293,55 +291,4 @@ public static class DependencyInjection
         return services;
     }
 
-    private static void AddOutboxDbContext(IServiceCollection services, IConfiguration configuration)
-    {
-        var options = new DatabaseOptions();
-        configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
-
-        if (string.IsNullOrWhiteSpace(options.ConnectionString))
-        {
-            options.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
-        }
-
-        var provider = options.GetProvider();
-
-        services.AddDbContext<OutboxDbContext>(dbOptions =>
-        {
-            switch (provider)
-            {
-                case DatabaseProvider.SqlServer:
-                    dbOptions.UseSqlServer(options.ConnectionString, sqlOptions =>
-                    {
-                        sqlOptions.CommandTimeout(options.CommandTimeout);
-                        if (options.EnableRetryOnFailure)
-                        {
-                            sqlOptions.EnableRetryOnFailure(options.MaxRetryCount);
-                        }
-                    });
-                    break;
-
-                case DatabaseProvider.Oracle:
-                    dbOptions.UseOracle(options.ConnectionString, oracleOptions =>
-                    {
-                        oracleOptions.CommandTimeout(options.CommandTimeout);
-                        oracleOptions.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-                    });
-                    break;
-
-                case DatabaseProvider.PostgreSql:
-                    dbOptions.UseNpgsql(options.ConnectionString, npgsqlOptions =>
-                    {
-                        npgsqlOptions.CommandTimeout(options.CommandTimeout);
-                        if (options.EnableRetryOnFailure)
-                        {
-                            npgsqlOptions.EnableRetryOnFailure(options.MaxRetryCount);
-                        }
-                    });
-                    break;
-
-                default:
-                    throw new NotSupportedException($"Database provider '{provider}' is not supported");
-            }
-        });
-    }
 }

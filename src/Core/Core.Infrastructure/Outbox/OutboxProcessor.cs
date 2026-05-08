@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Text.Json;
 using Core.Application.Events;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -10,15 +12,12 @@ namespace Core.Infrastructure.Outbox;
 /// <summary>
 /// Background processor that polls the outbox table for unprocessed messages
 /// and publishes them via <see cref="IEventBus"/>.
-/// <para>
-/// Designed to be invoked by Hangfire as a recurring job.
-/// Processes messages in batches with retry logic and dead-letter handling.
-/// </para>
+/// Designed to be invoked by Hangfire as a recurring job per module context.
 /// </summary>
-public class OutboxProcessor
+public class OutboxProcessorJob : IAutoRegisteredJob
 {
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ILogger<OutboxProcessor> _logger;
+    private readonly ILogger<OutboxProcessorJob> _logger;
     private const int BatchSize = 50;
     private const int MaxRetries = 5;
 
@@ -27,19 +26,19 @@ public class OutboxProcessor
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    public OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<OutboxProcessor> logger)
+    public string JobId => "outbox-processor-core";
+    public string CronExpression => "* * * * *"; // Every minute
+
+    public OutboxProcessorJob(IServiceScopeFactory scopeFactory, ILogger<OutboxProcessorJob> logger)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
 
-    /// <summary>
-    /// Process pending outbox messages. Called by Hangfire on schedule.
-    /// </summary>
-    public async Task ProcessAsync(CancellationToken ct = default)
+    public async Task ExecuteAsync(CancellationToken ct = default)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<OutboxDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ICoreDbContext>();
         var eventBus = scope.ServiceProvider.GetRequiredService<IEventBus>();
 
         var messages = await dbContext
@@ -51,7 +50,7 @@ public class OutboxProcessor
         if (messages.Count == 0)
             return;
 
-        _logger.LogInformation("Processing {Count} outbox messages", messages.Count);
+        _logger.LogInformation("[{JobId}] Processing {Count} outbox messages", JobId, messages.Count);
 
         foreach (var message in messages)
         {
@@ -133,7 +132,8 @@ public class OutboxProcessor
         var processed = messages.Count(m => m.ProcessedOn != null);
         var failed = messages.Count(m => m.ProcessedOn == null);
         _logger.LogInformation(
-            "Outbox batch complete: {Processed} published, {Failed} failed/retrying",
+            "[{JobId}] Outbox batch complete: {Processed} published, {Failed} failed/retrying",
+            JobId,
             processed,
             failed
         );

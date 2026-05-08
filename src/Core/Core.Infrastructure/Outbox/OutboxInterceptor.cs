@@ -4,6 +4,7 @@ using Core.Domain.Events;
 using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using IHasDomainEvents = Core.Domain.Primitives.IHasDomainEvents;
 
@@ -20,6 +21,7 @@ namespace Core.Infrastructure.Outbox;
 public class OutboxInterceptor : SaveChangesInterceptor
 {
     private readonly ILogger<OutboxInterceptor> _logger;
+    private readonly Microsoft.Extensions.DependencyInjection.IServiceScopeFactory _scopeFactory;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -27,9 +29,12 @@ public class OutboxInterceptor : SaveChangesInterceptor
         WriteIndented = false,
     };
 
-    public OutboxInterceptor(ILogger<OutboxInterceptor> logger)
+    public OutboxInterceptor(
+        ILogger<OutboxInterceptor> logger,
+        Microsoft.Extensions.DependencyInjection.IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
+        _scopeFactory = scopeFactory;
     }
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
@@ -85,11 +90,15 @@ public class OutboxInterceptor : SaveChangesInterceptor
 
         if (outboxMessages.Count > 0)
         {
-            // Add outbox messages to the same DbContext (same transaction)
-            await context.Set<OutboxMessage>().AddRangeAsync(outboxMessages, cancellationToken);
+            // Resolve ICoreDbContext from DI to save outbox messages centrally
+            using var scope = _scopeFactory.CreateScope();
+            var coreDbContext = scope.ServiceProvider.GetRequiredService<Core.Infrastructure.Database.ICoreDbContext>();
+
+            await coreDbContext.OutboxMessages.AddRangeAsync(outboxMessages, cancellationToken);
+            await coreDbContext.SaveChangesAsync(cancellationToken);
 
             _logger.LogDebug(
-                "Captured {Count} domain event(s) into outbox from {AggregateCount} aggregate(s)",
+                "Captured {Count} domain event(s) into centralized outbox from {AggregateCount} aggregate(s)",
                 outboxMessages.Count,
                 aggregatesWithEvents.Count
             );
