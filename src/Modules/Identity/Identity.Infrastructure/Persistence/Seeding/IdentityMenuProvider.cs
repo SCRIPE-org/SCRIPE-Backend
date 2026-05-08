@@ -49,6 +49,8 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
                 {
+                    new(Slug: "home", NameEn: "Home", NameAr: "الرئيسية",
+                        Route: "/", Icon: "Home", SortOrder: 0, Resource: "dashboard"),
                     new(Slug: "dashboard", NameEn: "Overview", NameAr: "نظرة عامة",
                         Route: "/dashboard", Icon: "BarChart3", SortOrder: 1, Resource: "dashboard"),
                     new(Slug: "analytics", NameEn: "Analytics", NameAr: "التحليلات",
