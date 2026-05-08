@@ -104,14 +104,20 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             // Sort deterministically so the "first" workspace is always the admin workspace
             var ordered = workspaces.OrderBy(w => w.SortOrder).ThenBy(w => w.Key).ToList();
 
+            // ── Filter out module workspaces if no tenant context (SuperAdmins) ─────────
+            if (!adminTenantId.HasValue)
+            {
+                ordered = ordered.Where(w => w.Type != Identity.Domain.Entities.WorkspaceType.Module).ToList();
+            }
+
             // The default workspace is the first Admin-type workspace; fall back to
             // index 0 if no Admin type is found (e.g. a fresh/minimal seed).
             var defaultWorkspace =
-                ordered.FirstOrDefault(w => w.Type.ToString().Equals("Admin", StringComparison.OrdinalIgnoreCase))
+                ordered.FirstOrDefault(w => w.Type == Identity.Domain.Entities.WorkspaceType.Admin)
                 ?? ordered.FirstOrDefault();
 
             if (defaultWorkspace is null)
-                return new MyMenuResponse([], []);
+                return new MyMenuResponse([], [], []);
 
             // ── Build menu only for the default workspace ────────────────────────────
             var defaultWorkspaceItems = visibleItems
@@ -125,13 +131,29 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
             var defaultPruned = PruneEmptyParents(defaultTree);
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
-            return new MyMenuResponse(defaultPruned, defaultRoutes);
+            // Create WorkspaceMenuGroup for ALL workspaces to send in the initial payload
+            var workspaceGroups = ordered.Select(w => new WorkspaceMenuGroup(
+                _idEncryption.Encrypt(w.Id),
+                w.Key,
+                w.NameEn,
+                w.NameAr,
+                w.Icon,
+                w.SortOrder,
+                w.ColorHue,
+                w.ColorChroma,
+                w.Type.ToString(),
+                // ONLY populate MenuItems/Routes for the default workspace
+                w.Id == defaultWorkspace.Id ? defaultPruned : [],
+                w.Id == defaultWorkspace.Id ? defaultRoutes : []
+            )).ToList();
+
+            return new MyMenuResponse(defaultPruned, defaultRoutes, workspaceGroups);
         }
 
         var targetWorkspace = await _workspaceRepository.GetByKeyAsync(request.WorkspaceKey, ct);
         if (targetWorkspace is null)
         {
-            return new MyMenuResponse([], []);
+            return new MyMenuResponse([], [], []);
         }
 
         visibleItems = visibleItems
@@ -142,7 +164,21 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
         var singlePruned = PruneEmptyParents(singleTree);
         var singleRoutes = ExtractRoutes(singlePruned);
 
-        return new MyMenuResponse(singlePruned, singleRoutes);
+        var singleGroup = new WorkspaceMenuGroup(
+            _idEncryption.Encrypt(targetWorkspace.Id),
+            targetWorkspace.Key,
+            targetWorkspace.NameEn,
+            targetWorkspace.NameAr,
+            targetWorkspace.Icon,
+            targetWorkspace.SortOrder,
+            targetWorkspace.ColorHue,
+            targetWorkspace.ColorChroma,
+            targetWorkspace.Type.ToString(),
+            singlePruned,
+            singleRoutes
+        );
+
+        return new MyMenuResponse(singlePruned, singleRoutes, [singleGroup]);
     }
 
     private bool IsVisible(

@@ -35,7 +35,8 @@ public sealed record ActionsDto(bool CanView, bool CanCreate, bool CanUpdate, bo
 /// </summary>
 public sealed record MyMenuResponse(
     IReadOnlyList<MenuItemResponse> MenuItems,
-    IReadOnlyList<string> Routes
+    IReadOnlyList<string> Routes,
+    IReadOnlyList<WorkspaceMenuGroup> WorkspaceGroups = null!
 );
 
 /// <summary>
