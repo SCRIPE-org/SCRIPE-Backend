@@ -1,0 +1,38 @@
+using Core.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Identity.Infrastructure.Persistence.Configurations;
+
+public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<WebhookSubscription>
+{
+    public void Configure(EntityTypeBuilder<WebhookSubscription> builder)
+    {
+        builder.ToTable("WebhookSubscriptions");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Url).HasMaxLength(2048).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(500);
+        builder.Property(x => x.Secret).HasMaxLength(128).IsRequired();
+        builder.Property(x => x.PreviousSecret).HasMaxLength(128);
+        builder.Property(x => x.LastDeliveryStatus).HasMaxLength(200);
+
+        var eventsConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<string[], string>(
+            v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+            v => System.Text.Json.JsonSerializer.Deserialize<string[]>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? Array.Empty<string>()
+        );
+
+        var eventsComparer = new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(
+            (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
+            c => c == null ? 0 : c.Aggregate(0, (a, v) => HashCode.Combine(a, v != null ? v.GetHashCode() : 0)),
+            c => c == null ? Array.Empty<string>() : c.ToArray());
+
+        builder.Property(x => x.Events)
+            .HasMaxLength(4000)
+            .HasConversion(eventsConverter, eventsComparer);
+
+        builder.HasIndex(x => x.TenantId);
+        builder.HasIndex(x => x.IsActive);
+        builder.HasIndex(x => new { x.IsActive, x.TenantId });
+    }
+}

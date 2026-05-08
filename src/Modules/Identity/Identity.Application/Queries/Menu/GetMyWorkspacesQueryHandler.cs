@@ -41,16 +41,42 @@ public sealed class GetMyWorkspacesQueryHandler
     )
     {
         var workspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
+        var adminTenantId = _currentUser.TenantId;
 
-        // Super-admins see every workspace. Tenant-scoped admins see:
-        //   • Admin-type workspaces (platform admin panel)
-        //   • Module-type workspaces their tenant has access to
-        // For now we return all enabled workspaces and let the menu-item visibility
-        // rules (enforced in GetMyMenuQueryHandler) govern what they can actually see
-        // once they navigate into a workspace. This is intentional: showing the
-        // workspace icon in the rail does NOT grant access to its pages.
+        // ── Workspace visibility rules ──────────────────────────────────────
+        //
+        //  Admin-type workspaces → always visible to any authenticated admin.
+        //
+        //  Module-type workspaces (CRM, HRMS, ERP, etc.) → only visible when
+        //  the admin has an active tenant context. This prevents the primary rail
+        //  from showing module icons that would lead to empty sidebar panels,
+        //  since all module menu items require a tenant context.
+        //
+        //  Tenant context is resolved as:
+        //    1. ContextTenantId (drill-down / impersonation)
+        //    2. ClaimTenantId   (admin's own home tenant from JWT)
+        //
+        //  When a super admin drills down into a tenant, ContextTenantId is set
+        //  and _currentUser.TenantId returns it — so module workspaces appear
+        //  correctly during drill-down sessions.
+        // ────────────────────────────────────────────────────────────────────
 
-        var stubs = workspaces
+        var visibleWorkspaces = workspaces
+            .Where(w =>
+            {
+                // Admin workspaces are always visible
+                if (w.Type == Identity.Domain.Entities.WorkspaceType.Admin)
+                    return true;
+
+                // Module workspaces require tenant context
+                if (w.Type == Identity.Domain.Entities.WorkspaceType.Module)
+                    return adminTenantId.HasValue;
+
+                // Unknown workspace types: show if tenant context exists (safe default)
+                return adminTenantId.HasValue;
+            });
+
+        var stubs = visibleWorkspaces
             .OrderBy(w => w.SortOrder)
             .ThenBy(w => w.Key)
             .Select(w => new WorkspaceStub(

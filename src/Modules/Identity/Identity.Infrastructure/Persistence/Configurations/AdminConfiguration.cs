@@ -1,0 +1,52 @@
+using Identity.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Identity.Infrastructure.Persistence.Configurations;
+
+public class AdminConfiguration : IEntityTypeConfiguration<Admin>
+{
+    public void Configure(EntityTypeBuilder<Admin> builder)
+    {
+        builder.ToTable("Admins");
+        builder.HasKey(a => a.Id);
+
+        builder.Property(a => a.Username).IsRequired().HasMaxLength(100);
+        builder.Property(a => a.PasswordHash).IsRequired().HasMaxLength(200);
+        builder.Property(a => a.FirstName).HasMaxLength(100);
+        builder.Property(a => a.LastName).HasMaxLength(100);
+        builder.Property(a => a.PhoneNumber).HasMaxLength(20);
+        builder.Property(a => a.Email).IsRequired().HasMaxLength(200);
+
+        // Account setup token fields
+        builder.Property(a => a.AccountSetupTokenHash).HasMaxLength(200);
+        builder.Property(a => a.IsAccountActivated).HasDefaultValue(false);
+
+        // 2FA Fields
+        builder.Property(a => a.TwoFactorSecret).HasMaxLength(100);
+        builder.Property(a => a.IsTwoFactorEnabled).HasDefaultValue(false);
+        builder.Property(a => a.BackupCodesJson).HasMaxLength(2000);
+        builder.Property(a => a.LastTwoFactorCodeUsed).HasMaxLength(100);
+
+        builder.HasIndex(a => a.Username).IsUnique();
+        // Email unique per tenant (composite index) — allows same email across tenants
+        builder.HasIndex(a => new { a.TenantId, a.Email }).IsUnique();
+        // Standalone email index for login-by-email lookups (composite {TenantId,Email}
+        // can't be used when TenantId is not in the WHERE clause)
+        builder.HasIndex(a => a.Email);
+        builder.HasIndex(a => a.IsDeleted);
+        builder.HasIndex(a => a.TenantId);
+        builder.HasIndex(a => a.IsActive);
+        builder.HasIndex(a => new { a.TenantId, a.IsActive, a.IsDeleted });
+        // Index for token lookup during account activation
+        builder.HasIndex(a => a.AccountSetupTokenHash);
+
+        builder.Ignore(a => a.DomainEvents);
+
+        builder
+            .HasMany(a => a.AdminRoles)
+            .WithOne(ar => ar.Admin)
+            .HasForeignKey(ar => ar.AdminId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
