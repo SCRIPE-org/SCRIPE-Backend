@@ -22,7 +22,7 @@ public class CreateDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork,
             LegalBasis = request.LegalBasis
         };
 
-        
+
         await repository.AddAsync(item, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

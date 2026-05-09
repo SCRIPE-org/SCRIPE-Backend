@@ -43,6 +43,8 @@ public class RecycleBinController : ControllerBase
     /// </summary>
     /// <param name="entityType">Entity type: tenant, admin, user, role</param>
     /// <param name="id">Encrypted entity ID</param>
+    /// <param name="restoreAdmins"></param>
+    /// <param name="ct"></param>
     [HttpPost("{entityType}/{id}/restore")]
     [PermissionRequired("recycle_bin.restore")]
     public async Task<IActionResult> RestoreItem(

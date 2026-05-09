@@ -25,7 +25,7 @@ public class CreateRetentionPolicyCommandHandler(IComplianceUnitOfWork unitOfWor
             IsActive = request.IsActive
         };
 
-        
+
         await repository.AddAsync(policy, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

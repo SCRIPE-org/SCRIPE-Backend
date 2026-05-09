@@ -21,7 +21,7 @@ public class AddConsentPurposeCommandHandler(IComplianceUnitOfWork unitOfWork, I
             IsActive = true
         };
 
-        
+
         await repository.AddAsync(purpose, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

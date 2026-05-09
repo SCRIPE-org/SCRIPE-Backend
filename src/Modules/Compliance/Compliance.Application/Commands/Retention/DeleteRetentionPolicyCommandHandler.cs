@@ -9,7 +9,7 @@ public class DeleteRetentionPolicyCommandHandler(IComplianceUnitOfWork unitOfWor
 {
     public async Task<Result> Handle(DeleteRetentionPolicyCommand request, CancellationToken cancellationToken)
     {
-        
+
         var policy = await repository.GetByIdAsync(request.PolicyId, cancellationToken);
 
         if (policy == null || policy.TenantId != request.TenantId)

@@ -47,6 +47,7 @@ public class PublicStorefrontController : ControllerBase
     /// Returns tenant info + plan list with features and prices.
     /// </summary>
     /// <param name="tenantCode">The tenant's unique public code (e.g., "acme-corp")</param>
+    /// <param name="ct"></param>
     [HttpGet("tenants/{tenantCode}/plans")]
     [ProducesResponseType(typeof(PublicTenantPlansPageResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -34,8 +34,8 @@ public class DownloadComplianceReportQueryHandler(
         {
             "json" => Result.Success(BuildJsonDownload(report, tenantId, now, baseName)),
             "xlsx" => Result.Success(BuildXlsxDownload(report, tenantId, now, baseName)),
-            "pdf"  => Result.Success(BuildPdfDownload(report, tenantId, now, baseName)),
-            _      => Result.Success(BuildCsvDownload(report, tenantId, now, baseName)),
+            "pdf" => Result.Success(BuildPdfDownload(report, tenantId, now, baseName)),
+            _ => Result.Success(BuildCsvDownload(report, tenantId, now, baseName)),
         };
     }
 
@@ -57,17 +57,17 @@ public class DownloadComplianceReportQueryHandler(
     {
         var summary = new
         {
-            reportId    = report.Id,
-            reportType  = report.ReportType,
-            title       = report.Title,
-            regulation  = report.RegulationProfile?.Code,
+            reportId = report.Id,
+            reportType = report.ReportType,
+            title = report.Title,
+            regulation = report.RegulationProfile?.Code,
             periodStart = report.PeriodStart,
-            periodEnd   = report.PeriodEnd,
+            periodEnd = report.PeriodEnd,
             generatedAt = report.GeneratedAt,
-            exportedAt  = now,
+            exportedAt = now,
             tenantId,
             status = "Ready",
-            note   = "This is an MVP data export. Full rich data is planned for a future release."
+            note = "This is an MVP data export. Full rich data is planned for a future release."
         };
         var json = JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true });
         return new ReportFileDownload(Encoding.UTF8.GetBytes(json), "application/json", $"{baseName}.json");

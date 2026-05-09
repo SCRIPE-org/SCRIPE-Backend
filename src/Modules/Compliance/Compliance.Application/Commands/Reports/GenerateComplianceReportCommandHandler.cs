@@ -23,12 +23,12 @@ public class GenerateComplianceReportCommandHandler(
 
         var reportTypeLabel = request.ReportType switch
         {
-            "GDPR_Overview"       => "GDPR Overview Report",
-            "DSR_Summary"         => "DSR Activity Summary",
-            "Consent_Audit"       => "Consent Audit Report",
-            "Retention_Analysis"  => "Retention Analysis Report",
-            "Data_Inventory"      => "Data Inventory Export",
-            _                     => request.ReportType.Replace("_", " ")
+            "GDPR_Overview" => "GDPR Overview Report",
+            "DSR_Summary" => "DSR Activity Summary",
+            "Consent_Audit" => "Consent Audit Report",
+            "Retention_Analysis" => "Retention Analysis Report",
+            "Data_Inventory" => "Data Inventory Export",
+            _ => request.ReportType.Replace("_", " ")
         };
 
         var report = new ComplianceReport

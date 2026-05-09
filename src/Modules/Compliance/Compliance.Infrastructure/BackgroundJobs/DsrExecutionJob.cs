@@ -85,7 +85,7 @@ public class DsrExecutionJob(
             {
                 var section = await provider.ExportUserDataAsync(dsr.SubjectId, (Core.Application.Abstractions.Compliance.SubjectType)dsr.SubjectType, ct);
                 exportData[provider.ModuleName] = section.Data;
-                
+
                 exec.IsCompleted = true;
                 exec.ProcessedCount = section.Data.Count;
                 exec.CompletedAt = DateTime.UtcNow;

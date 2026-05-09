@@ -9,7 +9,7 @@ public class DeleteRegulationCommandHandler(IComplianceUnitOfWork unitOfWork, IR
 {
     public async Task<Result> Handle(DeleteRegulationCommand request, CancellationToken cancellationToken)
     {
-        
+
         var regulation = await repository.GetByIdAsync(request.Id, cancellationToken);
 
         if (regulation == null)

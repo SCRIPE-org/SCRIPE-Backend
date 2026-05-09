@@ -127,7 +127,7 @@ public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenu
                 )
                 .ToList();
 
-            var defaultTree   = BuildTree(defaultWorkspaceItems, null, adminPermissions, isSuperAdmin);
+            var defaultTree = BuildTree(defaultWorkspaceItems, null, adminPermissions, isSuperAdmin);
             var defaultPruned = PruneEmptyParents(defaultTree);
             var defaultRoutes = ExtractRoutes(defaultPruned);
 

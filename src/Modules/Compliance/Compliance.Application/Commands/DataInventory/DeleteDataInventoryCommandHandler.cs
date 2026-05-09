@@ -9,7 +9,7 @@ public class DeleteDataInventoryCommandHandler(IComplianceUnitOfWork unitOfWork,
 {
     public async Task<Result> Handle(DeleteDataInventoryCommand request, CancellationToken cancellationToken)
     {
-        
+
         var item = await repository.GetByIdAsync(request.Id, cancellationToken);
 
         if (item == null)

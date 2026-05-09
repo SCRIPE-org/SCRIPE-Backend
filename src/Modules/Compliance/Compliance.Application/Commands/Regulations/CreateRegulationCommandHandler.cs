@@ -20,7 +20,7 @@ public class CreateRegulationCommandHandler(IComplianceUnitOfWork unitOfWork, IR
             IsActive = request.IsActive
         };
 
-        
+
         await repository.AddAsync(regulation, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

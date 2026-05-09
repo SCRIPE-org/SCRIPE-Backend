@@ -80,15 +80,15 @@ public sealed class GetMyWorkspacesQueryHandler
             .OrderBy(w => w.SortOrder)
             .ThenBy(w => w.Key)
             .Select(w => new WorkspaceStub(
-                WorkspaceId:        _idEncryption.Encrypt(w.Id),
-                WorkspaceKey:       w.Key,
-                WorkspaceNameEn:    w.NameEn,
-                WorkspaceNameAr:    w.NameAr,
-                WorkspaceIcon:      w.Icon,
+                WorkspaceId: _idEncryption.Encrypt(w.Id),
+                WorkspaceKey: w.Key,
+                WorkspaceNameEn: w.NameEn,
+                WorkspaceNameAr: w.NameAr,
+                WorkspaceIcon: w.Icon,
                 WorkspaceSortOrder: w.SortOrder,
-                ColorHue:           w.ColorHue,
-                ColorChroma:        w.ColorChroma,
-                WorkspaceType:      w.Type.ToString()
+                ColorHue: w.ColorHue,
+                ColorChroma: w.ColorChroma,
+                WorkspaceType: w.Type.ToString()
             ))
             .ToList();
 

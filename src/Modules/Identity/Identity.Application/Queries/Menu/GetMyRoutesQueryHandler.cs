@@ -61,7 +61,7 @@ public sealed class GetMyRoutesQueryHandler : IQueryHandler<GetMyRoutesQuery, My
             : [];
 
         var explicitlyVisible = roleMenuItems.Where(rm => rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
-        var explicitlyHidden  = roleMenuItems.Where(rm => !rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
+        var explicitlyHidden = roleMenuItems.Where(rm => !rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
         explicitlyHidden.ExceptWith(explicitlyVisible);
 
         // 3. Filter visible items

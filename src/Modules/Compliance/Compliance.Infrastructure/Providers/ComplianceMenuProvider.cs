@@ -23,15 +23,16 @@ public sealed class ComplianceMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Compliance";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "admin",
-        NameEn: "Administration",
-        NameAr: "الإدارة",
-        Icon: "ShieldCheck",
-        SortOrder: 1,
-        ColorHue: 270,
-        ColorChroma: 0.22
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "admin",
+            NameEn: "Administration",
+            NameAr: "الإدارة",
+            Icon: "ShieldCheck",
+            SortOrder: 1,
+            ColorHue: 270,
+            ColorChroma: 0.22
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -48,40 +49,78 @@ public sealed class ComplianceMenuProvider : IModuleMenuProvider
                 FeatureFlag: "Compliance.Enabled",
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "compliance-dashboard", NameEn: "Compliance Dashboard",
+                    new(
+                        Slug: "compliance-dashboard",
+                        NameEn: "Compliance Dashboard",
                         NameAr: "لوحة الامتثال",
-                        Route: "/compliance", Icon: "ClipboardCheck", SortOrder: 1,
-                        Resource: "compliance_dashboard", FeatureFlag: "Compliance.Enabled"),
-                    new(Slug: "compliance-dsr", NameEn: "Data Subject Requests",
+                        Route: "/compliance",
+                        Icon: "ClipboardCheck",
+                        SortOrder: 1,
+                        Resource: "compliance_dashboard",
+                        FeatureFlag: "Compliance.Enabled"
+                    ),
+                    new(
+                        Slug: "compliance-dsr",
+                        NameEn: "Data Subject Requests",
                         NameAr: "طلبات أصحاب البيانات",
-                        Route: "/compliance/dsr", Icon: "ShieldAlert", SortOrder: 2,
-                        Resource: "compliance_dsr", FeatureFlag: "Compliance.Dsr.Enabled"),
-                    new(Slug: "compliance-consent", NameEn: "Consent Management",
+                        Route: "/compliance/dsr",
+                        Icon: "ShieldAlert",
+                        SortOrder: 2,
+                        Resource: "compliance_dsr",
+                        FeatureFlag: "Compliance.Dsr.Enabled"
+                    ),
+                    new(
+                        Slug: "compliance-consent",
+                        NameEn: "Consent Management",
                         NameAr: "إدارة الموافقة",
-                        Route: "/compliance/consent", Icon: "FileStack", SortOrder: 3,
+                        Route: "/compliance/consent",
+                        Icon: "FileStack",
+                        SortOrder: 3,
                         Resource: "compliance_consent",
-                        FeatureFlag: "Compliance.ConsentManagement.Enabled"),
-                    new(Slug: "compliance-retention", NameEn: "Retention Policies",
+                        FeatureFlag: "Compliance.ConsentManagement.Enabled"
+                    ),
+                    new(
+                        Slug: "compliance-retention",
+                        NameEn: "Retention Policies",
                         NameAr: "سياسات الاحتفاظ بالبيانات",
-                        Route: "/compliance/retention", Icon: "Clock", SortOrder: 4,
+                        Route: "/compliance/retention",
+                        Icon: "Clock",
+                        SortOrder: 4,
                         Resource: "compliance_retention",
-                        FeatureFlag: "Compliance.Retention.Enabled"),
+                        FeatureFlag: "Compliance.Retention.Enabled"
+                    ),
                     // Slug "compliance-inventory" matches the original seeder slug exactly.
                     // Route /compliance/data-inventory is the correct Next.js page path.
-                    new(Slug: "compliance-inventory", NameEn: "Data Inventory",
+                    new(
+                        Slug: "compliance-inventory",
+                        NameEn: "Data Inventory",
                         NameAr: "مخزون البيانات",
-                        Route: "/compliance/data-inventory", Icon: "Database", SortOrder: 5,
+                        Route: "/compliance/data-inventory",
+                        Icon: "Database",
+                        SortOrder: 5,
                         Resource: "compliance_data_inventory",
-                        FeatureFlag: "Compliance.DataInventory.Enabled"),
-                    new(Slug: "compliance-regulations", NameEn: "Regulations",
+                        FeatureFlag: "Compliance.DataInventory.Enabled"
+                    ),
+                    new(
+                        Slug: "compliance-regulations",
+                        NameEn: "Regulations",
                         NameAr: "اللوائح والأطر",
-                        Route: "/compliance/regulations", Icon: "BookOpen", SortOrder: 6,
-                        Resource: "compliance_regulations", FeatureFlag: "Compliance.Enabled"),
-                    new(Slug: "compliance-reports", NameEn: "Compliance Reports",
+                        Route: "/compliance/regulations",
+                        Icon: "BookOpen",
+                        SortOrder: 6,
+                        Resource: "compliance_regulations",
+                        FeatureFlag: "Compliance.Enabled"
+                    ),
+                    new(
+                        Slug: "compliance-reports",
+                        NameEn: "Compliance Reports",
                         NameAr: "تقارير الامتثال",
-                        Route: "/compliance/reports", Icon: "FileText", SortOrder: 7,
+                        Route: "/compliance/reports",
+                        Icon: "FileText",
+                        SortOrder: 7,
                         Resource: "compliance_reports",
-                        FeatureFlag: "Compliance.Reports.Enabled"),
+                        FeatureFlag: "Compliance.Reports.Enabled"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

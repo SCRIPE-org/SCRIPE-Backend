@@ -22,9 +22,9 @@ public static class FeatureSeeder
     public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
         using var scope = serviceProvider.CreateScope();
-        var repo        = scope.ServiceProvider.GetRequiredService<IFeatureRepository>();
-        var unitOfWork  = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
-        var logger      = scope.ServiceProvider
+        var repo = scope.ServiceProvider.GetRequiredService<IFeatureRepository>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
+        var logger = scope.ServiceProvider
                                .GetRequiredService<ILoggerFactory>()
                                .CreateLogger("FeatureSeeder");
 
@@ -59,19 +59,19 @@ public static class FeatureSeeder
 
             await repo.AddAsync(new Feature
             {
-                Id            = Guid.NewGuid(),
-                Name          = def.Key,
+                Id = Guid.NewGuid(),
+                Name = def.Key,
                 DisplayNameEn = def.NameEn,
                 DisplayNameAr = def.NameAr,
-                Description   = def.DescriptionEn,
-                ValueType     = ParseValueType(def.ValueType),
-                DefaultValue  = def.DefaultValue,
-                Module        = DeriveModule(def.Key),
-                Category      = def.Category,
-                SortOrder     = def.SortOrder,
+                Description = def.DescriptionEn,
+                ValueType = ParseValueType(def.ValueType),
+                DefaultValue = def.DefaultValue,
+                Module = DeriveModule(def.Key),
+                Category = def.Category,
+                SortOrder = def.SortOrder,
                 IsVisibleInUI = true,
-                IsSystem      = true,
-                IsActive      = true,
+                IsSystem = true,
+                IsActive = true,
             });
 
             created++;
@@ -99,8 +99,8 @@ public static class FeatureSeeder
         valueType?.Trim().ToLowerInvariant() switch
         {
             "numeric" => FeatureValueType.Numeric,
-            "string"  => FeatureValueType.String,
-            _         => FeatureValueType.Boolean, // default / "boolean"
+            "string" => FeatureValueType.String,
+            _ => FeatureValueType.Boolean, // default / "boolean"
         };
 
     /// <summary>

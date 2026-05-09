@@ -110,7 +110,7 @@ public class IdentityUserDataAnonymizer(
                             user.Email = $"{token}@anonymized.invalid";
                             user.PhoneNumber = null;
                         }
-                        
+
                         context.UpdateRange(deletedUsers);
                         await context.SaveChangesAsync(ct);
                         recordsProcessed = deletedUsers.Count;

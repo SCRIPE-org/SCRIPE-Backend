@@ -9,7 +9,7 @@ public class RemoveConsentPurposeCommandHandler(IComplianceUnitOfWork unitOfWork
 {
     public async Task<Result> Handle(RemoveConsentPurposeCommand request, CancellationToken cancellationToken)
     {
-        
+
         var purpose = await repository.GetByIdAsync(request.PurposeId, cancellationToken);
 
         if (purpose == null)
