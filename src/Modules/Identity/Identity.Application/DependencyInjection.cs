@@ -1,7 +1,5 @@
 using System.Reflection;
 using Core.Application.Abstractions;
-using AstraFlow.Mapper;
-using Identity.Application.Mapping;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,9 +18,8 @@ public static class DependencyInjection
     {
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
-
-        // Register explicit DTO mapping rules
-        services.AddScoped<IObjectMappingRule, IdentityMappingRule>();
+        // NOTE: IdentityMappingRule is auto-discovered by AddAstraFlowMapper via assembly scanning.
+        // Do NOT register it manually here — that causes a duplicate-pair startup error.
 
         // Register webhook event catalog (auto-discovered post-build via IWebhookEventCatalog)
         services.AddSingleton<IWebhookEventCatalog, IdentityWebhookEventCatalog>();

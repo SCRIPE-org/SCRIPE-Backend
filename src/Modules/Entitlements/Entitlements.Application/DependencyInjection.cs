@@ -1,8 +1,6 @@
 using System.Reflection;
 using Core.Application.Abstractions;
-using AstraFlow.Mapper;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Mapping;
 using Entitlements.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,8 +17,8 @@ public static class DependencyInjection
     public static IServiceCollection AddEntitlementsApplication(
         this IServiceCollection services)
     {
-        // Register explicit DTO mapping rules
-        services.AddScoped<IObjectMappingRule, EntitlementsMappingRule>();
+        // NOTE: EntitlementsMappingRule is auto-discovered by AddAstraFlowMapper via assembly scanning.
+        // Do NOT register it manually here — that causes a duplicate-pair startup error.
 
         // Application Services
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
