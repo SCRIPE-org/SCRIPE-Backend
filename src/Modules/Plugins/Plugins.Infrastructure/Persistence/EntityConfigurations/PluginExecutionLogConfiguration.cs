@@ -1,0 +1,23 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Plugins.Domain.Entities;
+
+namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
+
+public class PluginExecutionLogConfiguration : IEntityTypeConfiguration<PluginExecutionLog>
+{
+    public void Configure(EntityTypeBuilder<PluginExecutionLog> builder)
+    {
+        builder.ToTable("PluginExecutionLogs");
+
+        builder.Property(x => x.Endpoint).HasMaxLength(500).IsRequired();
+        builder.Property(x => x.HttpMethod).HasMaxLength(10).IsRequired();
+        builder.Property(x => x.ErrorMessage).HasMaxLength(2000);
+
+        builder.HasIndex(x => new { x.PluginInstallationId, x.ExecutedAt });
+        builder.HasIndex(x => x.TenantId);
+
+        // Execution logs are append-only — no soft delete
+        builder.HasQueryFilter(x => true);
+    }
+}

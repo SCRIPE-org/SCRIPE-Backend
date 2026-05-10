@@ -1,0 +1,21 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Plugins.Domain.Entities;
+
+namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
+
+public class PluginVersionConfiguration : IEntityTypeConfiguration<PluginVersion>
+{
+    public void Configure(EntityTypeBuilder<PluginVersion> builder)
+    {
+        builder.ToTable("PluginVersions");
+
+        builder.Property(x => x.Version).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.ReleaseNotes).HasMaxLength(2000);
+        builder.Property(x => x.ReleaseNotesAr).HasMaxLength(2000);
+        builder.Property(x => x.ManifestJson).HasColumnType("nvarchar(max)").IsRequired();
+
+        builder.HasIndex(x => new { x.PluginDefinitionId, x.Version }).IsUnique();
+        builder.HasIndex(x => new { x.PluginDefinitionId, x.IsLatest });
+    }
+}

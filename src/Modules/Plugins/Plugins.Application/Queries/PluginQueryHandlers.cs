@@ -1,0 +1,133 @@
+using Core.Application.Common;
+using Core.Application.Cqrs;
+using Plugins.Application.DTOs;
+using Plugins.Domain.Entities;
+
+namespace Plugins.Application.Queries;
+
+public class GetInstalledPluginsQueryHandler(
+    IPluginInstallationRepository installationRepo
+) : IQueryHandler<GetInstalledPluginsQuery, List<PluginInstallationResponse>>
+{
+    public async Task<Result<List<PluginInstallationResponse>>> Handle(GetInstalledPluginsQuery request, CancellationToken ct)
+    {
+        var installations = await installationRepo.GetByTenantAsync(request.TenantId, ct);
+        var result = installations.Select(i => new PluginInstallationResponse(
+            i.Id,
+            i.PluginDefinitionId,
+            i.PluginDefinition?.Key ?? string.Empty,
+            i.PluginDefinition?.Name ?? string.Empty,
+            i.PluginDefinition?.NameAr ?? string.Empty,
+            i.PluginDefinition?.IconUrl,
+            i.Status,
+            i.SettingsJson,
+            i.InstalledAt,
+            i.HealthCheckPassing,
+            i.LastHealthCheckAt
+        )).ToList();
+        return Result.Success(result);
+    }
+}
+
+public class GetPluginCatalogQueryHandler(
+    IPluginDefinitionRepository pluginRepo,
+    IPluginInstallationRepository installationRepo
+) : IQueryHandler<GetPluginCatalogQuery, List<PluginCatalogItemResponse>>
+{
+    public async Task<Result<List<PluginCatalogItemResponse>>> Handle(GetPluginCatalogQuery request, CancellationToken ct)
+    {
+        var published = await pluginRepo.GetPublishedAsync(ct);
+        var installed = await installationRepo.GetByTenantAsync(request.TenantId, ct);
+        var installedIds = installed.Select(i => i.PluginDefinitionId).ToHashSet();
+
+        var result = published.Select(p => new PluginCatalogItemResponse(
+            p.Id,
+            p.Key,
+            p.Name,
+            p.NameAr,
+            p.Description,
+            p.DescriptionAr,
+            p.Tier,
+            p.IconUrl,
+            p.ColorHue,
+            p.ColorChroma,
+            p.ManifestJson,
+            installedIds.Contains(p.Id)
+        )).ToList();
+        return Result.Success(result);
+    }
+}
+
+public class GetPluginDetailsQueryHandler(
+    IPluginDefinitionRepository pluginRepo
+) : IQueryHandler<GetPluginDetailsQuery, PluginDefinitionResponse>
+{
+    public async Task<Result<PluginDefinitionResponse>> Handle(GetPluginDetailsQuery request, CancellationToken ct)
+    {
+        var plugin = await pluginRepo.GetByIdAsync(request.PluginDefinitionId, ct);
+        if (plugin is null)
+            return Result.Failure<PluginDefinitionResponse>(Error.NotFound("Plugin not found"));
+
+        var response = new PluginDefinitionResponse(
+            plugin.Id,
+            plugin.Key,
+            plugin.Name,
+            plugin.NameAr,
+            plugin.Description,
+            plugin.DescriptionAr,
+            plugin.Tier,
+            plugin.Status,
+            plugin.Scope,
+            plugin.IconUrl,
+            plugin.ColorHue,
+            plugin.ColorChroma,
+            plugin.WorkspaceKey,
+            plugin.ManifestJson,
+            plugin.BaseUrl,
+            plugin.FrontendUrl,
+            plugin.CreatedAt
+        );
+        return Result.Success(response);
+    }
+}
+
+public class GetPluginExecutionLogsQueryHandler(
+    IPluginInstallationRepository installationRepo,
+    IPluginExecutionLogRepository logRepo
+) : IQueryHandler<GetPluginExecutionLogsQuery, PagedResult<PluginExecutionLog>>
+{
+    public async Task<Result<PagedResult<PluginExecutionLog>>> Handle(GetPluginExecutionLogsQuery request, CancellationToken ct)
+    {
+        var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
+        if (installation is null || installation.TenantId != request.TenantId)
+            return Result.Failure<PagedResult<PluginExecutionLog>>(Error.NotFound("Installation not found"));
+
+        var logs = await logRepo.GetByInstallationAsync(request.InstallationId, request.Page, request.PageSize, ct);
+        var total = await logRepo.CountTotalAsync(request.InstallationId, ct);
+        return Result.Success(new PagedResult<PluginExecutionLog>(logs, total, request.Page, request.PageSize));
+    }
+}
+
+public class GetPluginDataStoreQueryHandler(
+    IPluginInstallationRepository installationRepo,
+    IPluginDataStoreRepository dataStoreRepo
+) : IQueryHandler<GetPluginDataStoreQuery, List<PluginDataEntryResponse>>
+{
+    public async Task<Result<List<PluginDataEntryResponse>>> Handle(GetPluginDataStoreQuery request, CancellationToken ct)
+    {
+        var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
+        if (installation is null || installation.TenantId != request.TenantId)
+            return Result.Failure<List<PluginDataEntryResponse>>(Error.NotFound("Installation not found"));
+
+        var entries = await dataStoreRepo.GetByNamespaceAsync(request.InstallationId, request.Namespace, ct);
+        var result = entries.Select(e => new PluginDataEntryResponse(
+            e.Id,
+            e.Namespace,
+            e.Key,
+            e.ValueJson,
+            e.ValueSizeBytes,
+            e.CreatedAt
+        )).ToList();
+        return Result.Success(result);
+    }
+}

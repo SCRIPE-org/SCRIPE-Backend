@@ -1,0 +1,33 @@
+using Core.Application.Common;
+using Core.Application.Cqrs;
+using Plugins.Application.Abstractions;
+
+namespace Plugins.Application.Commands.RevokePluginPermission;
+
+public class RevokePluginPermissionCommandHandler(
+    IPluginInstallationRepository installationRepo,
+    IPluginsUnitOfWork uow
+) : ICommandHandler<RevokePluginPermissionCommand>
+{
+    public async Task<Result> Handle(RevokePluginPermissionCommand request, CancellationToken ct)
+    {
+        var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
+        if (installation is null)
+            return Result.Failure(Error.NotFound("Installation not found"));
+
+        if (installation.TenantId != request.TenantId)
+            return Result.Failure(Error.Forbidden("Access denied"));
+
+        var grant = installation.PermissionGrants
+            .FirstOrDefault(g => g.Permission == request.Permission);
+
+        if (grant is null)
+            return Result.Success();
+
+        installation.PermissionGrants.Remove(grant);
+        installationRepo.Update(installation);
+        await uow.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

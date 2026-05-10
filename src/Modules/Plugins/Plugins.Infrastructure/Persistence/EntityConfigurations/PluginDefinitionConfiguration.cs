@@ -1,0 +1,43 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Plugins.Domain.Entities;
+
+namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
+
+public class PluginDefinitionConfiguration : IEntityTypeConfiguration<PluginDefinition>
+{
+    public void Configure(EntityTypeBuilder<PluginDefinition> builder)
+    {
+        builder.ToTable("PluginDefinitions");
+
+        builder.Property(x => x.Key).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.NameAr).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(2000).IsRequired();
+        builder.Property(x => x.DescriptionAr).HasMaxLength(2000).IsRequired();
+        builder.Property(x => x.ManifestJson).HasColumnType("nvarchar(max)").IsRequired();
+        builder.Property(x => x.IconUrl).HasMaxLength(500);
+        builder.Property(x => x.ScreenshotsJson).HasColumnType("nvarchar(max)");
+        builder.Property(x => x.WorkspaceKey).HasMaxLength(100);
+        builder.Property(x => x.AssemblyName).HasMaxLength(300);
+        builder.Property(x => x.EntryPointType).HasMaxLength(500);
+        builder.Property(x => x.BaseUrl).HasMaxLength(500);
+        builder.Property(x => x.FrontendUrl).HasMaxLength(500);
+        builder.Property(x => x.WebhookUrl).HasMaxLength(500);
+
+        builder.HasIndex(x => x.Key).IsUnique();
+        builder.HasIndex(x => x.Status);
+        builder.HasIndex(x => x.Tier);
+        builder.HasIndex(x => x.DeveloperTenantId);
+
+        builder.HasMany(x => x.Versions)
+            .WithOne(x => x.PluginDefinition)
+            .HasForeignKey(x => x.PluginDefinitionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(x => x.Installations)
+            .WithOne(x => x.PluginDefinition)
+            .HasForeignKey(x => x.PluginDefinitionId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

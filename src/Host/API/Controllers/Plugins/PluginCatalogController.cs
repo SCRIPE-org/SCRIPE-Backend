@@ -1,0 +1,164 @@
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Plugins.Application.Commands.ActivatePlugin;
+using Plugins.Application.Commands.DeactivatePlugin;
+using Plugins.Application.Commands.InstallPlugin;
+using Plugins.Application.Commands.RegisterPluginDefinition;
+using Plugins.Application.Commands.UninstallPlugin;
+using Plugins.Application.Commands.UpdatePluginSettings;
+using Plugins.Application.Commands.UpgradePlugin;
+using Plugins.Application.Queries;
+namespace API.Controllers.Plugins;
+
+public record UpgradePluginRequest(Guid TenantId, Guid NewVersionId);
+
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/plugins")]
+[Authorize]
+[BelongsToModule("Plugins")]
+public class PluginCatalogController(ISender mediator) : ControllerBase
+{
+    /// <summary>Browse published plugins in the catalog</summary>
+    [HttpGet("catalog")]
+    [AdminOnly]
+    [PermissionRequired("plugins_catalog.view")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCatalog([FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetPluginCatalogQuery(tenantId), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Get details of a specific plugin</summary>
+    [HttpGet("catalog/{id:guid}")]
+    [AdminOnly]
+    [PermissionRequired("plugins_catalog.view")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetDetails(Guid id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetPluginDetailsQuery(id), ct);
+        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        return Ok(result.Value);
+    }
+
+    /// <summary>List all plugins installed for the current tenant</summary>
+    [HttpGet("installed")]
+    [AdminOnly]
+    [PermissionRequired("plugins_installed.view")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetInstalled([FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetInstalledPluginsQuery(tenantId), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Install a plugin for a tenant</summary>
+    [HttpPost("install")]
+    [AdminOnly]
+    [PermissionRequired("plugins_catalog.install")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Install([FromBody] InstallPluginCommand command, CancellationToken ct)
+    {
+        var result = await mediator.Send(command, ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        return Created($"api/v1/plugins/installed/{result.Value}", new { id = result.Value });
+    }
+
+    /// <summary>Uninstall a plugin from a tenant</summary>
+    [HttpDelete("installed/{installationId:guid}")]
+    [AdminOnly]
+    [PermissionRequired("plugins_catalog.uninstall")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Uninstall(Guid installationId, [FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var result = await mediator.Send(new UninstallPluginCommand(installationId, tenantId), ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>Activate a disabled plugin</summary>
+    [HttpPost("installed/{installationId:guid}/activate")]
+    [AdminOnly]
+    [PermissionRequired("plugins_installed.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Activate(Guid installationId, [FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var result = await mediator.Send(new ActivatePluginCommand(installationId, tenantId), ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>Deactivate an active plugin</summary>
+    [HttpPost("installed/{installationId:guid}/deactivate")]
+    [AdminOnly]
+    [PermissionRequired("plugins_installed.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Deactivate(Guid installationId, [FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var result = await mediator.Send(new DeactivatePluginCommand(installationId, tenantId), ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>Upgrade a plugin to a new version</summary>
+    [HttpPost("installed/{installationId:guid}/upgrade")]
+    [AdminOnly]
+    [PermissionRequired("plugins_installed.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Upgrade(Guid installationId, [FromBody] UpgradePluginRequest request, CancellationToken ct)
+    {
+        var result = await mediator.Send(new UpgradePluginCommand(installationId, request.TenantId, request.NewVersionId), ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>View execution logs for a plugin installation</summary>
+    [HttpGet("installed/{installationId:guid}/logs")]
+    [AdminOnly]
+    [PermissionRequired("plugins_execution_logs.view")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetLogs(Guid installationId, [FromQuery] Guid tenantId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    {
+        var result = await mediator.Send(new GetPluginExecutionLogsQuery(installationId, tenantId, page, pageSize), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Update settings JSON for an installed plugin</summary>
+    [HttpPut("installed/{installationId:guid}/settings")]
+    [AdminOnly]
+    [PermissionRequired("plugins_installed.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateSettings(Guid installationId, [FromBody] UpdatePluginSettingsCommand command, CancellationToken ct)
+    {
+        if (installationId != command.InstallationId)
+            return BadRequest(new { error = "Route ID does not match body installation ID." });
+        var result = await mediator.Send(command, ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>Register a new plugin definition (super admin / platform team only)</summary>
+    [HttpPost("definitions")]
+    [AdminOnly]
+    [PermissionRequired("plugins_definition.create")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Register([FromBody] RegisterPluginDefinitionCommand command, CancellationToken ct)
+    {
+        var result = await mediator.Send(command, ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
+        return Created($"api/v1/plugins/catalog/{result.Value}", new { id = result.Value });
+    }
+}

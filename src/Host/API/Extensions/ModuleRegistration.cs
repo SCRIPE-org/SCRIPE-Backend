@@ -3,6 +3,7 @@ using Compliance.Infrastructure;
 using Entitlements.Infrastructure;
 using Identity.Application;
 using Identity.Infrastructure;
+using Plugins.Infrastructure;
 
 namespace API.Extensions;
 
@@ -56,6 +57,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Compliance.Application.DependencyInjection));
             builder.Services.AddComplianceModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Plugins", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Plugins.Application.DependencyInjection));
+            builder.Services.AddPluginsModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

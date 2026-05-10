@@ -1,0 +1,92 @@
+using Core.Application.Abstractions.Plugins;
+using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Plugins.Application;
+using Plugins.Application.Abstractions;
+using Plugins.Domain.Interfaces;
+using Plugins.Infrastructure.BackgroundJobs;
+using Plugins.Infrastructure.Persistence;
+using Plugins.Infrastructure.Persistence.Repositories;
+using Plugins.Infrastructure.PluginHost;
+using Plugins.Infrastructure.Providers;
+
+namespace Plugins.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddPluginsModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.AddPluginsApplication();
+
+        services.AddModuleMultiProviderDatabase<
+            PluginsDbContext,
+            SqlServerPluginsDbContext,
+            OraclePluginsDbContext,
+            PostgreSqlPluginsDbContext
+        >(configuration, "Plugins");
+
+        services.AddOutboxProcessing<PluginsDbContext>();
+
+        services.AddScoped<IPluginsUnitOfWork, PluginsUnitOfWork>();
+
+        // Repositories
+        services.AddScoped<IPluginDefinitionRepository, PluginDefinitionRepository>();
+        services.AddScoped<IPluginVersionRepository, PluginVersionRepository>();
+        services.AddScoped<IPluginInstallationRepository, PluginInstallationRepository>();
+        services.AddScoped<IPluginDataStoreRepository, PluginDataStoreRepository>();
+        services.AddScoped<IPluginExecutionLogRepository, PluginExecutionLogRepository>();
+        services.AddScoped<IPluginWebhookSubscriptionRepository, PluginWebhookSubscriptionRepository>();
+        services.AddScoped<IPluginApiKeyRepository, PluginApiKeyRepository>();
+
+        // Plugin Host Infrastructure
+        services.AddScoped<IPluginHost, Tier1PluginHost>();
+        services.AddScoped<IPluginGateway, Tier2PluginGateway>();
+        services.AddScoped<PluginSandbox>();
+        services.AddScoped<PluginLifecycleManager>();
+
+        services.AddHttpClient("PluginGateway", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.Add("User-Agent", "NEXORA-PluginGateway/1.0");
+        });
+
+        // Background Jobs
+        services.AddScoped<PluginsSoftDeleteCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<PluginsSoftDeleteCleanupJob>());
+
+        services.AddScoped<PluginHealthCheckJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<PluginHealthCheckJob>());
+
+        services.AddScoped<PluginDataCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<PluginDataCleanupJob>());
+
+        // Module providers
+        services.AddSingleton<IModulePermissionProvider, PluginsPermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, PluginsMenuProvider>();
+
+        services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
+
+        services.AddHostedService<PluginsStartupSeeder>();
+
+        return services;
+    }
+}
+
+internal sealed class PluginsModuleRegistration : IModuleRegistration
+{
+    public void Register(ModuleRegistry registry)
+    {
+        registry.Register("Plugins", "/api/v1/plugins", "1.0");
+    }
+}
