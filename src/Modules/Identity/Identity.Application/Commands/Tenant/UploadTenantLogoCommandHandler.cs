@@ -5,7 +5,8 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Tenant;
 

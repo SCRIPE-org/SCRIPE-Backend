@@ -1,7 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Features.Email.Queries;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Features.Email.Queries;

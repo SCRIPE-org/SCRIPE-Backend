@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -11,9 +12,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands;
 
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════════
 // SET EDITION PRICES HANDLER
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════════
 
 /// <summary>
 /// Batch set prices for an edition. Replaces all existing prices for the edition

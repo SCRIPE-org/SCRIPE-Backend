@@ -6,7 +6,8 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Menu;
 using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.Queries.Menu;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,10 +23,10 @@ namespace API.Controllers;
 [BelongsToModule("System")]
 public class MenusController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
-    public MenusController(IMediator mediator, IIdEncryptionService idEncryption)
+    public MenusController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
         _idEncryption = idEncryption;

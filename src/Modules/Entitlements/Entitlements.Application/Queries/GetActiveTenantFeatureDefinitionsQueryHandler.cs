@@ -1,16 +1,17 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries;
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 // GET ACTIVE TENANT FEATURE DEFINITIONS (DROPDOWN)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────────────────────────────────────────────────────
 
 public sealed class GetActiveTenantFeatureDefinitionsQueryHandler
     : IQueryHandler<GetActiveTenantFeatureDefinitionsQuery, IReadOnlyList<TenantFeatureDefinitionListResponse>>
@@ -42,7 +43,7 @@ public sealed class GetActiveTenantFeatureDefinitionsQueryHandler
             f.Category,
             f.SortOrder,
             f.IsActive,
-            0, // No plan count for dropdown â€” performance optimization
+            0, // No plan count for dropdown — performance optimization
             f.CreatedAt
         )).ToList();
 

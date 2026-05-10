@@ -5,7 +5,8 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.User;
 using global::Identity.Application.DTOs.User;
 using global::Identity.Application.Queries.User;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -20,9 +21,9 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class UsersController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public UsersController(IMediator mediator)
+    public UsersController(ISender mediator)
     {
         _mediator = mediator;
     }

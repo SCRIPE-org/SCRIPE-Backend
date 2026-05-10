@@ -3,7 +3,8 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -24,9 +25,9 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class PlatformStripeController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public PlatformStripeController(IMediator mediator)
+    public PlatformStripeController(ISender mediator)
     {
         _mediator = mediator;
     }

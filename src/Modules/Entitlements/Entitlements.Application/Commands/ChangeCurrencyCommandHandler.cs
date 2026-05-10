@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -11,9 +12,9 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.Commands;
 
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════════
 // CHANGE CURRENCY HANDLER
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════════
 
 /// <summary>
 /// Change the billing currency for a tenant's active subscription.
@@ -82,7 +83,7 @@ public sealed class ChangeCurrencyCommandHandler : ICommandHandler<ChangeCurrenc
         tracked.TotalAmountUsd = pricing.TotalAmountUsd;
         tracked.ExchangeRateToUsd = pricing.ExchangeRateToUsd;
 
-        // â”€â”€ PRESERVE existing promotion â€” subtract stored discount â”€â”€
+        // ── PRESERVE existing promotion — subtract stored discount ──
         if (tracked.PromotionDiscount > 0)
         {
             tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);

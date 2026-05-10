@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -10,9 +11,9 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-// SYSTEM SETTINGS (GET / UPDATE) â€” platform defaults
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════
+// SYSTEM SETTINGS (GET / UPDATE) — platform defaults
+// ═══════════════════════════════════════════════════════════
 
 public sealed class GetSystemSettingsQueryHandler
     : IQueryHandler<GetSystemSettingsQuery, SystemSettingsResponse>

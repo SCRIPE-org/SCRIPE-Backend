@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -10,13 +11,13 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-// PUBLISH DRAFT â†’ LIVE (with audit log + optimistic concurrency)
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════
+// PUBLISH DRAFT → LIVE (with audit log + optimistic concurrency)
+// ═══════════════════════════════════════════════════════════
 
 /// <summary>
 /// Publishes draft branding to live with optimistic concurrency.
-/// On publish: snapshot current â†’ audit log â†’ apply draft â†’ increment version â†’ clear draft.
+/// On publish: snapshot current → audit log → apply draft → increment version → clear draft.
 /// Returns 409 if ExpectedVersion doesn't match.
 /// </summary>
 public sealed class PublishTenantBrandingCommandHandler
@@ -46,7 +47,7 @@ public sealed class PublishTenantBrandingCommandHandler
     {
         var tenantId = _currentUser.TenantId;
 
-        // â”€â”€ System Admin â†’ publish system-level branding â”€â”€
+        // ── System Admin → publish system-level branding ──
         if (!tenantId.HasValue)
             return await HandleSystemPublish(request, ct);
 
@@ -70,16 +71,16 @@ public sealed class PublishTenantBrandingCommandHandler
         // Snapshot previous state for audit (before the change)
         var previousBranding = settings.LoginBrandingJson;
 
-        // Publish: draft â†’ live
+        // Publish: draft → live
         settings.LoginBrandingJson = settings.DraftBrandingJson;
         settings.DraftBrandingJson = null;
-        // Multi-page branding: draft auth pages â†’ live auth pages
+        // Multi-page branding: draft auth pages → live auth pages
         if (settings.DraftAuthPagesBrandingJson != null)
         {
             settings.AuthPagesBrandingJson = settings.DraftAuthPagesBrandingJson;
             settings.DraftAuthPagesBrandingJson = null;
         }
-        // Dashboard theme: draft â†’ live (Gap #5 â€” draft/live separation)
+        // Dashboard theme: draft → live (Gap #5 — draft/live separation)
         if (settings.DraftDashboardThemeJson != null)
         {
             settings.DashboardThemeJson = settings.DraftDashboardThemeJson;
@@ -107,7 +108,7 @@ public sealed class PublishTenantBrandingCommandHandler
     }
 
     /// <summary>
-    /// System admin publish: DraftBrandingJson â†’ LoginBrandingJson on SystemSettings.
+    /// System admin publish: DraftBrandingJson → LoginBrandingJson on SystemSettings.
     /// </summary>
     private async Task<Result> HandleSystemPublish(PublishTenantBrandingCommand request, CancellationToken ct)
     {
@@ -129,10 +130,10 @@ public sealed class PublishTenantBrandingCommandHandler
         // Snapshot previous state for audit
         var previousBranding = sys.LoginBrandingJson;
 
-        // Publish: draft â†’ live
+        // Publish: draft → live
         sys.LoginBrandingJson = sys.DraftBrandingJson;
         sys.DraftBrandingJson = null;
-        // Dashboard theme: draft â†’ live (Gap #5)
+        // Dashboard theme: draft → live (Gap #5)
         if (sys.DraftDashboardThemeJson != null)
         {
             sys.DashboardThemeJson = sys.DraftDashboardThemeJson;
@@ -140,11 +141,11 @@ public sealed class PublishTenantBrandingCommandHandler
         }
         sys.SettingsVersion++;
 
-        // Write audit log entry (system-level â†’ TenantId is null)
+        // Write audit log entry (system-level → TenantId is null)
         await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
         {
             Id = Guid.NewGuid(),
-            TenantId = null, // System-level publish â€” no tenant
+            TenantId = null, // System-level publish — no tenant
             ChangedByAdminId = _currentUser.Id!.Value,
             ChangeType = "system_publish",
             PreviousValueJson = previousBranding,

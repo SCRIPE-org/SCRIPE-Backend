@@ -3,7 +3,8 @@ using Core.Application.Events;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;

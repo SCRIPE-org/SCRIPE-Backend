@@ -1,7 +1,7 @@
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 
-namespace Core.Application.Messaging;
+namespace Core.Application.Cqrs;
 
 /// <summary>
 /// Handles a write command that returns only success or failure.

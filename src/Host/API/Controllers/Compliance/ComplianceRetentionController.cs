@@ -6,7 +6,8 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -23,7 +24,7 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ComplianceRetentionController(IMediator mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
+public class ComplianceRetentionController(ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
 {
     /// <summary>Get tenant's retention policies.</summary>
     [HttpGet]

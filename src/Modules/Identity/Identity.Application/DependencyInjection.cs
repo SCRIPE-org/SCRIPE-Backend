@@ -1,6 +1,6 @@
 using System.Reflection;
 using Core.Application.Abstractions;
-using Core.Application.Mapping;
+using AstraFlow.Mapper;
 using Identity.Application.Mapping;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;

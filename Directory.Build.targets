@@ -3,13 +3,18 @@
     <ItemGroup>
       <RetiredMediatorMapperPackage Include="@(PackageReference)"
         Condition="'%(PackageReference.Identity)' == 'MediatR'
+          Or '%(PackageReference.Identity)' == 'MediatR.Contracts'
           Or '%(PackageReference.Identity)' == 'MediatR.Extensions.Microsoft.DependencyInjection'
           Or '%(PackageReference.Identity)' == 'AutoMapper'
+          Or '%(PackageReference.Identity)' == 'AutoMapper.Collection'
+          Or '%(PackageReference.Identity)' == 'AutoMapper.Collection.EntityFrameworkCore'
+          Or '%(PackageReference.Identity)' == 'AutoMapper.Extensions.EnumMapping'
+          Or '%(PackageReference.Identity)' == 'AutoMapper.Extensions.ExpressionMapping'
           Or '%(PackageReference.Identity)' == 'AutoMapper.Extensions.Microsoft.DependencyInjection'" />
     </ItemGroup>
 
     <Error
       Condition="'@(RetiredMediatorMapperPackage)' != ''"
-      Text="NEXORA uses Core.Application.Messaging and Core.Application.Mapping. Remove retired package reference(s): @(RetiredMediatorMapperPackage)." />
+      Text="NEXORA uses AstraFlow.Mediator and AstraFlow.Mapper. Remove retired package reference(s): @(RetiredMediatorMapperPackage)." />
   </Target>
 </Project>

@@ -2,7 +2,8 @@ using System.Diagnostics;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using FluentAssertions;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 

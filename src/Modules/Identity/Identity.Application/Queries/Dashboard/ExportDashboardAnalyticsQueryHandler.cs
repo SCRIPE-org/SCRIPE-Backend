@@ -1,14 +1,15 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Entities;
 
 namespace Identity.Application.Queries.Dashboard;
 
 
 /// <summary>
-/// Handler for ExportDashboardAnalyticsQuery â€” focuses on login activity, event distribution, and user analytics.
+/// Handler for ExportDashboardAnalyticsQuery — focuses on login activity, event distribution, and user analytics.
 /// </summary>
 public sealed class ExportDashboardAnalyticsQueryHandler
     : IQueryHandler<ExportDashboardAnalyticsQuery, ExportResult>

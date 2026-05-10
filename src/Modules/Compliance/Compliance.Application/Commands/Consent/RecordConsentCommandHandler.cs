@@ -1,7 +1,8 @@
 using Compliance.Domain.Enums;
 using Compliance.Domain.Events;
 using Compliance.Domain.Interfaces;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 
 namespace Compliance.Application.Commands.Consent;
 

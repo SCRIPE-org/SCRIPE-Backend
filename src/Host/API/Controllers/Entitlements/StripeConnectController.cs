@@ -4,7 +4,8 @@ using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.Queries;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -34,9 +35,9 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class StripeConnectController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public StripeConnectController(IMediator mediator)
+    public StripeConnectController(ISender mediator)
     {
         _mediator = mediator;
     }

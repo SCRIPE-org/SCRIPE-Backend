@@ -1,9 +1,9 @@
-using Core.Application.Mapping;
+using AstraFlow.Mapper;
 using FluentAssertions;
 
 namespace Core.Application.Tests;
 
-public sealed class NexoraObjectMapperTests
+public sealed class AstraFlowObjectMapperTests
 {
     [Fact]
     public void Map_WithRegisteredRule_MapsObject()
@@ -95,17 +95,71 @@ public sealed class NexoraObjectMapperTests
         result.Select(x => x.Name).Should().Equal("One", "Two");
     }
 
-    private static NexoraObjectMapper CreateMapper(params IObjectMappingRule[] rules)
+    [Fact]
+    public void Validate_WithDeclaredRuleCatalog_Passes()
     {
-        return new NexoraObjectMapper(rules);
+        var validator = new AstraFlowObjectMappingValidator([new SampleMappingRule()]);
+
+        var act = () => validator.Validate(new MappingOptions());
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Validate_WithUndeclaredRule_FailsClearly()
+    {
+        var validator = new AstraFlowObjectMappingValidator([new UndeclaredSampleMappingRule()]);
+
+        var act = () => validator.Validate(new MappingOptions());
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*must implement*IDeclaredObjectMappingRule*");
+    }
+
+    [Fact]
+    public void Validate_WithDuplicateDeclaredPair_FailsClearly()
+    {
+        var validator = new AstraFlowObjectMappingValidator(
+            [new SampleMappingRule(), new DuplicateSampleMappingRule()]);
+
+        var act = () => validator.Validate(new MappingOptions());
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*declared by multiple rules*");
+    }
+
+    [Fact]
+    public void ProjectWith_UsesExplicitQueryableProjection()
+    {
+        var source = new[]
+        {
+            new SampleEntity(Guid.NewGuid(), "One"),
+            new SampleEntity(Guid.NewGuid(), "Two"),
+        }.AsQueryable();
+
+        var result = source.ProjectWith(new SampleProjection()).ToList();
+
+        result.Select(x => x.Name).Should().Equal("One", "Two");
+    }
+
+    private static AstraFlowObjectMapper CreateMapper(params IObjectMappingRule[] rules)
+    {
+        return new AstraFlowObjectMapper(rules);
     }
 
     private sealed record SampleEntity(Guid Id, string Name);
 
     private sealed record SampleResponse(Guid Id, string Name);
 
-    private class SampleMappingRule : IObjectMappingRule
+    private class SampleMappingRule : IDeclaredObjectMappingRule
     {
+        public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings { get; } =
+        [
+            ObjectMappingPair.Create<SampleEntity, SampleResponse>()
+        ];
+
         public bool CanMap(Type sourceType, Type destinationType)
         {
             return sourceType == typeof(SampleEntity) && destinationType == typeof(SampleResponse);
@@ -120,5 +174,25 @@ public sealed class NexoraObjectMapperTests
 
     private sealed class DuplicateSampleMappingRule : SampleMappingRule
     {
+    }
+
+    private sealed class UndeclaredSampleMappingRule : IObjectMappingRule
+    {
+        public bool CanMap(Type sourceType, Type destinationType)
+        {
+            return sourceType == typeof(SampleEntity) && destinationType == typeof(SampleResponse);
+        }
+
+        public object? Map(object? source, Type destinationType, IMapper mapper)
+        {
+            var entity = (SampleEntity)source!;
+            return new SampleResponse(entity.Id, entity.Name);
+        }
+    }
+
+    private sealed class SampleProjection : IProjection<SampleEntity, SampleResponse>
+    {
+        public System.Linq.Expressions.Expression<Func<SampleEntity, SampleResponse>> Expression =>
+            entity => new SampleResponse(entity.Id, entity.Name);
     }
 }

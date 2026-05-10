@@ -1,7 +1,8 @@
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Workspace;
 using global::Identity.Application.DTOs.Workspace;
@@ -26,10 +27,10 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public sealed class WorkspacesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
-    public WorkspacesController(IMediator mediator, IIdEncryptionService idEncryption)
+    public WorkspacesController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
         _idEncryption = idEncryption;

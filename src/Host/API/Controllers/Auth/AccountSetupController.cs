@@ -2,7 +2,8 @@ using Asp.Versioning;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -21,10 +22,10 @@ namespace API.Controllers;
 [EnableRateLimiting("Login")]  // Strict rate limiting to prevent brute-force
 public class AccountSetupController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ILocalizer _l;
 
-    public AccountSetupController(IMediator mediator, ILocalizer localizer)
+    public AccountSetupController(ISender mediator, ILocalizer localizer)
     {
         _mediator = mediator;
         _l = localizer;

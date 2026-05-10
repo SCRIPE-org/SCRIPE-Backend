@@ -2,13 +2,15 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Application.Validation;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 
 namespace Identity.Application.Queries.Tenant;
 

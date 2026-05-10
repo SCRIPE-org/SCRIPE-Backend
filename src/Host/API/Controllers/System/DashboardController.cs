@@ -3,7 +3,8 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.Dashboard;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,9 +21,9 @@ namespace API.Controllers;
 [BelongsToModule("System")]
 public class DashboardController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public DashboardController(IMediator mediator)
+    public DashboardController(ISender mediator)
     {
         _mediator = mediator;
     }

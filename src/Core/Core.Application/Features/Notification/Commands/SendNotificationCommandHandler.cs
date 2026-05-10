@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -45,7 +46,7 @@ public sealed class SendNotificationCommandHandler : ICommandHandler<SendNotific
         );
 
         _logger.LogInformation(
-            "Notification sent: {Title} â†’ {Target} {UserId}",
+            "Notification sent: {Title} → {Target} {UserId}",
             request.Title,
             request.Target,
             request.UserId

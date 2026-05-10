@@ -1,5 +1,6 @@
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -130,14 +131,14 @@ public sealed record UpdateThemeCommand(
     bool? HasAccessibilityPreset,
     bool? HasContentBlocks,
     bool? IsSystem
-) : Core.Application.Messaging.ICommand;
+) : Core.Application.Cqrs.ICommand;
 
 /// <summary>
 /// Soft-delete a theme (set IsActive = false).
 /// System themes cannot be deleted.
 /// Requires: system admin.
 /// </summary>
-public sealed record DeleteThemeCommand(string Slug) : Core.Application.Messaging.ICommand;
+public sealed record DeleteThemeCommand(string Slug) : Core.Application.Cqrs.ICommand;
 
 /// <summary>
 /// Deprecate a theme with a notice and optional replacement slug.
@@ -148,7 +149,7 @@ public sealed record DeprecateThemeCommand(
     string Slug,
     string? DeprecationNotice,
     string? ReplacedBySlug
-) : Core.Application.Messaging.ICommand;
+) : Core.Application.Cqrs.ICommand;
 
 /// <summary>
 /// Apply a theme to the current tenant's draft branding.
@@ -161,14 +162,14 @@ public sealed record ApplyThemeCommand(
     string Slug,
     bool MergeWithCurrent = false,
     Guid? TargetTenantId = null
-) : Core.Application.Messaging.ICommand;
+) : Core.Application.Cqrs.ICommand;
 
 /// <summary>
 /// Toggle favorite on a theme for the current admin.
 /// Atomically updates LikeCount on the theme.
 /// Requires: any authenticated admin.
 /// </summary>
-public sealed record ToggleThemeFavoriteCommand(string Slug) : Core.Application.Messaging.ICommand;
+public sealed record ToggleThemeFavoriteCommand(string Slug) : Core.Application.Cqrs.ICommand;
 
 /// <summary>
 /// Duplicate a theme with a new slug (for creating variants).
@@ -182,4 +183,4 @@ public sealed record DuplicateThemeCommand(string SourceSlug, string NewSlug, st
 /// Requires: system admin.
 /// </summary>
 public sealed record ReorderThemesCommand(Dictionary<string, int> SlugToDisplayOrder)
-    : Core.Application.Messaging.ICommand;
+    : Core.Application.Cqrs.ICommand;

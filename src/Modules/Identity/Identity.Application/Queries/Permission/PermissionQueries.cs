@@ -1,5 +1,6 @@
 using Core.Application.Caching;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.DTOs.Permission;
 
 namespace Identity.Application.Queries.Permission;

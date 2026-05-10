@@ -7,7 +7,8 @@ using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Services;

@@ -1,7 +1,8 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -11,7 +12,7 @@ namespace Identity.Application.Queries.Theme;
 
 
 /// <summary>
-/// Update an existing theme. Partial update â€” only non-null fields are updated.
+/// Update an existing theme. Partial update — only non-null fields are updated.
 /// </summary>
 public sealed class UpdateThemeCommandHandler
     : ICommandHandler<UpdateThemeCommand>
@@ -33,7 +34,7 @@ public sealed class UpdateThemeCommandHandler
         if (theme == null)
             return Result.Failure(Error.NotFound("Theme.NotFound", $"Theme '{request.Slug}' not found"));
 
-        // Partial update â€” only non-null fields
+        // Partial update — only non-null fields
         if (request.Name != null) theme.Name = request.Name;
         if (request.Description != null) theme.Description = request.Description;
         if (request.LongDescription != null) theme.LongDescription = request.LongDescription;

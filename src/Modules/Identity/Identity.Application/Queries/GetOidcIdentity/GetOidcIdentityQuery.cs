@@ -1,7 +1,8 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
 

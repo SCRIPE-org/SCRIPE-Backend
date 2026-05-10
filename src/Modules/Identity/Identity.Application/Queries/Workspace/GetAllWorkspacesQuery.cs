@@ -1,4 +1,5 @@
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.DTOs.Workspace;
 
 namespace Identity.Application.Queries.Workspace;

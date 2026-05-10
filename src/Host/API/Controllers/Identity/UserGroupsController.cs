@@ -6,7 +6,8 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.UserGroup;
 using global::Identity.Application.DTOs.UserGroup;
 using global::Identity.Application.Queries.UserGroup;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -21,12 +22,12 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class UserGroupsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
 
     public UserGroupsController(
-        IMediator mediator,
+        ISender mediator,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser
     )

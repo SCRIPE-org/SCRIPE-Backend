@@ -2,7 +2,8 @@ using System.Security.Claims;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using OpenIddict.Abstractions;
 
 namespace Identity.Application.Queries.GetOidcProfileClaims;

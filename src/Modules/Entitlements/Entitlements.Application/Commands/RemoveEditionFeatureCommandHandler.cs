@@ -1,7 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Interfaces;

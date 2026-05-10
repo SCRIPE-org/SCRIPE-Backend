@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.DTOs.Workspace;
 using Identity.Domain.Interfaces;
 

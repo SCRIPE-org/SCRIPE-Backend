@@ -1,7 +1,8 @@
 using System.Security.Claims;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcIdentity;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 

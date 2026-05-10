@@ -5,7 +5,8 @@ using Core.Application.Common;
 using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Features.MessageTemplates.Queries;
 using Core.Infrastructure.Architecture;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,10 +24,10 @@ namespace API.Controllers;
 [BelongsToModule("Communication")]
 public class MessageTemplatesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ITemplateRenderer _templateRenderer;
 
-    public MessageTemplatesController(IMediator mediator, ITemplateRenderer templateRenderer)
+    public MessageTemplatesController(ISender mediator, ITemplateRenderer templateRenderer)
     {
         _mediator = mediator;
         _templateRenderer = templateRenderer;

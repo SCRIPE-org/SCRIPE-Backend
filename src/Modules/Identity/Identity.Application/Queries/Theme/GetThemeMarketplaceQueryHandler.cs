@@ -1,7 +1,8 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -10,9 +11,9 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Theme;
 
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════
 // QUERY HANDLERS
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════
 
 /// <summary>
 /// Get paginated marketplace themes with server-side filtering, sorting, and enrichment.
@@ -49,7 +50,7 @@ public sealed class GetThemeMarketplaceQueryHandler
             purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(_currentUser.TenantId.Value, ct);
         }
 
-        // Build filter â€” show ALL themes (no tier filter) so everyone can browse
+        // Build filter — show ALL themes (no tier filter) so everyone can browse
         var filter = new ThemeMarketplaceFilter
         {
             Search = request.Search,
@@ -62,7 +63,7 @@ public sealed class GetThemeMarketplaceQueryHandler
             IsFeatured = request.IsFeatured,
             CompatibleLayout = request.CompatibleLayout,
             SortBy = request.SortBy,
-            // Don't filter by tier â€” show everything (Shopify model: browse all, gate on apply)
+            // Don't filter by tier — show everything (Shopify model: browse all, gate on apply)
         };
 
         var (items, totalCount) = await _themeRepo.GetMarketplacePagedAsync(

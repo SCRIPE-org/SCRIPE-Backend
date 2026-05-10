@@ -5,7 +5,8 @@ using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -25,9 +26,9 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class InvoicesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public InvoicesController(IMediator mediator)
+    public InvoicesController(ISender mediator)
     {
         _mediator = mediator;
     }

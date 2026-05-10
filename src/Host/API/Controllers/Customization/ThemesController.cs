@@ -4,7 +4,8 @@ using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Theme;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,9 +21,9 @@ namespace API.Controllers;
 [AdminOnly]
 public class ThemesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public ThemesController(IMediator mediator)
+    public ThemesController(ISender mediator)
     {
         _mediator = mediator;
     }

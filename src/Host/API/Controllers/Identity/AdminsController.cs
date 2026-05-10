@@ -8,7 +8,8 @@ using global::Identity.Application.Commands.Admin;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Admin;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,12 +25,12 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class AdminsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
 
     public AdminsController(
-        IMediator mediator,
+        ISender mediator,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser
     )

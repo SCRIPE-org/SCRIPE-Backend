@@ -3,7 +3,8 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.Queries.Permission;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -20,9 +21,9 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class PermissionsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public PermissionsController(IMediator mediator)
+    public PermissionsController(ISender mediator)
     {
         _mediator = mediator;
     }

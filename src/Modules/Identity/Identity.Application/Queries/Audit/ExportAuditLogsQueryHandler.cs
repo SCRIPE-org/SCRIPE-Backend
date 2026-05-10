@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 
 namespace Identity.Application.Queries.Audit;
 
@@ -81,7 +82,7 @@ public sealed class ExportAuditLogsQueryHandler : IQueryHandler<ExportAuditLogsQ
             ))
             .ToList();
 
-        // â”€â”€ Compute Analytics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Compute Analytics ──────────────────────────────
         var totalEvents = result.TotalCount;
         var successCount = items.Count(a => a.IsSuccess);
         var failureCount = items.Count(a => !a.IsSuccess);
@@ -198,7 +199,7 @@ public sealed class ExportAuditLogsQueryHandler : IQueryHandler<ExportAuditLogsQ
             SecurityEvents = securityEvents,
         };
 
-        // â”€â”€ Generate Export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Generate Export ────────────────────────────────
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
 
         return format switch

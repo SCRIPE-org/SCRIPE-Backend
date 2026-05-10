@@ -51,8 +51,8 @@ public static class DependencyInjection
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
 
         // Register mediator notification publishing policy.
-        services.Configure<Core.Application.Messaging.NotificationPublishOptions>(
-            configuration.GetSection(Core.Application.Messaging.NotificationPublishOptions.SectionName)
+        services.Configure<AstraFlow.Mediator.NotificationPublishOptions>(
+            configuration.GetSection(AstraFlow.Mediator.NotificationPublishOptions.SectionName)
         );
 
         // Register CurrentUser service

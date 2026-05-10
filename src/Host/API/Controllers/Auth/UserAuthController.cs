@@ -8,7 +8,8 @@ using global::Identity.Application.Commands.User;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.DTOs.User;
 using global::Identity.Application.Queries.User;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -24,9 +25,9 @@ namespace API.Controllers;
 [BelongsToModule("Auth")]
 public class UserAuthController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public UserAuthController(IMediator mediator)
+    public UserAuthController(ISender mediator)
     {
         _mediator = mediator;
     }

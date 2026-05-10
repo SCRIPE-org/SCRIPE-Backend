@@ -1,4 +1,5 @@
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -143,7 +144,7 @@ public sealed class NexoraMediatorTests
         {
             options.FailurePolicy = failurePolicy;
         });
-        services.AddNexoraMediator(typeof(NexoraMediatorTests));
+        services.AddAstraFlowMediator(typeof(NexoraMediatorTests));
         return services;
     }
 

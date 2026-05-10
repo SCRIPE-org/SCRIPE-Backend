@@ -1,31 +1,38 @@
-using Core.Application.Mapping;
+using AstraFlow.Mapper;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Mapping;
 
-public sealed class EntitlementsMappingRule : IObjectMappingRule
+public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
 {
-    private readonly EncryptedIdMapper _ids;
+    private static readonly ObjectMappingPair[] MappingPairs =
+    [
+        ObjectMappingPair.Create<Feature, FeatureResponse>(),
+        ObjectMappingPair.Create<Feature, FeatureListResponse>(),
+        ObjectMappingPair.Create<EditionFeature, EditionFeatureDto>(),
+        ObjectMappingPair.Create<Edition, EditionResponse>(),
+        ObjectMappingPair.Create<Edition, EditionListResponse>(),
+        ObjectMappingPair.Create<TenantSubscription, SubscriptionResponse>(),
+        ObjectMappingPair.Create<TenantSubscription, SubscriptionListResponse>(),
+        ObjectMappingPair.Create<TenantFeatureOverride, FeatureOverrideResponse>(),
+        ObjectMappingPair.Create<Invoice, InvoiceResponse>(),
+        ObjectMappingPair.Create<InvoiceLineItem, InvoiceLineItemResponse>(),
+        ObjectMappingPair.Create<PaymentTransaction, PaymentTransactionResponse>()
+    ];
 
-    public EntitlementsMappingRule(EncryptedIdMapper ids)
+    private readonly SecureIdMapper _ids;
+
+    public EntitlementsMappingRule(SecureIdMapper ids)
     {
         _ids = ids;
     }
 
+    public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
+
     public bool CanMap(Type sourceType, Type destinationType) =>
-        sourceType == typeof(Feature) && destinationType == typeof(FeatureResponse) ||
-        sourceType == typeof(Feature) && destinationType == typeof(FeatureListResponse) ||
-        sourceType == typeof(EditionFeature) && destinationType == typeof(EditionFeatureDto) ||
-        sourceType == typeof(Edition) && destinationType == typeof(EditionResponse) ||
-        sourceType == typeof(Edition) && destinationType == typeof(EditionListResponse) ||
-        sourceType == typeof(TenantSubscription) && destinationType == typeof(SubscriptionResponse) ||
-        sourceType == typeof(TenantSubscription) && destinationType == typeof(SubscriptionListResponse) ||
-        sourceType == typeof(TenantFeatureOverride) && destinationType == typeof(FeatureOverrideResponse) ||
-        sourceType == typeof(Invoice) && destinationType == typeof(InvoiceResponse) ||
-        sourceType == typeof(InvoiceLineItem) && destinationType == typeof(InvoiceLineItemResponse) ||
-        sourceType == typeof(PaymentTransaction) && destinationType == typeof(PaymentTransactionResponse);
+        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {

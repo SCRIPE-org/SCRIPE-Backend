@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -10,9 +11,9 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands;
 
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════════
 // CREATE PROMOTION HANDLER
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════════
 
 public sealed class CreateEditionPromotionCommandHandler
     : ICommandHandler<CreateEditionPromotionCommand, string>
@@ -98,7 +99,7 @@ public sealed class CreateEditionPromotionCommandHandler
             applicableCycle = cycle;
         }
 
-        // Validate unique promo code per edition (including soft-deleted â€” Oracle doesn't support filtered unique indexes)
+        // Validate unique promo code per edition (including soft-deleted — Oracle doesn't support filtered unique indexes)
         if (!string.IsNullOrEmpty(request.PromoCode))
         {
             var existing = await _promoRepo.GetByPromoCodeIncludingDeletedAsync(

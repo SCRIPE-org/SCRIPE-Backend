@@ -1,6 +1,6 @@
 using System.Reflection;
 using Core.Application.Abstractions;
-using Core.Application.Mapping;
+using AstraFlow.Mapper;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Mapping;
 using Entitlements.Application.Services;

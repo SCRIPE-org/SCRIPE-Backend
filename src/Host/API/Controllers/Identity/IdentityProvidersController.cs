@@ -5,7 +5,8 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.IdentityProvider;
 using global::Identity.Application.DTOs.IdentityProvider;
 using global::Identity.Application.Queries.IdentityProvider;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -21,9 +22,9 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class IdentityProvidersController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public IdentityProvidersController(IMediator mediator)
+    public IdentityProvidersController(ISender mediator)
     {
         _mediator = mediator;
     }

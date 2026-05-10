@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -10,7 +11,7 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Commands;
 
 
-/// <summary>Handler for SetFeatureOverrideCommand â€” upserts a tenant feature override.</summary>
+/// <summary>Handler for SetFeatureOverrideCommand — upserts a tenant feature override.</summary>
 public sealed class SetFeatureOverrideCommandHandler
     : ICommandHandler<SetFeatureOverrideCommand, string>
 {
@@ -65,14 +66,14 @@ public sealed class SetFeatureOverrideCommandHandler
         if (validationError != null)
             return Error.Validation(ErrorCodes.ValidationFailed, validationError);
 
-        // â”€â”€ Check for existing override (including soft-deleted for upsert/undelete) â”€â”€
+        // ── Check for existing override (including soft-deleted for upsert/undelete) ──
         var existing = await _overrideRepo.GetByTenantAndFeatureAsync(
             tenantId, featureId, includeDeleted: true, ct
         );
 
         if (existing != null)
         {
-            // Get a TRACKED entity â€” must include deleted since the record may be soft-deleted
+            // Get a TRACKED entity — must include deleted since the record may be soft-deleted
             var tracked = await _overrideRepo.GetTrackedByIdAsync(
                 existing.Id, includeDeleted: true, ct
             );
@@ -108,7 +109,7 @@ public sealed class SetFeatureOverrideCommandHandler
             return _idEncryption.Encrypt(existing.Id);
         }
 
-        // â”€â”€ Create brand-new override â”€â”€
+        // ── Create brand-new override ──
         var newOverride = new TenantFeatureOverride
         {
             Id = Guid.NewGuid(),

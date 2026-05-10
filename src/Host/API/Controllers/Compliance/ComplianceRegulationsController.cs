@@ -5,7 +5,8 @@ using Compliance.Application.DTOs;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -24,7 +25,7 @@ namespace API.Controllers;
 [AdminOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceRegulationsController(
-    IMediator mediator,
+    ISender mediator,
     IIdEncryptionService idEnc) : ControllerBase
 {
     /// <summary>Get all active regulation profiles (GDPR, CCPA, etc.)</summary>

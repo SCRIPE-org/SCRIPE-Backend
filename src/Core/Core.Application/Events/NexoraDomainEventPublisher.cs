@@ -1,4 +1,5 @@
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Events;
 
 namespace Core.Application.Events;

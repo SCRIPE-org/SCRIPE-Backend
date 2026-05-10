@@ -12,7 +12,8 @@ using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Tenant;
 using global::Identity.Domain.Interfaces;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
@@ -28,13 +29,13 @@ namespace API.Controllers;
 [AdminOnly]
 public class TenantsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<TenantsController> _logger;
 
     public TenantsController(
-        IMediator mediator,
+        ISender mediator,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ILogger<TenantsController> logger

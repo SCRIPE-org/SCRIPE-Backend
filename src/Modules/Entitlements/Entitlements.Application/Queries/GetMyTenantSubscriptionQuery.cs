@@ -1,7 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -22,13 +23,13 @@ public sealed class GetMyTenantSubscriptionQueryHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
-    private readonly Core.Application.Mapping.IMapper _mapper;
+    private readonly AstraFlow.Mapper.IMapper _mapper;
 
     public GetMyTenantSubscriptionQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        Core.Application.Mapping.IMapper mapper
+        AstraFlow.Mapper.IMapper mapper
     )
     {
         _subscriptionRepo = subscriptionRepo;

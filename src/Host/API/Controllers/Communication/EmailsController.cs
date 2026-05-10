@@ -5,7 +5,8 @@ using Core.Application.Features.Email.Commands;
 using Core.Application.Features.Email.Queries;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Features.Email.Queries;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,9 +23,9 @@ namespace API.Controllers;
 [BelongsToModule("Communication")]
 public class EmailsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public EmailsController(IMediator mediator) => _mediator = mediator;
+    public EmailsController(ISender mediator) => _mediator = mediator;
 
     /// <summary>
     /// Send a manual email

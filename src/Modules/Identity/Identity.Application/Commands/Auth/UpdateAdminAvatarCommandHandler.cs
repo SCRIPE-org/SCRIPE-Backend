@@ -1,8 +1,9 @@
-﻿using Identity.Application.Abstractions;
+using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -54,7 +55,7 @@ public sealed class UpdateAdminAvatarCommandHandler
 
         try
         {
-            // Process and save new image â€” named by username, stored in FileHost/admins-images/
+            // Process and save new image — named by username, stored in FileHost/admins-images/
             var imageUrl = await _imageService.ProcessAndSaveAsync(
                 request.ImageStream,
                 request.FileName,

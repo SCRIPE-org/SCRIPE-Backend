@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 
 namespace Identity.Application.Queries.Dashboard;
 

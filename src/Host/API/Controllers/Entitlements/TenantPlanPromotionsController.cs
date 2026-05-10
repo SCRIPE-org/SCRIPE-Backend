@@ -6,7 +6,8 @@ using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -26,12 +27,12 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class TenantPlanPromotionsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _enc;
 
     public TenantPlanPromotionsController(
-        IMediator mediator, ICurrentUser currentUser, IIdEncryptionService enc)
+        ISender mediator, ICurrentUser currentUser, IIdEncryptionService enc)
     {
         _mediator = mediator;
         _currentUser = currentUser;

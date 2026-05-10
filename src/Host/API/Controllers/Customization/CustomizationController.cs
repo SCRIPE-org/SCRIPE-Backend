@@ -7,7 +7,8 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Tenant;
 using global::Identity.Domain.Interfaces;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -25,14 +26,14 @@ namespace API.Controllers;
 [AdminOnly]
 public class CustomizationController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IConfiguration _configuration;
 
     public CustomizationController(
-        IMediator mediator,
+        ISender mediator,
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepository,
         IIdEncryptionService idEncryption,

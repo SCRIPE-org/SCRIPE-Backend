@@ -7,7 +7,8 @@ using Core.Application.Features.Notification.Commands;
 using Core.Application.Features.Notification.Queries;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Features.Notification.Queries;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -23,12 +24,12 @@ namespace API.Controllers;
 [BelongsToModule("Communication")]
 public class NotificationsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
     public NotificationsController(
-        IMediator mediator,
+        ISender mediator,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption
     )

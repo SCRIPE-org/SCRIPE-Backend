@@ -1,7 +1,8 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -15,10 +16,10 @@ namespace Identity.Application.Queries.Theme;
 /// CORE BUSINESS LOGIC:
 /// 1. Validates edition permission (server-side)
 /// 2. Validates theme is not deprecated (server-side)
-/// 3. Copies ThemeDataJson â†’ DraftBrandingJson (full replace or deep merge)
+/// 3. Copies ThemeDataJson → DraftBrandingJson (full replace or deep merge)
 /// 4. Records apply log entry
 /// 5. Increments usage count
-/// Does NOT auto-publish â€” tenant must still click Publish.
+/// Does NOT auto-publish — tenant must still click Publish.
 /// </summary>
 public sealed class ApplyThemeCommandHandler
     : ICommandHandler<ApplyThemeCommand>
@@ -69,7 +70,7 @@ public sealed class ApplyThemeCommandHandler
 
             if (!GetThemeMarketplaceQueryHandler.IsThemeAvailable(theme, tenantTierLevel, purchasedIds))
             {
-                // Not available â€” check if buyable
+                // Not available — check if buyable
                 if (GetThemeMarketplaceQueryHandler.IsThemeBuyable(theme))
                     return Result.Failure(Error.Forbidden("Theme.PurchaseRequired",
                         $"This theme requires purchase ({theme.Price} {theme.PriceCurrency})"));
@@ -78,7 +79,7 @@ public sealed class ApplyThemeCommandHandler
                         $"This theme requires edition tier {theme.MinTierLevel} or higher"));
             }
         }
-        // System admins bypass all gating â€” they can apply any theme to any tenant
+        // System admins bypass all gating — they can apply any theme to any tenant
 
         var tenant = await _tenantRepo.GetByIdAsync(targetTenantId.Value, ct);
         if (tenant == null)
@@ -92,7 +93,7 @@ public sealed class ApplyThemeCommandHandler
         // Get previous theme slug for audit log
         var previousSlug = await _themeRepo.GetCurrentThemeSlugAsync(targetTenantId.Value, ct);
 
-        // CORE: Copy ThemeDataJson â†’ DraftBrandingJson
+        // CORE: Copy ThemeDataJson → DraftBrandingJson
         if (request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson))
         {
             settings.DraftBrandingJson = DeepMergeJson(settings.DraftBrandingJson, theme.ThemeDataJson);

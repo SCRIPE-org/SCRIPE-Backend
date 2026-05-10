@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Core.Application.Mapping;
+using AstraFlow.Mapper;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
@@ -9,30 +9,37 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Mapping;
 
-public sealed class IdentityMappingRule : IObjectMappingRule
+public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
 {
-    private readonly EncryptedIdMapper _ids;
+    private static readonly ObjectMappingPair[] MappingPairs =
+    [
+        ObjectMappingPair.Create<AdminRole, AdminRoleResponse>(),
+        ObjectMappingPair.Create<Admin, AdminResponse>(),
+        ObjectMappingPair.Create<Admin, AdminListResponse>(),
+        ObjectMappingPair.Create<User, UserResponse>(),
+        ObjectMappingPair.Create<User, UserListResponse>(),
+        ObjectMappingPair.Create<RolePermission, RolePermissionResponse>(),
+        ObjectMappingPair.Create<Role, RoleResponse>(),
+        ObjectMappingPair.Create<Role, RoleListResponse>(),
+        ObjectMappingPair.Create<Role, RoleListItemResponse>(),
+        ObjectMappingPair.Create<Permission, PermissionResponse>(),
+        ObjectMappingPair.Create<Permission, PermissionListResponse>(),
+        ObjectMappingPair.Create<Tenant, TenantResponse>(),
+        ObjectMappingPair.Create<Tenant, TenantListResponse>(),
+        ObjectMappingPair.Create<Tenant, TenantTreeNode>()
+    ];
 
-    public IdentityMappingRule(EncryptedIdMapper ids)
+    private readonly SecureIdMapper _ids;
+
+    public IdentityMappingRule(SecureIdMapper ids)
     {
         _ids = ids;
     }
 
+    public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
+
     public bool CanMap(Type sourceType, Type destinationType) =>
-        sourceType == typeof(AdminRole) && destinationType == typeof(AdminRoleResponse) ||
-        sourceType == typeof(Admin) && destinationType == typeof(AdminResponse) ||
-        sourceType == typeof(Admin) && destinationType == typeof(AdminListResponse) ||
-        sourceType == typeof(User) && destinationType == typeof(UserResponse) ||
-        sourceType == typeof(User) && destinationType == typeof(UserListResponse) ||
-        sourceType == typeof(RolePermission) && destinationType == typeof(RolePermissionResponse) ||
-        sourceType == typeof(Role) && destinationType == typeof(RoleResponse) ||
-        sourceType == typeof(Role) && destinationType == typeof(RoleListResponse) ||
-        sourceType == typeof(Role) && destinationType == typeof(RoleListItemResponse) ||
-        sourceType == typeof(Permission) && destinationType == typeof(PermissionResponse) ||
-        sourceType == typeof(Permission) && destinationType == typeof(PermissionListResponse) ||
-        sourceType == typeof(Tenant) && destinationType == typeof(TenantResponse) ||
-        sourceType == typeof(Tenant) && destinationType == typeof(TenantListResponse) ||
-        sourceType == typeof(Tenant) && destinationType == typeof(TenantTreeNode);
+        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {

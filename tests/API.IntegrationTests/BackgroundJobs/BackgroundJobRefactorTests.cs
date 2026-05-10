@@ -200,7 +200,9 @@ public sealed class BackgroundJobRefactorTests
     private static ServiceCollection BuildIdentityServices(string backgroundJobsProvider)
     {
         var services = BuildCoreServices(backgroundJobsProvider);
-        services.AddIdentityModule(GetConfiguration(services), new TestHostEnvironment());
+        var environment = new TestHostEnvironment();
+        services.AddSingleton<IHostEnvironment>(environment);
+        services.AddIdentityModule(GetConfiguration(services), environment);
 
         return services;
     }

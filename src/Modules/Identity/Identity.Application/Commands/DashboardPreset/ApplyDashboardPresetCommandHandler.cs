@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -11,9 +12,9 @@ using System.Text.RegularExpressions;
 namespace Identity.Application.Commands.DashboardPreset;
 
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════
 // APPLY DASHBOARD PRESET TO CURRENT TENANT
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// ═══════════════════════════════════════════════════════════
 
 public sealed class ApplyDashboardPresetCommandHandler
     : ICommandHandler<ApplyDashboardPresetCommand>
@@ -75,7 +76,7 @@ public sealed class ApplyDashboardPresetCommandHandler
         }
         else
         {
-            // System admin â€” apply to system-level defaults
+            // System admin — apply to system-level defaults
             var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
                       ?? new SystemSettings { Id = Guid.NewGuid() };
             sys.DashboardThemeJson = preset.ThemeDataJson;

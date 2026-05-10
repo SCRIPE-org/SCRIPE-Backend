@@ -1,6 +1,7 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -47,7 +48,7 @@ public sealed class GetDashboardSummaryQueryHandler
     {
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);
 
-        // â”€â”€â”€ Lightweight counts (NO Include, NO entity loading) â”€â”€â”€â”€â”€â”€
+        // ─── Lightweight counts (NO Include, NO entity loading) ──────
         var totalAdmins = await _adminRepository.CountAsync(null, tenantIds, false, ct);
         var activeAdmins = await _adminRepository.CountAsync(true, tenantIds, false, ct);
         var totalUsers = await _userRepository.CountAsync(null, tenantIds, ct);
@@ -65,7 +66,7 @@ public sealed class GetDashboardSummaryQueryHandler
             .Where(s => s.EventType == AuditEventTypes.LoginFailed)
             .Sum(s => s.Count);
 
-        // â”€â”€ Subscription KPIs (from Entitlements via Core interface) â”€â”€
+        // ── Subscription KPIs (from Entitlements via Core interface) ──
         var subKpis = await _subscriptionDashboard.GetKpisAsync(ct);
 
         return new DashboardSummaryResponse(

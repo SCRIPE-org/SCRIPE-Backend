@@ -1,10 +1,10 @@
-namespace Core.Application.Messaging;
+namespace Core.Application.Cqrs;
 
 /// <summary>
 /// Configuration options for the NEXORA mediator.
 /// Values are loaded from the <c>Mediator</c> section in appsettings, user secrets, or environment variables.
 /// </summary>
-public sealed class MediatorOptions
+public sealed class NexoraMediatorOptions
 {
     /// <summary>
     /// Configuration section name used for mediator options.

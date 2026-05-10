@@ -6,7 +6,8 @@ using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Features.Webhooks.Queries;
 using Core.Infrastructure.Architecture;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -24,9 +25,9 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class WebhooksController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public WebhooksController(IMediator mediator) => _mediator = mediator;
+    public WebhooksController(ISender mediator) => _mediator = mediator;
 
     // ─── Queries ──────────────────────────────────────────────────
 

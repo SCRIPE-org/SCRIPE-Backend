@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -35,7 +36,7 @@ public sealed class GetSubscriptionDashboardQueryHandler
         var paidActive = allActive.Where(s => s.Status == SubscriptionStatus.Active).ToList();
         var trialing = allActive.Where(s => s.Status == SubscriptionStatus.Trialing).ToList();
 
-        // â”€â”€ MRR / ARR â”€â”€
+        // ── MRR / ARR ──
         decimal mrr = 0m;
         foreach (var sub in paidActive)
         {
@@ -47,7 +48,7 @@ public sealed class GetSubscriptionDashboardQueryHandler
             };
         }
 
-        // â”€â”€ Expiring soon (30 days) â”€â”€
+        // ── Expiring soon (30 days) ──
         var thirtyDaysFromNow = DateTime.UtcNow.AddDays(30);
         var expiringSoon = allActive.Count(s =>
             s.EndDate.HasValue
@@ -55,7 +56,7 @@ public sealed class GetSubscriptionDashboardQueryHandler
             && s.EndDate.Value > DateTime.UtcNow
         );
 
-        // â”€â”€ Revenue by Edition â”€â”€
+        // ── Revenue by Edition ──
         var revenueByEdition = paidActive
             .GroupBy(s => s.Edition?.Name ?? "Unknown")
             .Select(g => new RevenueByEditionDto(
@@ -66,7 +67,7 @@ public sealed class GetSubscriptionDashboardQueryHandler
             .OrderByDescending(r => r.AmountUsd)
             .ToList();
 
-        // â”€â”€ Revenue by Currency â”€â”€
+        // ── Revenue by Currency ──
         var revenueByCurrency = paidActive
             .GroupBy(s => s.Currency)
             .Select(g => new RevenueByCurrencyDto(
@@ -78,21 +79,21 @@ public sealed class GetSubscriptionDashboardQueryHandler
             .OrderByDescending(r => r.TotalInUsd)
             .ToList();
 
-        // â”€â”€ Status Distribution â”€â”€
+        // ── Status Distribution ──
         var statusDistribution = allActive
             .GroupBy(s => s.Status)
             .Select(g => new SubscriptionStatusCountDto(Status: g.Key.ToString(), Count: g.Count()))
             .OrderByDescending(s => s.Count)
             .ToList();
 
-        // â”€â”€ Growth Trend (placeholder â€” requires historical data query) â”€â”€
+        // ── Growth Trend (placeholder — requires historical data query) ──
         var growthTrend = new List<SubscriptionGrowthDto>();
 
-        // â”€â”€ Trial Conversion Rate â”€â”€
+        // ── Trial Conversion Rate ──
         // Simplified: ratio of active subs that were once trials
         decimal trialConversionRate = 0m;
 
-        // â”€â”€ Churn Rate 30d â”€â”€
+        // ── Churn Rate 30d ──
         decimal churnRate30d = 0m;
 
         return new SubscriptionDashboardResponse(

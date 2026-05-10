@@ -1,7 +1,8 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -55,7 +56,7 @@ public sealed class GetMyFavoriteThemesQueryHandler
         var cards = items.Select(t =>
         {
             var card = GetThemeMarketplaceQueryHandler.MapToCard(t, favSet, currentSlug, tierLevel, purchasedIds, isSystemAdmin);
-            return card with { IsFavorited = true }; // Override â€” these are favorites by definition
+            return card with { IsFavorited = true }; // Override — these are favorites by definition
         }).ToList();
 
         return Result.Success(new PagedResult<ThemeCardDto>(cards, totalCount, request.Page, request.PageSize));

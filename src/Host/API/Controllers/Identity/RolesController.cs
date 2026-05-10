@@ -9,7 +9,8 @@ using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.Queries.Role;
 using global::Identity.Domain.Interfaces;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -24,13 +25,13 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class RolesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IRoleRepository _roleRepository;
 
     public RolesController(
-        IMediator mediator,
+        ISender mediator,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IRoleRepository roleRepository

@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using FluentValidation;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 
 namespace Core.Application.Behaviors;
 

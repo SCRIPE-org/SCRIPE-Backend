@@ -7,7 +7,8 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -23,7 +24,7 @@ namespace API.Controllers;
 [BelongsToModule("Compliance")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class ComplianceConsentController(IMediator mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
+public class ComplianceConsentController(ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
 {
     /// <summary>Record a consent grant or withdrawal for the authenticated subject.</summary>
     [HttpPost]

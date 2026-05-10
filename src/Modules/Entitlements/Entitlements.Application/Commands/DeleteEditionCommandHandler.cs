@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -52,7 +53,7 @@ public sealed class DeleteEditionCommandHandler : ICommandHandler<DeleteEditionC
         if (activeSubs.Count > 0)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                $"Cannot delete this edition â€” {activeSubs.Count} active subscription(s) are still using it. Cancel or migrate them first."
+                $"Cannot delete this edition — {activeSubs.Count} active subscription(s) are still using it. Cancel or migrate them first."
             );
 
         // Check if this edition is referenced as a fallback by another edition
@@ -63,7 +64,7 @@ public sealed class DeleteEditionCommandHandler : ICommandHandler<DeleteEditionC
         if (isReferencedAsFallback)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Cannot delete this edition â€” it is referenced as a fallback plan by another edition. Remove the fallback reference first."
+                "Cannot delete this edition — it is referenced as a fallback plan by another edition. Remove the fallback reference first."
             );
 
         edition.IsDeleted = true;
