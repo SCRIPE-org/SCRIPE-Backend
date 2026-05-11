@@ -1,5 +1,6 @@
 using Core.Infrastructure.Settings;
 using Identity.Infrastructure.Persistence;
+using AstraFlow.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -259,6 +260,67 @@ public class StartupHealthCheck : IHealthCheck
         catch (Exception ex)
         {
             return HealthCheckResult.Unhealthy("Startup check failed", ex);
+        }
+    }
+}
+
+/// <summary>
+/// AstraFlow diagnostics health check — surfaces the registration report summary
+/// (handler counts, mapping rule counts, finding counts) as structured health check data.
+///
+/// Tags: astraflow, ready, deep
+/// </summary>
+public class AstraFlowHealthCheck(IAstraFlowDiagnosticsReporter reporter) : IHealthCheck
+{
+    public Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var report = reporter.CreateReport();
+            var summary = report.Summary;
+            var totalFindings = summary.InfoCount + summary.WarningCount + summary.ErrorCount + summary.FatalCount;
+
+            var data = new Dictionary<string, object>
+            {
+                { "request_handlers",       summary.RequestHandlerCount },
+                { "notification_handlers",  summary.NotificationHandlerCount },
+                { "pipeline_behaviors",     summary.PipelineBehaviorCount },
+                { "mapping_rules",          summary.MappingRuleCount },
+                { "total_findings",         totalFindings },
+                { "warning_count",          summary.WarningCount },
+                { "error_count",            summary.ErrorCount },
+            };
+
+            if (summary.HasErrors)
+            {
+                var errorMessages = string.Join("; ", report.Findings
+                    .Where(f => f.Severity >= DiagnosticSeverity.Error)
+                    .Select(f => $"[{f.Code}] {f.Message}"));
+
+                return Task.FromResult(HealthCheckResult.Unhealthy(
+                    $"AstraFlow has {summary.ErrorCount} error finding(s): {errorMessages}",
+                    data: data));
+            }
+
+            if (summary.WarningCount > 0)
+            {
+                return Task.FromResult(HealthCheckResult.Degraded(
+                    $"AstraFlow healthy with {summary.WarningCount} warning(s). " +
+                    $"Handlers: {summary.RequestHandlerCount}, Rules: {summary.MappingRuleCount}.",
+                    data: data));
+            }
+
+            return Task.FromResult(HealthCheckResult.Healthy(
+                $"AstraFlow healthy. Handlers: {summary.RequestHandlerCount}, " +
+                $"Rules: {summary.MappingRuleCount}, Behaviors: {summary.PipelineBehaviorCount}.",
+                data));
+        }
+        catch (Exception ex)
+        {
+            return Task.FromResult(
+                HealthCheckResult.Unhealthy("AstraFlow diagnostics check failed", ex));
         }
     }
 }

@@ -1,7 +1,9 @@
 using Core.Application.Abstractions;
+using AstraFlow.Diagnostics;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Cqrs;
+using Core.Application.Diagnostics;
 using Core.Application.Security;
 using Core.Application.Services;
 using FluentValidation;
@@ -30,11 +32,14 @@ public static class ApplicationServiceExtensions
                 configuration.GetSection(NexoraMediatorOptions.SectionName));
             services.Configure<MappingOptions>(
                 configuration.GetSection(MappingOptions.SectionName));
+            services.Configure<NexoraAstraFlowDiagnosticsOptions>(
+                configuration.GetSection(NexoraAstraFlowDiagnosticsOptions.SectionName));
         }
         else
         {
             services.AddOptions<NexoraMediatorOptions>();
             services.AddOptions<MappingOptions>();
+            services.AddOptions<NexoraAstraFlowDiagnosticsOptions>();
         }
 
         var mediatorOptions = configuration?
@@ -62,6 +67,23 @@ public static class ApplicationServiceExtensions
         // Register AstraFlow object mapping facade and the NEXORA secure ID adapter.
         services.AddScoped<ISecureIdCodec, NexoraSecureIdCodec>();
         services.AddAstraFlowMapper(handlerAssemblyMarkerTypes);
+
+        // Register AstraFlow diagnostics — reports handlers, behaviors, mapping rules, and findings at startup.
+        // Governed by the AstraFlow:Diagnostics section in appsettings.json.
+        var diagnosticsOptions = configuration
+            ?.GetSection(NexoraAstraFlowDiagnosticsOptions.SectionName)
+            .Get<NexoraAstraFlowDiagnosticsOptions>() ?? new NexoraAstraFlowDiagnosticsOptions();
+
+        services.AddAstraFlowDiagnostics(opts =>
+        {
+            opts.ValidateRequestCoverage  = diagnosticsOptions.ValidateRequestCoverage;
+            opts.ValidateMappingCatalog   = diagnosticsOptions.ValidateMappingCatalog;
+            opts.IncludeInfoFindings      = diagnosticsOptions.IncludeInfoFindings;
+
+            // Ensure all handler assemblies are visible to the diagnostics scanner.
+            foreach (var markerType in handlerAssemblyMarkerTypes)
+                opts.AssemblyMarkerTypes.Add(markerType);
+        });
 
         // Register Webhook Event Registry (singleton — populated by IWebhookEventCatalog implementations)
         services.AddSingleton<IWebhookEventRegistry, WebhookEventRegistry>();

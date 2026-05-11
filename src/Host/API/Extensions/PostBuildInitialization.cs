@@ -1,4 +1,6 @@
 using Core.Application;
+using Core.Application.Diagnostics;
+using Microsoft.Extensions.Options;
 
 namespace API.Extensions;
 
@@ -28,5 +30,17 @@ public static class PostBuildInitialization
         {
             registration.Register(moduleRegistry);
         }
+
+        // ═══════════════════════════════════════════════════════════
+        // AstraFlow Startup Diagnostics
+        // Runs the full registration report (handlers, behaviors, mapping rules, findings).
+        // Findings are logged at appropriate severity levels; errors abort startup by default.
+        // Behavior governed by AstraFlow:Diagnostics in appsettings.json.
+        // ═══════════════════════════════════════════════════════════
+        var diagnosticsOptions = app.Services
+            .GetRequiredService<IOptions<NexoraAstraFlowDiagnosticsOptions>>()
+            .Value;
+
+        AstraFlowStartupDiagnostics.RunAndLog(app.Services, diagnosticsOptions);
     }
 }

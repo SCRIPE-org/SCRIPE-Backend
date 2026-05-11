@@ -57,6 +57,25 @@ public static class MiddlewarePipeline
         if (app.Environment.IsDevelopment())
         {
             app.UseSwaggerConfiguration(configuration);
+
+            // ── Dev-only: AstraFlow Diagnostics Endpoints ────────────────────
+            // GET /diagnostics/astraflow     → full JSON report
+            // GET /diagnostics/astraflow/md  → Markdown report (human-readable)
+            // Controlled by AstraFlow:Diagnostics:EnableDiagnosticsEndpoint in appsettings.json
+            var diagnosticsOpts = app.Services
+                .GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Diagnostics.NexoraAstraFlowDiagnosticsOptions>>()
+                .Value;
+
+            if (diagnosticsOpts.EnableDiagnosticsEndpoint)
+            {
+                app.MapGet("/diagnostics/astraflow", (AstraFlow.Diagnostics.IAstraFlowDiagnosticsReporter reporter) =>
+                    Results.Content(reporter.CreateJsonReport(), "application/json"))
+                    .ExcludeFromDescription(); // Hide from Swagger
+
+                app.MapGet("/diagnostics/astraflow/md", (AstraFlow.Diagnostics.IAstraFlowDiagnosticsReporter reporter) =>
+                    Results.Content(reporter.CreateMarkdownReport(), "text/markdown"))
+                    .ExcludeFromDescription();
+            }
         }
         else
         {

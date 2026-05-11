@@ -33,6 +33,7 @@ public static class HealthCheckExtensions
                 HealthStatus.Degraded,
                 tags: ["storage", "deep"])
 
+
             // ── Startup (DB migrated + seed data present) ──
             .AddCheck<StartupHealthCheck>("startup",
                 HealthStatus.Unhealthy,
@@ -41,7 +42,12 @@ public static class HealthCheckExtensions
             // ── Module Health (monolith: in-process / microservice: HTTP) ──
             .AddCheck<ModuleHealthCheck>("modules",
                 HealthStatus.Degraded,
-                tags: ["modules", "ready", "deep"]);
+                tags: ["modules", "ready", "deep"])
+
+            // ── AstraFlow (handler/mapping registration integrity at startup) ──
+            .AddCheck<AstraFlowHealthCheck>("astraflow",
+                HealthStatus.Degraded,
+                tags: ["astraflow", "ready", "deep"]);
 
         return services;
     }
