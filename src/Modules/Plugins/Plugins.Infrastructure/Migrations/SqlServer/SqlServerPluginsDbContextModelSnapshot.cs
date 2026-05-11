@@ -499,6 +499,10 @@ namespace Plugins.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<int>("ConsecutiveHealthCheckFails")
+                        .HasColumnType("int")
+                        .HasColumnName("ConsecutiveHealthCheckFails");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");

@@ -499,6 +499,10 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<int>("ConsecutiveHealthCheckFails")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CONSECUTIVEHEALTHCHECKFAILS");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATEDAT");

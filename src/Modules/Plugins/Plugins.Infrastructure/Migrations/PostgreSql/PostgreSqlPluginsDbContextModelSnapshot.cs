@@ -499,6 +499,10 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("ConsecutiveHealthCheckFails")
+                        .HasColumnType("integer")
+                        .HasColumnName("consecutive_health_check_fails");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");

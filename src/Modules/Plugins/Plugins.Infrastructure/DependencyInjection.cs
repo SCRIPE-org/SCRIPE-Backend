@@ -58,6 +58,13 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.Add("User-Agent", "NEXORA-PluginGateway/1.0");
         });
 
+        // Short-timeout, low-retry client used by the staggered health-check job (G9)
+        services.AddHttpClient("PluginHealthCheck", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(6); // 5s check + 1s margin
+            client.DefaultRequestHeaders.Add("User-Agent", "NEXORA-PluginHealthCheck/1.0");
+        });
+
         // Background Jobs
         services.AddScoped<PluginsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
