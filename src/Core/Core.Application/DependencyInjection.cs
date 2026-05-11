@@ -47,9 +47,10 @@ public static class ApplicationServiceExtensions
             .Get<NexoraMediatorOptions>() ?? new NexoraMediatorOptions();
 
         // Register AstraFlow mediator with specified assemblies and configurable startup coverage validation.
+        var allAssemblyMarkerTypes = new List<Type>(handlerAssemblyMarkerTypes) { typeof(ApplicationServiceExtensions) };
         services.AddAstraFlowMediator(
             validateRequestCoverage: mediatorOptions.ValidateRequestHandlerCoverage,
-            assemblyMarkerTypes: handlerAssemblyMarkerTypes);
+            assemblyMarkerTypes: allAssemblyMarkerTypes.ToArray());
 
         services.AddConfiguredNexoraPipelineBehaviors(mediatorOptions);
         // AuditBehavior removed - AuditableEntityInterceptor is the single source of truth
@@ -81,6 +82,7 @@ public static class ApplicationServiceExtensions
             opts.IncludeInfoFindings      = diagnosticsOptions.IncludeInfoFindings;
 
             // Ensure all handler assemblies are visible to the diagnostics scanner.
+            opts.AssemblyMarkerTypes.Add(typeof(ApplicationServiceExtensions));
             foreach (var markerType in handlerAssemblyMarkerTypes)
                 opts.AssemblyMarkerTypes.Add(markerType);
         });
