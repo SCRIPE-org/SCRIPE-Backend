@@ -2,7 +2,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -15,7 +14,7 @@ namespace Identity.Application.Queries.Theme;
 /// Toggle favorite on a theme. Atomically updates LikeCount.
 /// </summary>
 public sealed class ToggleThemeFavoriteCommandHandler
-    : ICommandHandler<ToggleThemeFavoriteCommand>
+    : IRequestHandler<ToggleThemeFavoriteCommand, Result>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;

@@ -1,6 +1,6 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Workspace;
 
@@ -13,7 +13,7 @@ public sealed record CreateWorkspaceCommand(
     int SortOrder,
     int? ColorHue,
     double? ColorChroma
-) : ICommand<Guid>, IInvalidatesCache
+) : IRequest<Result<Guid>>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
 }
@@ -28,13 +28,13 @@ public sealed record UpdateWorkspaceCommand(
     bool IsEnabled,
     int? ColorHue,
     double? ColorChroma
-) : ICommand, IInvalidatesCache
+) : IRequest<Result>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
 }
 
 /// <summary>Soft-deletes a custom workspace. System workspaces (IsSystem=true) cannot be deleted.</summary>
-public sealed record DeleteWorkspaceCommand(Guid Id) : ICommand, IInvalidatesCache
+public sealed record DeleteWorkspaceCommand(Guid Id) : IRequest<Result>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:", "MenuItems:"];
 }
@@ -42,7 +42,7 @@ public sealed record DeleteWorkspaceCommand(Guid Id) : ICommand, IInvalidatesCac
 /// <summary>Bulk reorder workspaces (drag-drop in primary rail management).</summary>
 public sealed record ReorderWorkspacesCommand(
     IReadOnlyList<(Guid Id, int SortOrder)> Items
-) : ICommand, IInvalidatesCache
+) : IRequest<Result>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
 }

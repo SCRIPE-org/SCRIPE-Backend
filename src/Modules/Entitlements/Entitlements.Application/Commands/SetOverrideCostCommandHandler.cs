@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -17,7 +16,7 @@ namespace Entitlements.Application.Commands;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Set or update the cost adjustment for a tenant feature override.</summary>
-public sealed class SetOverrideCostCommandHandler : ICommandHandler<SetOverrideCostCommand>
+public sealed class SetOverrideCostCommandHandler : IRequestHandler<SetOverrideCostCommand, Result>
 {
     private readonly IOverrideCostRepository _costRepo;
     private readonly IFeatureOverrideRepository _overrideRepo;

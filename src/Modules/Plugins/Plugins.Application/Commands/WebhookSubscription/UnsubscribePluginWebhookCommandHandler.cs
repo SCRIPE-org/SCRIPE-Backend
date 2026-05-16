@@ -1,13 +1,13 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
 public class UnsubscribePluginWebhookCommandHandler(
     IPluginWebhookSubscriptionRepository subscriptionRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<UnsubscribePluginWebhookCommand>
+) : IRequestHandler<UnsubscribePluginWebhookCommand, Result>
 {
     public async Task<Result> Handle(UnsubscribePluginWebhookCommand request, CancellationToken ct)
     {

@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Menu;
+using Core.Application.Common;
 
 namespace Identity.Application.Queries.Menu;
 
@@ -14,4 +14,4 @@ namespace Identity.Application.Queries.Menu;
 /// The frontend calls this once on login, then lazily calls GET /Menus/my?workspace={key}
 /// only when the user actually switches to that workspace.
 /// </summary>
-public sealed record GetMyWorkspacesQuery : IQuery<IReadOnlyList<WorkspaceStub>>;
+public sealed record GetMyWorkspacesQuery : IRequest<Result<IReadOnlyList<WorkspaceStub>>>;

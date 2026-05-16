@@ -7,12 +7,11 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Auth;
 
 public class EnableUser2FACommandHandler
-    : ICommandHandler<EnableUser2FACommand, Enable2FAResult>
+    : IRequestHandler<EnableUser2FACommand, Result<Enable2FAResult>>
 {
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;

@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -14,7 +13,7 @@ namespace Identity.Application.Commands.Auth;
 /// Public endpoint — no auth required (token IS the authentication).
 /// Single-use: token is cleared after successful activation.
 /// </summary>
-public sealed class ActivateAccountCommandHandler : ICommandHandler<ActivateAccountCommand, ActivateAccountResult>
+public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IPasswordHasher _passwordHasher;

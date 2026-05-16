@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 
 namespace Identity.Application.Queries.Dashboard;
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Handler for ExportDashboardSecurityQuery â€” focuses on security events, blocked IPs, and threats.
 /// </summary>
 public sealed class ExportDashboardSecurityQueryHandler
-    : IQueryHandler<ExportDashboardSecurityQuery, ExportResult>
+    : IRequestHandler<ExportDashboardSecurityQuery, Result<ExportResult>>
 {
     private readonly IAuditLogRepository _repo;
     private readonly IDataScopeService _dataScopeService;

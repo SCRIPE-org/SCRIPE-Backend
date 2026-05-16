@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Queries.Audit;
 
@@ -11,7 +10,7 @@ namespace Identity.Application.Queries.Audit;
 /// Handler for GetAuditLogDetailQuery - returns full audit entry with old/new values.
 /// </summary>
 public sealed class GetAuditLogDetailQueryHandler
-    : IQueryHandler<GetAuditLogDetailQuery, AuditLogDetailResponse>
+    : IRequestHandler<GetAuditLogDetailQuery, Result<AuditLogDetailResponse>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;

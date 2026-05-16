@@ -1,13 +1,13 @@
 namespace Core.Application.Abstractions;
 
 /// <summary>
-/// Marker interface for NEXORA mediator commands/queries that require a specific feature to be enabled.
+/// Marker interface for AstraFlow commands/queries that require a specific feature to be enabled.
 /// When applied, the FeatureCheckBehavior pipeline verifies the feature is enabled for the
 /// current tenant's Edition before executing the handler.
 ///
 /// Usage:
 /// <code>
-/// public record CreateInvoiceCommand : ICommand&lt;Guid&gt;, IRequireFeature
+/// public record CreateInvoiceCommand : IRequest<Result>&lt;Guid&gt;, IRequireFeature
 /// {
 ///     public string RequiredFeatureName => "ERP.Enabled";
 /// }

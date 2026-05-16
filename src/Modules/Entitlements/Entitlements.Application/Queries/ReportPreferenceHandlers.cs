@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -12,7 +11,7 @@ namespace Entitlements.Application.Queries;
 /// Handler for GetReportPreferenceQuery — get the current admin's report preference.
 /// </summary>
 public sealed class GetReportPreferenceQueryHandler
-    : IQueryHandler<GetReportPreferenceQuery, ReportPreferenceResponse>
+    : IRequestHandler<GetReportPreferenceQuery, Result<ReportPreferenceResponse>>
 {
     private readonly IAnalyticsReportPreferenceRepository _prefRepo;
     private readonly ICurrentUser _currentUser;
@@ -65,7 +64,7 @@ public sealed class GetReportPreferenceQueryHandler
 /// Handler for UpdateReportPreferenceCommand — upsert admin's report preference.
 /// </summary>
 public sealed class UpdateReportPreferenceCommandHandler
-    : ICommandHandler<UpdateReportPreferenceCommand, ReportPreferenceResponse>
+    : IRequestHandler<UpdateReportPreferenceCommand, Result<ReportPreferenceResponse>>
 {
     private readonly IAnalyticsReportPreferenceRepository _prefRepo;
     private readonly ICurrentUser _currentUser;

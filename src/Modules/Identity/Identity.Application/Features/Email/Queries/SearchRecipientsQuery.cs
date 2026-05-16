@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Features.Email.Queries;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Features.Email.Queries;
@@ -12,10 +11,10 @@ namespace Identity.Application.Features.Email.Queries;
 /// Returns: Id (encrypted), Username, Email, Type (Admin/User)
 /// </summary>
 public sealed record SearchRecipientsQuery(string Search)
-    : IQuery<IReadOnlyList<RecipientSearchResult>>;
+    : IRequest<Result<IReadOnlyList<RecipientSearchResult>>>;
 
 public sealed class SearchRecipientsQueryHandler
-    : IQueryHandler<SearchRecipientsQuery, IReadOnlyList<RecipientSearchResult>>
+    : IRequestHandler<SearchRecipientsQuery, Result<IReadOnlyList<RecipientSearchResult>>>
 {
     private readonly IAdminRepository _adminRepo;
     private readonly IIdEncryptionService _idEncryption;

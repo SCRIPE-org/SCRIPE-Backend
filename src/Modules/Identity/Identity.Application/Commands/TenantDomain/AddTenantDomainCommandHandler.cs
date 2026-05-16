@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
@@ -18,7 +17,7 @@ namespace Identity.Application.Commands.TenantDomain;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 public sealed class AddTenantDomainCommandHandler
-    : ICommandHandler<AddTenantDomainCommand, TenantDomainResponse>
+    : IRequestHandler<AddTenantDomainCommand, Result<TenantDomainResponse>>
 {
     private readonly ITenantRepository _tenantRepo;
     private readonly ITenantDomainRepository _domainRepo;

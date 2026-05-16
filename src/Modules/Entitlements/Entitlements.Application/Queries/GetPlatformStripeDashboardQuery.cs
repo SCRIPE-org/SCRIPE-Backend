@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
@@ -12,11 +11,11 @@ namespace Entitlements.Application.Queries;
 /// Query to retrieve the platform Stripe dashboard data.
 /// Returns account info, balance, recent transactions, payouts, Connect summary, and quick links.
 /// </summary>
-public sealed record GetPlatformStripeDashboardQuery : IQuery<PlatformStripeDashboardResponse>;
+public sealed record GetPlatformStripeDashboardQuery : IRequest<Result<PlatformStripeDashboardResponse>>;
 
 /// <summary>Handler for GetPlatformStripeDashboardQuery.</summary>
 public sealed class GetPlatformStripeDashboardQueryHandler
-    : IQueryHandler<GetPlatformStripeDashboardQuery, PlatformStripeDashboardResponse>
+    : IRequestHandler<GetPlatformStripeDashboardQuery, Result<PlatformStripeDashboardResponse>>
 {
     private readonly IStripePlatformService _stripePlatform;
     private readonly ITenantStripeAccountRepository _accountRepo;

@@ -1,8 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands;
 
@@ -30,7 +30,7 @@ public sealed record CreateEditionCommand(
     // ── Self-Service Controls ──
     bool IsSelfServiceEnabled = true,
     bool IsContactSalesOnly = false
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
+) : IRequest<Result<string>>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string RequiredFeatureName => "Entitlements.Editions.Enabled";
@@ -62,7 +62,7 @@ public sealed record UpdateEditionCommand(
     // ── Self-Service Controls ──
     bool? IsSelfServiceEnabled = null,
     bool? IsContactSalesOnly = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter
+) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string WebhookEventType => "edition.updated";
@@ -70,7 +70,7 @@ public sealed record UpdateEditionCommand(
 
 /// <summary>Set a feature value on an edition (add or update).</summary>
 public sealed record SetEditionFeatureCommand(string EditionId, string FeatureId, string Value)
-    : ICommand,
+    : IRequest<Result>,
         IInvalidatesCache,
         IWebhookEmitter
 {
@@ -80,7 +80,7 @@ public sealed record SetEditionFeatureCommand(string EditionId, string FeatureId
 
 /// <summary>Remove a feature value from an edition.</summary>
 public sealed record RemoveEditionFeatureCommand(string EditionId, string FeatureId)
-    : ICommand,
+    : IRequest<Result>,
         IInvalidatesCache,
         IWebhookEmitter
 {
@@ -89,7 +89,7 @@ public sealed record RemoveEditionFeatureCommand(string EditionId, string Featur
 }
 
 /// <summary>Delete an edition (soft delete).</summary>
-public sealed record DeleteEditionCommand(string Id) : ICommand, IInvalidatesCache, IWebhookEmitter
+public sealed record DeleteEditionCommand(string Id) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string WebhookEventType => "edition.deleted";

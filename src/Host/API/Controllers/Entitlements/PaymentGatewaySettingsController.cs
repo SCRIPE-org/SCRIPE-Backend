@@ -2,12 +2,12 @@ using Core.Application.Abstractions.Payment;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Core.Application.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>

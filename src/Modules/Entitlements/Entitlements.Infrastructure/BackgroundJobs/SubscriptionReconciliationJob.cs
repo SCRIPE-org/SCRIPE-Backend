@@ -8,7 +8,6 @@ using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 

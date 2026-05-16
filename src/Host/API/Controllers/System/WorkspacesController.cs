@@ -2,7 +2,6 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Workspace;
 using global::Identity.Application.DTOs.Workspace;

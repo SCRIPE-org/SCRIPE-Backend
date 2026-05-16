@@ -1,10 +1,10 @@
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>

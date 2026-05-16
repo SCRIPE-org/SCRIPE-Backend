@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Entitlements.Application.Queries;
 // ──────────────────────────────────────────────────────────────────────────
 
 public sealed class GetUserSubscriptionsQueryHandler
-    : IQueryHandler<GetUserSubscriptionsQuery, PagedResult<UserSubscriptionListResponse>>
+    : IRequestHandler<GetUserSubscriptionsQuery, Result<PagedResult<UserSubscriptionListResponse>>>
 {
     private readonly IUserSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;

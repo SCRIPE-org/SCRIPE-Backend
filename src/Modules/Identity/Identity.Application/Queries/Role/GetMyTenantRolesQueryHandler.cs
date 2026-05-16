@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -14,7 +13,7 @@ namespace Identity.Application.Queries.Role;
 /// - Else: returns roles where TenantId == currentUser.TenantId
 /// </summary>
 public sealed class GetMyTenantRolesQueryHandler
-    : IQueryHandler<GetMyTenantRolesQuery, PagedResult<RoleListItemResponse>>
+    : IRequestHandler<GetMyTenantRolesQuery, Result<PagedResult<RoleListItemResponse>>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentUser _currentUser;

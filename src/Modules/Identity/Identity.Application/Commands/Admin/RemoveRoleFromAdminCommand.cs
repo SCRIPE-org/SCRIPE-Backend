@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -7,4 +7,4 @@ namespace Identity.Application.Commands.Admin;
 /// Remove role from admin command
 /// </summary>
 public sealed record RemoveRoleFromAdminCommand(string AdminId, string RoleId, string? TenantId)
-    : ICommand<bool>;
+    : IRequest<Result<bool>>;

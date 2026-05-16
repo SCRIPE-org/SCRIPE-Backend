@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Handler for GetTopBlockedIPsQuery - returns IPs with most failed login attempts.
 /// </summary>
 public sealed class GetTopBlockedIPsQueryHandler
-    : IQueryHandler<GetTopBlockedIPsQuery, IReadOnlyList<BlockedIPSummary>>
+    : IRequestHandler<GetTopBlockedIPsQuery, Result<IReadOnlyList<BlockedIPSummary>>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;

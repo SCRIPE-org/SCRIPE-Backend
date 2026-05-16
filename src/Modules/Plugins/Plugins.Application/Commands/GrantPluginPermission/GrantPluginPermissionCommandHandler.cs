@@ -1,13 +1,13 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.GrantPluginPermission;
 
 public class GrantPluginPermissionCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<GrantPluginPermissionCommand>
+) : IRequestHandler<GrantPluginPermissionCommand, Result>
 {
     public async Task<Result> Handle(GrantPluginPermissionCommand request, CancellationToken ct)
     {

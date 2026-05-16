@@ -1,12 +1,11 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Common;
 using Entitlements.Application.DTOs.Billing;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Billing;
 
-public class GetTenantGatewaysQueryHandler : IQueryHandler<GetTenantGatewaysQuery, IReadOnlyList<TenantGatewayResponse>>
+public class GetTenantGatewaysQueryHandler : IRequestHandler<GetTenantGatewaysQuery, Result<IReadOnlyList<TenantGatewayResponse>>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
 

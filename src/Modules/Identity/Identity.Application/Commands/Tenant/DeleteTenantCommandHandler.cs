@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -14,7 +13,7 @@ namespace Identity.Application.Commands.Tenant;
 /// Handler for DeleteTenantCommand
 /// Supports cascade soft delete of entire tenant hierarchy including Users, Admins, and Roles.
 /// </summary>
-public sealed class DeleteTenantCommandHandler : ICommandHandler<DeleteTenantCommand>
+public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;

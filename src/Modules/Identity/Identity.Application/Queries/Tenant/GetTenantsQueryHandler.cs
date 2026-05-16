@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Handler for GetTenantsQuery - with tenant access filtering
 /// </summary>
 public sealed class GetTenantsQueryHandler
-    : IQueryHandler<GetTenantsQuery, PagedResult<TenantListResponse>>
+    : IRequestHandler<GetTenantsQuery, Result<PagedResult<TenantListResponse>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;

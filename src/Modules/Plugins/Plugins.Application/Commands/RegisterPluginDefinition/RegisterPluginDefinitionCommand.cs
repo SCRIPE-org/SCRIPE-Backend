@@ -1,5 +1,5 @@
-using Core.Application.Cqrs;
 using Plugins.Domain.Enums;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RegisterPluginDefinition;
 
@@ -22,4 +22,4 @@ public record RegisterPluginDefinitionCommand(
     string? FrontendUrl,
     string? WebhookUrl,
     Guid? DeveloperTenantId
-) : ICommand<Guid>;
+) : IRequest<Result<Guid>>;

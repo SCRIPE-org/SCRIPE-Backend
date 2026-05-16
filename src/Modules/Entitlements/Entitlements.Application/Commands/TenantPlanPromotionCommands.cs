@@ -1,8 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands;
 
@@ -25,7 +25,7 @@ public sealed record CreateTenantPlanPromotionCommand(
     string? ApplicableCycles,
     bool IsAutoApplied,
     bool IsStackable
-) : ICommand<string>, IInvalidatesCache
+) : IRequest<Result<string>>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }
@@ -47,14 +47,14 @@ public sealed record UpdateTenantPlanPromotionCommand(
     string? ApplicableCycles,
     bool IsAutoApplied,
     bool IsStackable
-) : ICommand, IInvalidatesCache
+) : IRequest<Result>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }
 
 /// <summary>Soft-delete a promotion.</summary>
 public sealed record DeleteTenantPlanPromotionCommand(string Id, string TenantId)
-    : ICommand, IInvalidatesCache
+    : IRequest<Result>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }
@@ -64,4 +64,4 @@ public sealed record ValidateTenantPromotionCodeCommand(
     string TenantId,
     string Code,
     string? TenantPlanId
-) : ICommand<TenantPlanPromotionResponse>;
+) : IRequest<Result<TenantPlanPromotionResponse>>;

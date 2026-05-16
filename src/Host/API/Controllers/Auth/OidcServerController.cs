@@ -3,7 +3,6 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcProfileClaims;
 using global::Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
@@ -11,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>

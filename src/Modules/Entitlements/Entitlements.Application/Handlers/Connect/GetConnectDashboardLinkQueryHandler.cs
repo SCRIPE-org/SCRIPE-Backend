@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Exceptions;
 using Entitlements.Application.Queries;
@@ -15,7 +14,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// Catches StripeConnectException to return localized errors (OWASP A07).
 /// </summary>
 public sealed class GetConnectDashboardLinkQueryHandler
-    : IQueryHandler<GetConnectDashboardLinkQuery, string>
+    : IRequestHandler<GetConnectDashboardLinkQuery, Result<string>>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IStripeConnectService _connectService;
@@ -67,7 +66,7 @@ public sealed class GetConnectDashboardLinkQueryHandler
 /// Returns commission trend data points for charting.
 /// </summary>
 public sealed class GetCommissionTrendsQueryHandler
-    : IQueryHandler<GetCommissionTrendsQuery, IReadOnlyList<CommissionTrendPoint>>
+    : IRequestHandler<GetCommissionTrendsQuery, Result<IReadOnlyList<CommissionTrendPoint>>>
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -109,7 +108,7 @@ public sealed class GetCommissionTrendsQueryHandler
 /// Returns top revenue-generating tenants.
 /// </summary>
 public sealed class GetTopTenantsQueryHandler
-    : IQueryHandler<GetTopTenantsQuery, IReadOnlyList<TopTenantResponse>>
+    : IRequestHandler<GetTopTenantsQuery, Result<IReadOnlyList<TopTenantResponse>>>
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IIdEncryptionService _idEncryption;

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Admin;
 /// Client IP and DeviceInfo are auto-populated from ICurrentUser (HttpContext).
 /// </summary>
 public sealed record ImpersonateAdminCommand(string AdminId)
-    : ICommand<TokenResponse>,
+    : IRequest<Result<TokenResponse>>,
         IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Impersonation.Enabled";

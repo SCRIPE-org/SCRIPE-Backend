@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for RequestPasswordResetCommand.
 /// </summary>
 public sealed class RequestPasswordResetCommandHandler
-    : ICommandHandler<RequestPasswordResetCommand, OtpSendResponse>
+    : IRequestHandler<RequestPasswordResetCommand, Result<OtpSendResponse>>
 {
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;

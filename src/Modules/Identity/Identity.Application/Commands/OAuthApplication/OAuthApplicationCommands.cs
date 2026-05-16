@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
+using Core.Application.Common;
 namespace Identity.Application.Commands.OAuthApplication;
 
 /// <summary>
@@ -24,7 +24,7 @@ public sealed record CreateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : ICommand<CreateOAuthApplicationResult>, IWebhookEmitter
+) : IRequest<Result<CreateOAuthApplicationResult>>, IWebhookEmitter
 {
     public string WebhookEventType => "oauth_app.created";
 }
@@ -58,7 +58,7 @@ public sealed record UpdateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : ICommand, IWebhookEmitter
+) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "oauth_app.updated";
 }
@@ -66,7 +66,7 @@ public sealed record UpdateOAuthApplicationCommand(
 /// <summary>
 /// Delete an OAuth application.
 /// </summary>
-public sealed record DeleteOAuthApplicationCommand(string Id) : ICommand, IWebhookEmitter
+public sealed record DeleteOAuthApplicationCommand(string Id) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "oauth_app.deleted";
 }
@@ -76,7 +76,7 @@ public sealed record DeleteOAuthApplicationCommand(string Id) : ICommand, IWebho
 /// Returns the client ID and new plain secret (shown once).
 /// </summary>
 public sealed record RegenerateOAuthSecretCommand(string Id)
-    : ICommand<RegenerateOAuthSecretResult>, IWebhookEmitter
+    : IRequest<Result<RegenerateOAuthSecretResult>>, IWebhookEmitter
 {
     public string WebhookEventType => "oauth_app.secret_regenerated";
 }

@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
@@ -15,7 +14,7 @@ public record GetCommissionLedgersQuery(
     string? Status,
     PaymentGatewayType? Gateway,
     DateTime? FromDate,
-    DateTime? ToDate) : IQuery<PagedResult<CommissionLedgerResponse>>;
+    DateTime? ToDate) : IRequest<Result<PagedResult<CommissionLedgerResponse>>>;
 
 /// <summary>
 /// Unified commission ledger query.
@@ -28,7 +27,7 @@ public record GetCommissionLedgersQuery(
 /// merged, sorted by CreatedAt descending, then paginated in memory.
 /// </summary>
 public class GetCommissionLedgersQueryHandler
-    : IQueryHandler<GetCommissionLedgersQuery, PagedResult<CommissionLedgerResponse>>
+    : IRequestHandler<GetCommissionLedgersQuery, Result<PagedResult<CommissionLedgerResponse>>>
 {
     private readonly ICommissionLedgerRepository _ledgerRepo;
     private readonly IPlatformCommissionRepository _platformRepo;

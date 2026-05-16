@@ -3,7 +3,6 @@ using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Events;

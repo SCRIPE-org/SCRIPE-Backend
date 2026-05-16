@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Entities;
@@ -14,7 +13,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// Returns the Stripe Connect account status for a tenant.
 /// </summary>
 public sealed class GetConnectAccountQueryHandler
-    : IQueryHandler<GetConnectAccountQuery, ConnectAccountResponse>
+    : IRequestHandler<GetConnectAccountQuery, Result<ConnectAccountResponse>>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IStripeConnectService _connectService;

@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
 using Entitlements.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// Null rate = clear override (fall through to edition/global default).
 /// </summary>
 public sealed class UpdateTenantCommissionRateCommandHandler
-    : ICommandHandler<UpdateTenantCommissionRateCommand>
+    : IRequestHandler<UpdateTenantCommissionRateCommand, Result>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IIdEncryptionService _idEncryption;

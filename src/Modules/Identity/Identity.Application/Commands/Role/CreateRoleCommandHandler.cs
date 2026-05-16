@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Handler for create role command
 /// </summary>
-public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand, string>
+public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, Result<string>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;

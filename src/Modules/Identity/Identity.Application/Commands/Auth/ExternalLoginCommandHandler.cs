@@ -1,7 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -15,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for ExternalLoginCommand.
 /// </summary>
 public sealed class ExternalLoginCommandHandler
-    : ICommandHandler<ExternalLoginCommand, TokenResponse>
+    : IRequestHandler<ExternalLoginCommand, Result<TokenResponse>>
 {
     private readonly IExternalAuthService _externalAuthService;
     private readonly IUserRepository _userRepository;

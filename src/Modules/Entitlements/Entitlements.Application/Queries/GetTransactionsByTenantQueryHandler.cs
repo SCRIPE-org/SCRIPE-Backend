@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -18,7 +17,7 @@ namespace Entitlements.Application.Queries;
 /// Returns paginated payment transactions for a tenant.
 /// </summary>
 public sealed class GetTransactionsByTenantQueryHandler
-    : IQueryHandler<GetTransactionsByTenantQuery, PagedResult<PaymentTransactionResponse>>
+    : IRequestHandler<GetTransactionsByTenantQuery, Result<PagedResult<PaymentTransactionResponse>>>
 {
     private readonly IPaymentTransactionRepository _transactionRepo;
     private readonly IIdEncryptionService _idEncryption;

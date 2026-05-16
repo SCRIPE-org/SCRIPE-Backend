@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for ResetAdminPasswordCommand
 /// </summary>
-public sealed class ResetAdminPasswordCommandHandler : ICommandHandler<ResetAdminPasswordCommand>
+public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdminPasswordCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;

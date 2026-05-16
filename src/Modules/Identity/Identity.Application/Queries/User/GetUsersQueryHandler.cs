@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.User;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.User;
 /// Handler for GetUsersQuery - paginated list of users with tenant filtering
 /// </summary>
 public sealed class GetUsersQueryHandler
-    : IQueryHandler<GetUsersQuery, PagedResult<UserListResponse>>
+    : IRequestHandler<GetUsersQuery, Result<PagedResult<UserListResponse>>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IDataScopeService _dataScopeService;

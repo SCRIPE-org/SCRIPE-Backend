@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -26,7 +25,7 @@ namespace Entitlements.Application.Commands;
 // 5. Save all in one transaction
 // ──────────────────────────────────────────────────────────────────────────
 
-public sealed class PublishTenantPlanCommandHandler : ICommandHandler<PublishTenantPlanCommand>
+public sealed class PublishTenantPlanCommandHandler : IRequestHandler<PublishTenantPlanCommand, Result>
 {
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;

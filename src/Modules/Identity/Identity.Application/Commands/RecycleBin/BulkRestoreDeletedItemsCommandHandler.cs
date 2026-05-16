@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.RecycleBin;
 /// Each item is identified by its entity type and encrypted ID.
 /// </summary>
 public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
-    : ICommand<int>,
+    : IRequest<Result<int>>,
         IRequireFeature
 {
     public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
@@ -26,7 +25,7 @@ public sealed record BulkRestoreItem(string EntityType, string Id, bool RestoreA
 /// Restores multiple soft-deleted entities, returns the count of items successfully restored.
 /// </summary>
 public sealed class BulkRestoreDeletedItemsCommandHandler
-    : ICommandHandler<BulkRestoreDeletedItemsCommand, int>
+    : IRequestHandler<BulkRestoreDeletedItemsCommand, Result<int>>
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;

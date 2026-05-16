@@ -1,12 +1,9 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Entitlements.Application.Queries;
 
@@ -16,9 +13,9 @@ public record GetCommissionInvoicesQuery(
     int PageSize,
     string? Status,
     DateTime? FromDate,
-    DateTime? ToDate) : IQuery<PagedResult<CommissionInvoiceResponse>>;
+    DateTime? ToDate) : IRequest<Result<PagedResult<CommissionInvoiceResponse>>>;
 
-public class GetCommissionInvoicesQueryHandler : IQueryHandler<GetCommissionInvoicesQuery, PagedResult<CommissionInvoiceResponse>>
+public class GetCommissionInvoicesQueryHandler : IRequestHandler<GetCommissionInvoicesQuery, Result<PagedResult<CommissionInvoiceResponse>>>
 {
     private readonly ICommissionInvoiceRepository _repository;
 

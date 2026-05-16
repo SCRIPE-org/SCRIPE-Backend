@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Handler for UpdateRoleCommand
 /// </summary>
-public sealed class UpdateRoleCommandHandler : ICommandHandler<UpdateRoleCommand>
+public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand, Result>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;

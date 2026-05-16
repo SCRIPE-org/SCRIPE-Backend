@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Regulations;
 
@@ -10,4 +12,4 @@ public record AddConsentPurposeCommand(
     string LegalBasis,
     bool IsRequired,
     int SortOrder
-) : ICommand<Guid>;
+) : IRequest<Result<Guid>>;

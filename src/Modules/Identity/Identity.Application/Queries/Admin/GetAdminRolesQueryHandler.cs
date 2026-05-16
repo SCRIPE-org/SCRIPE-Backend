@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Identity.Application.Queries.Admin;
 /// Handler for GetAdminRolesQuery
 /// </summary>
 public sealed class GetAdminRolesQueryHandler
-    : IQueryHandler<GetAdminRolesQuery, List<AdminRoleResponse>>
+    : IRequestHandler<GetAdminRolesQuery, Result<List<AdminRoleResponse>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;

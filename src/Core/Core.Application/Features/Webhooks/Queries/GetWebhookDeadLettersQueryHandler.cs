@@ -4,7 +4,6 @@ using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.Webhooks.Queries;
@@ -15,7 +14,7 @@ namespace Core.Application.Features.Webhooks.Queries;
 // ═══════════════════════════════════════════════════════════════
 
 public sealed class GetWebhookDeadLettersQueryHandler
-    : IQueryHandler<GetWebhookDeadLettersQuery, WebhookDeliveryLogListResponse>
+    : IRequestHandler<GetWebhookDeadLettersQuery, Result<WebhookDeliveryLogListResponse>>
 {
     private readonly IWebhookRepository _repo;
     private readonly IIdEncryptionService _idEncryption;

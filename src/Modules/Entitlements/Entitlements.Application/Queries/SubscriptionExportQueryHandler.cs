@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -16,7 +15,7 @@ namespace Entitlements.Application.Queries;
 /// Supports comprehensive filters: status, type, edition, date range, expiring-soon.
 /// </summary>
 public sealed class ExportSubscriptionsQueryHandler
-    : IQueryHandler<ExportSubscriptionsQuery, ExportResult>
+    : IRequestHandler<ExportSubscriptionsQuery, Result<ExportResult>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;

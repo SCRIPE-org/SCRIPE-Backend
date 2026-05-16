@@ -2,7 +2,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -15,7 +14,7 @@ namespace Identity.Application.Queries.Theme;
 /// Bulk reorder themes in the marketplace gallery.
 /// </summary>
 public sealed class ReorderThemesCommandHandler
-    : ICommandHandler<ReorderThemesCommand>
+    : IRequestHandler<ReorderThemesCommand, Result>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;

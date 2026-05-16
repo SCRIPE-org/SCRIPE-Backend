@@ -3,6 +3,7 @@ using API.Health;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Core.Application.Common;
 
 namespace API.Extensions;
 

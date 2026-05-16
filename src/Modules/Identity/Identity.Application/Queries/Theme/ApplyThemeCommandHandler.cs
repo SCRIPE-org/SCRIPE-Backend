@@ -2,7 +2,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -22,7 +21,7 @@ namespace Identity.Application.Queries.Theme;
 /// Does NOT auto-publish — tenant must still click Publish.
 /// </summary>
 public sealed class ApplyThemeCommandHandler
-    : ICommandHandler<ApplyThemeCommand>
+    : IRequestHandler<ApplyThemeCommand, Result>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ITenantRepository _tenantRepo;

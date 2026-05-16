@@ -1,13 +1,13 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.DTOs;
 using Plugins.Domain.Entities;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Queries;
 
 public class GetInstalledPluginsQueryHandler(
     IPluginInstallationRepository installationRepo
-) : IQueryHandler<GetInstalledPluginsQuery, List<PluginInstallationResponse>>
+) : IRequestHandler<GetInstalledPluginsQuery, Result<List<PluginInstallationResponse>>>
 {
     public async Task<Result<List<PluginInstallationResponse>>> Handle(GetInstalledPluginsQuery request, CancellationToken ct)
     {
@@ -32,7 +32,7 @@ public class GetInstalledPluginsQueryHandler(
 public class GetPluginCatalogQueryHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginInstallationRepository installationRepo
-) : IQueryHandler<GetPluginCatalogQuery, List<PluginCatalogItemResponse>>
+) : IRequestHandler<GetPluginCatalogQuery, Result<List<PluginCatalogItemResponse>>>
 {
     public async Task<Result<List<PluginCatalogItemResponse>>> Handle(GetPluginCatalogQuery request, CancellationToken ct)
     {
@@ -60,7 +60,7 @@ public class GetPluginCatalogQueryHandler(
 
 public class GetPluginDetailsQueryHandler(
     IPluginDefinitionRepository pluginRepo
-) : IQueryHandler<GetPluginDetailsQuery, PluginDefinitionResponse>
+) : IRequestHandler<GetPluginDetailsQuery, Result<PluginDefinitionResponse>>
 {
     public async Task<Result<PluginDefinitionResponse>> Handle(GetPluginDetailsQuery request, CancellationToken ct)
     {
@@ -94,7 +94,7 @@ public class GetPluginDetailsQueryHandler(
 public class GetPluginExecutionLogsQueryHandler(
     IPluginInstallationRepository installationRepo,
     IPluginExecutionLogRepository logRepo
-) : IQueryHandler<GetPluginExecutionLogsQuery, PagedResult<PluginExecutionLog>>
+) : IRequestHandler<GetPluginExecutionLogsQuery, Result<PagedResult<PluginExecutionLog>>>
 {
     public async Task<Result<PagedResult<PluginExecutionLog>>> Handle(GetPluginExecutionLogsQuery request, CancellationToken ct)
     {
@@ -111,7 +111,7 @@ public class GetPluginExecutionLogsQueryHandler(
 public class GetPluginDataStoreQueryHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo
-) : IQueryHandler<GetPluginDataStoreQuery, List<PluginDataEntryResponse>>
+) : IRequestHandler<GetPluginDataStoreQuery, Result<List<PluginDataEntryResponse>>>
 {
     public async Task<Result<List<PluginDataEntryResponse>>> Handle(GetPluginDataStoreQuery request, CancellationToken ct)
     {

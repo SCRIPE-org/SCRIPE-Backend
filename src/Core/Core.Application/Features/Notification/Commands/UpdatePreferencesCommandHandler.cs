@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -13,7 +13,7 @@ namespace Core.Application.Features.Notification.Commands;
 /// <summary>
 /// Update user's notification preferences (upsert pattern).
 /// </summary>
-public sealed class UpdatePreferencesCommandHandler : ICommandHandler<UpdatePreferencesCommand>
+public sealed class UpdatePreferencesCommandHandler : IRequestHandler<UpdatePreferencesCommand, Result>
 {
     private readonly INotificationPreferenceRepository _prefRepo;
 

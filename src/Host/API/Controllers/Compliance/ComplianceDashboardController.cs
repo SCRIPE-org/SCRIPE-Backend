@@ -5,11 +5,11 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>

@@ -1,7 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -12,7 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.User;
 
-public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, TokenResponse>
+public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;

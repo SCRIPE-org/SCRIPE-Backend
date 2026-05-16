@@ -4,7 +4,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -17,7 +16,7 @@ namespace Identity.Application.Commands.Auth;
 /// Generates a new token (invalidating the old one) and sends a fresh setup link.
 /// Requires authentication — only a system admin or the tenant creator can trigger this.
 /// </summary>
-public sealed class ResendAccountSetupEmailCommandHandler : ICommandHandler<ResendAccountSetupEmailCommand>
+public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<ResendAccountSetupEmailCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;

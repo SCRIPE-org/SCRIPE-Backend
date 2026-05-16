@@ -12,6 +12,7 @@ using Plugins.Application.Commands.UninstallPlugin;
 using Plugins.Application.Commands.UpdatePluginSettings;
 using Plugins.Application.Commands.UpgradePlugin;
 using Plugins.Application.Queries;
+using Core.Application.Common;
 namespace API.Controllers.Plugins;
 
 public record UpgradePluginRequest(Guid TenantId, Guid NewVersionId);

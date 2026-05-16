@@ -2,13 +2,12 @@ using Identity.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
-public sealed class DeleteMenuItemCommandHandler : ICommandHandler<DeleteMenuItemCommand>
+public sealed class DeleteMenuItemCommandHandler : IRequestHandler<DeleteMenuItemCommand, Result>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;

@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -15,7 +14,7 @@ namespace Entitlements.Application.Queries;
 /// Admin can filter by tenantId; super-admin can pass null to see all.
 /// </summary>
 public sealed class GetInvoicesQueryHandler
-    : IQueryHandler<GetInvoicesQuery, PagedResult<InvoiceListResponse>>
+    : IRequestHandler<GetInvoicesQuery, Result<PagedResult<InvoiceListResponse>>>
 {
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;

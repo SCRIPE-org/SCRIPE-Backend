@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.OAuthApplication;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.OAuthApplication;
 /// Handler for GetOAuthApplicationByIdQuery — single detail.
 /// </summary>
 public sealed class GetOAuthApplicationByIdQueryHandler
-    : IQueryHandler<GetOAuthApplicationByIdQuery, OAuthApplicationResponse>
+    : IRequestHandler<GetOAuthApplicationByIdQuery, Result<OAuthApplicationResponse>>
 {
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

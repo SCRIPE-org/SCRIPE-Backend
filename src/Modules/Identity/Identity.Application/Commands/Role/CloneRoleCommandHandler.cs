@@ -2,13 +2,12 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
 
-public sealed class CloneRoleCommandHandler : ICommandHandler<CloneRoleCommand, Guid>
+public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, Result<Guid>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentUser _currentUser;

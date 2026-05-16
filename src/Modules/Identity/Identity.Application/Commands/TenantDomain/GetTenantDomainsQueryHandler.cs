@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Settings;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -17,7 +16,7 @@ namespace Identity.Application.Commands.TenantDomain;
 // ═══════════════════════════════════════════════════════════════
 
 public sealed class GetTenantDomainsQueryHandler
-    : IQueryHandler<GetTenantDomainsQuery, TenantDomainsListResponse>
+    : IRequestHandler<GetTenantDomainsQuery, Result<TenantDomainsListResponse>>
 {
     private readonly ITenantDomainRepository _domainRepo;
     private readonly IIdEncryptionService _idEncryption;

@@ -4,7 +4,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
@@ -25,7 +24,7 @@ namespace Identity.Application.Commands.Tenant;
 /// - Auto-create a locked admin user with setup token (no plaintext password)
 /// - Send account setup email with secure, time-limited activation link
 /// </summary>
-public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, CreateTenantResult>
+public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, Result<CreateTenantResult>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;

@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 /// Only allows updating personal info (FirstName, LastName, PhoneNumber).
 /// Uses AdminId from JWT claims — no data scope check needed (admin is editing their own profile).
 /// </summary>
-public sealed class UpdateMyProfileCommandHandler : ICommandHandler<UpdateMyProfileCommand>
+public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProfileCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;

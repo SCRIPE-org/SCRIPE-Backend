@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.OAuthApplication;
 
 namespace Identity.Application.Queries.OAuthApplication;
@@ -12,9 +11,9 @@ public sealed record GetOAuthApplicationsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IQuery<PagedResult<OAuthApplicationListResponse>>;
+) : IRequest<Result<PagedResult<OAuthApplicationListResponse>>>;
 
 /// <summary>
 /// Get OAuth application by encrypted ID.
 /// </summary>
-public sealed record GetOAuthApplicationByIdQuery(string Id) : IQuery<OAuthApplicationResponse>;
+public sealed record GetOAuthApplicationByIdQuery(string Id) : IRequest<Result<OAuthApplicationResponse>>;

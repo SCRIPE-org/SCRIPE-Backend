@@ -6,7 +6,6 @@ using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Features.MessageTemplates.Queries;
 using Core.Infrastructure.Architecture;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,7 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries;
@@ -13,12 +12,12 @@ public sealed record GetFeaturesQuery(
 int Page = 1,
 int PageSize = 20,
 string? Search = null
-) : IQuery<PagedResult<FeatureListResponse>>;
+) : IRequest<Result<PagedResult<FeatureListResponse>>>;
 
 /// <summary>
 /// Get feature by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetFeatureByIdQuery(string Id) : IQuery<FeatureResponse>, ICacheable
+public sealed record GetFeatureByIdQuery(string Id) : IRequest<Result<FeatureResponse>>, ICacheable
 {
     public string CacheKey => $"Features:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

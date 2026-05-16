@@ -2,12 +2,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Interfaces;
 
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing;
@@ -19,9 +16,9 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record SendInvoiceEmailCommand(
     string InvoiceId,
     string? OverrideEmail = null
-) : ICommand;
+) : IRequest<Result>;
 
-public sealed class SendInvoiceEmailCommandHandler : ICommandHandler<SendInvoiceEmailCommand>
+public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoiceEmailCommand, Result>
 {
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;

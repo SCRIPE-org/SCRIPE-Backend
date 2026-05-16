@@ -4,9 +4,9 @@ using Core.Domain.Events;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
+using Core.Application.Common;
 namespace Identity.Application.Events;
 
 /// <summary>

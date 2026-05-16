@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using OpenIddict.Abstractions;
@@ -16,7 +15,7 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// Returns the clientId and new plain secret (shown only once).
 /// </summary>
 public sealed class RegenerateOAuthSecretCommandHandler
-    : ICommandHandler<RegenerateOAuthSecretCommand, RegenerateOAuthSecretResult>
+    : IRequestHandler<RegenerateOAuthSecretCommand, Result<RegenerateOAuthSecretResult>>
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;

@@ -1,6 +1,6 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UpgradePlugin;
 
@@ -8,7 +8,7 @@ public class UpgradePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginVersionRepository versionRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<UpgradePluginCommand>
+) : IRequestHandler<UpgradePluginCommand, Result>
 {
     public async Task<Result> Handle(UpgradePluginCommand request, CancellationToken ct)
     {

@@ -4,7 +4,6 @@ using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

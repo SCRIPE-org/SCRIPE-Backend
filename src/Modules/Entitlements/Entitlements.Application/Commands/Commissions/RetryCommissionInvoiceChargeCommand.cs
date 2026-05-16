@@ -1,17 +1,14 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Entitlements.Application.Commands;
 
-public record RetryCommissionInvoiceChargeCommand(string InvoiceId) : ICommand;
+public record RetryCommissionInvoiceChargeCommand(string InvoiceId) : IRequest<Result>;
 
-public class RetryCommissionInvoiceChargeCommandHandler : ICommandHandler<RetryCommissionInvoiceChargeCommand>
+public class RetryCommissionInvoiceChargeCommandHandler : IRequestHandler<RetryCommissionInvoiceChargeCommand, Result>
 {
     private readonly ICommissionInvoiceRepository _repository;
     private readonly IEntitlementsUnitOfWork _unitOfWork;

@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Core.Application.Features.Notification.Queries;
 
@@ -11,7 +10,7 @@ namespace Core.Application.Features.Notification.Queries;
 /// Get unread count for the bell badge.
 /// </summary>
 public sealed class GetUnreadCountQueryHandler
-    : IQueryHandler<GetUnreadCountQuery, UnreadCountResponse>
+    : IRequestHandler<GetUnreadCountQuery, Result<UnreadCountResponse>>
 {
     private readonly INotificationRepository _repo;
 

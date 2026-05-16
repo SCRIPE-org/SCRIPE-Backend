@@ -1,5 +1,5 @@
-using Core.Application.Cqrs;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
-public record DeletePluginDataCommand(Guid InstallationId, Guid TenantId, string Namespace, string Key) : ICommand;
+public record DeletePluginDataCommand(Guid InstallationId, Guid TenantId, string Namespace, string Key) : IRequest<Result>;

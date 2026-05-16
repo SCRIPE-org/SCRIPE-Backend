@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Permission;
@@ -9,7 +8,7 @@ namespace Identity.Application.Queries.Permission;
 /// Handler for GetPermissionCategoriesQuery
 /// </summary>
 public sealed class GetPermissionCategoriesQueryHandler
-    : IQueryHandler<GetPermissionCategoriesQuery, List<string>>
+    : IRequestHandler<GetPermissionCategoriesQuery, Result<List<string>>>
 {
     private readonly IPermissionRepository _permissionRepository;
 

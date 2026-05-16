@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Permission;
 /// Handler for GetMyPermissionsQuery - returns only permissions assigned to current user
 /// </summary>
 public sealed class GetMyPermissionsQueryHandler
-    : IQueryHandler<GetMyPermissionsQuery, List<PermissionResponse>>
+    : IRequestHandler<GetMyPermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ICurrentUser _currentUser;

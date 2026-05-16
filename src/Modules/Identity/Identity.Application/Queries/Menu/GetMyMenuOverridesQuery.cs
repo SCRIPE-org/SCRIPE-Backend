@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Menu;
+using Core.Application.Common;
 
 namespace Identity.Application.Queries.Menu;
 
@@ -8,4 +8,4 @@ namespace Identity.Application.Queries.Menu;
 /// Query to get all menu overrides for the current authenticated admin.
 /// Returns overrides across all scopes (User, Tenant, TenantAndChildren).
 /// </summary>
-public sealed record GetMyMenuOverridesQuery() : IQuery<IReadOnlyList<MenuOverrideDto>>;
+public sealed record GetMyMenuOverridesQuery() : IRequest<Result<IReadOnlyList<MenuOverrideDto>>>;

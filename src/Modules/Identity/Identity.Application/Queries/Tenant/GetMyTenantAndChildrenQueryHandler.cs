@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -16,7 +15,7 @@ namespace Identity.Application.Queries.Tenant;
 /// System admins get a "System" pseudo-tenant with null ID
 /// </summary>
 public sealed class GetMyTenantAndChildrenQueryHandler
-    : IQueryHandler<GetMyTenantAndChildrenQuery, List<TenantTreeNode>>
+    : IRequestHandler<GetMyTenantAndChildrenQuery, Result<List<TenantTreeNode>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;

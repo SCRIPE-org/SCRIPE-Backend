@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Interfaces;
 
@@ -19,7 +18,7 @@ namespace Identity.Application.Queries.Menu;
 /// O(N workspaces × M menu items × K children).
 /// </summary>
 public sealed class GetMyWorkspacesQueryHandler
-    : IQueryHandler<GetMyWorkspacesQuery, IReadOnlyList<WorkspaceStub>>
+    : IRequestHandler<GetMyWorkspacesQuery, Result<IReadOnlyList<WorkspaceStub>>>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ICurrentUser _currentUser;

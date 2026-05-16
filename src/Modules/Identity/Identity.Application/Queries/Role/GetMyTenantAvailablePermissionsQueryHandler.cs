@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -14,7 +13,7 @@ namespace Identity.Application.Queries.Role;
 /// - Else: returns current tenant's permission pool
 /// </summary>
 public sealed class GetMyTenantAvailablePermissionsQueryHandler
-    : IQueryHandler<GetMyTenantAvailablePermissionsQuery, List<PermissionResponse>>
+    : IRequestHandler<GetMyTenantAvailablePermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;

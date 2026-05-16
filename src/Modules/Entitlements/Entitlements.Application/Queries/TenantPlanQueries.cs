@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries;
@@ -16,11 +15,11 @@ public sealed record GetTenantPlansQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<PagedResult<TenantPlanListResponse>>;
+) : IRequest<Result<PagedResult<TenantPlanListResponse>>>;
 
 /// <summary>Get full plan detail including feature definitions.</summary>
 public sealed record GetTenantPlanByIdQuery(string Id, string TenantId)
-    : IQuery<TenantPlanResponse>;
+    : IRequest<Result<TenantPlanResponse>>;
 
 // ──────────────────────────────────────────────────────────────────
 // USER SUBSCRIPTION QUERIES
@@ -34,15 +33,15 @@ public sealed record GetUserSubscriptionsQuery(
     string? Search = null,
     string? Status = null,
     string? PlanId = null
-) : IQuery<PagedResult<UserSubscriptionListResponse>>;
+) : IRequest<Result<PagedResult<UserSubscriptionListResponse>>>;
 
 /// <summary>Get a specific user subscription by ID.</summary>
 public sealed record GetUserSubscriptionByIdQuery(string Id, string TenantId)
-    : IQuery<UserSubscriptionResponse>;
+    : IRequest<Result<UserSubscriptionResponse>>;
 
 /// <summary>
 /// Get the caller's own active subscription within the current tenant context.
 /// Used by end-users to check their own access tier.
 /// </summary>
 public sealed record GetMyUserSubscriptionQuery(string TenantId)
-    : IQuery<UserSubscriptionResponse?>;
+    : IRequest<Result<UserSubscriptionResponse?>>;

@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>Handler for GetEditionsQuery.</summary>
 public sealed class GetEditionsQueryHandler
-    : IQueryHandler<GetEditionsQuery, PagedResult<EditionListResponse>>
+    : IRequestHandler<GetEditionsQuery, Result<PagedResult<EditionListResponse>>>
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IMapper _mapper;

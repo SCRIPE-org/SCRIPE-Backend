@@ -1,4 +1,4 @@
-using Core.Application.Cqrs;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.GrantPluginPermission;
 
@@ -7,4 +7,4 @@ public record GrantPluginPermissionCommand(
     Guid TenantId,
     Guid GrantedByUserId,
     string Permission
-) : ICommand;
+) : IRequest<Result>;

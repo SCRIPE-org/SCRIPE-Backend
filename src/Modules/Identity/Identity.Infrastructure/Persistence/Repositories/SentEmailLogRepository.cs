@@ -2,6 +2,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
+using Core.Application.Common;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 

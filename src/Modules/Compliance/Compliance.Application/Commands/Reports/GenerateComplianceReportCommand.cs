@@ -6,4 +6,4 @@ public record GenerateComplianceReportCommand(
     string? RegulationCode,
     DateTime? PeriodStart,
     DateTime? PeriodEnd
-) : ICommand<string>;
+) : IRequest<Result<string>>;

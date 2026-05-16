@@ -4,9 +4,9 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.Queries.Permission;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>

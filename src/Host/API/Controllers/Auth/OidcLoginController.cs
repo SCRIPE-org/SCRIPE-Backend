@@ -2,10 +2,10 @@ using System.Security.Claims;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcIdentity;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>

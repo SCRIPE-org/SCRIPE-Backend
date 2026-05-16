@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -14,7 +13,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Used by RolePermissionsDialog when assigning permissions to roles
 /// </summary>
 public sealed class GetTenantPermissionsQueryHandler
-    : IQueryHandler<GetTenantPermissionsQuery, List<PermissionResponse>>
+    : IRequestHandler<GetTenantPermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;

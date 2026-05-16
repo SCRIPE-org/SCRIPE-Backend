@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 
@@ -42,7 +41,7 @@ public sealed record ResourceOverflow(
 /// Returns which resources would overflow if the tenant switches to the target edition.
 /// </summary>
 public sealed record GetDowngradeImpactQuery(string TenantId, string TargetEditionId)
-    : IQuery<DowngradeImpactReport>;
+    : IRequest<Result<DowngradeImpactReport>>;
 
 // ═══════════════════════════════════════════════════════════════
 // HANDLER
@@ -50,7 +49,7 @@ public sealed record GetDowngradeImpactQuery(string TenantId, string TargetEditi
 
 /// <summary>Handler for GetDowngradeImpactQuery.</summary>
 public sealed class GetDowngradeImpactQueryHandler
-    : IQueryHandler<GetDowngradeImpactQuery, DowngradeImpactReport>
+    : IRequestHandler<GetDowngradeImpactQuery, Result<DowngradeImpactReport>>
 {
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDowngradeImpactValidator _validator;

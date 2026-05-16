@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -22,7 +21,7 @@ namespace Entitlements.Application.Commands;
 ///   4. Stripe webhook → ProcessConnectWebhookCommandHandler activates it
 /// </summary>
 public sealed class SelfServiceSubscribeCommandHandler
-    : ICommandHandler<SelfServiceSubscribeCommand, string>
+    : IRequestHandler<SelfServiceSubscribeCommand, Result<string>>
 {
     private readonly IUserSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;

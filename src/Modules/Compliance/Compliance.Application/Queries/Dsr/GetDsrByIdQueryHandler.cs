@@ -2,12 +2,13 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Dsr;
 
 public class GetDsrByIdQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IIdEncryptionService enc
-) : IQueryHandler<GetDsrByIdQuery, DsrDetailResponse>
+) : IRequestHandler<GetDsrByIdQuery, Result<DsrDetailResponse>>
 {
     public async Task<Result<DsrDetailResponse>> Handle(
         GetDsrByIdQuery request, CancellationToken ct)

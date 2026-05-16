@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.User;
 
@@ -8,4 +8,4 @@ public sealed record BulkUpdateUsersStatusCommand(
     bool IsActive,
     string? Search = null,
     bool? CurrentStatus = null
-) : ICommand<int>;
+) : IRequest<Result<int>>;

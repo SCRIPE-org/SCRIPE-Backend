@@ -1,12 +1,11 @@
 using System.Diagnostics;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// NEXORA mediator pipeline behavior for logging requests and responses.
+/// AstraFlow pipeline behavior for logging requests and responses.
 /// Logs request start, completion time, and any errors.
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>

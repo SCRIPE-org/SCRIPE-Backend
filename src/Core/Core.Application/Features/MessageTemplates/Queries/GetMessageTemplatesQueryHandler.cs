@@ -1,13 +1,12 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.MessageTemplates.Queries;
 
 public sealed class GetMessageTemplatesQueryHandler
-    : IQueryHandler<GetMessageTemplatesQuery, PagedResult<MessageTemplateResponse>>
+    : IRequestHandler<GetMessageTemplatesQuery, Result<PagedResult<MessageTemplateResponse>>>
 {
     private readonly IMessageTemplateRepository _repo;
     private readonly IIdEncryptionService _idEncryption;

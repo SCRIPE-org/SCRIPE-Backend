@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -14,11 +13,11 @@ namespace Entitlements.Application.Queries;
 /// TenantSubscription (edition-level), not Tier 2 UserSubscription.
 /// </summary>
 public sealed record GetMyTenantSubscriptionQuery
-    : IQuery<SubscriptionResponse?>;
+    : IRequest<Result<SubscriptionResponse?>>;
 
 /// <summary>Handler for GetMyTenantSubscriptionQuery.</summary>
 public sealed class GetMyTenantSubscriptionQueryHandler
-    : IQueryHandler<GetMyTenantSubscriptionQuery, SubscriptionResponse?>
+    : IRequestHandler<GetMyTenantSubscriptionQuery, Result<SubscriptionResponse?>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;

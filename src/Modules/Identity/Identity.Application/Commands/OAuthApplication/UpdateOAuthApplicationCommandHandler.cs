@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using OpenIddict.Abstractions;
@@ -15,7 +14,7 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// Partially updates an OAuth application via OpenIddict Application Manager.
 /// </summary>
 public sealed class UpdateOAuthApplicationCommandHandler
-    : ICommandHandler<UpdateOAuthApplicationCommand>
+    : IRequestHandler<UpdateOAuthApplicationCommand, Result>
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;

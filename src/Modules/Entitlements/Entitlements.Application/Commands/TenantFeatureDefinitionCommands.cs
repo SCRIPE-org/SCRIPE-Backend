@@ -1,8 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands;
 
@@ -21,7 +21,7 @@ public sealed record CreateTenantFeatureDefinitionCommand(
     string? Category,
     string? Description,
     int SortOrder
-) : ICommand<string>, IInvalidatesCache
+) : IRequest<Result<string>>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
 }
@@ -39,7 +39,7 @@ public sealed record UpdateTenantFeatureDefinitionCommand(
     string? Description,
     int SortOrder,
     bool IsActive
-) : ICommand, IInvalidatesCache
+) : IRequest<Result>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
 }
@@ -49,7 +49,7 @@ public sealed record UpdateTenantFeatureDefinitionCommand(
 /// Blocked if any TenantPlanFeature records reference it.
 /// </summary>
 public sealed record DeleteTenantFeatureDefinitionCommand(string Id, string TenantId)
-    : ICommand, IInvalidatesCache
+    : IRequest<Result>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
 }

@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -12,4 +12,4 @@ public sealed record AssignRoleToAdminCommand(
     string? TenantId, // Encrypted, null = global
     bool InheritToChildren = false,
     DateTime? ExpiresAt = null
-) : ICommand<bool>;
+) : IRequest<Result<bool>>;

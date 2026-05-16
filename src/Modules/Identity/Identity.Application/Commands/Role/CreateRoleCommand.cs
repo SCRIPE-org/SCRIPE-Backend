@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Role;
 
@@ -16,7 +16,7 @@ public sealed record CreateRoleCommand(
     string? DescriptionAr,
     string? TenantId,
     int Priority = 0
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
+) : IRequest<Result<string>>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Roles:"];
     public string RequiredFeatureName => "Identity.Roles.Enabled";

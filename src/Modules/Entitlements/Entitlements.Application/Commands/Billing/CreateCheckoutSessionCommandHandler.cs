@@ -3,7 +3,6 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Helpers;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
@@ -30,7 +29,7 @@ namespace Entitlements.Application.Commands.Billing;
 /// 8. Return session URL (+ QR + email status) for redirect
 /// </summary>
 public sealed class CreateCheckoutSessionCommandHandler
-    : ICommandHandler<CreateCheckoutSessionCommand, CheckoutSessionResponse>
+    : IRequestHandler<CreateCheckoutSessionCommand, Result<CheckoutSessionResponse>>
 {
     private readonly IPaymentGatewayResolver _gatewayResolver;
     private readonly ISubscriptionRepository _subscriptionRepo;

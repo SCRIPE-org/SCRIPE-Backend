@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Retention;
 
@@ -10,4 +12,4 @@ public record CreateRetentionPolicyCommand(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-) : ICommand<Guid>;
+) : IRequest<Result<Guid>>;

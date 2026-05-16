@@ -1,6 +1,7 @@
 using Identity.Domain.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Core.Application.Common;
 
 namespace Identity.Application.Abstractions;
 

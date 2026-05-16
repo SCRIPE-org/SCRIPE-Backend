@@ -2,12 +2,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// NEXORA mediator pipeline behavior that checks edition-based feature availability before handler execution.
+/// AstraFlow pipeline behavior that checks edition-based feature availability before handler execution.
 /// Commands opt-in by implementing <see cref="IRequireFeature"/>.
 ///
 /// When the Entitlements module is not deployed, NoOpFeatureChecker returns true for all checks,

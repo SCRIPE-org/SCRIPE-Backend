@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -14,7 +13,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// Reads from TenantStripeAccount (lifetime stats) + PlatformCommission (recent records).
 /// </summary>
 public sealed class GetTenantPayoutsQueryHandler
-    : IQueryHandler<GetTenantPayoutsQuery, PayoutHistoryResponse>
+    : IRequestHandler<GetTenantPayoutsQuery, Result<PayoutHistoryResponse>>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IPlatformCommissionRepository _commissionRepo;

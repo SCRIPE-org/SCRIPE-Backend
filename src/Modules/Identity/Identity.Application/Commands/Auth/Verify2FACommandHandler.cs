@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -12,7 +11,6 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -21,7 +19,7 @@ namespace Identity.Application.Commands.Auth;
 /// Completes the login flow for accounts with 2FA enabled.
 /// Generates lean JWT and primes permission cache.
 /// </summary>
-public sealed class Verify2FACommandHandler : ICommandHandler<Verify2FACommand, Verify2FAResult>
+public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, Result<Verify2FAResult>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;

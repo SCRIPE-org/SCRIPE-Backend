@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -18,7 +17,7 @@ namespace Entitlements.Application.Queries;
 /// Returns full invoice detail including line items and payment transactions.
 /// </summary>
 public sealed class GetInvoiceByIdQueryHandler
-    : IQueryHandler<GetInvoiceByIdQuery, InvoiceResponse>
+    : IRequestHandler<GetInvoiceByIdQuery, Result<InvoiceResponse>>
 {
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;

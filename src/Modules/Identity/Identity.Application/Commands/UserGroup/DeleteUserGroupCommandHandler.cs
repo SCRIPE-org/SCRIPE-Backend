@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -14,7 +13,7 @@ namespace Identity.Application.Commands.UserGroup;
 // DELETE
 // ═══════════════════════════════════════════════════════════════
 
-public sealed class DeleteUserGroupCommandHandler : ICommandHandler<DeleteUserGroupCommand>
+public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdentityUnitOfWork _unitOfWork;

@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Tenant;
 
 namespace Identity.Application.Commands.TenantDomain;
@@ -12,7 +11,7 @@ namespace Identity.Application.Commands.TenantDomain;
 public sealed record AddTenantDomainCommand(
     string TenantId,
     string Domain
-) : ICommand<TenantDomainResponse>, IWebhookEmitter
+) : IRequest<Result<TenantDomainResponse>>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant_domain.added";
 }
@@ -23,7 +22,7 @@ public sealed record AddTenantDomainCommand(
 public sealed record RemoveTenantDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand, IWebhookEmitter
+) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant_domain.removed";
 }
@@ -34,7 +33,7 @@ public sealed record RemoveTenantDomainCommand(
 public sealed record SetPrimaryDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand;
+) : IRequest<Result>;
 
 /// <summary>
 /// Triggers DNS verification for a custom domain.
@@ -42,7 +41,7 @@ public sealed record SetPrimaryDomainCommand(
 public sealed record VerifyTenantDomainCommand(
     string TenantId,
     string DomainId
-) : ICommand<TenantDomainResponse>, IWebhookEmitter
+) : IRequest<Result<TenantDomainResponse>>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant_domain.verified";
 }
@@ -52,4 +51,4 @@ public sealed record VerifyTenantDomainCommand(
 /// </summary>
 public sealed record GetTenantDomainsQuery(
     string TenantId
-) : IQuery<TenantDomainsListResponse>;
+) : IRequest<Result<TenantDomainsListResponse>>;

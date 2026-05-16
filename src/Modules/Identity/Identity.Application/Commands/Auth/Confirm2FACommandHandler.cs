@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -15,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler to confirm 2FA setup.
 /// Verifies the code and enables 2FA if valid.
 /// </summary>
-public sealed class Confirm2FACommandHandler : ICommandHandler<Confirm2FACommand, bool>
+public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand, Result<bool>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;

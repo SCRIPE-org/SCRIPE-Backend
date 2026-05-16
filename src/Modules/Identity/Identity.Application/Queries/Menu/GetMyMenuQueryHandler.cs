@@ -2,13 +2,12 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Menu;
 
-public sealed class GetMyMenuQueryHandler : IQueryHandler<GetMyMenuQuery, MyMenuResponse>
+public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Result<MyMenuResponse>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;

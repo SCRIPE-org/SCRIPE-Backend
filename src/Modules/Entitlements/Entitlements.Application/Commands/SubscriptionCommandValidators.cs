@@ -7,7 +7,7 @@ namespace Entitlements.Application.Commands;
 
 // ═══════════════════════════════════════════════════════════════
 // G1: FluentValidation for all subscription commands.
-// Runs automatically via the NEXORA mediator ValidationBehavior pipeline.
+// Runs automatically via the AstraFlow ValidationBehavior pipeline.
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>Validates AssignEditionCommand inputs.</summary>

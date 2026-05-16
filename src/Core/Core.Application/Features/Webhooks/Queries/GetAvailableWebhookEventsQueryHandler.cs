@@ -4,7 +4,6 @@ using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.Webhooks.Queries;
@@ -15,7 +14,7 @@ namespace Core.Application.Features.Webhooks.Queries;
 // ═══════════════════════════════════════════════════════════════
 
 public sealed class GetAvailableWebhookEventsQueryHandler
-    : IQueryHandler<GetAvailableWebhookEventsQuery, IReadOnlyList<WebhookEventTypeItem>>
+    : IRequestHandler<GetAvailableWebhookEventsQuery, Result<IReadOnlyList<WebhookEventTypeItem>>>
 {
     private readonly IWebhookEventRegistry _registry;
 

@@ -1,14 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// NEXORA mediator pipeline behavior that automatically dispatches webhook events
+/// AstraFlow pipeline behavior that automatically dispatches webhook events
 /// after successful command execution.
 ///
 /// Commands opt-in by implementing:

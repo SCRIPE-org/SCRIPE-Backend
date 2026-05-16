@@ -1,38 +1,31 @@
 using Core.Application;
 using Core.Application.Behaviors;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using FluentAssertions;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Tests;
 
+/// <summary>
+/// Verifies that <see cref="ApplicationServiceExtensions.AddCoreApplication"/> registers
+/// the AstraFlow pipeline behaviors in the correct security-critical order.
+/// The pipeline is now hardcoded — there is no config-driven ordering.
+/// </summary>
 public sealed class ApplicationServiceExtensionsTests
 {
     [Fact]
-    public void AddCoreApplication_UsesConfiguredPipelineOrder()
+    public void AddCoreApplication_RegistersPipelineInSecurityCriticalOrder()
     {
-        var configuration = BuildConfiguration(
-            new Dictionary<string, string?>
-            {
-                ["Mediator:ValidateRequestHandlerCoverage"] = "false",
-                ["Mediator:PipelineOrder:0"] = PipelineBehaviorNames.Logging,
-                ["Mediator:PipelineOrder:1"] = PipelineBehaviorNames.Validation,
-                ["Mediator:PipelineOrder:2"] = PipelineBehaviorNames.FeatureCheck,
-                ["Mediator:PipelineOrder:3"] = PipelineBehaviorNames.WebhookDispatch,
-                ["Mediator:PipelineOrder:4"] = PipelineBehaviorNames.Caching
-            });
-
         var services = new ServiceCollection();
 
-        services.AddCoreApplication(configuration);
+        services.AddCoreApplication();
 
         var pipelineTypes = services
             .Where(descriptor => descriptor.ServiceType == typeof(IPipelineBehavior<,>))
             .Select(descriptor => descriptor.ImplementationType)
             .ToArray();
 
+        // Order is hardcoded in DependencyInjection.cs — do not reorder without security review.
         pipelineTypes.Should().Equal(
             typeof(LoggingBehavior<,>),
             typeof(ValidationBehavior<,>),
@@ -42,49 +35,51 @@ public sealed class ApplicationServiceExtensionsTests
     }
 
     [Fact]
-    public void AddCoreApplication_RejectsUnknownPipelineBehavior()
+    public void AddCoreApplication_ValidationRunsBeforeCaching()
     {
-        var configuration = BuildConfiguration(
-            new Dictionary<string, string?>
-            {
-                ["Mediator:ValidateRequestHandlerCoverage"] = "false",
-                ["Mediator:PipelineOrder:0"] = "Unknown"
-            });
-
         var services = new ServiceCollection();
+        services.AddCoreApplication();
 
-        var act = () => services.AddCoreApplication(configuration);
+        var pipelineTypes = services
+            .Where(d => d.ServiceType == typeof(IPipelineBehavior<,>))
+            .Select(d => d.ImplementationType)
+            .ToList();
 
-        act.Should()
-            .Throw<InvalidOperationException>()
-            .WithMessage("*Unknown mediator pipeline behavior*Unknown*");
+        var validationIdx = pipelineTypes.IndexOf(typeof(ValidationBehavior<,>));
+        var cachingIdx    = pipelineTypes.IndexOf(typeof(CachingBehavior<,>));
+
+        validationIdx.Should().BeLessThan(cachingIdx,
+            "Validation must run before Caching to prevent returning cached results for invalid requests.");
     }
 
     [Fact]
-    public void AddCoreApplication_RejectsCachingBeforeSecurityGatesByDefault()
+    public void AddCoreApplication_FeatureCheckRunsBeforeCaching()
     {
-        var configuration = BuildConfiguration(
-            new Dictionary<string, string?>
-            {
-                ["Mediator:ValidateRequestHandlerCoverage"] = "false",
-                ["Mediator:PipelineOrder:0"] = PipelineBehaviorNames.Caching,
-                ["Mediator:PipelineOrder:1"] = PipelineBehaviorNames.Validation,
-                ["Mediator:PipelineOrder:2"] = PipelineBehaviorNames.FeatureCheck
-            });
-
         var services = new ServiceCollection();
+        services.AddCoreApplication();
 
-        var act = () => services.AddCoreApplication(configuration);
+        var pipelineTypes = services
+            .Where(d => d.ServiceType == typeof(IPipelineBehavior<,>))
+            .Select(d => d.ImplementationType)
+            .ToList();
 
-        act.Should()
-            .Throw<InvalidOperationException>()
-            .WithMessage("*Validation must run before Caching*");
+        var featureCheckIdx = pipelineTypes.IndexOf(typeof(FeatureCheckBehavior<,>));
+        var cachingIdx      = pipelineTypes.IndexOf(typeof(CachingBehavior<,>));
+
+        featureCheckIdx.Should().BeLessThan(cachingIdx,
+            "FeatureCheck must run before Caching to prevent serving cached responses to unauthorised feature requests.");
     }
 
-    private static IConfiguration BuildConfiguration(Dictionary<string, string?> values)
+    [Fact]
+    public void AddCoreApplication_RegistersExactlyFivePipelineBehaviors()
     {
-        return new ConfigurationBuilder()
-            .AddInMemoryCollection(values)
-            .Build();
+        var services = new ServiceCollection();
+        services.AddCoreApplication();
+
+        var pipelineCount = services
+            .Count(d => d.ServiceType == typeof(IPipelineBehavior<,>));
+
+        pipelineCount.Should().Be(5,
+            "the pipeline must contain exactly: Logging, Validation, FeatureCheck, WebhookDispatch, Caching.");
     }
 }

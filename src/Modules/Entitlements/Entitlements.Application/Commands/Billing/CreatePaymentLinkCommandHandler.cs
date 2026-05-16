@@ -4,7 +4,6 @@ using Core.Application.Common;
 using Core.Application.Helpers;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -24,7 +23,7 @@ namespace Entitlements.Application.Commands.Billing;
 ///   4. Return the reusable link URL
 /// </summary>
 public sealed class CreatePaymentLinkCommandHandler
-    : ICommandHandler<CreatePaymentLinkCommand, PaymentLinkResponse>
+    : IRequestHandler<CreatePaymentLinkCommand, Result<PaymentLinkResponse>>
 {
     private readonly IPaymentGatewayResolver _gatewayResolver;
     private readonly IEditionRepository _editionRepo;

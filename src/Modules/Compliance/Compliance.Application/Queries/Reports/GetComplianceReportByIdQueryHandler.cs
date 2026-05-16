@@ -2,12 +2,13 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Reports;
 
 public class GetComplianceReportByIdQueryHandler(
     IComplianceReportRepository reportRepo,
     IIdEncryptionService enc
-) : IQueryHandler<GetComplianceReportByIdQuery, ComplianceReportResponse>
+) : IRequestHandler<GetComplianceReportByIdQuery, Result<ComplianceReportResponse>>
 {
     public async Task<Result<ComplianceReportResponse>> Handle(
         GetComplianceReportByIdQuery request, CancellationToken ct)

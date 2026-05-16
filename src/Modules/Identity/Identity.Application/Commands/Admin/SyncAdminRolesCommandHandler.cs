@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
@@ -16,7 +15,7 @@ namespace Identity.Application.Commands.Admin;
 /// Handler for syncing admin roles using Nuke & Pave pattern.
 /// Replaces individual add/remove operations for reliability and clean audit trails.
 /// </summary>
-public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRolesCommand, bool>
+public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRolesCommand, Result<bool>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;

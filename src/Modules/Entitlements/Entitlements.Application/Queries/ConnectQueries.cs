@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Entitlements.Application.Queries;
 
@@ -10,7 +9,7 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>Get a tenant's Stripe Connect account status.</summary>
 public sealed record GetConnectAccountQuery(string TenantId)
-    : IQuery<ConnectAccountResponse>;
+    : IRequest<Result<ConnectAccountResponse>>;
 
 /// <summary>Get paginated list of all Connect accounts (platform admin).</summary>
 public sealed record GetConnectAccountsQuery(
@@ -18,11 +17,11 @@ public sealed record GetConnectAccountsQuery(
     int PageSize = 20,
     string? Search = null,
     string? Status = null
-) : IQuery<PagedResult<ConnectAccountListResponse>>;
+) : IRequest<Result<PagedResult<ConnectAccountListResponse>>>;
 
 /// <summary>Get the Stripe Express dashboard URL for a tenant.</summary>
 public sealed record GetConnectDashboardLinkQuery(string TenantId)
-    : IQuery<string>;
+    : IRequest<Result<string>>;
 
 /// <summary>Get paginated commissions for a specific tenant.</summary>
 public sealed record GetTenantCommissionsQuery(
@@ -32,7 +31,7 @@ public sealed record GetTenantCommissionsQuery(
     string? Status = null,
     DateTime? FromDate = null,
     DateTime? ToDate = null
-) : IQuery<PagedResult<CommissionResponse>>;
+) : IRequest<Result<PagedResult<CommissionResponse>>>;
 
 /// <summary>Get paginated commissions across all tenants (platform dashboard).</summary>
 public sealed record GetAllCommissionsQuery(
@@ -41,30 +40,30 @@ public sealed record GetAllCommissionsQuery(
     string? Status = null,
     DateTime? FromDate = null,
     DateTime? ToDate = null
-) : IQuery<PagedResult<CommissionResponse>>;
+) : IRequest<Result<PagedResult<CommissionResponse>>>;
 
 /// <summary>Get platform-wide commission dashboard stats.</summary>
 public sealed record GetCommissionDashboardQuery()
-    : IQuery<CommissionDashboardResponse>;
+    : IRequest<Result<CommissionDashboardResponse>>;
 
 /// <summary>Get commission trends for charting (daily aggregates).</summary>
 public sealed record GetCommissionTrendsQuery(
     int Days = 30,
     string? TenantId = null
-) : IQuery<IReadOnlyList<CommissionTrendPoint>>;
+) : IRequest<Result<IReadOnlyList<CommissionTrendPoint>>>;
 
 /// <summary>Get top revenue-generating tenants.</summary>
 public sealed record GetTopTenantsQuery(
     int Top = 10,
     DateTime? FromDate = null
-) : IQuery<IReadOnlyList<TopTenantResponse>>;
+) : IRequest<Result<IReadOnlyList<TopTenantResponse>>>;
 
 /// <summary>Get payout history for a specific tenant.</summary>
 public sealed record GetTenantPayoutsQuery(
     string TenantId,
     int Page = 1,
     int PageSize = 20
-) : IQuery<PayoutHistoryResponse>;
+) : IRequest<Result<PayoutHistoryResponse>>;
 
 /// <summary>
 /// Get the current tenant's own transactions (JWT-scoped, no admin required).
@@ -79,7 +78,7 @@ public sealed record GetMyTransactionsQuery(
     string? Type = null,
     DateTime? FromDate = null,
     DateTime? ToDate = null
-) : IQuery<TenantTransactionsResponse>;
+) : IRequest<Result<TenantTransactionsResponse>>;
 
 /// <summary>
 /// Get tenants eligible for Stripe Connect onboarding (excludes the System/root tenant).
@@ -87,7 +86,7 @@ public sealed record GetMyTransactionsQuery(
 /// </summary>
 public sealed record GetEligibleTenantsForConnectQuery(
     string? Search = null
-) : IQuery<IReadOnlyList<EligibleTenantItem>>;
+) : IRequest<Result<IReadOnlyList<EligibleTenantItem>>>;
 
 // ──────────────────────────────────────────────────────────────────
 // RESPONSE DTOs

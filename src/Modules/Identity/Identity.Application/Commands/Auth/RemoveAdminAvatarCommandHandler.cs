@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for RemoveAdminAvatarCommand.
 /// Deletes the image file and clears the entity field.
 /// </summary>
-public sealed class RemoveAdminAvatarCommandHandler : ICommandHandler<RemoveAdminAvatarCommand>
+public sealed class RemoveAdminAvatarCommandHandler : IRequestHandler<RemoveAdminAvatarCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IImageService _imageService;

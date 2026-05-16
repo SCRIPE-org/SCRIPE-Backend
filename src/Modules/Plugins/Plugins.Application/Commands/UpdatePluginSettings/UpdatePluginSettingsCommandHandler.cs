@@ -1,15 +1,15 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UpdatePluginSettings;
 
 public class UpdatePluginSettingsCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<UpdatePluginSettingsCommand>
+) : IRequestHandler<UpdatePluginSettingsCommand, Result>
 {
     public async Task<Result> Handle(UpdatePluginSettingsCommand request, CancellationToken ct)
     {

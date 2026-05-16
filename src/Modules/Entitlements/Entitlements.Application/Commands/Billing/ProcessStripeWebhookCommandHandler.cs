@@ -3,7 +3,6 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Events;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Core.Domain.Events;
@@ -13,8 +12,6 @@ using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -34,7 +31,7 @@ namespace Entitlements.Application.Commands.Billing;
 /// - charge.refunded                 → Record refund transaction
 /// - payment_intent.succeeded        → Log successful payment confirmation
 /// </summary>
-public sealed class ProcessStripeWebhookCommandHandler : ICommandHandler<ProcessStripeWebhookCommand>
+public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<ProcessStripeWebhookCommand, Result>
 {
     private readonly IPaymentGateway _paymentGateway;
     private readonly ISubscriptionRepository _subscriptionRepo;

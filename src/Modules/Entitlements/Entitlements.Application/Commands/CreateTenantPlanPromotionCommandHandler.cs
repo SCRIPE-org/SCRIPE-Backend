@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
@@ -16,7 +15,7 @@ namespace Entitlements.Application.Commands;
 // ──────────────────────────────────────────────────────────────────
 
 public sealed class CreateTenantPlanPromotionCommandHandler
-    : ICommandHandler<CreateTenantPlanPromotionCommand, string>
+    : IRequestHandler<CreateTenantPlanPromotionCommand, Result<string>>
 {
     private readonly ITenantPlanPromotionRepository _promos;
     private readonly IIdEncryptionService _enc;

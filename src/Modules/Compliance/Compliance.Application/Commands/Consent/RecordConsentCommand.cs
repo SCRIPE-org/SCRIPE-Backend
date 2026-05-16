@@ -1,4 +1,6 @@
 using Compliance.Domain.Enums;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Consent;
 
@@ -12,4 +14,4 @@ public record RecordConsentCommand(
     string? IpAddress,
     string? UserAgent,
     string CollectionMethod
-) : ICommand;
+) : IRequest<Result>;

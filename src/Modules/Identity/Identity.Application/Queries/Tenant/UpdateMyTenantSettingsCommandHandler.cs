@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Application.Validation;
@@ -15,7 +14,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenant_settings.update permission
 /// </summary>
 public sealed class UpdateMyTenantSettingsCommandHandler
-    : ICommandHandler<UpdateMyTenantSettingsCommand>
+    : IRequestHandler<UpdateMyTenantSettingsCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepo;

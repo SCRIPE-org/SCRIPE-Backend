@@ -1,7 +1,7 @@
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
+using Core.Application.Common;
 namespace Entitlements.Application.Queries;
 
 /// <summary>
@@ -19,4 +19,4 @@ public sealed record ExportSubscriptionsQuery(
     int? ExpiringInDays = null,
     // ── Edition filter ─────────────────────────────
     string? EditionFilter = null
-) : IQuery<ExportResult>;
+) : IRequest<Result<ExportResult>>;

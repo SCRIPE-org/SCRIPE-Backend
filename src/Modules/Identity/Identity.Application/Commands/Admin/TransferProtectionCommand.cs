@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -7,4 +7,4 @@ namespace Identity.Application.Commands.Admin;
 /// Transfer the IsProtected flag from the current protected admin to the target admin.
 /// The source admin loses protection, the target admin gains it.
 /// </summary>
-public sealed record TransferProtectionCommand(string ToAdminId) : ICommand;
+public sealed record TransferProtectionCommand(string ToAdminId) : IRequest<Result>;

@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -20,7 +19,7 @@ namespace Entitlements.Application.Commands;
 /// Change the billing currency for a tenant's active subscription.
 /// Recalculates all pricing (base + adjustments) in the new currency.
 /// </summary>
-public sealed class ChangeCurrencyCommandHandler : ICommandHandler<ChangeCurrencyCommand>
+public sealed class ChangeCurrencyCommandHandler : IRequestHandler<ChangeCurrencyCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ISubscriptionPricingService _pricingService;

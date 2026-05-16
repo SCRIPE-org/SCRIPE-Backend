@@ -1,13 +1,13 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RegisterPluginDefinition;
 
 public class RegisterPluginDefinitionCommandHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<RegisterPluginDefinitionCommand, Guid>
+) : IRequestHandler<RegisterPluginDefinitionCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(RegisterPluginDefinitionCommand request, CancellationToken ct)
     {

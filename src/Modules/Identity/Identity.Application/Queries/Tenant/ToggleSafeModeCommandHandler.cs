@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -16,7 +15,7 @@ namespace Identity.Application.Queries.Tenant;
 // ═══════════════════════════════════════════════════════════
 
 public sealed class ToggleSafeModeCommandHandler
-    : ICommandHandler<ToggleSafeModeCommand>
+    : IRequestHandler<ToggleSafeModeCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepo;

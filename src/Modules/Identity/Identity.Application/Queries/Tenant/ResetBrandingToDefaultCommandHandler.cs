@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Handler for ResetBrandingToDefaultCommand — resets draft branding to a known baseline.
 /// </summary>
 public sealed class ResetBrandingToDefaultCommandHandler
-    : ICommandHandler<ResetBrandingToDefaultCommand>
+    : IRequestHandler<ResetBrandingToDefaultCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepo;

@@ -1,5 +1,4 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
@@ -9,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing;
 
-public class VerifyTenantGatewayCommandHandler : ICommandHandler<VerifyTenantGatewayCommand, bool>
+public class VerifyTenantGatewayCommandHandler : IRequestHandler<VerifyTenantGatewayCommand, Result<bool>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
     private readonly IEntitlementsUnitOfWork _uow;

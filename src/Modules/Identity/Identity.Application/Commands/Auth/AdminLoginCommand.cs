@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
@@ -21,4 +20,4 @@ public sealed record AdminLoginCommand(
     /// preventing the workspace picker infinite loop.
     /// </summary>
     bool IsPlatformAdmin = false
-) : ICommand<TokenResponse>;
+) : IRequest<Result<TokenResponse>>;

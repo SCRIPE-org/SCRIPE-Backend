@@ -1,7 +1,7 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Role;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Role;
 
@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Role;
 public sealed record AssignPermissionsToRoleCommand(
     string RoleId,
     IReadOnlyList<PermissionAssignment> Permissions
-) : ICommand<bool>, IInvalidatesCache
+) : IRequest<Result<bool>>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:"];
 }

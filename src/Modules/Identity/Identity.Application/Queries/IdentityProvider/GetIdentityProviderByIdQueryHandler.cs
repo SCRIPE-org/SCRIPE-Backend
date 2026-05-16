@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.IdentityProvider;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.IdentityProvider;
 /// Handler for GetIdentityProviderByIdQuery — single detail.
 /// </summary>
 public sealed class GetIdentityProviderByIdQueryHandler
-    : IQueryHandler<GetIdentityProviderByIdQuery, IdentityProviderResponse>
+    : IRequestHandler<GetIdentityProviderByIdQuery, Result<IdentityProviderResponse>>
 {
     private readonly IIdentityProviderRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

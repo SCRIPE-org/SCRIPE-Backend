@@ -5,7 +5,6 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Theme;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

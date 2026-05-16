@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -8,9 +8,9 @@ namespace Identity.Application.Commands.Auth;
 /// Returns the new image URL.
 /// </summary>
 public sealed record UpdateAdminAvatarCommand(Guid AdminId, Stream ImageStream, string FileName)
-    : ICommand<string>;
+    : IRequest<Result<string>>;
 
 /// <summary>
 /// Remove admin profile avatar.
 /// </summary>
-public sealed record RemoveAdminAvatarCommand(Guid AdminId) : ICommand;
+public sealed record RemoveAdminAvatarCommand(Guid AdminId) : IRequest<Result>;

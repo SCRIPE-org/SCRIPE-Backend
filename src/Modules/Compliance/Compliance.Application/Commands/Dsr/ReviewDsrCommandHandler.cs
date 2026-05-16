@@ -2,12 +2,13 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 
+using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
 public class ReviewDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow
-) : ICommandHandler<ReviewDsrCommand>
+) : IRequestHandler<ReviewDsrCommand, Result>
 {
     public async Task<Result> Handle(ReviewDsrCommand request, CancellationToken ct)
     {

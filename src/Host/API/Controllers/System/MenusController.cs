@@ -7,7 +7,6 @@ using global::Identity.Application.Commands.Menu;
 using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.Queries.Menu;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Entitlements.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Core.Application.Common;
 
 namespace Entitlements.Infrastructure.Payment;
 

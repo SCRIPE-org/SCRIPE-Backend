@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -10,7 +9,7 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>Get all versions for an edition.</summary>
 public sealed record GetEditionVersionsQuery(string EditionId)
-    : IQuery<List<EditionVersionListResponse>>,
+    : IRequest<Result<List<EditionVersionListResponse>>>,
         ICacheable
 {
     public string CacheKey => $"EditionVersions:{EditionId}";
@@ -19,7 +18,7 @@ public sealed record GetEditionVersionsQuery(string EditionId)
 
 /// <summary>Handler for GetEditionVersionsQuery.</summary>
 public sealed class GetEditionVersionsQueryHandler
-    : IQueryHandler<GetEditionVersionsQuery, List<EditionVersionListResponse>>
+    : IRequestHandler<GetEditionVersionsQuery, Result<List<EditionVersionListResponse>>>
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;

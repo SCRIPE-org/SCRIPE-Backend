@@ -3,12 +3,13 @@ using Compliance.Domain.Interfaces;
 using Compliance.Domain.Specifications;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.DataInventory;
 
 public class GetDataInventoryQueryHandler(
     IDataInventoryRepository inventoryRepo,
     IIdEncryptionService enc
-) : IQueryHandler<GetDataInventoryQuery, object>
+) : IRequestHandler<GetDataInventoryQuery, Result<object>>
 {
     public async Task<Result<object>> Handle(
         GetDataInventoryQuery request, CancellationToken ct)

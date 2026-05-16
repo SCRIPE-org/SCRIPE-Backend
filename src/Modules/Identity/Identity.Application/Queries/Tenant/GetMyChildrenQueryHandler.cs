@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -17,7 +16,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.view permission.
 /// </summary>
 public sealed class GetMyChildrenQueryHandler
-    : IQueryHandler<GetMyChildrenQuery, PagedResult<TenantTreeNode>>
+    : IRequestHandler<GetMyChildrenQuery, Result<PagedResult<TenantTreeNode>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;

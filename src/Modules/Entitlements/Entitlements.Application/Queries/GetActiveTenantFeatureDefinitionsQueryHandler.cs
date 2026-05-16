@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -14,7 +13,7 @@ namespace Entitlements.Application.Queries;
 // ──────────────────────────────────────────────────────────────────
 
 public sealed class GetActiveTenantFeatureDefinitionsQueryHandler
-    : IQueryHandler<GetActiveTenantFeatureDefinitionsQuery, IReadOnlyList<TenantFeatureDefinitionListResponse>>
+    : IRequestHandler<GetActiveTenantFeatureDefinitionsQuery, Result<IReadOnlyList<TenantFeatureDefinitionListResponse>>>
 {
     private readonly ITenantFeatureDefinitionRepository _repo;
     private readonly IIdEncryptionService _enc;

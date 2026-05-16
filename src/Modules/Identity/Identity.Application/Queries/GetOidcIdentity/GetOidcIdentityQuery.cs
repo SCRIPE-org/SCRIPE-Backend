@@ -2,16 +2,15 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
 
-public record GetOidcIdentityQuery(string RefreshToken) : IQuery<OidcIdentityDto>;
+public record GetOidcIdentityQuery(string RefreshToken) : IRequest<Result<OidcIdentityDto>>;
 
 public record OidcIdentityDto(Guid Id, string Username, bool IsAdmin, Guid? TenantId);
 
 public class GetOidcIdentityQueryHandler
-    : IQueryHandler<GetOidcIdentityQuery, OidcIdentityDto>
+    : IRequestHandler<GetOidcIdentityQuery, Result<OidcIdentityDto>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminRepository _adminRepository;

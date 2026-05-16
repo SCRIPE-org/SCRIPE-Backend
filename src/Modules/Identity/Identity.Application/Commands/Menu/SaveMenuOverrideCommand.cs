@@ -1,8 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Domain.Entities;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -19,7 +19,7 @@ public sealed record SaveMenuOverrideCommand(
     int? OrderOverride,
     Guid? ParentMenuItemIdOverride,
     bool IsHidden
-) : ICommand<Guid>, IInvalidatesCache, IRequireFeature
+) : IRequest<Result<Guid>>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:"];
     public string RequiredFeatureName => "Identity.MenuCustomization.Enabled";

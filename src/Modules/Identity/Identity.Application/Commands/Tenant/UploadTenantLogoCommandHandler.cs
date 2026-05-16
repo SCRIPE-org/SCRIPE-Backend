@@ -6,12 +6,11 @@ using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Tenant;
 
 public class UploadTenantLogoCommandHandler
-    : ICommandHandler<UploadTenantLogoCommand, string>
+    : IRequestHandler<UploadTenantLogoCommand, Result<string>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IFileService _fileService;

@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -15,7 +14,7 @@ using Entity = Entitlements.Domain.Entities.Feature;
 /// <summary>
 /// Handler for CreateFeatureCommand
 /// </summary>
-public sealed class CreateFeatureCommandHandler : ICommandHandler<CreateFeatureCommand, string>
+public sealed class CreateFeatureCommandHandler : IRequestHandler<CreateFeatureCommand, Result<string>>
 {
     private readonly IFeatureRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

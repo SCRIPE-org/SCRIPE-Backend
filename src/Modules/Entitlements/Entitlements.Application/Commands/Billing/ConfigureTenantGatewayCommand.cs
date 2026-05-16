@@ -1,9 +1,7 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -19,4 +17,4 @@ public record ConfigureTenantGatewayCommand(
     string? WebhookSecret,
     string? MerchantId,
     string? DisplayLabel,
-    bool IsTestMode) : ICommand<Guid>;
+    bool IsTestMode) : IRequest<Result<Guid>>;

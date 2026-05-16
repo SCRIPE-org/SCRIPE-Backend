@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -18,7 +17,7 @@ namespace Entitlements.Application.Handlers.Connect;
 ///   - Supports filtering by status, type, and date range
 /// </summary>
 public sealed class GetMyTransactionsQueryHandler
-    : IQueryHandler<GetMyTransactionsQuery, TenantTransactionsResponse>
+    : IRequestHandler<GetMyTransactionsQuery, Result<TenantTransactionsResponse>>
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly ITenantStripeAccountRepository _accountRepo;

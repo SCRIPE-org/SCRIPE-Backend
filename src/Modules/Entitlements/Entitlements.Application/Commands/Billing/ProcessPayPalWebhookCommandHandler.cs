@@ -1,14 +1,11 @@
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -33,7 +30,7 @@ namespace Entitlements.Application.Commands.Billing;
 ///   PAYMENT.SALE.REFUNDED            → RecordTenantRefundAsync
 ///   CHECKOUT.ORDER.APPROVED          → ActivateTenantSubscriptionAsync (lifetime/one-time)
 /// </summary>
-public sealed class ProcessPayPalWebhookCommandHandler : ICommandHandler<ProcessPayPalWebhookCommand>
+public sealed class ProcessPayPalWebhookCommandHandler : IRequestHandler<ProcessPayPalWebhookCommand, Result>
 {
     private readonly IServiceProvider _services;
     private readonly IWebhookOrchestrator _orchestrator;

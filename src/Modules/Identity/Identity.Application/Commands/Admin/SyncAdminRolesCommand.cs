@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -16,4 +16,4 @@ public record SyncAdminRolesCommand(
     string AdminId,
     IReadOnlyList<RoleAssignmentDto> Assignments,
     string? ScopeTenantId = null
-) : ICommand<bool>;
+) : IRequest<Result<bool>>;

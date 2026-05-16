@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -15,7 +14,7 @@ namespace Entitlements.Application.Queries;
 /// <summary>
 /// Handler for GetInvoicePdfQuery — generates a premium, branded PDF invoice using QuestPDF.
 /// </summary>
-public sealed class GetInvoicePdfQueryHandler : IQueryHandler<GetInvoicePdfQuery, byte[]>
+public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQuery, Result<byte[]>>
 {
     // ── Brand palette ──
     private const string BrandPrimary = "#6366F1";   // Indigo

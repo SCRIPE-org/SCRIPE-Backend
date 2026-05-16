@@ -1,7 +1,6 @@
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
@@ -34,7 +33,7 @@ namespace Entitlements.Application.Commands.Billing;
 ///   paymob.transaction.refunded → Record refund
 ///   paymob.transaction.voided   → Record void as failed
 /// </summary>
-public sealed class ProcessPaymobWebhookCommandHandler : ICommandHandler<ProcessPaymobWebhookCommand>
+public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<ProcessPaymobWebhookCommand, Result>
 {
     // Currency precision map — Paymob sends amount_cents but precision varies by currency
     private static readonly Dictionary<string, int> CurrencyDecimals = new(StringComparer.OrdinalIgnoreCase)

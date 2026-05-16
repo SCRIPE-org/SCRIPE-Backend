@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Handler for GetSecurityEventsQuery - returns security event aggregation.
 /// </summary>
 public sealed class GetSecurityEventsQueryHandler
-    : IQueryHandler<GetSecurityEventsQuery, IReadOnlyList<SecurityEventSummary>>
+    : IRequestHandler<GetSecurityEventsQuery, Result<IReadOnlyList<SecurityEventSummary>>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;

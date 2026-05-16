@@ -5,6 +5,7 @@ using Compliance.Infrastructure.Persistence;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Core.Application.Common;
 
 namespace Compliance.Infrastructure.Persistence.Repositories;
 

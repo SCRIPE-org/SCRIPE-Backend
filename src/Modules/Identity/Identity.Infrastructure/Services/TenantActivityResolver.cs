@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Core.Application.Common;
 
 namespace Identity.Infrastructure.Services;
 

@@ -1,6 +1,6 @@
 using Identity.Application.DTOs.UserGroup;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.UserGroup;
 
@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.UserGroup;
 public record BulkDeleteAllUserGroupsCommand(
     BulkUserGroupsFilterRequest Filter,
     bool CascadeAdmins = false
-) : ICommand<int>;
+) : IRequest<Result<int>>;
 
 /// <summary>
 /// Bulk update status of all user groups matching filter
@@ -19,4 +19,4 @@ public record BulkUpdateAllUserGroupsStatusCommand(
     BulkUserGroupsFilterRequest Filter,
     bool IsActive,
     bool CascadeAdmins = false
-) : ICommand<int>;
+) : IRequest<Result<int>>;

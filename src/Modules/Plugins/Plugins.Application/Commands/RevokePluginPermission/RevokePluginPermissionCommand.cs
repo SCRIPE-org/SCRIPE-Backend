@@ -1,4 +1,4 @@
-using Core.Application.Cqrs;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RevokePluginPermission;
 
@@ -6,4 +6,4 @@ public record RevokePluginPermissionCommand(
     Guid InstallationId,
     Guid TenantId,
     string Permission
-) : ICommand;
+) : IRequest<Result>;

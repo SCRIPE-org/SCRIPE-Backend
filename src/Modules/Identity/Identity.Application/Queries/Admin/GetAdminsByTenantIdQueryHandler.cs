@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Identity.Application.Queries.Admin;
 /// Handler for GetAdminsByTenantIdQuery - returns admins for a specific tenant
 /// </summary>
 public sealed class GetAdminsByTenantIdQueryHandler
-    : IQueryHandler<GetAdminsByTenantIdQuery, PagedResult<AdminListResponse>>
+    : IRequestHandler<GetAdminsByTenantIdQuery, Result<PagedResult<AdminListResponse>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IDataScopeService _dataScopeService;

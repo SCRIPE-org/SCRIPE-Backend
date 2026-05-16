@@ -5,7 +5,7 @@ namespace Entitlements.Application.Commands;
 
 // ═══════════════════════════════════════════════════════════════
 // STRIPE CONNECT COMMAND VALIDATORS
-// FluentValidation: runs via the NEXORA mediator ValidationBehavior pipeline.
+// FluentValidation: runs via the AstraFlow ValidationBehavior pipeline.
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>

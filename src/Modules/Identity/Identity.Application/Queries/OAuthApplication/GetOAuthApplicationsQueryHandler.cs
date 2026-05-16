@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.OAuthApplication;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +10,7 @@ namespace Identity.Application.Queries.OAuthApplication;
 /// Handler for GetOAuthApplicationsQuery — paginated list.
 /// </summary>
 public sealed class GetOAuthApplicationsQueryHandler
-    : IQueryHandler<GetOAuthApplicationsQuery, PagedResult<OAuthApplicationListResponse>>
+    : IRequestHandler<GetOAuthApplicationsQuery, Result<PagedResult<OAuthApplicationListResponse>>>
 {
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

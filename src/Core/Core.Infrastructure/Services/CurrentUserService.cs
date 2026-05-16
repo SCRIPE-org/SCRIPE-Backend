@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 

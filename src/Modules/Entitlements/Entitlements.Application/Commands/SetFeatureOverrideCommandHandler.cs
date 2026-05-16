@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -13,7 +12,7 @@ namespace Entitlements.Application.Commands;
 
 /// <summary>Handler for SetFeatureOverrideCommand — upserts a tenant feature override.</summary>
 public sealed class SetFeatureOverrideCommandHandler
-    : ICommandHandler<SetFeatureOverrideCommand, string>
+    : IRequestHandler<SetFeatureOverrideCommand, Result<string>>
 {
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IFeatureRepository _featureRepo;

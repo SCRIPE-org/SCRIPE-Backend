@@ -4,4 +4,4 @@ public record GetComplianceReportsQuery(
     Guid TenantId,
     int Page = 1,
     int PageSize = 20
-) : IQuery<object>;
+) : IRequest<Result<object>>;

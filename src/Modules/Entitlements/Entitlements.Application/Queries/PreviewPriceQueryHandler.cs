@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -16,7 +15,7 @@ namespace Entitlements.Application.Queries;
 // PREVIEW PRICE
 // ═══════════════════════════════════════════════════════════════
 
-public sealed class PreviewPriceQueryHandler : IQueryHandler<PreviewPriceQuery, decimal>
+public sealed class PreviewPriceQueryHandler : IRequestHandler<PreviewPriceQuery, Result<decimal>>
 {
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IIdEncryptionService _idEncryption;

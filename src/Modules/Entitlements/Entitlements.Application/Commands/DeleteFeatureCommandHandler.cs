@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Entitlements.Application.Commands;
 /// <summary>
 /// Handler for DeleteFeatureCommand
 /// </summary>
-public sealed class DeleteFeatureCommandHandler : ICommandHandler<DeleteFeatureCommand>
+public sealed class DeleteFeatureCommandHandler : IRequestHandler<DeleteFeatureCommand, Result>
 {
     private readonly IFeatureRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

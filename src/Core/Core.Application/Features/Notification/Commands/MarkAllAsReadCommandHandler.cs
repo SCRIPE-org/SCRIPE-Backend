@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -13,7 +12,7 @@ namespace Core.Application.Features.Notification.Commands;
 /// <summary>
 /// Mark all notifications as read for a user.
 /// </summary>
-public sealed class MarkAllAsReadCommandHandler : ICommandHandler<MarkAllAsReadCommand>
+public sealed class MarkAllAsReadCommandHandler : IRequestHandler<MarkAllAsReadCommand, Result>
 {
     private readonly INotificationRepository _repo;
     private readonly ILogger<MarkAllAsReadCommandHandler> _logger;

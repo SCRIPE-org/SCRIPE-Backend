@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Admin;
 /// Handler for GetAdminsQuery - returns admins based on user's data scope
 /// </summary>
 public sealed class GetAdminsQueryHandler
-    : IQueryHandler<GetAdminsQuery, PagedResult<AdminListResponse>>
+    : IRequestHandler<GetAdminsQuery, Result<PagedResult<AdminListResponse>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IDataScopeService _dataScopeService;

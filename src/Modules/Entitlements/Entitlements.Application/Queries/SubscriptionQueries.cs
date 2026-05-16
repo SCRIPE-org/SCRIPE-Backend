@@ -1,19 +1,18 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries;
 
 /// <summary>Get all subscriptions for a tenant (including history).</summary>
 public sealed record GetTenantSubscriptionsQuery(string TenantId)
-    : IQuery<List<SubscriptionListResponse>>;
+    : IRequest<Result<List<SubscriptionListResponse>>>;
 
 /// <summary>Get a specific subscription by ID.</summary>
-public sealed record GetSubscriptionByIdQuery(string Id) : IQuery<SubscriptionResponse>;
+public sealed record GetSubscriptionByIdQuery(string Id) : IRequest<Result<SubscriptionResponse>>;
 
 /// <summary>Get all active subscriptions across all tenants (for subscriptions overview).</summary>
-public sealed record GetAllSubscriptionsQuery() : IQuery<List<GlobalSubscriptionItem>>;
+public sealed record GetAllSubscriptionsQuery() : IRequest<Result<List<GlobalSubscriptionItem>>>;
 
 /// <summary>DTO for global subscription list items — includes TenantId (string) for frontend resolution.</summary>
 public sealed record GlobalSubscriptionItem(

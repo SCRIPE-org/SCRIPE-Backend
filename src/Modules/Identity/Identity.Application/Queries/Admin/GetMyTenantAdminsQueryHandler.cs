@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Identity.Application.Queries.Admin;
 /// If user is a super admin (TenantId = null), returns only system/super admins
 /// </summary>
 public sealed class GetMyTenantAdminsQueryHandler
-    : IQueryHandler<GetMyTenantAdminsQuery, PagedResult<AdminListResponse>>
+    : IRequestHandler<GetMyTenantAdminsQuery, Result<PagedResult<AdminListResponse>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;

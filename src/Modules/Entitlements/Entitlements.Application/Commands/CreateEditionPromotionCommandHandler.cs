@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -16,7 +15,7 @@ namespace Entitlements.Application.Commands;
 // ═══════════════════════════════════════════════════════════════
 
 public sealed class CreateEditionPromotionCommandHandler
-    : ICommandHandler<CreateEditionPromotionCommand, string>
+    : IRequestHandler<CreateEditionPromotionCommand, Result<string>>
 {
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly IEditionRepository _editionRepo;

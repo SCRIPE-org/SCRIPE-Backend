@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -18,7 +17,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Anonymous — no authentication required.
 /// </summary>
 public sealed class ResolveTenantByDomainQueryHandler
-    : IQueryHandler<ResolveTenantByDomainQuery, PublicTenantBrandingDto>
+    : IRequestHandler<ResolveTenantByDomainQuery, Result<PublicTenantBrandingDto>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantDomainRepository _domainRepository;

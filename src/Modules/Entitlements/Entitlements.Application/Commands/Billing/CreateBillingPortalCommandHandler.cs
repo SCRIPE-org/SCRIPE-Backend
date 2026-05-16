@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Entitlements.Application.Commands.Billing;
 /// Requires the tenant to have an existing GatewayCustomerId (from a previous checkout).
 /// </summary>
 public sealed class CreateBillingPortalCommandHandler
-    : ICommandHandler<CreateBillingPortalCommand, BillingPortalResponse>
+    : IRequestHandler<CreateBillingPortalCommand, Result<BillingPortalResponse>>
 {
     private readonly IPaymentGatewayResolver _gatewayResolver;
     private readonly ISubscriptionRepository _subscriptionRepo;

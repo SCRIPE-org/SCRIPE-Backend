@@ -2,6 +2,7 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Commands.Reports;
 
 public class GenerateComplianceReportCommandHandler(
@@ -9,7 +10,7 @@ public class GenerateComplianceReportCommandHandler(
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,
     IIdEncryptionService enc
-) : ICommandHandler<GenerateComplianceReportCommand, string>
+) : IRequestHandler<GenerateComplianceReportCommand, Result<string>>
 {
     public async Task<Result<string>> Handle(
         GenerateComplianceReportCommand request, CancellationToken ct)

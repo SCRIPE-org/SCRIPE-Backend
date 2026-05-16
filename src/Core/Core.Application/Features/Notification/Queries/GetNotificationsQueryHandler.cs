@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Core.Application.Features.Notification.Queries;
 
@@ -11,7 +10,7 @@ namespace Core.Application.Features.Notification.Queries;
 /// Get paginated notifications for a user.
 /// </summary>
 public sealed class GetNotificationsQueryHandler
-    : IQueryHandler<GetNotificationsQuery, NotificationListResponse>
+    : IRequestHandler<GetNotificationsQuery, Result<NotificationListResponse>>
 {
     private readonly INotificationRepository _repo;
     private readonly IIdEncryptionService _idEncryption;

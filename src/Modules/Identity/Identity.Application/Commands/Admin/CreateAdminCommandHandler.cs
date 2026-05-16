@@ -4,7 +4,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -20,7 +19,7 @@ namespace Identity.Application.Commands.Admin;
 /// 1. Email invitation (SendSetupEmail=true): Generates setup token, sends email, blocks login until activated
 /// 2. Manual password (SendSetupEmail=false): Uses provided password, optionally forces change on first login
 /// </summary>
-public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminCommand, string>
+public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminCommand, Result<string>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;

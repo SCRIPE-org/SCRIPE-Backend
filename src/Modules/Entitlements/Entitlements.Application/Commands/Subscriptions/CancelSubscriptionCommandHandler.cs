@@ -3,22 +3,19 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 using Entitlements.Application.Commands;
 
 namespace Entitlements.Application.Commands.Subscriptions;
 
 /// <summary>Handler for CancelSubscriptionCommand - permanently cancels.</summary>
-public sealed class CancelSubscriptionCommandHandler : ICommandHandler<CancelSubscriptionCommand>
+public sealed class CancelSubscriptionCommandHandler : IRequestHandler<CancelSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;

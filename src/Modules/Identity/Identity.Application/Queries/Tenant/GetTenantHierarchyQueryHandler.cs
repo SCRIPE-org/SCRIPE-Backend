@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -14,7 +13,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Handler for GetTenantHierarchyQuery - with tenant access filtering
 /// </summary>
 public sealed class GetTenantHierarchyQueryHandler
-    : IQueryHandler<GetTenantHierarchyQuery, List<TenantTreeNode>>
+    : IRequestHandler<GetTenantHierarchyQuery, Result<List<TenantTreeNode>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;

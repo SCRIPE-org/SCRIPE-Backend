@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Commands.Tenant;
 /// <summary>
 /// Handler for UpdateTenantCommand
 /// </summary>
-public sealed class UpdateTenantCommandHandler : ICommandHandler<UpdateTenantCommand>
+public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;

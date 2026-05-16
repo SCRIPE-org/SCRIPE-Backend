@@ -3,14 +3,11 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -19,7 +16,7 @@ namespace Identity.Application.Commands.Tenant;
 /// Implements permission inheritance rules - cannot assign permissions parent doesn't have
 /// </summary>
 public sealed class UpdateTenantPermissionsCommandHandler
-    : ICommandHandler<UpdateTenantPermissionsCommand>
+    : IRequestHandler<UpdateTenantPermissionsCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IPermissionRepository _permissionRepository;

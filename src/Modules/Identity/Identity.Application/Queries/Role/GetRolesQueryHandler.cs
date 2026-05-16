@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Role;
 /// Handler for GetRolesQuery - with tenant access filtering
 /// </summary>
 public sealed class GetRolesQueryHandler
-    : IQueryHandler<GetRolesQuery, PagedResult<RoleListItemResponse>>
+    : IRequestHandler<GetRolesQuery, Result<PagedResult<RoleListItemResponse>>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;

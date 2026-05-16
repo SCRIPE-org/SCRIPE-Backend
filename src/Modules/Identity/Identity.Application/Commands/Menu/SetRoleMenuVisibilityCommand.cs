@@ -1,6 +1,6 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Menu;
 /// Command to set role-level menu item visibility — invalidates menu cache.
 /// </summary>
 public sealed record SetRoleMenuVisibilityCommand(Guid RoleId, Guid MenuItemId, bool IsVisible)
-    : ICommand,
+    : IRequest<Result>,
         IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];

@@ -3,6 +3,7 @@ using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
 public class SubmitDsrCommandHandler(
@@ -10,7 +11,7 @@ public class SubmitDsrCommandHandler(
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,
     IIdEncryptionService enc
-) : ICommandHandler<SubmitDsrCommand, string>
+) : IRequestHandler<SubmitDsrCommand, Result<string>>
 {
     public async Task<Result<string>> Handle(SubmitDsrCommand request, CancellationToken ct)
     {

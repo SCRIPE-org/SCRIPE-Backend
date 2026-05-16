@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -20,7 +19,7 @@ namespace Identity.Application.Commands.Auth;
 /// who shares the same email address.
 /// </summary>
 public sealed class AdminRequestPasswordResetCommandHandler
-    : ICommandHandler<AdminRequestPasswordResetCommand, OtpSendResponse>
+    : IRequestHandler<AdminRequestPasswordResetCommand, Result<OtpSendResponse>>
 {
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;

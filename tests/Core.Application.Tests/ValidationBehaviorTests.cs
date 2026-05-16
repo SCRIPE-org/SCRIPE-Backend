@@ -4,7 +4,6 @@ using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using NSubstitute;
 using TestCommon.Helpers;
 

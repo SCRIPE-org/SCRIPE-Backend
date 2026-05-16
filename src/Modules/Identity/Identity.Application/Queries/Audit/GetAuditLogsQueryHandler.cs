@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Queries.Audit;
 
@@ -11,7 +10,7 @@ namespace Identity.Application.Queries.Audit;
 /// Handler for GetAuditLogsQuery - returns paginated, filtered audit logs.
 /// </summary>
 public sealed class GetAuditLogsQueryHandler
-    : IQueryHandler<GetAuditLogsQuery, PagedResult<AuditLogListResponse>>
+    : IRequestHandler<GetAuditLogsQuery, Result<PagedResult<AuditLogListResponse>>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;

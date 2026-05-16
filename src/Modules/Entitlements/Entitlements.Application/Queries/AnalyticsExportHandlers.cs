@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
@@ -14,7 +13,7 @@ namespace Entitlements.Application.Queries;
 /// Follows the established SubscriptionExportQueryHandler pattern.
 /// </summary>
 public sealed class ExportAnalyticsCommandHandler
-    : ICommandHandler<ExportAnalyticsCommand, byte[]>
+    : IRequestHandler<ExportAnalyticsCommand, Result<byte[]>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly IAnalyticsExportService _exportService;
@@ -124,7 +123,7 @@ public sealed class ExportAnalyticsCommandHandler
 /// Handler for GenerateAnalyticsReportCommand — on-demand PDF report with all sections.
 /// </summary>
 public sealed class GenerateAnalyticsReportCommandHandler
-    : ICommandHandler<GenerateAnalyticsReportCommand, byte[]>
+    : IRequestHandler<GenerateAnalyticsReportCommand, Result<byte[]>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly IAnalyticsExportService _exportService;

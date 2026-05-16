@@ -5,4 +5,4 @@ public record ReviewDsrCommand(
     bool IsApproved,
     Guid ReviewingAdminId,
     string? Resolution
-) : ICommand;
+) : IRequest<Result>;

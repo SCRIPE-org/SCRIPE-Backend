@@ -1,11 +1,10 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Events;
 
 namespace Core.Application.Events;
 
 /// <summary>
-/// NEXORA mediator-based domain event publisher.
+/// AstraFlow-based domain event publisher.
 /// </summary>
 public class NexoraDomainEventPublisher : IDomainEventPublisher
 {

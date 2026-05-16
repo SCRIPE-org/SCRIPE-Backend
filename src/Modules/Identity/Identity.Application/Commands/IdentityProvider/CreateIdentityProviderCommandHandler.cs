@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.IdentityProvider;
 /// Creates a new identity provider scoped to the current user's tenant.
 /// </summary>
 public sealed class CreateIdentityProviderCommandHandler
-    : ICommandHandler<CreateIdentityProviderCommand, string>
+    : IRequestHandler<CreateIdentityProviderCommand, Result<string>>
 {
     private readonly IIdentityProviderRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;

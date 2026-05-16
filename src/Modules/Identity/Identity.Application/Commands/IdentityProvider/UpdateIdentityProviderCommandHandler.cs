@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.IdentityProvider;
 /// Partially updates an identity provider.
 /// </summary>
 public sealed class UpdateIdentityProviderCommandHandler
-    : ICommandHandler<UpdateIdentityProviderCommand>
+    : IRequestHandler<UpdateIdentityProviderCommand, Result>
 {
     private readonly IIdentityProviderRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;

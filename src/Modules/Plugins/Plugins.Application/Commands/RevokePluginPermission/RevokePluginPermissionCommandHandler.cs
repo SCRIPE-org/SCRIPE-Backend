@@ -1,13 +1,13 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RevokePluginPermission;
 
 public class RevokePluginPermissionCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<RevokePluginPermissionCommand>
+) : IRequestHandler<RevokePluginPermissionCommand, Result>
 {
     public async Task<Result> Handle(RevokePluginPermissionCommand request, CancellationToken ct)
     {

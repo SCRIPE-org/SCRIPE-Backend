@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -14,7 +13,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for transferring admin to another tenant
 /// </summary>
-public sealed class TransferAdminCommandHandler : ICommandHandler<TransferAdminCommand>
+public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;

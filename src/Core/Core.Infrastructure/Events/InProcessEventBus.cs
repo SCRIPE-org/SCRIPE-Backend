@@ -1,13 +1,12 @@
 using Core.Application.Events;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Events;
 
 /// <summary>
-/// In-process event bus implementation using the NEXORA mediator.
+/// In-process event bus implementation using the AstraFlow.
 /// Default for monolith mode — zero external dependencies.
 /// <para>
 /// Integration events are wrapped in <see cref="IntegrationEventNotification{TEvent}"/>

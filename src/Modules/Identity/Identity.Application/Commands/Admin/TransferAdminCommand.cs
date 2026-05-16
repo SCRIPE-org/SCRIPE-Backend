@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -11,7 +11,7 @@ public sealed record TransferAdminCommand(
     string AdminId,
     string? TargetTenantId,
     string TargetRoleId
-) : ICommand, IRequireFeature
+) : IRequest<Result>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Admins.Transfer.Enabled";
 }

@@ -1,8 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
+using Core.Application.Common;
 
 namespace Core.Application.Features.Notification.Commands;
 
@@ -19,7 +19,7 @@ public sealed record SendNotificationCommand(
     NotificationCategory Category = NotificationCategory.General,
     string? ActionUrl = null,
     string? MetadataJson = null
-) : ICommand, IRequireFeature
+) : IRequest<Result>, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.Notifications.Enabled";
 }
@@ -27,20 +27,20 @@ public sealed record SendNotificationCommand(
 /// <summary>
 /// Mark a single notification as read.
 /// </summary>
-public sealed record MarkAsReadCommand(string NotificationId, Guid UserId) : ICommand;
+public sealed record MarkAsReadCommand(string NotificationId, Guid UserId) : IRequest<Result>;
 
 /// <summary>
 /// Mark all notifications as read for a user.
 /// </summary>
-public sealed record MarkAllAsReadCommand(Guid UserId) : ICommand;
+public sealed record MarkAllAsReadCommand(Guid UserId) : IRequest<Result>;
 
 /// <summary>
 /// Delete a notification.
 /// </summary>
-public sealed record DeleteNotificationCommand(string NotificationId) : ICommand;
+public sealed record DeleteNotificationCommand(string NotificationId) : IRequest<Result>;
 
 /// <summary>
 /// Update notification preferences for a user.
 /// </summary>
 public sealed record UpdatePreferencesCommand(Guid UserId, List<PreferenceItem> Preferences)
-    : ICommand;
+    : IRequest<Result>;

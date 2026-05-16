@@ -1,14 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Workspace;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Workspace;
 
 public sealed class GetAllWorkspacesQueryHandler
-    : IQueryHandler<GetAllWorkspacesQuery, IReadOnlyList<WorkspaceResponse>>
+    : IRequestHandler<GetAllWorkspacesQuery, Result<IReadOnlyList<WorkspaceResponse>>>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IMenuItemRepository _menuItemRepository;

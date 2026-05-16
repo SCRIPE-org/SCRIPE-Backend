@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -16,7 +15,7 @@ namespace Identity.Application.Commands.Admin;
 /// Handler for assign role to admin command
 /// </summary>
 public sealed class AssignRoleToAdminCommandHandler
-    : ICommandHandler<AssignRoleToAdminCommand, bool>
+    : IRequestHandler<AssignRoleToAdminCommand, Result<bool>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;

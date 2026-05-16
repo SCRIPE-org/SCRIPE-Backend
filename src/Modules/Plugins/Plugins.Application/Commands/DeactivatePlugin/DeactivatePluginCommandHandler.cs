@@ -1,13 +1,13 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.DeactivatePlugin;
 
 public class DeactivatePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<DeactivatePluginCommand>
+) : IRequestHandler<DeactivatePluginCommand, Result>
 {
     public async Task<Result> Handle(DeactivatePluginCommand request, CancellationToken ct)
     {

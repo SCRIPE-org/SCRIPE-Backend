@@ -1,4 +1,6 @@
 using Compliance.Domain.Enums;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Compliance.Application.Commands.Dsr;
 
@@ -10,4 +12,4 @@ public record SubmitDsrCommand(
     DsrRequestType RequestType,
     string RegulationCode,
     string? RequesterNotes
-) : ICommand<string>;  // Returns encrypted DSR ID
+) : IRequest<Result<string>>;  // Returns encrypted DSR ID

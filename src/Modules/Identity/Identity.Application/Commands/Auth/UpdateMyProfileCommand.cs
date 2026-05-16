@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -13,4 +13,4 @@ public sealed record UpdateMyProfileCommand(
     string? FirstName,
     string? LastName,
     string? PhoneNumber
-) : ICommand;
+) : IRequest<Result>;

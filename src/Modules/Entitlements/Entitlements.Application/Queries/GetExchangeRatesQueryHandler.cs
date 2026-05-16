@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -17,7 +16,7 @@ namespace Entitlements.Application.Queries;
 // ═══════════════════════════════════════════════════════════════
 
 public sealed class GetExchangeRatesQueryHandler
-    : IQueryHandler<GetExchangeRatesQuery, Dictionary<string, decimal>>
+    : IRequestHandler<GetExchangeRatesQuery, Result<Dictionary<string, decimal>>>
 {
     private readonly ICurrencyExchangeService _exchangeService;
 

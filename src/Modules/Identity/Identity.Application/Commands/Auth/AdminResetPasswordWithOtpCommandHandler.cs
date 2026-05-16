@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Enums;
@@ -22,7 +21,7 @@ namespace Identity.Application.Commands.Auth;
 /// with the same email requests a reset from a tenant login page.
 /// </summary>
 public sealed class AdminResetPasswordWithOtpCommandHandler
-    : ICommandHandler<AdminResetPasswordWithOtpCommand>
+    : IRequestHandler<AdminResetPasswordWithOtpCommand, Result>
 {
     private readonly IOtpService _otpService;
     private readonly IAdminRepository _adminRepository;

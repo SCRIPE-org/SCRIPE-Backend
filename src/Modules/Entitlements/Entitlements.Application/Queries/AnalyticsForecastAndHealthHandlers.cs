@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Entitlements.Application.Queries;
 /// Clearly labeled as "Projected" — not a statistical forecast.
 /// </summary>
 public sealed class GetRevenueForecastQueryHandler
-    : IQueryHandler<GetRevenueForecastQuery, RevenueForecastResponse>
+    : IRequestHandler<GetRevenueForecastQuery, Result<RevenueForecastResponse>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -110,7 +109,7 @@ public sealed class GetRevenueForecastQueryHandler
 /// Handler for GetTenantHealthScoresQuery — paginated tenant health scores.
 /// </summary>
 public sealed class GetTenantHealthScoresQueryHandler
-    : IQueryHandler<GetTenantHealthScoresQuery, TenantHealthScoresPagedResponse>
+    : IRequestHandler<GetTenantHealthScoresQuery, Result<TenantHealthScoresPagedResponse>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ITenantInfoResolver _tenantInfo;
@@ -192,7 +191,7 @@ public sealed class GetTenantHealthScoresQueryHandler
 /// Handler for GetTenantHealthByIdQuery — detailed health breakdown for a single tenant.
 /// </summary>
 public sealed class GetTenantHealthByIdQueryHandler
-    : IQueryHandler<GetTenantHealthByIdQuery, TenantHealthScoreResponse>
+    : IRequestHandler<GetTenantHealthByIdQuery, Result<TenantHealthScoreResponse>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ITenantInfoResolver _tenantInfo;

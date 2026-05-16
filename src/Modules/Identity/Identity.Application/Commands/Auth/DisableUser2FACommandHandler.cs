@@ -5,11 +5,10 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Auth;
 
-public class DisableUser2FACommandHandler : ICommandHandler<DisableUser2FACommand, bool>
+public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FACommand, Result<bool>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;

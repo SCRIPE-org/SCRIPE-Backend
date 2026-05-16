@@ -6,4 +6,4 @@ public record UpdateRetentionPolicyCommand(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-) : ICommand;
+) : IRequest<Result>;

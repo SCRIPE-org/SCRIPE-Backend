@@ -6,7 +6,6 @@ using Core.Application.Features.Email.Queries;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Features.Email.Queries;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

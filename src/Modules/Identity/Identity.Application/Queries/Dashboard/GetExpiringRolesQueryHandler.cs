@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Dashboard;
@@ -10,7 +9,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Handles dashboard requests for admin role assignments that expire soon.
 /// </summary>
 public sealed class GetExpiringRolesQueryHandler
-    : IQueryHandler<GetExpiringRolesQuery, IReadOnlyList<ExpiringRoleAlert>>
+    : IRequestHandler<GetExpiringRolesQuery, Result<IReadOnlyList<ExpiringRoleAlert>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IDataScopeService _dataScopeService;

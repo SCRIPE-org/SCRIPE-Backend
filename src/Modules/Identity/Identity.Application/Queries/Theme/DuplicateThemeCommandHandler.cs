@@ -2,7 +2,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -15,7 +14,7 @@ namespace Identity.Application.Queries.Theme;
 /// Duplicate a theme with a new slug (for creating variants).
 /// </summary>
 public sealed class DuplicateThemeCommandHandler
-    : ICommandHandler<DuplicateThemeCommand, ThemeDetailDto>
+    : IRequestHandler<DuplicateThemeCommand, Result<ThemeDetailDto>>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;

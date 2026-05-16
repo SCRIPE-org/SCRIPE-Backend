@@ -1,5 +1,7 @@
 using Compliance.Application.DTOs;
 using Compliance.Domain.Enums;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Dsr;
 
@@ -10,4 +12,4 @@ public record GetDsrListQuery(
     int Page,
     int PageSize,
     string? Search
-) : IQuery<PagedResult<DsrListResponse>>;
+) : IRequest<Result<PagedResult<DsrListResponse>>>;

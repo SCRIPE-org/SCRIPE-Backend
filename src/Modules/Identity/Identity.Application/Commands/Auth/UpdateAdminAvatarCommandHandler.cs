@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -16,7 +15,7 @@ namespace Identity.Application.Commands.Auth;
 /// Processes image via IImageService, saves as {username}.webp in FileHost/admins-images/.
 /// </summary>
 public sealed class UpdateAdminAvatarCommandHandler
-    : ICommandHandler<UpdateAdminAvatarCommand, string>
+    : IRequestHandler<UpdateAdminAvatarCommand, Result<string>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IImageService _imageService;

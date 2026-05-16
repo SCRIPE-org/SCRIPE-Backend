@@ -1,7 +1,7 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -35,4 +35,4 @@ public sealed record CreateCheckoutSessionCommand(
     string? TenantName = null,
     /// <summary>Explicitly select a gateway, overriding tenant/global defaults.</summary>
     PaymentGatewayType? GatewayOverride = null
-) : ICommand<CheckoutSessionResponse>;
+) : IRequest<Result<CheckoutSessionResponse>>;

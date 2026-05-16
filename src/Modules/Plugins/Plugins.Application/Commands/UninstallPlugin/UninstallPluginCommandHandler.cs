@@ -1,13 +1,13 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UninstallPlugin;
 
 public class UninstallPluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<UninstallPluginCommand>
+) : IRequestHandler<UninstallPluginCommand, Result>
 {
     public async Task<Result> Handle(UninstallPluginCommand request, CancellationToken ct)
     {

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Application.Queries;
+using Core.Application.Common;
 
 namespace API.Controllers.Plugins;
 

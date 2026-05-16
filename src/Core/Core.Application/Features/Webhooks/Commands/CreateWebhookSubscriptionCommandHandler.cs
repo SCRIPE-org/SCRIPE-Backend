@@ -4,7 +4,6 @@ using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -17,7 +16,7 @@ namespace Core.Application.Features.Webhooks.Commands;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 public sealed class CreateWebhookSubscriptionCommandHandler
-    : ICommandHandler<CreateWebhookSubscriptionCommand, WebhookSubscriptionResponse>
+    : IRequestHandler<CreateWebhookSubscriptionCommand, Result<WebhookSubscriptionResponse>>
 {
     private readonly IWebhookRepository _repo;
     private readonly IUnitOfWork _uow;

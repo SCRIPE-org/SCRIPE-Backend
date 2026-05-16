@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -15,7 +15,7 @@ public sealed record UpdateAdminCommand(
     string? Email,
     string? Notes,
     bool? IsActive
-) : ICommand, IWebhookEmitter
+) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "admin.updated";
 }
@@ -23,7 +23,7 @@ public sealed record UpdateAdminCommand(
 /// <summary>
 /// Delete admin command (soft delete)
 /// </summary>
-public sealed record DeleteAdminCommand(string Id) : ICommand, IWebhookEmitter
+public sealed record DeleteAdminCommand(string Id) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "admin.deleted";
 }
@@ -31,7 +31,7 @@ public sealed record DeleteAdminCommand(string Id) : ICommand, IWebhookEmitter
 /// <summary>
 /// Activate/deactivate admin command
 /// </summary>
-public sealed record SetAdminActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
+public sealed record SetAdminActiveCommand(string Id, bool IsActive) : IRequest<Result>, IWebhookEmitterDynamic
 {
     public string ResolveWebhookEventType() => IsActive ? "admin.unblocked" : "admin.blocked";
 }
@@ -44,7 +44,7 @@ public sealed record ChangeAdminPasswordCommand(
     string CurrentPassword,
     string NewPassword,
     string? TwoFactorCode = null
-) : ICommand, IWebhookEmitter
+) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "security.password_changed";
 }
@@ -53,7 +53,7 @@ public sealed record ChangeAdminPasswordCommand(
 /// Reset admin password (by super admin)
 /// </summary>
 public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword)
-    : ICommand,
+    : IRequest<Result>,
         IRequireFeature,
         IWebhookEmitter
 {

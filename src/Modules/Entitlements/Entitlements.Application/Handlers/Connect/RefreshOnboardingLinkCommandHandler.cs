@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
 using Entitlements.Application.Exceptions;
@@ -18,7 +17,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// Catches StripeConnectException to return proper Result.Fail (OWASP A07).
 /// </summary>
 public sealed class RefreshOnboardingLinkCommandHandler
-    : ICommandHandler<RefreshOnboardingLinkCommand, string>
+    : IRequestHandler<RefreshOnboardingLinkCommand, Result<string>>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IStripeConnectService _connectService;

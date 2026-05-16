@@ -5,7 +5,6 @@ using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.Audit;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.Email.Queries;
@@ -29,14 +28,14 @@ public sealed record EmailStatisticsResponse(
 /// <summary>
 /// Get email sending statistics (totals by status + time-based counts).
 /// </summary>
-public sealed record GetEmailStatisticsQuery() : IQuery<EmailStatisticsResponse>;
+public sealed record GetEmailStatisticsQuery() : IRequest<Result<EmailStatisticsResponse>>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler
 // ═══════════════════════════════════════════════════════════
 
 public sealed class GetEmailStatisticsQueryHandler
-    : IQueryHandler<GetEmailStatisticsQuery, EmailStatisticsResponse>
+    : IRequestHandler<GetEmailStatisticsQuery, Result<EmailStatisticsResponse>>
 {
     private readonly ISentEmailLogRepository _repo;
 

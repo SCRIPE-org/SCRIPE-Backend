@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Auth;
@@ -14,7 +13,7 @@ namespace Identity.Application.Queries.Auth;
 /// Given an email address, discover all tenants this admin belongs to.
 /// Used by the workspace picker on the login page for multi-tenant users.
 /// </summary>
-public sealed record DiscoverWorkspacesQuery(string Email) : IQuery<DiscoverWorkspacesResponse>;
+public sealed record DiscoverWorkspacesQuery(string Email) : IRequest<Result<DiscoverWorkspacesResponse>>;
 
 /// <summary>Result of workspace discovery for a given email.</summary>
 public sealed record DiscoverWorkspacesResponse(
@@ -41,7 +40,7 @@ public sealed record WorkspaceInfo(
 /// Does NOT return passwords or sensitive data — only display information.
 /// </summary>
 public sealed class DiscoverWorkspacesQueryHandler
-    : IQueryHandler<DiscoverWorkspacesQuery, DiscoverWorkspacesResponse>
+    : IRequestHandler<DiscoverWorkspacesQuery, Result<DiscoverWorkspacesResponse>>
 {
     private readonly IAdminRepository _adminRepository;
 

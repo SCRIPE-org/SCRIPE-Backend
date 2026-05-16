@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
+using Core.Application.Common;
 namespace Identity.Application.Commands.IdentityProvider;
 
 /// <summary>
@@ -29,7 +29,7 @@ public sealed record CreateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int DisplayOrder
-) : ICommand<string>, IWebhookEmitter
+) : IRequest<Result<string>>, IWebhookEmitter
 {
     public string WebhookEventType => "identity_provider.created";
 }
@@ -60,7 +60,7 @@ public sealed record UpdateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int? DisplayOrder
-) : ICommand, IWebhookEmitter
+) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "identity_provider.updated";
 }
@@ -68,7 +68,7 @@ public sealed record UpdateIdentityProviderCommand(
 /// <summary>
 /// Delete an identity provider.
 /// </summary>
-public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebhookEmitter
+public sealed record DeleteIdentityProviderCommand(string Id) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "identity_provider.deleted";
 }
@@ -77,4 +77,4 @@ public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebho
 /// Test the connection to an identity provider's authority.
 /// </summary>
 public sealed record TestIdentityProviderConnectionCommand(string Id)
-    : ICommand<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>;
+    : IRequest<Result<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>>;

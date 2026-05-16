@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -25,7 +24,7 @@ namespace Entitlements.Application.Queries;
 ///   - Edition Breakdown: SQL GROUP BY EditionId
 /// </summary>
 public sealed class GetBillingDashboardQueryHandler
-    : IQueryHandler<GetBillingDashboardQuery, BillingDashboardResponse>
+    : IRequestHandler<GetBillingDashboardQuery, Result<BillingDashboardResponse>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IInvoiceRepository _invoiceRepo;

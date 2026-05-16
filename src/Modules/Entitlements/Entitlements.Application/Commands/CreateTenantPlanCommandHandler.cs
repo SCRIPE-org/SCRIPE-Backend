@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Entitlements.Application.Commands;
 // CREATE TENANT PLAN
 // -------------------------------------------------------------------------------------------------------
 
-public sealed class CreateTenantPlanCommandHandler : ICommandHandler<CreateTenantPlanCommand, string>
+public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenantPlanCommand, Result<string>>
 {
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;

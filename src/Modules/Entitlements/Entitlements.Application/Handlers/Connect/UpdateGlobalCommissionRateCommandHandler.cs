@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
 using Entitlements.Domain.Entities;
@@ -19,7 +18,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// VALIDATION: Rate must be 0.00–0.50 (0%–50%) — validated by UpdateGlobalCommissionRateCommandValidator.
 /// </summary>
 public sealed class UpdateGlobalCommissionRateCommandHandler
-    : ICommandHandler<UpdateGlobalCommissionRateCommand>
+    : IRequestHandler<UpdateGlobalCommissionRateCommand, Result>
 {
     private readonly IConnectPlatformSettingsRepository _settingsRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;

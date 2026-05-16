@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Commands.IdentityProvider;
 /// Handler for DeleteIdentityProviderCommand.
 /// </summary>
 public sealed class DeleteIdentityProviderCommandHandler
-    : ICommandHandler<DeleteIdentityProviderCommand>
+    : IRequestHandler<DeleteIdentityProviderCommand, Result>
 {
     private readonly IIdentityProviderRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;

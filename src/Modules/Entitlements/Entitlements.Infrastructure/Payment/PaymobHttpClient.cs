@@ -7,6 +7,7 @@ using Entitlements.Application.Abstractions;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Core.Application.Common;
 
 namespace Entitlements.Infrastructure.Payment;
 

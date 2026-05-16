@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -15,13 +14,13 @@ namespace Core.Application.Features.Email.Commands;
 /// <summary>
 /// Cancel a pending email — only emails with Pending status can be cancelled.
 /// </summary>
-public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>;
+public sealed record CancelEmailCommand(string EmailId) : IRequest<Result<bool>>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler
 // ═══════════════════════════════════════════════════════════
 
-public sealed class CancelEmailCommandHandler : ICommandHandler<CancelEmailCommand, bool>
+public sealed class CancelEmailCommandHandler : IRequestHandler<CancelEmailCommand, Result<bool>>
 {
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IUnitOfWork _unitOfWork;

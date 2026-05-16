@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries;
@@ -16,12 +15,12 @@ public sealed record GetTenantFeatureDefinitionsQuery(
     int PageSize = 20,
     string? Search = null,
     string? Category = null
-) : IQuery<PagedResult<TenantFeatureDefinitionListResponse>>;
+) : IRequest<Result<PagedResult<TenantFeatureDefinitionListResponse>>>;
 
 /// <summary>Get full feature definition detail by ID.</summary>
 public sealed record GetTenantFeatureDefinitionByIdQuery(string Id, string TenantId)
-    : IQuery<TenantFeatureDefinitionResponse>;
+    : IRequest<Result<TenantFeatureDefinitionResponse>>;
 
 /// <summary>Get all active feature definitions for dropdowns/pickers in plan builder.</summary>
 public sealed record GetActiveTenantFeatureDefinitionsQuery(string TenantId)
-    : IQuery<IReadOnlyList<TenantFeatureDefinitionListResponse>>;
+    : IRequest<Result<IReadOnlyList<TenantFeatureDefinitionListResponse>>>;

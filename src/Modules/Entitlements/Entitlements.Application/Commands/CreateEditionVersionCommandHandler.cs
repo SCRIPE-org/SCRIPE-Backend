@@ -4,13 +4,10 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands;
@@ -18,7 +15,7 @@ namespace Entitlements.Application.Commands;
 
 /// <summary>Handler for CreateEditionVersionCommand — creates a draft version with feature snapshot.</summary>
 public sealed class CreateEditionVersionCommandHandler
-    : ICommandHandler<CreateEditionVersionCommand, string>
+    : IRequestHandler<CreateEditionVersionCommand, Result<string>>
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;

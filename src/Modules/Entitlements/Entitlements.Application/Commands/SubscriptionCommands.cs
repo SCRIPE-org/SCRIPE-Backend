@@ -1,9 +1,9 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands;
 
@@ -23,7 +23,7 @@ public sealed record AssignEditionCommand(
     /// Default false — paid editions require checkout completion (GAP-03).
     /// </summary>
     bool SkipPayment = false
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
+) : IRequest<Result<string>>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string RequiredFeatureName => "Entitlements.Subscriptions.Enabled";
@@ -45,7 +45,7 @@ public sealed record ChangeEditionCommand(
     /// Default false — paid editions require checkout completion.
     /// </summary>
     bool SkipPayment = false
-) : ICommand, IInvalidatesCache, IWebhookEmitterDynamic
+) : IRequest<Result>, IInvalidatesCache, IWebhookEmitterDynamic
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     // Upgrade vs downgrade is determined by handler at runtime — default to "upgraded"
@@ -55,7 +55,7 @@ public sealed record ChangeEditionCommand(
 
 /// <summary>Renew (extend) the current subscription period.</summary>
 public sealed record RenewSubscriptionCommand(string TenantId, SubscriptionType NewType)
-    : ICommand,
+    : IRequest<Result>,
         IInvalidatesCache,
         IWebhookEmitter
 {
@@ -65,7 +65,7 @@ public sealed record RenewSubscriptionCommand(string TenantId, SubscriptionType 
 
 /// <summary>Convert a trial subscription into a real (paid) plan.</summary>
 public sealed record ConvertTrialCommand(string TenantId, SubscriptionType NewType)
-    : ICommand,
+    : IRequest<Result>,
         IInvalidatesCache,
         IWebhookEmitter
 {
@@ -80,7 +80,7 @@ public sealed record SuspendSubscriptionCommand(
     bool UseFallback = false,
     RefundType RefundType = RefundType.None,
     decimal? CustomRefundAmount = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter
+) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "tenant.suspended";
@@ -90,7 +90,7 @@ public sealed record SuspendSubscriptionCommand(
 public sealed record ResumeSubscriptionCommand(
     string TenantId,
     SubscriptionType? OverrideType = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter
+) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.activated";
@@ -103,21 +103,21 @@ public sealed record CancelSubscriptionCommand(
     bool UseFallback = false,
     RefundType RefundType = RefundType.None,
     decimal? CustomRefundAmount = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter
+) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.cancelled";
 }
 
 /// <summary>Revoke (cancel) a subscription by its ID.</summary>
-public sealed record RevokeSubscriptionCommand(string SubscriptionId) : ICommand, IInvalidatesCache, IWebhookEmitter
+public sealed record RevokeSubscriptionCommand(string SubscriptionId) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.revoked";
 }
 
 /// <summary>Re-sync tenant permissions from their current edition (data backfill).</summary>
-public sealed record ResyncTenantPermissionsCommand(string TenantId) : ICommand, IInvalidatesCache
+public sealed record ResyncTenantPermissionsCommand(string TenantId) : IRequest<Result>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Permissions:", "Features:"];
 }

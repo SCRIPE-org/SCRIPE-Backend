@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -15,7 +14,7 @@ namespace Identity.Application.Commands.Admin;
 /// Transfers the IsProtected flag from the current protected admin to the target admin.
 /// Automatically assigns the Tenant Super Admin role to the target admin to prevent Guardian Rule A-003 violations.
 /// </summary>
-public sealed class TransferProtectionCommandHandler : ICommandHandler<TransferProtectionCommand>
+public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferProtectionCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;

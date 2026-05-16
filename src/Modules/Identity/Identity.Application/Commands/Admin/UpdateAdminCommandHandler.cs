@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for UpdateAdminCommand
 /// </summary>
-public sealed class UpdateAdminCommandHandler : ICommandHandler<UpdateAdminCommand>
+public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;

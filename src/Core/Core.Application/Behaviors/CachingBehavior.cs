@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
+using Core.Application.Common;
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// NEXORA mediator pipeline behavior for automatic caching via ICacheService (Redis or InMemory).
+/// AstraFlow pipeline behavior for automatic caching via ICacheService (Redis or InMemory).
 /// - For ICacheable requests: Returns cached response or executes and caches.
 /// - For IInvalidatesCache requests: Executes and then invalidates specified cache keys/prefixes.
 /// </summary>

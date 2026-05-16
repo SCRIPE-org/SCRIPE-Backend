@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Queries;
 
@@ -9,4 +9,4 @@ namespace Entitlements.Application.Queries;
 /// Anonymous — no auth required. Used by tenant client apps (storefronts).
 /// </summary>
 public sealed record GetPublicTenantPlansQuery(string TenantCode)
-    : IQuery<PublicTenantPlansPageResponse>;
+    : IRequest<Result<PublicTenantPlansPageResponse>>;

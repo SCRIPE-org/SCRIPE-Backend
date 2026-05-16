@@ -6,7 +6,6 @@ using global::Identity.Application.Commands.OAuthApplication;
 using global::Identity.Application.DTOs.OAuthApplication;
 using global::Identity.Application.Queries.OAuthApplication;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

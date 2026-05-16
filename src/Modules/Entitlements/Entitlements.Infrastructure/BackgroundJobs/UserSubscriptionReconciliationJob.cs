@@ -5,7 +5,6 @@ using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Infrastructure.Persistence;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Handler for GetRecentChangesQuery - returns latest entity change events.
 /// </summary>
 public sealed class GetRecentChangesQueryHandler
-    : IQueryHandler<GetRecentChangesQuery, IReadOnlyList<AuditLogListResponse>>
+    : IRequestHandler<GetRecentChangesQuery, Result<IReadOnlyList<AuditLogListResponse>>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;

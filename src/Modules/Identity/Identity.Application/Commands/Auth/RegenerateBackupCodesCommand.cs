@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -16,13 +15,13 @@ namespace Identity.Application.Commands.Auth;
 /// Returns the new set of plain-text backup codes.
 /// </summary>
 public sealed record RegenerateBackupCodesCommand(Guid AdminId, string TwoFactorCode)
-    : ICommand<IReadOnlyList<string>>;
+    : IRequest<Result<IReadOnlyList<string>>>;
 
 /// <summary>
 /// Handler for RegenerateBackupCodesCommand
 /// </summary>
 public sealed class RegenerateBackupCodesCommandHandler
-    : ICommandHandler<RegenerateBackupCodesCommand, IReadOnlyList<string>>
+    : IRequestHandler<RegenerateBackupCodesCommand, Result<IReadOnlyList<string>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;

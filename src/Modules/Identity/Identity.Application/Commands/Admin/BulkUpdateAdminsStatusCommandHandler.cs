@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -9,7 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Admin;
 
 public sealed class BulkUpdateAdminsStatusCommandHandler
-    : ICommandHandler<BulkUpdateAdminsStatusCommand, int>
+    : IRequestHandler<BulkUpdateAdminsStatusCommand, Result<int>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IAuditService _auditService;

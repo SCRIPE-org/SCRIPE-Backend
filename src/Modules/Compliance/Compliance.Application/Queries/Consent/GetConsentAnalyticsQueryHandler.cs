@@ -1,12 +1,13 @@
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
 public class GetConsentAnalyticsQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IConsentPurposeRepository purposeRepo
-) : IQueryHandler<GetConsentAnalyticsQuery, ConsentAnalyticsResponse>
+) : IRequestHandler<GetConsentAnalyticsQuery, Result<ConsentAnalyticsResponse>>
 {
     public async Task<Result<ConsentAnalyticsResponse>> Handle(
         GetConsentAnalyticsQuery request, CancellationToken ct)

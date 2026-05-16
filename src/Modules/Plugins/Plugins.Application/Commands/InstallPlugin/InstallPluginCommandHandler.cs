@@ -1,7 +1,7 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Events;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.InstallPlugin;
 
@@ -10,7 +10,7 @@ public class InstallPluginCommandHandler(
     IPluginVersionRepository versionRepo,
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<InstallPluginCommand, Guid>
+) : IRequestHandler<InstallPluginCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(InstallPluginCommand request, CancellationToken ct)
     {

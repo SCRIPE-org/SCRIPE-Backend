@@ -1,5 +1,6 @@
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Abstractions;
 

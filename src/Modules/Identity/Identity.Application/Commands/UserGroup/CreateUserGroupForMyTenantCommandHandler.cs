@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Identity.Application.Commands.UserGroup;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 public sealed class CreateUserGroupForMyTenantCommandHandler
-    : ICommandHandler<CreateUserGroupForMyTenantCommand, string>
+    : IRequestHandler<CreateUserGroupForMyTenantCommand, Result<string>>
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdentityUnitOfWork _unitOfWork;

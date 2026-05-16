@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -12,7 +11,7 @@ namespace Entitlements.Application.Commands;
 
 
 /// <summary>Handler for SetEditionFeatureCommand.</summary>
-public sealed class SetEditionFeatureCommandHandler : ICommandHandler<SetEditionFeatureCommand>
+public sealed class SetEditionFeatureCommandHandler : IRequestHandler<SetEditionFeatureCommand, Result>
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IFeatureRepository _featureRepo;

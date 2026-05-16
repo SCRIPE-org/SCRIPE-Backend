@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -9,7 +9,7 @@ public sealed record BulkDeleteAdminsCommand(
     string? Search = null,
     bool? IsActive = null,
     IEnumerable<Guid>? Ids = null
-) : ICommand<int>, IRequireFeature
+) : IRequest<Result<int>>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.BulkOperations.Enabled";
 }

@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -14,7 +13,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Handler for RevokeAllSessionsCommand
 /// </summary>
-public sealed class RevokeAllSessionsCommandHandler : ICommandHandler<RevokeAllSessionsCommand, int>
+public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllSessionsCommand, Result<int>>
 {
     private readonly IRefreshTokenRepository _tokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;

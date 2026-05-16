@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -17,7 +16,7 @@ namespace Entitlements.Application.Queries;
 /// No encrypted IDs, no audit fields, no subscriber counts.
 /// </summary>
 public sealed class GetPublicTenantPlansQueryHandler
-    : IQueryHandler<GetPublicTenantPlansQuery, PublicTenantPlansPageResponse>
+    : IRequestHandler<GetPublicTenantPlansQuery, Result<PublicTenantPlansPageResponse>>
 {
     private readonly ITenantPlanRepository _plans;
     private readonly ITenantInfoResolver _tenantInfo;

@@ -5,7 +5,6 @@ using Identity.Application.DTOs.Role;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Role;
 
@@ -14,7 +13,7 @@ public class BulkDeleteAllRolesCommandHandler(
     ICurrentUser currentUser,
     IFeatureChecker featureChecker,
     ILocalizer localizer
-) : ICommandHandler<BulkDeleteAllRolesCommand, int>
+) : IRequestHandler<BulkDeleteAllRolesCommand, Result<int>>
 {
     public async Task<Result<int>> Handle(
         BulkDeleteAllRolesCommand request,

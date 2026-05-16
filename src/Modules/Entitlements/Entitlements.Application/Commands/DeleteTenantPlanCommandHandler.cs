@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Entitlements.Application.Commands;
 // DELETE TENANT PLAN
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-public sealed class DeleteTenantPlanCommandHandler : ICommandHandler<DeleteTenantPlanCommand>
+public sealed class DeleteTenantPlanCommandHandler : IRequestHandler<DeleteTenantPlanCommand, Result>
 {
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;

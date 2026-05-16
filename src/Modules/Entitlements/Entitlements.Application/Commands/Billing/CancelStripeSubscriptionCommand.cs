@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -11,4 +11,4 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record CancelStripeSubscriptionCommand(
     string TenantId,
     bool Immediately
-) : ICommand;
+) : IRequest<Result>;

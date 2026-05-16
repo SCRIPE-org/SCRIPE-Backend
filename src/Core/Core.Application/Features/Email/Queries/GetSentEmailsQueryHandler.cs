@@ -1,14 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 
 namespace Core.Application.Features.Email.Queries;
 
 public sealed class GetSentEmailsQueryHandler
-    : IQueryHandler<GetSentEmailsQuery, PagedResult<SentEmailResponse>>
+    : IRequestHandler<GetSentEmailsQuery, Result<PagedResult<SentEmailResponse>>>
 {
     private readonly ISentEmailLogRepository _repo;
     private readonly IIdEncryptionService _idEncryption;

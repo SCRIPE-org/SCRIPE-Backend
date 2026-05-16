@@ -3,13 +3,14 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Regulations;
 
 public class GetRegulationByIdQueryHandler(
     IRegulationProfileRepository regulationRepo,
     IConsentPurposeRepository purposeRepo,
     IIdEncryptionService enc
-) : IQueryHandler<GetRegulationByIdQuery, RegulationProfileResponse>
+) : IRequestHandler<GetRegulationByIdQuery, Result<RegulationProfileResponse>>
 {
     public async Task<Result<RegulationProfileResponse>> Handle(
         GetRegulationByIdQuery request, CancellationToken ct)

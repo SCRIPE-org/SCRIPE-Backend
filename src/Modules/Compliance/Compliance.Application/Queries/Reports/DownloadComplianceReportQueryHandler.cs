@@ -5,6 +5,7 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Reports;
 
 /// <summary>
@@ -13,7 +14,7 @@ namespace Compliance.Application.Queries.Reports;
 /// </summary>
 public class DownloadComplianceReportQueryHandler(
     IComplianceReportRepository reportRepo
-) : IQueryHandler<DownloadComplianceReportQuery, ReportFileDownload>
+) : IRequestHandler<DownloadComplianceReportQuery, Result<ReportFileDownload>>
 {
     public async Task<Result<ReportFileDownload>> Handle(
         DownloadComplianceReportQuery request, CancellationToken ct)

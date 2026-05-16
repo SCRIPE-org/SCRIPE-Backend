@@ -9,7 +9,6 @@ using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Admin;
 using global::Identity.Application.Queries.Auth;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;

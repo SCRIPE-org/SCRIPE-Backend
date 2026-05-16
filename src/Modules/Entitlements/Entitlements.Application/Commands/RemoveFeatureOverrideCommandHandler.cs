@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
@@ -13,7 +12,7 @@ namespace Entitlements.Application.Commands;
 
 /// <summary>Handler for RemoveFeatureOverrideCommand.</summary>
 public sealed class RemoveFeatureOverrideCommandHandler
-    : ICommandHandler<RemoveFeatureOverrideCommand>
+    : IRequestHandler<RemoveFeatureOverrideCommand, Result>
 {
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IIdEncryptionService _idEncryption;

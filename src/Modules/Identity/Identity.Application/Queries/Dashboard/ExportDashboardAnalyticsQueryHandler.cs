@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 
 namespace Identity.Application.Queries.Dashboard;
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Handler for ExportDashboardAnalyticsQuery — focuses on login activity, event distribution, and user analytics.
 /// </summary>
 public sealed class ExportDashboardAnalyticsQueryHandler
-    : IQueryHandler<ExportDashboardAnalyticsQuery, ExportResult>
+    : IRequestHandler<ExportDashboardAnalyticsQuery, Result<ExportResult>>
 {
     private readonly IAuditLogRepository _repo;
     private readonly IDataScopeService _dataScopeService;

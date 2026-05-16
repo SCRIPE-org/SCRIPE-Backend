@@ -4,7 +4,6 @@ using Core.Application.Localization;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.UserGroup;
 
@@ -14,7 +13,7 @@ public class BulkDeleteUserGroupsCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer
-) : ICommandHandler<BulkDeleteUserGroupsCommand, int>
+) : IRequestHandler<BulkDeleteUserGroupsCommand, Result<int>>
 {
     public async Task<Result<int>> Handle(
         BulkDeleteUserGroupsCommand request,
@@ -56,7 +55,7 @@ public class BulkUpdateUserGroupsStatusCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer
-) : ICommandHandler<BulkUpdateUserGroupsStatusCommand, int>
+) : IRequestHandler<BulkUpdateUserGroupsStatusCommand, Result<int>>
 {
     public async Task<Result<int>> Handle(
         BulkUpdateUserGroupsStatusCommand request,

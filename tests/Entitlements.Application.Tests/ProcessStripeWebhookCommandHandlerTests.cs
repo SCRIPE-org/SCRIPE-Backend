@@ -9,7 +9,6 @@ using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using FluentAssertions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;

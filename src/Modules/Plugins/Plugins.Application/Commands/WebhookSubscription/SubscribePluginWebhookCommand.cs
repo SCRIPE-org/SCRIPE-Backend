@@ -1,4 +1,4 @@
-using Core.Application.Cqrs;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -7,4 +7,4 @@ public record SubscribePluginWebhookCommand(
     Guid TenantId,
     string EventType,
     string CallbackUrl
-) : ICommand<Guid>;
+) : IRequest<Result<Guid>>;

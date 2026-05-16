@@ -2,13 +2,14 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Regulations;
 
 public class GetRegulationsQueryHandler(
     IRegulationProfileRepository regulationRepo,
     IConsentPurposeRepository purposeRepo,
     IIdEncryptionService enc
-) : IQueryHandler<GetRegulationsQuery, List<RegulationProfileResponse>>
+) : IRequestHandler<GetRegulationsQuery, Result<List<RegulationProfileResponse>>>
 {
     public async Task<Result<List<RegulationProfileResponse>>> Handle(
         GetRegulationsQuery request, CancellationToken ct)

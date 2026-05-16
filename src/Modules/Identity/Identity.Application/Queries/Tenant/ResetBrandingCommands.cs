@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -24,4 +24,4 @@ public enum ResetType
 ///   GlobalDefault — copy system defaults → draft (tenant admin only)
 ///   FactoryDefault — copy nexora-default theme → draft (system admin only)
 /// </summary>
-public sealed record ResetBrandingToDefaultCommand(ResetType Type) : ICommand;
+public sealed record ResetBrandingToDefaultCommand(ResetType Type) : IRequest<Result>;

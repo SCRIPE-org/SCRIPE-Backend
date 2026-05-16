@@ -3,7 +3,6 @@ using Core.Application.Behaviors;
 using Core.Application.Common;
 using FluentAssertions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 

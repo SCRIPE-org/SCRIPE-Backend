@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -40,7 +39,7 @@ namespace Identity.Application.Commands.Auth;
 ///         The frontend then shows the workspace picker; the user selects one and calls login again
 ///         with the chosen encrypted tenantId — that hits Case A above.
 /// </summary>
-public sealed class AdminLoginCommandHandler : ICommandHandler<AdminLoginCommand, TokenResponse>
+public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand, Result<TokenResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;

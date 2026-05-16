@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -13,7 +12,7 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>Handler for GetTenantOverridesQuery.</summary>
 public sealed class GetTenantOverridesQueryHandler
-    : IQueryHandler<GetTenantOverridesQuery, List<FeatureOverrideResponse>>
+    : IRequestHandler<GetTenantOverridesQuery, Result<List<FeatureOverrideResponse>>>
 {
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IIdEncryptionService _idEncryption;

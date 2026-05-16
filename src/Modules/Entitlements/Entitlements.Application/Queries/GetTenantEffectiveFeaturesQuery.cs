@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Queries;
 
@@ -9,4 +9,4 @@ namespace Entitlements.Application.Queries;
 /// Resolves: Feature catalog → EditionFeature values → TenantFeatureOverride layering.
 /// </summary>
 public sealed record GetTenantEffectiveFeaturesQuery(string? TenantId = null)
-    : IQuery<List<TenantEffectiveFeatureResponse>>;
+    : IRequest<Result<List<TenantEffectiveFeatureResponse>>>;

@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -16,7 +15,7 @@ namespace Identity.Application.Queries.Menu;
 /// frontend does not need a separate /overrides/my call.
 /// </summary>
 public sealed class GetAllMenuItemsQueryHandler
-    : IQueryHandler<GetAllMenuItemsQuery, IReadOnlyList<MenuItemResponse>>
+    : IRequestHandler<GetAllMenuItemsQuery, Result<IReadOnlyList<MenuItemResponse>>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ITenantMenuOverrideRepository _overrideRepository;

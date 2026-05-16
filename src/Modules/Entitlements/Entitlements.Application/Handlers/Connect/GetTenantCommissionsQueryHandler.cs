@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -13,7 +12,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// Returns paginated commissions for a specific tenant.
 /// </summary>
 public sealed class GetTenantCommissionsQueryHandler
-    : IQueryHandler<GetTenantCommissionsQuery, PagedResult<CommissionResponse>>
+    : IRequestHandler<GetTenantCommissionsQuery, Result<PagedResult<CommissionResponse>>>
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -79,7 +78,7 @@ public sealed class GetTenantCommissionsQueryHandler
 /// Returns paginated commissions across all tenants (platform admin).
 /// </summary>
 public sealed class GetAllCommissionsQueryHandler
-    : IQueryHandler<GetAllCommissionsQuery, PagedResult<CommissionResponse>>
+    : IRequestHandler<GetAllCommissionsQuery, Result<PagedResult<CommissionResponse>>>
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IIdEncryptionService _idEncryption;

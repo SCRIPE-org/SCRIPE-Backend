@@ -3,7 +3,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -17,7 +16,7 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// Generates client credentials and creates an OAuth application synchronized with OpenIddict.
 /// </summary>
 public sealed class CreateOAuthApplicationCommandHandler
-    : ICommandHandler<CreateOAuthApplicationCommand, CreateOAuthApplicationResult>
+    : IRequestHandler<CreateOAuthApplicationCommand, Result<CreateOAuthApplicationResult>>
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IIdEncryptionService _idEncryption;

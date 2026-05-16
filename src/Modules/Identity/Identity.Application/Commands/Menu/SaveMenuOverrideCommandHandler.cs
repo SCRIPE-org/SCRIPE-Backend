@@ -3,14 +3,13 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
-public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOverrideCommand, Guid>
+public sealed class SaveMenuOverrideCommandHandler : IRequestHandler<SaveMenuOverrideCommand, Result<Guid>>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly IMenuItemRepository _menuItemRepository;

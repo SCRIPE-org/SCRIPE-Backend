@@ -1,11 +1,10 @@
 using Core.Domain.Events;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Core.Application.Events;
 
 /// <summary>
-/// Wrapper to publish domain events via the NEXORA mediator.
+/// Wrapper to publish domain events via the AstraFlow.
 /// </summary>
 public class DomainEventNotification<TEvent> : INotification where TEvent : IDomainEvent
 {

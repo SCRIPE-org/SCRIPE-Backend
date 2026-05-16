@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -9,4 +9,4 @@ namespace Identity.Application.Commands.Admin;
 /// Reads the ImpersonatorAdminId from the current refresh token to restore the original admin.
 /// Client IP and DeviceInfo are auto-populated from ICurrentUser (HttpContext).
 /// </summary>
-public sealed record StopImpersonationCommand(string RefreshToken) : ICommand<TokenResponse>;
+public sealed record StopImpersonationCommand(string RefreshToken) : IRequest<Result<TokenResponse>>;

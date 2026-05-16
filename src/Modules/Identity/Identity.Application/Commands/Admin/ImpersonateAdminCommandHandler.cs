@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -19,7 +18,7 @@ namespace Identity.Application.Commands.Admin;
 /// survive page reloads.
 /// </summary>
 public sealed class ImpersonateAdminCommandHandler
-    : ICommandHandler<ImpersonateAdminCommand, TokenResponse>
+    : IRequestHandler<ImpersonateAdminCommand, Result<TokenResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;

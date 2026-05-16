@@ -4,11 +4,10 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Auth;
 
-public class ConfirmUser2FACommandHandler : ICommandHandler<ConfirmUser2FACommand, bool>
+public class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FACommand, Result<bool>>
 {
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;

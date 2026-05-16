@@ -2,7 +2,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -20,7 +19,7 @@ namespace Identity.Application.Queries.Theme;
 /// All business rules enforced server-side.
 /// </summary>
 public sealed class CreateThemeCommandHandler
-    : ICommandHandler<CreateThemeCommand, ThemeDetailDto>
+    : IRequestHandler<CreateThemeCommand, Result<ThemeDetailDto>>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;

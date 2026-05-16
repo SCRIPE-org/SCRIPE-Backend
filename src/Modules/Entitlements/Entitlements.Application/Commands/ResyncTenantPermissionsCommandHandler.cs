@@ -3,13 +3,10 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands;
@@ -20,7 +17,7 @@ namespace Entitlements.Application.Commands;
 /// Used for data backfill on older tenants that were created before the permission sync fix.
 /// </summary>
 public sealed class ResyncTenantPermissionsCommandHandler
-    : ICommandHandler<ResyncTenantPermissionsCommand>
+    : IRequestHandler<ResyncTenantPermissionsCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;

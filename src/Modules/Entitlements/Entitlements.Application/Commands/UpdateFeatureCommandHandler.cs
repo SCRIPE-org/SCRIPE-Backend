@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -13,7 +12,7 @@ namespace Entitlements.Application.Commands;
 /// <summary>
 /// Handler for UpdateFeatureCommand
 /// </summary>
-public sealed class UpdateFeatureCommandHandler : ICommandHandler<UpdateFeatureCommand>
+public sealed class UpdateFeatureCommandHandler : IRequestHandler<UpdateFeatureCommand, Result>
 {
     private readonly IFeatureRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

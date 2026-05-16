@@ -1,7 +1,7 @@
 using System.Text;
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -9,7 +9,7 @@ public class SetPluginDataCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<SetPluginDataCommand>
+) : IRequestHandler<SetPluginDataCommand, Result>
 {
     public async Task<Result> Handle(SetPluginDataCommand request, CancellationToken ct)
     {

@@ -3,13 +3,12 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using OpenIddict.Abstractions;
 
 namespace Identity.Application.Queries.GetOidcProfileClaims;
 
 public record GetOidcProfileClaimsQuery(Guid UserId, bool IsAdmin, IEnumerable<string> Scopes)
-    : IQuery<OidcProfileDto>;
+    : IRequest<Result<OidcProfileDto>>;
 
 public record OidcProfileDto(
     string? Email,
@@ -21,7 +20,7 @@ public record OidcProfileDto(
 );
 
 public class GetOidcProfileClaimsQueryHandler
-    : IQueryHandler<GetOidcProfileClaimsQuery, OidcProfileDto>
+    : IRequestHandler<GetOidcProfileClaimsQuery, Result<OidcProfileDto>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IAdminRepository _adminRepository;

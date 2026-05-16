@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
@@ -13,7 +12,7 @@ namespace Entitlements.Application.Commands;
 /// Handles removal of a feature value from an edition.
 /// </summary>
 public sealed class RemoveEditionFeatureCommandHandler
-    : ICommandHandler<RemoveEditionFeatureCommand>
+    : IRequestHandler<RemoveEditionFeatureCommand, Result>
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IFeatureRepository _featureRepo;

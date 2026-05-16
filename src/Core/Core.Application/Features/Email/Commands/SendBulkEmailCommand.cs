@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -27,7 +26,7 @@ public sealed record SendBulkEmailCommand(
     List<string>? Cc = null,
     List<string>? Bcc = null,
     string? SignatureHtml = null
-) : ICommand<List<string>>, IRequireFeature
+) : IRequest<Result<List<string>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.BulkEmails.Enabled";
 }
@@ -37,7 +36,7 @@ public sealed record SendBulkEmailCommand(
 // ═══════════════════════════════════════════════════════════
 
 public sealed class SendBulkEmailCommandHandler
-    : ICommandHandler<SendBulkEmailCommand, List<string>>
+    : IRequestHandler<SendBulkEmailCommand, Result<List<string>>>
 {
     private readonly ITemplateRenderer _templateRenderer;
     private readonly ISentEmailLogRepository _logRepo;

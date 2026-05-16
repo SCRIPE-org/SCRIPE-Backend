@@ -4,6 +4,7 @@ using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 

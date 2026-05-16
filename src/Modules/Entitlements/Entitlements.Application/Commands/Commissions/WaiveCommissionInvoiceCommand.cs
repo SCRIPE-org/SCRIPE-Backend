@@ -1,17 +1,14 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Entitlements.Application.Commands;
 
-public record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand;
+public record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : IRequest<Result>;
 
-public class WaiveCommissionInvoiceCommandHandler : ICommandHandler<WaiveCommissionInvoiceCommand>
+public class WaiveCommissionInvoiceCommandHandler : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
 {
     private readonly ICommissionInvoiceRepository _repository;
     private readonly ICommissionLedgerRepository _ledgerRepo;

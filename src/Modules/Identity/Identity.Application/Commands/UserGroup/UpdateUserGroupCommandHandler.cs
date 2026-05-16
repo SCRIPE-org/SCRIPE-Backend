@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -14,7 +13,7 @@ namespace Identity.Application.Commands.UserGroup;
 // UPDATE
 // ═══════════════════════════════════════════════════════════════
 
-public sealed class UpdateUserGroupCommandHandler : ICommandHandler<UpdateUserGroupCommand>
+public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdentityUnitOfWork _unitOfWork;

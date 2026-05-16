@@ -1,12 +1,13 @@
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 
+using Core.Application.Common;
 namespace Compliance.Application.Commands.Dsr;
 
 public class ConfirmErasureCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IComplianceUnitOfWork uow
-) : ICommandHandler<ConfirmErasureCommand>
+) : IRequestHandler<ConfirmErasureCommand, Result>
 {
     public async Task<Result> Handle(ConfirmErasureCommand request, CancellationToken ct)
     {

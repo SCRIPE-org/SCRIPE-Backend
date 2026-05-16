@@ -2,13 +2,14 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Retention;
 
 public class GetRetentionExecutionsQueryHandler(
     IRetentionPolicyRepository policyRepo,
     IRetentionExecutionRepository executionRepo,
     IIdEncryptionService enc
-) : IQueryHandler<GetRetentionExecutionsQuery, List<RetentionExecutionResponse>>
+) : IRequestHandler<GetRetentionExecutionsQuery, Result<List<RetentionExecutionResponse>>>
 {
     public async Task<Result<List<RetentionExecutionResponse>>> Handle(
         GetRetentionExecutionsQuery request, CancellationToken ct)

@@ -4,9 +4,9 @@ using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
+using Core.Application.Common;
 namespace Entitlements.Application.EventHandlers;
 
 /// <summary>

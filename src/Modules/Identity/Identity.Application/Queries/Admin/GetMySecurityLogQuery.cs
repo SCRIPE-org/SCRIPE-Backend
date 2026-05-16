@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Queries.Admin;
@@ -11,14 +10,14 @@ namespace Identity.Application.Queries.Admin;
 /// Returns recent security-relevant events (login, password change, 2FA, session revocation).
 /// </summary>
 public sealed record GetMySecurityLogQuery(Guid AdminId, int PageSize = 50, int Page = 1)
-    : IQuery<IReadOnlyList<SecurityLogEntry>>;
+    : IRequest<Result<IReadOnlyList<SecurityLogEntry>>>;
 
 /// <summary>
 /// Handler for GetMySecurityLogQuery.
 /// Reads from AuditLog filtered by the admin's ID.
 /// </summary>
 public sealed class GetMySecurityLogQueryHandler
-    : IQueryHandler<GetMySecurityLogQuery, IReadOnlyList<SecurityLogEntry>>
+    : IRequestHandler<GetMySecurityLogQuery, Result<IReadOnlyList<SecurityLogEntry>>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
 

@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Compliance.Application.Commands.DataInventory;
 
@@ -12,4 +14,4 @@ public record UpdateDataInventoryCommand(
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
-) : ICommand;
+) : IRequest<Result>;

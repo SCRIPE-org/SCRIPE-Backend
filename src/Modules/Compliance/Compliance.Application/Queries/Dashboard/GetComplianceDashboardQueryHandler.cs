@@ -3,6 +3,7 @@ using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Dashboard;
 
 public class GetComplianceDashboardQueryHandler(
@@ -10,7 +11,7 @@ public class GetComplianceDashboardQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IRegulationProfileRepository regulationRepo,
     IIdEncryptionService enc
-) : IQueryHandler<GetComplianceDashboardQuery, ComplianceDashboardResponse>
+) : IRequestHandler<GetComplianceDashboardQuery, Result<ComplianceDashboardResponse>>
 {
     public async Task<Result<ComplianceDashboardResponse>> Handle(
         GetComplianceDashboardQuery request, CancellationToken ct)

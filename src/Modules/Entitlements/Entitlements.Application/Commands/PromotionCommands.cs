@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
+using Core.Application.Common;
 namespace Entitlements.Application.Commands;
 
 /// <summary>Create a new promotion for an edition.</summary>
@@ -20,7 +20,7 @@ public sealed record CreateEditionPromotionCommand(
     DateTime? ValidUntil,
     int? MaxRedemptions,
     bool FirstTimeOnly
-) : ICommand<string>, IWebhookEmitter
+) : IRequest<Result<string>>, IWebhookEmitter
 {
     public string WebhookEventType => "promotion.created";
 }
@@ -33,20 +33,20 @@ public sealed record UpdateEditionPromotionCommand(
     bool? IsActive,
     DateTime? ValidUntil,
     int? MaxRedemptions
-) : ICommand, IWebhookEmitter
+) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "promotion.updated";
 }
 
 /// <summary>Delete a promotion (soft delete).</summary>
-public sealed record DeleteEditionPromotionCommand(string PromotionId) : ICommand, IWebhookEmitter
+public sealed record DeleteEditionPromotionCommand(string PromotionId) : IRequest<Result>, IWebhookEmitter
 {
     public string WebhookEventType => "promotion.deleted";
 }
 
 /// <summary>Validate a promo code for an edition (check existence, validity, limits).</summary>
 public sealed record ValidatePromoCodeCommand(string EditionId, string PromoCode)
-    : ICommand<PromoCodeValidationResult>;
+    : IRequest<Result<PromoCodeValidationResult>>;
 
 /// <summary>Result of promo code validation.</summary>
 public sealed record PromoCodeValidationResult(

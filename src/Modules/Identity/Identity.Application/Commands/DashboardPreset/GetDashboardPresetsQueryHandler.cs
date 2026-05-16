@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.DashboardPreset;
 
 
 public sealed class GetDashboardPresetsQueryHandler
-    : IQueryHandler<GetDashboardPresetsQuery, List<DashboardPresetListResponse>>
+    : IRequestHandler<GetDashboardPresetsQuery, Result<List<DashboardPresetListResponse>>>
 {
     private readonly ICustomizationRepository _customizationRepo;
     private readonly IIdEncryptionService _idEncryption;

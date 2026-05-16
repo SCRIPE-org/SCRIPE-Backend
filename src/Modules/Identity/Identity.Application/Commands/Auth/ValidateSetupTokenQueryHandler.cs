@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Commands.Auth;
 /// Validates a setup token and returns basic info for the setup form.
 /// Public endpoint — no auth required.
 /// </summary>
-public sealed class ValidateSetupTokenQueryHandler : IQueryHandler<ValidateSetupTokenQuery, SetupTokenInfo>
+public sealed class ValidateSetupTokenQueryHandler : IRequestHandler<ValidateSetupTokenQuery, Result<SetupTokenInfo>>
 {
     private readonly IAdminRepository _adminRepository;
 

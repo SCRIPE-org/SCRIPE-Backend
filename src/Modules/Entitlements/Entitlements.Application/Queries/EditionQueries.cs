@@ -1,7 +1,6 @@
 using Core.Application.Caching;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries;
@@ -13,10 +12,10 @@ public sealed record GetEditionsQuery(
     string? Search = null,
     bool IncludeRetired = false,
     Guid? VisibleToTenantId = null
-) : IQuery<PagedResult<EditionListResponse>>;
+) : IRequest<Result<PagedResult<EditionListResponse>>>;
 
 /// <summary>Get edition details with feature values.</summary>
-public sealed record GetEditionByIdQuery(string Id) : IQuery<EditionResponse>, ICacheable
+public sealed record GetEditionByIdQuery(string Id) : IRequest<Result<EditionResponse>>, ICacheable
 {
     public string CacheKey => $"Editions:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

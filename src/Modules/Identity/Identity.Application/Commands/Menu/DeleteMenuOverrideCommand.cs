@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Menu;
 /// Invalidates the MenuItems cache so the tree re-fetches fresh data.
 /// </summary>
 public sealed record DeleteMenuOverrideCommand(Guid Id)
-    : ICommand,
+    : IRequest<Result>,
         IInvalidatesCache,
         IRequireFeature
 {

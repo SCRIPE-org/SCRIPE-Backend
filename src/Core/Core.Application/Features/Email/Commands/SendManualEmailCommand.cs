@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -67,7 +66,7 @@ public sealed record SendManualEmailCommand(
     /// Falls back to the current user's language if not provided.
     /// </summary>
     string? TemplateLanguage = null
-) : ICommand<string>, IRequireFeature
+) : IRequest<Result<string>>, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.ManualEmails.Enabled";
 }
@@ -76,7 +75,7 @@ public sealed record SendManualEmailCommand(
 // Handler
 // ═══════════════════════════════════════════════════════════
 
-public sealed class SendManualEmailCommandHandler : ICommandHandler<SendManualEmailCommand, string>
+public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEmailCommand, Result<string>>
 {
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITemplateRenderer _templateRenderer;

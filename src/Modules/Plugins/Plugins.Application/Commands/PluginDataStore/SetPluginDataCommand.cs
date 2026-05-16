@@ -1,4 +1,4 @@
-using Core.Application.Cqrs;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -8,4 +8,4 @@ public record SetPluginDataCommand(
     string Namespace,
     string Key,
     string ValueJson
-) : ICommand;
+) : IRequest<Result>;

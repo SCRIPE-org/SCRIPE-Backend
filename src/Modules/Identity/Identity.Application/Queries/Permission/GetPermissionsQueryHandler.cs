@@ -1,7 +1,6 @@
 using AstraFlow.Mapper;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +10,7 @@ namespace Identity.Application.Queries.Permission;
 /// Handler for GetPermissionsQuery
 /// </summary>
 public sealed class GetPermissionsQueryHandler
-    : IQueryHandler<GetPermissionsQuery, List<PermissionResponse>>
+    : IRequestHandler<GetPermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly IMapper _mapper;

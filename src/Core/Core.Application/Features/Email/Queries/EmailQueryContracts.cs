@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 
@@ -47,12 +46,12 @@ public sealed record GetSentEmailsQuery(
     string? Status = null,
     DateTime? FromDate = null,
     DateTime? ToDate = null
-) : IQuery<PagedResult<SentEmailResponse>>;
+) : IRequest<Result<PagedResult<SentEmailResponse>>>;
 
 /// <summary>
 /// Get a single sent email by ID
 /// </summary>
-public sealed record GetSentEmailByIdQuery(string Id) : IQuery<SentEmailResponse>;
+public sealed record GetSentEmailByIdQuery(string Id) : IRequest<Result<SentEmailResponse>>;
 
 // ═══════════════════════════════════════════════════════════
 // Shared Mapper

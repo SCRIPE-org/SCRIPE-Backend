@@ -10,7 +10,6 @@ using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.Queries.Role;
 using global::Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

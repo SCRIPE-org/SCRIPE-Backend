@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
 using Entitlements.Application.Queries;
@@ -25,7 +24,7 @@ namespace Entitlements.Application.Handlers.Connect;
 ///   5. Save and return updated response
 /// </summary>
 public sealed class SyncMyAccountCommandHandler
-    : ICommandHandler<SyncMyAccountCommand, ConnectAccountResponse>
+    : IRequestHandler<SyncMyAccountCommand, Result<ConnectAccountResponse>>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IStripeConnectService _connectService;

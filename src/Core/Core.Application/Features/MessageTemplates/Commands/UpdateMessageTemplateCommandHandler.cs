@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Scriban;
@@ -10,7 +9,7 @@ namespace Core.Application.Features.MessageTemplates.Commands;
 
 
 public sealed class UpdateMessageTemplateCommandHandler
-    : ICommandHandler<UpdateMessageTemplateCommand>
+    : IRequestHandler<UpdateMessageTemplateCommand, Result>
 {
     private readonly IMessageTemplateRepository _repo;
     private readonly IUnitOfWork _unitOfWork;

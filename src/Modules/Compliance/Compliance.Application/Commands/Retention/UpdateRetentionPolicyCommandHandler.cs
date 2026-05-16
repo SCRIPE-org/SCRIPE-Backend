@@ -1,11 +1,12 @@
 using Compliance.Domain.Interfaces;
+using AstraFlow.Mediator;
 
 namespace Compliance.Application.Commands.Retention;
 
 public class UpdateRetentionPolicyCommandHandler(
     IRetentionPolicyRepository policyRepo,
     IComplianceUnitOfWork uow
-) : ICommandHandler<UpdateRetentionPolicyCommand>
+) : IRequestHandler<UpdateRetentionPolicyCommand, Result>
 {
     public async Task<Result> Handle(UpdateRetentionPolicyCommand request, CancellationToken ct)
     {

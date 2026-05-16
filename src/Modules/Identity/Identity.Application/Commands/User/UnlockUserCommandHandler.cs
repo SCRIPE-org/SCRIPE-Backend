@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Commands.User;
 /// <summary>
 /// Handler for UnlockUserCommand
 /// </summary>
-public sealed class UnlockUserCommandHandler : ICommandHandler<UnlockUserCommand>
+public sealed class UnlockUserCommandHandler : IRequestHandler<UnlockUserCommand, Result>
 {
     private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;

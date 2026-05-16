@@ -13,7 +13,6 @@ using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Tenant;
 using global::Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 

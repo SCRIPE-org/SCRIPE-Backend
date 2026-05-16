@@ -1,12 +1,11 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Common;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Billing;
 
-public class RemoveTenantGatewayCommandHandler : ICommandHandler<RemoveTenantGatewayCommand>
+public class RemoveTenantGatewayCommandHandler : IRequestHandler<RemoveTenantGatewayCommand, Result>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
     private readonly IEntitlementsUnitOfWork _uow;

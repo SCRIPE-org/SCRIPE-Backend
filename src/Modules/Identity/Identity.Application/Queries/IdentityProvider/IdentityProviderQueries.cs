@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.IdentityProvider;
 
 namespace Identity.Application.Queries.IdentityProvider;
@@ -13,9 +12,9 @@ public sealed record GetIdentityProvidersQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IQuery<PagedResult<IdentityProviderListResponse>>;
+) : IRequest<Result<PagedResult<IdentityProviderListResponse>>>;
 
 /// <summary>
 /// Get identity provider by encrypted ID.
 /// </summary>
-public sealed record GetIdentityProviderByIdQuery(string Id) : IQuery<IdentityProviderResponse>;
+public sealed record GetIdentityProviderByIdQuery(string Id) : IRequest<Result<IdentityProviderResponse>>;

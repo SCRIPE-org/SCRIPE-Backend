@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>Handler for GetAllSubscriptionsQuery — returns all active subscriptions across all tenants.</summary>
 public sealed class GetAllSubscriptionsQueryHandler
-    : IQueryHandler<GetAllSubscriptionsQuery, List<GlobalSubscriptionItem>>
+    : IRequestHandler<GetAllSubscriptionsQuery, Result<List<GlobalSubscriptionItem>>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;

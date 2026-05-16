@@ -1,6 +1,6 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -8,7 +8,7 @@ public class DeletePluginDataCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<DeletePluginDataCommand>
+) : IRequestHandler<DeletePluginDataCommand, Result>
 {
     public async Task<Result> Handle(DeletePluginDataCommand request, CancellationToken ct)
     {

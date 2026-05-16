@@ -4,6 +4,7 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions.Compliance;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
+using Core.Application.Common;
 
 namespace Compliance.Infrastructure.BackgroundJobs;
 

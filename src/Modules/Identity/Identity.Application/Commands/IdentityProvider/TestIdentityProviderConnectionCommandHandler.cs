@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.IdentityProvider;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.IdentityProvider;
 /// Handler for testing an Identity Provider connection via its discovery endpoint.
 /// </summary>
 public sealed class TestIdentityProviderConnectionCommandHandler
-    : ICommandHandler<TestIdentityProviderConnectionCommand, TestConnectionResult>
+    : IRequestHandler<TestIdentityProviderConnectionCommand, Result<TestConnectionResult>>
 {
     private readonly IIdentityProviderRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

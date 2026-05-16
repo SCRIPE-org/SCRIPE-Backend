@@ -8,7 +8,6 @@ using Core.Application.Features.Notification.Queries;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Features.Notification.Queries;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;

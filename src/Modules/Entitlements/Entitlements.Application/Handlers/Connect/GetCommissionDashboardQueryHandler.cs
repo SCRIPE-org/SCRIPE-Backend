@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// with a hardcoded 10% fallback if the singleton is missing.
 /// </summary>
 public sealed class GetCommissionDashboardQueryHandler
-    : IQueryHandler<GetCommissionDashboardQuery, CommissionDashboardResponse>
+    : IRequestHandler<GetCommissionDashboardQuery, Result<CommissionDashboardResponse>>
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IConnectPlatformSettingsRepository _settingsRepo;

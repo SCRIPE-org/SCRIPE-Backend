@@ -2,7 +2,6 @@ using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Entitlements.Application.Queries;
 /// Handler for GetFeaturesQuery
 /// </summary>
 public sealed class GetFeaturesQueryHandler
-    : IQueryHandler<GetFeaturesQuery, PagedResult<FeatureListResponse>>
+    : IRequestHandler<GetFeaturesQuery, Result<PagedResult<FeatureListResponse>>>
 {
     private readonly IFeatureRepository _repository;
     private readonly IMapper _mapper;

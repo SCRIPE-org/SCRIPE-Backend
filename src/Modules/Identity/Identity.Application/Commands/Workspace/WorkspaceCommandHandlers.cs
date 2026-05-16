@@ -1,7 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -11,7 +10,7 @@ namespace Identity.Application.Commands.Workspace;
 
 // ── Create ──────────────────────────────────────────────────────────────────
 
-public sealed class CreateWorkspaceCommandHandler : ICommandHandler<CreateWorkspaceCommand, Guid>
+public sealed class CreateWorkspaceCommandHandler : IRequestHandler<CreateWorkspaceCommand, Result<Guid>>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -62,7 +61,7 @@ public sealed class CreateWorkspaceCommandHandler : ICommandHandler<CreateWorksp
 
 // ── Update ──────────────────────────────────────────────────────────────────
 
-public sealed class UpdateWorkspaceCommandHandler : ICommandHandler<UpdateWorkspaceCommand>
+public sealed class UpdateWorkspaceCommandHandler : IRequestHandler<UpdateWorkspaceCommand, Result>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -103,7 +102,7 @@ public sealed class UpdateWorkspaceCommandHandler : ICommandHandler<UpdateWorksp
 
 // ── Delete ──────────────────────────────────────────────────────────────────
 
-public sealed class DeleteWorkspaceCommandHandler : ICommandHandler<DeleteWorkspaceCommand>
+public sealed class DeleteWorkspaceCommandHandler : IRequestHandler<DeleteWorkspaceCommand, Result>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -142,7 +141,7 @@ public sealed class DeleteWorkspaceCommandHandler : ICommandHandler<DeleteWorksp
 
 // ── Reorder ──────────────────────────────────────────────────────────────────
 
-public sealed class ReorderWorkspacesCommandHandler : ICommandHandler<ReorderWorkspacesCommand>
+public sealed class ReorderWorkspacesCommandHandler : IRequestHandler<ReorderWorkspacesCommand, Result>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;

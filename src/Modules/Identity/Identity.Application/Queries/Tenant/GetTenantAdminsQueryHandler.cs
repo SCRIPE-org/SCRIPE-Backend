@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -15,7 +14,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.view_admins permission
 /// </summary>
 public sealed class GetTenantAdminsQueryHandler
-    : IQueryHandler<GetTenantAdminsQuery, PagedResult<AdminListResponse>>
+    : IRequestHandler<GetTenantAdminsQuery, Result<PagedResult<AdminListResponse>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;

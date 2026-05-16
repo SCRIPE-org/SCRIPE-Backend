@@ -1,6 +1,6 @@
 using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Menu;
 /// Command to reorder menu items (drag-drop) — invalidates menu cache.
 /// </summary>
 public sealed record ReorderMenuItemsCommand(IReadOnlyList<ReorderItem> Items)
-    : ICommand,
+    : IRequest<Result>,
         IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];

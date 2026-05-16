@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -9,4 +9,4 @@ namespace Identity.Application.Commands.Auth;
 public sealed record Confirm2FACommand(
     Guid AdminId,
     string Code
-) : ICommand<bool>;
+) : IRequest<Result<bool>>;

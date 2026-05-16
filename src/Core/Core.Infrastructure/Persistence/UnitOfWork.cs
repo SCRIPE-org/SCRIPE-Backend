@@ -2,6 +2,7 @@ using System.Data;
 using Core.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Core.Application.Common;
 
 namespace Core.Infrastructure.Persistence;
 

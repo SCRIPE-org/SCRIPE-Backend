@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -13,7 +12,7 @@ namespace Core.Application.Features.Notification.Commands;
 /// <summary>
 /// Handle sending a notification: persist + push via SignalR.
 /// </summary>
-public sealed class SendNotificationCommandHandler : ICommandHandler<SendNotificationCommand>
+public sealed class SendNotificationCommandHandler : IRequestHandler<SendNotificationCommand, Result>
 {
     private readonly INotificationService _notificationService;
     private readonly ILocalizer _l;

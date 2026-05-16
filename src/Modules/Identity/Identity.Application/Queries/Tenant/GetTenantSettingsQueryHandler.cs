@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +12,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.view permission
 /// </summary>
 public sealed class GetTenantSettingsQueryHandler
-    : IQueryHandler<GetTenantSettingsQuery, TenantSettingsResponse>
+    : IRequestHandler<GetTenantSettingsQuery, Result<TenantSettingsResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;

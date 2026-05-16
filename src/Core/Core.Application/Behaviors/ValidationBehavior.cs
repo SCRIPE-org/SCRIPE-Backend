@@ -1,12 +1,11 @@
 using Core.Application.Common;
 using FluentValidation;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// NEXORA mediator pipeline behavior that validates requests using FluentValidation.
+/// AstraFlow pipeline behavior that validates requests using FluentValidation.
 /// Runs before the handler and returns validation errors as Result.Failure.
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>

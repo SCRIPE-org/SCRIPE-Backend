@@ -2,9 +2,10 @@ using Compliance.Application.Abstractions;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 
+using Core.Application.Common;
 namespace Compliance.Application.Commands.Regulations;
 
-public class UpdateRegulationCommandHandler(IComplianceUnitOfWork uow, IRegulationProfileRepository repository) : ICommandHandler<UpdateRegulationCommand>
+public class UpdateRegulationCommandHandler(IComplianceUnitOfWork uow, IRegulationProfileRepository repository) : IRequestHandler<UpdateRegulationCommand, Result>
 {
     public async Task<Result> Handle(UpdateRegulationCommand request, CancellationToken cancellationToken)
     {

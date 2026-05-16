@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.MessageTemplates.Queries;
@@ -43,6 +42,6 @@ public sealed record GetMessageTemplatesQuery(
     string? Category = null,
     string? Language = null,
     bool? IsActive = null
-) : IQuery<PagedResult<MessageTemplateResponse>>;
+) : IRequest<Result<PagedResult<MessageTemplateResponse>>>;
 
-public sealed record GetMessageTemplateByIdQuery(string Id) : IQuery<MessageTemplateResponse>;
+public sealed record GetMessageTemplateByIdQuery(string Id) : IRequest<Result<MessageTemplateResponse>>;

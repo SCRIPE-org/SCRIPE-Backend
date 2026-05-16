@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 
 namespace Identity.Application.Queries.Dashboard;
@@ -13,7 +12,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Reuses AuditExportData/IExportService to generate CSV/Excel/PDF.
 /// </summary>
 public sealed class ExportDashboardOverviewQueryHandler
-    : IQueryHandler<ExportDashboardOverviewQuery, ExportResult>
+    : IRequestHandler<ExportDashboardOverviewQuery, Result<ExportResult>>
 {
     private readonly IAuditLogRepository _repo;
     private readonly IDataScopeService _dataScopeService;

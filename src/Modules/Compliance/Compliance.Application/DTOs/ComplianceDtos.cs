@@ -1,4 +1,5 @@
 using Compliance.Domain.Enums;
+using Core.Application.Common;
 
 namespace Compliance.Application.DTOs;
 
@@ -217,7 +218,7 @@ public record GenerateReportRequest(
 );
 
 /// <summary>
-/// Result of a report download query — carries ready-to-stream file data.
+/// Result of a report download query ï¿½ carries ready-to-stream file data.
 /// Controller calls: return File(result.Content, result.ContentType, result.FileName)
 /// No format logic belongs in the controller.
 /// </summary>

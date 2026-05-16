@@ -2,7 +2,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -15,7 +14,7 @@ namespace Identity.Application.Queries.Theme;
 /// Get featured themes for the hero carousel.
 /// </summary>
 public sealed class GetFeaturedThemesQueryHandler
-    : IQueryHandler<GetFeaturedThemesQuery, IReadOnlyList<ThemeCardDto>>
+    : IRequestHandler<GetFeaturedThemesQuery, Result<IReadOnlyList<ThemeCardDto>>>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;

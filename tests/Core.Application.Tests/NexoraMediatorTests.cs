@@ -1,5 +1,4 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 

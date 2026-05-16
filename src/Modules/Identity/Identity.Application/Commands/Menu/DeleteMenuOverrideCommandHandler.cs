@@ -3,14 +3,13 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
-public sealed class DeleteMenuOverrideCommandHandler : ICommandHandler<DeleteMenuOverrideCommand>
+public sealed class DeleteMenuOverrideCommandHandler : IRequestHandler<DeleteMenuOverrideCommand, Result>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;

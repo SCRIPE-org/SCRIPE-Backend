@@ -1,10 +1,10 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Command to send email verification OTP.
 /// </summary>
-public sealed record SendEmailVerificationCommand(string Email) : ICommand<OtpSendResponse>;
+public sealed record SendEmailVerificationCommand(string Email) : IRequest<Result<OtpSendResponse>>;

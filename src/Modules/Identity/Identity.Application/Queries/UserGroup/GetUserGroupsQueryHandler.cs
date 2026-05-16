@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Interfaces;
 
@@ -14,7 +13,7 @@ namespace Identity.Application.Queries.UserGroup;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 public sealed class GetUserGroupsQueryHandler
-    : IQueryHandler<GetUserGroupsQuery, PagedResult<UserGroupListItemResponse>>
+    : IRequestHandler<GetUserGroupsQuery, Result<PagedResult<UserGroupListItemResponse>>>
 {
     private readonly IUserGroupRepository _repo;
     private readonly IIdEncryptionService _idEncryption;

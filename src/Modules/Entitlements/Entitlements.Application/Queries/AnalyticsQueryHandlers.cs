@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -11,7 +10,7 @@ namespace Entitlements.Application.Queries;
 /// Reads from pre-computed snapshots with real-time delta merge for the current month.
 /// </summary>
 public sealed class GetRevenueAnalyticsQueryHandler
-    : IQueryHandler<GetRevenueAnalyticsQuery, AnalyticsOverviewResponse>
+    : IRequestHandler<GetRevenueAnalyticsQuery, Result<AnalyticsOverviewResponse>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;
@@ -110,7 +109,7 @@ public sealed class GetRevenueAnalyticsQueryHandler
 /// Handler for GetMrrMovementQuery — MRR waterfall by month.
 /// </summary>
 public sealed class GetMrrMovementQueryHandler
-    : IQueryHandler<GetMrrMovementQuery, MrrMovementResponse>
+    : IRequestHandler<GetMrrMovementQuery, Result<MrrMovementResponse>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
 
@@ -161,7 +160,7 @@ public sealed class GetMrrMovementQueryHandler
 /// and tracks retention over subsequent months.
 /// </summary>
 public sealed class GetCohortAnalysisQueryHandler
-    : IQueryHandler<GetCohortAnalysisQuery, CohortAnalysisResponse>
+    : IRequestHandler<GetCohortAnalysisQuery, Result<CohortAnalysisResponse>>
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
 
@@ -243,7 +242,7 @@ public sealed class GetCohortAnalysisQueryHandler
 /// Requires minimum 3 months data and 10 subscriptions per edition.
 /// </summary>
 public sealed class GetLtvByEditionQueryHandler
-    : IQueryHandler<GetLtvByEditionQuery, LtvAnalysisResponse>
+    : IRequestHandler<GetLtvByEditionQuery, Result<LtvAnalysisResponse>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;

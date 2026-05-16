@@ -3,6 +3,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Hangfire;
 using Microsoft.Extensions.Logging;
+using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 

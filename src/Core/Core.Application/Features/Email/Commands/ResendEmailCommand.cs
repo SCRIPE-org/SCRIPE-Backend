@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -16,13 +15,13 @@ namespace Core.Application.Features.Email.Commands;
 /// Resend a previously sent or failed email — creates a new SentEmailLog entry
 /// linked to the original, increments retry count, and queues for sending.
 /// </summary>
-public sealed record ResendEmailCommand(string OriginalEmailId) : ICommand<string>;
+public sealed record ResendEmailCommand(string OriginalEmailId) : IRequest<Result<string>>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler
 // ═══════════════════════════════════════════════════════════
 
-public sealed class ResendEmailCommandHandler : ICommandHandler<ResendEmailCommand, string>
+public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailCommand, Result<string>>
 {
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IUnitOfWork _unitOfWork;

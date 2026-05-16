@@ -1,17 +1,14 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Application.Abstractions;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing;
 
-public class ConfigureTenantGatewayCommandHandler : ICommandHandler<ConfigureTenantGatewayCommand, Guid>
+public class ConfigureTenantGatewayCommandHandler : IRequestHandler<ConfigureTenantGatewayCommand, Result<Guid>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
     private readonly IEntitlementsUnitOfWork _uow;

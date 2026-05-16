@@ -1,14 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries;
 
 /// <summary>Get all promotions for an edition.</summary>
 public sealed record GetEditionPromotionsQuery(string EditionId)
-    : IQuery<List<EditionPromotionResponse>>;
+    : IRequest<Result<List<EditionPromotionResponse>>>;
 
 /// <summary>Response DTO for edition promotions.</summary>
 public sealed record EditionPromotionResponse(
@@ -34,7 +33,7 @@ public sealed record EditionPromotionResponse(
 
 /// <summary>Handler for GetEditionPromotionsQuery.</summary>
 public sealed class GetEditionPromotionsQueryHandler
-    : IQueryHandler<GetEditionPromotionsQuery, List<EditionPromotionResponse>>
+    : IRequestHandler<GetEditionPromotionsQuery, Result<List<EditionPromotionResponse>>>
 {
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly IIdEncryptionService _idEncryption;

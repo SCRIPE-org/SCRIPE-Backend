@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Role;
 
@@ -17,7 +17,7 @@ public sealed record CloneRoleCommand(
     /// <summary>Optional description override.</summary>
     string? DescriptionEn,
     string? DescriptionAr
-) : ICommand<Guid>, IRequireFeature
+) : IRequest<Result<Guid>>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Roles.Clone.Enabled";
 }

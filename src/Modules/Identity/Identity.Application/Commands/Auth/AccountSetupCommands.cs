@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
+using Core.Application.Common;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record ValidateSetupTokenQuery(
     string Token
-) : IQuery<SetupTokenInfo>;
+) : IRequest<Result<SetupTokenInfo>>;
 
 /// <summary>
 /// Info returned when a setup token is validated.
@@ -30,7 +30,7 @@ public sealed record ActivateAccountCommand(
     string Token,
     string Password,
     string ConfirmPassword
-) : ICommand<ActivateAccountResult>;
+) : IRequest<Result<ActivateAccountResult>>;
 
 /// <summary>
 /// Result of account activation.
@@ -48,4 +48,4 @@ public sealed record ActivateAccountResult(
 /// </summary>
 public sealed record ResendAccountSetupEmailCommand(
     string AdminId   // Encrypted admin ID
-) : ICommand;
+) : IRequest<Result>;

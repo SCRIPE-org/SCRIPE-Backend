@@ -5,7 +5,7 @@ using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
-public class CreateRegulationCommandHandler(IComplianceUnitOfWork unitOfWork, IRegulationProfileRepository repository) : ICommandHandler<CreateRegulationCommand, Guid>
+public class CreateRegulationCommandHandler(IComplianceUnitOfWork unitOfWork, IRegulationProfileRepository repository) : IRequestHandler<CreateRegulationCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateRegulationCommand request, CancellationToken cancellationToken)
     {

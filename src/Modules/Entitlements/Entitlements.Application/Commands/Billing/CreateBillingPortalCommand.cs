@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -11,4 +11,4 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record CreateBillingPortalCommand(
     string TenantId,
     string ReturnUrl
-) : ICommand<BillingPortalResponse>;
+) : IRequest<Result<BillingPortalResponse>>;

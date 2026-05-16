@@ -2,12 +2,13 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 
+using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
 public class GetMyConsentQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IIdEncryptionService enc
-) : IQueryHandler<GetMyConsentQuery, List<ConsentStatusResponse>>
+) : IRequestHandler<GetMyConsentQuery, Result<List<ConsentStatusResponse>>>
 {
     public async Task<Result<List<ConsentStatusResponse>>> Handle(
         GetMyConsentQuery request, CancellationToken ct)

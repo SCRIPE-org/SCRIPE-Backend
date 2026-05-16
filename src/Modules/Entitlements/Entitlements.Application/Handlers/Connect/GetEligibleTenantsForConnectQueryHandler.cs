@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Queries;
 
 namespace Entitlements.Application.Handlers.Connect;
@@ -17,7 +16,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// not through a Connect Express account.
 /// </summary>
 public sealed class GetEligibleTenantsForConnectQueryHandler
-    : IQueryHandler<GetEligibleTenantsForConnectQuery, IReadOnlyList<EligibleTenantItem>>
+    : IRequestHandler<GetEligibleTenantsForConnectQuery, Result<IReadOnlyList<EligibleTenantItem>>>
 {
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;

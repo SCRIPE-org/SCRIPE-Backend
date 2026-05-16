@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -14,7 +13,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for SendPhoneVerificationCommand.
 /// </summary>
 public sealed class SendPhoneVerificationCommandHandler
-    : ICommandHandler<SendPhoneVerificationCommand, OtpSendResponse>
+    : IRequestHandler<SendPhoneVerificationCommand, Result<OtpSendResponse>>
 {
     private readonly IOtpService _otpService;
     private readonly ISmsSender _smsSender;

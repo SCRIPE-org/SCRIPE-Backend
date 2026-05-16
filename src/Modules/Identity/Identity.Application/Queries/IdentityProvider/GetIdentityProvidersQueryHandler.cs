@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.IdentityProvider;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +10,7 @@ namespace Identity.Application.Queries.IdentityProvider;
 /// Handler for GetIdentityProvidersQuery — paginated list.
 /// </summary>
 public sealed class GetIdentityProvidersQueryHandler
-    : IQueryHandler<GetIdentityProvidersQuery, PagedResult<IdentityProviderListResponse>>
+    : IRequestHandler<GetIdentityProvidersQuery, Result<PagedResult<IdentityProviderListResponse>>>
 {
     private readonly IIdentityProviderRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

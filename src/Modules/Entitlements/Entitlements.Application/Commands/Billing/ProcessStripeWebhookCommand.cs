@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -10,4 +10,4 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record ProcessStripeWebhookCommand(
     string Payload,
     string SignatureHeader
-) : ICommand;
+) : IRequest<Result>;

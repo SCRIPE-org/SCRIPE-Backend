@@ -3,7 +3,6 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Role;
 
@@ -12,7 +11,7 @@ public class BulkDeleteRolesCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer
-) : ICommandHandler<BulkDeleteRolesCommand, int>
+) : IRequestHandler<BulkDeleteRolesCommand, Result<int>>
 {
     public async Task<Result<int>> Handle(
         BulkDeleteRolesCommand request,

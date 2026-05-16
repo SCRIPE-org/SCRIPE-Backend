@@ -2,7 +2,6 @@ using Compliance.Domain.Enums;
 using Compliance.Domain.Events;
 using Compliance.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Compliance.Application.Commands.Consent;
 
@@ -12,7 +11,7 @@ public class RecordConsentCommandHandler(
     IConsentPurposeRepository purposeRepo,
     IComplianceUnitOfWork uow,
     IPublisher publisher
-) : ICommandHandler<RecordConsentCommand>
+) : IRequestHandler<RecordConsentCommand, Result>
 {
     public async Task<Result> Handle(RecordConsentCommand request, CancellationToken ct)
     {

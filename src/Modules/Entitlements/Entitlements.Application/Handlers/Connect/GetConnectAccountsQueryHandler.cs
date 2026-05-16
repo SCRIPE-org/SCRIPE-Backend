@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -12,7 +11,7 @@ namespace Entitlements.Application.Handlers.Connect;
 /// Returns paginated list of all Connect accounts (platform admin view).
 /// </summary>
 public sealed class GetConnectAccountsQueryHandler
-    : IQueryHandler<GetConnectAccountsQuery, PagedResult<ConnectAccountListResponse>>
+    : IRequestHandler<GetConnectAccountsQuery, Result<PagedResult<ConnectAccountListResponse>>>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IConnectPlatformSettingsRepository _settingsRepo;

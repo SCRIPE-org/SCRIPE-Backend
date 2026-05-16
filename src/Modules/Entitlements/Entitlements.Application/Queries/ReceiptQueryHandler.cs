@@ -3,7 +3,6 @@ using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -17,7 +16,7 @@ namespace Entitlements.Application.Queries;
 /// and generates a professional PDF receipt via the export service.
 /// </summary>
 public sealed class GenerateSubscriptionReceiptQueryHandler
-    : IQueryHandler<GenerateSubscriptionReceiptQuery, ExportResult>
+    : IRequestHandler<GenerateSubscriptionReceiptQuery, Result<ExportResult>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IFeatureOverrideRepository _overrideRepo;

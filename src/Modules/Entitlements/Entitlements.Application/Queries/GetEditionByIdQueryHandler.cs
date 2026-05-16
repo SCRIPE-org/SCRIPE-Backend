@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -11,7 +10,7 @@ namespace Entitlements.Application.Queries;
 
 
 /// <summary>Handler for GetEditionByIdQuery.</summary>
-public sealed class GetEditionByIdQueryHandler : IQueryHandler<GetEditionByIdQuery, EditionResponse>
+public sealed class GetEditionByIdQueryHandler : IRequestHandler<GetEditionByIdQuery, Result<EditionResponse>>
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;

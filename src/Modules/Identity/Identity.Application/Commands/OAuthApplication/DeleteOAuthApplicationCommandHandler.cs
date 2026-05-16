@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using OpenIddict.Abstractions;
@@ -13,7 +12,7 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// Handler for DeleteOAuthApplicationCommand.
 /// </summary>
 public sealed class DeleteOAuthApplicationCommandHandler
-    : ICommandHandler<DeleteOAuthApplicationCommand>
+    : IRequestHandler<DeleteOAuthApplicationCommand, Result>
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
     private readonly IOpenIddictAuthorizationManager _authorizationManager;

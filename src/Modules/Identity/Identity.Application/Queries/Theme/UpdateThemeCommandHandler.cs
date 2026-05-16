@@ -2,7 +2,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -15,7 +14,7 @@ namespace Identity.Application.Queries.Theme;
 /// Update an existing theme. Partial update — only non-null fields are updated.
 /// </summary>
 public sealed class UpdateThemeCommandHandler
-    : ICommandHandler<UpdateThemeCommand>
+    : IRequestHandler<UpdateThemeCommand, Result>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;

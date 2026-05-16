@@ -1,4 +1,5 @@
 using Identity.Domain.Enums;
+using Core.Application.Common;
 
 namespace Identity.Application.Abstractions;
 

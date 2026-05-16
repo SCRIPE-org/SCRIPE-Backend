@@ -6,6 +6,7 @@ using global::Identity.Application.Abstractions;
 using global::Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Core.Application.Common;
 
 namespace API.Controllers;
 

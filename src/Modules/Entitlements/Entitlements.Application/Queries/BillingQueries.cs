@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries;
@@ -14,13 +13,13 @@ public sealed record GetInvoicesQuery(
     int Page,
     int PageSize,
     string? Status
-) : IQuery<PagedResult<InvoiceListResponse>>;
+) : IRequest<Result<PagedResult<InvoiceListResponse>>>;
 
 /// <summary>
 /// Get a single invoice with all line items and payment transactions.
 /// </summary>
 public sealed record GetInvoiceByIdQuery(string Id)
-    : IQuery<InvoiceResponse>;
+    : IRequest<Result<InvoiceResponse>>;
 
 /// <summary>
 /// Get paginated payment transactions for a tenant.
@@ -30,7 +29,7 @@ public sealed record GetTransactionsByTenantQuery(
     string? TenantId,
     int Page,
     int PageSize
-) : IQuery<PagedResult<PaymentTransactionResponse>>;
+) : IRequest<Result<PagedResult<PaymentTransactionResponse>>>;
 
 /// <summary>
 /// Get billing dashboard KPIs — all computation is done server-side.
@@ -38,10 +37,10 @@ public sealed record GetTransactionsByTenantQuery(
 /// </summary>
 public sealed record GetBillingDashboardQuery(
     string? Currency
-) : IQuery<BillingDashboardResponse>;
+) : IRequest<Result<BillingDashboardResponse>>;
 
 /// <summary>
 /// Generate a PDF for a specific invoice — server-side rendering.
 /// Returns raw PDF bytes for download.
 /// </summary>
-public sealed record GetInvoicePdfQuery(string InvoiceId) : IQuery<byte[]>;
+public sealed record GetInvoicePdfQuery(string InvoiceId) : IRequest<Result<byte[]>>;

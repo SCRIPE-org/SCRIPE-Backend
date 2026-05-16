@@ -1,6 +1,6 @@
 using Core.Application.Common;
-using Core.Application.Cqrs;
 using Plugins.Application.Abstractions;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -8,7 +8,7 @@ public class SubscribePluginWebhookCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginWebhookSubscriptionRepository subscriptionRepo,
     IPluginsUnitOfWork uow
-) : ICommandHandler<SubscribePluginWebhookCommand, Guid>
+) : IRequestHandler<SubscribePluginWebhookCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(SubscribePluginWebhookCommand request, CancellationToken ct)
     {

@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -15,4 +15,4 @@ public sealed record CreatePaymentLinkCommand(
     string EditionId,
     string SubscriptionType,
     string? Currency
-) : ICommand<PaymentLinkResponse>;
+) : IRequest<Result<PaymentLinkResponse>>;

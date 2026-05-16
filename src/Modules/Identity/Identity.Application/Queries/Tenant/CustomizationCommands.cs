@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -11,16 +11,16 @@ namespace Identity.Application.Queries.Tenant;
 /// Publish draft branding to live with optimistic concurrency.
 /// ExpectedVersion must match current SettingsVersion or returns 409.
 /// </summary>
-public sealed record PublishTenantBrandingCommand(int ExpectedVersion) : ICommand;
+public sealed record PublishTenantBrandingCommand(int ExpectedVersion) : IRequest<Result>;
 
 /// <summary>Discard the current draft branding (tenant or system level).</summary>
-public sealed record DiscardDraftBrandingCommand() : ICommand;
+public sealed record DiscardDraftBrandingCommand() : IRequest<Result>;
 
 /// <summary>Toggle safe mode for a specific tenant (system admin only).</summary>
-public sealed record ToggleSafeModeCommand(string TenantId, bool Enable) : ICommand;
+public sealed record ToggleSafeModeCommand(string TenantId, bool Enable) : IRequest<Result>;
 
 /// <summary>Rollback branding to a previous version using audit log.</summary>
-public sealed record RollbackTenantSettingsCommand(int TargetVersion) : ICommand;
+public sealed record RollbackTenantSettingsCommand(int TargetVersion) : IRequest<Result>;
 
 // ═══════════════════════════════════════════════════════════
 // SETTINGS UPDATE COMMANDS
@@ -45,10 +45,10 @@ public sealed record UpdateSystemSettingsCommand(
     string? DefaultPrivacyPolicyUrl = null,
     string? DashboardThemeJson = null,
     string? DraftDashboardThemeJson = null
-) : ICommand;
+) : IRequest<Result>;
 
 /// <summary>Update current admin's personal settings (per-admin preferences).</summary>
-public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : ICommand;
+public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : IRequest<Result>;
 
 /// <summary>
 /// Update settings for a specific tenant (system admin drilldown).
@@ -93,7 +93,7 @@ public sealed record UpdateTenantSettingsCommand(
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
     string? DraftDashboardThemeJson = null
-) : ICommand;
+) : IRequest<Result>;
 
 /// <summary>
 /// Update settings for the current user's own tenant (self-service).
@@ -140,4 +140,4 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
     string? DraftDashboardThemeJson = null
-) : ICommand;
+) : IRequest<Result>;

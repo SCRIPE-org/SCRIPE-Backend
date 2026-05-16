@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
+using Core.Application.Common;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
@@ -12,7 +12,7 @@ public sealed record Verify2FACommand(
     string Password,
     string TwoFactorCode,
     string? TenantId = null
-) : ICommand<Verify2FAResult>;
+) : IRequest<Result<Verify2FAResult>>;
 
 /// <summary>
 /// Result of 2FA verification during login.

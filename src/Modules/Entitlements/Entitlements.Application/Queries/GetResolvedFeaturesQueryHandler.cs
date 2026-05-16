@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -16,7 +15,7 @@ namespace Entitlements.Application.Queries;
 /// for a given tenant, showing the resolution source (Default, Edition, or Override).
 /// </summary>
 public sealed class GetResolvedFeaturesQueryHandler
-    : IQueryHandler<GetResolvedFeaturesQuery, List<ResolvedFeatureDto>>
+    : IRequestHandler<GetResolvedFeaturesQuery, Result<List<ResolvedFeatureDto>>>
 {
     private readonly IFeatureRepository _featureRepo;
     private readonly ISubscriptionRepository _subscriptionRepo;

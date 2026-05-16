@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Core.Application.Features.Notification.Queries;
 
@@ -11,7 +10,7 @@ namespace Core.Application.Features.Notification.Queries;
 /// Get notification preferences for a user.
 /// </summary>
 public sealed class GetPreferencesQueryHandler
-    : IQueryHandler<GetPreferencesQuery, IReadOnlyList<NotificationPreferenceResponse>>
+    : IRequestHandler<GetPreferencesQuery, Result<IReadOnlyList<NotificationPreferenceResponse>>>
 {
     private readonly INotificationPreferenceRepository _repo;
     private readonly IIdEncryptionService _idEncryption;

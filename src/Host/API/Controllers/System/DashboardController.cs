@@ -4,10 +4,10 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.Dashboard;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>

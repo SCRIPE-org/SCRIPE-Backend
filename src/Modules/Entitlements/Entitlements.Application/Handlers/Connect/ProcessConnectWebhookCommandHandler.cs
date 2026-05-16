@@ -3,7 +3,6 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands;
@@ -11,8 +10,6 @@ using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Handlers.Connect;
@@ -23,7 +20,7 @@ namespace Entitlements.Application.Handlers.Connect;
 ///          payment_intent.succeeded (commission recording + UserSubscription activation).
 /// </summary>
 public sealed class ProcessConnectWebhookCommandHandler
-    : ICommandHandler<ProcessConnectWebhookCommand>
+    : IRequestHandler<ProcessConnectWebhookCommand, Result>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IPlatformCommissionRepository _commissionRepo;

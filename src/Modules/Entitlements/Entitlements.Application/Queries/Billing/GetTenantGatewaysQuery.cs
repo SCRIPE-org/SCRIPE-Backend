@@ -1,7 +1,7 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs.Billing;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Queries.Billing;
 
-public record GetTenantGatewaysQuery(Guid TenantId) : IQuery<IReadOnlyList<TenantGatewayResponse>>;
+public record GetTenantGatewaysQuery(Guid TenantId) : IRequest<Result<IReadOnlyList<TenantGatewayResponse>>>;

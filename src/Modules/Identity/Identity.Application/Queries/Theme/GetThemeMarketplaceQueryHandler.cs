@@ -2,7 +2,6 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -19,7 +18,7 @@ namespace Identity.Application.Queries.Theme;
 /// Get paginated marketplace themes with server-side filtering, sorting, and enrichment.
 /// </summary>
 public sealed class GetThemeMarketplaceQueryHandler
-    : IQueryHandler<GetThemeMarketplaceQuery, PagedResult<ThemeCardDto>>
+    : IRequestHandler<GetThemeMarketplaceQuery, Result<PagedResult<ThemeCardDto>>>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;

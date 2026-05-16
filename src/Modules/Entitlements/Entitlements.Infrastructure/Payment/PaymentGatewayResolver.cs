@@ -6,6 +6,7 @@ using Core.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Core.Application.Common;
 
 namespace Entitlements.Infrastructure.Payment;
 

@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
+using Core.Application.Common;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
 
@@ -20,7 +20,7 @@ public record CreateMessageTemplateCommand(
     string? DesignVariables,
     string? Category,
     string? Tags
-) : ICommand<string>;
+) : IRequest<Result<string>>;
 
 public record UpdateMessageTemplateCommand(
     string Id,
@@ -32,8 +32,8 @@ public record UpdateMessageTemplateCommand(
     string? DesignVariables,
     string? Category,
     string? Tags
-) : ICommand;
+) : IRequest<Result>;
 
-public record DeleteMessageTemplateCommand(string Id) : ICommand;
+public record DeleteMessageTemplateCommand(string Id) : IRequest<Result>;
 
-public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix) : ICommand<string>;
+public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix) : IRequest<Result<string>>;

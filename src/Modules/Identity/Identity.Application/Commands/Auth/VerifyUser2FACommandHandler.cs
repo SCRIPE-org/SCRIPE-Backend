@@ -7,12 +7,11 @@ using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Identity.Application.Commands.Auth;
 
 public class VerifyUser2FACommandHandler
-    : ICommandHandler<VerifyUser2FACommand, TokenResponse>
+    : IRequestHandler<VerifyUser2FACommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;

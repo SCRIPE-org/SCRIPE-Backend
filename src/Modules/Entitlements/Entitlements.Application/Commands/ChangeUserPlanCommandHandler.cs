@@ -3,14 +3,11 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 
 namespace Entitlements.Application.Commands;
 
@@ -20,7 +17,7 @@ namespace Entitlements.Application.Commands;
 // ──────────────────────────────────────────────────────────────────
 
 public sealed class ChangeUserPlanCommandHandler
-    : ICommandHandler<ChangeUserPlanCommand, string>
+    : IRequestHandler<ChangeUserPlanCommand, Result<string>>
 {
     private readonly IUserSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;

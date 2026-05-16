@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Menu;
@@ -14,7 +13,7 @@ namespace Identity.Application.Queries.Menu;
 /// This keeps the payload tiny (~2 KB) while giving the frontend a complete
 /// route registry before any JIT workspace fetch happens.
 /// </summary>
-public sealed class GetMyRoutesQueryHandler : IQueryHandler<GetMyRoutesQuery, MyRoutesResponse>
+public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, Result<MyRoutesResponse>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;

@@ -1,9 +1,9 @@
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>

@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
@@ -18,20 +17,20 @@ public sealed record GetTenantsQuery(
     int PageSize = 20,
     string? Search = null,
     string? ParentTenantId = null
-) : IQuery<PagedResult<TenantListResponse>>;
+) : IRequest<Result<PagedResult<TenantListResponse>>>;
 
 /// <summary>Get a tenant by encrypted ID.</summary>
-public sealed record GetTenantByIdQuery(string Id) : IQuery<TenantResponse>;
+public sealed record GetTenantByIdQuery(string Id) : IRequest<Result<TenantResponse>>;
 
 /// <summary>Get children of a specific tenant.</summary>
 public sealed record GetTenantChildrenQuery(
     string ParentTenantId,
     string? Search = null
-) : IQuery<List<TenantTreeNode>>;
+) : IRequest<Result<List<TenantTreeNode>>>;
 
 /// <summary>Get full tenant hierarchy tree.</summary>
 public sealed record GetTenantHierarchyQuery(string? RootTenantId = null)
-    : IQuery<List<TenantTreeNode>>;
+    : IRequest<Result<List<TenantTreeNode>>>;
 
 /// <summary>Get admins for a specific tenant (paginated).</summary>
 public sealed record GetTenantAdminsQuery(
@@ -39,7 +38,7 @@ public sealed record GetTenantAdminsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IQuery<PagedResult<AdminListResponse>>;
+) : IRequest<Result<PagedResult<AdminListResponse>>>;
 
 /// <summary>Get roles for a specific tenant (paginated).</summary>
 public sealed record GetTenantRolesQuery(
@@ -47,40 +46,40 @@ public sealed record GetTenantRolesQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IQuery<PagedResult<RoleListResponse>>;
+) : IRequest<Result<PagedResult<RoleListResponse>>>;
 
 /// <summary>Get available permissions for a specific tenant.</summary>
 public sealed record GetTenantPermissionsQuery(
     string TenantId,
     string? Search = null
-) : IQuery<List<PermissionResponse>>;
+) : IRequest<Result<List<PermissionResponse>>>;
 
 /// <summary>Get dashboard statistics for a tenant.</summary>
-public sealed record GetTenantStatsQuery(string TenantId) : IQuery<TenantStatsResponse>;
+public sealed record GetTenantStatsQuery(string TenantId) : IRequest<Result<TenantStatsResponse>>;
 
 /// <summary>Get settings for a specific tenant (system admin view).</summary>
-public sealed record GetTenantSettingsQuery(string TenantId) : IQuery<TenantSettingsResponse>;
+public sealed record GetTenantSettingsQuery(string TenantId) : IRequest<Result<TenantSettingsResponse>>;
 
 /// <summary>Get settings for the current user's tenant (self-service).</summary>
-public sealed record GetMyTenantSettingsQuery() : IQuery<TenantSettingsResponse>;
+public sealed record GetMyTenantSettingsQuery() : IRequest<Result<TenantSettingsResponse>>;
 
 /// <summary>Get children of the current user's tenant (paginated).</summary>
 public sealed record GetMyChildrenQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IQuery<PagedResult<TenantTreeNode>>;
+) : IRequest<Result<PagedResult<TenantTreeNode>>>;
 
 /// <summary>Get the current user's tenant and its children as a flat list.</summary>
 public sealed record GetMyTenantAndChildrenQuery(
     string? Search = null
-) : IQuery<List<TenantTreeNode>>;
+) : IRequest<Result<List<TenantTreeNode>>>;
 
 /// <summary>Get available permissions for tenant creation (subset of parent's permissions).</summary>
 public sealed record GetAvailablePermissionsForTenantCreationQuery(
     string? ParentTenantId = null,
     string? Search = null
-) : IQuery<List<PermissionResponse>>;
+) : IRequest<Result<List<PermissionResponse>>>;
 
 /// <summary>
 /// Resolve tenant branding by domain or code for pre-authentication display.
@@ -90,17 +89,17 @@ public sealed record ResolveTenantByDomainQuery(
     string? DomainName = null,
     string? Code = null,
     string? Page = null
-) : IQuery<PublicTenantBrandingDto>;
+) : IRequest<Result<PublicTenantBrandingDto>>;
 
 // ═══════════════════════════════════════════════════════════
 // CUSTOMIZATION QUERIES
 // ═══════════════════════════════════════════════════════════
 
 /// <summary>Get system-level customization settings.</summary>
-public sealed record GetSystemSettingsQuery() : IQuery<SystemSettingsResponse>;
+public sealed record GetSystemSettingsQuery() : IRequest<Result<SystemSettingsResponse>>;
 
 /// <summary>Get current admin's personal settings.</summary>
-public sealed record GetMyAdminSettingsQuery() : IQuery<AdminSettingsResponse>;
+public sealed record GetMyAdminSettingsQuery() : IRequest<Result<AdminSettingsResponse>>;
 
 /// <summary>Get paginated settings audit log for the current tenant.</summary>
-public sealed record GetSettingsAuditLogQuery(int Page = 1, int PageSize = 20) : IQuery<PagedResult<SettingsAuditLogEntry>>;
+public sealed record GetSettingsAuditLogQuery(int Page = 1, int PageSize = 20) : IRequest<Result<PagedResult<SettingsAuditLogEntry>>>;

@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Tenant;
 
 
 public sealed class UpdateSystemSettingsCommandHandler
-    : ICommandHandler<UpdateSystemSettingsCommand>
+    : IRequestHandler<UpdateSystemSettingsCommand, Result>
 {
     private readonly ICustomizationRepository _customizationRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;

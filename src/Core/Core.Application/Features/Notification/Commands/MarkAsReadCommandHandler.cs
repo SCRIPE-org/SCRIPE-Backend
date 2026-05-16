@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -13,7 +12,7 @@ namespace Core.Application.Features.Notification.Commands;
 /// <summary>
 /// Mark a single notification as read.
 /// </summary>
-public sealed class MarkAsReadCommandHandler : ICommandHandler<MarkAsReadCommand>
+public sealed class MarkAsReadCommandHandler : IRequestHandler<MarkAsReadCommand, Result>
 {
     private readonly INotificationRepository _repo;
     private readonly IIdEncryptionService _idEncryption;

@@ -1,6 +1,5 @@
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries;
@@ -15,7 +14,7 @@ public sealed record GetRevenueAnalyticsQuery(
     DateTime? From,
     DateTime? To,
     Guid? TenantId
-) : IQuery<AnalyticsOverviewResponse>;
+) : IRequest<Result<AnalyticsOverviewResponse>>;
 
 /// <summary>
 /// Get MRR movement waterfall by month.
@@ -24,7 +23,7 @@ public sealed record GetMrrMovementQuery(
     DateTime? From,
     DateTime? To,
     Guid? TenantId
-) : IQuery<MrrMovementResponse>;
+) : IRequest<Result<MrrMovementResponse>>;
 
 /// <summary>
 /// Get cohort retention matrix.
@@ -33,14 +32,14 @@ public sealed record GetCohortAnalysisQuery(
     DateTime? CohortStart,
     DateTime? CohortEnd,
     Guid? TenantId
-) : IQuery<CohortAnalysisResponse>;
+) : IRequest<Result<CohortAnalysisResponse>>;
 
 /// <summary>
 /// Get LTV prediction by edition.
 /// </summary>
 public sealed record GetLtvByEditionQuery(
     Guid? TenantId
-) : IQuery<LtvAnalysisResponse>;
+) : IRequest<Result<LtvAnalysisResponse>>;
 
 /// <summary>
 /// Get revenue forecast (linear regression projection).
@@ -48,7 +47,7 @@ public sealed record GetLtvByEditionQuery(
 public sealed record GetRevenueForecastQuery(
     int ForecastMonths,   // 3, 6, or 12
     Guid? TenantId
-) : IQuery<RevenueForecastResponse>;
+) : IRequest<Result<RevenueForecastResponse>>;
 
 /// <summary>
 /// Get tenant health scores (paginated).
@@ -60,19 +59,19 @@ public sealed record GetTenantHealthScoresQuery(
     bool SortDesc,
     decimal? MinHealthScore,
     decimal? MaxHealthScore
-) : IQuery<TenantHealthScoresPagedResponse>;
+) : IRequest<Result<TenantHealthScoresPagedResponse>>;
 
 /// <summary>
 /// Get detailed health breakdown for a single tenant.
 /// </summary>
 public sealed record GetTenantHealthByIdQuery(
     Guid TenantId
-) : IQuery<TenantHealthScoreResponse>;
+) : IRequest<Result<TenantHealthScoreResponse>>;
 
 /// <summary>
 /// Get admin's report preference.
 /// </summary>
-public sealed record GetReportPreferenceQuery() : IQuery<ReportPreferenceResponse>;
+public sealed record GetReportPreferenceQuery() : IRequest<Result<ReportPreferenceResponse>>;
 
 /// <summary>
 /// Update admin's report preference.
@@ -85,7 +84,7 @@ public sealed record UpdateReportPreferenceCommand(
     bool IncludeHealthScores,
     bool IncludeForecasting,
     string Currency
-) : ICommand<ReportPreferenceResponse>;
+) : IRequest<Result<ReportPreferenceResponse>>;
 
 /// <summary>
 /// Export analytics data in requested format (CSV, XLSX, PDF).
@@ -100,7 +99,7 @@ public sealed record ExportAnalyticsCommand(
     bool IncludeCohort,
     bool IncludeHealth,
     bool IncludeForecast
-) : ICommand<byte[]>;
+) : IRequest<Result<byte[]>>;
 
 /// <summary>
 /// Generate on-demand analytics PDF report.
@@ -111,5 +110,5 @@ public sealed record GenerateAnalyticsReportCommand(
     DateTime? To,
     Guid? TenantId,
     string Currency
-) : ICommand<byte[]>;
+) : IRequest<Result<byte[]>>;
 

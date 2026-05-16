@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Handler for GetEventTypeDistributionQuery - returns event type pie chart data.
 /// </summary>
 public sealed class GetEventTypeDistributionQueryHandler
-    : IQueryHandler<GetEventTypeDistributionQuery, IReadOnlyList<EventTypeCount>>
+    : IRequestHandler<GetEventTypeDistributionQuery, Result<IReadOnlyList<EventTypeCount>>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;

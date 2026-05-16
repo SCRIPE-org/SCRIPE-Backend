@@ -1,8 +1,8 @@
-using Core.Application.Cqrs;
+using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
 public record UnsubscribePluginWebhookCommand(
     Guid SubscriptionId,
     Guid TenantId
-) : ICommand;
+) : IRequest<Result>;

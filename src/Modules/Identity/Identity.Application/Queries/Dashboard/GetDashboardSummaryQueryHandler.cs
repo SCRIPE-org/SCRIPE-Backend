@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
-using Core.Application.Cqrs;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +11,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Handler for GetDashboardSummaryQuery - returns KPI counts.
 /// </summary>
 public sealed class GetDashboardSummaryQueryHandler
-    : IQueryHandler<GetDashboardSummaryQuery, DashboardSummaryResponse>
+    : IRequestHandler<GetDashboardSummaryQuery, Result<DashboardSummaryResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IUserRepository _userRepository;
