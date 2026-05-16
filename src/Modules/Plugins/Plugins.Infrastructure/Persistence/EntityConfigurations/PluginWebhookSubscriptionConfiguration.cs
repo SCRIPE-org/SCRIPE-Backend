@@ -4,6 +4,7 @@ using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>EF Core configuration for the PluginWebhookSubscription entity. Configures callback URL, event type, and secret constraints.</summary>
 public class PluginWebhookSubscriptionConfiguration : IEntityTypeConfiguration<PluginWebhookSubscription>
 {
     public void Configure(EntityTypeBuilder<PluginWebhookSubscription> builder)

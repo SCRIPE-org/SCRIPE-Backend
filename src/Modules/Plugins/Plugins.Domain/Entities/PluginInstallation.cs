@@ -3,6 +3,12 @@ using Plugins.Domain.Enums;
 
 namespace Plugins.Domain.Entities;
 
+/// <summary>
+/// Represents a tenant's installation of a specific <see cref="PluginDefinition"/> at a
+/// particular <see cref="PluginVersion"/>. Tracks installation status, custom settings,
+/// health check state, and the admin who initiated the install. A tenant can install
+/// the same plugin only once (unique constraint on TenantId + PluginDefinitionId).
+/// </summary>
 public class PluginInstallation : AuditableEntity<Guid>
 {
     public Guid PluginDefinitionId { get; set; }

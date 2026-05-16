@@ -4,6 +4,7 @@ using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>EF Core configuration for the PluginVersion entity. Configures version string, release notes, and FK to PluginDefinition.</summary>
 public class PluginVersionConfiguration : IEntityTypeConfiguration<PluginVersion>
 {
     public void Configure(EntityTypeBuilder<PluginVersion> builder)

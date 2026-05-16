@@ -4,6 +4,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.GrantPluginPermission;
 
+/// <summary>
+/// Handles granting a specific platform permission to a plugin installation.
+/// Validates tenant ownership and prevents duplicate grants (idempotent).
+/// </summary>
 public class GrantPluginPermissionCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow

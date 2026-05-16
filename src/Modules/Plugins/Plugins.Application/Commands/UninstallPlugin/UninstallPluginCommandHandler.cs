@@ -4,6 +4,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UninstallPlugin;
 
+/// <summary>
+/// Handles plugin uninstallation. Validates tenant ownership,
+/// transitions status to Uninstalling, and soft-deletes the installation record.
+/// </summary>
 public class UninstallPluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow

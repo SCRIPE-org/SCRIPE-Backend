@@ -1,0 +1,26 @@
+using System.Reflection;
+using AstraFlow.Mapper;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Marketplace.Application;
+
+/// <summary>
+/// Marketplace Application layer DI registration
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Add Marketplace Application services.
+    /// </summary>
+    public static IServiceCollection AddMarketplaceApplication(
+        this IServiceCollection services)
+    {
+
+        return services;
+    }
+
+    /// <summary>
+    /// Get assembly for NEXORA mediator registration
+    /// </summary>
+    public static Assembly GetAssembly() => typeof(DependencyInjection).Assembly;
+}

@@ -4,6 +4,7 @@ using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>EF Core configuration for the PluginExecutionLog entity. Indexes on InstallationId and TenantId for efficient log querying.</summary>
 public class PluginExecutionLogConfiguration : IEntityTypeConfiguration<PluginExecutionLog>
 {
     public void Configure(EntityTypeBuilder<PluginExecutionLog> builder)

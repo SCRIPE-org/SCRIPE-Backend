@@ -1,0 +1,39 @@
+using Core.Application.Abstractions.Seeding;
+
+namespace Plugins.Infrastructure.Providers;
+
+/// <summary>
+/// Plugins module feature provider.
+///
+/// Declares the platform feature catalog that controls what plugin capabilities
+/// tenants can access. 
+/// Discovered automatically by FeatureSeeder via IModuleFeatureProvider DI pattern.
+/// </summary>
+public sealed class PluginsFeatureProvider : IModuleFeatureProvider
+{
+    public string ModuleName => "Plugins";
+
+    public IReadOnlyList<FeatureDefinition> GetFeatures() =>
+    [
+        // ═══════════════════════════════════════════════════════════════
+        //  PLUGINS MODULE
+        // ═══════════════════════════════════════════════════════════════
+        new("Plugins.Enabled", "Plugins Module", "وحدة الإضافات",
+            "Enable plugins management and execution", null, "Boolean", "false", "Modules", 800),
+
+        new("Plugins.MaxInstalled", "Unlimited Plugins", "إضافات غير محدودة",
+            "Allow installing unlimited plugins", null, "Boolean", "false", "Security", 801),
+
+        new("Plugins.Tier1Access", "Tier 1 Plugins Access", "الوصول لإضافات المستوى 1",
+            "Allow access to certified Tier 1 internal plugins", null, "Boolean", "false", "Security", 802),
+
+        new("Plugins.MarketplaceBrowse", "Marketplace Browse", "تصفح متجر الإضافات",
+            "Allow browsing the plugin marketplace", null, "Boolean", "false", "Modules", 803),
+
+        new("Plugins.MarketplaceInstall", "Marketplace Install", "تثبيت إضافات المتجر",
+            "Allow installing third-party plugins from the marketplace", null, "Boolean", "false", "Security", 804),
+
+        new("Plugins.CustomDevelop", "Custom Plugin Development", "تطوير إضافات مخصصة",
+            "Allow developing and deploying custom private plugins", null, "Boolean", "false", "Security", 805)
+    ];
+}

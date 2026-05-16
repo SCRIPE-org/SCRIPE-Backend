@@ -10,6 +10,7 @@ using Plugins.Application.Commands.UpgradePlugin;
 
 namespace Plugins.Application.Validators;
 
+/// <summary>Validates required fields for the InstallPlugin command.</summary>
 public class InstallPluginCommandValidator : AbstractValidator<InstallPluginCommand>
 {
     public InstallPluginCommandValidator()
@@ -20,6 +21,7 @@ public class InstallPluginCommandValidator : AbstractValidator<InstallPluginComm
     }
 }
 
+/// <summary>Validates required fields for the UninstallPlugin command.</summary>
 public class UninstallPluginCommandValidator : AbstractValidator<UninstallPluginCommand>
 {
     public UninstallPluginCommandValidator()
@@ -29,6 +31,7 @@ public class UninstallPluginCommandValidator : AbstractValidator<UninstallPlugin
     }
 }
 
+/// <summary>Validates required fields for the ActivatePlugin command.</summary>
 public class ActivatePluginCommandValidator : AbstractValidator<ActivatePluginCommand>
 {
     public ActivatePluginCommandValidator()
@@ -38,6 +41,7 @@ public class ActivatePluginCommandValidator : AbstractValidator<ActivatePluginCo
     }
 }
 
+/// <summary>Validates required fields for the DeactivatePlugin command.</summary>
 public class DeactivatePluginCommandValidator : AbstractValidator<DeactivatePluginCommand>
 {
     public DeactivatePluginCommandValidator()
@@ -47,6 +51,7 @@ public class DeactivatePluginCommandValidator : AbstractValidator<DeactivatePlug
     }
 }
 
+/// <summary>Validates required fields for the UpgradePlugin command.</summary>
 public class UpgradePluginCommandValidator : AbstractValidator<UpgradePluginCommand>
 {
     public UpgradePluginCommandValidator()
@@ -57,6 +62,10 @@ public class UpgradePluginCommandValidator : AbstractValidator<UpgradePluginComm
     }
 }
 
+/// <summary>
+/// Validates the RegisterPluginDefinition command including key format (lowercase alphanumeric),
+/// bilingual names, description length, tier/scope enums, and URL format for BaseUrl/FrontendUrl.
+/// </summary>
 public class RegisterPluginDefinitionCommandValidator : AbstractValidator<RegisterPluginDefinitionCommand>
 {
     public RegisterPluginDefinitionCommandValidator()
@@ -94,6 +103,10 @@ public class RegisterPluginDefinitionCommandValidator : AbstractValidator<Regist
     }
 }
 
+/// <summary>
+/// Validates the SetPluginData command: namespace format (lowercase alphanumeric),
+/// key length, and value size limit (64KB).
+/// </summary>
 public class SetPluginDataCommandValidator : AbstractValidator<SetPluginDataCommand>
 {
     public SetPluginDataCommandValidator()
@@ -112,6 +125,7 @@ public class SetPluginDataCommandValidator : AbstractValidator<SetPluginDataComm
     }
 }
 
+/// <summary>Validates the DeletePluginData command: required installation, namespace, and key.</summary>
 public class DeletePluginDataCommandValidator : AbstractValidator<DeletePluginDataCommand>
 {
     public DeletePluginDataCommandValidator()
@@ -122,6 +136,10 @@ public class DeletePluginDataCommandValidator : AbstractValidator<DeletePluginDa
     }
 }
 
+/// <summary>
+/// Validates the UpdatePluginSettings command: required installation/tenant IDs
+/// and settings JSON size limit (64KB).
+/// </summary>
 public class UpdatePluginSettingsCommandValidator : AbstractValidator<UpdatePluginSettingsCommand>
 {
     public UpdatePluginSettingsCommandValidator()

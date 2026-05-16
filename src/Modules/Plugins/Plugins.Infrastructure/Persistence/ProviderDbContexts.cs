@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Plugins.Infrastructure.Persistence;
 
+/// <summary>SQL Server-specific DbContext for the Plugins module.</summary>
 public sealed class SqlServerPluginsDbContext : PluginsDbContext
 {
     public SqlServerPluginsDbContext(
@@ -15,6 +16,7 @@ public sealed class SqlServerPluginsDbContext : PluginsDbContext
     }
 }
 
+/// <summary>Oracle-specific DbContext for the Plugins module.</summary>
 public sealed class OraclePluginsDbContext : PluginsDbContext
 {
     public OraclePluginsDbContext(
@@ -26,6 +28,7 @@ public sealed class OraclePluginsDbContext : PluginsDbContext
     }
 }
 
+/// <summary>PostgreSQL-specific DbContext for the Plugins module.</summary>
 public sealed class PostgreSqlPluginsDbContext : PluginsDbContext
 {
     public PostgreSqlPluginsDbContext(

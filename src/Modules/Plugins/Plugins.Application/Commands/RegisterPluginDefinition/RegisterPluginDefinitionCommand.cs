@@ -3,6 +3,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RegisterPluginDefinition;
 
+/// <summary>
+/// Command to register a new plugin definition with full metadata, tier configuration,
+/// and optional developer association. Created in Draft status.
+/// </summary>
 public record RegisterPluginDefinitionCommand(
     string Key,
     string Name,

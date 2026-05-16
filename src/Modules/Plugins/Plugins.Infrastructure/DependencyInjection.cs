@@ -18,8 +18,19 @@ using Plugins.Infrastructure.Providers;
 
 namespace Plugins.Infrastructure;
 
+/// <summary>
+/// Registers all Plugins infrastructure services: DbContext, repositories, plugin host,
+/// background jobs, module providers, and startup seeder.
+/// </summary>
 public static class DependencyInjection
 {
+    /// <summary>
+    /// Adds the complete Plugins module to the DI container including database,
+    /// repositories, plugin host infrastructure, background jobs, and module providers.
+    /// </summary>
+    /// <param name="services">The service collection to extend.</param>
+    /// <param name="configuration">Application configuration for database connection strings.</param>
+    /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddPluginsModule(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -81,6 +92,7 @@ public static class DependencyInjection
         // Module providers
         services.AddSingleton<IModulePermissionProvider, PluginsPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, PluginsMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, PluginsFeatureProvider>();
 
         services.AddSingleton<IModuleRegistration>(new PluginsModuleRegistration());
 
@@ -90,6 +102,7 @@ public static class DependencyInjection
     }
 }
 
+/// <summary>Registers the Plugins module endpoint with the global module registry.</summary>
 internal sealed class PluginsModuleRegistration : IModuleRegistration
 {
     public void Register(ModuleRegistry registry)

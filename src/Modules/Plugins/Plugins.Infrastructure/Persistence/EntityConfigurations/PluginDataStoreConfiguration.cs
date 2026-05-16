@@ -4,6 +4,7 @@ using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>EF Core configuration for the PluginDataStore entity. Configures composite unique index on (InstallationId, Namespace, Key).</summary>
 public class PluginDataStoreConfiguration : IEntityTypeConfiguration<PluginDataStore>
 {
     public void Configure(EntityTypeBuilder<PluginDataStore> builder)

@@ -4,6 +4,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.DeactivatePlugin;
 
+/// <summary>
+/// Handles plugin deactivation. Validates tenant ownership and
+/// transitions installation status to Disabled.
+/// </summary>
 public class DeactivatePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow

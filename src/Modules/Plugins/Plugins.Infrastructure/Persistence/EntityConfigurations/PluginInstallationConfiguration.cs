@@ -4,6 +4,7 @@ using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>EF Core configuration for the PluginInstallation entity. Enforces unique (TenantId, PluginDefinitionId) constraint and configures FK relationships.</summary>
 public class PluginInstallationConfiguration : IEntityTypeConfiguration<PluginInstallation>
 {
     public void Configure(EntityTypeBuilder<PluginInstallation> builder)

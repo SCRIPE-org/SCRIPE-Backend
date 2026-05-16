@@ -4,6 +4,7 @@ using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>EF Core configuration for the PluginApiKey entity. Defines table name, column constraints, and indexes.</summary>
 public class PluginApiKeyConfiguration : IEntityTypeConfiguration<PluginApiKey>
 {
     public void Configure(EntityTypeBuilder<PluginApiKey> builder)

@@ -6,6 +6,11 @@ using Plugins.Infrastructure.Persistence;
 
 namespace Plugins.Infrastructure;
 
+/// <summary>
+/// Base design-time factory for creating Plugins DbContext instances during EF Core
+/// migration scaffolding. Resolves connection strings from appsettings.json.
+/// </summary>
+/// <typeparam name="TContext">The provider-specific DbContext type.</typeparam>
 public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
     where TContext : DbContext
 {
@@ -71,6 +76,7 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
     }
 }
 
+/// <summary>Design-time factory for SQL Server Plugins migrations.</summary>
 public class SqlServerPluginsDbContextFactory : BasePluginsDbContextFactory<SqlServerPluginsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
@@ -82,6 +88,7 @@ public class SqlServerPluginsDbContextFactory : BasePluginsDbContextFactory<SqlS
     }
 }
 
+/// <summary>Design-time factory for Oracle Plugins migrations.</summary>
 public class OraclePluginsDbContextFactory : BasePluginsDbContextFactory<OraclePluginsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
@@ -96,6 +103,7 @@ public class OraclePluginsDbContextFactory : BasePluginsDbContextFactory<OracleP
     }
 }
 
+/// <summary>Design-time factory for PostgreSQL Plugins migrations.</summary>
 public class PostgreSqlPluginsDbContextFactory : BasePluginsDbContextFactory<PostgreSqlPluginsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();

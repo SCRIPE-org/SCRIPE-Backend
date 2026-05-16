@@ -2,6 +2,11 @@ using Core.Domain.Primitives;
 
 namespace Plugins.Domain.Entities;
 
+/// <summary>
+/// Represents an API key issued to a plugin installation for authenticating
+/// plugin-to-platform API calls. Stores the hashed key value, a human-readable
+/// prefix for identification, activation status, and optional expiration.
+/// </summary>
 public class PluginApiKey : AuditableEntity<Guid>
 {
     public Guid PluginInstallationId { get; set; }

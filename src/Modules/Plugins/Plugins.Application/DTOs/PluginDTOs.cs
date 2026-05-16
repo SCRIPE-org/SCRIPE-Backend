@@ -2,6 +2,7 @@ using Plugins.Domain.Enums;
 
 namespace Plugins.Application.DTOs;
 
+/// <summary>Full detail response for a plugin definition, including metadata and endpoint URLs.</summary>
 public record PluginDefinitionResponse(
     Guid Id,
     string Key,
@@ -22,6 +23,7 @@ public record PluginDefinitionResponse(
     DateTime CreatedAt
 );
 
+/// <summary>Detailed response for a tenant's plugin installation, including health status.</summary>
 public record PluginInstallationResponse(
     Guid Id,
     Guid PluginDefinitionId,
@@ -36,6 +38,7 @@ public record PluginInstallationResponse(
     DateTime? LastHealthCheckAt
 );
 
+/// <summary>Lightweight catalog item for marketplace browsing, including installation status for the requesting tenant.</summary>
 public record PluginCatalogItemResponse(
     Guid Id,
     string Key,
@@ -51,8 +54,10 @@ public record PluginCatalogItemResponse(
     bool IsInstalled
 );
 
+/// <summary>Request body for installing a plugin into a tenant.</summary>
 public record InstallPluginRequest(Guid PluginDefinitionId, string? SettingsJson);
 
+/// <summary>Response for a single data store entry within a plugin's namespace.</summary>
 public record PluginDataEntryResponse(
     Guid Id,
     string Namespace,

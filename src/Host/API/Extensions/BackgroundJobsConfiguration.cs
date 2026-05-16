@@ -5,6 +5,7 @@ using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
 using Quartz;
+using Marketplace.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

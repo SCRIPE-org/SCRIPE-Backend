@@ -4,6 +4,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
+/// <summary>
+/// Handles deletion of a plugin data store entry.
+/// Validates tenant ownership of the installation before deleting.
+/// </summary>
 public class DeletePluginDataCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo,

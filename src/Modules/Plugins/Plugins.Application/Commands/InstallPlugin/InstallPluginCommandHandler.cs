@@ -5,6 +5,11 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.InstallPlugin;
 
+/// <summary>
+/// Handles plugin installation: validates plugin status (must be Published),
+/// checks for duplicate installations, resolves the latest version, and creates
+/// the installation record with Active status.
+/// </summary>
 public class InstallPluginCommandHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginVersionRepository versionRepo,

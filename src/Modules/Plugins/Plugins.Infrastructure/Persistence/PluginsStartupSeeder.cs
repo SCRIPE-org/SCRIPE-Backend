@@ -5,6 +5,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Plugins.Infrastructure.Persistence;
 
+/// <summary>
+/// Hosted service that applies pending EF Core migrations for the Plugins module
+/// at application startup.
+/// </summary>
 public class PluginsStartupSeeder(
     IServiceProvider serviceProvider,
     ILogger<PluginsStartupSeeder> logger

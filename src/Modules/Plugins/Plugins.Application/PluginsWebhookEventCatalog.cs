@@ -2,6 +2,11 @@ using Core.Application.Abstractions;
 
 namespace Plugins.Application;
 
+/// <summary>
+/// Registers all webhook event types emitted by the Plugins module.
+/// Covers lifecycle events (installed, uninstalled, activated, deactivated, upgraded)
+/// and health monitoring events (health_check_failed, health_check_recovered).
+/// </summary>
 internal sealed class PluginsWebhookEventCatalog : IWebhookEventCatalog
 {
     public void Register(IWebhookEventRegistry registry)

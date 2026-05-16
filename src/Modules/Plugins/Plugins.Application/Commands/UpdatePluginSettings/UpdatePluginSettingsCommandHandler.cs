@@ -6,6 +6,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UpdatePluginSettings;
 
+/// <summary>
+/// Handles plugin settings updates. Validates tenant ownership and
+/// rejects updates for installations in Uninstalling or Failed states.
+/// </summary>
 public class UpdatePluginSettingsCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow

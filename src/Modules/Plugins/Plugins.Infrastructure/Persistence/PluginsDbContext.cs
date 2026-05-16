@@ -5,6 +5,10 @@ using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence;
 
+/// <summary>
+/// Abstract EF Core DbContext for the Plugins module. Exposes DbSets for all plugin
+/// entities and applies entity configurations from the Infrastructure assembly.
+/// </summary>
 public abstract class PluginsDbContext : BaseDbContext
 {
     protected PluginsDbContext(

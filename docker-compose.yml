@@ -52,6 +52,8 @@ services:
       
       - ServiceDiscovery__Services__Entitlements=http://entitlements:8080
       - ServiceDiscovery__Services__Compliance=http://compliance:8080
+      - ServiceDiscovery__Services__Marketplace=http://marketplace:8080
+      - ServiceDiscovery__Services__Plugins=http://plugins:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -134,6 +136,57 @@ services:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+    networks:
+      - nexora-network
+
+
+  # ── Plugins Module — Port 5006 (uses SQL Server) ──
+  plugins:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5006:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Plugins
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=NEXORA_PLUGINS;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      # Observability: send telemetry to Aspire Dashboard
+      - Observability__OtlpEndpoint=http://aspire-dashboard:18889
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
+    networks:
+      - nexora-network
+
+  # ── Marketplace Module — Port 5007 (uses SQL Server) ──
+  marketplace:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5007:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Marketplace
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Marketplace__ConnectionString=Server=host.docker.internal\SEIF;Database=Marketplace;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      # Observability: send telemetry to Aspire Dashboard
+      - Observability__OtlpEndpoint=http://aspire-dashboard:18889
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
     networks:
       - nexora-network
 

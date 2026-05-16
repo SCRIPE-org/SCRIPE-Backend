@@ -2,6 +2,11 @@ using Core.Application.Abstractions.Seeding;
 
 namespace Plugins.Infrastructure.Providers;
 
+/// <summary>
+/// Declares all RBAC permissions for the Plugins module. Includes permissions for
+/// catalog browsing, plugin installation, plugin management, definition CRUD,
+/// data store access, and execution log viewing.
+/// </summary>
 public sealed class PluginsPermissionProvider : IModulePermissionProvider
 {
     public string ModuleName => "Plugins";

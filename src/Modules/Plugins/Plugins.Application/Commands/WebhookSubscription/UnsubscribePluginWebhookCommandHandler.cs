@@ -4,6 +4,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
+/// <summary>
+/// Handles webhook unsubscription. Validates tenant ownership and
+/// permanently deletes the subscription record.
+/// </summary>
 public class UnsubscribePluginWebhookCommandHandler(
     IPluginWebhookSubscriptionRepository subscriptionRepo,
     IPluginsUnitOfWork uow

@@ -4,6 +4,7 @@ using Plugins.Domain.Entities;
 
 namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>EF Core configuration for the PluginPermissionGrant entity. Enforces unique (InstallationId, Permission) constraint.</summary>
 public class PluginPermissionGrantConfiguration : IEntityTypeConfiguration<PluginPermissionGrant>
 {
     public void Configure(EntityTypeBuilder<PluginPermissionGrant> builder)

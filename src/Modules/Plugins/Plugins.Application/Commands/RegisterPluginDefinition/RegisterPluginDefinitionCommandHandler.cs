@@ -4,6 +4,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RegisterPluginDefinition;
 
+/// <summary>
+/// Handles plugin definition registration. Validates key uniqueness,
+/// maps all metadata fields, and persists the new definition in Draft status.
+/// </summary>
 public class RegisterPluginDefinitionCommandHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginsUnitOfWork uow

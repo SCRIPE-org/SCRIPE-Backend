@@ -6,6 +6,10 @@ using Core.Application.Abstractions;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
+/// <summary>
+/// Handles upsert of a plugin data store entry. Validates tenant ownership,
+/// enforces storage quota via IFeatureChecker, and creates or updates the entry.
+/// </summary>
 public class SetPluginDataCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo,

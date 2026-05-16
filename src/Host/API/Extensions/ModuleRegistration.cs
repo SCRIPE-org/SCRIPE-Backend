@@ -3,6 +3,7 @@ using Compliance.Infrastructure;
 using Entitlements.Infrastructure;
 using Identity.Application;
 using Identity.Infrastructure;
+using Marketplace.Infrastructure;
 using Plugins.Infrastructure;
 
 namespace API.Extensions;
@@ -16,11 +17,13 @@ namespace API.Extensions;
 ///   - "Identity"      → Identity module only
 ///   - "Entitlements"  → Entitlements module only
 ///   - "Compliance"    → Compliance module only
+///   - "Plugins"       → Plugins module only
+///   - "Marketplace"   → Marketplace module only
 ///
 /// IMPORTANT: The nexora CLI (new-module / remove-module) auto-wires this file.
 /// The CLI pattern-matches on:
 ///   1. "using {Module}.Infrastructure;" imports at the top
-///   2. "if (isMonolith || moduleName.Equals(..." conditional blocks
+///   2. "if (isMonolith || moduleName.Equals(...)" conditional blocks
 ///   3. "builder.Services.AddCoreApplication(" as the insertion anchor
 /// Do NOT change these patterns without updating the CLI accordingly.
 /// </summary>
@@ -63,6 +66,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(Plugins.Application.DependencyInjection));
             builder.Services.AddPluginsModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("Marketplace", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(Marketplace.Application.DependencyInjection));
+            builder.Services.AddMarketplaceModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)

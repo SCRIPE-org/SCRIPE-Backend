@@ -5,6 +5,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Queries;
 
+/// <summary>
+/// Handles retrieval of all plugin installations for a specific tenant.
+/// Returns installation details with plugin definition metadata.
+/// </summary>
 public class GetInstalledPluginsQueryHandler(
     IPluginInstallationRepository installationRepo
 ) : IRequestHandler<GetInstalledPluginsQuery, Result<List<PluginInstallationResponse>>>
@@ -29,6 +33,10 @@ public class GetInstalledPluginsQueryHandler(
     }
 }
 
+/// <summary>
+/// Handles plugin catalog retrieval. Returns all published plugins with
+/// an IsInstalled flag indicating whether each plugin is installed for the tenant.
+/// </summary>
 public class GetPluginCatalogQueryHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginInstallationRepository installationRepo
@@ -58,6 +66,10 @@ public class GetPluginCatalogQueryHandler(
     }
 }
 
+/// <summary>
+/// Handles retrieval of full plugin definition details by ID.
+/// Returns 404 if the plugin definition does not exist.
+/// </summary>
 public class GetPluginDetailsQueryHandler(
     IPluginDefinitionRepository pluginRepo
 ) : IRequestHandler<GetPluginDetailsQuery, Result<PluginDefinitionResponse>>
@@ -91,6 +103,10 @@ public class GetPluginDetailsQueryHandler(
     }
 }
 
+/// <summary>
+/// Handles paginated retrieval of plugin execution logs.
+/// Validates tenant ownership of the installation before returning logs.
+/// </summary>
 public class GetPluginExecutionLogsQueryHandler(
     IPluginInstallationRepository installationRepo,
     IPluginExecutionLogRepository logRepo
@@ -108,6 +124,10 @@ public class GetPluginExecutionLogsQueryHandler(
     }
 }
 
+/// <summary>
+/// Handles retrieval of plugin data store entries filtered by namespace.
+/// Validates tenant ownership of the installation before returning data.
+/// </summary>
 public class GetPluginDataStoreQueryHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo

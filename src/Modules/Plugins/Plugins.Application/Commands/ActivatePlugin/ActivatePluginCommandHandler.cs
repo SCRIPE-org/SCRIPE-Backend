@@ -4,6 +4,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.ActivatePlugin;
 
+/// <summary>
+/// Handles plugin activation. Validates tenant ownership,
+/// transitions installation to Active status. Idempotent if already active.
+/// </summary>
 public class ActivatePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow

@@ -3,6 +3,12 @@ using Plugins.Domain.Enums;
 
 namespace Plugins.Domain.Entities;
 
+/// <summary>
+/// Core entity representing a registered plugin in the platform.
+/// Contains metadata (name, description, icon), configuration (manifest, tier, scope),
+/// and developer association. Supports both Tier 1 (embedded .NET assembly) and
+/// Tier 2 (external HTTP service) plugin architectures.
+/// </summary>
 public class PluginDefinition : AuditableEntity<Guid>
 {
     public string Key { get; set; } = string.Empty;

@@ -2,6 +2,12 @@ using Core.Domain.Primitives;
 
 namespace Plugins.Domain.Entities;
 
+/// <summary>
+/// Immutable audit log entry recording a single plugin API execution.
+/// Captures the HTTP method, endpoint, response status code, duration in milliseconds,
+/// and success/failure status. Used for monitoring plugin health and debugging.
+/// Inherits from Entity (not AuditableEntity) since logs are append-only.
+/// </summary>
 public class PluginExecutionLog : Entity<Guid>
 {
     public Guid PluginInstallationId { get; set; }

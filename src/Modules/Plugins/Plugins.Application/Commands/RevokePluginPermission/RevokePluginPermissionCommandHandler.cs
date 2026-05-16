@@ -4,6 +4,10 @@ using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RevokePluginPermission;
 
+/// <summary>
+/// Handles revocation of a plugin permission grant.
+/// Validates tenant ownership; idempotent if permission was never granted.
+/// </summary>
 public class RevokePluginPermissionCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginsUnitOfWork uow

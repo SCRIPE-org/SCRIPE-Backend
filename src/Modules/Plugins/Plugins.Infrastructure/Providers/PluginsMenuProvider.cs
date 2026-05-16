@@ -2,6 +2,10 @@ using Core.Application.Abstractions.Seeding;
 
 namespace Plugins.Infrastructure.Providers;
 
+/// <summary>
+/// Declares the Plugins module navigation menu items for the admin workspace sidebar.
+/// Includes Plugin Catalog and Installed Plugins entries gated by feature flags.
+/// </summary>
 public sealed class PluginsMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Plugins";

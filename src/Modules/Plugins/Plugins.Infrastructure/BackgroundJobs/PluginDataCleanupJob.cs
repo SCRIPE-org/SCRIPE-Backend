@@ -6,6 +6,10 @@ using Plugins.Infrastructure.Persistence;
 
 namespace Plugins.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Daily background job that removes orphaned plugin data store entries
+/// belonging to installations that no longer exist. Runs at 4:00 AM UTC.
+/// </summary>
 public class PluginDataCleanupJob(
     PluginsDbContext context,
     ILogger<PluginDataCleanupJob> logger
