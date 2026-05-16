@@ -48,17 +48,7 @@ public sealed class PluginsMenuProvider : IModuleMenuProvider
                         SortOrder: 2,
                         Resource: "plugins_installed",
                         FeatureFlag: "Plugins.MarketplaceBrowse"
-                    ),
-                    new(
-                        Slug: "plugins-execution-logs",
-                        NameEn: "Execution Logs",
-                        NameAr: "سجلات التنفيذ",
-                        Route: "/plugins/logs",
-                        Icon: "ScrollText",
-                        SortOrder: 3,
-                        Resource: "plugins_execution_logs",
-                        FeatureFlag: "Plugins.MarketplaceBrowse"
-                    ),
+                    )
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

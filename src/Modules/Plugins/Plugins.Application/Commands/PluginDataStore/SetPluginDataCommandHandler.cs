@@ -2,12 +2,14 @@ using System.Text;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
 public class SetPluginDataCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginDataStoreRepository dataStoreRepo,
+    IFeatureChecker featureChecker,
     IPluginsUnitOfWork uow
 ) : IRequestHandler<SetPluginDataCommand, Result>
 {
@@ -19,6 +21,16 @@ public class SetPluginDataCommandHandler(
 
         var existing = await dataStoreRepo.GetAsync(request.InstallationId, request.Namespace, request.Key, ct);
         var sizeBytes = Encoding.UTF8.GetByteCount(request.ValueJson);
+
+        // Quota check
+        var maxSize = await featureChecker.GetLimitAsync(request.TenantId, "Plugins.DataStoreSizeBytes", ct);
+        if (maxSize >= 0) // -1 means unlimited
+        {
+            var currentTotalSize = await dataStoreRepo.GetTotalSizeByTenantAsync(request.TenantId, ct);
+            var additionalSize = existing is not null ? sizeBytes - existing.ValueSizeBytes : sizeBytes;
+            if (currentTotalSize + additionalSize > maxSize)
+                return Result.Failure(Error.Validation($"Plugin data store quota exceeded. Maximum allowed: {maxSize} bytes."));
+        }
 
         if (existing is not null)
         {
