@@ -5,7 +5,7 @@ namespace Marketplace.Infrastructure.Providers;
 /// <summary>
 /// Marketplace module permission provider.
 ///
-/// Owns all CRUD permissions for  and supplies them
+/// Owns all RBAC permissions for the Marketplace module and supplies them
 /// to the global PermissionSeeder via the IModulePermissionProvider DI pattern.
 ///
 /// ARCHITECTURE: Zero dependency on Identity's PermissionSeeder.cs.
@@ -13,7 +13,13 @@ namespace Marketplace.Infrastructure.Providers;
 /// The DatabaseSeeder discovers all providers at startup via
 ///   GetServices&lt;IModulePermissionProvider&gt;()
 ///
-/// OWNED RESOURCES: 
+/// OWNED RESOURCES:
+///   applistings     → CRUD on app listings and categories
+///   appsubmissions  → view / create / review submission workflow
+///   developerprofiles → view / create / update / verify
+///   appreviews      → view / create / delete reviews
+///   apppurchases    → view / create purchase records
+///   developerpayouts → view / process payout transfers
 /// </summary>
 public sealed class MarketplacePermissionProvider : IModulePermissionProvider
 {
@@ -24,36 +30,37 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
     /// Returns the complete permission catalog for the Marketplace module.
     /// Covers: AppListings (CRUD), AppSubmissions (view/create/review),
     /// DeveloperProfiles (view/create/update/verify), AppReviews (view/create/delete),
-    /// AppPurchases (view), DeveloperPayouts (view/process).
+    /// AppPurchases (view/create), DeveloperPayouts (view/process).
     /// </summary>
     public IReadOnlyList<PermissionDefinition> GetPermissions() =>
         new List<PermissionDefinition>
         {
-            // ──  App Listings ──
-            new("applistings", "view", "View App Listings", "عرض التطبيقات", "View App Listings", "عرض التطبيقات", "Marketplace", "Marketplace"),
-            new("applistings", "create", "Create App Listings", "إنشاء تطبيقات", "Create App Listings", "إنشاء تطبيقات", "Marketplace", "Marketplace"),
-            new("applistings", "update", "Update App Listings", "تعديل تطبيقات", "Update App Listings", "تعديل تطبيقات", "Marketplace", "Marketplace"),
-            new("applistings", "delete", "Delete App Listings", "حذف تطبيقات", "Delete App Listings", "حذف تطبيقات", "Marketplace", "Marketplace"),
+            // ── App Listings ──────────────────────────────────────────────────────────────
+            new("applistings", "view",   "View App Listings",   "عرض التطبيقات",   "View App Listings",   "عرض التطبيقات",   "Marketplace", "Marketplace"),
+            new("applistings", "create", "Create App Listings", "إنشاء تطبيقات",   "Create App Listings", "إنشاء تطبيقات",   "Marketplace", "Marketplace"),
+            new("applistings", "update", "Update App Listings", "تعديل تطبيقات",   "Update App Listings", "تعديل تطبيقات",   "Marketplace", "Marketplace"),
+            new("applistings", "delete", "Delete App Listings", "حذف تطبيقات",     "Delete App Listings", "حذف تطبيقات",     "Marketplace", "Marketplace"),
 
-            // ──  App Submissions ──
-            new("appsubmissions", "view", "View App Submissions", "عرض تقديمات التطبيقات", "View App Submissions", "عرض تقديمات التطبيقات", "Marketplace", "Marketplace"),
-            new("appsubmissions", "create", "Create App Submissions", "إنشاء تقديمات للتطبيقات", "Create App Submissions", "إنشاء تقديمات للتطبيقات", "Marketplace", "Marketplace"),
-            new("appsubmissions", "update", "Review App Submissions", "مراجعة تقديمات التطبيقات", "Review App Submissions", "مراجعة تقديمات التطبيقات", "Marketplace", "Marketplace"),
+            // ── App Submissions ───────────────────────────────────────────────────────────
+            new("appsubmissions", "view",   "View App Submissions",   "عرض تقديمات التطبيقات",       "View App Submissions",   "عرض تقديمات التطبيقات",       "Marketplace", "Marketplace"),
+            new("appsubmissions", "create", "Create App Submissions", "إنشاء تقديمات للتطبيقات",    "Create App Submissions", "إنشاء تقديمات للتطبيقات",    "Marketplace", "Marketplace"),
+            new("appsubmissions", "update", "Review App Submissions", "مراجعة تقديمات التطبيقات",   "Review App Submissions", "مراجعة تقديمات التطبيقات",   "Marketplace", "Marketplace"),
 
-            // ──  Developer Profiles ──
-            new("developerprofiles", "view", "View Developer Profiles", "عرض ملفات المطورين", "View Developer Profiles", "عرض ملفات المطورين", "Marketplace", "Marketplace"),
-            new("developerprofiles", "create", "Register Developer", "تسجيل مطور", "Register Developer", "تسجيل مطور", "Marketplace", "Marketplace"),
-            new("developerprofiles", "update", "Update Developer", "تحديث المطور", "Update Developer", "تحديث المطور", "Marketplace", "Marketplace"),
-            new("developerprofiles", "verify", "Verify Developer", "توثيق المطور", "Verify Developer", "توثيق المطور", "Marketplace", "Marketplace"),
+            // ── Developer Profiles ────────────────────────────────────────────────────────
+            new("developerprofiles", "view",   "View Developer Profiles", "عرض ملفات المطورين", "View Developer Profiles", "عرض ملفات المطورين", "Marketplace", "Marketplace"),
+            new("developerprofiles", "create", "Register Developer",      "تسجيل مطور",         "Register Developer",      "تسجيل مطور",         "Marketplace", "Marketplace"),
+            new("developerprofiles", "update", "Update Developer",        "تحديث المطور",       "Update Developer",        "تحديث المطور",       "Marketplace", "Marketplace"),
+            new("developerprofiles", "verify", "Verify Developer",        "توثيق المطور",       "Verify Developer",        "توثيق المطور",       "Marketplace", "Marketplace"),
 
-            // ──  App Reviews ──
-            new("appreviews", "view", "View Reviews", "عرض التقييمات", "View Reviews", "عرض التقييمات", "Marketplace", "Marketplace"),
-            new("appreviews", "create", "Create Review", "إضافة تقييم", "Create Review", "إضافة تقييم", "Marketplace", "Marketplace"),
-            new("appreviews", "delete", "Delete Review", "حذف تقييم", "Delete Review", "حذف تقييم", "Marketplace", "Marketplace"),
+            // ── App Reviews ───────────────────────────────────────────────────────────────
+            new("appreviews", "view",   "View Reviews",   "عرض التقييمات", "View Reviews",   "عرض التقييمات", "Marketplace", "Marketplace"),
+            new("appreviews", "create", "Create Review",  "إضافة تقييم",   "Create Review",  "إضافة تقييم",   "Marketplace", "Marketplace"),
+            new("appreviews", "delete", "Delete Review",  "حذف تقييم",     "Delete Review",  "حذف تقييم",     "Marketplace", "Marketplace"),
 
-            // ──  Financials ──
-            new("apppurchases", "view", "View Purchases", "عرض المشتريات", "View Purchases", "عرض المشتريات", "Marketplace", "Marketplace"),
-            new("developerpayouts", "view", "View Payouts", "عرض المدفوعات", "View Payouts", "عرض المدفوعات", "Marketplace", "Marketplace"),
-            new("developerpayouts", "process", "Process Payouts", "معالجة المدفوعات", "Process Payouts", "معالجة المدفوعات", "Marketplace", "Marketplace")
+            // ── Financials ────────────────────────────────────────────────────────────────
+            new("apppurchases",    "view",    "View Purchases",    "عرض المشتريات",      "View Purchases",    "عرض المشتريات",      "Marketplace", "Marketplace"),
+            new("apppurchases",    "create",  "Create Purchases",  "إنشاء مشتريات",      "Create Purchases",  "إنشاء مشتريات",      "Marketplace", "Marketplace"),
+            new("developerpayouts","view",    "View Payouts",      "عرض المدفوعات",       "View Payouts",      "عرض المدفوعات",       "Marketplace", "Marketplace"),
+            new("developerpayouts","process", "Process Payouts",   "معالجة المدفوعات",    "Process Payouts",   "معالجة المدفوعات",    "Marketplace", "Marketplace")
         }.AsReadOnly();
 }

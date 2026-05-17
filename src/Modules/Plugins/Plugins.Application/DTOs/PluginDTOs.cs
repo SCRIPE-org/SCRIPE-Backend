@@ -57,6 +57,29 @@ public record PluginCatalogItemResponse(
 /// <summary>Request body for installing a plugin into a tenant.</summary>
 public record InstallPluginRequest(Guid PluginDefinitionId, string? SettingsJson);
 
+/// <summary>
+/// Request body for updating all mutable fields of a plugin definition.
+/// The plugin Key is immutable and cannot be changed after registration.
+/// </summary>
+public record UpdatePluginDefinitionRequest(
+    string Name,
+    string NameAr,
+    string Description,
+    string DescriptionAr,
+    PluginTier Tier,
+    PluginScope Scope,
+    string ManifestJson,
+    string? IconUrl,
+    int? ColorHue,
+    double? ColorChroma,
+    string? WorkspaceKey,
+    string? AssemblyName,
+    string? EntryPointType,
+    string? BaseUrl,
+    string? FrontendUrl,
+    string? WebhookUrl
+);
+
 /// <summary>Response for a single data store entry within a plugin's namespace.</summary>
 public record PluginDataEntryResponse(
     Guid Id,

@@ -14,6 +14,10 @@ namespace Marketplace.Infrastructure.Providers;
 /// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
 /// New items are inserted; existing items update metadata but preserve
 /// admin-set overrides (IsSystem = false on the MenuItem entity).
+///
+/// FEATURE GATING: All items and groups carry FeatureFlag = "Marketplace.Enabled".
+/// When the feature is off for a tenant edition the entire Marketplace workspace
+/// disappears from navigation automatically — no custom rendering logic needed.
 /// </summary>
 public sealed class MarketplaceMenuProvider : IModuleMenuProvider
 {
@@ -38,6 +42,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
     /// Returns the complete menu structure for the Marketplace workspace.
     /// Groups: Marketplace Management (Listings, Categories, Submissions),
     /// Developers (Profiles, Reviews), Financials (Purchases, Payouts).
+    /// All groups AND children carry FeatureFlag = "Marketplace.Enabled".
     /// </summary>
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -51,6 +56,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                 NameAr: "المتجر",
                 Icon: "Store",
                 SortOrder: 1,
+                FeatureFlag: "Marketplace.Enabled",
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -60,7 +66,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Icon: "LayoutGrid",
                         Route: "/marketplace/app-listings",
                         Resource: "applistings",
-                        SortOrder: 1
+                        SortOrder: 1,
+                        FeatureFlag: "Marketplace.Enabled"
                     ),
                     new(
                         Slug: "marketplace-categories",
@@ -69,7 +76,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Icon: "Tag",
                         Route: "/marketplace/categories",
                         Resource: "applistings",
-                        SortOrder: 2
+                        SortOrder: 2,
+                        FeatureFlag: "Marketplace.Enabled"
                     ),
                     new(
                         Slug: "marketplace-submissions",
@@ -78,7 +86,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Icon: "Upload",
                         Route: "/marketplace/submissions",
                         Resource: "appsubmissions",
-                        SortOrder: 3
+                        SortOrder: 3,
+                        FeatureFlag: "Marketplace.Enabled"
                     ),
                 }.AsReadOnly()
             ),
@@ -91,6 +100,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                 NameAr: "المطورون",
                 Icon: "Code",
                 SortOrder: 2,
+                FeatureFlag: "Marketplace.Enabled",
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -100,7 +110,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Icon: "UserCircle",
                         Route: "/marketplace/developer-profiles",
                         Resource: "developerprofiles",
-                        SortOrder: 1
+                        SortOrder: 1,
+                        FeatureFlag: "Marketplace.Enabled"
                     ),
                     new(
                         Slug: "marketplace-reviews",
@@ -109,7 +120,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Icon: "Star",
                         Route: "/marketplace/reviews",
                         Resource: "appreviews",
-                        SortOrder: 2
+                        SortOrder: 2,
+                        FeatureFlag: "Marketplace.Enabled"
                     ),
                 }.AsReadOnly()
             ),
@@ -122,6 +134,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                 NameAr: "الشؤون المالية",
                 Icon: "DollarSign",
                 SortOrder: 3,
+                FeatureFlag: "Marketplace.Enabled",
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -131,7 +144,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Icon: "ShoppingCart",
                         Route: "/marketplace/purchases",
                         Resource: "apppurchases",
-                        SortOrder: 1
+                        SortOrder: 1,
+                        FeatureFlag: "Marketplace.Enabled"
                     ),
                     new(
                         Slug: "marketplace-payouts",
@@ -140,7 +154,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Icon: "Wallet",
                         Route: "/marketplace/payouts",
                         Resource: "developerpayouts",
-                        SortOrder: 2
+                        SortOrder: 2,
+                        FeatureFlag: "Marketplace.Enabled"
                     ),
                 }.AsReadOnly()
             ),

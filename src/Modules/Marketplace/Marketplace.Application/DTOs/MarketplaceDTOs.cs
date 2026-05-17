@@ -471,3 +471,16 @@ public record DeveloperPayoutListResponse(
     DateTime PeriodEnd,
     DateTime CreatedAt
 );
+
+// ═══════════════════════════════════════════════════════════════
+//  PAYOUT PROCESS REQUEST
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Request body for triggering a payout transfer.
+/// </summary>
+/// <param name="ExternalReference">
+/// Optional external payment system reference (Stripe Transfer ID, bank transfer number, etc.)
+/// for reconciliation purposes. May be null for manual cash settlements.
+/// </param>
+public record ProcessPayoutRequest(string? ExternalReference);

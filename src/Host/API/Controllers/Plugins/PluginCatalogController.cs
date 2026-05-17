@@ -6,11 +6,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Plugins.Application.Commands.ActivatePlugin;
 using Plugins.Application.Commands.DeactivatePlugin;
+using Plugins.Application.Commands.DeletePluginDefinition;
 using Plugins.Application.Commands.InstallPlugin;
 using Plugins.Application.Commands.RegisterPluginDefinition;
 using Plugins.Application.Commands.UninstallPlugin;
+using Plugins.Application.Commands.UpdatePluginDefinition;
 using Plugins.Application.Commands.UpdatePluginSettings;
 using Plugins.Application.Commands.UpgradePlugin;
+using Plugins.Application.DTOs;
 using Plugins.Application.Queries;
 using Core.Application.Common;
 namespace API.Controllers.Plugins;
@@ -161,5 +164,43 @@ public class PluginCatalogController(ISender mediator) : ControllerBase
         var result = await mediator.Send(command, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return Created($"api/v1/plugins/catalog/{result.Value}", new { id = result.Value });
+    }
+
+    /// <summary>Update metadata of an existing plugin definition (platform team only)</summary>
+    [HttpPut("definitions/{id:guid}")]
+    [AdminOnly]
+    [PermissionRequired("plugins_definition.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateDefinition(Guid id, [FromBody] UpdatePluginDefinitionRequest request, CancellationToken ct)
+    {
+        var command = new UpdatePluginDefinitionCommand(
+            id, request.Name, request.NameAr, request.Description, request.DescriptionAr,
+            request.Tier, request.Scope, request.ManifestJson, request.IconUrl,
+            request.ColorHue, request.ColorChroma, request.WorkspaceKey,
+            request.AssemblyName, request.EntryPointType,
+            request.BaseUrl, request.FrontendUrl, request.WebhookUrl);
+        var result = await mediator.Send(command, ct);
+        if (!result.IsSuccess) return result.Error.Code == "NotFound"
+            ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>Soft-delete a plugin definition — fails if active installations exist (platform team only)</summary>
+    [HttpDelete("definitions/{id:guid}")]
+    [AdminOnly]
+    [PermissionRequired("plugins_definition.delete")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteDefinition(Guid id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new DeletePluginDefinitionCommand(id), ct);
+        if (!result.IsSuccess) return result.Error.Code == "NotFound"
+            ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+        return NoContent();
     }
 }
