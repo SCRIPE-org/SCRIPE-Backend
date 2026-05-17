@@ -77,7 +77,7 @@ Navigate to `https://localhost:5001/swagger` — you'll see all 18 controllers w
 | Field | Value |
 |-------|-------|
 | Email | `superadmin@nexora.com` |
-| Password | `Admin@123` |
+| Password | `P@ssw0rd` |
 
 ---
 

@@ -8,7 +8,7 @@
 dotnet run --project src/Host/API/API.csproj
 ```
 
-**Default login**: `superadmin` / `Admin@123`  
+**Default login**: `superadmin` / `P@ssw0rd`  
 **Swagger UI**: `https://localhost:5001`
 
 📚 **[Full Documentation Hub](docs/README.md)** · [Technical Reference](docs/TECHNICAL_REFERENCE.md) · [Summary](SUMMARY.md)

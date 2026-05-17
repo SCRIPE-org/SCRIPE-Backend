@@ -12,7 +12,7 @@
 | 2. Run migrations | `dotnet ef database update -p src/Modules/Identity/Identity.Infrastructure -s src/Host/API` |
 | 3. Start API | `dotnet run --project src/Host/API` |
 | 4. Open Swagger | Navigate to `https://localhost:5001/swagger` |
-| 5. Login | Default admin: `superadmin` / `Admin@123` |
+| 5. Login | Default admin: `superadmin` / `P@ssw0rd` |
 
 - **[🚀 Full Getting Started Guide](getting-started.md)**
 - **[🗄️ Database Configuration](database-configuration.md)**

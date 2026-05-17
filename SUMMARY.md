@@ -10,7 +10,7 @@
 dotnet run --project src/Host/API/API.csproj
 ```
 
-**Default Admin**: `superadmin` / `Admin@123`  
+**Default Admin**: `superadmin` / `P@ssw0rd`  
 **Swagger UI**: `https://localhost:5001`
 
 ---
