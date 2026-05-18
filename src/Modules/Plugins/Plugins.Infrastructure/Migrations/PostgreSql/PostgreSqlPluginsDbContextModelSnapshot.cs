@@ -241,7 +241,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ValueJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("value_json");
 
                     b.Property<long>("ValueSizeBytes")
@@ -346,7 +346,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("manifest_json");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -379,7 +379,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("scope");
 
                     b.Property<string>("ScreenshotsJson")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("screenshots_json");
 
                     b.Property<int>("Status")
@@ -565,7 +565,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("plugin_version_id");
 
                     b.Property<string>("SettingsJson")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("settings_json");
 
                     b.Property<int>("Status")
@@ -701,7 +701,7 @@ namespace Plugins.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("manifest_json");
 
                     b.Property<DateTime?>("ModifiedAt")

@@ -11,7 +11,7 @@ public class PluginInstallationConfiguration : IEntityTypeConfiguration<PluginIn
     {
         builder.ToTable("PluginInstallations");
 
-        builder.Property(x => x.SettingsJson).HasColumnType("nvarchar(max)");
+        builder.Property(x => x.SettingsJson);
 
         builder.HasIndex(x => new { x.TenantId, x.PluginDefinitionId }).IsUnique();
         builder.HasIndex(x => x.TenantId);

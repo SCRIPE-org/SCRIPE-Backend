@@ -241,7 +241,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ValueJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("VALUEJSON");
 
                     b.Property<long>("ValueSizeBytes")
@@ -346,7 +346,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("MANIFESTJSON");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -379,7 +379,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                         .HasColumnName("SCOPE");
 
                     b.Property<string>("ScreenshotsJson")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("SCREENSHOTSJSON");
 
                     b.Property<int>("Status")
@@ -565,7 +565,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
                         .HasColumnName("PLUGINVERSIONID");
 
                     b.Property<string>("SettingsJson")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("SETTINGSJSON");
 
                     b.Property<int>("Status")
@@ -701,7 +701,7 @@ namespace Plugins.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("ManifestJson")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("MANIFESTJSON");
 
                     b.Property<DateTime?>("ModifiedAt")

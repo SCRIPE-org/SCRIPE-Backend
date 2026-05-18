@@ -13,7 +13,7 @@ public class PluginDataStoreConfiguration : IEntityTypeConfiguration<PluginDataS
 
         builder.Property(x => x.Namespace).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Key).HasMaxLength(200).IsRequired();
-        builder.Property(x => x.ValueJson).HasColumnType("nvarchar(max)").IsRequired();
+        builder.Property(x => x.ValueJson).IsRequired();
 
         builder.HasIndex(x => new { x.PluginInstallationId, x.Namespace, x.Key }).IsUnique();
         builder.HasIndex(x => new { x.TenantId, x.PluginInstallationId });

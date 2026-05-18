@@ -14,7 +14,7 @@ public class PluginVersionConfiguration : IEntityTypeConfiguration<PluginVersion
         builder.Property(x => x.Version).HasMaxLength(50).IsRequired();
         builder.Property(x => x.ReleaseNotes).HasMaxLength(2000);
         builder.Property(x => x.ReleaseNotesAr).HasMaxLength(2000);
-        builder.Property(x => x.ManifestJson).HasColumnType("nvarchar(max)").IsRequired();
+        builder.Property(x => x.ManifestJson).IsRequired();
 
         builder.HasIndex(x => new { x.PluginDefinitionId, x.Version }).IsUnique();
         builder.HasIndex(x => new { x.PluginDefinitionId, x.IsLatest });
