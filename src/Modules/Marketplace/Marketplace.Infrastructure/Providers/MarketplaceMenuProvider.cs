@@ -5,19 +5,29 @@ namespace Marketplace.Infrastructure.Providers;
 /// <summary>
 /// Marketplace module menu provider.
 ///
-/// Declares an isolated workspace for Marketplace in the NEXORA primary rail.
-/// Each workspace gets its own secondary-rail navigation, fully isolated from
-/// the admin workspace unless you set Workspace.Key = "admin".
+/// Declares an isolated "marketplace" workspace. The workspace is dedicated to
+/// marketplace-related navigation and appears as its own icon in the primary rail.
 ///
-/// WORKSPACE KEY: "marketplace"  |  SORT ORDER: 10
+/// CONTEXT GATING:
+/// The Marketplace serves both platform admins and tenant admins (vendors), so menu
+/// items are split by context using RequiresPlatformContext / RequiresTenantContext:
 ///
-/// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
-/// New items are inserted; existing items update metadata but preserve
-/// admin-set overrides (IsSystem = false on the MenuItem entity).
+///   PLATFORM ADMIN CONTEXT (RequiresPlatformContext = true):
+///     - App Listings management  → Platform curates the store catalog
+///     - Categories management    → Platform defines taxonomy
+///     - Submission Review        → Platform approves/rejects submissions
+///     - Developer Profiles       → Platform verifies developers
+///     - App Reviews moderation   → Platform moderates reviews
+///     - Purchases overview       → Platform has visibility over all transactions
+///     - Developer Payouts        → Platform processes payout transfers
 ///
-/// FEATURE GATING: All items and groups carry FeatureFlag = "Marketplace.Enabled".
-/// When the feature is off for a tenant edition the entire Marketplace workspace
-/// disappears from navigation automatically — no custom rendering logic needed.
+///   TENANT ADMIN CONTEXT (RequiresTenantContext = true):
+///     - My Developer Profile     → Tenant registers as a marketplace vendor
+///     - My Submissions           → Tenant tracks their own app submissions
+///
+/// FEATURE GATING:
+///   - "Marketplace.Enabled"      → All platform-side items
+///   - "Marketplace.SubmitApps"   → Tenant-side submission items
 /// </summary>
 public sealed class MarketplaceMenuProvider : IModuleMenuProvider
 {
@@ -40,16 +50,20 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
 
     /// <summary>
     /// Returns the complete menu structure for the Marketplace workspace.
-    /// Groups: Marketplace Management (Listings, Categories, Submissions),
-    /// Developers (Profiles, Reviews), Financials (Purchases, Payouts).
-    /// All groups AND children carry FeatureFlag = "Marketplace.Enabled".
+    ///
+    /// PLATFORM groups: Marketplace Management, Developers, Financials
+    ///   → Only visible in platform admin context (RequiresPlatformContext = true)
+    ///
+    /// TENANT groups: My Developer Profile, My Submissions
+    ///   → Only visible when a tenant is selected (RequiresTenantContext = true)
     /// </summary>
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {
-            // ═══════════════════════════════════════════════════
-            //  GROUP: Marketplace Management
-            // ═══════════════════════════════════════════════════
+            // ═══════════════════════════════════════════════════════════════════
+            //  PLATFORM CONTEXT: Marketplace Management
+            //  Visible only when operating as platform super-admin
+            // ═══════════════════════════════════════════════════════════════════
             new(
                 Slug: "marketplace-group",
                 NameEn: "Marketplace",
@@ -57,6 +71,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                 Icon: "Store",
                 SortOrder: 1,
                 FeatureFlag: "Marketplace.Enabled",
+                RequiresPlatformContext: true,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -67,7 +82,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Route: "/marketplace/app-listings",
                         Resource: "applistings",
                         SortOrder: 1,
-                        FeatureFlag: "Marketplace.Enabled"
+                        FeatureFlag: "Marketplace.Enabled",
+                        RequiresPlatformContext: true
                     ),
                     new(
                         Slug: "marketplace-categories",
@@ -77,23 +93,26 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Route: "/marketplace/categories",
                         Resource: "applistings",
                         SortOrder: 2,
-                        FeatureFlag: "Marketplace.Enabled"
+                        FeatureFlag: "Marketplace.Enabled",
+                        RequiresPlatformContext: true
                     ),
                     new(
                         Slug: "marketplace-submissions",
-                        NameEn: "Submissions",
-                        NameAr: "التقديمات",
-                        Icon: "Upload",
+                        NameEn: "Review Submissions",
+                        NameAr: "مراجعة التقديمات",
+                        Icon: "ClipboardCheck",
                         Route: "/marketplace/submissions",
                         Resource: "appsubmissions",
                         SortOrder: 3,
-                        FeatureFlag: "Marketplace.Enabled"
+                        FeatureFlag: "Marketplace.Enabled",
+                        RequiresPlatformContext: true
                     ),
                 }.AsReadOnly()
             ),
-            // ═══════════════════════════════════════════════════
-            //  GROUP: Developers
-            // ═══════════════════════════════════════════════════
+
+            // ═══════════════════════════════════════════════════════════════════
+            //  PLATFORM CONTEXT: Developers
+            // ═══════════════════════════════════════════════════════════════════
             new(
                 Slug: "marketplace-developers-group",
                 NameEn: "Developers",
@@ -101,6 +120,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                 Icon: "Code",
                 SortOrder: 2,
                 FeatureFlag: "Marketplace.Enabled",
+                RequiresPlatformContext: true,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -111,7 +131,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Route: "/marketplace/developer-profiles",
                         Resource: "developerprofiles",
                         SortOrder: 1,
-                        FeatureFlag: "Marketplace.Enabled"
+                        FeatureFlag: "Marketplace.Enabled",
+                        RequiresPlatformContext: true
                     ),
                     new(
                         Slug: "marketplace-reviews",
@@ -121,13 +142,15 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Route: "/marketplace/reviews",
                         Resource: "appreviews",
                         SortOrder: 2,
-                        FeatureFlag: "Marketplace.Enabled"
+                        FeatureFlag: "Marketplace.Enabled",
+                        RequiresPlatformContext: true
                     ),
                 }.AsReadOnly()
             ),
-            // ═══════════════════════════════════════════════════
-            //  GROUP: Financials
-            // ═══════════════════════════════════════════════════
+
+            // ═══════════════════════════════════════════════════════════════════
+            //  PLATFORM CONTEXT: Financials
+            // ═══════════════════════════════════════════════════════════════════
             new(
                 Slug: "marketplace-financials-group",
                 NameEn: "Financials",
@@ -135,6 +158,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                 Icon: "DollarSign",
                 SortOrder: 3,
                 FeatureFlag: "Marketplace.Enabled",
+                RequiresPlatformContext: true,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -145,7 +169,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Route: "/marketplace/purchases",
                         Resource: "apppurchases",
                         SortOrder: 1,
-                        FeatureFlag: "Marketplace.Enabled"
+                        FeatureFlag: "Marketplace.Enabled",
+                        RequiresPlatformContext: true
                     ),
                     new(
                         Slug: "marketplace-payouts",
@@ -155,7 +180,58 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Route: "/marketplace/payouts",
                         Resource: "developerpayouts",
                         SortOrder: 2,
-                        FeatureFlag: "Marketplace.Enabled"
+                        FeatureFlag: "Marketplace.Enabled",
+                        RequiresPlatformContext: true
+                    ),
+                }.AsReadOnly()
+            ),
+
+            // ═══════════════════════════════════════════════════════════════════
+            //  TENANT CONTEXT: Vendor Portal
+            //  Visible only when a tenant is selected — Enterprise vendors only
+            // ═══════════════════════════════════════════════════════════════════
+            new(
+                Slug: "marketplace-vendor-group",
+                NameEn: "Vendor Portal",
+                NameAr: "بوابة البائع",
+                Icon: "Briefcase",
+                SortOrder: 4,
+                FeatureFlag: "Marketplace.SubmitApps",
+                RequiresTenantContext: true,
+                Children: new List<MenuItemDefinition>
+                {
+                    new(
+                        Slug: "marketplace-my-profile",
+                        NameEn: "My Developer Profile",
+                        NameAr: "ملفي كمطور",
+                        Icon: "UserCircle",
+                        Route: "/marketplace/my-profile",
+                        Resource: "developerprofiles",
+                        SortOrder: 1,
+                        FeatureFlag: "Marketplace.SubmitApps",
+                        RequiresTenantContext: true
+                    ),
+                    new(
+                        Slug: "marketplace-my-submissions",
+                        NameEn: "My Submissions",
+                        NameAr: "تقديماتي",
+                        Icon: "Upload",
+                        Route: "/marketplace/my-submissions",
+                        Resource: "appsubmissions",
+                        SortOrder: 2,
+                        FeatureFlag: "Marketplace.SubmitApps",
+                        RequiresTenantContext: true
+                    ),
+                    new(
+                        Slug: "marketplace-my-earnings",
+                        NameEn: "My Earnings",
+                        NameAr: "أرباحي",
+                        Icon: "Wallet",
+                        Route: "/marketplace/my-earnings",
+                        Resource: "apppurchases",
+                        SortOrder: 3,
+                        FeatureFlag: "Marketplace.Monetization",
+                        RequiresTenantContext: true
                     ),
                 }.AsReadOnly()
             ),

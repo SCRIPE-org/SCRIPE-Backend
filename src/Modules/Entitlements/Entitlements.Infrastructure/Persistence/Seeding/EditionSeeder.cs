@@ -440,6 +440,20 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "false",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
 
+            // ── Plugins (all off for free) ──
+            ["Plugins.Enabled"] = "false",
+            ["Plugins.MaxInstalled"] = "0",
+            ["Plugins.Tier1Access"] = "false",
+            ["Plugins.MarketplaceBrowse"] = "false",
+            ["Plugins.MarketplaceInstall"] = "false",
+            ["Plugins.CustomDevelop"] = "false",
+
+            // ── Marketplace (all off for free) ──
+            ["Marketplace.Enabled"] = "false",
+            ["Marketplace.SubmitApps"] = "false",
+            ["Marketplace.Monetization"] = "false",
+            ["Marketplace.MaxListings"] = "0",
+
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
@@ -586,6 +600,20 @@ public static class EditionSeeder
             ["Entitlements.UserSubscriptions.Enabled"] = "true",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "100",
 
+            // ── Plugins (browse + install enabled; custom develop locked to Enterprise) ──
+            ["Plugins.Enabled"] = "true",
+            ["Plugins.MaxInstalled"] = "5",
+            ["Plugins.Tier1Access"] = "true",
+            ["Plugins.MarketplaceBrowse"] = "true",
+            ["Plugins.MarketplaceInstall"] = "true",
+            ["Plugins.CustomDevelop"] = "false",
+
+            // ── Marketplace (off for Standard — vendors must be Enterprise) ──
+            ["Marketplace.Enabled"] = "false",
+            ["Marketplace.SubmitApps"] = "false",
+            ["Marketplace.Monetization"] = "false",
+            ["Marketplace.MaxListings"] = "0",
+
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
             ["Compliance.ConsentManagement.Enabled"] = "true",
@@ -731,6 +759,20 @@ public static class EditionSeeder
             ["Entitlements.TenantPlans.MaxPerTenant"] = "-1",
             ["Entitlements.UserSubscriptions.Enabled"] = "true",
             ["Entitlements.UserSubscriptions.MaxPerTenant"] = "-1",
+
+            // ── Plugins (everything enabled, unlimited installs) ──
+            ["Plugins.Enabled"] = "true",
+            ["Plugins.MaxInstalled"] = "-1",
+            ["Plugins.Tier1Access"] = "true",
+            ["Plugins.MarketplaceBrowse"] = "true",
+            ["Plugins.MarketplaceInstall"] = "true",
+            ["Plugins.CustomDevelop"] = "true",
+
+            // ── Marketplace (fully unlocked — Enterprise can be vendors) ──
+            ["Marketplace.Enabled"] = "true",
+            ["Marketplace.SubmitApps"] = "true",
+            ["Marketplace.Monetization"] = "true",
+            ["Marketplace.MaxListings"] = "-1",
 
             // ── Compliance (Legally required — enabled for all tiers) ──
             ["Compliance.Enabled"] = "true",
