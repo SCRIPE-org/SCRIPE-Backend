@@ -5,7 +5,7 @@ namespace Marketplace.Infrastructure.Providers;
 /// <summary>
 /// Marketplace module menu provider.
 ///
-/// Declares an isolated "marketplace" workspace. The workspace is dedicated to
+/// Declares an isolated "admin" workspace. The workspace is dedicated to
 /// marketplace-related navigation and appears as its own icon in the primary rail.
 ///
 /// CONTEXT GATING:
@@ -36,7 +36,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
 
     /// <summary>
     /// Defines the Marketplace workspace for the primary navigation rail.
-    /// Workspace key: "marketplace", sort order: 10, blue hue (220).
+    /// Workspace key: "admin", sort order: 10, blue hue (220).
     /// </summary>
     public WorkspaceDefinition Workspace => new(
         Key: "marketplace",
@@ -45,7 +45,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
         Icon: "Store",
         SortOrder: 10,
         ColorHue: 220,
-        ColorChroma: 0.18
+        ColorChroma: 0.18,
+        HomeRoute: "/marketplace/app-listings"
     );
 
     /// <summary>
@@ -79,7 +80,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         NameEn: "App Listings",
                         NameAr: "قائمة التطبيقات",
                         Icon: "LayoutGrid",
-                        Route: "/marketplace/app-listings",
+                        Route: "/marketplace",
                         Resource: "applistings",
                         SortOrder: 1,
                         FeatureFlag: "Marketplace.Enabled",
@@ -128,7 +129,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         NameEn: "Developer Profiles",
                         NameAr: "ملفات المطورين",
                         Icon: "UserCircle",
-                        Route: "/marketplace/developer-profiles",
+                        Route: "/marketplace/developers",
                         Resource: "developerprofiles",
                         SortOrder: 1,
                         FeatureFlag: "Marketplace.Enabled",
@@ -162,24 +163,12 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                 Children: new List<MenuItemDefinition>
                 {
                     new(
-                        Slug: "marketplace-purchases",
-                        NameEn: "Purchases",
-                        NameAr: "المشتريات",
-                        Icon: "ShoppingCart",
-                        Route: "/marketplace/purchases",
-                        Resource: "apppurchases",
+                        Slug: "marketplace-financials",
+                        NameEn: "Financials",
+                        NameAr: "الشؤون المالية",
+                        Route: "/marketplace/financials",
+                        Icon: "CreditCard",
                         SortOrder: 1,
-                        FeatureFlag: "Marketplace.Enabled",
-                        RequiresPlatformContext: true
-                    ),
-                    new(
-                        Slug: "marketplace-payouts",
-                        NameEn: "Developer Payouts",
-                        NameAr: "مدفوعات المطورين",
-                        Icon: "Wallet",
-                        Route: "/marketplace/payouts",
-                        Resource: "developerpayouts",
-                        SortOrder: 2,
                         FeatureFlag: "Marketplace.Enabled",
                         RequiresPlatformContext: true
                     ),

@@ -21,13 +21,14 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace =>
         new(
-            Key: "admin",
-            NameEn: "Administration",
-            NameAr: "الإدارة",
-            Icon: "ShieldCheck",
-            SortOrder: 1,
+            Key: "billing",
+            NameEn: "Billing & Entitlements",
+            NameAr: "الفواتير والاستحقاقات",
+            Icon: "CreditCard",
+            SortOrder: 3,
             ColorHue: 270,
-            ColorChroma: 0.22
+            ColorChroma: 0.22,
+            HomeRoute: "/entitlements/billing-dashboard"
         );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>

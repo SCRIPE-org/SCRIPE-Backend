@@ -29,14 +29,14 @@ public abstract class RecurringJobBase : IAutoRegisteredJob
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var startTime = DateTime.UtcNow;
-        Logger.LogInformation("[{JobId}] Starting execution at {StartTime}", JobId, startTime);
+        Logger.LogDebug("[{JobId}] Starting execution at {StartTime}", JobId, startTime);
 
         try
         {
             await ExecuteJobAsync(ct);
 
             var duration = DateTime.UtcNow - startTime;
-            Logger.LogInformation("[{JobId}] Completed successfully in {Duration:F2}s", JobId, duration.TotalSeconds);
+            Logger.LogDebug("[{JobId}] Completed successfully in {Duration:F2}s", JobId, duration.TotalSeconds);
         }
         catch (OperationCanceledException)
         {

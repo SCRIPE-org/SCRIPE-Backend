@@ -4087,6 +4087,16 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
 
+                    b.Property<string>("FeatureFlag")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("FEATUREFLAG");
+
+                    b.Property<string>("HomeRoute")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("HOMEROUTE");
+
                     b.Property<string>("Icon")
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")

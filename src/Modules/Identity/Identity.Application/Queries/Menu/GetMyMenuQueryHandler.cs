@@ -16,6 +16,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureFlagService _featureFlagService;
+    private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetMyMenuQueryHandler(
@@ -26,6 +27,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         IWorkspaceRepository workspaceRepository,
         ICurrentUser currentUser,
         IFeatureFlagService featureFlagService,
+        IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption
     )
     {
@@ -36,6 +38,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         _workspaceRepository = workspaceRepository;
         _currentUser = currentUser;
         _featureFlagService = featureFlagService;
+        _featureChecker = featureChecker;
         _idEncryption = idEncryption;
     }
 
@@ -104,16 +107,19 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             // Sort deterministically so the "first" workspace is always the admin workspace
             var ordered = workspaces.OrderBy(w => w.SortOrder).ThenBy(w => w.Key).ToList();
 
-            // ── Filter out module workspaces if no tenant context (SuperAdmins) ─────────
-            if (!adminTenantId.HasValue)
-            {
-                ordered = ordered.Where(w => w.Type != Identity.Domain.Entities.WorkspaceType.Module).ToList();
-            }
+            // ── For module workspaces, determine which are locked (FeatureFlag fails) ─────
+            // ALL module workspaces are always included in the response so the frontend
+            // can show locked cards with upgrade CTAs. Admin workspaces are always unlocked.
+            // When no tenant context exists (SuperAdmin before drill-down), module workspaces
+            // are shown as locked since there's no tenant to check features against.
+            var hasTenantContext = adminTenantId.HasValue;
 
-            // The default workspace is the first Admin-type workspace; fall back to
-            // index 0 if no Admin type is found (e.g. a fresh/minimal seed).
+            // The default workspace is the first Admin-type workspace with no FeatureFlag.
+            // Fall back to first workspace if none found.
+            var adminWorkspaces = ordered.Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Admin).ToList();
             var defaultWorkspace =
-                ordered.FirstOrDefault(w => w.Type == Identity.Domain.Entities.WorkspaceType.Admin)
+                adminWorkspaces.FirstOrDefault(w => string.IsNullOrEmpty(w.FeatureFlag))
+                ?? adminWorkspaces.FirstOrDefault()
                 ?? ordered.FirstOrDefault();
 
             if (defaultWorkspace is null)
@@ -131,21 +137,58 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             var defaultPruned = PruneEmptyParents(defaultTree);
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
-            // Create WorkspaceMenuGroup for ALL workspaces to send in the initial payload
-            var workspaceGroups = ordered.Select(w => new WorkspaceMenuGroup(
-                _idEncryption.Encrypt(w.Id),
-                w.Key,
-                w.NameEn,
-                w.NameAr,
-                w.Icon,
-                w.SortOrder,
-                w.ColorHue,
-                w.ColorChroma,
-                w.Type.ToString(),
-                // ONLY populate MenuItems/Routes for the default workspace
-                w.Id == defaultWorkspace.Id ? defaultPruned : [],
-                w.Id == defaultWorkspace.Id ? defaultRoutes : []
-            )).ToList();
+            // ── Build WorkspaceGroups for ALL workspaces ─────────────────────────────
+            // Each workspace declares IsLocked=true if:
+            //   - It has a FeatureFlag AND the flag is not enabled for the current user, OR
+            //   - It is a Module workspace AND there is no tenant context (SuperAdmin pre-drill-down)
+            var workspaceGroups = ordered.Select(w =>
+            {
+                var isModuleWs = w.Type == Identity.Domain.Entities.WorkspaceType.Module;
+                var featureFlagFails = !string.IsNullOrEmpty(w.FeatureFlag)
+                    && !_featureFlagService.IsEnabledForCurrentUser(w.FeatureFlag);
+
+                // A module workspace is locked when:
+                //   a) No tenant context (platform admin, pre-drill-down) — all modules are locked, OR
+                //   b) FeatureFlag is set and the current tenant does NOT have this module licensed
+                //
+                // NOTE: IsModuleUnlocked (called below in the full-menu path) is async and
+                // cannot be used inside LINQ Select. The sync IFeatureFlagService check is
+                // intentionally kept here. For real per-tenant modules, the Entitlements
+                // subscription state will be reflected via IFeatureFlagService.IsEnabledForTenant
+                // (configured per-tenant in appsettings) OR by the JIT handler which uses the
+                // async IFeatureChecker path.
+                var isLocked = isModuleWs && (!hasTenantContext || featureFlagFails);
+
+                // Menu items / routes are only populated for unlocked workspaces
+                IReadOnlyList<MenuItemResponse> wsMenuItems = [];
+                IReadOnlyList<string> wsRoutes = [];
+
+                if (!isLocked)
+                {
+                    if (w.Id == defaultWorkspace.Id)
+                    {
+                        wsMenuItems = defaultPruned;
+                        wsRoutes = defaultRoutes;
+                    }
+                    // Other unlocked workspaces are JIT-loaded when the user navigates to them
+                }
+
+                return new WorkspaceMenuGroup(
+                    _idEncryption.Encrypt(w.Id),
+                    w.Key,
+                    w.NameEn,
+                    w.NameAr,
+                    w.Icon,
+                    w.SortOrder,
+                    w.ColorHue,
+                    w.ColorChroma,
+                    w.Type.ToString(),
+                    wsMenuItems,
+                    wsRoutes,
+                    IsLocked: isLocked,
+                    HomeRoute: w.HomeRoute
+                );
+            }).ToList();
 
             return new MyMenuResponse(defaultPruned, defaultRoutes, workspaceGroups);
         }
@@ -154,6 +197,23 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         if (targetWorkspace is null)
         {
             return new MyMenuResponse([], [], []);
+        }
+
+        // Block JIT fetch for locked workspaces (defense in depth — frontend should not request these).
+        // Check 1: No tenant context → all Module workspaces are locked.
+        var hasTenantContextJit = _currentUser.TenantId.HasValue;
+        var isModuleWsJit = targetWorkspace.Type == Identity.Domain.Entities.WorkspaceType.Module;
+        if (isModuleWsJit && !hasTenantContextJit)
+        {
+            return new MyMenuResponse([], [], []);
+        }
+
+        // Check 2: FeatureFlag — use hybrid check (IFeatureChecker subscription first, config override fallback).
+        if (!string.IsNullOrEmpty(targetWorkspace.FeatureFlag))
+        {
+            var isUnlocked = await IsModuleUnlockedAsync(targetWorkspace.FeatureFlag, _currentUser.TenantId, ct);
+            if (!isUnlocked)
+                return new MyMenuResponse([], [], []);
         }
 
         visibleItems = visibleItems
@@ -175,7 +235,9 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             targetWorkspace.ColorChroma,
             targetWorkspace.Type.ToString(),
             singlePruned,
-            singleRoutes
+            singleRoutes,
+            IsLocked: false,
+            HomeRoute: targetWorkspace.HomeRoute
         );
 
         return new MyMenuResponse(singlePruned, singleRoutes, [singleGroup]);
@@ -320,6 +382,39 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         return result;
     }
 
+    /// <summary>
+    /// Hybrid module-unlock check.
+    /// Priority:
+    ///   1. IFeatureChecker — live Entitlements subscription data (real per-tenant licensing).
+    ///      Returns true when the Entitlements module is deployed AND the tenant's active
+    ///      Edition/Subscription includes this feature.
+    ///   2. IFeatureFlagService — static config override (appsettings.json FeatureFlags section).
+    ///      Used for mock/demo modules (globally enabled) and developer overrides.
+    ///      Also supports per-tenant overrides via EnabledForTenants list in config.
+    /// 
+    /// This design means real module licensing (subscription-based) works out of the box
+    /// once Entitlements features are seeded — no code changes needed. Config overrides
+    /// remain the escape hatch for dev, demos, and rollout.
+    /// </summary>
+    private async Task<bool> IsModuleUnlockedAsync(
+        string featureFlag,
+        Guid? tenantId,
+        CancellationToken ct
+    )
+    {
+        // 1. Subscription-based check (Entitlements). NoOpFeatureChecker returns true when
+        //    the Entitlements module is not deployed — it never blocks access.
+        if (tenantId.HasValue)
+        {
+            var subscriptionUnlocked = await _featureChecker.IsEnabledAsync(tenantId.Value, featureFlag, ct);
+            if (subscriptionUnlocked)
+                return true;
+        }
+
+        // 2. Config-based fallback (appsettings.json FeatureFlags section).
+        return _featureFlagService.IsEnabledForCurrentUser(featureFlag);
+    }
+
     private static List<Identity.Domain.Entities.MenuItem> ApplyOverrides(
         List<Identity.Domain.Entities.MenuItem> items,
         Dictionary<Guid, Identity.Domain.Entities.TenantMenuOverride> overrides
@@ -336,17 +431,21 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             if (ov.IsHidden)
                 continue;
 
-            if (!string.IsNullOrEmpty(ov.NameEnOverride)) item.NameEn = ov.NameEnOverride;
-            if (!string.IsNullOrEmpty(ov.NameArOverride)) item.NameAr = ov.NameArOverride;
-            if (ov.OrderOverride.HasValue) item.Order = ov.OrderOverride.Value;
+            // Clone the item before mutation — GetAllActiveAsync uses AsNoTracking() so
+            // this is safe, but cloning makes the intent explicit and guards against
+            // future repository changes that might re-enable tracking.
+            var clone = item.ShallowClone();
+            if (!string.IsNullOrEmpty(ov.NameEnOverride)) clone.NameEn = ov.NameEnOverride;
+            if (!string.IsNullOrEmpty(ov.NameArOverride)) clone.NameAr = ov.NameArOverride;
+            if (ov.OrderOverride.HasValue) clone.Order = ov.OrderOverride.Value;
             if (ov.ParentMenuItemIdOverride.HasValue)
             {
-                item.ParentMenuItemId =
+                clone.ParentMenuItemId =
                     ov.ParentMenuItemIdOverride.Value == Guid.Empty
                         ? null
                         : ov.ParentMenuItemIdOverride.Value;
             }
-            result.Add(item);
+            result.Add(clone);
         }
         return result;
     }

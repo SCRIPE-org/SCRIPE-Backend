@@ -522,6 +522,13 @@ public static class DependencyInjection
         services.AddSingleton<IModulePermissionProvider, IdentityPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, IdentityMenuProvider>();
 
+        // Register mock providers for testing App Launcher workspaces
+        services.AddSingleton<IModuleMenuProvider, MockCrmMenuProvider>();
+        services.AddSingleton<IModuleMenuProvider, MockHrmsMenuProvider>();
+        services.AddSingleton<IModuleMenuProvider, MockInventoryMenuProvider>();
+        services.AddSingleton<IModuleMenuProvider, MockAccountingMenuProvider>();
+        services.AddSingleton<IModuleMenuProvider, MockPayrollMenuProvider>();
+
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();
 

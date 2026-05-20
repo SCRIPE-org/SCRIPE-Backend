@@ -95,4 +95,30 @@ public class MenuItem : AuditableEntity<Guid>
     public virtual ICollection<MenuItem> Children { get; set; } = [];
     public virtual ICollection<RoleMenuItem> RoleMenuItems { get; set; } = [];
     public virtual Workspace? Workspace { get; set; }
+
+    /// <summary>
+    /// Creates a shallow copy of this MenuItem for safe mutation in read-only query handlers.
+    /// Navigation properties are intentionally excluded (not needed for menu building).
+    /// </summary>
+    public MenuItem ShallowClone() => new()
+    {
+        Id = Id,
+        Slug = Slug,
+        NameEn = NameEn,
+        NameAr = NameAr,
+        Href = Href,
+        Icon = Icon,
+        Order = Order,
+        ParentMenuItemId = ParentMenuItemId,
+        Resource = Resource,
+        TenantScopeJson = TenantScopeJson,
+        RequiresPlatformContext = RequiresPlatformContext,
+        RequiresTenantContext = RequiresTenantContext,
+        FeatureFlag = FeatureFlag,
+        WorkspaceId = WorkspaceId,
+        IsSystem = IsSystem,
+        IsDeleted = IsDeleted,
+        IsActive = IsActive,
+    };
 }
+

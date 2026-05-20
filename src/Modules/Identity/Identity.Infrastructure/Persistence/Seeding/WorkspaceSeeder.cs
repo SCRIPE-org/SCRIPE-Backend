@@ -92,6 +92,18 @@ public static class WorkspaceSeeder
                     changed = true;
                 }
 
+if (existing.FeatureFlag != def.FeatureFlag)
+                {
+                    existing.FeatureFlag = def.FeatureFlag;
+                    changed = true;
+                }
+
+                if (existing.HomeRoute != def.HomeRoute)
+                {
+                    existing.HomeRoute = def.HomeRoute;
+                    changed = true;
+                }
+
                 // Restore soft-deleted system workspaces
                 if (existing.IsDeleted)
                 {
@@ -121,6 +133,8 @@ public static class WorkspaceSeeder
                     IsEnabled = true,
                     ColorHue = def.ColorHue,
                     ColorChroma = def.ColorChroma,
+                    FeatureFlag = def.FeatureFlag,
+                    HomeRoute = def.HomeRoute,
                     CreatedAt = DateTime.UtcNow,
                 };
 

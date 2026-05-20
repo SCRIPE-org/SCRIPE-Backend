@@ -33,7 +33,8 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
             Icon: "ShieldCheck",
             SortOrder: 1,
             ColorHue: 270,
-            ColorChroma: 0.22
+            ColorChroma: 0.22,
+            HomeRoute: "/"
         );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
@@ -293,30 +294,12 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  GROUP 9: Modules (Navigation bridge → Module workspaces)
-            //  Tenant-scoped: only shown when a tenant is selected.
-            //  Each child links to a module workspace (CRM, HRMS, etc.).
+            //  NOTE: Module workspaces (CRM, HRMS, etc.) are now
+            //  registered as separate IModuleMenuProvider implementations
+            //  with WorkspaceType.Module. They appear as individual icons
+            //  in the primary rail — NOT as a sidebar group.
+            //  See MockMenuProviders.cs for the module workspace definitions.
             // ═══════════════════════════════════════════════════
-            new(
-                Slug: "modules-group",
-                NameEn: "Modules",
-                NameAr: "الوحدات",
-                Icon: "Boxes",
-                SortOrder: 9,
-                RequiresTenantContext: true,
-                Children: new List<MenuItemDefinition>
-                {
-                    new(
-                        Slug: "module-crm",
-                        NameEn: "CRM",
-                        NameAr: "إدارة العملاء",
-                        Route: "#workspace:crm",
-                        Icon: "Users",
-                        SortOrder: 1,
-                        RequiresTenantContext: true
-                    ),
-                }.AsReadOnly()
-            ),
             // ═══════════════════════════════════════════════════
             //  GROUP 8: My Account (Tenant Self-Service)
             // ═══════════════════════════════════════════════════

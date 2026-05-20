@@ -25,13 +25,14 @@ public sealed class ComplianceMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace =>
         new(
-            Key: "admin",
-            NameEn: "Administration",
-            NameAr: "الإدارة",
-            Icon: "ShieldCheck",
-            SortOrder: 1,
-            ColorHue: 270,
-            ColorChroma: 0.22
+            Key: "compliance",
+            NameEn: "Compliance",
+            NameAr: "الامتثال",
+            Icon: "Scale",
+            SortOrder: 6,
+            ColorHue: 150,
+            ColorChroma: 0.22,
+            HomeRoute: "/compliance/dashboard"
         );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>

@@ -5,7 +5,7 @@ namespace Plugins.Infrastructure.Providers;
 /// <summary>
 /// Declares the Plugins module navigation menu items for the dedicated Plugins workspace.
 ///
-/// WORKSPACE: "plugins" — a dedicated workspace that appears as its own icon
+/// WORKSPACE: "admin" — a dedicated workspace that appears as its own icon
 /// in the primary navigation rail alongside Admin, Marketplace, etc.
 ///
 /// CONTEXT GATING (RequiresPlatformContext / RequiresTenantContext):
@@ -37,7 +37,8 @@ public sealed class PluginsMenuProvider : IModuleMenuProvider
             Icon: "Puzzle",
             SortOrder: 8,
             ColorHue: 250,
-            ColorChroma: 0.20
+            ColorChroma: 0.20,
+            HomeRoute: "/plugins/catalog"
         );
 
     /// <summary>

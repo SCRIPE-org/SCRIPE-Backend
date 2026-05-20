@@ -42,5 +42,12 @@ public sealed record WorkspaceDefinition(
     int SortOrder = 0,
     int? ColorHue = null,
     double? ColorChroma = null,
-    WorkspaceType Type = WorkspaceType.Admin
+    WorkspaceType Type = WorkspaceType.Admin,
+    string? FeatureFlag = null,
+    /// <summary>
+    /// The default landing page route for this workspace (e.g. "/", "/crm", "/entitlements/billing-dashboard").
+    /// When set, the frontend uses this as the Home button destination and the navigation target on workspace switch.
+    /// If null, the frontend falls back to the first leaf-page in the workspace menu tree.
+    /// </summary>
+    string? HomeRoute = null
 );

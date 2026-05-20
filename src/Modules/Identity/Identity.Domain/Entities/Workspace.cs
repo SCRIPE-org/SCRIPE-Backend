@@ -93,6 +93,24 @@ public class Workspace : AuditableEntity<Guid>
     /// </summary>
     public WorkspaceType Type { get; set; } = WorkspaceType.Admin;
 
+    /// <summary>
+    /// Optional. If set (e.g. "crm", "hrms"), the workspace and its menus will only be visible
+    /// if the current tenant's subscription includes this module in its LicensedModules list.
+    /// This resolves Gap B (dynamic module filtering per tenant).
+    /// </summary>
+    [MaxLength(100)]
+    public string? FeatureFlag { get; set; }
+
+    /// <summary>
+    /// The default landing page route for this workspace.
+    /// Examples: "/" for the admin workspace, "/crm" for CRM, "/entitlements/billing-dashboard" for Billing.
+    /// When set, the frontend uses this for the Home button and workspace switch navigation.
+    /// If null, the frontend falls back to the first leaf-page in the workspace menu tree.
+    /// </summary>
+    [MaxLength(500)]
+    public string? HomeRoute { get; set; }
+
     // Navigation
     public virtual ICollection<MenuItem> MenuItems { get; set; } = [];
 }
+

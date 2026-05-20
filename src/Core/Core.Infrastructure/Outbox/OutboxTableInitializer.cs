@@ -173,7 +173,7 @@ public class OutboxTableInitializer : IHostedService
                 EXECUTE IMMEDIATE '
                     CREATE INDEX "IX_OUTBOXMESSAGES_PROCESSEDON" ON "OUTBOXMESSAGES" ("PROCESSEDON")';
             EXCEPTION WHEN OTHERS THEN
-                IF SQLCODE != -955 THEN RAISE; END IF;
+                IF SQLCODE != -955 AND SQLCODE != -1408 THEN RAISE; END IF;
             END;
             """, ct);
 
@@ -196,7 +196,7 @@ public class OutboxTableInitializer : IHostedService
                 EXECUTE IMMEDIATE '
                     CREATE INDEX "IX_INBOXMESSAGES_PROCESSEDON" ON "INBOXMESSAGES" ("PROCESSEDON")';
             EXCEPTION WHEN OTHERS THEN
-                IF SQLCODE != -955 THEN RAISE; END IF;
+                IF SQLCODE != -955 AND SQLCODE != -1408 THEN RAISE; END IF;
             END;
             """, ct);
 

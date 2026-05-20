@@ -65,7 +65,18 @@ public sealed record WorkspaceMenuGroup(
     /// </summary>
     string WorkspaceType,
     IReadOnlyList<MenuItemResponse> MenuItems,
-    IReadOnlyList<string> Routes
+    IReadOnlyList<string> Routes,
+    /// <summary>
+    /// True when this workspace is visible but the current tenant/user does NOT have a license for it.
+    /// Frontend shows it as a locked card with an upgrade CTA. All locked workspaces have empty MenuItems/Routes.
+    /// </summary>
+    bool IsLocked = false,
+    /// <summary>
+    /// The workspace-specific home/landing page route (e.g. "/", "/crm", "/entitlements/billing-dashboard").
+    /// Frontend uses this for the Home button and workspace switch navigation.
+    /// Null means the frontend falls back to the first leaf-page in MenuItems.
+    /// </summary>
+    string? HomeRoute = null
 );
 
 /// <summary>
@@ -82,7 +93,11 @@ public sealed record WorkspaceStub(
     int WorkspaceSortOrder,
     int? ColorHue,
     double? ColorChroma,
-    string WorkspaceType
+    string WorkspaceType,
+    /// <summary>True when this workspace is visible but not licensed for the current tenant.</summary>
+    bool IsLocked = false,
+    /// <summary>The workspace home route. Null = derive from first menu item.</summary>
+    string? HomeRoute = null
 );
 
 
