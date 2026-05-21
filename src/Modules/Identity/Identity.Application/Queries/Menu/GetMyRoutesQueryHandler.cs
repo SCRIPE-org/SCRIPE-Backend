@@ -113,9 +113,16 @@ public sealed class GetMyRoutesQueryHandler : IRequestHandler<GetMyRoutesQuery, 
         HashSet<Guid> explicitlyHidden
     )
     {
+        // SuperAdmin bypasses ALL visibility gates — they must be able to reach
+        // every route so the route guard (frontend allRoutes check) never blocks them.
+        // Context-appropriate menu display is handled separately in GetMyMenuQueryHandler.
+        if (isSuperAdmin) return true;
+
+        // Context gating for regular admins:
+        //   RequiresTenantContext  → item only makes sense inside a tenant (Catalog, Installed…)
+        //   RequiresPlatformContext → item only makes sense at platform level (Definitions…)
         if (item.RequiresTenantContext && !adminTenantId.HasValue) return false;
         if (item.RequiresPlatformContext && adminTenantId.HasValue) return false;
-        if (isSuperAdmin) return true;
         if (explicitlyHidden.Contains(item.Id)) return false;
         if (explicitlyVisible.Contains(item.Id)) return true;
 

@@ -90,6 +90,8 @@ public static class DependencyInjection
         services.AddScoped<IUserGroupRepository, UserGroupRepository>();
         services.AddScoped<ICustomizationRepository, CustomizationRepository>();
         services.AddScoped<ILoginThemeRepository, LoginThemeRepository>();
+        services.AddScoped<IAdminWorkspacePinRepository, AdminWorkspacePinRepository>();
+
 
         // Messaging & Communication Center (Phase 10)
         services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();

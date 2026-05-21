@@ -76,7 +76,11 @@ public sealed record WorkspaceMenuGroup(
     /// Frontend uses this for the Home button and workspace switch navigation.
     /// Null means the frontend falls back to the first leaf-page in MenuItems.
     /// </summary>
-    string? HomeRoute = null
+    string? HomeRoute = null,
+    /// <summary>True if the user has pinned this workspace to their primary rail.</summary>
+    bool IsPinned = false,
+    /// <summary>The order in which to display the pinned workspace.</summary>
+    int? PinSortOrder = null
 );
 
 /// <summary>
@@ -97,7 +101,11 @@ public sealed record WorkspaceStub(
     /// <summary>True when this workspace is visible but not licensed for the current tenant.</summary>
     bool IsLocked = false,
     /// <summary>The workspace home route. Null = derive from first menu item.</summary>
-    string? HomeRoute = null
+    string? HomeRoute = null,
+    /// <summary>True if the user has pinned this workspace to their primary rail.</summary>
+    bool IsPinned = false,
+    /// <summary>The order in which to display the pinned workspace.</summary>
+    int? PinSortOrder = null
 );
 
 

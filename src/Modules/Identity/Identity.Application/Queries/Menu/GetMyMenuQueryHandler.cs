@@ -18,6 +18,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
     private readonly IFeatureFlagService _featureFlagService;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IAdminWorkspacePinRepository _pinRepository;
 
     public GetMyMenuQueryHandler(
         IMenuItemRepository menuItemRepository,
@@ -28,7 +29,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         ICurrentUser currentUser,
         IFeatureFlagService featureFlagService,
         IFeatureChecker featureChecker,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IAdminWorkspacePinRepository pinRepository
     )
     {
         _menuItemRepository = menuItemRepository;
@@ -40,6 +42,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         _featureFlagService = featureFlagService;
         _featureChecker = featureChecker;
         _idEncryption = idEncryption;
+        _pinRepository = pinRepository;
     }
 
     public async Task<Result<MyMenuResponse>> Handle(GetMyMenuQuery request, CancellationToken ct)
@@ -94,6 +97,14 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         );
         var resolvedOverrides = ResolveOverrides(overrides);
         visibleItems = ApplyOverrides(visibleItems, resolvedOverrides);
+
+        // ── Fetch Pins ───────────────────────────────────────────────────────────────
+        IReadOnlyList<Identity.Domain.Entities.AdminWorkspacePin> pins =
+            Array.Empty<Identity.Domain.Entities.AdminWorkspacePin>();
+        if (_currentUser.Id is Guid pinAdminId)
+            pins = await _pinRepository.GetByAdminIdAsync(pinAdminId, ct);
+        var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
+        // ─────────────────────────────────────────────────────────────────────────────
 
         // ── JIT Workspace path (no WorkspaceKey) ────────────────────────────────────
         // Returns ONLY the default (admin) workspace's menu tree.
@@ -186,7 +197,9 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     wsMenuItems,
                     wsRoutes,
                     IsLocked: isLocked,
-                    HomeRoute: w.HomeRoute
+                    HomeRoute: w.HomeRoute,
+                    IsPinned: pinDict.ContainsKey(w.Id),
+                    PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null
                 );
             }).ToList();
 
@@ -237,7 +250,9 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             singlePruned,
             singleRoutes,
             IsLocked: false,
-            HomeRoute: targetWorkspace.HomeRoute
+            HomeRoute: targetWorkspace.HomeRoute,
+            IsPinned: pinDict.ContainsKey(targetWorkspace.Id),
+            PinSortOrder: pinDict.TryGetValue(targetWorkspace.Id, out var order) ? order : null
         );
 
         return new MyMenuResponse(singlePruned, singleRoutes, [singleGroup]);
@@ -384,17 +399,16 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
     /// <summary>
     /// Hybrid module-unlock check.
-    /// Priority:
-    ///   1. IFeatureChecker — live Entitlements subscription data (real per-tenant licensing).
-    ///      Returns true when the Entitlements module is deployed AND the tenant's active
-    ///      Edition/Subscription includes this feature.
-    ///   2. IFeatureFlagService — static config override (appsettings.json FeatureFlags section).
-    ///      Used for mock/demo modules (globally enabled) and developer overrides.
-    ///      Also supports per-tenant overrides via EnabledForTenants list in config.
-    /// 
-    /// This design means real module licensing (subscription-based) works out of the box
-    /// once Entitlements features are seeded — no code changes needed. Config overrides
-    /// remain the escape hatch for dev, demos, and rollout.
+    /// Priority (IMPORTANT — order matters because NoOpFeatureChecker always returns true):
+    ///   1. IFeatureFlagService (config) — checked FIRST as explicit admin intent.
+    ///      appsettings.json FeatureFlags section controls mock/demo/dev overrides.
+    ///      Enabled: true  → always unlocked (demo module)
+    ///      Enabled: false → always locked   (upgrade CTA)
+    ///   2. IFeatureChecker (subscription) — checked SECOND for real Entitlements licensing.
+    ///      When Entitlements module is NOT deployed, NoOpFeatureChecker returns true for ALL
+    ///      features — which is correct (no licensing enforcement without Entitlements).
+    ///      When Entitlements IS deployed, its IFeatureChecker replaces the NoOp and real
+    ///      per-tenant subscription checks happen here.
     /// </summary>
     private async Task<bool> IsModuleUnlockedAsync(
         string featureFlag,
@@ -402,8 +416,13 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         CancellationToken ct
     )
     {
-        // 1. Subscription-based check (Entitlements). NoOpFeatureChecker returns true when
-        //    the Entitlements module is not deployed — it never blocks access.
+        // 1. Config override (explicit admin decision — highest priority).
+        //    IsEnabledForTenant checks per-tenant overrides first, then global flag.
+        if (_featureFlagService.IsEnabledForTenant(featureFlag, tenantId))
+            return true;
+
+        // 2. Subscription-based check (real Entitlements licensing).
+        //    NoOpFeatureChecker returns true when Entitlements is not deployed.
         if (tenantId.HasValue)
         {
             var subscriptionUnlocked = await _featureChecker.IsEnabledAsync(tenantId.Value, featureFlag, ct);
@@ -411,8 +430,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 return true;
         }
 
-        // 2. Config-based fallback (appsettings.json FeatureFlags section).
-        return _featureFlagService.IsEnabledForCurrentUser(featureFlag);
+        return false;
     }
 
     private static List<Identity.Domain.Entities.MenuItem> ApplyOverrides(

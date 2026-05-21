@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Interfaces;
 
@@ -24,13 +25,15 @@ public sealed class GetMyWorkspacesQueryHandler
     private readonly IFeatureFlagService _featureFlagService;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IAdminWorkspacePinRepository _pinRepository;
 
     public GetMyWorkspacesQueryHandler(
         IWorkspaceRepository workspaceRepository,
         ICurrentUser currentUser,
         IFeatureFlagService featureFlagService,
         IFeatureChecker featureChecker,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IAdminWorkspacePinRepository pinRepository
     )
     {
         _workspaceRepository = workspaceRepository;
@@ -38,6 +41,7 @@ public sealed class GetMyWorkspacesQueryHandler
         _featureFlagService = featureFlagService;
         _featureChecker = featureChecker;
         _idEncryption = idEncryption;
+        _pinRepository = pinRepository;
     }
 
     public async Task<Result<IReadOnlyList<WorkspaceStub>>> Handle(
@@ -49,13 +53,16 @@ public sealed class GetMyWorkspacesQueryHandler
         var adminTenantId = _currentUser.TenantId;
         var hasTenantContext = adminTenantId.HasValue;
 
-        // ── Pre-compute module unlock status (hybrid: subscription first, config fallback) ──
-        // This async pre-computation is done BEFORE the LINQ Select so the Select stays sync.
-        //
-        // Priority for each FeatureFlag:
-        //   1. IFeatureChecker → live Entitlements subscription (real per-tenant licensing).
-        //      When Entitlements module is NOT deployed, NoOpFeatureChecker returns true (no block).
-        //   2. IFeatureFlagService → appsettings.json config override (mock/demo/dev).
+        // ── Pre-compute module unlock status ─────────────────────────────────────────────
+        // Priority (IMPORTANT — order matters because NoOpFeatureChecker always returns true):
+        //   1. IFeatureFlagService (config) — checked FIRST as explicit admin intent.
+        //      appsettings.json FeatureFlags section controls mock/demo/dev overrides.
+        //      Enabled: true  → always unlocked (demo module)
+        //      Enabled: false → always locked   (upgrade CTA)
+        //   2. IFeatureChecker (subscription) — checked SECOND for real Entitlements licensing.
+        //      When Entitlements module is NOT deployed, NoOpFeatureChecker returns true for ALL
+        //      features — which is correct (no licensing enforcement without Entitlements).
+        //      When Entitlements IS deployed, its IFeatureChecker replaces the NoOp.
         // ─────────────────────────────────────────────────────────────────────────────────────
         var moduleWorkspaces = workspaces
             .Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Module
@@ -70,18 +77,29 @@ public sealed class GetMyWorkspacesQueryHandler
             foreach (var mw in moduleWorkspaces)
             {
                 var flag = mw.FeatureFlag!;
-                // Check 1: subscription-based (IFeatureChecker)
-                var bySubscription = await _featureChecker.IsEnabledAsync(adminTenantId!.Value, flag, ct);
-                if (bySubscription)
+                // Check 1: Config override (explicit admin decision — takes highest priority)
+                if (_featureFlagService.IsEnabledForTenant(flag, adminTenantId))
                 {
                     unlockedFlags.Add(flag);
                     continue;
                 }
-                // Check 2: config override (IFeatureFlagService)
-                if (_featureFlagService.IsEnabledForTenant(flag, adminTenantId))
+                // Check 2: Subscription-based (real Entitlements licensing, NoOp = all allowed)
+                var bySubscription = await _featureChecker.IsEnabledAsync(adminTenantId!.Value, flag, ct);
+                if (bySubscription)
                     unlockedFlags.Add(flag);
             }
         }
+
+        // ── Fetch Pins ───────────────────────────────────────────────────────────────
+        // Pure read — bootstrap is handled by BootstrapAdminPinsCommand (called at login).
+        // _currentUser.Id is Guid? — guard against unauthenticated edge case.
+        IReadOnlyList<Identity.Domain.Entities.AdminWorkspacePin> pins =
+            Array.Empty<Identity.Domain.Entities.AdminWorkspacePin>();
+        if (_currentUser.Id is Guid adminId)
+            pins = await _pinRepository.GetByAdminIdAsync(adminId, ct);
+
+        var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
+        // ─────────────────────────────────────────────────────────────────────────────
 
         // Build stubs for ALL enabled workspaces, setting IsLocked based on hybrid unlock result.
         var stubs = workspaces
@@ -124,7 +142,9 @@ public sealed class GetMyWorkspacesQueryHandler
                     ColorChroma: w.ColorChroma,
                     WorkspaceType: w.Type.ToString(),
                     IsLocked: isLocked,
-                    HomeRoute: w.HomeRoute
+                    HomeRoute: w.HomeRoute,
+                    IsPinned: pinDict.ContainsKey(w.Id),
+                    PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null
                 );
             })
             .ToList();

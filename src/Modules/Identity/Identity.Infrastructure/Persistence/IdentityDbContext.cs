@@ -65,6 +65,8 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     // Dashboard Builder
     public DbSet<DashboardPreset> DashboardPresets => Set<DashboardPreset>();
 
+    // Workspace Pinning
+    public DbSet<AdminWorkspacePin> AdminWorkspacePins => Set<AdminWorkspacePin>();
 
     // User Groups
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
@@ -522,7 +524,28 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             entity.HasIndex(a => new { a.TenantId, a.VersionNumber });
         });
 
+        // ─── AdminWorkspacePin indexes + relationships ───────────────
+        modelBuilder.Entity<AdminWorkspacePin>(entity =>
+        {
+            // One admin cannot pin the same workspace twice
+            entity.HasIndex(p => new { p.AdminId, p.WorkspaceId }).IsUnique();
+
+            // Fast lookup: all pins for a given admin
+            entity.HasIndex(p => p.AdminId);
+
+            entity.HasOne(p => p.Admin)
+                .WithMany()
+                .HasForeignKey(p => p.AdminId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.Workspace)
+                .WithMany()
+                .HasForeignKey(p => p.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
     }
+
 
 
     // ─── INotificationDbContext Query Methods ───────────────────

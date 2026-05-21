@@ -1165,6 +1165,41 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.ToTable("ADMINUSERGROUPS", (string)null);
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.AdminWorkspacePin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMINID");
+
+                    b.Property<DateTime>("PinnedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PINNEDAT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORTORDER");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("WORKSPACEID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.HasIndex("AdminId", "WorkspaceId")
+                        .IsUnique();
+
+                    b.ToTable("ADMINWORKSPACEPINS");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.DashboardPreset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4453,6 +4488,25 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Navigation("Admin");
 
                     b.Navigation("UserGroup");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.AdminWorkspacePin", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.DashboardPreset", b =>

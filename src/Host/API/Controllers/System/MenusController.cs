@@ -89,12 +89,19 @@ public class MenusController : ControllerBase
     /// Returns only workspace IDs, keys, names, icons, and types — no menu items at all.
     /// Menu items for each workspace are loaded lazily on demand via GET /Menus/my?workspace={key}.
     /// Payload: O(N workspaces × ~8 fields) instead of O(N × M menu items × K children).
+    ///
+    /// Also runs the pin bootstrap command (idempotent no-op after first login).
+    /// The bootstrap is a write operation that lives in a Command, not the Query, to preserve CQRS.
     /// </summary>
     [HttpGet("my/workspaces")]
     [Authorize]
     [ProducesResponseType(typeof(IReadOnlyList<WorkspaceStub>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyWorkspaces()
     {
+        // Bootstrap: auto-pin the admin's first workspace if they have no pins yet.
+        // Idempotent — no-op after first call. Safe under concurrent requests (unique index guard).
+        await _mediator.Send(new BootstrapAdminPinsCommand());
+
         var result = await _mediator.Send(new GetMyWorkspacesQuery());
 
         if (result.IsFailure)
@@ -106,6 +113,35 @@ public class MenusController : ControllerBase
                 statusCode = 200,
                 message = "Success",
                 data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Toggle a workspace pin for the current admin.
+    /// Returns data.isPinned boolean and data.pinSortOrder to indicate the new state.
+    /// </summary>
+    [HttpPost("my/workspaces/{key}/pin")]
+    [AdminOnly]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ToggleWorkspacePin(string key)
+    {
+        var result = await _mediator.Send(new ToggleWorkspacePinCommand(key));
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Workspace pin toggled",
+                data = new
+                {
+                    isPinned = result.Value.IsPinned,
+                    pinSortOrder = result.Value.PinSortOrder,
+                },
                 errors = (object?)null,
             }
         );

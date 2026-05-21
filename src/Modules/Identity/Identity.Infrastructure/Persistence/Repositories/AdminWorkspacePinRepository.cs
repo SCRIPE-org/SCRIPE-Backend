@@ -1,0 +1,65 @@
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Persistence.Repositories;
+
+public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
+{
+    private readonly IdentityDbContext _context;
+
+    public AdminWorkspacePinRepository(IdentityDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<IReadOnlyList<AdminWorkspacePin>> GetByAdminIdAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        return await _context.AdminWorkspacePins
+            .AsNoTracking()
+            .Where(p => p.AdminId == adminId)
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => p.PinnedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<AdminWorkspacePin?> GetAsync(
+        Guid adminId,
+        Guid workspaceId,
+        CancellationToken ct = default
+    )
+    {
+        return await _context.AdminWorkspacePins
+            .FirstOrDefaultAsync(p => p.AdminId == adminId && p.WorkspaceId == workspaceId, ct);
+    }
+
+    public async Task<bool> HasAnyPinsAsync(Guid adminId, CancellationToken ct = default)
+    {
+        return await _context.AdminWorkspacePins
+            .AnyAsync(p => p.AdminId == adminId, ct);
+    }
+
+    public async Task AddAsync(AdminWorkspacePin pin, CancellationToken ct = default)
+    {
+        await _context.AdminWorkspacePins.AddAsync(pin, ct);
+    }
+
+    public void Remove(AdminWorkspacePin pin)
+    {
+        _context.AdminWorkspacePins.Remove(pin);
+    }
+
+    public async Task<int> GetNextSortOrderAsync(Guid adminId, CancellationToken ct = default)
+    {
+        var maxOrder = await _context.AdminWorkspacePins
+            .AsNoTracking()
+            .Where(p => p.AdminId == adminId)
+            .Select(p => (int?)p.SortOrder)
+            .MaxAsync(ct);
+
+        return (maxOrder ?? -10) + 10;
+    }
+}
