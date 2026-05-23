@@ -4,6 +4,7 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
@@ -24,6 +25,7 @@ namespace API.Controllers.Marketplace;
 [Route("api/v{version:apiVersion}/marketplace/financials")]
 [Authorize]
 [BelongsToModule("Marketplace")]
+[EnableRateLimiting("per-user")]
 public class AppFinancialsController(ISender mediator) : ControllerBase
 {
     /// <summary>
@@ -31,7 +33,6 @@ public class AppFinancialsController(ISender mediator) : ControllerBase
     /// Platform admin only — requires "apppurchases.view".
     /// </summary>
     [HttpGet("purchases")]
-    [AdminOnly]
     [PermissionRequired("apppurchases.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPurchases(
@@ -51,7 +52,6 @@ public class AppFinancialsController(ISender mediator) : ControllerBase
     /// Validates the listing is published and prevents duplicate purchases.
     /// </summary>
     [HttpPost("purchases")]
-    [AdminOnly]
     [PermissionRequired("apppurchases.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -68,7 +68,6 @@ public class AppFinancialsController(ISender mediator) : ControllerBase
     /// Requires "developerpayouts.view" permission.
     /// </summary>
     [HttpGet("payouts")]
-    [AdminOnly]
     [PermissionRequired("developerpayouts.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPayouts(
@@ -88,7 +87,6 @@ public class AppFinancialsController(ISender mediator) : ControllerBase
     /// Requires "developerpayouts.process" permission (platform admin only).
     /// </summary>
     [HttpPost("payouts/{id:guid}/process")]
-    [AdminOnly]
     [PermissionRequired("developerpayouts.process")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

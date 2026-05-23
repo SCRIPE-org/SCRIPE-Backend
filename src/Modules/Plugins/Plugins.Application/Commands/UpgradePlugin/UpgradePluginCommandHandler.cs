@@ -1,5 +1,7 @@
 using Core.Application.Common;
+using Core.Application.Events;
 using Plugins.Application.Abstractions;
+using Plugins.Domain.Events;
 using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UpgradePlugin;
@@ -11,7 +13,8 @@ namespace Plugins.Application.Commands.UpgradePlugin;
 public class UpgradePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
     IPluginVersionRepository versionRepo,
-    IPluginsUnitOfWork uow
+    IPluginsUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<UpgradePluginCommand, Result>
 {
     public async Task<Result> Handle(UpgradePluginCommand request, CancellationToken ct)
@@ -27,9 +30,16 @@ public class UpgradePluginCommandHandler(
         if (newVersion is null || newVersion.PluginDefinitionId != installation.PluginDefinitionId)
             return Result.Failure(Error.Validation("Invalid version for this plugin"));
 
+        var oldVersionId = installation.PluginVersionId;
         installation.PluginVersionId = request.NewVersionId;
         installationRepo.Update(installation);
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new PluginVersionUpgradedEvent(
+            installation.Id,
+            installation.TenantId,
+            oldVersionId,
+            request.NewVersionId), ct);
 
         return Result.Success();
     }

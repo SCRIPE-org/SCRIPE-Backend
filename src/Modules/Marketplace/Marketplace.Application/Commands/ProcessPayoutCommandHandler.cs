@@ -1,5 +1,7 @@
+using Core.Application.Events;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Enums;
+using Marketplace.Domain.Events;
 using Marketplace.Domain.Interfaces;
 using AstraFlow.Mediator;
 
@@ -20,7 +22,8 @@ namespace Marketplace.Application.Commands;
 /// </summary>
 public sealed class ProcessPayoutCommandHandler(
     IDeveloperPayoutRepository payoutRepo,
-    IMarketplaceUnitOfWork uow
+    IMarketplaceUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<ProcessPayoutCommand, Result<bool>>
 {
     /// <summary>
@@ -49,6 +52,8 @@ public sealed class ProcessPayoutCommandHandler(
         payout.Status = PayoutStatus.Paid;
         payoutRepo.Update(payout);
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new PayoutProcessedEvent(payout.Id, payout.DeveloperProfileId, payout.Amount), ct);
 
         return Result.Success(true);
     }

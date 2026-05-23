@@ -45,9 +45,17 @@ public sealed record WorkspaceDefinition(
     WorkspaceType Type = WorkspaceType.Admin,
     string? FeatureFlag = null,
     /// <summary>
-    /// The default landing page route for this workspace (e.g. "/", "/crm", "/entitlements/billing-dashboard").
+    /// The default landing page route for this workspace when the admin has a TENANT selected
+    /// (e.g. "/plugins/catalog" for the Plugins workspace when viewing a tenant).
     /// When set, the frontend uses this as the Home button destination and the navigation target on workspace switch.
     /// If null, the frontend falls back to the first leaf-page in the workspace menu tree.
     /// </summary>
-    string? HomeRoute = null
+    string? HomeRoute = null,
+    /// <summary>
+    /// The landing page route used when the admin is in PLATFORM context (no tenant selected).
+    /// Examples: "/plugins/definitions" for Plugins (platform admin sees definitions, not catalog),
+    ///           "/entitlements/billing-dashboard" for Billing (platform sees revenue, not invoices).
+    /// If null, falls back to HomeRoute.
+    /// </summary>
+    string? PlatformHomeRoute = null
 );

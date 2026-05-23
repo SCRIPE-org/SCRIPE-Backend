@@ -25,5 +25,11 @@ public class AppPurchaseConfiguration : IEntityTypeConfiguration<AppPurchase>
             .WithMany(x => x.Purchases)
             .HasForeignKey(x => x.AppListingId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // H-08: Unique constraint prevents duplicate purchases per tenant per listing.
+        // This eliminates the TOCTOU race condition in PurchaseAppCommandHandler.
+        builder.HasIndex(x => new { x.TenantId, x.AppListingId })
+            .IsUnique()
+            .HasDatabaseName("IX_AppPurchases_TenantId_AppListingId");
     }
 }

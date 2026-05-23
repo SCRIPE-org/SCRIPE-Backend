@@ -1,64 +1,79 @@
+using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using Plugins.Domain.Interfaces;
-using Core.Application.Abstractions;
 
 namespace Plugins.Infrastructure.PluginHost;
 
 /// <summary>
 /// Rate limiter and metering for Tier 2 plugin API calls.
-/// Enforces per-tenant-per-plugin call quotas.
+/// Enforces per-tenant-per-plugin call quotas using Redis-backed distributed counters.
+/// 
+/// G9 Fix: Replaced static in-process Dictionary (incompatible with horizontal scaling)
+/// with <see cref="ICacheService"/> (Redis) so rate limits are shared across all app instances.
 /// </summary>
 public sealed class PluginSandbox(
     IPluginInstallationRepository installationRepo,
     IFeatureChecker featureChecker,
+    ICacheService cacheService,
     ILogger<PluginSandbox> logger
 )
 {
-    private static readonly Dictionary<string, (int Count, DateTime Window)> _callCounts = new();
-    private static readonly Lock _lock = new();
-
-    // Removed hardcoded MaxCallsPerMinute
+    /// <summary>Internal rate-limit tracking entry stored in Redis.</summary>
+    private sealed record RateLimitEntry(int Count, DateTime WindowStart);
 
     public async Task<bool> IsAllowedAsync(Guid installationId, Guid tenantId, CancellationToken ct = default)
     {
-        var key = $"{tenantId}:{installationId}";
+        var maxPerMinute = await featureChecker.GetLimitAsync(tenantId, "Plugins.MaxApiCallsPerMinute", ct);
+        // -1 means unlimited
+        if (maxPerMinute < 0)
+            return true;
+
+        var cacheKey = $"plugin-ratelimit:{tenantId}:{installationId}";
         var now = DateTime.UtcNow;
 
-        var maxPerMinute = await featureChecker.GetLimitAsync(tenantId, "Plugins.MaxApiCallsPerMinute", ct);
-        // We can treat -1 as unlimited. If it's less than 0, we'll bypass rate limiting (unlimited)
-        if (maxPerMinute < 0) maxPerMinute = int.MaxValue; 
+        var entry = await cacheService.GetAsync<RateLimitEntry>(cacheKey, ct);
 
-        // Simplified day limit (we could add day tracking if needed, currently we just track minute window to keep memory low)
-        // For full feature we'd track Daily window too, but this handles minute-by-minute correctly based on edition
-        
-        lock (_lock)
+        if (entry is not null && (now - entry.WindowStart).TotalSeconds < 60)
         {
-            if (_callCounts.TryGetValue(key, out var entry))
+            if (entry.Count >= maxPerMinute)
             {
-                if ((now - entry.Window).TotalSeconds >= 60)
-                {
-                    _callCounts[key] = (1, now);
-                    return true;
-                }
-
-                if (entry.Count >= maxPerMinute)
-                {
-                    logger.LogWarning("Plugin rate limit exceeded for {InstallationId}", installationId);
-                    return false;
-                }
-
-                _callCounts[key] = (entry.Count + 1, entry.Window);
-                return true;
+                logger.LogWarning(
+                    "Plugin rate limit exceeded for installation {InstallationId} (tenant {TenantId}). " +
+                    "Count={Count}/{Max}", installationId, tenantId, entry.Count, maxPerMinute);
+                return false;
             }
 
-            _callCounts[key] = (1, now);
+            await cacheService.SetAsync(
+                cacheKey,
+                entry with { Count = entry.Count + 1 },
+                TimeSpan.FromSeconds(60),
+                ct);
             return true;
         }
+
+        // First call in this window — start a new entry with 60s TTL
+        await cacheService.SetAsync(
+            cacheKey,
+            new RateLimitEntry(1, now),
+            TimeSpan.FromSeconds(60),
+            ct);
+
+        return true;
     }
 
-    public void Reset(Guid installationId, Guid tenantId)
+    /// <summary>
+    /// Resets the rate limit counter for a specific installation (e.g. after uninstall or testing).
+    /// </summary>
+    public async Task ResetAsync(Guid installationId, Guid tenantId, CancellationToken ct = default)
     {
-        var key = $"{tenantId}:{installationId}";
-        lock (_lock) { _callCounts.Remove(key); }
+        var cacheKey = $"plugin-ratelimit:{tenantId}:{installationId}";
+        await cacheService.RemoveAsync(cacheKey, ct);
+        logger.LogInformation("Rate limit reset for installation {InstallationId}", installationId);
     }
+
+    /// <summary>
+    /// Synchronous reset kept for backwards compatibility but delegates to async.
+    /// </summary>
+    public void Reset(Guid installationId, Guid tenantId)
+        => ResetAsync(installationId, tenantId).GetAwaiter().GetResult();
 }

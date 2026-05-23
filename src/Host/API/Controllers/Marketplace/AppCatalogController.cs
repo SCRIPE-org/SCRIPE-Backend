@@ -4,6 +4,7 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
@@ -18,11 +19,11 @@ namespace API.Controllers.Marketplace;
 [Route("api/v{version:apiVersion}/marketplace/catalog")]
 [Authorize]
 [BelongsToModule("Marketplace")]
+[EnableRateLimiting("per-user")]
 public class AppCatalogController(ISender mediator) : ControllerBase
 {
     /// <summary>Browse published app listings with optional search and category filters</summary>
     [HttpGet]
-    [AdminOnly]
     [PermissionRequired("applistings.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
@@ -40,7 +41,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Get featured listings for the storefront hero section</summary>
     [HttpGet("featured")]
-    [AdminOnly]
     [PermissionRequired("applistings.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetFeatured([FromQuery] int limit = 10, CancellationToken ct = default)
@@ -51,7 +51,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Get full details of a specific app listing</summary>
     [HttpGet("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("applistings.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -64,7 +63,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Create a new app listing (developer submits app to marketplace)</summary>
     [HttpPost]
-    [AdminOnly]
     [PermissionRequired("applistings.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -82,7 +80,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Update an existing app listing's metadata</summary>
     [HttpPut("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -99,7 +96,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Publish an app listing (make it visible in the storefront)</summary>
     [HttpPost("{id:guid}/publish")]
-    [AdminOnly]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -112,7 +108,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Unpublish an app listing (hide from storefront)</summary>
     [HttpPost("{id:guid}/unpublish")]
-    [AdminOnly]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -125,7 +120,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Toggle featured status for an app listing</summary>
     [HttpPost("{id:guid}/feature")]
-    [AdminOnly]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -138,7 +132,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Soft-delete an app listing</summary>
     [HttpDelete("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("applistings.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -151,7 +144,6 @@ public class AppCatalogController(ISender mediator) : ControllerBase
 
     /// <summary>Set or update pricing for an app listing</summary>
     [HttpPut("{id:guid}/pricing")]
-    [AdminOnly]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

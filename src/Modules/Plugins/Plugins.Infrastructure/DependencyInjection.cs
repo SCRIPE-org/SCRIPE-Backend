@@ -15,6 +15,7 @@ using Plugins.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence.Repositories;
 using Plugins.Infrastructure.PluginHost;
 using Plugins.Infrastructure.Providers;
+using Plugins.Infrastructure.Services;
 
 namespace Plugins.Infrastructure;
 
@@ -62,6 +63,9 @@ public static class DependencyInjection
         services.AddScoped<IPluginGateway, Tier2PluginGateway>();
         services.AddScoped<PluginSandbox>();
         services.AddScoped<PluginLifecycleManager>();
+
+        // Plugin Token Service (generates signed JWTs for Tier 2 plugin authentication)
+        services.AddSingleton<IPluginTokenService, PluginTokenService>();
 
         services.AddHttpClient("PluginGateway", client =>
         {

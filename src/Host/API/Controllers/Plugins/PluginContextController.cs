@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers.Plugins;
 
@@ -15,6 +16,7 @@ namespace API.Controllers.Plugins;
 [Route("plugin-api/v{version:apiVersion}/context")]
 [Authorize]
 [BelongsToModule("Plugins")]
+[EnableRateLimiting("per-user")]
 public class PluginContextController(ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>Get current tenant information for the authenticated plugin</summary>

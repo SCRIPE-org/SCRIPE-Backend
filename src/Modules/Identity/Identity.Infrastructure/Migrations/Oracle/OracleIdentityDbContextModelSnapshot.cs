@@ -4188,6 +4188,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<string>("PlatformHomeRoute")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("PLATFORMHOMEROUTE");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SORTORDER");

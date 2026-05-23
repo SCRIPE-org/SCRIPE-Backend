@@ -4,6 +4,7 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
@@ -18,11 +19,11 @@ namespace API.Controllers.Marketplace;
 [Route("api/v{version:apiVersion}/marketplace/developers")]
 [Authorize]
 [BelongsToModule("Marketplace")]
+[EnableRateLimiting("per-user")]
 public class DeveloperProfileController(ISender mediator) : ControllerBase
 {
     /// <summary>List all developer profiles with pagination and search</summary>
     [HttpGet]
-    [AdminOnly]
     [PermissionRequired("developerprofiles.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
@@ -38,7 +39,6 @@ public class DeveloperProfileController(ISender mediator) : ControllerBase
 
     /// <summary>Get a developer profile by ID</summary>
     [HttpGet("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("developerprofiles.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -51,7 +51,6 @@ public class DeveloperProfileController(ISender mediator) : ControllerBase
 
     /// <summary>Get the developer profile for a specific tenant</summary>
     [HttpGet("by-tenant/{tenantId:guid}")]
-    [AdminOnly]
     [PermissionRequired("developerprofiles.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -64,7 +63,6 @@ public class DeveloperProfileController(ISender mediator) : ControllerBase
 
     /// <summary>Register a new developer profile for a tenant</summary>
     [HttpPost]
-    [AdminOnly]
     [PermissionRequired("developerprofiles.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -81,7 +79,6 @@ public class DeveloperProfileController(ISender mediator) : ControllerBase
 
     /// <summary>Update an existing developer profile</summary>
     [HttpPut("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("developerprofiles.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -98,7 +95,6 @@ public class DeveloperProfileController(ISender mediator) : ControllerBase
 
     /// <summary>Verify a developer profile (platform admin action)</summary>
     [HttpPost("{id:guid}/verify")]
-    [AdminOnly]
     [PermissionRequired("developerprofiles.verify")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

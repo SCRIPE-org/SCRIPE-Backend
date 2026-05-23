@@ -38,7 +38,8 @@ public sealed class PluginsMenuProvider : IModuleMenuProvider
             SortOrder: 8,
             ColorHue: 250,
             ColorChroma: 0.20,
-            HomeRoute: "/plugins/catalog"
+            HomeRoute: "/plugins/catalog",          // Tenant context: browse & install
+            PlatformHomeRoute: "/plugins/definitions" // Platform context: registry management
         );
 
     /// <summary>
@@ -112,6 +113,18 @@ public sealed class PluginsMenuProvider : IModuleMenuProvider
                         Icon: "FileCode2",
                         SortOrder: 1,
                         Resource: "plugins_definition",
+                        FeatureFlag: "Plugins.CustomDevelop",
+                        RequiresPlatformContext: true
+                    ),
+                    // ── 4. Platform Execution Logs ─────────────────────────────
+                    new(
+                        Slug: "plugins-logs",
+                        NameEn: "Execution Logs",
+                        NameAr: "سجلات التنفيذ",
+                        Route: "/plugins/logs",
+                        Icon: "Terminal",
+                        SortOrder: 2,
+                        Resource: "plugins_execution_logs",
                         FeatureFlag: "Plugins.CustomDevelop",
                         RequiresPlatformContext: true
                     ),

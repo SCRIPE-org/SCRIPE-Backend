@@ -198,6 +198,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     wsRoutes,
                     IsLocked: isLocked,
                     HomeRoute: w.HomeRoute,
+                    PlatformHomeRoute: w.PlatformHomeRoute,
                     IsPinned: pinDict.ContainsKey(w.Id),
                     PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null
                 );
@@ -251,6 +252,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             singleRoutes,
             IsLocked: false,
             HomeRoute: targetWorkspace.HomeRoute,
+            PlatformHomeRoute: targetWorkspace.PlatformHomeRoute,
             IsPinned: pinDict.ContainsKey(targetWorkspace.Id),
             PinSortOrder: pinDict.TryGetValue(targetWorkspace.Id, out var order) ? order : null
         );

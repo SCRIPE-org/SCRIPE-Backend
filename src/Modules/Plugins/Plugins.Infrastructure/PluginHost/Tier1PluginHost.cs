@@ -2,6 +2,7 @@ using Core.Application.Abstractions.Plugins;
 using Core.Application.Common;
 using Microsoft.Extensions.Logging;
 using Plugins.Application.Abstractions;
+using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
 
@@ -24,8 +25,43 @@ public sealed class Tier1PluginHost(
         if (plugin is null || plugin.Tier != PluginTier.Tier1)
             return Result.Failure<Guid>(Error.NotFound("Tier 1 plugin not found"));
 
-        logger.LogInformation("Installing Tier 1 plugin {Key} for tenant {TenantId}", plugin.Key, tenantId);
-        return Result.Success(Guid.NewGuid());
+        // Check if already installed for this tenant
+        var existing = await installationRepo.GetByTenantAndPluginAsync(tenantId, pluginDefId, ct);
+        if (existing is not null)
+            return Result.Failure<Guid>(Error.Conflict($"Plugin '{plugin.Key}' is already installed for this tenant."));
+
+        // Resolve the latest version for this plugin (if any)
+        Guid? latestVersionId = null;
+        if (plugin.Versions?.Count > 0)
+            latestVersionId = plugin.Versions
+                .OrderByDescending(v => v.ReleasedAt)
+                .FirstOrDefault(v => v.IsLatest)?.Id
+                ?? plugin.Versions.OrderByDescending(v => v.ReleasedAt).First().Id;
+
+        if (latestVersionId is null)
+            return Result.Failure<Guid>(Error.Validation($"Plugin '{plugin.Key}' has no released version. Publish a version before installing."));
+
+        var installation = new PluginInstallation
+        {
+            Id = Guid.NewGuid(),
+            PluginDefinitionId = pluginDefId,
+            TenantId = tenantId,
+            InstalledByUserId = installedByUserId,
+            PluginVersionId = latestVersionId.Value,
+            Status = InstallationStatus.Active,      // Tier 1 plugins activate immediately (in-process)
+            InstalledAt = DateTime.UtcNow,
+            HealthCheckPassing = true,               // In-process: always healthy
+            ConsecutiveHealthCheckFails = 0,
+        };
+
+        await installationRepo.AddAsync(installation, ct);
+        await uow.SaveChangesAsync(ct);
+
+        logger.LogInformation(
+            "Installed Tier 1 plugin {Key} for tenant {TenantId} with installation ID {InstallationId}",
+            plugin.Key, tenantId, installation.Id);
+
+        return Result.Success(installation.Id);
     }
 
     public async Task<Result> UninstallAsync(Guid installationId, Guid tenantId, CancellationToken ct)

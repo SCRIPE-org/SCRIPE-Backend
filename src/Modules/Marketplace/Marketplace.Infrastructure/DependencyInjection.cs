@@ -10,6 +10,7 @@ using Marketplace.Infrastructure.BackgroundJobs;
 using Marketplace.Infrastructure.Providers;
 using Marketplace.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Persistence.Repositories;
+using Marketplace.Infrastructure.Services;
 using Marketplace.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,9 +64,26 @@ public static class DependencyInjection
         services.AddScoped<IAppReviewTaskRepository, AppReviewTaskRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
+        services.AddScoped<ISecurityScanService, ManifestSecurityScanner>();
+
         services.AddScoped<MarketplaceSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<MarketplaceSoftDeleteCleanupJob>());
+
+        // H-04: Register payout batch job — monthly developer revenue aggregation
+        services.AddScoped<PayoutBatchJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<PayoutBatchJob>());
+
+        // H-04: Register install count aggregation job — daily analytics snapshots
+        services.AddScoped<InstallCountAggregationJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<InstallCountAggregationJob>());
+
+        // H-04: Register stale submission reminder job — reviewer SLA enforcement
+        services.AddScoped<StaleSubmissionReminderJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<StaleSubmissionReminderJob>());
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new MarketplaceModuleRegistration());

@@ -15,6 +15,8 @@ public static class DependencyInjection
     public static IServiceCollection AddMarketplaceApplication(
         this IServiceCollection services)
     {
+        // M-13: Register webhook event catalog for Marketplace module events
+        services.AddSingleton<Core.Application.Abstractions.IWebhookEventCatalog, MarketplaceWebhookEventCatalog>();
 
         return services;
     }

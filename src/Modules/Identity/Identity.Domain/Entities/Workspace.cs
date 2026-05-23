@@ -110,6 +110,14 @@ public class Workspace : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? HomeRoute { get; set; }
 
+    /// <summary>
+    /// The default landing page route used when the admin is in PLATFORM context (no tenant selected).
+    /// If null, the frontend falls back to HomeRoute.
+    /// Examples: "/plugins/definitions" (platform admin sees definitions, not the tenant catalog).
+    /// </summary>
+    [MaxLength(500)]
+    public string? PlatformHomeRoute { get; set; }
+
     // Navigation
     public virtual ICollection<MenuItem> MenuItems { get; set; } = [];
 }

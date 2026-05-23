@@ -32,7 +32,7 @@ public sealed class ComplianceMenuProvider : IModuleMenuProvider
             SortOrder: 6,
             ColorHue: 150,
             ColorChroma: 0.22,
-            HomeRoute: "/compliance/dashboard"
+            HomeRoute: "/compliance"
         );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>

@@ -267,7 +267,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Slug: "customizer-studio",
                         NameEn: "Customizer Studio",
                         NameAr: "استوديو التخصيص",
-                        Route: "/customization/menus",
+                        Route: "/customizer",
                         Icon: "Paintbrush",
                         SortOrder: 5,
                         Resource: "tenant_settings",

@@ -143,6 +143,7 @@ public sealed class GetMyWorkspacesQueryHandler
                     WorkspaceType: w.Type.ToString(),
                     IsLocked: isLocked,
                     HomeRoute: w.HomeRoute,
+                    PlatformHomeRoute: w.PlatformHomeRoute,
                     IsPinned: pinDict.ContainsKey(w.Id),
                     PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null
                 );

@@ -104,6 +104,12 @@ if (existing.FeatureFlag != def.FeatureFlag)
                     changed = true;
                 }
 
+                if (existing.PlatformHomeRoute != def.PlatformHomeRoute)
+                {
+                    existing.PlatformHomeRoute = def.PlatformHomeRoute;
+                    changed = true;
+                }
+
                 // Restore soft-deleted system workspaces
                 if (existing.IsDeleted)
                 {
@@ -135,6 +141,7 @@ if (existing.FeatureFlag != def.FeatureFlag)
                     ColorChroma = def.ColorChroma,
                     FeatureFlag = def.FeatureFlag,
                     HomeRoute = def.HomeRoute,
+                    PlatformHomeRoute = def.PlatformHomeRoute,
                     CreatedAt = DateTime.UtcNow,
                 };
 

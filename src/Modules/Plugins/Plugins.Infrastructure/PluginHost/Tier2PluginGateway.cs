@@ -13,6 +13,7 @@ public sealed class Tier2PluginGateway(
     IPluginInstallationRepository installationRepo,
     IPluginExecutionLogRepository logRepo,
     IHttpClientFactory httpClientFactory,
+    PluginSandbox sandbox,
     ILogger<Tier2PluginGateway> logger
 ) : IPluginGateway
 {
@@ -21,6 +22,11 @@ public sealed class Tier2PluginGateway(
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
         if (installation?.PluginDefinition is null)
             return new PluginApiResponse(404, null, false, "Installation not found");
+
+        // G11: Enforce per-tenant rate limit via Redis-backed PluginSandbox
+        var allowed = await sandbox.IsAllowedAsync(request.InstallationId, request.TenantId, ct);
+        if (!allowed)
+            return new PluginApiResponse(429, null, false, "Plugin API rate limit exceeded. Please try again later.");
 
         var plugin = installation.PluginDefinition;
         if (string.IsNullOrEmpty(plugin.BaseUrl))

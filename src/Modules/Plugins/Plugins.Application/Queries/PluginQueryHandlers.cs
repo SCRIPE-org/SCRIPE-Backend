@@ -23,12 +23,14 @@ public class GetInstalledPluginsQueryHandler(
             i.PluginDefinition?.Name ?? string.Empty,
             i.PluginDefinition?.NameAr ?? string.Empty,
             i.PluginDefinition?.IconUrl,
+            i.PluginDefinition?.FrontendUrl,   // ← correct field for PluginFrame SDK
             i.Status,
             i.SettingsJson,
             i.InstalledAt,
             i.HealthCheckPassing,
             i.LastHealthCheckAt
         )).ToList();
+
         return Result.Success(result);
     }
 }
@@ -106,21 +108,37 @@ public class GetPluginDetailsQueryHandler(
 /// <summary>
 /// Handles paginated retrieval of plugin execution logs.
 /// Validates tenant ownership of the installation before returning logs.
+/// Maps domain entities to PluginExecutionLogResponse DTOs to prevent entity leakage.
 /// </summary>
 public class GetPluginExecutionLogsQueryHandler(
     IPluginInstallationRepository installationRepo,
     IPluginExecutionLogRepository logRepo
-) : IRequestHandler<GetPluginExecutionLogsQuery, Result<PagedResult<PluginExecutionLog>>>
+) : IRequestHandler<GetPluginExecutionLogsQuery, Result<PagedResult<PluginExecutionLogResponse>>>
 {
-    public async Task<Result<PagedResult<PluginExecutionLog>>> Handle(GetPluginExecutionLogsQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<PluginExecutionLogResponse>>> Handle(GetPluginExecutionLogsQuery request, CancellationToken ct)
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
         if (installation is null || installation.TenantId != request.TenantId)
-            return Result.Failure<PagedResult<PluginExecutionLog>>(Error.NotFound("Installation not found"));
+            return Result.Failure<PagedResult<PluginExecutionLogResponse>>(Error.NotFound("Installation not found"));
 
         var logs = await logRepo.GetByInstallationAsync(request.InstallationId, request.Page, request.PageSize, ct);
         var total = await logRepo.CountTotalAsync(request.InstallationId, ct);
-        return Result.Success(new PagedResult<PluginExecutionLog>(logs, total, request.Page, request.PageSize));
+
+        // Map domain entities to DTOs to prevent entity leakage through the API
+        var dtos = logs.Select(log => new PluginExecutionLogResponse(
+            log.Id,
+            log.PluginInstallationId,
+            log.TenantId,
+            log.Endpoint,
+            log.HttpMethod,
+            log.HttpStatusCode,
+            log.DurationMs,
+            log.IsSuccess,
+            log.ErrorMessage,
+            log.ExecutedAt
+        )).ToList();
+
+        return Result.Success(new PagedResult<PluginExecutionLogResponse>(dtos, total, request.Page, request.PageSize));
     }
 }
 

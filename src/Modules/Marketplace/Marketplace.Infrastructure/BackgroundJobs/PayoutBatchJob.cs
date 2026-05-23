@@ -1,0 +1,103 @@
+using Core.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
+using Marketplace.Domain.Enums;
+using Marketplace.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Marketplace.Infrastructure.BackgroundJobs;
+
+/// <summary>
+/// Monthly payout batch job for marketplace developers.
+/// Aggregates unpaid purchase revenue per developer profile for the previous calendar month,
+/// creates DeveloperPayout records, and marks them as pending for manual or automated settlement.
+///
+/// <para><b>Schedule:</b> 1st of every month at 2:00 AM UTC.</para>
+/// <para><b>Idempotency:</b> Skips developers who already have a payout for the target period.</para>
+/// <para><b>G26 Fix:</b> Uses <see cref="ILockProvider"/> distributed lock to prevent concurrent execution
+/// across horizontally-scaled instances.</para>
+/// </summary>
+public class PayoutBatchJob(
+    MarketplaceDbContext context,
+    IDistributedLock distributedLock,
+    ILogger<PayoutBatchJob> logger
+) : IAutoRegisteredJob
+{
+    /// <inheritdoc />
+    public string JobId => "marketplace-payout-batch";
+
+    /// <inheritdoc />
+    public string CronExpression => "0 2 1 * *"; // 1st of every month at 02:00 UTC
+
+    /// <inheritdoc />
+    public async Task ExecuteAsync(CancellationToken ct = default)
+    {
+        // G26: Acquire distributed lock — only one instance can run payout processing at a time
+        await using var @lock = await distributedLock.TryAcquireAsync(
+            "marketplace:payout-batch-job",
+            TimeSpan.FromMinutes(30),
+            ct);
+        if (@lock is null)
+        {
+            logger.LogWarning(
+                "PayoutBatchJob: Could not acquire distributed lock. Another instance is already running. Skipping.");
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var periodStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-1);
+        var periodEnd = periodStart.AddMonths(1).AddTicks(-1);
+
+        logger.LogInformation(
+            "Starting payout batch for period {PeriodStart:yyyy-MM-dd} to {PeriodEnd:yyyy-MM-dd}",
+            periodStart, periodEnd);
+
+        // Get developers who have purchases in the period but no payout yet
+        var developerRevenue = await context.AppPurchases
+            .Where(p => p.CreatedAt >= periodStart && p.CreatedAt <= periodEnd)
+            .Where(p => !p.IsDeleted)
+            .GroupBy(p => p.AppListing!.DeveloperProfileId)
+            .Select(g => new
+            {
+                DeveloperProfileId = g.Key,
+                TotalAmount = g.Sum(p => p.AmountPaid),
+                Currency = g.First().Currency
+            })
+            .ToListAsync(ct);
+
+        var existingPayouts = await context.DeveloperPayouts
+            .Where(p => p.PeriodStart == periodStart && p.PeriodEnd == periodEnd)
+            .Select(p => p.DeveloperProfileId)
+            .ToListAsync(ct);
+
+        var newPayouts = developerRevenue
+            .Where(r => !existingPayouts.Contains(r.DeveloperProfileId) && r.TotalAmount > 0)
+            .ToList();
+
+        foreach (var revenue in newPayouts)
+        {
+            context.DeveloperPayouts.Add(new Marketplace.Domain.Entities.DeveloperPayout
+            {
+                Id = Guid.NewGuid(),
+                DeveloperProfileId = revenue.DeveloperProfileId,
+                Amount = revenue.TotalAmount,
+                Currency = revenue.Currency ?? "USD",
+                PeriodStart = periodStart,
+                PeriodEnd = periodEnd,
+                Status = PayoutStatus.Pending,
+            });
+        }
+
+        if (newPayouts.Count > 0)
+        {
+            await context.SaveChangesAsync(ct);
+            logger.LogInformation(
+                "Created {Count} payout records totaling {Total:C} for period {Period:yyyy-MM}",
+                newPayouts.Count, newPayouts.Sum(p => p.TotalAmount), periodStart);
+        }
+        else
+        {
+            logger.LogInformation("No new payouts to create for period {Period:yyyy-MM}", periodStart);
+        }
+    }
+}

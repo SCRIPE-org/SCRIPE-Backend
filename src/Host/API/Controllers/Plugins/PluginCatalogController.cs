@@ -1,9 +1,11 @@
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Plugins.Application.Commands.ActivatePlugin;
 using Plugins.Application.Commands.DeactivatePlugin;
 using Plugins.Application.Commands.DeletePluginDefinition;
@@ -18,22 +20,24 @@ using Plugins.Application.Queries;
 using Core.Application.Common;
 namespace API.Controllers.Plugins;
 
-public record UpgradePluginRequest(Guid TenantId, Guid NewVersionId);
-
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/plugins")]
 [Authorize]
 [BelongsToModule("Plugins")]
-public class PluginCatalogController(ISender mediator) : ControllerBase
+[EnableRateLimiting("per-user")]
+public class PluginCatalogController(ISender mediator, ICurrentUser currentUser) : ControllerBase
 {
-    /// <summary>Browse published plugins in the catalog</summary>
+    /// <summary>Browse published plugins in the catalog. Tenant resolved from JWT.</summary>
     [HttpGet("catalog")]
     [AdminOnly]
     [PermissionRequired("plugins_catalog.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCatalog([FromQuery] Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> GetCatalog(CancellationToken ct)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new GetPluginCatalogQuery(tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
@@ -51,13 +55,16 @@ public class PluginCatalogController(ISender mediator) : ControllerBase
         return Ok(result.Value);
     }
 
-    /// <summary>List all plugins installed for the current tenant</summary>
+    /// <summary>List all plugins installed for the current tenant. Tenant resolved from JWT.</summary>
     [HttpGet("installed")]
     [AdminOnly]
     [PermissionRequired("plugins_installed.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetInstalled([FromQuery] Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> GetInstalled(CancellationToken ct)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new GetInstalledPluginsQuery(tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
@@ -75,46 +82,55 @@ public class PluginCatalogController(ISender mediator) : ControllerBase
         return Created($"api/v1/plugins/installed/{result.Value}", new { id = result.Value });
     }
 
-    /// <summary>Uninstall a plugin from a tenant</summary>
+    /// <summary>Uninstall a plugin from the current tenant. Tenant resolved from JWT.</summary>
     [HttpDelete("installed/{installationId:guid}")]
     [AdminOnly]
     [PermissionRequired("plugins_catalog.uninstall")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Uninstall(Guid installationId, [FromQuery] Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> Uninstall(Guid installationId, CancellationToken ct)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new UninstallPluginCommand(installationId, tenantId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
-    /// <summary>Activate a disabled plugin</summary>
+    /// <summary>Activate a disabled plugin. Tenant resolved from JWT.</summary>
     [HttpPost("installed/{installationId:guid}/activate")]
     [AdminOnly]
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Activate(Guid installationId, [FromQuery] Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> Activate(Guid installationId, CancellationToken ct)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new ActivatePluginCommand(installationId, tenantId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
-    /// <summary>Deactivate an active plugin</summary>
+    /// <summary>Deactivate an active plugin. Tenant resolved from JWT.</summary>
     [HttpPost("installed/{installationId:guid}/deactivate")]
     [AdminOnly]
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Deactivate(Guid installationId, [FromQuery] Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> Deactivate(Guid installationId, CancellationToken ct)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new DeactivatePluginCommand(installationId, tenantId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
-    /// <summary>Upgrade a plugin to a new version</summary>
+    /// <summary>Upgrade a plugin to a new version. Tenant resolved from JWT.</summary>
     [HttpPost("installed/{installationId:guid}/upgrade")]
     [AdminOnly]
     [PermissionRequired("plugins_installed.manage")]
@@ -122,18 +138,24 @@ public class PluginCatalogController(ISender mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Upgrade(Guid installationId, [FromBody] UpgradePluginRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(new UpgradePluginCommand(installationId, request.TenantId, request.NewVersionId), ct);
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
+        var result = await mediator.Send(new UpgradePluginCommand(installationId, tenantId, request.NewVersionId), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 
-    /// <summary>View execution logs for a plugin installation</summary>
+    /// <summary>View execution logs for a plugin installation. Tenant resolved from JWT.</summary>
     [HttpGet("installed/{installationId:guid}/logs")]
     [AdminOnly]
     [PermissionRequired("plugins_execution_logs.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetLogs(Guid installationId, [FromQuery] Guid tenantId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    public async Task<IActionResult> GetLogs(Guid installationId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new GetPluginExecutionLogsQuery(installationId, tenantId, page, pageSize), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }

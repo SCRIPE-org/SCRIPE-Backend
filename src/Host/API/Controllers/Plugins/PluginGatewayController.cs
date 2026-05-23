@@ -1,0 +1,116 @@
+using Asp.Versioning;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Plugins;
+using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers.Plugins;
+
+/// <summary>
+/// Plugin Gateway API — forwards authenticated HTTP requests to Tier 2 (sandboxed) plugin servers.
+///
+/// This controller acts as the secure reverse proxy between the NEXORA tenant frontend
+/// and remote Tier 2 plugin endpoints. All forwarded requests are:
+///   - Authenticated (JWT required)
+///   - Rate-limited (per-user ASP.NET Core policy)
+///   - Metered by <see cref="IPluginGateway"/> (Redis-backed PluginSandbox)
+///   - Logged to PluginExecutionLog for audit and analytics
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/plugin-gateway")]
+[Authorize]
+[BelongsToModule("Plugins")]
+[EnableRateLimiting("per-user")]
+public class PluginGatewayController(
+    IPluginGateway gateway,
+    ICurrentUser currentUser,
+    ILogger<PluginGatewayController> logger
+) : ControllerBase
+{
+    /// <summary>
+    /// Forwards an HTTP request to the Tier 2 plugin server identified by <paramref name="installationId"/>.
+    /// Supports all HTTP methods (GET, POST, PUT, PATCH, DELETE) via catch-all route.
+    /// </summary>
+    /// <param name="installationId">The plugin installation ID (encrypted in transit, decrypted by ASP.NET model binder).</param>
+    /// <param name="path">The relative path within the plugin API (everything after the installation segment).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The proxied HTTP response from the plugin server.</returns>
+    [HttpGet("{installationId:guid}/{**path}")]
+    [HttpPost("{installationId:guid}/{**path}")]
+    [HttpPut("{installationId:guid}/{**path}")]
+    [HttpPatch("{installationId:guid}/{**path}")]
+    [HttpDelete("{installationId:guid}/{**path}")]
+    [UserOnly]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> Forward(Guid installationId, string path, CancellationToken ct)
+    {
+        var tenantId = currentUser.EffectiveTenantId;
+        if (tenantId is null)
+        {
+            logger.LogWarning("PluginGateway: Request rejected — no effective tenant ID in JWT.");
+            return Unauthorized(new { error = "Tenant context is required." });
+        }
+
+        // Read request body
+        string? bodyJson = null;
+        if (Request.ContentLength > 0 && Request.Body.CanRead)
+        {
+            using var reader = new StreamReader(Request.Body, leaveOpen: true);
+            bodyJson = await reader.ReadToEndAsync(ct);
+        }
+
+        // Forward headers (excluding hop-by-hop headers)
+        var forwardHeaders = Request.Headers
+            .Where(h => !IsHopByHopHeader(h.Key))
+            .ToDictionary(h => h.Key, h => h.Value.ToString());
+
+        var pluginRequest = new PluginApiRequest(
+            InstallationId: installationId,
+            TenantId: tenantId.Value,
+            Path: path ?? string.Empty,
+            HttpMethod: Request.Method,
+            BodyJson: bodyJson,
+            Headers: forwardHeaders);
+
+        logger.LogDebug(
+            "Forwarding {Method} /{Path} to plugin installation {InstallationId} for tenant {TenantId}",
+            Request.Method, path, installationId, tenantId.Value);
+
+        var response = await gateway.ForwardAsync(pluginRequest, ct);
+
+        if (response.StatusCode == 429)
+            return StatusCode(429, new { error = response.ErrorMessage });
+
+        if (response.StatusCode == 404)
+            return NotFound(new { error = response.ErrorMessage });
+
+        if (!response.IsSuccess)
+        {
+            return response.StatusCode switch
+            {
+                400 => BadRequest(new { error = response.ErrorMessage }),
+                502 => StatusCode(502, new { error = response.ErrorMessage }),
+                _ => StatusCode(response.StatusCode, new { error = response.ErrorMessage })
+            };
+        }
+
+        return Content(response.BodyJson ?? string.Empty, "application/json");
+
+    }
+
+    /// <summary>Returns true for hop-by-hop headers that must not be forwarded.</summary>
+    private static bool IsHopByHopHeader(string headerName) =>
+        headerName.Equals("Connection", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Upgrade", StringComparison.OrdinalIgnoreCase) ||
+        headerName.Equals("Host", StringComparison.OrdinalIgnoreCase);
+}

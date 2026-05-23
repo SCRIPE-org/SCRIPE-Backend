@@ -583,6 +583,10 @@ namespace Marketplace.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("AppListingId");
 
+                    b.HasIndex("TenantId", "AppListingId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AppPurchases_TenantId_AppListingId");
+
                     b.ToTable("AppPurchases", (string)null);
                 });
 

@@ -315,7 +315,8 @@ public record AppSubmissionResponse(
 /// <param name="PluginVersionId">The specific plugin version to review.</param>
 public record CreateAppSubmissionRequest(
     Guid AppListingId,
-    Guid PluginVersionId
+    Guid PluginVersionId,
+    string? ManifestJson = null
 );
 
 // ═══════════════════════════════════════════════════════════════
@@ -484,3 +485,13 @@ public record DeveloperPayoutListResponse(
 /// for reconciliation purposes. May be null for manual cash settlements.
 /// </param>
 public record ProcessPayoutRequest(string? ExternalReference);
+
+// ═══════════════════════════════════════════════════════════════
+//  H-05: INLINE REQUEST DTOs MOVED FROM CONTROLLERS
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Request body for submission review actions (approve/reject/request revisions).
+/// </summary>
+/// <param name="Feedback">Reviewer feedback text. May be empty for approvals.</param>
+public record ReviewSubmissionRequest(string Feedback);

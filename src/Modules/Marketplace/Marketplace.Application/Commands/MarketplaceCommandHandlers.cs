@@ -1,3 +1,6 @@
+using Core.Application.Events;
+using Marketplace.Domain.Events;
+
 namespace Marketplace.Application.Commands;
 
 // ═══════════════════════════════════════════════════════════════
@@ -189,7 +192,8 @@ public sealed class UpdateAppListingCommandHandler(
 /// </summary>
 public sealed class PublishAppListingCommandHandler(
     IAppListingRepository repo,
-    IMarketplaceUnitOfWork uow
+    IMarketplaceUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<PublishAppListingCommand, Result<bool>>
 {
     /// <summary>Sets IsPublished = true if not already published.</summary>
@@ -205,6 +209,9 @@ public sealed class PublishAppListingCommandHandler(
         listing.IsPublished = true;
         repo.Update(listing);
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new AppPublishedEvent(listing.Id, listing.DeveloperProfileId), ct);
+
         return Result.Success(true);
     }
 }
@@ -299,6 +306,12 @@ public sealed class SetAppPricingCommandHandler(
         if (listing is null)
             return Result.Failure<Guid>(Error.NotFound("App listing not found"));
 
+        if (request.Price < 0)
+            return Result.Failure<Guid>(Error.Validation("Price cannot be negative"));
+
+        if (request.TrialDays < 0)
+            return Result.Failure<Guid>(Error.Validation("Trial days cannot be negative"));
+
         var existing = await pricingRepo.GetByListingIdAsync(request.AppListingId, ct);
         if (existing is not null)
         {
@@ -379,6 +392,14 @@ public sealed class UpdateAppCategoryCommandHandler(
         if (category is null)
             return Result.Failure<bool>(Error.NotFound("Category not found"));
 
+        // Validate slug uniqueness on update (same check as create)
+        if (category.Slug != request.Slug)
+        {
+            var existingSlug = await repo.GetBySlugAsync(request.Slug, ct);
+            if (existingSlug is not null)
+                return Result.Failure<bool>(Error.Conflict($"Category with slug '{request.Slug}' already exists"));
+        }
+
         category.NameEn = request.NameEn;
         category.NameAr = request.NameAr;
         category.Slug = request.Slug;
@@ -427,7 +448,9 @@ public sealed class SubmitAppForReviewCommandHandler(
     IAppListingRepository listingRepo,
     IAppSubmissionRepository submissionRepo,
     IAppReviewTaskRepository reviewTaskRepo,
-    IMarketplaceUnitOfWork uow
+    ISecurityScanService securityScanner,
+    IMarketplaceUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<SubmitAppForReviewCommand, Result<Guid>>
 {
     /// <summary>Creates submission + review task atomically in a single transaction.</summary>
@@ -440,6 +463,15 @@ public sealed class SubmitAppForReviewCommandHandler(
         var existingPending = await submissionRepo.GetPendingByListingAsync(request.AppListingId, ct);
         if (existingPending is not null)
             return Result.Failure<Guid>(Error.Conflict("A submission is already pending review for this listing"));
+
+        // G4: Security scan — reject submissions with malicious manifest content
+        if (!string.IsNullOrWhiteSpace(request.ManifestJson))
+        {
+            var scanResult = await securityScanner.ScanManifestAsync(request.ManifestJson, ct);
+            if (!scanResult.IsSafe)
+                return Result.Failure<Guid>(Error.Validation(
+                    $"Submission rejected by security scan. Violations: {string.Join("; ", scanResult.Violations)}"));
+        }
 
         var submission = new AppSubmission
         {
@@ -462,6 +494,9 @@ public sealed class SubmitAppForReviewCommandHandler(
 
         await reviewTaskRepo.AddAsync(reviewTask, ct);
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new SubmissionCreatedEvent(submission.Id, submission.AppListingId), ct);
+
         return Result.Success(submission.Id);
     }
 }
@@ -474,7 +509,8 @@ public sealed class ApproveSubmissionCommandHandler(
     IAppSubmissionRepository submissionRepo,
     IAppReviewTaskRepository reviewTaskRepo,
     IAppListingRepository listingRepo,
-    IMarketplaceUnitOfWork uow
+    IMarketplaceUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<ApproveSubmissionCommand, Result<bool>>
 {
     /// <summary>Approves submission → marks review task → auto-publishes listing.</summary>
@@ -506,6 +542,9 @@ public sealed class ApproveSubmissionCommandHandler(
         }
 
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new SubmissionApprovedEvent(submission.Id, submission.AppListingId), ct);
+
         return Result.Success(true);
     }
 }
@@ -516,7 +555,8 @@ public sealed class ApproveSubmissionCommandHandler(
 public sealed class RejectSubmissionCommandHandler(
     IAppSubmissionRepository submissionRepo,
     IAppReviewTaskRepository reviewTaskRepo,
-    IMarketplaceUnitOfWork uow
+    IMarketplaceUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<RejectSubmissionCommand, Result<bool>>
 {
     /// <summary>Marks submission as rejected and records reviewer feedback.</summary>
@@ -525,6 +565,10 @@ public sealed class RejectSubmissionCommandHandler(
         var submission = await submissionRepo.GetByIdWithDetailsAsync(request.SubmissionId, ct);
         if (submission is null)
             return Result.Failure<bool>(Error.NotFound("Submission not found"));
+
+        if (submission.Status != SubmissionStatus.Submitted)
+            return Result.Failure<bool>(Error.Validation(
+                $"Can only reject submissions in 'Submitted' status (current: {submission.Status})"));
 
         submission.Status = SubmissionStatus.Rejected;
         submission.ReviewedAt = DateTime.UtcNow;
@@ -538,6 +582,9 @@ public sealed class RejectSubmissionCommandHandler(
         }
 
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new SubmissionRejectedEvent(submission.Id, submission.AppListingId, request.Feedback), ct);
+
         return Result.Success(true);
     }
 }
@@ -558,6 +605,10 @@ public sealed class RequestRevisionsCommandHandler(
         var submission = await submissionRepo.GetByIdWithDetailsAsync(request.SubmissionId, ct);
         if (submission is null)
             return Result.Failure<bool>(Error.NotFound("Submission not found"));
+
+        if (submission.Status != SubmissionStatus.Submitted)
+            return Result.Failure<bool>(Error.Validation(
+                $"Can only request revisions on submissions in 'Submitted' status (current: {submission.Status})"));
 
         submission.Status = SubmissionStatus.RevisionsRequested;
         submission.ReviewedAt = DateTime.UtcNow;
@@ -585,10 +636,11 @@ public sealed class RequestRevisionsCommandHandler(
 public sealed class CreateAppReviewCommandHandler(
     IAppReviewRepository reviewRepo,
     IAppListingRepository listingRepo,
-    IMarketplaceUnitOfWork uow
+    IMarketplaceUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<CreateAppReviewCommand, Result<Guid>>
 {
-    /// <summary>Creates the review and updates denormalized rating aggregates on the listing.</summary>
+    /// <summary>Creates the review, persists it, then recalculates rating aggregates.</summary>
     public async Task<Result<Guid>> Handle(CreateAppReviewCommand request, CancellationToken ct)
     {
         var listing = await listingRepo.GetByIdAsync(request.AppListingId, ct);
@@ -598,6 +650,9 @@ public sealed class CreateAppReviewCommandHandler(
         var existing = await reviewRepo.GetByUserAndListingAsync(request.UserId, request.AppListingId, ct);
         if (existing is not null)
             return Result.Failure<Guid>(Error.Conflict("You have already reviewed this app"));
+
+        if (request.Rating < 1 || request.Rating > 5)
+            return Result.Failure<Guid>(Error.Validation("Rating must be between 1 and 5"));
 
         var review = new AppReview
         {
@@ -612,12 +667,19 @@ public sealed class CreateAppReviewCommandHandler(
 
         await reviewRepo.AddAsync(review, ct);
 
+        // H-09: Flush the new review to the database FIRST so that
+        // CalculateRatingAsync includes it in the aggregate query.
+        await uow.SaveChangesAsync(ct);
+
         var (avgRating, reviewCount) = await reviewRepo.CalculateRatingAsync(request.AppListingId, ct);
         listing.AverageRating = avgRating;
         listing.ReviewCount = reviewCount;
         listingRepo.Update(listing);
 
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new ReviewCreatedEvent(review.Id, review.AppListingId, review.TenantId, review.Rating), ct);
+
         return Result.Success(review.Id);
     }
 }
@@ -632,7 +694,7 @@ public sealed class DeleteAppReviewCommandHandler(
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<DeleteAppReviewCommand, Result<bool>>
 {
-    /// <summary>Soft-deletes the review and updates denormalized rating aggregates.</summary>
+    /// <summary>Soft-deletes the review, persists the deletion, then recalculates rating aggregates.</summary>
     public async Task<Result<bool>> Handle(DeleteAppReviewCommand request, CancellationToken ct)
     {
         var review = await reviewRepo.GetByIdAsync(request.Id, ct);
@@ -641,6 +703,10 @@ public sealed class DeleteAppReviewCommandHandler(
 
         var listingId = review.AppListingId;
         reviewRepo.Delete(review);
+
+        // H-10: Flush the soft-delete to the database FIRST so that
+        // CalculateRatingAsync excludes the deleted review from the aggregate.
+        await uow.SaveChangesAsync(ct);
 
         var listing = await listingRepo.GetByIdAsync(listingId, ct);
         if (listing is not null)
@@ -669,7 +735,8 @@ public sealed class PurchaseAppCommandHandler(
     IAppPurchaseRepository purchaseRepo,
     IAppListingRepository listingRepo,
     IAppPricingRepository pricingRepo,
-    IMarketplaceUnitOfWork uow
+    IMarketplaceUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<PurchaseAppCommand, Result<Guid>>
 {
     /// <summary>Creates purchase record, resolves pricing, and increments install counters.</summary>
@@ -706,6 +773,9 @@ public sealed class PurchaseAppCommandHandler(
         listingRepo.Update(listing);
 
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new AppPurchasedEvent(purchase.Id, purchase.AppListingId, purchase.TenantId, purchase.AmountPaid), ct);
+
         return Result.Success(purchase.Id);
     }
 }

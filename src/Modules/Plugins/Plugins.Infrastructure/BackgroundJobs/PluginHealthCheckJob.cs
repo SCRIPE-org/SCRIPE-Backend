@@ -57,13 +57,9 @@ public class PluginHealthCheckJob(
         var currentShard = (slotMinute / (60 / ShardCount)) % ShardCount;
         var staleThreshold = DateTime.UtcNow.AddMinutes(-StaleWindowMinutes);
 
-        var allActive = await installationRepo.GetActiveByStatusAsync(InstallationStatus.Active, ct);
-
-        // Filter to Tier 2 only (Tier 1 = internal, no external health endpoint)
-        var tier2 = allActive
-            .Where(i => i.PluginDefinition?.Tier == PluginTier.Tier2
-                     && !string.IsNullOrEmpty(i.PluginDefinition?.BaseUrl))
-            .ToList();
+        // G19: DB-level filter — loads only Active Tier 2 installations with a BaseUrl configured.
+        // Previously loaded ALL active installations and filtered in-memory (O(N) memory, poor at scale).
+        var tier2 = await installationRepo.GetActiveTier2ForHealthCheckAsync(ct);
 
         // Select this run's candidate set using staggered sharding
         var candidates = tier2.Where(i =>

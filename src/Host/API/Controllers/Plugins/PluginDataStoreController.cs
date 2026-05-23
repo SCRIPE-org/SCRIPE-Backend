@@ -1,12 +1,15 @@
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Application.Queries;
 using Core.Application.Common;
+using Plugins.Application.DTOs;
 
 namespace API.Controllers.Plugins;
 
@@ -19,19 +22,23 @@ namespace API.Controllers.Plugins;
 [Route("plugin-api/v{version:apiVersion}/data")]
 [Authorize]
 [BelongsToModule("Plugins")]
-public class PluginDataStoreController(ISender mediator) : ControllerBase
+[EnableRateLimiting("per-user")]
+public class PluginDataStoreController(ISender mediator, ICurrentUser currentUser) : ControllerBase
 {
-    /// <summary>Get all data entries in a namespace for the calling plugin</summary>
+    /// <summary>Get all data entries in a namespace for the calling plugin. Tenant resolved from JWT.</summary>
     [HttpGet("{installationId:guid}/{ns}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(Guid installationId, string ns, [FromQuery] Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> List(Guid installationId, string ns, CancellationToken ct)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new GetPluginDataStoreQuery(installationId, tenantId, ns), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
-    /// <summary>Set (upsert) a data entry</summary>
+    /// <summary>Set (upsert) a data entry. Tenant resolved from JWT.</summary>
     [HttpPost("{installationId:guid}/{ns}/{key}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -41,23 +48,27 @@ public class PluginDataStoreController(ISender mediator) : ControllerBase
         [FromBody] SetPluginDataRequest request,
         CancellationToken ct)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(
-            new SetPluginDataCommand(installationId, request.TenantId, ns, key, request.ValueJson), ct);
+            new SetPluginDataCommand(installationId, tenantId, ns, key, request.ValueJson), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return Ok(new { message = "Data stored successfully." });
     }
 
-    /// <summary>Delete a data entry</summary>
+    /// <summary>Delete a data entry. Tenant resolved from JWT.</summary>
     [HttpDelete("{installationId:guid}/{ns}/{key}")]
     [UserOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Delete(Guid installationId, string ns, string key, [FromQuery] Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid installationId, string ns, string key, CancellationToken ct)
     {
+        if (currentUser.EffectiveTenantId is null)
+            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+        var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new DeletePluginDataCommand(installationId, tenantId, ns, key), ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error.Message });
         return NoContent();
     }
 }
-
-public record SetPluginDataRequest(string ValueJson, Guid TenantId);

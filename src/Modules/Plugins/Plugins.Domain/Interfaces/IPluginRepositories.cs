@@ -43,6 +43,11 @@ public interface IPluginInstallationRepository : IRepository<PluginInstallation,
     Task<int> CountActiveByTenantAsync(Guid tenantId, CancellationToken ct = default);
     /// <summary>Gets all installations in a specific status across all tenants.</summary>
     Task<List<PluginInstallation>> GetActiveByStatusAsync(InstallationStatus status, CancellationToken ct = default);
+    /// <summary>
+    /// G19: Gets only Active Tier 2 installations that have a BaseUrl configured.
+    /// Used by the health check job to avoid loading irrelevant records (Tier 1, disabled, unconfigured).
+    /// </summary>
+    Task<List<PluginInstallation>> GetActiveTier2ForHealthCheckAsync(CancellationToken ct = default);
 }
 
 /// <summary>

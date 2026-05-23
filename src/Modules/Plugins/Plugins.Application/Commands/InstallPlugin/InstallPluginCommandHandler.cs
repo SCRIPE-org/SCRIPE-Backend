@@ -1,6 +1,8 @@
 using Core.Application.Common;
+using Core.Application.Events;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Events;
+using Plugins.Domain.Entities;
 using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.InstallPlugin;
@@ -14,7 +16,8 @@ public class InstallPluginCommandHandler(
     IPluginDefinitionRepository pluginRepo,
     IPluginVersionRepository versionRepo,
     IPluginInstallationRepository installationRepo,
-    IPluginsUnitOfWork uow
+    IPluginsUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<InstallPluginCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(InstallPluginCommand request, CancellationToken ct)
@@ -49,6 +52,12 @@ public class InstallPluginCommandHandler(
 
         await installationRepo.AddAsync(installation, ct);
         await uow.SaveChangesAsync(ct);
+
+        // PluginInstallation is AuditableEntity (not AggregateRoot), so we publish directly.
+        await eventPublisher.PublishAsync(new PluginInstalledEvent(
+            installation.Id,
+            installation.PluginDefinitionId,
+            installation.TenantId), ct);
 
         return Result.Success(installation.Id);
     }

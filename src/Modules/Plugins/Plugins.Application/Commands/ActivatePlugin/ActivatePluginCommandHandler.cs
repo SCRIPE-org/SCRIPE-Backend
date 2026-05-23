@@ -1,5 +1,7 @@
 using Core.Application.Common;
+using Core.Application.Events;
 using Plugins.Application.Abstractions;
+using Plugins.Domain.Events;
 using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.ActivatePlugin;
@@ -10,7 +12,8 @@ namespace Plugins.Application.Commands.ActivatePlugin;
 /// </summary>
 public class ActivatePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
-    IPluginsUnitOfWork uow
+    IPluginsUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<ActivatePluginCommand, Result>
 {
     public async Task<Result> Handle(ActivatePluginCommand request, CancellationToken ct)
@@ -28,6 +31,8 @@ public class ActivatePluginCommandHandler(
         installation.Status = InstallationStatus.Active;
         installationRepo.Update(installation);
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new PluginActivatedEvent(installation.Id, installation.TenantId), ct);
 
         return Result.Success();
     }

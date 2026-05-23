@@ -15,7 +15,7 @@ public record GetPluginDetailsQuery(Guid PluginDefinitionId) : IRequest<Result<P
 
 /// <summary>Query to retrieve paginated execution logs for a specific plugin installation.</summary>
 public record GetPluginExecutionLogsQuery(Guid InstallationId, Guid TenantId, int Page, int PageSize)
-    : IRequest<Result<PagedResult<Plugins.Domain.Entities.PluginExecutionLog>>>;
+    : IRequest<Result<PagedResult<PluginExecutionLogResponse>>>;
 
 /// <summary>Query to retrieve all data store entries within a namespace for a specific plugin installation.</summary>
 public record GetPluginDataStoreQuery(Guid InstallationId, Guid TenantId, string Namespace)

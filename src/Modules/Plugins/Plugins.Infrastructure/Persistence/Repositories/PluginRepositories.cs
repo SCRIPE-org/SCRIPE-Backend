@@ -87,6 +87,22 @@ public class PluginInstallationRepository(PluginsDbContext context)
             .Include(x => x.PluginDefinition)
             .Where(x => x.Status == status)
             .ToListAsync(ct);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// G19: DB-level filter for health check job — returns ONLY Tier 2 Active installations
+    /// that have a non-null BaseUrl. This avoids loading Tier 1, Disabled, or unconfigured
+    /// installations into memory during the health check background job.
+    /// </remarks>
+    public async Task<List<PluginInstallation>> GetActiveTier2ForHealthCheckAsync(CancellationToken ct = default)
+        => await AsNoTracking()
+            .Include(x => x.PluginDefinition)
+            .Where(x => x.Status == InstallationStatus.Active
+                     && x.PluginDefinition != null
+                     && x.PluginDefinition.Tier == PluginTier.Tier2
+                     && x.PluginDefinition.BaseUrl != null
+                     && x.PluginDefinition.BaseUrl != string.Empty)
+            .ToListAsync(ct);
 }
 
 /// <summary>

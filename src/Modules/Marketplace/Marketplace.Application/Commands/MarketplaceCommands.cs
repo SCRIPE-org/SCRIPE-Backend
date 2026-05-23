@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Marketplace.Application.DTOs;
 
 namespace Marketplace.Application.Commands;
@@ -6,14 +7,19 @@ namespace Marketplace.Application.Commands;
 //  DEVELOPER PROFILE COMMANDS
 // ═══════════════════════════════════════════════════════════════
 
-/// <summary>Registers a new developer profile for a tenant, enabling them to publish apps.</summary>
+/// <summary>Registers a new developer profile for a tenant, enabling them to publish apps.
+/// Requires the Marketplace.DeveloperPortal feature to be enabled for the tenant.
+/// </summary>
 public record RegisterDeveloperProfileCommand(
     Guid TenantId,
     string DeveloperName,
     string Website,
     string SupportEmail,
     string Bio
-) : IRequest<Result<Guid>>;
+) : IRequest<Result<Guid>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Marketplace.SubmitApps";
+}
 
 /// <summary>Updates an existing developer profile's public information.</summary>
 public record UpdateDeveloperProfileCommand(
@@ -110,11 +116,17 @@ public record DeleteAppCategoryCommand(Guid Id) : IRequest<Result<bool>>;
 //  APP SUBMISSION COMMANDS
 // ═══════════════════════════════════════════════════════════════
 
-/// <summary>Submits a specific plugin version for marketplace review. Creates a review task.</summary>
+/// <summary>Submits a specific plugin version for marketplace review. Creates a review task.
+/// Requires Marketplace.MaxPublishedApps quota check.
+/// </summary>
 public record SubmitAppForReviewCommand(
     Guid AppListingId,
-    Guid PluginVersionId
-) : IRequest<Result<Guid>>;
+    Guid PluginVersionId,
+    string? ManifestJson = null
+) : IRequest<Result<Guid>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Marketplace.MaxListings";
+}
 
 /// <summary>Admin approves a submission, auto-publishing the listing to the storefront.</summary>
 public record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : IRequest<Result<bool>>;
@@ -129,7 +141,9 @@ public record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : IReq
 //  APP REVIEW COMMANDS
 // ═══════════════════════════════════════════════════════════════
 
-/// <summary>Creates a new user review for an app listing (1–5 rating + text). One review per user per app.</summary>
+/// <summary>Creates a new user review for an app listing (1–5 rating + text). One review per user per app.
+/// Requires Marketplace.Reviews feature to be enabled.
+/// </summary>
 public record CreateAppReviewCommand(
     Guid AppListingId,
     Guid TenantId,
@@ -137,7 +151,10 @@ public record CreateAppReviewCommand(
     int Rating,
     string Title,
     string Content
-) : IRequest<Result<Guid>>;
+) : IRequest<Result<Guid>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Marketplace.Reviews";
+}
 
 /// <summary>Admin-moderates (soft-deletes) an inappropriate app review.</summary>
 public record DeleteAppReviewCommand(Guid Id) : IRequest<Result<bool>>;
@@ -146,8 +163,13 @@ public record DeleteAppReviewCommand(Guid Id) : IRequest<Result<bool>>;
 //  APP PURCHASE COMMANDS
 // ═══════════════════════════════════════════════════════════════
 
-/// <summary>Records a purchase transaction when a tenant buys/installs a paid app.</summary>
+/// <summary>Records a purchase transaction when a tenant buys/installs a paid app.
+/// Requires Marketplace.Catalog feature to be enabled for the tenant.
+/// </summary>
 public record PurchaseAppCommand(
     Guid AppListingId,
     Guid TenantId
-) : IRequest<Result<Guid>>;
+) : IRequest<Result<Guid>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Marketplace.Enabled";
+}

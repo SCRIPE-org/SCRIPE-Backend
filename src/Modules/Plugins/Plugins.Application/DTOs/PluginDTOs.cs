@@ -31,6 +31,12 @@ public record PluginInstallationResponse(
     string PluginName,
     string PluginNameAr,
     string? IconUrl,
+    /// <summary>
+    /// The frontend URL of the plugin app (served by the plugin host).
+    /// Used by the PluginFrame SDK to load the plugin's own UI inside an iframe.
+    /// Sourced from PluginDefinition.FrontendUrl.
+    /// </summary>
+    string? FrontendUrl,
     InstallationStatus Status,
     string? SettingsJson,
     DateTime InstalledAt,
@@ -88,4 +94,74 @@ public record PluginDataEntryResponse(
     string ValueJson,
     long ValueSizeBytes,
     DateTime CreatedAt
+);
+
+/// <summary>
+/// Response DTO for a plugin execution log entry.
+/// Prevents domain entity leakage by exposing only API-safe fields.
+/// Navigation properties and internal EF state are excluded.
+/// </summary>
+public record PluginExecutionLogResponse(
+    Guid Id,
+    Guid PluginInstallationId,
+    Guid TenantId,
+    string Endpoint,
+    string HttpMethod,
+    int? HttpStatusCode,
+    int DurationMs,
+    bool IsSuccess,
+    string? ErrorMessage,
+    DateTime ExecutedAt
+);
+
+// ═══════════════════════════════════════════════════════════════
+//  H-05: INLINE REQUEST/RESPONSE DTOs MOVED FROM CONTROLLERS
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Request body for upgrading a plugin to a new version.
+/// TenantId is resolved from the JWT claim — not included in the body.
+/// </summary>
+/// <param name="NewVersionId">The target version to upgrade to.</param>
+public record UpgradePluginRequest(Guid NewVersionId);
+
+/// <summary>
+/// Request body for subscribing a plugin to a platform event.
+/// TenantId is resolved from the JWT claim — not included in the body.
+/// </summary>
+/// <param name="InstallationId">The installation subscribing to events.</param>
+/// <param name="EventType">The event type key (from webhook catalog).</param>
+/// <param name="CallbackUrl">The URL to receive event payloads.</param>
+public record SubscribeWebhookRequest(Guid InstallationId, string EventType, string CallbackUrl);
+
+/// <summary>
+/// Request body for setting a data store entry.
+/// TenantId is resolved from the JWT claim — not included in the body.
+/// </summary>
+/// <param name="ValueJson">JSON string value to store.</param>
+public record SetPluginDataRequest(string ValueJson);
+
+/// <summary>
+/// Request body for the plugin token exchange endpoint.
+/// Contains the raw API key and the installation ID it was issued for.
+/// </summary>
+/// <param name="ApiKey">The raw plugin API key (will be hashed server-side for lookup).</param>
+/// <param name="InstallationId">The plugin installation ID this key was issued for.</param>
+public record TokenExchangeRequest(string ApiKey, string InstallationId);
+
+/// <summary>
+/// Response body from the plugin token exchange endpoint.
+/// Contains a signed JWT and metadata for the plugin SDK.
+/// </summary>
+/// <param name="AccessToken">Signed JWT string for subsequent API calls.</param>
+/// <param name="TokenType">Always "Bearer".</param>
+/// <param name="ExpiresIn">Token lifetime in seconds (3600 = 1 hour).</param>
+/// <param name="TenantId">The tenant ID this token is scoped to.</param>
+/// <param name="InstallationId">The installation ID this token is scoped to.</param>
+public record TokenExchangeResponse(
+    string AccessToken,
+    string TokenType,
+    int ExpiresIn,
+    Guid TenantId,
+    Guid InstallationId
 );

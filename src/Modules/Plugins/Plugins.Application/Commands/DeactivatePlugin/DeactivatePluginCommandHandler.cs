@@ -1,5 +1,7 @@
 using Core.Application.Common;
+using Core.Application.Events;
 using Plugins.Application.Abstractions;
+using Plugins.Domain.Events;
 using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.DeactivatePlugin;
@@ -10,7 +12,8 @@ namespace Plugins.Application.Commands.DeactivatePlugin;
 /// </summary>
 public class DeactivatePluginCommandHandler(
     IPluginInstallationRepository installationRepo,
-    IPluginsUnitOfWork uow
+    IPluginsUnitOfWork uow,
+    IDomainEventPublisher eventPublisher
 ) : IRequestHandler<DeactivatePluginCommand, Result>
 {
     public async Task<Result> Handle(DeactivatePluginCommand request, CancellationToken ct)
@@ -25,6 +28,8 @@ public class DeactivatePluginCommandHandler(
         installation.Status = InstallationStatus.Disabled;
         installationRepo.Update(installation);
         await uow.SaveChangesAsync(ct);
+
+        await eventPublisher.PublishAsync(new PluginDeactivatedEvent(installation.Id, installation.TenantId), ct);
 
         return Result.Success();
     }

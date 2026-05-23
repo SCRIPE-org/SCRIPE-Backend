@@ -24,6 +24,7 @@ public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
             .HasDefaultValue(WorkspaceType.Admin);
         builder.Property(w => w.FeatureFlag).HasMaxLength(100);
         builder.Property(w => w.HomeRoute).HasMaxLength(500);
+        builder.Property(w => w.PlatformHomeRoute).HasMaxLength(500);
 
 
         // Key is the natural sync identifier — globally unique

@@ -4,6 +4,7 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
@@ -18,11 +19,11 @@ namespace API.Controllers.Marketplace;
 [Route("api/v{version:apiVersion}/marketplace/categories")]
 [Authorize]
 [BelongsToModule("Marketplace")]
+[EnableRateLimiting("per-user")]
 public class AppCategoryController(ISender mediator) : ControllerBase
 {
     /// <summary>List all categories with their app counts</summary>
     [HttpGet]
-    [AdminOnly]
     [PermissionRequired("applistings.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken ct)
@@ -33,7 +34,6 @@ public class AppCategoryController(ISender mediator) : ControllerBase
 
     /// <summary>Get a single category by ID</summary>
     [HttpGet("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("applistings.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -46,7 +46,6 @@ public class AppCategoryController(ISender mediator) : ControllerBase
 
     /// <summary>Create a new marketplace category</summary>
     [HttpPost]
-    [AdminOnly]
     [PermissionRequired("applistings.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -63,7 +62,6 @@ public class AppCategoryController(ISender mediator) : ControllerBase
 
     /// <summary>Update an existing category</summary>
     [HttpPut("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("applistings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -80,7 +78,6 @@ public class AppCategoryController(ISender mediator) : ControllerBase
 
     /// <summary>Delete a category</summary>
     [HttpDelete("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("applistings.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

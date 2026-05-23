@@ -28,7 +28,8 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
             SortOrder: 3,
             ColorHue: 270,
             ColorChroma: 0.22,
-            HomeRoute: "/entitlements/billing-dashboard"
+            HomeRoute: "/entitlements/invoices",             // Tenant context: only invoices visible
+            PlatformHomeRoute: "/entitlements/billing-dashboard" // Platform context: revenue dashboard
         );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
@@ -177,6 +178,18 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Icon: "Receipt",
                         SortOrder: 6,
                         Resource: "commissions",
+                        RequiresPlatformContext: true
+                    ),
+                    // ── 7. Payment Hub ───────────────────────────────────────
+                    // Central hub for all payment config (gateway + Stripe + connect)
+                    new(
+                        Slug: "payment-hub",
+                        NameEn: "Payment Hub",
+                        NameAr: "مركز الدفع",
+                        Route: "/entitlements/payment-hub",
+                        Icon: "Landmark",
+                        SortOrder: 7,
+                        Resource: "payment_gateways",
                         RequiresPlatformContext: true
                     ),
                 }.AsReadOnly()

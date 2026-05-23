@@ -46,7 +46,8 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
         SortOrder: 10,
         ColorHue: 220,
         ColorChroma: 0.18,
-        HomeRoute: "/marketplace/app-listings"
+        HomeRoute: "/marketplace/my-profile",
+        PlatformHomeRoute: "/marketplace"
     );
 
     /// <summary>
@@ -169,6 +170,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                         Route: "/marketplace/financials",
                         Icon: "CreditCard",
                         SortOrder: 1,
+                        Resource: "apppurchases",
                         FeatureFlag: "Marketplace.Enabled",
                         RequiresPlatformContext: true
                     ),

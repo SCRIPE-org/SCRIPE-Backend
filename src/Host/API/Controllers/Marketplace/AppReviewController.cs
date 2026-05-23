@@ -4,6 +4,7 @@ using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
@@ -15,10 +16,10 @@ namespace API.Controllers.Marketplace;
 [Route("api/v{version:apiVersion}/marketplace/reviews")]
 [Authorize]
 [BelongsToModule("Marketplace")]
+[EnableRateLimiting("per-user")]
 public class AppReviewController(ISender mediator) : ControllerBase
 {
     [HttpGet]
-    [AdminOnly]
     [PermissionRequired("appreviews.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByListing(
@@ -33,7 +34,6 @@ public class AppReviewController(ISender mediator) : ControllerBase
     }
 
     [HttpPost]
-    [AdminOnly]
     [PermissionRequired("appreviews.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -50,7 +50,6 @@ public class AppReviewController(ISender mediator) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [AdminOnly]
     [PermissionRequired("appreviews.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

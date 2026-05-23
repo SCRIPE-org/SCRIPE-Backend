@@ -34,6 +34,9 @@ public sealed class MarketplaceFeatureProvider : IModuleFeatureProvider
             "Allow developers to charge for their apps", null, "Boolean", "false", "Modules", 902),
 
         new("Marketplace.MaxListings", "Maximum App Listings", "الحد الأقصى للتطبيقات",
-            "Maximum number of apps a developer can list (-1 for unlimited)", null, "Numeric", "5", "Limits", 903)
+            "Maximum number of apps a developer can list (-1 for unlimited)", null, "Numeric", "5", "Limits", 903),
+
+        new("Marketplace.Reviews", "App Reviews", "تقييمات التطبيقات",
+            "Allow users to submit reviews and ratings for marketplace apps", null, "Boolean", "true", "Modules", 904)
     ];
 }
