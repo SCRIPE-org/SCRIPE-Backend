@@ -10,6 +10,9 @@ public record GetInstalledPluginsQuery(Guid TenantId) : IRequest<Result<List<Plu
 /// <summary>Query to retrieve the plugin catalog with installation status for a specific tenant.</summary>
 public record GetPluginCatalogQuery(Guid TenantId) : IRequest<Result<List<PluginCatalogItemResponse>>>;
 
+/// <summary>Query to retrieve all plugin definitions for platform admin management.</summary>
+public record GetPluginDefinitionsQuery() : IRequest<Result<List<PluginDefinitionResponse>>>;
+
 /// <summary>Query to retrieve full details of a specific plugin definition.</summary>
 public record GetPluginDetailsQuery(Guid PluginDefinitionId) : IRequest<Result<PluginDefinitionResponse>>;
 

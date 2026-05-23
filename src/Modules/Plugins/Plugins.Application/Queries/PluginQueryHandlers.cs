@@ -69,6 +69,41 @@ public class GetPluginCatalogQueryHandler(
 }
 
 /// <summary>
+/// Handles retrieval of ALL plugin definitions for platform admin management.
+/// Returns every definition regardless of status (Draft, Published, Deprecated).
+/// This is the platform-admin "definitions registry" view — NOT the tenant catalog.
+/// </summary>
+public class GetPluginDefinitionsQueryHandler(
+    IPluginDefinitionRepository pluginRepo
+) : IRequestHandler<GetPluginDefinitionsQuery, Result<List<PluginDefinitionResponse>>>
+{
+    public async Task<Result<List<PluginDefinitionResponse>>> Handle(GetPluginDefinitionsQuery request, CancellationToken ct)
+    {
+        var definitions = await pluginRepo.GetAllAsync(ct);
+        var result = definitions.Select(p => new PluginDefinitionResponse(
+            p.Id,
+            p.Key,
+            p.Name,
+            p.NameAr,
+            p.Description,
+            p.DescriptionAr,
+            p.Tier,
+            p.Status,
+            p.Scope,
+            p.IconUrl,
+            p.ColorHue,
+            p.ColorChroma,
+            p.WorkspaceKey,
+            p.ManifestJson,
+            p.BaseUrl,
+            p.FrontendUrl,
+            p.CreatedAt
+        )).ToList();
+        return Result.Success(result);
+    }
+}
+
+/// <summary>
 /// Handles retrieval of full plugin definition details by ID.
 /// Returns 404 if the plugin definition does not exist.
 /// </summary>

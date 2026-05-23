@@ -10,6 +10,8 @@ using Plugins.Application.Commands.ActivatePlugin;
 using Plugins.Application.Commands.DeactivatePlugin;
 using Plugins.Application.Commands.DeletePluginDefinition;
 using Plugins.Application.Commands.InstallPlugin;
+using Plugins.Application.Commands.PublishPluginDefinition;
+using Plugins.Application.Commands.DeprecatePluginDefinition;
 using Plugins.Application.Commands.RegisterPluginDefinition;
 using Plugins.Application.Commands.UninstallPlugin;
 using Plugins.Application.Commands.UpdatePluginDefinition;
@@ -175,6 +177,30 @@ public class PluginCatalogController(ISender mediator, ICurrentUser currentUser)
         return NoContent();
     }
 
+    /// <summary>List all plugin definitions (platform admin registry view)</summary>
+    [HttpGet("definitions")]
+    [AdminOnly]
+    [PermissionRequired("plugins_definition.view")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDefinitions(CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetPluginDefinitionsQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Get a specific plugin definition by ID (platform admin detail view)</summary>
+    [HttpGet("definitions/{id:guid}")]
+    [AdminOnly]
+    [PermissionRequired("plugins_definition.view")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetDefinitionById(Guid id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetPluginDetailsQuery(id), ct);
+        if (!result.IsSuccess) return NotFound(new { error = result.Error.Message });
+        return Ok(result.Value);
+    }
+
     /// <summary>Register a new plugin definition (super admin / platform team only)</summary>
     [HttpPost("definitions")]
     [AdminOnly]
@@ -220,6 +246,38 @@ public class PluginCatalogController(ISender mediator, ICurrentUser currentUser)
     public async Task<IActionResult> DeleteDefinition(Guid id, CancellationToken ct)
     {
         var result = await mediator.Send(new DeletePluginDefinitionCommand(id), ct);
+        if (!result.IsSuccess) return result.Error.Code == "NotFound"
+            ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>Publish a plugin definition, making it available in the tenant catalog</summary>
+    [HttpPost("definitions/{id:guid}/publish")]
+    [AdminOnly]
+    [PermissionRequired("plugins_definition.create")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PublishDefinition(Guid id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new PublishPluginDefinitionCommand(id), ct);
+        if (!result.IsSuccess) return result.Error.Code == "NotFound"
+            ? NotFound(new { error = result.Error.Message })
+            : BadRequest(new { error = result.Error.Message });
+        return NoContent();
+    }
+
+    /// <summary>Deprecate a plugin definition — hides from catalog but existing installs remain</summary>
+    [HttpPost("definitions/{id:guid}/deprecate")]
+    [AdminOnly]
+    [PermissionRequired("plugins_definition.update")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeprecateDefinition(Guid id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new DeprecatePluginDefinitionCommand(id), ct);
         if (!result.IsSuccess) return result.Error.Code == "NotFound"
             ? NotFound(new { error = result.Error.Message })
             : BadRequest(new { error = result.Error.Message });

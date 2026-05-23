@@ -44,6 +44,11 @@ public sealed class PluginsPermissionProvider : IModulePermissionProvider
                 NameEn: "Configure Plugins", NameAr: "تهيئة الإضافات",
                 Category: "Plugins", RequiredModule: "Plugins", RequiredFeature: "Plugins.MarketplaceInstall"),
 
+            new(Resource: "plugins_definition", Action: "view",
+                DescriptionEn: "View plugin definitions (admin registry)", DescriptionAr: "عرض تعريفات الإضافات",
+                NameEn: "View Plugin Definitions", NameAr: "عرض تعريفات الإضافات",
+                Category: "Plugins", RequiredModule: "Plugins", RequiredFeature: "Plugins.CustomDevelop"),
+
             new(Resource: "plugins_definition", Action: "create",
                 DescriptionEn: "Register a new plugin definition (admin only)", DescriptionAr: "تسجيل تعريف إضافة جديدة",
                 NameEn: "Register Plugin", NameAr: "تسجيل إضافة",
