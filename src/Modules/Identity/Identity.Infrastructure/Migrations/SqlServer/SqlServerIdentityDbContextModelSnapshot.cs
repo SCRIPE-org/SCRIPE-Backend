@@ -1184,18 +1184,23 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("SortOrder");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("WorkspaceId");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdminId");
-
                     b.HasIndex("WorkspaceId");
 
-                    b.HasIndex("AdminId", "WorkspaceId")
-                        .IsUnique();
+                    b.HasIndex("AdminId", "TenantId");
+
+                    b.HasIndex("AdminId", "TenantId", "WorkspaceId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
 
                     b.ToTable("AdminWorkspacePins");
                 });
@@ -4105,6 +4110,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<int?>("ColorHue")
                         .HasColumnType("int")
                         .HasColumnName("ColorHue");
+
+                    b.Property<string>("ContextScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Both")
+                        .HasColumnName("ContextScope");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")

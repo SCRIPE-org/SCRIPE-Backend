@@ -10,10 +10,9 @@ namespace Identity.Application.Queries.Menu;
 /// <summary>
 /// Returns lightweight workspace metadata stubs (no menu items) for all enabled workspaces.
 ///
-/// CHANGED: Now returns ALL workspaces — including module workspaces that the current
-/// user does not have access to — with IsLocked=true for inaccessible ones.
-/// This lets the frontend primary rail and App Launcher always show the full workspace
-/// picture, with locked modules shown as upgrade cards (backend is the authority on licensing).
+/// CHANGED: Now returns workspaces filtered by the current context scope (Both/PlatformOnly/TenantOnly).
+/// Module workspaces that the current user does not have a license for are included with IsLocked=true.
+/// This lets the frontend primary rail and App Launcher show the correct workspace picture per context.
 ///
 /// Called by the NavigationProvider on login to populate the primary rail workspace switcher.
 /// </summary>
@@ -53,6 +52,17 @@ public sealed class GetMyWorkspacesQueryHandler
         var adminTenantId = _currentUser.TenantId;
         var hasTenantContext = adminTenantId.HasValue;
 
+        // ── Context Scope Filtering ───────────────────────────────────────────────────
+        // Only return workspaces appropriate for the current context:
+        //   Platform (no tenant): Both + PlatformOnly
+        //   Tenant (drilled/native): Both + TenantOnly
+        // This prevents module workspaces from appearing at platform level and vice versa.
+        var contextFiltered = workspaces.Where(w =>
+            w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
+            (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
+            (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly)
+        ).ToList();
+
         // ── Pre-compute module unlock status ─────────────────────────────────────────────
         // Priority (IMPORTANT — order matters because NoOpFeatureChecker always returns true):
         //   1. IFeatureFlagService (config) — checked FIRST as explicit admin intent.
@@ -64,7 +74,7 @@ public sealed class GetMyWorkspacesQueryHandler
         //      features — which is correct (no licensing enforcement without Entitlements).
         //      When Entitlements IS deployed, its IFeatureChecker replaces the NoOp.
         // ─────────────────────────────────────────────────────────────────────────────────────
-        var moduleWorkspaces = workspaces
+        var moduleWorkspaces = contextFiltered
             .Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Module
                         && !string.IsNullOrEmpty(w.FeatureFlag))
             .ToList();
@@ -96,13 +106,13 @@ public sealed class GetMyWorkspacesQueryHandler
         IReadOnlyList<Identity.Domain.Entities.AdminWorkspacePin> pins =
             Array.Empty<Identity.Domain.Entities.AdminWorkspacePin>();
         if (_currentUser.Id is Guid adminId)
-            pins = await _pinRepository.GetByAdminIdAsync(adminId, ct);
+            pins = await _pinRepository.GetByAdminIdAsync(adminId, adminTenantId, ct);
 
         var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
         // ─────────────────────────────────────────────────────────────────────────────
 
         // Build stubs for ALL enabled workspaces, setting IsLocked based on hybrid unlock result.
-        var stubs = workspaces
+        var stubs = contextFiltered
             .OrderBy(w => w.SortOrder)
             .ThenBy(w => w.Key)
             .Select(w =>
@@ -142,6 +152,7 @@ public sealed class GetMyWorkspacesQueryHandler
                     ColorChroma: w.ColorChroma,
                     WorkspaceType: w.Type.ToString(),
                     IsLocked: isLocked,
+                    ContextScope: w.ContextScope.ToString(),
                     HomeRoute: w.HomeRoute,
                     PlatformHomeRoute: w.PlatformHomeRoute,
                     IsPinned: pinDict.ContainsKey(w.Id),

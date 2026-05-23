@@ -527,11 +527,12 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
         // ─── AdminWorkspacePin indexes + relationships ───────────────
         modelBuilder.Entity<AdminWorkspacePin>(entity =>
         {
-            // One admin cannot pin the same workspace twice
-            entity.HasIndex(p => new { p.AdminId, p.WorkspaceId }).IsUnique();
+            // One admin cannot pin the same workspace twice in the same tenant context.
+            // TenantId = null means platform-level pin, GUID means tenant-scoped pin.
+            entity.HasIndex(p => new { p.AdminId, p.TenantId, p.WorkspaceId }).IsUnique();
 
-            // Fast lookup: all pins for a given admin
-            entity.HasIndex(p => p.AdminId);
+            // Fast lookup: all pins for a given admin in a given tenant context
+            entity.HasIndex(p => new { p.AdminId, p.TenantId });
 
             entity.HasOne(p => p.Admin)
                 .WithMany()

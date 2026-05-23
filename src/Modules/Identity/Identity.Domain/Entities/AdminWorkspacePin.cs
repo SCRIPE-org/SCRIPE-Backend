@@ -3,7 +3,7 @@ namespace Identity.Domain.Entities;
 /// <summary>
 /// Represents a workspace that an admin has pinned to their primary navigation rail.
 ///
-/// Each row = one admin + one workspace pin.
+/// Each row = one admin + one workspace pin, scoped to a specific tenant context.
 /// Pinned workspaces are displayed in the primary rail below the MODULES divider,
 /// ordered by <see cref="SortOrder"/> (ascending).
 ///
@@ -32,6 +32,14 @@ public class AdminWorkspacePin
     /// <summary>The admin who owns this pin.</summary>
     public Guid AdminId { get; private set; }
 
+    /// <summary>
+    /// The tenant context this pin belongs to.
+    /// null = platform-level pin (admin is NOT drilled into any tenant).
+    /// GUID = tenant-specific pin (admin is drilled into / belongs to that tenant).
+    /// Pins are isolated per-context: switching tenants shows a different pin set.
+    /// </summary>
+    public Guid? TenantId { get; private set; }
+
     /// <summary>The pinned workspace.</summary>
     public Guid WorkspaceId { get; private set; }
 
@@ -50,11 +58,12 @@ public class AdminWorkspacePin
 
     // ── Factory ──────────────────────────────────────────────────────────
 
-    public static AdminWorkspacePin Create(Guid adminId, Guid workspaceId, int sortOrder = 0) =>
+    public static AdminWorkspacePin Create(Guid adminId, Guid? tenantId, Guid workspaceId, int sortOrder = 0) =>
         new()
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
+            TenantId = tenantId,
             WorkspaceId = workspaceId,
             SortOrder = sortOrder,
             PinnedAt = DateTime.UtcNow,

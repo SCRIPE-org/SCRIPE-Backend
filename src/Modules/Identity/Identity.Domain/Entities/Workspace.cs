@@ -14,6 +14,21 @@ public enum WorkspaceType
 }
 
 /// <summary>
+/// Controls workspace visibility based on the current navigation context.
+/// Mirrors Core.Application.Abstractions.Seeding.WorkspaceContextScope
+/// (separate enum to avoid cross-layer dependency).
+/// </summary>
+public enum WorkspaceContextScope
+{
+    /// <summary>Visible in both platform and tenant contexts.</summary>
+    Both = 0,
+    /// <summary>Visible only at platform level (no tenant drilled into).</summary>
+    PlatformOnly = 1,
+    /// <summary>Visible only when drilled into a tenant or as a native tenant admin.</summary>
+    TenantOnly = 2,
+}
+
+/// <summary>
 /// A workspace is a top-level navigation context in the Nexus dual-rail layout.
 /// Examples: "Admin Console", "CRM", "HRMS", "ERP".
 ///
@@ -92,6 +107,13 @@ public class Workspace : AuditableEntity<Guid>
     /// Defaults to Admin for backward compatibility with migrated data.
     /// </summary>
     public WorkspaceType Type { get; set; } = WorkspaceType.Admin;
+
+    /// <summary>
+    /// Controls workspace visibility based on the current navigation context.
+    /// Both = visible everywhere (default). PlatformOnly = only when no tenant is selected.
+    /// TenantOnly = only when drilled into a tenant or as a native tenant admin.
+    /// </summary>
+    public WorkspaceContextScope ContextScope { get; set; } = WorkspaceContextScope.Both;
 
     /// <summary>
     /// Optional. If set (e.g. "crm", "hrms"), the workspace and its menus will only be visible

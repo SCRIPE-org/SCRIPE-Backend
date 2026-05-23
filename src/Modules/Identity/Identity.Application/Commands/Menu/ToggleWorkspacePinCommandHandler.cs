@@ -64,8 +64,9 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
                 return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
         }
 
-        // 3. Check current pin state
-        var existingPin = await _pinRepository.GetAsync(adminId, workspace.Id, ct);
+        // 3. Check current pin state (scoped to current tenant context)
+        var tenantContext = _currentUser.TenantId;
+        var existingPin = await _pinRepository.GetAsync(adminId, tenantContext, workspace.Id, ct);
 
         if (existingPin != null)
         {
@@ -75,9 +76,9 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
             return new TogglePinResponse(IsPinned: false, PinSortOrder: null);
         }
 
-        // Pin — get next sort order and create the pin
-        var nextSortOrder = await _pinRepository.GetNextSortOrderAsync(adminId, ct);
-        var newPin = AdminWorkspacePin.Create(adminId, workspace.Id, nextSortOrder);
+        // Pin — get next sort order and create the pin (scoped to tenant context)
+        var nextSortOrder = await _pinRepository.GetNextSortOrderAsync(adminId, tenantContext, ct);
+        var newPin = AdminWorkspacePin.Create(adminId, tenantContext, workspace.Id, nextSortOrder);
 
         try
         {
@@ -86,7 +87,7 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))
         {
-            var existingAfterRace = await _pinRepository.GetAsync(adminId, workspace.Id, ct);
+            var existingAfterRace = await _pinRepository.GetAsync(adminId, tenantContext, workspace.Id, ct);
             return new TogglePinResponse(
                 IsPinned: true,
                 PinSortOrder: existingAfterRace?.SortOrder

@@ -24,6 +24,7 @@ public sealed class MockCrmMenuProvider : IModuleMenuProvider
             ColorChroma: 0.18,
             Type: WorkspaceType.Module,
             FeatureFlag: "Modules.CRM",
+            ContextScope: WorkspaceContextScope.TenantOnly,
             HomeRoute: "/crm"
         );
 
@@ -124,6 +125,7 @@ public sealed class MockHrmsMenuProvider : IModuleMenuProvider
             ColorChroma: 0.18,
             Type: WorkspaceType.Module,
             FeatureFlag: "Modules.HRMS",
+            ContextScope: WorkspaceContextScope.TenantOnly,
             HomeRoute: "/hrms"
         );
 
@@ -224,6 +226,7 @@ public sealed class MockInventoryMenuProvider : IModuleMenuProvider
             ColorChroma: 0.18,
             Type: WorkspaceType.Module,
             FeatureFlag: "Modules.Inventory",
+            ContextScope: WorkspaceContextScope.TenantOnly,
             HomeRoute: "/inventory"
         );
 
@@ -332,6 +335,7 @@ public sealed class MockAccountingMenuProvider : IModuleMenuProvider
             ColorChroma: 0.18,
             Type: WorkspaceType.Module,
             FeatureFlag: "Modules.Accounting",
+            ContextScope: WorkspaceContextScope.TenantOnly,
             HomeRoute: "/accounting"
         );
 
@@ -450,6 +454,7 @@ public sealed class MockPayrollMenuProvider : IModuleMenuProvider
             ColorChroma: 0.18,
             Type: WorkspaceType.Module,
             FeatureFlag: "Modules.Payroll",
+            ContextScope: WorkspaceContextScope.TenantOnly,
             HomeRoute: "/payroll"
         );
 

@@ -1184,18 +1184,23 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SORTORDER");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANTID");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("WORKSPACEID");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdminId");
-
                     b.HasIndex("WorkspaceId");
 
-                    b.HasIndex("AdminId", "WorkspaceId")
-                        .IsUnique();
+                    b.HasIndex("AdminId", "TenantId");
+
+                    b.HasIndex("AdminId", "TenantId", "WorkspaceId")
+                        .IsUnique()
+                        .HasFilter("\"TENANTID\" IS NOT NULL");
 
                     b.ToTable("ADMINWORKSPACEPINS");
                 });
@@ -4105,6 +4110,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<int?>("ColorHue")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("COLORHUE");
+
+                    b.Property<string>("ContextScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasDefaultValue("Both")
+                        .HasColumnName("CONTEXTSCOPE");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")

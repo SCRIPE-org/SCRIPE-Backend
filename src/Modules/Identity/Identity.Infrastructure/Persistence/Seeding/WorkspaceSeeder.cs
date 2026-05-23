@@ -110,6 +110,14 @@ if (existing.FeatureFlag != def.FeatureFlag)
                     changed = true;
                 }
 
+                // Sync context scope (Both / PlatformOnly / TenantOnly)
+                var targetContextScope = (Identity.Domain.Entities.WorkspaceContextScope)(int)def.ContextScope;
+                if (existing.ContextScope != targetContextScope)
+                {
+                    existing.ContextScope = targetContextScope;
+                    changed = true;
+                }
+
                 // Restore soft-deleted system workspaces
                 if (existing.IsDeleted)
                 {
@@ -142,6 +150,7 @@ if (existing.FeatureFlag != def.FeatureFlag)
                     FeatureFlag = def.FeatureFlag,
                     HomeRoute = def.HomeRoute,
                     PlatformHomeRoute = def.PlatformHomeRoute,
+                    ContextScope = (Identity.Domain.Entities.WorkspaceContextScope)(int)def.ContextScope,
                     CreatedAt = DateTime.UtcNow,
                 };
 

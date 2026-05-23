@@ -72,6 +72,11 @@ public sealed record WorkspaceMenuGroup(
     /// </summary>
     bool IsLocked = false,
     /// <summary>
+    /// Context scope: "Both", "PlatformOnly", or "TenantOnly".
+    /// Backend already filters by context, but frontend uses this for defensive double-filtering.
+    /// </summary>
+    string ContextScope = "Both",
+    /// <summary>
     /// The workspace-specific home/landing page route for TENANT context
     /// (e.g. "/", "/crm", "/plugins/catalog").
     /// Frontend uses this for the Home button and workspace switch navigation when tenant is selected.
@@ -107,6 +112,11 @@ public sealed record WorkspaceStub(
     string WorkspaceType,
     /// <summary>True when this workspace is visible but not licensed for the current tenant.</summary>
     bool IsLocked = false,
+    /// <summary>
+    /// Context scope: "Both", "PlatformOnly", or "TenantOnly".
+    /// Backend already filters by context, but frontend uses this for defensive double-filtering.
+    /// </summary>
+    string ContextScope = "Both",
     /// <summary>The workspace home route for tenant context. Null = derive from first menu item.</summary>
     string? HomeRoute = null,
     /// <summary>The workspace home route for platform context (no tenant). Null = falls back to HomeRoute.</summary>

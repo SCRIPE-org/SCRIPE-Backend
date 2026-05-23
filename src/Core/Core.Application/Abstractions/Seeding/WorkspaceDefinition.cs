@@ -14,6 +14,21 @@ public enum WorkspaceType
 }
 
 /// <summary>
+/// Controls workspace visibility based on the current navigation context.
+/// Platform context = no tenant drilled into (SuperAdmin sees system management pages).
+/// Tenant context = admin has drilled into a specific tenant (or is a native tenant admin).
+/// </summary>
+public enum WorkspaceContextScope
+{
+    /// <summary>Visible in both platform and tenant contexts (e.g. Admin Console, Billing).</summary>
+    Both = 0,
+    /// <summary>Visible only at platform level when no tenant is selected (e.g. system-only admin pages).</summary>
+    PlatformOnly = 1,
+    /// <summary>Visible only when drilled into a tenant or as a native tenant admin (e.g. CRM, HRMS, ERP).</summary>
+    TenantOnly = 2,
+}
+
+/// <summary>
 /// Declares a workspace that a module wants to register or contribute to.
 /// Workspaces are the top-level navigation contexts in the Nexus layout
 /// (e.g. "Admin Console", "CRM", "HRMS", "ERP").
@@ -44,6 +59,13 @@ public sealed record WorkspaceDefinition(
     double? ColorChroma = null,
     WorkspaceType Type = WorkspaceType.Admin,
     string? FeatureFlag = null,
+    /// <summary>
+    /// Controls workspace visibility based on the current navigation context.
+    /// Both = visible everywhere. PlatformOnly = only when no tenant is selected.
+    /// TenantOnly = only when drilled into a tenant or as a native tenant admin.
+    /// Defaults to Both for backward compatibility.
+    /// </summary>
+    WorkspaceContextScope ContextScope = WorkspaceContextScope.Both,
     /// <summary>
     /// The default landing page route for this workspace when the admin has a TENANT selected
     /// (e.g. "/plugins/catalog" for the Plugins workspace when viewing a tenant).

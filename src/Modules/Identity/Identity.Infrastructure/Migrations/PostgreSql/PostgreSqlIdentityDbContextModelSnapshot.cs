@@ -1181,17 +1181,21 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdminId");
-
                     b.HasIndex("WorkspaceId");
 
-                    b.HasIndex("AdminId", "WorkspaceId")
+                    b.HasIndex("AdminId", "TenantId");
+
+                    b.HasIndex("AdminId", "TenantId", "WorkspaceId")
                         .IsUnique();
 
                     b.ToTable("admin_workspace_pins");
@@ -4097,6 +4101,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<int?>("ColorHue")
                         .HasColumnType("integer")
                         .HasColumnName("color_hue");
+
+                    b.Property<string>("ContextScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Both")
+                        .HasColumnName("context_scope");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")

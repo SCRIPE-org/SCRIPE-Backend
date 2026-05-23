@@ -98,11 +98,11 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         var resolvedOverrides = ResolveOverrides(overrides);
         visibleItems = ApplyOverrides(visibleItems, resolvedOverrides);
 
-        // ── Fetch Pins ───────────────────────────────────────────────────────────────
+        // ── Fetch Pins ───────────────────────────────────────────────────────────
         IReadOnlyList<Identity.Domain.Entities.AdminWorkspacePin> pins =
             Array.Empty<Identity.Domain.Entities.AdminWorkspacePin>();
         if (_currentUser.Id is Guid pinAdminId)
-            pins = await _pinRepository.GetByAdminIdAsync(pinAdminId, ct);
+            pins = await _pinRepository.GetByAdminIdAsync(pinAdminId, adminTenantId, ct);
         var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
         // ─────────────────────────────────────────────────────────────────────────────
 
@@ -118,20 +118,50 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             // Sort deterministically so the "first" workspace is always the admin workspace
             var ordered = workspaces.OrderBy(w => w.SortOrder).ThenBy(w => w.Key).ToList();
 
-            // ── For module workspaces, determine which are locked (FeatureFlag fails) ─────
-            // ALL module workspaces are always included in the response so the frontend
-            // can show locked cards with upgrade CTAs. Admin workspaces are always unlocked.
-            // When no tenant context exists (SuperAdmin before drill-down), module workspaces
-            // are shown as locked since there's no tenant to check features against.
+            // ── Context Scope Filtering ───────────────────────────────────────────────────
+            // Only return workspaces appropriate for the current context:
+            //   Platform (no tenant): Both + PlatformOnly
+            //   Tenant (drilled/native): Both + TenantOnly
             var hasTenantContext = adminTenantId.HasValue;
+            var contextFiltered = ordered.Where(w =>
+                w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
+                (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
+                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly)
+            ).ToList();
+
+            // ── Pre-compute module unlock status (async) ──────────────────────────────
+            // Uses the same hybrid logic as GetMyWorkspacesQueryHandler for consistency:
+            //   1. IFeatureFlagService (config override, highest priority)
+            //   2. IFeatureChecker (subscription-based, async)
+            var moduleWorkspaces = contextFiltered
+                .Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Module
+                            && !string.IsNullOrEmpty(w.FeatureFlag))
+                .ToList();
+
+            var unlockedFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (hasTenantContext)
+            {
+                foreach (var mw in moduleWorkspaces)
+                {
+                    var flag = mw.FeatureFlag!;
+                    if (_featureFlagService.IsEnabledForTenant(flag, adminTenantId))
+                    {
+                        unlockedFlags.Add(flag);
+                        continue;
+                    }
+                    var bySubscription = await _featureChecker.IsEnabledAsync(adminTenantId!.Value, flag, ct);
+                    if (bySubscription)
+                        unlockedFlags.Add(flag);
+                }
+            }
 
             // The default workspace is the first Admin-type workspace with no FeatureFlag.
             // Fall back to first workspace if none found.
-            var adminWorkspaces = ordered.Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Admin).ToList();
+            var adminWorkspaces = contextFiltered.Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Admin).ToList();
             var defaultWorkspace =
                 adminWorkspaces.FirstOrDefault(w => string.IsNullOrEmpty(w.FeatureFlag))
                 ?? adminWorkspaces.FirstOrDefault()
-                ?? ordered.FirstOrDefault();
+                ?? contextFiltered.FirstOrDefault();
 
             if (defaultWorkspace is null)
                 return new MyMenuResponse([], [], []);
@@ -148,27 +178,31 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             var defaultPruned = PruneEmptyParents(defaultTree);
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
-            // ── Build WorkspaceGroups for ALL workspaces ─────────────────────────────
+            // ── Build WorkspaceGroups for context-filtered workspaces ─────────────────
             // Each workspace declares IsLocked=true if:
-            //   - It has a FeatureFlag AND the flag is not enabled for the current user, OR
+            //   - It has a FeatureFlag AND the flag is not unlocked (async-checked), OR
             //   - It is a Module workspace AND there is no tenant context (SuperAdmin pre-drill-down)
-            var workspaceGroups = ordered.Select(w =>
+            var workspaceGroups = contextFiltered.Select(w =>
             {
                 var isModuleWs = w.Type == Identity.Domain.Entities.WorkspaceType.Module;
-                var featureFlagFails = !string.IsNullOrEmpty(w.FeatureFlag)
-                    && !_featureFlagService.IsEnabledForCurrentUser(w.FeatureFlag);
 
-                // A module workspace is locked when:
-                //   a) No tenant context (platform admin, pre-drill-down) — all modules are locked, OR
-                //   b) FeatureFlag is set and the current tenant does NOT have this module licensed
-                //
-                // NOTE: IsModuleUnlocked (called below in the full-menu path) is async and
-                // cannot be used inside LINQ Select. The sync IFeatureFlagService check is
-                // intentionally kept here. For real per-tenant modules, the Entitlements
-                // subscription state will be reflected via IFeatureFlagService.IsEnabledForTenant
-                // (configured per-tenant in appsettings) OR by the JIT handler which uses the
-                // async IFeatureChecker path.
-                var isLocked = isModuleWs && (!hasTenantContext || featureFlagFails);
+                bool isLocked;
+                if (!isModuleWs)
+                {
+                    isLocked = false;
+                }
+                else if (!hasTenantContext)
+                {
+                    isLocked = true;
+                }
+                else if (string.IsNullOrEmpty(w.FeatureFlag))
+                {
+                    isLocked = false;
+                }
+                else
+                {
+                    isLocked = !unlockedFlags.Contains(w.FeatureFlag);
+                }
 
                 // Menu items / routes are only populated for unlocked workspaces
                 IReadOnlyList<MenuItemResponse> wsMenuItems = [];
@@ -197,6 +231,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     wsMenuItems,
                     wsRoutes,
                     IsLocked: isLocked,
+                    ContextScope: w.ContextScope.ToString(),
                     HomeRoute: w.HomeRoute,
                     PlatformHomeRoute: w.PlatformHomeRoute,
                     IsPinned: pinDict.ContainsKey(w.Id),
@@ -251,6 +286,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             singlePruned,
             singleRoutes,
             IsLocked: false,
+            ContextScope: targetWorkspace.ContextScope.ToString(),
             HomeRoute: targetWorkspace.HomeRoute,
             PlatformHomeRoute: targetWorkspace.PlatformHomeRoute,
             IsPinned: pinDict.ContainsKey(targetWorkspace.Id),
