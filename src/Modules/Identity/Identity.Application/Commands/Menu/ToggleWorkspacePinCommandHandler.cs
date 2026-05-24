@@ -13,6 +13,7 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
     private readonly ICurrentUser _currentUser;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IAdminWorkspacePinRepository _pinRepository;
+    private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureFlagService _featureFlagService;
     private readonly IFeatureChecker _featureChecker;
@@ -21,6 +22,7 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         ICurrentUser currentUser,
         IWorkspaceRepository workspaceRepository,
         IAdminWorkspacePinRepository pinRepository,
+        IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
         IFeatureFlagService featureFlagService,
         IFeatureChecker featureChecker
@@ -29,6 +31,7 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         _currentUser = currentUser;
         _workspaceRepository = workspaceRepository;
         _pinRepository = pinRepository;
+        _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
         _featureFlagService = featureFlagService;
         _featureChecker = featureChecker;
@@ -62,6 +65,35 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
 
             if (!isUnlocked)
                 return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
+        }
+
+        // 2b. Gate 4 + Gate 5 shared permissions (single allocation)
+        var adminPermissions = _currentUser.IsSuperAdmin
+            ? null // SuperAdmin bypasses both gates — no need to allocate
+            : _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // 2b. Gate 4: Explicit RequiredPermission check
+        //     Admin can't pin a workspace they don't have explicit permission for.
+        if (adminPermissions != null && !string.IsNullOrEmpty(workspace.RequiredPermission))
+        {
+            if (!adminPermissions.Contains(workspace.RequiredPermission))
+                return Error.Forbidden("workspace.accessDenied", "You do not have access to this workspace.");
+        }
+
+        // 2c. Gate 5: Auto-compute — admin must have ≥ 1 accessible menu item in the workspace.
+        //     Prevents pinning a workspace where the admin has permissions for the workspace
+        //     itself but zero visible menu items inside it (empty sidebar when clicked).
+        if (adminPermissions != null)
+        {
+            var allMenuItems = await _menuItemRepository.GetAllActiveAsync(ct);
+            var hasAccessibleItem = allMenuItems
+                .Where(m => m.WorkspaceId == workspace.Id)
+                .Any(m =>
+                    string.IsNullOrEmpty(m.Resource) ||
+                    adminPermissions.Contains($"{m.Resource}.view")
+                );
+            if (!hasAccessibleItem)
+                return Error.Forbidden("workspace.noAccess", "You do not have access to any items in this workspace.");
         }
 
         // 3. Check current pin state (scoped to current tenant context)

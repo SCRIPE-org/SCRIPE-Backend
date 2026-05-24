@@ -92,7 +92,13 @@ public sealed record WorkspaceMenuGroup(
     /// <summary>True if the user has pinned this workspace to their primary rail.</summary>
     bool IsPinned = false,
     /// <summary>The order in which to display the pinned workspace.</summary>
-    int? PinSortOrder = null
+    int? PinSortOrder = null,
+    /// <summary>
+    /// Number of menu items accessible to this admin in this workspace.
+    /// Used by the Workspace Hub to show item counts on workspace cards.
+    /// Only populated in the initial response (not JIT fetches).
+    /// </summary>
+    int AccessibleItemCount = 0
 );
 
 /// <summary>
@@ -124,7 +130,12 @@ public sealed record WorkspaceStub(
     /// <summary>True if the user has pinned this workspace to their primary rail.</summary>
     bool IsPinned = false,
     /// <summary>The order in which to display the pinned workspace.</summary>
-    int? PinSortOrder = null
+    int? PinSortOrder = null,
+    /// <summary>
+    /// Number of menu items accessible to this admin in this workspace.
+    /// Used by the Workspace Hub to show item counts on workspace cards.
+    /// </summary>
+    int AccessibleItemCount = 0
 );
 
 

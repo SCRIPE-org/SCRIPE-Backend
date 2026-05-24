@@ -25,6 +25,7 @@ public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
         builder.Property(w => w.FeatureFlag).HasMaxLength(100);
         builder.Property(w => w.HomeRoute).HasMaxLength(500);
         builder.Property(w => w.PlatformHomeRoute).HasMaxLength(500);
+        builder.Property(w => w.RequiredPermission).HasMaxLength(200);
         // Store ContextScope as string for cross-DB compatibility (same pattern as Type)
         builder.Property(w => w.ContextScope)
             .HasConversion<string>()

@@ -34,7 +34,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
             SortOrder: 1,
             ColorHue: 270,
             ColorChroma: 0.22,
-            HomeRoute: "/"
+            HomeRoute: "/overview"
         );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>

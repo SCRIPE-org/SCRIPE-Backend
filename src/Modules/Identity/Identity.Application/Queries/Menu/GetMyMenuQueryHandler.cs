@@ -9,6 +9,16 @@ namespace Identity.Application.Queries.Menu;
 
 public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Result<MyMenuResponse>>
 {
+    // Permissions that indicate the admin can manage subscriptions/upgrades.
+    // Only admins with one of these see locked (unlicensed) workspaces.
+    private static readonly HashSet<string> SubscriptionManagementPermissions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "subscriptions.manage",
+        "subscriptions.assign",
+        "editions.assign",
+        "billing.manage",
+    };
+
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
     private readonly ITenantMenuOverrideRepository _overrideRepository;
@@ -178,14 +188,18 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             var defaultPruned = PruneEmptyParents(defaultTree);
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
-            // ── Build WorkspaceGroups for context-filtered workspaces ─────────────────
-            // Each workspace declares IsLocked=true if:
-            //   - It has a FeatureFlag AND the flag is not unlocked (async-checked), OR
-            //   - It is a Module workspace AND there is no tenant context (SuperAdmin pre-drill-down)
-            var workspaceGroups = contextFiltered.Select(w =>
+            // ── Build WorkspaceGroups with 5-Gate Pipeline ────────────────────────────
+            // Can this admin manage subscriptions? (determines locked workspace visibility)
+            var canManageSubscriptions = isSuperAdmin
+                || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
+
+            var workspaceGroups = new List<WorkspaceMenuGroup>();
+
+            foreach (var w in contextFiltered)
             {
                 var isModuleWs = w.Type == Identity.Domain.Entities.WorkspaceType.Module;
 
+                // ── Gate 3: FeatureFlag (licensing) ──────────────────────────────────
                 bool isLocked;
                 if (!isModuleWs)
                 {
@@ -204,6 +218,43 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     isLocked = !unlockedFlags.Contains(w.FeatureFlag);
                 }
 
+                // Gate 3 visibility: locked workspaces only shown to billing-capable admins
+                if (isLocked && !canManageSubscriptions)
+                    continue; // Hide locked workspaces from operators
+
+                // ── Gate 4: Explicit RequiredPermission ──────────────────────────────
+                if (!isSuperAdmin && !string.IsNullOrEmpty(w.RequiredPermission))
+                {
+                    if (!adminPermissions.Contains(w.RequiredPermission))
+                        continue; // Skip — admin lacks explicit workspace permission
+                }
+
+                // ── Gate 5: Auto-Compute (menu item access) ─────────────────────────
+                var accessibleItemCount = 0;
+                if (!isLocked)
+                {
+                    var wsItems = visibleItems.Where(m => m.WorkspaceId == w.Id).ToList();
+
+                    // Only count LEAF items (those with a navigable Href) to match
+                    // the JIT path's CountAllMenuItems(pruned) and GetMyWorkspaces.
+                    var leafItems = wsItems.Where(m => !string.IsNullOrEmpty(m.Href)).ToList();
+
+                    if (isSuperAdmin)
+                    {
+                        // SuperAdmin has access to everything — count leaf items
+                        accessibleItemCount = leafItems.Count;
+                    }
+                    else
+                    {
+                        accessibleItemCount = leafItems.Count(m =>
+                            string.IsNullOrEmpty(m.Resource) ||
+                            adminPermissions.Contains($"{m.Resource}.view")
+                        );
+                        if (accessibleItemCount == 0)
+                            continue; // Skip — zero accessible menu items in this workspace
+                    }
+                }
+
                 // Menu items / routes are only populated for unlocked workspaces
                 IReadOnlyList<MenuItemResponse> wsMenuItems = [];
                 IReadOnlyList<string> wsRoutes = [];
@@ -218,7 +269,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     // Other unlocked workspaces are JIT-loaded when the user navigates to them
                 }
 
-                return new WorkspaceMenuGroup(
+                workspaceGroups.Add(new WorkspaceMenuGroup(
                     _idEncryption.Encrypt(w.Id),
                     w.Key,
                     w.NameEn,
@@ -235,9 +286,10 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     HomeRoute: w.HomeRoute,
                     PlatformHomeRoute: w.PlatformHomeRoute,
                     IsPinned: pinDict.ContainsKey(w.Id),
-                    PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null
-                );
-            }).ToList();
+                    PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null,
+                    AccessibleItemCount: accessibleItemCount
+                ));
+            }
 
             return new MyMenuResponse(defaultPruned, defaultRoutes, workspaceGroups);
         }
@@ -265,6 +317,13 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 return new MyMenuResponse([], [], []);
         }
 
+        // ── JIT Gate 4: Explicit RequiredPermission ──────────────────────────────
+        if (!isSuperAdmin && !string.IsNullOrEmpty(targetWorkspace.RequiredPermission))
+        {
+            if (!adminPermissions.Contains(targetWorkspace.RequiredPermission))
+                return new MyMenuResponse([], [], []);
+        }
+
         visibleItems = visibleItems
             .Where(m => m.WorkspaceId == targetWorkspace.Id)
             .ToList();
@@ -272,6 +331,10 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         var singleTree = BuildTree(visibleItems, null, adminPermissions, isSuperAdmin);
         var singlePruned = PruneEmptyParents(singleTree);
         var singleRoutes = ExtractRoutes(singlePruned);
+
+        // ── JIT Gate 5: Auto-Compute — reject if zero accessible items ──────────
+        if (!isSuperAdmin && singlePruned.Count == 0)
+            return new MyMenuResponse([], [], []);
 
         var singleGroup = new WorkspaceMenuGroup(
             _idEncryption.Encrypt(targetWorkspace.Id),
@@ -290,7 +353,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             HomeRoute: targetWorkspace.HomeRoute,
             PlatformHomeRoute: targetWorkspace.PlatformHomeRoute,
             IsPinned: pinDict.ContainsKey(targetWorkspace.Id),
-            PinSortOrder: pinDict.TryGetValue(targetWorkspace.Id, out var order) ? order : null
+            PinSortOrder: pinDict.TryGetValue(targetWorkspace.Id, out var jitOrder) ? jitOrder : null,
+            AccessibleItemCount: CountAllMenuItems(singlePruned)
         );
 
         return new MyMenuResponse(singlePruned, singleRoutes, [singleGroup]);
@@ -407,6 +471,22 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             .Select(m => m with { Children = PruneEmptyParents(m.Children.ToList()) })
             .Where(m => !string.IsNullOrEmpty(m.Href) || m.Children.Count > 0)
             .ToList();
+    }
+
+    /// <summary>
+    /// Recursively counts all menu items in a tree (parents + children at all levels).
+    /// Used for AccessibleItemCount to give a consistent flat count
+    /// regardless of whether the menu was loaded from initial or JIT path.
+    /// </summary>
+    private static int CountAllMenuItems(IReadOnlyList<MenuItemResponse> items)
+    {
+        var count = 0;
+        foreach (var item in items)
+        {
+            count++;
+            count += CountAllMenuItems(item.Children);
+        }
+        return count;
     }
 
     private List<string> ExtractRoutes(IEnumerable<MenuItemResponse> items)

@@ -140,6 +140,17 @@ public class Workspace : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? PlatformHomeRoute { get; set; }
 
+    /// <summary>
+    /// Optional explicit permission required to access this workspace (Gate 4).
+    /// If set, the admin MUST have this permission in their role to see the workspace,
+    /// regardless of menu item permissions.
+    /// If null, visibility is auto-computed from menu item permissions (Gate 5):
+    /// the workspace is visible if the admin has ≥ 1 permission for any menu item inside it.
+    /// Format: "workspaces.{key}.access" (e.g., "workspaces.crm.access").
+    /// </summary>
+    [MaxLength(200)]
+    public string? RequiredPermission { get; set; }
+
     // Navigation
     public virtual ICollection<MenuItem> MenuItems { get; set; } = [];
 }

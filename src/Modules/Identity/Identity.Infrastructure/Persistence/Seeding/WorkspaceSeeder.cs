@@ -110,6 +110,13 @@ if (existing.FeatureFlag != def.FeatureFlag)
                     changed = true;
                 }
 
+                // Sync RequiredPermission (Gate 4 — explicit workspace access permission)
+                if (existing.RequiredPermission != def.RequiredPermission)
+                {
+                    existing.RequiredPermission = def.RequiredPermission;
+                    changed = true;
+                }
+
                 // Sync context scope (Both / PlatformOnly / TenantOnly)
                 var targetContextScope = (Identity.Domain.Entities.WorkspaceContextScope)(int)def.ContextScope;
                 if (existing.ContextScope != targetContextScope)
@@ -151,6 +158,7 @@ if (existing.FeatureFlag != def.FeatureFlag)
                     HomeRoute = def.HomeRoute,
                     PlatformHomeRoute = def.PlatformHomeRoute,
                     ContextScope = (Identity.Domain.Entities.WorkspaceContextScope)(int)def.ContextScope,
+                    RequiredPermission = def.RequiredPermission,
                     CreatedAt = DateTime.UtcNow,
                 };
 

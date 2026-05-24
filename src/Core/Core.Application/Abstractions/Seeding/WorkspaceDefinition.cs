@@ -79,5 +79,13 @@ public sealed record WorkspaceDefinition(
     ///           "/entitlements/billing-dashboard" for Billing (platform sees revenue, not invoices).
     /// If null, falls back to HomeRoute.
     /// </summary>
-    string? PlatformHomeRoute = null
+    string? PlatformHomeRoute = null,
+    /// <summary>
+    /// Optional explicit permission required to access this workspace (Gate 4).
+    /// If set, admins MUST have this permission to see the workspace.
+    /// If null, visibility is auto-computed: workspace visible if admin has ≥ 1 permission
+    /// for any menu item inside it (Gate 5 — zero-config).
+    /// Format: "workspaces.{key}.access" (e.g., "workspaces.crm.access").
+    /// </summary>
+    string? RequiredPermission = null
 );
