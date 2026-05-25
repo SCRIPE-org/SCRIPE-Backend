@@ -14,6 +14,7 @@ using AstraFlow.Mapper;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using AdminEntity = Identity.Domain.Entities.Admin;
+using System.Linq;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -53,6 +54,9 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
     private readonly IAuditService _auditService;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ITenantPasswordValidator _tenantPasswordValidator;
+    private readonly IWorkspaceRepository _workspaceRepository;
+    private readonly IMenuItemRepository _menuItemRepository;
+    private readonly IRoleMenuItemRepository _roleMenuItemRepository;
     private readonly ILocalizer _l;
     private readonly IMapper _mapper;
     private readonly ILogger<AdminLoginCommandHandler> _logger;
@@ -70,6 +74,9 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         IAuditService auditService,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         ITenantPasswordValidator tenantPasswordValidator,
+        IWorkspaceRepository workspaceRepository,
+        IMenuItemRepository menuItemRepository,
+        IRoleMenuItemRepository roleMenuItemRepository,
         ILocalizer localizer,
         IMapper mapper,
         ILogger<AdminLoginCommandHandler> logger
@@ -87,6 +94,9 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         _auditService = auditService;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _tenantPasswordValidator = tenantPasswordValidator;
+        _workspaceRepository = workspaceRepository;
+        _menuItemRepository = menuItemRepository;
+        _roleMenuItemRepository = roleMenuItemRepository;
         _l = localizer;
         _mapper = mapper;
         _logger = logger;
@@ -504,6 +514,47 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
 
         var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
 
+        // ── Compute default post-login redirect path ───────────────────────────
+        // Super admins and platform admins (no TenantId) always go to the main dashboard.
+        // Tenant admins go to /hub ONLY if they have NO access to any Admin-type workspace
+        // (i.e., all their workspaces are module workspaces like CRM, HRMS).
+        var defaultRedirectPath = "/";
+        if (admin.TenantId.HasValue && !tokenData.IsSystemProtectedAdmin)
+        {
+            var allWorkspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
+            var adminTypeWorkspaces = allWorkspaces
+                .Where(w => w.Type == WorkspaceType.Admin)
+                .ToList();
+
+            if (adminTypeWorkspaces.Count > 0)
+            {
+                var adminPermissions = tokenData.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var roleIds = adminWithRoles.AdminRoles.Select(r => r.RoleId).ToList();
+                var roleMenuItems = roleIds.Count > 0
+                    ? await _roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct)
+                    : [];
+                var explicitlyVisible = roleMenuItems.Where(rm => rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
+                var explicitlyHidden = roleMenuItems.Where(rm => !rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
+                explicitlyHidden.ExceptWith(explicitlyVisible);
+
+                var allMenuItems = await _menuItemRepository.GetAllActiveAsync(ct);
+                var hasAdminWorkspaceAccess = adminTypeWorkspaces.Any(ws =>
+                {
+                    var wsItems = allMenuItems.Where(m => m.WorkspaceId == ws.Id || m.WorkspaceId is null);
+                    return wsItems.Any(m =>
+                    {
+                        if (explicitlyHidden.Contains(m.Id)) return false;
+                        if (explicitlyVisible.Contains(m.Id)) return true;
+                        if (!string.IsNullOrEmpty(m.Resource) && !adminPermissions.Contains($"{m.Resource}.view")) return false;
+                        return true;
+                    });
+                });
+
+                if (!hasAdminWorkspaceAccess)
+                    defaultRedirectPath = "/hub";
+            }
+        }
+
         totalSw.Stop();
         if (totalSw.ElapsedMilliseconds > 2000)
         {
@@ -520,7 +571,8 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName,
-            UserProfile: userProfile
+            UserProfile: userProfile,
+            DefaultRedirectPath: defaultRedirectPath
         );
     }
 }

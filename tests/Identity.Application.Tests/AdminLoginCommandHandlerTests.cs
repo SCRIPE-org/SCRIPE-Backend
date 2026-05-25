@@ -42,6 +42,12 @@ public class AdminLoginCommandHandlerTests
         Substitute.For<ISubscriptionStatusProvider>();
     private readonly ITenantPasswordValidator _tenantPasswordValidator =
         Substitute.For<ITenantPasswordValidator>();
+    private readonly IWorkspaceRepository _workspaceRepository =
+        Substitute.For<IWorkspaceRepository>();
+    private readonly IMenuItemRepository _menuItemRepository =
+        Substitute.For<IMenuItemRepository>();
+    private readonly IRoleMenuItemRepository _roleMenuItemRepository =
+        Substitute.For<IRoleMenuItemRepository>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILogger<AdminLoginCommandHandler> _logger = Substitute.For<ILogger<AdminLoginCommandHandler>>();
@@ -62,6 +68,11 @@ public class AdminLoginCommandHandlerTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
 
+        // Default: no workspaces (so redirect path defaults to "/")
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _roleMenuItemRepository.GetByRoleIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+
         _sut = new AdminLoginCommandHandler(
             _adminRepo,
             _refreshTokenRepo,
@@ -75,6 +86,9 @@ public class AdminLoginCommandHandlerTests
             _auditService,
             _subscriptionStatusProvider,
             _tenantPasswordValidator,
+            _workspaceRepository,
+            _menuItemRepository,
+            _roleMenuItemRepository,
             _localizer,
             _mapper,
             _logger

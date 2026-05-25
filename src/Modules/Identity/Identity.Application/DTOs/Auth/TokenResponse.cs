@@ -28,7 +28,19 @@ public sealed record TokenResponse(
     /// When RequiresWorkspaceSelection is true, contains the list of available workspaces
     /// for the authenticated email. Used to populate the workspace picker UI.
     /// </summary>
-    IReadOnlyList<WorkspaceChoiceDto>? AvailableWorkspaces = null
+    IReadOnlyList<WorkspaceChoiceDto>? AvailableWorkspaces = null,
+    /// <summary>
+    /// Frontend redirect path after successful login.
+    /// "/" for super admins and tenant admins with admin workspace access.
+    /// "/hub" for platform admins without admin workspace, and tenant admins without admin workspace.
+    /// </summary>
+    string DefaultRedirectPath = "/",
+    /// <summary>
+    /// The workspace key the admin last used — used by the Hub to auto-highlight
+    /// or auto-redirect to the last active workspace for a seamless re-entry experience.
+    /// Null for first-time logins.
+    /// </summary>
+    string? LastWorkspaceKey = null
 );
 
 /// <summary>

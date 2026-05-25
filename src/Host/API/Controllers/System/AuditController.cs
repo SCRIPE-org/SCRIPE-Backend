@@ -76,6 +76,20 @@ public class AuditController : ControllerBase
     }
 
     /// <summary>
+    /// Lightweight activity summary for the Hub page side panel.
+    /// Returns today's action count, yesterday's count (for trend %), and 4 recent items.
+    /// </summary>
+    [HttpGet("hub-summary")]
+    [ProducesResponseType(typeof(HubActivitySummaryResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetHubSummary(CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetHubActivitySummaryQuery(), ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
     /// Get a single audit log entry with full detail (including old/new values diff)
     /// </summary>
     [HttpGet("logs/{id:guid}")]
