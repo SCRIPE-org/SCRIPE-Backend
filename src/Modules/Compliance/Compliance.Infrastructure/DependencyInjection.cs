@@ -86,9 +86,10 @@ public static class DependencyInjection
         services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider, ComplianceUserDataProvider>();
         services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataAnonymizer, ComplianceUserDataAnonymizer>();
 
-        // Register module-level permission and menu providers (discovered by DatabaseSeeder)
+        // Register module-level permission, menu, and feature providers (discovered by DatabaseSeeder / FeatureSeeder)
         services.AddSingleton<IModulePermissionProvider, CompliancePermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, ComplianceMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, ComplianceFeatureProvider>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());

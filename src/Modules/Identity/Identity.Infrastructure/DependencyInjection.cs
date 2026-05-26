@@ -15,6 +15,7 @@ using Identity.Infrastructure.BackgroundJobs;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Persistence.Seeding;
+using Identity.Infrastructure.Providers;
 using Identity.Infrastructure.Services;
 using Identity.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -524,12 +525,30 @@ public static class DependencyInjection
         services.AddSingleton<IModulePermissionProvider, IdentityPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, IdentityMenuProvider>();
 
-        // Register mock providers for testing App Launcher workspaces
+        // Register Identity feature provider — owns Identity.* and Tenancy.* features
+        services.AddSingleton<IModuleFeatureProvider, IdentityFeatureProvider>();
+
+        // Register mock module feature providers (dev/testing) — discovered by FeatureSeeder
+        services.AddSingleton<IModuleFeatureProvider, MockCrmFeatureProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MockHrmsFeatureProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MockInventoryFeatureProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MockAccountingFeatureProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MockPayrollFeatureProvider>();
+
+        // Register mock providers for testing App Launcher workspaces and permissions
         services.AddSingleton<IModuleMenuProvider, MockCrmMenuProvider>();
         services.AddSingleton<IModuleMenuProvider, MockHrmsMenuProvider>();
         services.AddSingleton<IModuleMenuProvider, MockInventoryMenuProvider>();
         services.AddSingleton<IModuleMenuProvider, MockAccountingMenuProvider>();
         services.AddSingleton<IModuleMenuProvider, MockPayrollMenuProvider>();
+
+        // Register mock permission providers — discovered by PermissionSeeder at startup
+        // to populate permission assignment UI for all mock modules
+        services.AddSingleton<IModulePermissionProvider, MockCrmPermissionProvider>();
+        services.AddSingleton<IModulePermissionProvider, MockHrmsPermissionProvider>();
+        services.AddSingleton<IModulePermissionProvider, MockInventoryPermissionProvider>();
+        services.AddSingleton<IModulePermissionProvider, MockAccountingPermissionProvider>();
+        services.AddSingleton<IModulePermissionProvider, MockPayrollPermissionProvider>();
 
         // Register Database Seeder (runs on startup)
         services.AddHostedService<DatabaseSeeder>();

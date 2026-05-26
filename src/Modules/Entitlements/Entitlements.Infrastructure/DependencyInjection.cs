@@ -296,7 +296,10 @@ public static class DependencyInjection
         // Register module-level permission, menu, and feature providers (discovered by DatabaseSeeder / FeatureSeeder)
         services.AddSingleton<IModulePermissionProvider, EntitlementsPermissionProvider>();
         services.AddSingleton<IModuleMenuProvider, EntitlementsMenuProvider>();
+        // EntitlementsFeatureProvider  → Entitlements.* + Compliance.* features
         services.AddSingleton<IModuleFeatureProvider, EntitlementsFeatureProvider>();
+        // PlatformCoreFeatureProvider  → Communication.* / Media.* / Plugins.* / Marketplace.*
+        services.AddSingleton<IModuleFeatureProvider, PlatformCoreFeatureProvider>();
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new EntitlementsModuleRegistration());
