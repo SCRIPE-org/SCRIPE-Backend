@@ -70,6 +70,21 @@ public class TenantFeatureDefinitionsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
     }
 
+    /// <summary>
+    /// Get all active feature definitions grouped by Category.
+    /// Backend-driven grouping — zero client-side useMemo/reduce needed.
+    /// Used by FeaturesTab (assigned features view) and FeatureCatalogPicker (add feature dialog).
+    /// </summary>
+    [HttpGet("active/grouped")]
+    [PermissionRequired("tenant_feature_definitions.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetActiveGrouped(CancellationToken ct = default)
+    {
+        var query = new GetActiveTenantFeatureDefinitionsGroupedQuery(GetEncryptedTenantId());
+        var result = await _mediator.Send(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
     /// <summary>Get a feature definition by ID.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("tenant_feature_definitions.view")]

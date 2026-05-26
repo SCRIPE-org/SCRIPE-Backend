@@ -112,6 +112,29 @@ public class RolesController : ControllerBase
     }
 
     /// <summary>
+    /// Get available permissions for role assignment grouped by Module → Category.
+    /// - Super admin: full catalog grouped
+    /// - Tenant user: tenant's permission pool grouped
+    /// Backend-driven hierarchy — no client-side grouping needed.
+    /// Used by the Role Detail page permission tree.
+    /// </summary>
+    [HttpGet("myTenant/available-permissions/grouped")]
+    [PermissionRequired("roles.view")]
+    [ProducesResponseType(typeof(List<PermissionModuleGroup>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyTenantAvailablePermissionsGrouped(
+        [FromQuery] string? search = null
+    )
+    {
+        var query = new GetMyTenantAvailablePermissionsGroupedQuery(search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+
+    /// <summary>
     /// Get role by ID
     /// </summary>
     [HttpGet("{id}")]

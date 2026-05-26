@@ -48,3 +48,12 @@ public sealed record GetRolePermissionsQuery(string RoleId)
     public string CacheKey => $"Roles:permissions:{RoleId}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }
+
+/// <summary>
+/// Get available permissions for the current user's tenant, grouped by Module → Category.
+/// Super admin receives full catalog; tenant admin receives tenant's permission pool.
+/// Used by the Role Detail page — no client-side grouping needed.
+/// </summary>
+public sealed record GetMyTenantAvailablePermissionsGroupedQuery(string? Search = null)
+    : IRequest<Result<List<PermissionModuleGroup>>>;
+

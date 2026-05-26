@@ -171,4 +171,26 @@ public class FeaturesController : ControllerBase
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Get ALL features grouped by Module → Category.
+    /// Backend-driven hierarchy — no client-side grouping needed.
+    /// Used by the Feature Catalog page and Edition Detail features tab.
+    /// </summary>
+    [HttpGet("grouped")]
+    [PermissionRequired("features.view")]
+    [ProducesResponseType(typeof(List<FeatureModuleGroup>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetGroupedFeatures(
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = new GetGroupedFeaturesQuery(search);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
 }
+

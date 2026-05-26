@@ -1,0 +1,81 @@
+using AstraFlow.Mapper;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using AstraFlow.Mediator;
+using Identity.Application.DTOs.Permission;
+using Identity.Application.Queries.Permission;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Role;
+
+/// <summary>
+/// Handler for GetMyTenantAvailablePermissionsGroupedQuery.
+/// Returns permissions grouped by Module → Category:
+/// - Super admin (TenantId == null): ALL permissions in catalog
+/// - Tenant admin: only the tenant's assigned permission pool
+/// Used by the Role Detail page. Eliminates all client-side grouping.
+/// </summary>
+public sealed class GetMyTenantAvailablePermissionsGroupedQueryHandler
+    : IRequestHandler<GetMyTenantAvailablePermissionsGroupedQuery, Result<List<PermissionModuleGroup>>>
+{
+    private readonly IPermissionRepository _permissionRepository;
+    private readonly ITenantPermissionRepository _tenantPermissionRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly IMapper _mapper;
+
+    public GetMyTenantAvailablePermissionsGroupedQueryHandler(
+        IPermissionRepository permissionRepository,
+        ITenantPermissionRepository tenantPermissionRepository,
+        ICurrentUser currentUser,
+        IMapper mapper
+    )
+    {
+        _permissionRepository = permissionRepository;
+        _tenantPermissionRepository = tenantPermissionRepository;
+        _currentUser = currentUser;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<List<PermissionModuleGroup>>> Handle(
+        GetMyTenantAvailablePermissionsGroupedQuery request,
+        CancellationToken ct
+    )
+    {
+        var tenantId = _currentUser.TenantId;
+
+        var allPermissions = await _permissionRepository.GetAllAsync(ct);
+
+        IEnumerable<Identity.Domain.Entities.Permission> permissions;
+
+        if (tenantId == null)
+        {
+            // Super admin: full catalog
+            permissions = allPermissions;
+        }
+        else
+        {
+            // Tenant admin: scoped to tenant's permission pool
+            var permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
+                tenantId.Value,
+                ct
+            );
+            var permissionIdSet = permissionIds.ToHashSet();
+            permissions = allPermissions.Where(p => permissionIdSet.Contains(p.Id));
+        }
+
+        // Apply optional search filter
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var q = request.Search.Trim();
+            permissions = permissions.Where(p =>
+                (p.Resource?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+                || (p.Action?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+                || (p.NameEn?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+                || (p.DescriptionEn?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+            );
+        }
+
+        // Delegate to shared grouping utility
+        return GetGroupedPermissionsQueryHandler.BuildModuleGroups(permissions, _mapper);
+    }
+}

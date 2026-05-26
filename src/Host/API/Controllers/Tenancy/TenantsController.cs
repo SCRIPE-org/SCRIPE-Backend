@@ -232,6 +232,25 @@ public class TenantsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
 
+    /// <summary>
+    /// Get permissions available to a specific tenant grouped by Module → Category.
+    /// Backend-driven hierarchy — zero client-side grouping needed.
+    /// Used by RolePermissionsDialog for the permission tree when assigning roles to tenants.
+    /// </summary>
+    [HttpGet("{id}/permissions/grouped")]
+    [PermissionRequired("tenants.view")]
+    [ProducesResponseType(typeof(List<PermissionModuleGroup>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTenantPermissionsGrouped(
+        string id,
+        [FromQuery] string? search = null
+    )
+    {
+        var query = new GetTenantPermissionsGroupedQuery(TenantId: id, Search: search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
+    }
+
 
     /// <summary>
     /// Get direct children of a specific tenant (for sub-tenants tab)

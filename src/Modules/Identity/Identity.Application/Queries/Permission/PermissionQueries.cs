@@ -35,3 +35,15 @@ public sealed record GetPermissionCategoriesQuery() : IRequest<Result<List<strin
     public string CacheKey => "Permissions:categories";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(30);
 }
+
+/// <summary>
+/// Get all permissions grouped by Module → Category (used by Permissions page).
+/// Respects same catalog/tenant scoping as GetPermissionsQuery.
+/// </summary>
+public sealed record GetGroupedPermissionsQuery(string? Search = null)
+    : IRequest<Result<List<PermissionModuleGroup>>>,
+        ICacheable
+{
+    public string CacheKey => $"Permissions:grouped:{Search ?? "none"}";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(30);
+}

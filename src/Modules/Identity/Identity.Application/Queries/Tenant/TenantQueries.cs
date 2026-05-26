@@ -54,6 +54,16 @@ public sealed record GetTenantPermissionsQuery(
     string? Search = null
 ) : IRequest<Result<List<PermissionResponse>>>;
 
+/// <summary>
+/// Get available permissions for a specific tenant grouped by Module → Category.
+/// Backend-driven hierarchy — eliminates client-side useMemo+reduce grouping.
+/// Used by RolePermissionsDialog when assigning permissions for a tenant's roles.
+/// </summary>
+public sealed record GetTenantPermissionsGroupedQuery(
+    string TenantId,
+    string? Search = null
+) : IRequest<Result<List<PermissionModuleGroup>>>;
+
 /// <summary>Get dashboard statistics for a tenant.</summary>
 public sealed record GetTenantStatsQuery(string TenantId) : IRequest<Result<TenantStatsResponse>>;
 

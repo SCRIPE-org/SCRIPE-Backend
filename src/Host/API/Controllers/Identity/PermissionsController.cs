@@ -95,4 +95,25 @@ public class PermissionsController : ControllerBase
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Get all permissions grouped by Module → Category.
+    /// Backend-driven hierarchy — no client-side grouping needed.
+    /// Used by the Permissions page.
+    /// </summary>
+    [HttpGet("grouped")]
+    [PermissionRequired("permissions.view")]
+    [ProducesResponseType(typeof(List<PermissionModuleGroup>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetGroupedPermissions(
+        [FromQuery] string? search = null
+    )
+    {
+        var query = new GetGroupedPermissionsQuery(search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
 }
+

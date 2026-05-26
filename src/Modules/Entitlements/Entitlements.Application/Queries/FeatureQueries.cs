@@ -22,3 +22,17 @@ public sealed record GetFeatureByIdQuery(string Id) : IRequest<Result<FeatureRes
     public string CacheKey => $"Features:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }
+
+/// <summary>
+/// Get ALL features grouped by Module → Category.
+/// Returns the full catalog — no pagination, no client-side grouping.
+/// Used by the Feature Catalog page and Edition Detail features tab.
+/// </summary>
+public sealed record GetGroupedFeaturesQuery(string? Search = null)
+    : IRequest<Result<List<FeatureModuleGroup>>>,
+        ICacheable
+{
+    public string CacheKey => $"Features:grouped:{Search ?? "none"}";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+}
+
