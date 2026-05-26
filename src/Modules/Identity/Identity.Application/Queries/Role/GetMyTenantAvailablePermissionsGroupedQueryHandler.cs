@@ -49,8 +49,14 @@ public sealed class GetMyTenantAvailablePermissionsGroupedQueryHandler
 
         if (tenantId == null)
         {
-            // Super admin: full catalog
-            permissions = allPermissions;
+            // Super admin: full catalog MINUS tenant-scoped product modules.
+            // Permissions with RequiredFeature starting with "Modules." belong to
+            // product modules (CRM, HRMS, Accounting, etc.) that require tenant
+            // context. These should only appear in edition feature assignment and
+            // tenant-level permission dialogs — not in platform admin roles.
+            permissions = allPermissions.Where(p =>
+                string.IsNullOrEmpty(p.RequiredFeature) ||
+                !p.RequiredFeature.StartsWith("Modules.", StringComparison.OrdinalIgnoreCase));
         }
         else
         {
