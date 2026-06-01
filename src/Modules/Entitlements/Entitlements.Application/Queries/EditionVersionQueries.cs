@@ -9,7 +9,7 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>Get all versions for an edition.</summary>
 public sealed record GetEditionVersionsQuery(string EditionId)
-    : IRequest<Result<List<EditionVersionListResponse>>>,
+    : IQuery<Result<List<EditionVersionListResponse>>>,
         ICacheable
 {
     public string CacheKey => $"EditionVersions:{EditionId}";

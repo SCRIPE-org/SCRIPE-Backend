@@ -25,7 +25,7 @@ public sealed record CreateTenantPlanPromotionCommand(
     string? ApplicableCycles,
     bool IsAutoApplied,
     bool IsStackable
-) : IRequest<Result<string>>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }
@@ -47,14 +47,14 @@ public sealed record UpdateTenantPlanPromotionCommand(
     string? ApplicableCycles,
     bool IsAutoApplied,
     bool IsStackable
-) : IRequest<Result>, IInvalidatesCache
+) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }
 
 /// <summary>Soft-delete a promotion.</summary>
 public sealed record DeleteTenantPlanPromotionCommand(string Id, string TenantId)
-    : IRequest<Result>, IInvalidatesCache
+    : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }
@@ -64,4 +64,4 @@ public sealed record ValidateTenantPromotionCodeCommand(
     string TenantId,
     string Code,
     string? TenantPlanId
-) : IRequest<Result<TenantPlanPromotionResponse>>;
+) : ICommand<TenantPlanPromotionResponse>;

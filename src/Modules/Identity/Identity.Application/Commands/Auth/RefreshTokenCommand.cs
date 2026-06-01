@@ -11,4 +11,4 @@ public sealed record RefreshTokenCommand(
     string RefreshToken,
     string? DeviceInfo,
     string? IpAddress
-) : IRequest<Result<TokenResponse>>;
+) : ICommand<TokenResponse>;

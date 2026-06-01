@@ -6,7 +6,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands;
 
-public record RetryCommissionInvoiceChargeCommand(string InvoiceId) : IRequest<Result>;
+public record RetryCommissionInvoiceChargeCommand(string InvoiceId) : ICommand;
 
 public class RetryCommissionInvoiceChargeCommandHandler : IRequestHandler<RetryCommissionInvoiceChargeCommand, Result>
 {

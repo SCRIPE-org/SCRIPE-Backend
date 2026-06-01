@@ -15,15 +15,15 @@ public sealed record GetTenantFeatureDefinitionsQuery(
     int PageSize = 20,
     string? Search = null,
     string? Category = null
-) : IRequest<Result<PagedResult<TenantFeatureDefinitionListResponse>>>;
+) : IQuery<Result<PagedResult<TenantFeatureDefinitionListResponse>>>;
 
 /// <summary>Get full feature definition detail by ID.</summary>
 public sealed record GetTenantFeatureDefinitionByIdQuery(string Id, string TenantId)
-    : IRequest<Result<TenantFeatureDefinitionResponse>>;
+    : IQuery<Result<TenantFeatureDefinitionResponse>>;
 
 /// <summary>Get all active feature definitions for dropdowns/pickers in plan builder.</summary>
 public sealed record GetActiveTenantFeatureDefinitionsQuery(string TenantId)
-    : IRequest<Result<IReadOnlyList<TenantFeatureDefinitionListResponse>>>;
+    : IQuery<Result<IReadOnlyList<TenantFeatureDefinitionListResponse>>>;
 
 /// <summary>
 /// Get all active feature definitions for a tenant grouped by Category.
@@ -31,4 +31,4 @@ public sealed record GetActiveTenantFeatureDefinitionsQuery(string TenantId)
 /// Returns List&lt;TenantFeatureDefinitionCategoryGroupResponse&gt; ordered by Category name, then by SortOrder.
 /// </summary>
 public sealed record GetActiveTenantFeatureDefinitionsGroupedQuery(string TenantId)
-    : IRequest<Result<IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>>>;
+    : IQuery<Result<IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>>>;

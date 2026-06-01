@@ -7,7 +7,7 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>Get all promotions for an edition.</summary>
 public sealed record GetEditionPromotionsQuery(string EditionId)
-    : IRequest<Result<List<EditionPromotionResponse>>>;
+    : IQuery<Result<List<EditionPromotionResponse>>>;
 
 /// <summary>Response DTO for edition promotions.</summary>
 public sealed record EditionPromotionResponse(

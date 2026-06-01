@@ -9,4 +9,4 @@ namespace Entitlements.Application.Queries;
 /// Resolves: Feature catalog → EditionFeature values → TenantFeatureOverride layering.
 /// </summary>
 public sealed record GetTenantEffectiveFeaturesQuery(string? TenantId = null)
-    : IRequest<Result<List<TenantEffectiveFeatureResponse>>>;
+    : IQuery<Result<List<TenantEffectiveFeatureResponse>>>;

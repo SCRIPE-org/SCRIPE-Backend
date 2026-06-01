@@ -9,4 +9,4 @@ namespace Entitlements.Application.Queries;
 /// Anonymous — no auth required. Used by tenant client apps (storefronts).
 /// </summary>
 public sealed record GetPublicTenantPlansQuery(string TenantCode)
-    : IRequest<Result<PublicTenantPlansPageResponse>>;
+    : IQuery<Result<PublicTenantPlansPageResponse>>;

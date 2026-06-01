@@ -26,4 +26,4 @@ public record RegisterPluginDefinitionCommand(
     string? FrontendUrl,
     string? WebhookUrl,
     Guid? DeveloperTenantId
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;

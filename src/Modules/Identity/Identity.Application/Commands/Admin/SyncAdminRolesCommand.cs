@@ -16,4 +16,4 @@ public record SyncAdminRolesCommand(
     string AdminId,
     IReadOnlyList<RoleAssignmentDto> Assignments,
     string? ScopeTenantId = null
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;

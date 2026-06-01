@@ -10,7 +10,7 @@ namespace Identity.Application.Queries.RecycleBin;
 /// <summary>
 /// Query to get all soft-deleted items in the recycle bin
 /// </summary>
-public sealed record GetDeletedItemsQuery : IRequest<Result<DeletedItemsResponse>>;
+public sealed record GetDeletedItemsQuery : ICommand<DeletedItemsResponse>;
 
 /// <summary>
 /// Handler for GetDeletedItemsQuery

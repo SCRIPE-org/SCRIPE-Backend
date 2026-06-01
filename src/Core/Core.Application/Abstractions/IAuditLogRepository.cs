@@ -21,6 +21,15 @@ public interface IAuditLogRepository
     );
 
     /// <summary>
+    /// Streams all matching audit logs as an async enumerable — does NOT buffer
+    /// results into a list. Use for large data sets (export, ETL, reporting pipelines).
+    /// </summary>
+    IAsyncEnumerable<AuditLog> StreamAsync(
+        AuditLogFilter filter,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Get a single audit log entry by ID.
     /// </summary>
     Task<AuditLog?> GetByIdAsync(Guid id, CancellationToken ct = default);

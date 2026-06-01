@@ -14,7 +14,7 @@ public sealed record RegisterUserCommand(
     string? Email,
     string? PhoneNumber,
     string TenantCode
-) : IRequest<Result<TokenResponse>>, IWebhookEmitter
+) : ICommand<TokenResponse>, IWebhookEmitter
 {
     public string WebhookEventType => "user.created";
 }

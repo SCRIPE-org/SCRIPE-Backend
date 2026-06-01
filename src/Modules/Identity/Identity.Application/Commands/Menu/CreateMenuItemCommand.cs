@@ -20,7 +20,7 @@ public sealed record CreateMenuItemCommand(
     string? FeatureFlag,
     Guid? WorkspaceId = null,
     bool RequiresTenantContext = false
-) : IRequest<Result<Guid>>, IInvalidatesCache
+) : ICommand<Guid>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
 }

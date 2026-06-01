@@ -13,7 +13,7 @@ public record InstallPluginCommand(
     Guid TenantId,
     Guid InstalledByUserId,
     string? SettingsJson
-) : IRequest<Result<Guid>>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature
 {
     public string RequiredFeatureName => "Plugins.MarketplaceInstall";
 }

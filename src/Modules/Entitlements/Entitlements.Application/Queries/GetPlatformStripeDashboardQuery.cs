@@ -11,7 +11,7 @@ namespace Entitlements.Application.Queries;
 /// Query to retrieve the platform Stripe dashboard data.
 /// Returns account info, balance, recent transactions, payouts, Connect summary, and quick links.
 /// </summary>
-public sealed record GetPlatformStripeDashboardQuery : IRequest<Result<PlatformStripeDashboardResponse>>;
+public sealed record GetPlatformStripeDashboardQuery : IQuery<Result<PlatformStripeDashboardResponse>>;
 
 /// <summary>Handler for GetPlatformStripeDashboardQuery.</summary>
 public sealed class GetPlatformStripeDashboardQueryHandler

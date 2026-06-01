@@ -12,14 +12,14 @@ public record GetUsersQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IRequest<Result<PagedResult<UserListResponse>>>;
+) : IQuery<Result<PagedResult<UserListResponse>>>;
 
 /// <summary>
 /// Query to get user by ID
 /// </summary>
-public record GetUserByIdQuery(string Id) : IRequest<Result<UserResponse>>;
+public record GetUserByIdQuery(string Id) : IQuery<Result<UserResponse>>;
 
 /// <summary>
 /// Query to get current user (for authenticated users)
 /// </summary>
-public record GetCurrentUserQuery() : IRequest<Result<UserResponse>>;
+public record GetCurrentUserQuery() : IQuery<Result<UserResponse>>;

@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Entitlements.Application.Commands.Billing;
 
-public record RemoveTenantGatewayCommand(Guid TenantId, PaymentGatewayType GatewayType) : IRequest<Result>;
+public record RemoveTenantGatewayCommand(Guid TenantId, PaymentGatewayType GatewayType) : ICommand;

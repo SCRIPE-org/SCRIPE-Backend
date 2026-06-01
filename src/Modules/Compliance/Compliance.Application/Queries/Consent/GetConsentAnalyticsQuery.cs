@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Consent;
 
-public record GetConsentAnalyticsQuery(Guid TenantId) : IRequest<Result<ConsentAnalyticsResponse>>;
+public record GetConsentAnalyticsQuery(Guid TenantId) : IQuery<Result<ConsentAnalyticsResponse>>;

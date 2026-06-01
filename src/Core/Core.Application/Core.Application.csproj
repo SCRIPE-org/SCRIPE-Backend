@@ -21,9 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AstraFlow.Mediator" Version="1.3.0" />
-    <PackageReference Include="AstraFlow.Mapper" Version="1.3.0" />
-    <PackageReference Include="AstraFlow.Diagnostics" Version="1.3.0" />
+    <PackageReference Include="AstraFlow.Mediator" Version="1.6.0" />
+    <PackageReference Include="AstraFlow.Mapper" Version="1.6.0" />
+    <PackageReference Include="AstraFlow.Mapper.Conventions" Version="1.6.0" />
+    <PackageReference Include="AstraFlow.Diagnostics" Version="1.6.0" />
     <PackageReference Include="FluentValidation" Version="12.0.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.0.0" />
     <PackageReference Include="Scriban" Version="7.2.1" />

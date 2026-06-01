@@ -17,4 +17,4 @@ public record ConfigureTenantGatewayCommand(
     string? WebhookSecret,
     string? MerchantId,
     string? DisplayLabel,
-    bool IsTestMode) : IRequest<Result<Guid>>;
+    bool IsTestMode) : ICommand<Guid>;

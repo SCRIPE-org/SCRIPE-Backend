@@ -46,12 +46,12 @@ public sealed record GetSentEmailsQuery(
     string? Status = null,
     DateTime? FromDate = null,
     DateTime? ToDate = null
-) : IRequest<Result<PagedResult<SentEmailResponse>>>;
+) : IQuery<Result<PagedResult<SentEmailResponse>>>;
 
 /// <summary>
 /// Get a single sent email by ID
 /// </summary>
-public sealed record GetSentEmailByIdQuery(string Id) : IRequest<Result<SentEmailResponse>>;
+public sealed record GetSentEmailByIdQuery(string Id) : IQuery<Result<SentEmailResponse>>;
 
 // ═══════════════════════════════════════════════════════════
 // Shared Mapper

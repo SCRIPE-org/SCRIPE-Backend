@@ -14,7 +14,7 @@ public sealed record RestoreDeletedItemCommand(
     string EntityType,
     string Id,
     bool RestoreAdmins = false
-) : IRequest<Result>, IRequireFeature
+) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
 }

@@ -12,7 +12,7 @@ public sealed record Verify2FACommand(
     string Password,
     string TwoFactorCode,
     string? TenantId = null
-) : IRequest<Result<Verify2FAResult>>;
+) : ICommand<Verify2FAResult>;
 
 /// <summary>
 /// Result of 2FA verification during login.

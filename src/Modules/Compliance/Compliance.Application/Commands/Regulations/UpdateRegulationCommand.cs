@@ -13,4 +13,4 @@ public record UpdateRegulationCommand(
     string? DefaultRetentionJson,
     string? ReferenceUrl,
     bool IsActive
-) : IRequest<Result>;
+) : ICommand;

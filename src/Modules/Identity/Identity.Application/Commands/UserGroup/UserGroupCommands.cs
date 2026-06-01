@@ -15,7 +15,7 @@ public sealed record CreateUserGroupCommand(
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds,
     Guid? TenantId
-) : IRequest<Result<string>>, IRequireFeature, IWebhookEmitter
+) : ICommand<string>, IRequireFeature, IWebhookEmitter
 {
     public string RequiredFeatureName => "Identity.UserGroups.Enabled";
     public string WebhookEventType => "user_group.created";
@@ -31,7 +31,7 @@ public sealed record CreateUserGroupForMyTenantCommand(
     string? DescriptionEn,
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds
-) : IRequest<Result<string>>, IRequireFeature, IWebhookEmitter
+) : ICommand<string>, IRequireFeature, IWebhookEmitter
 {
     public string RequiredFeatureName => "Identity.UserGroups.Enabled";
     public string WebhookEventType => "user_group.created";
@@ -48,7 +48,7 @@ public sealed record UpdateUserGroupCommand(
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds,
     bool IsActive
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "user_group.updated";
 }
@@ -56,7 +56,7 @@ public sealed record UpdateUserGroupCommand(
 /// <summary>
 /// Delete a user group (soft delete)
 /// </summary>
-public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false) : IRequest<Result>, IWebhookEmitter
+public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "user_group.deleted";
 }
@@ -65,17 +65,17 @@ public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = fals
 /// Add members (admins) to a user group
 /// </summary>
 public sealed record AddMembersToGroupCommand(string GroupId, IReadOnlyList<string> AdminIds)
-    : IRequest<Result>;
+    : ICommand;
 
 /// <summary>
 /// Remove a member (admin) from a user group
 /// </summary>
-public sealed record RemoveMemberFromGroupCommand(string GroupId, string AdminId) : IRequest<Result>;
+public sealed record RemoveMemberFromGroupCommand(string GroupId, string AdminId) : ICommand;
 
 /// <summary>
 /// Set roles for a user group (nuke-and-pave)
 /// </summary>
-public sealed record SetGroupRolesCommand(string GroupId, IReadOnlyList<string> RoleIds) : IRequest<Result>;
+public sealed record SetGroupRolesCommand(string GroupId, IReadOnlyList<string> RoleIds) : ICommand;
 
 /// <summary>
 /// Set restrictions for a user group (nuke-and-pave)
@@ -83,7 +83,7 @@ public sealed record SetGroupRolesCommand(string GroupId, IReadOnlyList<string> 
 public sealed record SetGroupRestrictionsCommand(
     string GroupId,
     IReadOnlyList<GroupRestrictionInput> Restrictions
-) : IRequest<Result>, IRequireFeature
+) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.UserGroups.Restrictions.Enabled";
 }

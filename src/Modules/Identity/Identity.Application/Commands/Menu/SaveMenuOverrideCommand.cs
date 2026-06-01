@@ -19,7 +19,7 @@ public sealed record SaveMenuOverrideCommand(
     int? OrderOverride,
     Guid? ParentMenuItemIdOverride,
     bool IsHidden
-) : IRequest<Result<Guid>>, IInvalidatesCache, IRequireFeature
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:"];
     public string RequiredFeatureName => "Identity.MenuCustomization.Enabled";

@@ -27,7 +27,7 @@ public sealed record NotificationTargetResult(
 /// Search admins by username + roles by name for the notification sender autocomplete.
 /// </summary>
 public sealed record SearchNotificationTargetsQuery(string Search)
-    : IRequest<Result<IReadOnlyList<NotificationTargetResult>>>;
+    : IQuery<Result<IReadOnlyList<NotificationTargetResult>>>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler

@@ -15,7 +15,7 @@ public sealed record UpdateAdminCommand(
     string? Email,
     string? Notes,
     bool? IsActive
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "admin.updated";
 }
@@ -23,7 +23,7 @@ public sealed record UpdateAdminCommand(
 /// <summary>
 /// Delete admin command (soft delete)
 /// </summary>
-public sealed record DeleteAdminCommand(string Id) : IRequest<Result>, IWebhookEmitter
+public sealed record DeleteAdminCommand(string Id) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "admin.deleted";
 }
@@ -31,7 +31,7 @@ public sealed record DeleteAdminCommand(string Id) : IRequest<Result>, IWebhookE
 /// <summary>
 /// Activate/deactivate admin command
 /// </summary>
-public sealed record SetAdminActiveCommand(string Id, bool IsActive) : IRequest<Result>, IWebhookEmitterDynamic
+public sealed record SetAdminActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
 {
     public string ResolveWebhookEventType() => IsActive ? "admin.unblocked" : "admin.blocked";
 }
@@ -44,7 +44,7 @@ public sealed record ChangeAdminPasswordCommand(
     string CurrentPassword,
     string NewPassword,
     string? TwoFactorCode = null
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "security.password_changed";
 }
@@ -53,7 +53,7 @@ public sealed record ChangeAdminPasswordCommand(
 /// Reset admin password (by super admin)
 /// </summary>
 public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword)
-    : IRequest<Result>,
+    : ICommand,
         IRequireFeature,
         IWebhookEmitter
 {

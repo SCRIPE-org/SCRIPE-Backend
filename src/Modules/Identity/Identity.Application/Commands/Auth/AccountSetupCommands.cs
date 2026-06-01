@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record ValidateSetupTokenQuery(
     string Token
-) : IRequest<Result<SetupTokenInfo>>;
+) : ICommand<SetupTokenInfo>;
 
 /// <summary>
 /// Info returned when a setup token is validated.
@@ -30,7 +30,7 @@ public sealed record ActivateAccountCommand(
     string Token,
     string Password,
     string ConfirmPassword
-) : IRequest<Result<ActivateAccountResult>>;
+) : ICommand<ActivateAccountResult>;
 
 /// <summary>
 /// Result of account activation.
@@ -48,4 +48,4 @@ public sealed record ActivateAccountResult(
 /// </summary>
 public sealed record ResendAccountSetupEmailCommand(
     string AdminId   // Encrypted admin ID
-) : IRequest<Result>;
+) : ICommand;

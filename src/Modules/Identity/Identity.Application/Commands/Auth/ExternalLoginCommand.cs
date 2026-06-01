@@ -12,4 +12,4 @@ public sealed record ExternalLoginCommand(
     string Token,
     string? DeviceInfo,
     string? IpAddress
-) : IRequest<Result<TokenResponse>>;
+) : ICommand<TokenResponse>;

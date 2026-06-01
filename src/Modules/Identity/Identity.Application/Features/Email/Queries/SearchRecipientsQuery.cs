@@ -11,7 +11,7 @@ namespace Identity.Application.Features.Email.Queries;
 /// Returns: Id (encrypted), Username, Email, Type (Admin/User)
 /// </summary>
 public sealed record SearchRecipientsQuery(string Search)
-    : IRequest<Result<IReadOnlyList<RecipientSearchResult>>>;
+    : IQuery<Result<IReadOnlyList<RecipientSearchResult>>>;
 
 public sealed class SearchRecipientsQueryHandler
     : IRequestHandler<SearchRecipientsQuery, Result<IReadOnlyList<RecipientSearchResult>>>

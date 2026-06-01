@@ -16,7 +16,7 @@ public record RegisterDeveloperProfileCommand(
     string Website,
     string SupportEmail,
     string Bio
-) : IRequest<Result<Guid>>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature
 {
     public string RequiredFeatureName => "Marketplace.SubmitApps";
 }
@@ -28,10 +28,10 @@ public record UpdateDeveloperProfileCommand(
     string Website,
     string SupportEmail,
     string Bio
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;
 
 /// <summary>Admin-only command that marks a developer as verified, enabling paid app publishing.</summary>
-public record VerifyDeveloperCommand(Guid Id) : IRequest<Result<bool>>;
+public record VerifyDeveloperCommand(Guid Id) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP LISTING COMMANDS
@@ -47,7 +47,7 @@ public record CreateAppListingCommand(
     string IconUrl,
     string Version,
     List<Guid>? CategoryIds
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;
 
 /// <summary>Updates the metadata of an existing app listing (name, description, version, etc.).</summary>
 public record UpdateAppListingCommand(
@@ -57,19 +57,19 @@ public record UpdateAppListingCommand(
     string Description,
     string IconUrl,
     string Version
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;
 
 /// <summary>Makes an app listing visible in the public storefront.</summary>
-public record PublishAppListingCommand(Guid Id) : IRequest<Result<bool>>;
+public record PublishAppListingCommand(Guid Id) : ICommand<bool>;
 
 /// <summary>Removes an app listing from the public storefront (does not delete).</summary>
-public record UnpublishAppListingCommand(Guid Id) : IRequest<Result<bool>>;
+public record UnpublishAppListingCommand(Guid Id) : ICommand<bool>;
 
 /// <summary>Toggles the featured/promoted status of an app listing in the hero section.</summary>
-public record FeatureAppListingCommand(Guid Id, bool IsFeatured) : IRequest<Result<bool>>;
+public record FeatureAppListingCommand(Guid Id, bool IsFeatured) : ICommand<bool>;
 
 /// <summary>Soft-deletes an app listing and all associated data.</summary>
-public record DeleteAppListingCommand(Guid Id) : IRequest<Result<bool>>;
+public record DeleteAppListingCommand(Guid Id) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP PRICING COMMANDS
@@ -82,7 +82,7 @@ public record SetAppPricingCommand(
     decimal Price,
     string Currency,
     int TrialDays
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP CATEGORY COMMANDS
@@ -96,7 +96,7 @@ public record CreateAppCategoryCommand(
     string Icon,
     string Description,
     int SortOrder
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;
 
 /// <summary>Updates an existing marketplace category's metadata.</summary>
 public record UpdateAppCategoryCommand(
@@ -107,10 +107,10 @@ public record UpdateAppCategoryCommand(
     string Icon,
     string Description,
     int SortOrder
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;
 
 /// <summary>Soft-deletes a marketplace category (listings are unaffected).</summary>
-public record DeleteAppCategoryCommand(Guid Id) : IRequest<Result<bool>>;
+public record DeleteAppCategoryCommand(Guid Id) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP SUBMISSION COMMANDS
@@ -123,19 +123,19 @@ public record SubmitAppForReviewCommand(
     Guid AppListingId,
     Guid PluginVersionId,
     string? ManifestJson = null
-) : IRequest<Result<Guid>>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature
 {
     public string RequiredFeatureName => "Marketplace.MaxListings";
 }
 
 /// <summary>Admin approves a submission, auto-publishing the listing to the storefront.</summary>
-public record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : IRequest<Result<bool>>;
+public record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
 /// <summary>Admin rejects a submission with feedback — developer must fix and resubmit.</summary>
-public record RejectSubmissionCommand(Guid SubmissionId, string Feedback) : IRequest<Result<bool>>;
+public record RejectSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
 /// <summary>Admin requests specific revisions before re-evaluation of the submission.</summary>
-public record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : IRequest<Result<bool>>;
+public record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP REVIEW COMMANDS
@@ -151,13 +151,13 @@ public record CreateAppReviewCommand(
     int Rating,
     string Title,
     string Content
-) : IRequest<Result<Guid>>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature
 {
     public string RequiredFeatureName => "Marketplace.Reviews";
 }
 
 /// <summary>Admin-moderates (soft-deletes) an inappropriate app review.</summary>
-public record DeleteAppReviewCommand(Guid Id) : IRequest<Result<bool>>;
+public record DeleteAppReviewCommand(Guid Id) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════════
 //  APP PURCHASE COMMANDS
@@ -169,7 +169,7 @@ public record DeleteAppReviewCommand(Guid Id) : IRequest<Result<bool>>;
 public record PurchaseAppCommand(
     Guid AppListingId,
     Guid TenantId
-) : IRequest<Result<Guid>>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature
 {
     public string RequiredFeatureName => "Marketplace.Enabled";
 }

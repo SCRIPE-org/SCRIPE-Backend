@@ -7,7 +7,7 @@ namespace Core.Application.Abstractions;
 ///
 /// Usage:
 /// <code>
-/// public record CreateInvoiceCommand : IRequest<Result>&lt;Guid&gt;, IRequireFeature
+/// public record CreateInvoiceCommand : ICommand&lt;Guid&gt;, IRequireFeature
 /// {
 ///     public string RequiredFeatureName => "ERP.Enabled";
 /// }

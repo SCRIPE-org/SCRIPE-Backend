@@ -13,4 +13,4 @@ public sealed record UpdateMyProfileCommand(
     string? FirstName,
     string? LastName,
     string? PhoneNumber
-) : IRequest<Result>;
+) : ICommand;

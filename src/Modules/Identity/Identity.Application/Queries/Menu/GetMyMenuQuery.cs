@@ -10,4 +10,4 @@ namespace Identity.Application.Queries.Menu;
 /// When WorkspaceKey is null → returns workspace-grouped response (Nexus layout / WorkspaceProvider).
 /// When WorkspaceKey is set → returns only that workspace's menu tree (legacy flat sidebar).
 /// </summary>
-public sealed record GetMyMenuQuery(string? WorkspaceKey = null) : IRequest<Result<MyMenuResponse>>;
+public sealed record GetMyMenuQuery(string? WorkspaceKey = null) : IQuery<Result<MyMenuResponse>>;

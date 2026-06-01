@@ -35,4 +35,4 @@ public sealed record CreateCheckoutSessionCommand(
     string? TenantName = null,
     /// <summary>Explicitly select a gateway, overriding tenant/global defaults.</summary>
     PaymentGatewayType? GatewayOverride = null
-) : IRequest<Result<CheckoutSessionResponse>>;
+) : ICommand<CheckoutSessionResponse>;

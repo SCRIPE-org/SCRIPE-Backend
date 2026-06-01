@@ -11,4 +11,4 @@ public record RollbackPluginInstallationCommand(
     Guid InstallationId,
     Guid TenantId,
     Guid PreviousVersionId
-) : IRequest<Result>;
+) : ICommand;

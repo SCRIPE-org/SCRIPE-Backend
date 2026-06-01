@@ -66,7 +66,7 @@ public sealed record SendManualEmailCommand(
     /// Falls back to the current user's language if not provided.
     /// </summary>
     string? TemplateLanguage = null
-) : IRequest<Result<string>>, IRequireFeature
+) : ICommand<string>, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.ManualEmails.Enabled";
 }

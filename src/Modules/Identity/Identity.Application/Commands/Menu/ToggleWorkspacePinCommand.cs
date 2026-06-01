@@ -15,4 +15,4 @@ namespace Identity.Application.Commands.Menu;
 ///   - PinSortOrder: the backend-assigned sort order (null when unpinned).
 ///     Always use this value — never compute sort order client-side.
 /// </summary>
-public record ToggleWorkspacePinCommand(string WorkspaceKey) : IRequest<Result<TogglePinResponse>>;
+public record ToggleWorkspacePinCommand(string WorkspaceKey) : ICommand<TogglePinResponse>;

@@ -10,7 +10,7 @@ namespace Identity.Application.Queries.Admin;
 /// Query to get all active sessions for the current admin
 /// </summary>
 public sealed record GetMySessionsQuery(Guid AdminId, string? CurrentToken)
-    : IRequest<Result<IReadOnlyList<ActiveSessionResponse>>>;
+    : IQuery<Result<IReadOnlyList<ActiveSessionResponse>>>;
 
 /// <summary>
 /// Handler for GetMySessionsQuery

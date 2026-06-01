@@ -42,6 +42,6 @@ public sealed record GetMessageTemplatesQuery(
     string? Category = null,
     string? Language = null,
     bool? IsActive = null
-) : IRequest<Result<PagedResult<MessageTemplateResponse>>>;
+) : IQuery<Result<PagedResult<MessageTemplateResponse>>>;
 
-public sealed record GetMessageTemplateByIdQuery(string Id) : IRequest<Result<MessageTemplateResponse>>;
+public sealed record GetMessageTemplateByIdQuery(string Id) : IQuery<Result<MessageTemplateResponse>>;

@@ -12,4 +12,4 @@ public record GetDsrListQuery(
     int Page,
     int PageSize,
     string? Search
-) : IRequest<Result<PagedResult<DsrListResponse>>>;
+) : IQuery<Result<PagedResult<DsrListResponse>>>;

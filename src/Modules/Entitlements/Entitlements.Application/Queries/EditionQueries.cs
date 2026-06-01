@@ -12,10 +12,10 @@ public sealed record GetEditionsQuery(
     string? Search = null,
     bool IncludeRetired = false,
     Guid? VisibleToTenantId = null
-) : IRequest<Result<PagedResult<EditionListResponse>>>;
+) : IQuery<Result<PagedResult<EditionListResponse>>>;
 
 /// <summary>Get edition details with feature values.</summary>
-public sealed record GetEditionByIdQuery(string Id) : IRequest<Result<EditionResponse>>, ICacheable
+public sealed record GetEditionByIdQuery(string Id) : IQuery<Result<EditionResponse>>, ICacheable
 {
     public string CacheKey => $"Editions:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

@@ -8,4 +8,4 @@ public record GetRetentionExecutionsQuery(
     Guid TenantId,
     int Page = 1,
     int PageSize = 20
-) : IRequest<Result<List<RetentionExecutionResponse>>>;
+) : IQuery<Result<List<RetentionExecutionResponse>>>;

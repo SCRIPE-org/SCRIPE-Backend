@@ -21,7 +21,7 @@ public sealed record CreateTenantFeatureDefinitionCommand(
     string? Category,
     string? Description,
     int SortOrder
-) : IRequest<Result<string>>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
 }
@@ -39,7 +39,7 @@ public sealed record UpdateTenantFeatureDefinitionCommand(
     string? Description,
     int SortOrder,
     bool IsActive
-) : IRequest<Result>, IInvalidatesCache
+) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
 }
@@ -49,7 +49,7 @@ public sealed record UpdateTenantFeatureDefinitionCommand(
 /// Blocked if any TenantPlanFeature records reference it.
 /// </summary>
 public sealed record DeleteTenantFeatureDefinitionCommand(string Id, string TenantId)
-    : IRequest<Result>, IInvalidatesCache
+    : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
 }

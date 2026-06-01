@@ -6,7 +6,7 @@ namespace Core.Application.Abstractions;
 /// handles dispatch automatically.
 ///
 /// Usage:
-///   public sealed record CreateAdminCommand(...) : IRequest<Result>&lt;string&gt;, IWebhookEmitter
+///   public sealed record CreateAdminCommand(...) : ICommand&lt;string&gt;, IWebhookEmitter
 ///   {
 ///       public string WebhookEventType => "admin.created";
 ///   }

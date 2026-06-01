@@ -15,11 +15,11 @@ public sealed record GetTenantPlansQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IRequest<Result<PagedResult<TenantPlanListResponse>>>;
+) : IQuery<Result<PagedResult<TenantPlanListResponse>>>;
 
 /// <summary>Get full plan detail including feature definitions.</summary>
 public sealed record GetTenantPlanByIdQuery(string Id, string TenantId)
-    : IRequest<Result<TenantPlanResponse>>;
+    : IQuery<Result<TenantPlanResponse>>;
 
 // ──────────────────────────────────────────────────────────────────
 // USER SUBSCRIPTION QUERIES
@@ -33,15 +33,15 @@ public sealed record GetUserSubscriptionsQuery(
     string? Search = null,
     string? Status = null,
     string? PlanId = null
-) : IRequest<Result<PagedResult<UserSubscriptionListResponse>>>;
+) : IQuery<Result<PagedResult<UserSubscriptionListResponse>>>;
 
 /// <summary>Get a specific user subscription by ID.</summary>
 public sealed record GetUserSubscriptionByIdQuery(string Id, string TenantId)
-    : IRequest<Result<UserSubscriptionResponse>>;
+    : IQuery<Result<UserSubscriptionResponse>>;
 
 /// <summary>
 /// Get the caller's own active subscription within the current tenant context.
 /// Used by end-users to check their own access tier.
 /// </summary>
 public sealed record GetMyUserSubscriptionQuery(string TenantId)
-    : IRequest<Result<UserSubscriptionResponse?>>;
+    : IQuery<Result<UserSubscriptionResponse?>>;

@@ -15,7 +15,7 @@ namespace Identity.Application.Queries.Menu;
 /// Payload is intentionally minimal: only string hrefs (~2 KB for a typical admin).
 /// Menu tree data (icons, names, children) is still lazy-loaded per workspace.
 /// </summary>
-public sealed record GetMyRoutesQuery : IRequest<Result<MyRoutesResponse>>;
+public sealed record GetMyRoutesQuery : IQuery<Result<MyRoutesResponse>>;
 
 /// <summary>Response: flat array of all accessible route paths.</summary>
 /// <param name="Routes">Deduplicated, sorted list of accessible href strings.</param>

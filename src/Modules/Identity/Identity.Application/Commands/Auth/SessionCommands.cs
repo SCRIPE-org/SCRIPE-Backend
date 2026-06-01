@@ -6,7 +6,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Revoke a single session by token ID.
 /// </summary>
-public record RevokeSessionCommand(Guid AdminId, string TokenId) : IRequest<Result>;
+public record RevokeSessionCommand(Guid AdminId, string TokenId) : ICommand;
 
 /// <summary>
 /// Revoke all sessions for an admin except the current one.
@@ -15,4 +15,4 @@ public record RevokeSessionCommand(Guid AdminId, string TokenId) : IRequest<Resu
 public record RevokeAllSessionsCommand(
     Guid AdminId,
     string? CurrentRefreshToken
-) : IRequest<Result<int>>;
+) : ICommand<int>;

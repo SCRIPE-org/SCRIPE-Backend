@@ -9,7 +9,7 @@ public sealed record BulkUpdateAdminsStatusCommand(
     bool IsActive,
     string? Search = null,
     bool? CurrentStatus = null
-) : IRequest<Result<int>>, IRequireFeature
+) : ICommand<int>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.BulkOperations.Enabled";
 }

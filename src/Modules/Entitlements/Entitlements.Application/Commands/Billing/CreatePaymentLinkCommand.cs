@@ -15,4 +15,4 @@ public sealed record CreatePaymentLinkCommand(
     string EditionId,
     string SubscriptionType,
     string? Currency
-) : IRequest<Result<PaymentLinkResponse>>;
+) : ICommand<PaymentLinkResponse>;

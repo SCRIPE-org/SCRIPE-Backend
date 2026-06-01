@@ -11,4 +11,4 @@ namespace Plugins.Application.Commands.DeprecatePluginDefinition;
 public record DeprecatePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to deprecate.</summary>
     Guid Id
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;

@@ -3,6 +3,7 @@ namespace Core.Application.Diagnostics;
 /// <summary>
 /// Configuration options for AstraFlow startup diagnostics.
 /// Loaded from the <c>AstraFlow:Diagnostics</c> section in appsettings.json.
+/// Upgraded to v1.6.0 with convention mapping and projection validation options.
 /// </summary>
 public sealed class ScripeAstraFlowDiagnosticsOptions
 {
@@ -21,6 +22,20 @@ public sealed class ScripeAstraFlowDiagnosticsOptions
     /// Default: <c>true</c>.
     /// </summary>
     public bool ValidateMappingCatalog { get; set; } = true;
+
+    /// <summary>
+    /// When true (v1.6.0), diagnostics validates all registered convention mapping profiles
+    /// and surfaces member plan decisions (AFD302 / AFC013).
+    /// Default: <c>true</c>.
+    /// </summary>
+    public bool ValidateConventionMappingPlans { get; set; } = true;
+
+    /// <summary>
+    /// When true (v1.6.0), diagnostics validates that all registered projections
+    /// have correct EF Core translation (AFD303). Requires AstraFlow.Mapper.EntityFrameworkCore.
+    /// Default: <c>false</c> (enable when EF Core projection package is referenced).
+    /// </summary>
+    public bool ValidateProjectionCatalog { get; set; } = false;
 
     /// <summary>
     /// When true, successful registration counts are emitted as informational findings (AFD000).

@@ -45,6 +45,16 @@ public sealed class AuditLogRepository : IAuditLogRepository
         return await _context.AuditLogs.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
+    public IAsyncEnumerable<AuditLog> StreamAsync(
+        AuditLogFilter filter,
+        CancellationToken ct = default)
+    {
+        return BuildFilteredQuery(filter)
+            .OrderByDescending(a => a.Timestamp)
+            .AsNoTracking()
+            .AsAsyncEnumerable();
+    }
+
     public async Task<IReadOnlyList<LoginActivityPoint>> GetLoginActivityAsync(
         IReadOnlyList<Guid>? tenantIds,
         int days = 30,

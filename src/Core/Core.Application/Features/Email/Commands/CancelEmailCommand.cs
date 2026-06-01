@@ -14,7 +14,7 @@ namespace Core.Application.Features.Email.Commands;
 /// <summary>
 /// Cancel a pending email — only emails with Pending status can be cancelled.
 /// </summary>
-public sealed record CancelEmailCommand(string EmailId) : IRequest<Result<bool>>;
+public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler

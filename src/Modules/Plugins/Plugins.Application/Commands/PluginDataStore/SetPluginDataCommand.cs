@@ -9,4 +9,4 @@ public record SetPluginDataCommand(
     string Namespace,
     string Key,
     string ValueJson
-) : IRequest<Result>;
+) : ICommand;

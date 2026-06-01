@@ -8,9 +8,9 @@ namespace Identity.Application.Commands.Auth;
 /// Returns the new image URL.
 /// </summary>
 public sealed record UpdateAdminAvatarCommand(Guid AdminId, Stream ImageStream, string FileName)
-    : IRequest<Result<string>>;
+    : ICommand<string>;
 
 /// <summary>
 /// Remove admin profile avatar.
 /// </summary>
-public sealed record RemoveAdminAvatarCommand(Guid AdminId) : IRequest<Result>;
+public sealed record RemoveAdminAvatarCommand(Guid AdminId) : ICommand;

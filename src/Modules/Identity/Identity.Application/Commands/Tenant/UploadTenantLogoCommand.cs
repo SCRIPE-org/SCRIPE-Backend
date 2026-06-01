@@ -8,4 +8,4 @@ public record UploadTenantLogoCommand(
     Stream FileStream,
     string FileName,
     long FileSize
-) : IRequest<Result<string>>;
+) : ICommand<string>;

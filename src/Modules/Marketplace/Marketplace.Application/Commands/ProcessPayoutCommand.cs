@@ -17,4 +17,4 @@ public record ProcessPayoutCommand(
     Guid PayoutId,
     /// <summary>Optional external payment reference (bank transfer ID, etc.).</summary>
     string? ExternalReference
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;

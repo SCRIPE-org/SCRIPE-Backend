@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Auth;
 /// Returns the new set of plain-text backup codes.
 /// </summary>
 public sealed record RegenerateBackupCodesCommand(Guid AdminId, string TwoFactorCode)
-    : IRequest<Result<IReadOnlyList<string>>>;
+    : ICommand<IReadOnlyList<string>>;
 
 /// <summary>
 /// Handler for RegenerateBackupCodesCommand

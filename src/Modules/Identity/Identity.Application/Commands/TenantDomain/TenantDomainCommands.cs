@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.TenantDomain;
 public sealed record AddTenantDomainCommand(
     string TenantId,
     string Domain
-) : IRequest<Result<TenantDomainResponse>>, IWebhookEmitter
+) : ICommand<TenantDomainResponse>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant_domain.added";
 }
@@ -22,7 +22,7 @@ public sealed record AddTenantDomainCommand(
 public sealed record RemoveTenantDomainCommand(
     string TenantId,
     string DomainId
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "tenant_domain.removed";
 }
@@ -33,7 +33,7 @@ public sealed record RemoveTenantDomainCommand(
 public sealed record SetPrimaryDomainCommand(
     string TenantId,
     string DomainId
-) : IRequest<Result>;
+) : ICommand;
 
 /// <summary>
 /// Triggers DNS verification for a custom domain.
@@ -41,7 +41,7 @@ public sealed record SetPrimaryDomainCommand(
 public sealed record VerifyTenantDomainCommand(
     string TenantId,
     string DomainId
-) : IRequest<Result<TenantDomainResponse>>, IWebhookEmitter
+) : ICommand<TenantDomainResponse>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant_domain.verified";
 }
@@ -51,4 +51,4 @@ public sealed record VerifyTenantDomainCommand(
 /// </summary>
 public sealed record GetTenantDomainsQuery(
     string TenantId
-) : IRequest<Result<TenantDomainsListResponse>>;
+) : ICommand<TenantDomainsListResponse>;

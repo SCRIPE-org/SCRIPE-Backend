@@ -24,7 +24,7 @@ public sealed record CreateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : IRequest<Result<CreateOAuthApplicationResult>>, IWebhookEmitter
+) : ICommand<CreateOAuthApplicationResult>, IWebhookEmitter
 {
     public string WebhookEventType => "oauth_app.created";
 }
@@ -58,7 +58,7 @@ public sealed record UpdateOAuthApplicationCommand(
     string? Description,
     int? AccessTokenLifetimeMinutes,
     int? RefreshTokenLifetimeDays
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "oauth_app.updated";
 }
@@ -66,7 +66,7 @@ public sealed record UpdateOAuthApplicationCommand(
 /// <summary>
 /// Delete an OAuth application.
 /// </summary>
-public sealed record DeleteOAuthApplicationCommand(string Id) : IRequest<Result>, IWebhookEmitter
+public sealed record DeleteOAuthApplicationCommand(string Id) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "oauth_app.deleted";
 }
@@ -76,7 +76,7 @@ public sealed record DeleteOAuthApplicationCommand(string Id) : IRequest<Result>
 /// Returns the client ID and new plain secret (shown once).
 /// </summary>
 public sealed record RegenerateOAuthSecretCommand(string Id)
-    : IRequest<Result<RegenerateOAuthSecretResult>>, IWebhookEmitter
+    : ICommand<RegenerateOAuthSecretResult>, IWebhookEmitter
 {
     public string WebhookEventType => "oauth_app.secret_regenerated";
 }

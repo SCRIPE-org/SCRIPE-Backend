@@ -14,4 +14,4 @@ public record UpdateDataInventoryCommand(
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
-) : IRequest<Result>;
+) : ICommand;

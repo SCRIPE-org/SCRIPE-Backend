@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Commands.DataInventory;
 
-public record DeleteDataInventoryCommand(Guid Id) : IRequest<Result>;
+public record DeleteDataInventoryCommand(Guid Id) : ICommand;

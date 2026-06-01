@@ -7,4 +7,4 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command to send email verification OTP.
 /// </summary>
-public sealed record SendEmailVerificationCommand(string Email) : IRequest<Result<OtpSendResponse>>;
+public sealed record SendEmailVerificationCommand(string Email) : ICommand<OtpSendResponse>;

@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Menu;
 /// Command to reorder menu items (drag-drop) — invalidates menu cache.
 /// </summary>
 public sealed record ReorderMenuItemsCommand(IReadOnlyList<ReorderItem> Items)
-    : IRequest<Result>,
+    : ICommand,
         IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];

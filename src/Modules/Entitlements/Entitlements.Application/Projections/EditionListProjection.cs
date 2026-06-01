@@ -1,0 +1,51 @@
+using System.Linq.Expressions;
+using AstraFlow.Mapper;
+using Core.Domain.Enums;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Entities;
+
+namespace Entitlements.Application.Projections;
+
+/// <summary>
+/// AstraFlow projection for Edition → EditionListResponse.
+///
+/// Pushes the SELECT clause to the database, avoiding full entity materialization
+/// for list queries. All scalar fields and simple navigation expressions
+/// (FallbackEdition.Name, Features.Count) are EF Core translatable.
+///
+/// NOTE: <c>Id</c> is projected as the raw Guid string. Callers MUST apply
+/// <see cref="Core.Application.Abstractions.IIdEncryptionService"/> to the result
+/// set after materialization when encrypted IDs are required in the API response.
+/// </summary>
+public sealed class EditionListProjection : IProjection<Edition, EditionListResponse>
+{
+    public Expression<Func<Edition, EditionListResponse>> Expression =>
+        e => new EditionListResponse(
+            e.Id.ToString(),
+            e.Name,
+            e.DisplayNameEn,
+            e.DisplayNameAr,
+            e.Tagline,
+            e.RecommendationLabels,
+            e.IsSystem,
+            e.IsRetired,
+            // Navigation property — EF Core 10 translates single-level nav.Name correctly
+            e.FallbackEdition != null ? e.FallbackEdition.Name : null,
+            // Collection count — EF Core translates .Count to SQL COUNT
+            e.Features.Count,
+            e.CreatedAt,
+            // BaseMonthlyPriceUsd: USD monthly price (null = free or contact-sales edition)
+            e.Prices
+                .Where(p => p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly)
+                .Select(p => (decimal?)p.Amount)
+                .FirstOrDefault(),
+            e.AllowMonthly,
+            e.AllowYearly,
+            e.AllowLifetime,
+            e.AllowTrial,
+            e.TierLevel,
+            e.MaxActiveSubscriptions,
+            e.IsSelfServiceEnabled,
+            e.IsContactSalesOnly
+        );
+}

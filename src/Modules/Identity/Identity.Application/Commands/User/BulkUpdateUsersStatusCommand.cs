@@ -8,4 +8,4 @@ public sealed record BulkUpdateUsersStatusCommand(
     bool IsActive,
     string? Search = null,
     bool? CurrentStatus = null
-) : IRequest<Result<int>>;
+) : ICommand<int>;

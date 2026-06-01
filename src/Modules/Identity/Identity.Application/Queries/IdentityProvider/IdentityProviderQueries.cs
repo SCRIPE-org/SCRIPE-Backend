@@ -12,9 +12,9 @@ public sealed record GetIdentityProvidersQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IRequest<Result<PagedResult<IdentityProviderListResponse>>>;
+) : IQuery<Result<PagedResult<IdentityProviderListResponse>>>;
 
 /// <summary>
 /// Get identity provider by encrypted ID.
 /// </summary>
-public sealed record GetIdentityProviderByIdQuery(string Id) : IRequest<Result<IdentityProviderResponse>>;
+public sealed record GetIdentityProviderByIdQuery(string Id) : IQuery<Result<IdentityProviderResponse>>;

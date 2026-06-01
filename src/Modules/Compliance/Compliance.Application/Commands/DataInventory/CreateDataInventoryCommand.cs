@@ -14,5 +14,5 @@ public record CreateDataInventoryCommand(
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;
 

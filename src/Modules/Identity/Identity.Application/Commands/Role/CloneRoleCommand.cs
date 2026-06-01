@@ -17,7 +17,7 @@ public sealed record CloneRoleCommand(
     /// <summary>Optional description override.</summary>
     string? DescriptionEn,
     string? DescriptionAr
-) : IRequest<Result<Guid>>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Roles.Clone.Enabled";
 }

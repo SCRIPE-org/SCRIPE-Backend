@@ -28,7 +28,7 @@ public sealed record EmailStatisticsResponse(
 /// <summary>
 /// Get email sending statistics (totals by status + time-based counts).
 /// </summary>
-public sealed record GetEmailStatisticsQuery() : IRequest<Result<EmailStatisticsResponse>>;
+public sealed record GetEmailStatisticsQuery() : IQuery<Result<EmailStatisticsResponse>>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler

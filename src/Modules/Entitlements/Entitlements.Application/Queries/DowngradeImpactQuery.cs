@@ -41,7 +41,7 @@ public sealed record ResourceOverflow(
 /// Returns which resources would overflow if the tenant switches to the target edition.
 /// </summary>
 public sealed record GetDowngradeImpactQuery(string TenantId, string TargetEditionId)
-    : IRequest<Result<DowngradeImpactReport>>;
+    : IQuery<Result<DowngradeImpactReport>>;
 
 // ═══════════════════════════════════════════════════════════════
 // HANDLER

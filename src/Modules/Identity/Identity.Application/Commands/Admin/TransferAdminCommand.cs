@@ -11,7 +11,7 @@ public sealed record TransferAdminCommand(
     string AdminId,
     string? TargetTenantId,
     string TargetRoleId
-) : IRequest<Result>, IRequireFeature
+) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Admins.Transfer.Enabled";
 }

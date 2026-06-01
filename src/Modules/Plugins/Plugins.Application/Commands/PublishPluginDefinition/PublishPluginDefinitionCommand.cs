@@ -11,4 +11,4 @@ namespace Plugins.Application.Commands.PublishPluginDefinition;
 public record PublishPluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to publish.</summary>
     Guid Id
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;

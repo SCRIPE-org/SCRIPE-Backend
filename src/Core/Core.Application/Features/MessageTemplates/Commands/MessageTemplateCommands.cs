@@ -20,7 +20,7 @@ public record CreateMessageTemplateCommand(
     string? DesignVariables,
     string? Category,
     string? Tags
-) : IRequest<Result<string>>;
+) : ICommand<string>;
 
 public record UpdateMessageTemplateCommand(
     string Id,
@@ -32,8 +32,8 @@ public record UpdateMessageTemplateCommand(
     string? DesignVariables,
     string? Category,
     string? Tags
-) : IRequest<Result>;
+) : ICommand;
 
-public record DeleteMessageTemplateCommand(string Id) : IRequest<Result>;
+public record DeleteMessageTemplateCommand(string Id) : ICommand;
 
-public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix) : IRequest<Result<string>>;
+public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix) : ICommand<string>;

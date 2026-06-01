@@ -29,7 +29,7 @@ public sealed record CreateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int DisplayOrder
-) : IRequest<Result<string>>, IWebhookEmitter
+) : ICommand<string>, IWebhookEmitter
 {
     public string WebhookEventType => "identity_provider.created";
 }
@@ -60,7 +60,7 @@ public sealed record UpdateIdentityProviderCommand(
     string? ButtonColor,
     string? ButtonLabel,
     int? DisplayOrder
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "identity_provider.updated";
 }
@@ -68,7 +68,7 @@ public sealed record UpdateIdentityProviderCommand(
 /// <summary>
 /// Delete an identity provider.
 /// </summary>
-public sealed record DeleteIdentityProviderCommand(string Id) : IRequest<Result>, IWebhookEmitter
+public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "identity_provider.deleted";
 }
@@ -77,4 +77,4 @@ public sealed record DeleteIdentityProviderCommand(string Id) : IRequest<Result>
 /// Test the connection to an identity provider's authority.
 /// </summary>
 public sealed record TestIdentityProviderConnectionCommand(string Id)
-    : IRequest<Result<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>>;
+    : ICommand<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>;

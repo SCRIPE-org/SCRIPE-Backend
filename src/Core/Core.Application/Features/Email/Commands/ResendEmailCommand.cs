@@ -15,7 +15,7 @@ namespace Core.Application.Features.Email.Commands;
 /// Resend a previously sent or failed email — creates a new SentEmailLog entry
 /// linked to the original, increments retry count, and queues for sending.
 /// </summary>
-public sealed record ResendEmailCommand(string OriginalEmailId) : IRequest<Result<string>>;
+public sealed record ResendEmailCommand(string OriginalEmailId) : ICommand<string>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler

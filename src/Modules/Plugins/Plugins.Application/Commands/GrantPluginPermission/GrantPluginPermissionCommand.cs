@@ -8,4 +8,4 @@ public record GrantPluginPermissionCommand(
     Guid TenantId,
     Guid GrantedByUserId,
     string Permission
-) : IRequest<Result>;
+) : ICommand;

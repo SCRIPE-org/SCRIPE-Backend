@@ -13,7 +13,7 @@ public sealed record CreateEditionVersionCommand(
     Dictionary<string, string>? FeatureValues = null,
     /// <summary>Optional pricing to attach to this version. Null = no pricing change.</summary>
     List<PricingSnapshotItem>? PricingSnapshot = null
-) : IRequest<Result<string>>, IInvalidatesCache, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
     public string WebhookEventType => "edition_version.created";
@@ -26,7 +26,7 @@ public sealed record PublishEditionVersionCommand(
     string RolloutStrategy,
     DateTime? ScheduledAt,
     int? CanaryPercentage
-) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
     public string WebhookEventType => "edition_version.published";
@@ -34,7 +34,7 @@ public sealed record PublishEditionVersionCommand(
 
 /// <summary>Cancel a pending/rolling edition version.</summary>
 public sealed record CancelEditionVersionCommand(string EditionId, string VersionId)
-    : IRequest<Result>,
+    : ICommand,
         IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
@@ -47,7 +47,7 @@ public sealed record CancelEditionVersionCommand(string EditionId, string Versio
 public sealed record DirectApplyEditionFeaturesCommand(
     string EditionId,
     Dictionary<string, string> FeatureValues
-) : IRequest<Result>, IInvalidatesCache
+) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
 }

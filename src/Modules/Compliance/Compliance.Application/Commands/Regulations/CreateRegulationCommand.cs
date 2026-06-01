@@ -12,4 +12,4 @@ public record CreateRegulationCommand(
     string? DefaultRetentionJson,
     string? ReferenceUrl,
     bool IsActive
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;

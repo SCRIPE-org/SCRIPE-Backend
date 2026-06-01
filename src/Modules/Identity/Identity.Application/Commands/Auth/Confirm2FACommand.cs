@@ -9,4 +9,4 @@ namespace Identity.Application.Commands.Auth;
 public sealed record Confirm2FACommand(
     Guid AdminId,
     string Code
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;

@@ -13,4 +13,4 @@ namespace Identity.Application.Commands.Menu;
 /// This command exists to keep the auto-pin bootstrap out of the GetMyWorkspacesQueryHandler
 /// (Queries must be side-effect-free — CQRS principle).
 /// </summary>
-public record BootstrapAdminPinsCommand : IRequest<Result<bool>>;
+public record BootstrapAdminPinsCommand : ICommand<bool>;

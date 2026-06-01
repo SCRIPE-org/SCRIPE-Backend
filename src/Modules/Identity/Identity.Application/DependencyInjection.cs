@@ -1,7 +1,9 @@
 using System.Reflection;
 using Core.Application.Abstractions;
+using Identity.Application.Projections;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
+
 
 namespace Identity.Application;
 
@@ -23,6 +25,10 @@ public static class DependencyInjection
 
         // Register webhook event catalog (auto-discovered post-build via IWebhookEventCatalog)
         services.AddSingleton<IWebhookEventCatalog, IdentityWebhookEventCatalog>();
+
+        // ── AstraFlow Projections ──────────────────────────────────────────────
+        // Registered as scoped so they can be injected into query handlers.
+        services.AddScoped<PermissionListProjection>();
 
         return services;
     }

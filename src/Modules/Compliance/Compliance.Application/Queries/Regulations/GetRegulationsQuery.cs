@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Regulations;
 
-public record GetRegulationsQuery : IRequest<Result<List<RegulationProfileResponse>>>;
+public record GetRegulationsQuery : IQuery<Result<List<RegulationProfileResponse>>>;

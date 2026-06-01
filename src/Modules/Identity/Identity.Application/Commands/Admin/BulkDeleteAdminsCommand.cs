@@ -9,7 +9,7 @@ public sealed record BulkDeleteAdminsCommand(
     string? Search = null,
     bool? IsActive = null,
     IEnumerable<Guid>? Ids = null
-) : IRequest<Result<int>>, IRequireFeature
+) : ICommand<int>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.BulkOperations.Enabled";
 }

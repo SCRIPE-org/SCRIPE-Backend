@@ -28,7 +28,7 @@ public sealed record CreateTenantCommand(
     string? PromotionId,             // Encrypted promotion ID
     string? PromoCode,               // Promo code string
     bool SkipPayment = false         // Admin override — activates subscription without payment
-) : IRequest<Result<CreateTenantResult>>, IWebhookEmitter
+) : ICommand<CreateTenantResult>, IWebhookEmitter
 {
     public string WebhookEventType => "tenant.created";
 }
@@ -55,7 +55,7 @@ public sealed record UpdateTenantCommand(
     string? Description,
     string? Address,
     bool IsActive
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "tenant.updated";
 }
@@ -65,7 +65,7 @@ public sealed record UpdateTenantCommand(
 /// </summary>
 /// <param name="Id">Encrypted tenant ID</param>
 /// <param name="CascadeChildren">If true, soft delete all descendant tenants, their admins, and roles</param>
-public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : IRequest<Result>, IWebhookEmitter
+public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "tenant.deleted";
 }
@@ -77,7 +77,7 @@ public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false
 /// <param name="TenantId">Encrypted tenant ID</param>
 /// <param name="PermissionIds">List of encrypted permission IDs to assign</param>
 public sealed record UpdateTenantPermissionsCommand(string TenantId, List<string> PermissionIds)
-    : IRequest<Result>,
+    : ICommand,
         IRequireFeature,
         IWebhookEmitter
 {

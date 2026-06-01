@@ -11,9 +11,9 @@ public sealed record GetOAuthApplicationsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IRequest<Result<PagedResult<OAuthApplicationListResponse>>>;
+) : IQuery<Result<PagedResult<OAuthApplicationListResponse>>>;
 
 /// <summary>
 /// Get OAuth application by encrypted ID.
 /// </summary>
-public sealed record GetOAuthApplicationByIdQuery(string Id) : IRequest<Result<OAuthApplicationResponse>>;
+public sealed record GetOAuthApplicationByIdQuery(string Id) : IQuery<Result<OAuthApplicationResponse>>;

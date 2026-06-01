@@ -1,8 +1,10 @@
 using System.Reflection;
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Projections;
 using Entitlements.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
+
 
 namespace Entitlements.Application;
 
@@ -31,6 +33,10 @@ public static class DependencyInjection
 
         // Register webhook event catalog (auto-discovered post-build via IWebhookEventCatalog)
         services.AddSingleton<IWebhookEventCatalog, EntitlementsWebhookEventCatalog>();
+
+        // ── AstraFlow Projections ──────────────────────────────────────────────
+        services.AddScoped<EditionListProjection>();
+        services.AddScoped<FeatureListProjection>();
 
         return services;
     }

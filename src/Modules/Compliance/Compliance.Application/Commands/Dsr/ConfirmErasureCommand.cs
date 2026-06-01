@@ -1,3 +1,3 @@
 namespace Compliance.Application.Commands.Dsr;
 
-public record ConfirmErasureCommand(Guid DsrId, Guid AdminId) : IRequest<Result>;
+public record ConfirmErasureCommand(Guid DsrId, Guid AdminId) : ICommand;

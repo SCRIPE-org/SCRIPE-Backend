@@ -8,4 +8,4 @@ public record DownloadComplianceReportQuery(
     Guid ReportId,
     string TenantIdEncrypted,
     string Format
-) : IRequest<Result<ReportFileDownload>>;
+) : IQuery<Result<ReportFileDownload>>;

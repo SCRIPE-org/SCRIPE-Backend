@@ -14,7 +14,7 @@ public record GetCommissionLedgersQuery(
     string? Status,
     PaymentGatewayType? Gateway,
     DateTime? FromDate,
-    DateTime? ToDate) : IRequest<Result<PagedResult<CommissionLedgerResponse>>>;
+    DateTime? ToDate) : IQuery<Result<PagedResult<CommissionLedgerResponse>>>;
 
 /// <summary>
 /// Unified commission ledger query.

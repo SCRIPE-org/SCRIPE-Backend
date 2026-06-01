@@ -16,7 +16,7 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record SendInvoiceEmailCommand(
     string InvoiceId,
     string? OverrideEmail = null
-) : IRequest<Result>;
+) : ICommand;
 
 public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoiceEmailCommand, Result>
 {

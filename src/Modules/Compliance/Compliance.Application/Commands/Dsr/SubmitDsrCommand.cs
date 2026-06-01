@@ -12,4 +12,4 @@ public record SubmitDsrCommand(
     DsrRequestType RequestType,
     string RegulationCode,
     string? RequesterNotes
-) : IRequest<Result<string>>;  // Returns encrypted DSR ID
+) : ICommand<string>;  // Returns encrypted DSR ID

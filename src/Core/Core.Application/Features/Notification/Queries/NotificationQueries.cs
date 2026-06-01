@@ -14,15 +14,15 @@ public sealed record GetNotificationsQuery(
     int PageSize = 20,
     bool? IsRead = null,
     NotificationCategory? Category = null
-) : IRequest<Result<NotificationListResponse>>;
+) : IQuery<Result<NotificationListResponse>>;
 
 /// <summary>
 /// Get unread notification count for the bell badge.
 /// </summary>
-public sealed record GetUnreadCountQuery(Guid UserId) : IRequest<Result<UnreadCountResponse>>;
+public sealed record GetUnreadCountQuery(Guid UserId) : IQuery<Result<UnreadCountResponse>>;
 
 /// <summary>
 /// Get notification preferences for a user.
 /// </summary>
 public sealed record GetPreferencesQuery(Guid UserId)
-    : IRequest<Result<IReadOnlyList<NotificationPreferenceResponse>>>;
+    : IQuery<Result<IReadOnlyList<NotificationPreferenceResponse>>>;

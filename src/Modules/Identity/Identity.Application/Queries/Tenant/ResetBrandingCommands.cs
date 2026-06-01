@@ -24,4 +24,4 @@ public enum ResetType
 ///   GlobalDefault — copy system defaults → draft (tenant admin only)
 ///   FactoryDefault — copy scripe-default theme → draft (system admin only)
 /// </summary>
-public sealed record ResetBrandingToDefaultCommand(ResetType Type) : IRequest<Result>;
+public sealed record ResetBrandingToDefaultCommand(ResetType Type) : IQuery<Result>;

@@ -14,4 +14,4 @@ namespace Identity.Application.Queries.Menu;
 /// The frontend calls this once on login, then lazily calls GET /Menus/my?workspace={key}
 /// only when the user actually switches to that workspace.
 /// </summary>
-public sealed record GetMyWorkspacesQuery : IRequest<Result<IReadOnlyList<WorkspaceStub>>>;
+public sealed record GetMyWorkspacesQuery : IQuery<Result<IReadOnlyList<WorkspaceStub>>>;

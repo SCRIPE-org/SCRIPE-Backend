@@ -10,4 +10,4 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record ProcessPaymobWebhookCommand(
     string Payload,
     string HmacSignature
-) : IRequest<Result>;
+) : ICommand;

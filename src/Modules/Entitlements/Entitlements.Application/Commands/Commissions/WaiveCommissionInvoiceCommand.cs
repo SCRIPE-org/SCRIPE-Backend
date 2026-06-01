@@ -6,7 +6,7 @@ using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands;
 
-public record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : IRequest<Result>;
+public record WaiveCommissionInvoiceCommand(string InvoiceId, string Reason) : ICommand;
 
 public class WaiveCommissionInvoiceCommandHandler : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
 {

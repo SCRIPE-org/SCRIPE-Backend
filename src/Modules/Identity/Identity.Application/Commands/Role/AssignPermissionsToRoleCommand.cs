@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Role;
 public sealed record AssignPermissionsToRoleCommand(
     string RoleId,
     IReadOnlyList<PermissionAssignment> Permissions
-) : IRequest<Result<bool>>, IInvalidatesCache
+) : ICommand<bool>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:"];
 }

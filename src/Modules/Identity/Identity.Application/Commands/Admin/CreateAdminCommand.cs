@@ -22,7 +22,7 @@ public sealed record CreateAdminCommand(
     Guid? TenantId = null,
     bool SendSetupEmail = true,
     bool MustChangePassword = false
-) : IRequest<Result<string>>, IRequireFeature, IWebhookEmitter
+) : ICommand<string>, IRequireFeature, IWebhookEmitter
 {
     public string RequiredFeatureName => "Identity.Admins.Enabled";
     public string WebhookEventType => "admin.created";

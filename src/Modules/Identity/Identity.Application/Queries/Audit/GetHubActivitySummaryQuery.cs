@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Audit;
 /// No permission required beyond being authenticated — the data is already
 /// scoped to the current admin's tenant context by IDataScopeService.
 /// </summary>
-public sealed record GetHubActivitySummaryQuery : IRequest<Result<HubActivitySummaryResponse>>;
+public sealed record GetHubActivitySummaryQuery : IQuery<Result<HubActivitySummaryResponse>>;
 
 /// <summary>
 /// Response DTO for the Hub activity side panel.

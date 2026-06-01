@@ -15,7 +15,7 @@ namespace Entitlements.Application.Commands;
 /// Feature-gated: requires StripeConnect.Enabled edition feature.
 /// </summary>
 public sealed record CreateConnectAccountCommand(string TenantId)
-    : IRequest<Result<ConnectAccountResult>>, IRequireFeature
+    : ICommand<ConnectAccountResult>, IRequireFeature
 {
     public string RequiredFeatureName => "Entitlements.StripeConnect.Enabled";
 }
@@ -31,13 +31,13 @@ public sealed record ConnectAccountResult(
 /// Generate a fresh onboarding link for a tenant whose link has expired.
 /// </summary>
 public sealed record RefreshOnboardingLinkCommand(string TenantId)
-    : IRequest<Result<string>>;
+    : ICommand<string>;
 
 /// <summary>
 /// Update the global default commission rate for all tenants.
 /// </summary>
 public sealed record UpdateGlobalCommissionRateCommand(decimal Rate)
-    : IRequest<Result>;
+    : ICommand;
 
 /// <summary>
 /// Update per-tenant commission rate override (null to clear and use edition/global).
@@ -45,7 +45,7 @@ public sealed record UpdateGlobalCommissionRateCommand(decimal Rate)
 public sealed record UpdateTenantCommissionRateCommand(
     string TenantId,
     decimal? Rate
-) : IRequest<Result>, IInvalidatesCache
+) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["ConnectAccounts:"];
 }
@@ -56,7 +56,7 @@ public sealed record UpdateTenantCommissionRateCommand(
 public sealed record ProcessConnectWebhookCommand(
     string StripeEventJson,
     string StripeSignature
-) : IRequest<Result>;
+) : ICommand;
 
 /// <summary>
 /// Manually sync the current tenant's Stripe Connect account data from Stripe API.
@@ -65,4 +65,4 @@ public sealed record ProcessConnectWebhookCommand(
 /// Rate-limited per-user to prevent Stripe API abuse.
 /// </summary>
 public sealed record SyncMyAccountCommand(string TenantId)
-    : IRequest<Result<ConnectAccountResponse>>;
+    : ICommand<ConnectAccountResponse>;

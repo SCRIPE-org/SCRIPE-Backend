@@ -6,13 +6,13 @@ namespace Entitlements.Application.Queries;
 
 /// <summary>Get all subscriptions for a tenant (including history).</summary>
 public sealed record GetTenantSubscriptionsQuery(string TenantId)
-    : IRequest<Result<List<SubscriptionListResponse>>>;
+    : IQuery<Result<List<SubscriptionListResponse>>>;
 
 /// <summary>Get a specific subscription by ID.</summary>
-public sealed record GetSubscriptionByIdQuery(string Id) : IRequest<Result<SubscriptionResponse>>;
+public sealed record GetSubscriptionByIdQuery(string Id) : IQuery<Result<SubscriptionResponse>>;
 
 /// <summary>Get all active subscriptions across all tenants (for subscriptions overview).</summary>
-public sealed record GetAllSubscriptionsQuery() : IRequest<Result<List<GlobalSubscriptionItem>>>;
+public sealed record GetAllSubscriptionsQuery() : IQuery<Result<List<GlobalSubscriptionItem>>>;
 
 /// <summary>DTO for global subscription list items — includes TenantId (string) for frontend resolution.</summary>
 public sealed record GlobalSubscriptionItem(

@@ -20,7 +20,7 @@ public sealed record CreateEditionPromotionCommand(
     DateTime? ValidUntil,
     int? MaxRedemptions,
     bool FirstTimeOnly
-) : IRequest<Result<string>>, IWebhookEmitter
+) : ICommand<string>, IWebhookEmitter
 {
     public string WebhookEventType => "promotion.created";
 }
@@ -33,20 +33,20 @@ public sealed record UpdateEditionPromotionCommand(
     bool? IsActive,
     DateTime? ValidUntil,
     int? MaxRedemptions
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "promotion.updated";
 }
 
 /// <summary>Delete a promotion (soft delete).</summary>
-public sealed record DeleteEditionPromotionCommand(string PromotionId) : IRequest<Result>, IWebhookEmitter
+public sealed record DeleteEditionPromotionCommand(string PromotionId) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "promotion.deleted";
 }
 
 /// <summary>Validate a promo code for an edition (check existence, validity, limits).</summary>
 public sealed record ValidatePromoCodeCommand(string EditionId, string PromoCode)
-    : IRequest<Result<PromoCodeValidationResult>>;
+    : ICommand<PromoCodeValidationResult>;
 
 /// <summary>Result of promo code validation.</summary>
 public sealed record PromoCodeValidationResult(

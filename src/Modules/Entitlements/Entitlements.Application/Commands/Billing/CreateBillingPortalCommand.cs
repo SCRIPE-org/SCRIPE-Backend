@@ -11,4 +11,4 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record CreateBillingPortalCommand(
     string TenantId,
     string ReturnUrl
-) : IRequest<Result<BillingPortalResponse>>;
+) : ICommand<BillingPortalResponse>;

@@ -22,7 +22,7 @@ public sealed record UpdateMenuItemCommand(
     bool IsActive,
     Guid? WorkspaceId = null,
     bool RequiresTenantContext = false
-) : IRequest<Result>, IInvalidatesCache
+) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
 }

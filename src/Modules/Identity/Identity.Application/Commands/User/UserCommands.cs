@@ -18,7 +18,7 @@ public record UpdateUserCommand(
     string? Government,
     string? City,
     string? Notes
-) : IRequest<Result>, IWebhookEmitter
+) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "user.updated";
 }
@@ -26,7 +26,7 @@ public record UpdateUserCommand(
 /// <summary>
 /// Command to delete user (soft delete)
 /// </summary>
-public record DeleteUserCommand(string Id) : IRequest<Result>, IWebhookEmitter
+public record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
 {
     public string WebhookEventType => "user.deleted";
 }
@@ -34,7 +34,7 @@ public record DeleteUserCommand(string Id) : IRequest<Result>, IWebhookEmitter
 /// <summary>
 /// Command to activate/deactivate user
 /// </summary>
-public record SetUserActiveCommand(string Id, bool IsActive) : IRequest<Result>, IWebhookEmitterDynamic
+public record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
 {
     public string ResolveWebhookEventType() => IsActive ? "user.unblocked" : "user.blocked";
 }
@@ -42,7 +42,7 @@ public record SetUserActiveCommand(string Id, bool IsActive) : IRequest<Result>,
 /// <summary>
 /// Command to unlock a locked user account
 /// </summary>
-public record UnlockUserCommand(string Id) : IRequest<Result>, IRequireFeature
+public record UnlockUserCommand(string Id) : ICommand, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Users.Unlock.Enabled";
 }

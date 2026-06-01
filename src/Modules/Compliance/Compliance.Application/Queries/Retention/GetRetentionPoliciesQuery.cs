@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Retention;
 
-public record GetRetentionPoliciesQuery(Guid TenantId) : IRequest<Result<List<RetentionPolicyResponse>>>;
+public record GetRetentionPoliciesQuery(Guid TenantId) : IQuery<Result<List<RetentionPolicyResponse>>>;

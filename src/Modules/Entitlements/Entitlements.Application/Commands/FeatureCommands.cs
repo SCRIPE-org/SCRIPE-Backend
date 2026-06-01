@@ -14,7 +14,7 @@ public sealed record CreateFeatureCommand(
     string DefaultValue,
     string Module,
     string? Description
-) : IRequest<Result<string>>, IInvalidatesCache, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
     public string WebhookEventType => "feature.created";
@@ -30,7 +30,7 @@ public sealed record UpdateFeatureCommand(
     string DefaultValue,
     string Module,
     string? Description
-) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
     public string WebhookEventType => "feature.updated";
@@ -39,7 +39,7 @@ public sealed record UpdateFeatureCommand(
 /// <summary>
 /// Delete a feature (soft delete)
 /// </summary>
-public sealed record DeleteFeatureCommand(string Id) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
+public sealed record DeleteFeatureCommand(string Id) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
     public string WebhookEventType => "feature.deleted";

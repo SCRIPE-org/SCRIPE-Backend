@@ -27,28 +27,28 @@ public sealed record GetThemeMarketplaceQuery(
     bool? IsFeatured = null,
     string? CompatibleLayout = null,
     string SortBy = "popular"
-) : IRequest<Result<PagedResult<ThemeCardDto>>>;
+) : IQuery<Result<PagedResult<ThemeCardDto>>>;
 
 /// <summary>
 /// Get featured themes for the hero carousel.
 /// Returns up to 6 curated themes, auto-filtering expired features.
 /// Requires: any authenticated admin.
 /// </summary>
-public sealed record GetFeaturedThemesQuery(int Limit = 6) : IRequest<Result<IReadOnlyList<ThemeCardDto>>>;
+public sealed record GetFeaturedThemesQuery(int Limit = 6) : IQuery<Result<IReadOnlyList<ThemeCardDto>>>;
 
 /// <summary>
 /// Get full theme detail by slug (for preview modal).
 /// Includes ThemeDataJson for live preview rendering.
 /// Requires: any authenticated admin.
 /// </summary>
-public sealed record GetThemeDetailQuery(string Slug) : IRequest<Result<ThemeDetailDto>>;
+public sealed record GetThemeDetailQuery(string Slug) : IQuery<Result<ThemeDetailDto>>;
 
 /// <summary>
 /// Get admin's favorited themes (paginated).
 /// Requires: any authenticated admin.
 /// </summary>
 public sealed record GetMyFavoriteThemesQuery(int Page = 1, int PageSize = 12)
-    : IRequest<Result<PagedResult<ThemeCardDto>>>;
+    : IQuery<Result<PagedResult<ThemeCardDto>>>;
 
 // ═══════════════════════════════════════════════════════════
 // THEME MARKETPLACE COMMANDS
@@ -91,7 +91,8 @@ public sealed record CreateThemeCommand(
     bool HasAccessibilityPreset,
     bool HasContentBlocks,
     bool IsSystem
-) : IRequest<Result<ThemeDetailDto>>;
+) : ICommand<ThemeDetailDto>;
+
 
 /// <summary>
 /// Update an existing theme.
@@ -130,14 +131,16 @@ public sealed record UpdateThemeCommand(
     bool? HasAccessibilityPreset,
     bool? HasContentBlocks,
     bool? IsSystem
-) : AstraFlow.Mediator.IRequest<Result>;
+) : ICommand;
+
 
 /// <summary>
 /// Soft-delete a theme (set IsActive = false).
 /// System themes cannot be deleted.
 /// Requires: system admin.
 /// </summary>
-public sealed record DeleteThemeCommand(string Slug) : AstraFlow.Mediator.IRequest<Result>;
+public sealed record DeleteThemeCommand(string Slug) : ICommand;
+
 
 /// <summary>
 /// Deprecate a theme with a notice and optional replacement slug.
@@ -148,7 +151,8 @@ public sealed record DeprecateThemeCommand(
     string Slug,
     string? DeprecationNotice,
     string? ReplacedBySlug
-) : AstraFlow.Mediator.IRequest<Result>;
+) : ICommand;
+
 
 /// <summary>
 /// Apply a theme to the current tenant's draft branding.
@@ -161,25 +165,29 @@ public sealed record ApplyThemeCommand(
     string Slug,
     bool MergeWithCurrent = false,
     Guid? TargetTenantId = null
-) : AstraFlow.Mediator.IRequest<Result>;
+) : ICommand;
+
 
 /// <summary>
 /// Toggle favorite on a theme for the current admin.
 /// Atomically updates LikeCount on the theme.
 /// Requires: any authenticated admin.
 /// </summary>
-public sealed record ToggleThemeFavoriteCommand(string Slug) : AstraFlow.Mediator.IRequest<Result>;
+public sealed record ToggleThemeFavoriteCommand(string Slug) : ICommand;
+
 
 /// <summary>
 /// Duplicate a theme with a new slug (for creating variants).
 /// Requires: system admin.
 /// </summary>
 public sealed record DuplicateThemeCommand(string SourceSlug, string NewSlug, string NewName)
-    : IRequest<Result<ThemeDetailDto>>;
+    : ICommand<ThemeDetailDto>;
+
 
 /// <summary>
 /// Bulk reorder themes in the marketplace gallery.
 /// Requires: system admin.
 /// </summary>
 public sealed record ReorderThemesCommand(Dictionary<string, int> SlugToDisplayOrder)
-    : AstraFlow.Mediator.IRequest<Result>;
+    : ICommand;
+

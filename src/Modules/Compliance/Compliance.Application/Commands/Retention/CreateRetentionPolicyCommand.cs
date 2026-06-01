@@ -12,4 +12,4 @@ public record CreateRetentionPolicyCommand(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;

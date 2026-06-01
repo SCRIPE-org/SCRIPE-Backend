@@ -13,7 +13,7 @@ public sealed record GetUserGroupsQuery(
     string? TenantId = null,
     string? Search = null,
     bool? IsActive = null
-) : IRequest<Result<PagedResult<UserGroupListItemResponse>>>;
+) : IQuery<Result<PagedResult<UserGroupListItemResponse>>>;
 
 /// <summary>
 /// Get user groups for current user's tenant
@@ -23,15 +23,15 @@ public sealed record GetMyTenantUserGroupsQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IRequest<Result<PagedResult<UserGroupListItemResponse>>>;
+) : IQuery<Result<PagedResult<UserGroupListItemResponse>>>;
 
 /// <summary>
 /// Get user group by ID with all details (members, roles, restrictions)
 /// </summary>
-public sealed record GetUserGroupByIdQuery(string Id) : IRequest<Result<UserGroupDetailResponse>>;
+public sealed record GetUserGroupByIdQuery(string Id) : IQuery<Result<UserGroupDetailResponse>>;
 
 /// <summary>
 /// Get user groups by tenant ID (lightweight, for tenant detail tab)
 /// </summary>
 public sealed record GetUserGroupsByTenantQuery(string TenantId)
-    : IRequest<Result<IReadOnlyList<UserGroupListItemResponse>>>;
+    : IQuery<Result<IReadOnlyList<UserGroupListItemResponse>>>;

@@ -10,7 +10,7 @@ namespace Identity.Application.Queries.Admin;
 /// Returns recent security-relevant events (login, password change, 2FA, session revocation).
 /// </summary>
 public sealed record GetMySecurityLogQuery(Guid AdminId, int PageSize = 50, int Page = 1)
-    : IRequest<Result<IReadOnlyList<SecurityLogEntry>>>;
+    : IQuery<Result<IReadOnlyList<SecurityLogEntry>>>;
 
 /// <summary>
 /// Handler for GetMySecurityLogQuery.

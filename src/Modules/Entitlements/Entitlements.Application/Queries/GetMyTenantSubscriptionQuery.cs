@@ -13,7 +13,7 @@ namespace Entitlements.Application.Queries;
 /// TenantSubscription (edition-level), not Tier 2 UserSubscription.
 /// </summary>
 public sealed record GetMyTenantSubscriptionQuery
-    : IRequest<Result<SubscriptionResponse?>>;
+    : IQuery<Result<SubscriptionResponse?>>;
 
 /// <summary>Handler for GetMyTenantSubscriptionQuery.</summary>
 public sealed class GetMyTenantSubscriptionQueryHandler

@@ -5,6 +5,7 @@ using Core.Domain.Abstractions;
 using FluentAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
@@ -15,6 +16,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using TestCommon.Builders;
 using TestCommon.Helpers;
+
 
 namespace Identity.Application.Tests;
 
@@ -139,6 +141,34 @@ public class AdminLoginCommandHandlerTests
             )
             .Returns("jwt-access-token");
         _jwtService.GenerateRefreshToken().Returns("jwt-refresh-token");
+
+        // Configure IMapper to return a stub AdminResponse for any Admin source.
+        // This test is about login flow correctness, not mapping fidelity —
+        // the real mapping is validated by the object-mapper tests in Core.Application.Tests.
+        _mapper.Map<AdminResponse>(Arg.Any<Admin>())
+            .Returns(_ => new AdminResponse(
+                Id: "stub-encrypted-id",
+                Username: admin.Username ?? "test",
+                FirstName: admin.FirstName,
+                LastName: admin.LastName,
+                PhoneNumber: null,
+                Email: admin.Email,
+                ProfileImageUrl: null,
+                IsActive: admin.IsActive,
+                LastLoginAt: admin.LastLoginAt,
+                CreatedAt: admin.CreatedAt,
+                ModifiedAt: null,
+                Notes: null,
+                Roles: [],
+                Permissions: [],
+                TenantId: null,
+                TenantName: null,
+                IsSuperAdmin: admin.IsSuperAdmin,
+                IsProtected: false,
+                IsAccountActivated: true,
+                MustChangePassword: false,
+                IsTwoFactorEnabled: false
+            ));
     }
 
     // ──────────────────────────────────────────────

@@ -4,4 +4,4 @@ using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Dsr;
 
-public record GetDsrByIdQuery(Guid DsrId) : IRequest<Result<DsrDetailResponse>>;
+public record GetDsrByIdQuery(Guid DsrId) : IQuery<Result<DsrDetailResponse>>;

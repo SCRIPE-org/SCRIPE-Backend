@@ -11,4 +11,4 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record CancelStripeSubscriptionCommand(
     string TenantId,
     bool Immediately
-) : IRequest<Result>;
+) : ICommand;

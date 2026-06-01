@@ -13,13 +13,13 @@ public sealed record GetInvoicesQuery(
     int Page,
     int PageSize,
     string? Status
-) : IRequest<Result<PagedResult<InvoiceListResponse>>>;
+) : IQuery<Result<PagedResult<InvoiceListResponse>>>;
 
 /// <summary>
 /// Get a single invoice with all line items and payment transactions.
 /// </summary>
 public sealed record GetInvoiceByIdQuery(string Id)
-    : IRequest<Result<InvoiceResponse>>;
+    : IQuery<Result<InvoiceResponse>>;
 
 /// <summary>
 /// Get paginated payment transactions for a tenant.
@@ -29,7 +29,7 @@ public sealed record GetTransactionsByTenantQuery(
     string? TenantId,
     int Page,
     int PageSize
-) : IRequest<Result<PagedResult<PaymentTransactionResponse>>>;
+) : IQuery<Result<PagedResult<PaymentTransactionResponse>>>;
 
 /// <summary>
 /// Get billing dashboard KPIs — all computation is done server-side.
@@ -37,10 +37,10 @@ public sealed record GetTransactionsByTenantQuery(
 /// </summary>
 public sealed record GetBillingDashboardQuery(
     string? Currency
-) : IRequest<Result<BillingDashboardResponse>>;
+) : IQuery<Result<BillingDashboardResponse>>;
 
 /// <summary>
 /// Generate a PDF for a specific invoice — server-side rendering.
 /// Returns raw PDF bytes for download.
 /// </summary>
-public sealed record GetInvoicePdfQuery(string InvoiceId) : IRequest<Result<byte[]>>;
+public sealed record GetInvoicePdfQuery(string InvoiceId) : IQuery<Result<byte[]>>;

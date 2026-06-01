@@ -43,4 +43,4 @@ public record UpdatePluginDefinitionCommand(
     string? FrontendUrl,
     /// <summary>For webhook plugins: the webhook endpoint to call.</summary>
     string? WebhookUrl
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;

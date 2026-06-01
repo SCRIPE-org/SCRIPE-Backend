@@ -10,4 +10,4 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record ProcessStripeWebhookCommand(
     string Payload,
     string SignatureHeader
-) : IRequest<Result>;
+) : ICommand;

@@ -20,4 +20,4 @@ public sealed record AdminLoginCommand(
     /// preventing the workspace picker infinite loop.
     /// </summary>
     bool IsPlatformAdmin = false
-) : IRequest<Result<TokenResponse>>;
+) : ICommand<TokenResponse>;

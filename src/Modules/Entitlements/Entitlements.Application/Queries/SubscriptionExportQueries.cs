@@ -19,4 +19,4 @@ public sealed record ExportSubscriptionsQuery(
     int? ExpiringInDays = null,
     // ── Edition filter ─────────────────────────────
     string? EditionFilter = null
-) : IRequest<Result<ExportResult>>;
+) : IQuery<Result<ExportResult>>;

@@ -14,4 +14,4 @@ public record RecordConsentCommand(
     string? IpAddress,
     string? UserAgent,
     string CollectionMethod
-) : IRequest<Result>;
+) : ICommand;

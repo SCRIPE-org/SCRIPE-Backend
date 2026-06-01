@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Auth;
 /// Given an email address, discover all tenants this admin belongs to.
 /// Used by the workspace picker on the login page for multi-tenant users.
 /// </summary>
-public sealed record DiscoverWorkspacesQuery(string Email) : IRequest<Result<DiscoverWorkspacesResponse>>;
+public sealed record DiscoverWorkspacesQuery(string Email) : IQuery<Result<DiscoverWorkspacesResponse>>;
 
 /// <summary>Result of workspace discovery for a given email.</summary>
 public sealed record DiscoverWorkspacesResponse(

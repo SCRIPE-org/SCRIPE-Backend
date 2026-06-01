@@ -7,4 +7,4 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Bulk delete all roles matching filter
 /// </summary>
-public record BulkDeleteAllRolesCommand(BulkRolesFilterRequest Filter) : IRequest<Result<int>>;
+public record BulkDeleteAllRolesCommand(BulkRolesFilterRequest Filter) : ICommand<int>;

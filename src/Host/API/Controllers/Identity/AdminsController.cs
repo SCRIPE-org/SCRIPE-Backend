@@ -25,16 +25,19 @@ namespace API.Controllers;
 public class AdminsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IStreamSender _streamSender;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
 
     public AdminsController(
         ISender mediator,
+        IStreamSender streamSender,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser
     )
     {
         _mediator = mediator;
+        _streamSender = streamSender;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
     }
@@ -613,4 +616,46 @@ public class AdminsController : ControllerBase
 
         return NoContent();
     }
+
+    /// <summary>
+    /// Stream all admins matching the filter as Server-Sent Events (NDJSON).
+    /// Uses AstraFlow v1.6.0 IStreamQuery — zero-buffer, connection-aware streaming.
+    /// Each SSE event is one AdminListResponse JSON object.
+    /// </summary>
+    /// <remarks>
+    /// Connect with <c>Accept: text/event-stream</c>.
+    /// Stream ends naturally when all admins are yielded or client disconnects.
+    /// </remarks>
+    [HttpGet("stream")]
+    [PermissionRequired("admins.view")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task StreamAdmins(
+        [FromQuery] string? Search,
+        [FromQuery] bool? IsActive,
+        [FromQuery] bool? IsSuperAdmin,
+        [FromQuery] string? TenantId,
+        CancellationToken cancellationToken)
+    {
+        Response.ContentType = "text/event-stream";
+        Response.Headers.CacheControl = "no-cache";
+        Response.Headers.Connection = "keep-alive";
+
+        var tenantGuid = !string.IsNullOrEmpty(TenantId)
+            ? _idEncryption.TryDecrypt(TenantId)
+            : null;
+
+        var query = new StreamAdminsQuery(
+            TenantId: tenantGuid,
+            Search: Search,
+            IsActive: IsActive,
+            IsSuperAdmin: IsSuperAdmin);
+
+        await foreach (var admin in _streamSender.CreateStream(query, cancellationToken))
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(admin);
+            await Response.WriteAsync($"data: {json}\n\n", cancellationToken);
+            await Response.Body.FlushAsync(cancellationToken);
+        }
+    }
 }
+

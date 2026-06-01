@@ -12,4 +12,4 @@ public sealed record AssignRoleToAdminCommand(
     string? TenantId, // Encrypted, null = global
     bool InheritToChildren = false,
     DateTime? ExpiresAt = null
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;

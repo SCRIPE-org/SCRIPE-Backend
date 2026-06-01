@@ -7,4 +7,4 @@ namespace Identity.Application.Commands.Admin;
 /// Remove role from admin command
 /// </summary>
 public sealed record RemoveRoleFromAdminCommand(string AdminId, string RoleId, string? TenantId)
-    : IRequest<Result<bool>>;
+    : ICommand<bool>;

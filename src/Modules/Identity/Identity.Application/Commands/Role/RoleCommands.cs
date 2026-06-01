@@ -15,7 +15,7 @@ public sealed record UpdateRoleCommand(
     string? DescriptionEn,
     string? DescriptionAr,
     int Priority
-) : IRequest<Result>, IInvalidatesCache, IWebhookEmitter
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Roles:"];
     public string WebhookEventType => "role.updated";
@@ -27,7 +27,7 @@ public sealed record UpdateRoleCommand(
 /// <param name="Id">Encrypted role ID to delete</param>
 /// <param name="FallbackRoleId">Optional encrypted role ID to transfer admins to before deletion</param>
 public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
-    : IRequest<Result>,
+    : ICommand,
         IInvalidatesCache,
         IWebhookEmitter
 {
@@ -39,7 +39,7 @@ public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
 /// Remove permission from role command — invalidates role cache
 /// </summary>
 public sealed record RemovePermissionFromRoleCommand(string RoleId, string PermissionId)
-    : IRequest<Result>,
+    : ICommand,
         IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Roles:"];

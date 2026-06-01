@@ -8,4 +8,4 @@ public record SubscribePluginWebhookCommand(
     Guid TenantId,
     string EventType,
     string CallbackUrl
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;

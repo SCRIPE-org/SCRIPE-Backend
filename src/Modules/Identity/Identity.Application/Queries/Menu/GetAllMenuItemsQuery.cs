@@ -11,4 +11,4 @@ namespace Identity.Application.Queries.Menu;
 /// NOT cached because the response embeds per-user overrides (userOverride + tenantOverride)
 /// from ICurrentUser. A shared cache key would serve one user's overrides to another.
 /// </summary>
-public sealed record GetAllMenuItemsQuery() : IRequest<Result<IReadOnlyList<MenuItemResponse>>>;
+public sealed record GetAllMenuItemsQuery() : IQuery<Result<IReadOnlyList<MenuItemResponse>>>;

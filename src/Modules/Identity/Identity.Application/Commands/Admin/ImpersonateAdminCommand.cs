@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Admin;
 /// Client IP and DeviceInfo are auto-populated from ICurrentUser (HttpContext).
 /// </summary>
 public sealed record ImpersonateAdminCommand(string AdminId)
-    : IRequest<Result<TokenResponse>>,
+    : ICommand<TokenResponse>,
         IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Impersonation.Enabled";

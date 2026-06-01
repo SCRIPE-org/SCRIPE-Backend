@@ -10,4 +10,4 @@ namespace Entitlements.Application.Commands.Billing;
 public sealed record ProcessPayPalWebhookCommand(
     string Payload,
     string SignatureHeaders
-) : IRequest<Result>;
+) : ICommand;

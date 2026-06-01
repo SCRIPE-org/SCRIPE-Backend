@@ -7,19 +7,36 @@ namespace Entitlements.Application.Mapping;
 
 public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
 {
+    /// <summary>
+    /// Explicit mapping pairs handled by this rule.
+    /// ONLY pairs with complex logic (nested children, computed fields, multi-enum conversions)
+    /// live here.
+    ///
+    /// Simple flat pairs (Feature→FeatureResponse, InvoiceLineItem→InvoiceLineItemResponse,
+    /// PaymentTransaction→PaymentTransactionResponse, EditionFeature→EditionFeatureDto) are
+    /// served by <see cref="EntitlementsConventionProfile"/> via AstraFlow v1.6.0 convention
+    /// mapping — registering them here would cause a duplicate-pair startup error.
+    /// </summary>
     private static readonly ObjectMappingPair[] MappingPairs =
     [
-        ObjectMappingPair.Create<Feature, FeatureResponse>(),
-        ObjectMappingPair.Create<Feature, FeatureListResponse>(),
-        ObjectMappingPair.Create<EditionFeature, EditionFeatureDto>(),
+        // ── Complex: Edition→EditionResponse (nested prices + features list) ──
         ObjectMappingPair.Create<Edition, EditionResponse>(),
         ObjectMappingPair.Create<Edition, EditionListResponse>(),
+
+        // ── Complex: TenantSubscription (multi-enum strings, nullable fk nav) ─
         ObjectMappingPair.Create<TenantSubscription, SubscriptionResponse>(),
         ObjectMappingPair.Create<TenantSubscription, SubscriptionListResponse>(),
+
+        // ── Complex: FeatureOverrideResponse (computed cost adjustment fields) ─
         ObjectMappingPair.Create<TenantFeatureOverride, FeatureOverrideResponse>(),
+
+        // ── Complex: Invoice→InvoiceResponse (nested line items + transactions)─
         ObjectMappingPair.Create<Invoice, InvoiceResponse>(),
-        ObjectMappingPair.Create<InvoiceLineItem, InvoiceLineItemResponse>(),
-        ObjectMappingPair.Create<PaymentTransaction, PaymentTransactionResponse>()
+
+        // NOTE: Feature→FeatureResponse, Feature→FeatureListResponse,
+        // EditionFeature→EditionFeatureDto, InvoiceLineItem→InvoiceLineItemResponse,
+        // PaymentTransaction→PaymentTransactionResponse have been MOVED to
+        // EntitlementsConventionProfile.
     ];
 
     private readonly SecureIdMapper _ids;
@@ -38,17 +55,12 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
     {
         return source switch
         {
-            Feature feature when destinationType == typeof(FeatureResponse) => ToFeature(feature),
-            Feature feature when destinationType == typeof(FeatureListResponse) => ToFeatureList(feature),
-            EditionFeature feature when destinationType == typeof(EditionFeatureDto) => ToEditionFeature(feature),
             Edition edition when destinationType == typeof(EditionResponse) => ToEdition(edition, mapper),
             Edition edition when destinationType == typeof(EditionListResponse) => ToEditionList(edition),
             TenantSubscription subscription when destinationType == typeof(SubscriptionResponse) => ToSubscription(subscription),
             TenantSubscription subscription when destinationType == typeof(SubscriptionListResponse) => ToSubscriptionList(subscription),
             TenantFeatureOverride over when destinationType == typeof(FeatureOverrideResponse) => ToOverride(over),
             Invoice invoice when destinationType == typeof(InvoiceResponse) => ToInvoice(invoice, mapper),
-            InvoiceLineItem lineItem when destinationType == typeof(InvoiceLineItemResponse) => ToInvoiceLineItem(lineItem),
-            PaymentTransaction tx when destinationType == typeof(PaymentTransactionResponse) => ToTransaction(tx),
             _ => throw new InvalidOperationException(
                 $"No Entitlements mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'.")
         };

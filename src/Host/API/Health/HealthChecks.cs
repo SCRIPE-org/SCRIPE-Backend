@@ -288,6 +288,8 @@ public class AstraFlowHealthCheck(IAstraFlowDiagnosticsReporter reporter) : IHea
                 { "notification_handlers",  summary.NotificationHandlerCount },
                 { "pipeline_behaviors",     summary.PipelineBehaviorCount },
                 { "mapping_rules",          summary.MappingRuleCount },
+                { "convention_profiles",    summary.MappingPlanCount },
+                { "projections",            summary.ProjectionCount },
                 { "total_findings",         totalFindings },
                 { "warning_count",          summary.WarningCount },
                 { "error_count",            summary.ErrorCount },
@@ -314,7 +316,8 @@ public class AstraFlowHealthCheck(IAstraFlowDiagnosticsReporter reporter) : IHea
 
             return Task.FromResult(HealthCheckResult.Healthy(
                 $"AstraFlow healthy. Handlers: {summary.RequestHandlerCount}, " +
-                $"Rules: {summary.MappingRuleCount}, Behaviors: {summary.PipelineBehaviorCount}.",
+                $"Rules: {summary.MappingRuleCount}, Plans: {summary.MappingPlanCount}, " +
+                $"Behaviors: {summary.PipelineBehaviorCount}.",
                 data));
         }
         catch (Exception ex)

@@ -12,4 +12,4 @@ public sealed record UserLoginCommand(
     string Password,
     string? DeviceInfo,
     string? IpAddress
-) : IRequest<Result<TokenResponse>>;
+) : ICommand<TokenResponse>;

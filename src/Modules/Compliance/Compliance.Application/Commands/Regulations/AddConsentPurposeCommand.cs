@@ -12,4 +12,4 @@ public record AddConsentPurposeCommand(
     string LegalBasis,
     bool IsRequired,
     int SortOrder
-) : IRequest<Result<Guid>>;
+) : ICommand<Guid>;

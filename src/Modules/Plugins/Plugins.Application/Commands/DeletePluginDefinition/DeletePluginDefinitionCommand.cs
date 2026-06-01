@@ -13,4 +13,4 @@ namespace Plugins.Application.Commands.DeletePluginDefinition;
 public record DeletePluginDefinitionCommand(
     /// <summary>The unique identifier of the plugin definition to delete.</summary>
     Guid Id
-) : IRequest<Result<bool>>;
+) : ICommand<bool>;

@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.Auth;
 /// Separate from user password reset — targets the Admins table, not Users.
 /// TenantId (encrypted) is optional — if provided, scopes the lookup to that tenant only.
 /// </summary>
-public sealed record AdminRequestPasswordResetCommand(string Email, string? TenantId = null) : IRequest<Result<OtpSendResponse>>;
+public sealed record AdminRequestPasswordResetCommand(string Email, string? TenantId = null) : ICommand<OtpSendResponse>;
 
 /// <summary>
 /// Command to reset an Admin's password using OTP code.
@@ -21,4 +21,4 @@ public sealed record AdminResetPasswordWithOtpCommand(
     string Code,
     string NewPassword,
     string? TenantId = null
-) : IRequest<Result>;
+) : ICommand;

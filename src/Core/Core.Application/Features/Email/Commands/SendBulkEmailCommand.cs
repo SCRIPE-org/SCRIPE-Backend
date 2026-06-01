@@ -26,7 +26,7 @@ public sealed record SendBulkEmailCommand(
     List<string>? Cc = null,
     List<string>? Bcc = null,
     string? SignatureHtml = null
-) : IRequest<Result<List<string>>>, IRequireFeature
+) : ICommand<List<string>>, IRequireFeature
 {
     public string RequiredFeatureName => "Communication.BulkEmails.Enabled";
 }

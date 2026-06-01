@@ -10,5 +10,5 @@ public record GetDataInventoryQuery(
     int Page,
     int PageSize,
     string? Search
-) : IRequest<Result<object>>;
+) : IQuery<Result<object>>;
 

@@ -11,22 +11,34 @@ namespace Identity.Application.Mapping;
 
 public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
 {
+    /// <summary>
+    /// Explicit mapping pairs handled by this rule.
+    /// ONLY pairs with complex logic (nested child mapping, recursive trees,
+    /// multi-list computed fields, JSON deserialization) live here.
+    ///
+    /// Simple flat pairs (User→UserResponse, Permission→PermissionResponse, etc.)
+    /// are served by <see cref="IdentityConventionProfile"/> via AstraFlow v1.6.0
+    /// convention mapping — registering them here would cause a duplicate-pair startup error.
+    /// </summary>
     private static readonly ObjectMappingPair[] MappingPairs =
     [
+        // ── Complex: nested AdminRoles + permission aggregation ────────────
         ObjectMappingPair.Create<AdminRole, AdminRoleResponse>(),
         ObjectMappingPair.Create<Admin, AdminResponse>(),
         ObjectMappingPair.Create<Admin, AdminListResponse>(),
-        ObjectMappingPair.Create<User, UserResponse>(),
-        ObjectMappingPair.Create<User, UserListResponse>(),
+
+        // ── Complex: nested RolePermissions (JSON deserialization) ─────────
         ObjectMappingPair.Create<RolePermission, RolePermissionResponse>(),
         ObjectMappingPair.Create<Role, RoleResponse>(),
-        ObjectMappingPair.Create<Role, RoleListResponse>(),
-        ObjectMappingPair.Create<Role, RoleListItemResponse>(),
-        ObjectMappingPair.Create<Permission, PermissionResponse>(),
-        ObjectMappingPair.Create<Permission, PermissionListResponse>(),
+
+        // ── Complex: Tenant tree (recursive ChildTenants), computed fields ─
         ObjectMappingPair.Create<Tenant, TenantResponse>(),
         ObjectMappingPair.Create<Tenant, TenantListResponse>(),
-        ObjectMappingPair.Create<Tenant, TenantTreeNode>()
+        ObjectMappingPair.Create<Tenant, TenantTreeNode>(),
+
+        // NOTE: User→UserResponse, User→UserListResponse, Permission→PermissionResponse,
+        // Permission→PermissionListResponse, Role→RoleListResponse, Role→RoleListItemResponse
+        // have been MOVED to IdentityConventionProfile.
     ];
 
     private readonly SecureIdMapper _ids;
@@ -48,14 +60,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             AdminRole adminRole when destinationType == typeof(AdminRoleResponse) => ToAdminRole(adminRole),
             Admin admin when destinationType == typeof(AdminResponse) => ToAdminResponse(admin, mapper),
             Admin admin when destinationType == typeof(AdminListResponse) => ToAdminList(admin),
-            User user when destinationType == typeof(UserResponse) => ToUserResponse(user),
-            User user when destinationType == typeof(UserListResponse) => ToUserList(user),
             RolePermission rolePermission when destinationType == typeof(RolePermissionResponse) => ToRolePermission(rolePermission),
             Role role when destinationType == typeof(RoleResponse) => ToRoleResponse(role, mapper),
-            Role role when destinationType == typeof(RoleListResponse) => ToRoleList(role),
-            Role role when destinationType == typeof(RoleListItemResponse) => ToRoleListItem(role),
-            Permission permission when destinationType == typeof(PermissionResponse) => ToPermission(permission),
-            Permission permission when destinationType == typeof(PermissionListResponse) => ToPermissionList(permission),
             Tenant tenant when destinationType == typeof(TenantResponse) => ToTenantResponse(tenant),
             Tenant tenant when destinationType == typeof(TenantListResponse) => ToTenantList(tenant),
             Tenant tenant when destinationType == typeof(TenantTreeNode) => ToTenantTreeNode(tenant, mapper),

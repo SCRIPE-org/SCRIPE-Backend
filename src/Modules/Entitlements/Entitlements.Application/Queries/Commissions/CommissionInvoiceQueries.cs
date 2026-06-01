@@ -13,7 +13,7 @@ public record GetCommissionInvoicesQuery(
     int PageSize,
     string? Status,
     DateTime? FromDate,
-    DateTime? ToDate) : IRequest<Result<PagedResult<CommissionInvoiceResponse>>>;
+    DateTime? ToDate) : IQuery<Result<PagedResult<CommissionInvoiceResponse>>>;
 
 public class GetCommissionInvoicesQueryHandler : IRequestHandler<GetCommissionInvoicesQuery, Result<PagedResult<CommissionInvoiceResponse>>>
 {

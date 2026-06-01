@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.RecycleBin;
 /// Each item is identified by its entity type and encrypted ID.
 /// </summary>
 public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
-    : IRequest<Result<int>>,
+    : ICommand<int>,
         IRequireFeature
 {
     public string RequiredFeatureName => "Identity.RecycleBin.Enabled";

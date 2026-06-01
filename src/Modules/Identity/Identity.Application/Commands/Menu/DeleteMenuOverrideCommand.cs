@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Menu;
 /// Invalidates the MenuItems cache so the tree re-fetches fresh data.
 /// </summary>
 public sealed record DeleteMenuOverrideCommand(Guid Id)
-    : IRequest<Result>,
+    : ICommand,
         IInvalidatesCache,
         IRequireFeature
 {
