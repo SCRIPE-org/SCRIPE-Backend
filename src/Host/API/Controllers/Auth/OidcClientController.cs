@@ -209,6 +209,11 @@ public class OidcClientController : ControllerBase
 
             if (externalLogin == null)
             {
+                if (string.IsNullOrEmpty(userInfo.Email))
+                {
+                    return BadRequest(new { error = _l["sso.missingClaims"] });
+                }
+
                 // Auto-link: check if an Admin exists with this email
                 var existingAdmin = await _adminRepository.GetByEmailAsync(userInfo.Email);
                 if (existingAdmin != null)

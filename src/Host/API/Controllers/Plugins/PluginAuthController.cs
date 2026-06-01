@@ -39,8 +39,7 @@ namespace API.Controllers.Plugins;
 public class PluginAuthController(
     IPluginApiKeyRepository apiKeyRepository,
     IPluginTokenService pluginTokenService,
-    IPluginsUnitOfWork unitOfWork,
-    ICurrentUser currentUser
+    IPluginsUnitOfWork unitOfWork
 ) : ControllerBase
 {
     /// <summary>

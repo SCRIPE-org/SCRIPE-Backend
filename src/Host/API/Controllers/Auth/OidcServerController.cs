@@ -91,8 +91,8 @@ public class OidcServerController : ControllerBase
                 + Request.Path
                 + QueryString.Create(
                     Request.HasFormContentType
-                        ? Request.Form.ToDictionary(x => x.Key, x => x.Value.ToString())
-                        : Request.Query.ToDictionary(x => x.Key, x => x.Value.ToString())
+                        ? Request.Form.Select(x => KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString()))
+                        : Request.Query.Select(x => KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString()))
                 );
 
             return Redirect($"/oidc/login?returnUrl={Uri.EscapeDataString(returnUrl)}");

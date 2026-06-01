@@ -32,7 +32,7 @@ public static class ForwardedHeadersConfiguration
             // Clear known networks/proxies to accept forwarding from ANY proxy.
             // Required for cloud platforms (Render, AWS, Azure, GCP) where
             // proxy IPs are dynamic and not known in advance.
-            options.KnownNetworks.Clear();
+            options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();
 
             // Limit the number of proxy entries processed from X-Forwarded-For.

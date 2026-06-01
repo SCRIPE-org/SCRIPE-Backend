@@ -257,7 +257,7 @@ public class SamlClientController : ControllerBase
             // User branch omitted for brevity, identical logic...
             return BadRequest(new { error = _l["sso.invalidExternalLogin"] });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             var errorUrl = string.IsNullOrEmpty(Request.Form["RelayState"])
                 ? "/login"

@@ -18,7 +18,6 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/account-setup")]
 [BelongsToModule("Auth")]
-[AllowAnonymous]
 [EnableRateLimiting("Login")]  // Strict rate limiting to prevent brute-force
 public class AccountSetupController : ControllerBase
 {
@@ -36,6 +35,7 @@ public class AccountSetupController : ControllerBase
     /// Used by the setup page to display tenant name, email, etc.
     /// </summary>
     [HttpGet("validate")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(SetupTokenInfo), StatusCodes.Status200OK)]
     public async Task<IActionResult> ValidateToken([FromQuery] string token)
     {
@@ -54,6 +54,7 @@ public class AccountSetupController : ControllerBase
     /// Consumes the one-time setup token.
     /// </summary>
     [HttpPost("activate")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(ActivateAccountResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ActivateAccount([FromBody] ActivateAccountRequest request)
@@ -82,8 +83,7 @@ public class AccountSetupController : ControllerBase
     /// Requires authentication — only system admins can trigger this.
     /// </summary>
     [HttpPost("resend")]
-    [AllowAnonymous]   // Override: this endpoint still uses AllowAnonymous at controller level
-    [Authorize]        // But we override to require auth for resend
+    [Authorize]        // Require auth for resend
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResendSetupEmail([FromBody] ResendSetupEmailRequest request)
