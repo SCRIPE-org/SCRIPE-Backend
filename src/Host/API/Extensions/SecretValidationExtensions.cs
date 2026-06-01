@@ -98,7 +98,7 @@ public static class SecretValidationExtensions
                 Environment.NewLine,
                 [
                     "═══════════════════════════════════════════════════════════════",
-                    $" {config["Branding:PlatformName"] ?? "NEXORA"} SECURITY: Production secret validation FAILED",
+                    $" {config["Branding:PlatformName"] ?? "SCRIPE"} SECURITY: Production secret validation FAILED",
                     "═══════════════════════════════════════════════════════════════",
                     "",
                     .. errors.Select(e => $" ✗ {e}"),

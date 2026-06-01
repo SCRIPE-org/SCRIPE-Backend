@@ -15,6 +15,6 @@
 
     <Error
       Condition="'@(RetiredMediatorMapperPackage)' != ''"
-      Text="NEXORA uses AstraFlow.Mediator and AstraFlow.Mapper. Remove retired package reference(s): @(RetiredMediatorMapperPackage)." />
+      Text="SCRIPE uses AstraFlow.Mediator and AstraFlow.Mapper. Remove retired package reference(s): @(RetiredMediatorMapperPackage)." />
   </Target>
 </Project>

@@ -8,11 +8,11 @@ namespace Core.Infrastructure.Observability;
 /// Provides a shared ActivitySource (tracing) and Meter (metrics) for the entire application.
 /// Call <see cref="Initialize"/> at startup to set the service name from BrandingSettings.
 /// </summary>
-public static class NexoraDiagnostics
+public static class ScripeDiagnostics
 {
     // ── Configurable Service Name ─────────────────────────────────
-    private static string _serviceName = "NEXORA";
-    private static string _metricsPrefix = "nexora";
+    private static string _serviceName = "SCRIPE";
+    private static string _metricsPrefix = "scripe";
     private static bool _initialized;
 
     /// <summary>
@@ -62,7 +62,7 @@ public static class NexoraDiagnostics
     // ── Tracing ──────────────────────────────────────────────────
     /// <summary>
     /// Primary ActivitySource for creating trace spans.
-    /// Usage: using var activity = NexoraDiagnostics.ActivitySource.StartActivity("OperationName");
+    /// Usage: using var activity = ScripeDiagnostics.ActivitySource.StartActivity("OperationName");
     /// </summary>
     public static ActivitySource ActivitySource = new(_serviceName, "1.0.0");
 
@@ -72,38 +72,38 @@ public static class NexoraDiagnostics
 
     /// <summary>Total HTTP requests processed (tagged by method, route, status_code).</summary>
     public static Counter<long> RequestCount = Meter.CreateCounter<long>(
-        "nexora.http.requests.total", "requests",
+        "scripe.http.requests.total", "requests",
         "Total number of HTTP requests processed");
 
     /// <summary>HTTP request duration in milliseconds (tagged by method, route, status_code).</summary>
     public static Histogram<double> RequestDuration = Meter.CreateHistogram<double>(
-        "nexora.http.requests.duration", "ms",
+        "scripe.http.requests.duration", "ms",
         "HTTP request duration in milliseconds");
 
     /// <summary>Total server errors (5xx responses).</summary>
     public static Counter<long> ErrorCount = Meter.CreateCounter<long>(
-        "nexora.http.errors.total", "errors",
+        "scripe.http.errors.total", "errors",
         "Total number of 5xx error responses");
 
     /// <summary>Total authentication failures (401/403).</summary>
     public static Counter<long> AuthFailureCount = Meter.CreateCounter<long>(
-        "nexora.auth.failures.total", "failures",
+        "scripe.auth.failures.total", "failures",
         "Total number of authentication/authorization failures");
 
     /// <summary>Currently active SignalR connections.</summary>
     public static UpDownCounter<int> ActiveSignalRConnections =
         Meter.CreateUpDownCounter<int>(
-            "nexora.signalr.connections.active", "connections",
+            "scripe.signalr.connections.active", "connections",
             "Number of active SignalR connections");
 
     /// <summary>Total mediator commands/queries processed (tagged by handler type).</summary>
     public static Counter<long> MediatorRequestCount = Meter.CreateCounter<long>(
-        "nexora.mediator.requests.total", "requests",
+        "scripe.mediator.requests.total", "requests",
         "Total number of mediator requests processed");
 
     /// <summary>Mediator request duration in milliseconds (tagged by handler type).</summary>
     public static Histogram<double> MediatorRequestDuration = Meter.CreateHistogram<double>(
-        "nexora.mediator.requests.duration", "ms",
+        "scripe.mediator.requests.duration", "ms",
         "Mediator request processing duration in milliseconds");
 
     // ── Helper Methods ───────────────────────────────────────────

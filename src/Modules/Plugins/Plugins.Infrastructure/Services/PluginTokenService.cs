@@ -57,8 +57,8 @@ public sealed class PluginTokenService : IPluginTokenService
             throw new InvalidOperationException("Jwt:Secret must be at least 32 characters for HMAC-SHA256 signing.");
 
         _signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
-        _issuer = configuration["Jwt:Issuer"] ?? "NEXORA";
-        _audience = configuration["Jwt:Audience"] ?? "NEXORA";
+        _issuer = configuration["Jwt:Issuer"] ?? "SCRIPE";
+        _audience = configuration["Jwt:Audience"] ?? "SCRIPE";
     }
 
     /// <inheritdoc />

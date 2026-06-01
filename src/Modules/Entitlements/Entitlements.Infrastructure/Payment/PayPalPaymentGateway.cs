@@ -102,7 +102,7 @@ public class PayPalPaymentGateway : IPaymentGateway
                 {
                     experience_context = new
                     {
-                        brand_name = "NEXORA",
+                        brand_name = "SCRIPE",
                         landing_page = "LOGIN",
                         user_action = "PAY_NOW",
                         return_url = _settings.SuccessUrl,
@@ -419,7 +419,7 @@ public class PayPalPaymentGateway : IPaymentGateway
             custom_id = request.SubscriptionId.ToString(),
             application_context = new
             {
-                brand_name = "NEXORA",
+                brand_name = "SCRIPE",
                 locale = "en-US",
                 user_action = "SUBSCRIBE_NOW",
                 return_url = !string.IsNullOrEmpty(request.SuccessUrl)
@@ -472,7 +472,7 @@ public class PayPalPaymentGateway : IPaymentGateway
                 {
                     experience_context = new
                     {
-                        brand_name = "NEXORA",
+                        brand_name = "SCRIPE",
                         landing_page = "LOGIN",
                         user_action = "PAY_NOW",
                         return_url = !string.IsNullOrEmpty(request.SuccessUrl)

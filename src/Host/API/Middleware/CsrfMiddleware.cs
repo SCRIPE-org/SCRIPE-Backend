@@ -48,7 +48,7 @@ public class CsrfOptions
 /// - Skips safe methods (GET, HEAD, OPTIONS), unauthenticated requests, and excluded paths
 ///
 /// Why double-submit cookie works:
-/// - An attacker on evil.com cannot read cookies from api.nexora.io (same-origin policy)
+/// - An attacker on evil.com cannot read cookies from api.scripe.com (same-origin policy)
 /// - So the attacker cannot forge the X-CSRF-Token header
 /// - Even with SameSite=None, the cookie is sent by the browser but the attacker
 ///   cannot read it to set the header

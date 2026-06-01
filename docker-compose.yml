@@ -1,5 +1,5 @@
 # ==============================================================================
-# NEXORA Docker Compose — Microservice Mode
+# SCRIPE Docker Compose — Microservice Mode
 # ==============================================================================
 # Usage:
 #   docker compose up -d                    # Start everything
@@ -20,7 +20,7 @@ services:
   # ── Aspire Dashboard (Traces + Metrics + Logs) ──
   aspire-dashboard:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
-    container_name: nexora-aspire-dashboard
+    container_name: scripe-aspire-dashboard
     ports:
       - "18888:18888" # Dashboard UI
       - "4317:18889" # OTLP gRPC (external access for local dev)
@@ -28,7 +28,7 @@ services:
       - DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
       - DASHBOARD__OTLP__PRIMARYAPIKEY=""
     networks:
-      - nexora-network
+      - scripe-network
 
   # ── API Gateway (YARP Reverse Proxy) — Port 5000 ──
   gateway:
@@ -48,7 +48,7 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
-      - Database__ConnectionString=${GATEWAY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=NEXORA;Password=NEXORA;}
+      - Database__ConnectionString=${GATEWAY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=SCRIPE;Password=SCRIPE;}
       
       - ServiceDiscovery__Services__Entitlements=http://entitlements:8080
       - ServiceDiscovery__Services__Compliance=http://compliance:8080
@@ -64,7 +64,7 @@ services:
       aspire-dashboard:
         condition: service_started
     networks:
-      - nexora-network
+      - scripe-network
 
   # ── Identity Module — Port 5001 (uses Oracle) ──
   identity:
@@ -80,7 +80,7 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
-      - Database__ConnectionString=${IDENTITY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=NEXORA;Password=NEXORA;}
+      - Database__ConnectionString=${IDENTITY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=SCRIPE;Password=SCRIPE;}
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -91,7 +91,7 @@ services:
       aspire-dashboard:
         condition: service_started
     networks:
-      - nexora-network
+      - scripe-network
 
 
   # ── Entitlements Module — Port 5004 (uses SQL Server) ──
@@ -115,7 +115,7 @@ services:
       rabbitmq:
         condition: service_healthy
     networks:
-      - nexora-network
+      - scripe-network
 
 
   # ── Compliance Module — Port 5005 (uses SQL Server) ──
@@ -137,7 +137,7 @@ services:
       rabbitmq:
         condition: service_healthy
     networks:
-      - nexora-network
+      - scripe-network
 
 
   # ── Plugins Module — Port 5006 (uses SQL Server) ──
@@ -152,7 +152,7 @@ services:
       - MODULE_NAME=Plugins
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=NEXORA_PLUGINS;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=SCRIPE_PLUGINS;User Id=sa;Password=15987412;TrustServerCertificate=True;
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -163,7 +163,7 @@ services:
       aspire-dashboard:
         condition: service_started
     networks:
-      - nexora-network
+      - scripe-network
 
   # ── Marketplace Module — Port 5007 (uses SQL Server) ──
   marketplace:
@@ -188,7 +188,7 @@ services:
       aspire-dashboard:
         condition: service_started
     networks:
-      - nexora-network
+      - scripe-network
 
   # ── Redis (Cache + Distributed Locking) ──
   redis:
@@ -196,10 +196,10 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - nexora-redis-data:/data
+      - scripe-redis-data:/data
     command: redis-server --save 60 1 --loglevel warning
     networks:
-      - nexora-network
+      - scripe-network
 
   # ── RabbitMQ (Event Bus) ──
   rabbitmq:
@@ -213,7 +213,7 @@ services:
       - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER:-guest}
       - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASS:-guest}
     volumes:
-      - nexora-rabbitmq-data:/var/lib/rabbitmq
+      - scripe-rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: [ "CMD", "rabbitmq-diagnostics", "check_running" ]
       interval: 30s
@@ -221,13 +221,13 @@ services:
       retries: 3
       start_period: 30s
     networks:
-      - nexora-network
+      - scripe-network
 
 volumes:
-  nexora-redis-data:
-  nexora-rabbitmq-data:
+  scripe-redis-data:
+  scripe-rabbitmq-data:
 
 
 networks:
-  nexora-network:
+  scripe-network:
     driver: bridge

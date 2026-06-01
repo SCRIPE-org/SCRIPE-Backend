@@ -9,7 +9,7 @@ namespace Core.Application.Diagnostics;
 /// structured findings to the application logger.
 ///
 /// <para>
-/// Behavior is driven entirely by <see cref="NexoraAstraFlowDiagnosticsOptions"/> bound from
+/// Behavior is driven entirely by <see cref="ScripeAstraFlowDiagnosticsOptions"/> bound from
 /// the <c>AstraFlow:Diagnostics</c> section in <c>appsettings.json</c>.
 /// </para>
 ///
@@ -32,10 +32,10 @@ public static class AstraFlowStartupDiagnostics
     /// <param name="services">The built application's <see cref="IServiceProvider"/>.</param>
     /// <param name="options">Diagnostics options loaded from configuration.</param>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when <paramref name="options"/>.<see cref="NexoraAstraFlowDiagnosticsOptions.ThrowOnErrors"/> is <c>true</c>
+    /// Thrown when <paramref name="options"/>.<see cref="ScripeAstraFlowDiagnosticsOptions.ThrowOnErrors"/> is <c>true</c>
     /// and the report contains one or more Error or Fatal findings.
     /// </exception>
-    public static void RunAndLog(IServiceProvider services, NexoraAstraFlowDiagnosticsOptions options)
+    public static void RunAndLog(IServiceProvider services, ScripeAstraFlowDiagnosticsOptions options)
     {
         var loggerFactory = services.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("AstraFlow.Diagnostics");

@@ -1,5 +1,5 @@
 # ==============================================================================
-# NEXORA Observability Stack (Development)
+# SCRIPE Observability Stack (Development)
 # ==============================================================================
 # Usage:
 #   docker compose -f docker-compose.observability.yml up -d
@@ -15,7 +15,7 @@ services:
   # ── .NET Aspire Dashboard (Traces + Metrics + Logs) ──
   aspire-dashboard:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
-    container_name: nexora-aspire-dashboard
+    container_name: scripe-aspire-dashboard
     ports:
       - "18888:18888" # Dashboard UI
       - "4317:18889" # OTLP gRPC receiver (mapped to standard 4317)
@@ -24,8 +24,8 @@ services:
       - DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
       - DASHBOARD__OTLP__PRIMARYAPIKEY=""
     networks:
-      - nexora-network
+      - scripe-network
 
 networks:
-  nexora-network:
+  scripe-network:
     driver: bridge

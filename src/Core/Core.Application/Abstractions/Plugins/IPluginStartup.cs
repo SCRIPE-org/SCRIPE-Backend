@@ -6,7 +6,7 @@ namespace Core.Application.Abstractions.Plugins;
 
 /// <summary>
 /// Entry point contract for Tier 1 (certified/internal) plugins.
-/// Tier 1 plugins implement this interface to hook into the NEXORA DI container.
+/// Tier 1 plugins implement this interface to hook into the SCRIPE DI container.
 /// </summary>
 public interface IPluginStartup
 {

@@ -199,7 +199,7 @@ Keep inline lambdas when:
 
 ## CLI Integration
 
-The NEXORA CLI automatically generates a search specification when creating modules or features:
+The SCRIPE CLI automatically generates a search specification when creating modules or features:
 
 - **Module:** `EntitySearchSpec.cs` — Searches by `Name` and `Description`
 - **Feature:** `{Entity}SearchSpec.cs` — Searches by the first searchable string property

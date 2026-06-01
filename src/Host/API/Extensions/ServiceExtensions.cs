@@ -21,7 +21,7 @@ public static class ServiceExtensions
                 .Enrich.FromLogContext()
                 .Enrich.WithMachineName()
                 .Enrich.WithEnvironmentName()
-                .Enrich.WithProperty("Application", "NEXORA");
+                .Enrich.WithProperty("Application", "SCRIPE");
 
             // Loki sink — opt-in via configuration
             var lokiUrl = context.Configuration["Loki:Url"];
@@ -31,7 +31,7 @@ public static class ServiceExtensions
                     lokiUrl,
                     labels:
                     [
-                        new LokiLabel { Key = "app", Value = "nexora" },
+                        new LokiLabel { Key = "app", Value = "scripe" },
                         new LokiLabel { Key = "environment", Value = context.HostingEnvironment.EnvironmentName },
                     ],
                     propertiesAsLabels: ["Application", "CorrelationId", "TenantId", "ModuleTag"]

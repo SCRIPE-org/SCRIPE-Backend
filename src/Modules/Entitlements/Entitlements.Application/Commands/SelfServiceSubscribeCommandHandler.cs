@@ -17,7 +17,7 @@ namespace Entitlements.Application.Commands;
 /// Flow:
 ///   1. User → POST /self-subscribe { planName, billingCycle }
 ///   2. This handler creates PendingPayment subscription, returns encrypted ID
-///   3. Simulator passes ID as nexora_user_sub_id metadata to Stripe Checkout
+///   3. Simulator passes ID as scr_user_sub_id metadata to Stripe Checkout
 ///   4. Stripe webhook → ProcessConnectWebhookCommandHandler activates it
 /// </summary>
 public sealed class SelfServiceSubscribeCommandHandler

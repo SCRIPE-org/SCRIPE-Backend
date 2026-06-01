@@ -167,7 +167,7 @@ public sealed class SmtpEmailSender : IEmailSender
                 "Your trial period has ended. Don't worry — your data is safe. Upgrade anytime to restore full access to all features."),
             "trial_reengagement" => BuildTrialTemplate(data, "We miss you!",
                 "It's been a while since your trial ended. We've been adding new features and would love to have you back. Check out what's new!"),
-            _ => ("Notification", $"You have a notification from NEXORA. Reference: {code}"),
+            _ => ("Notification", $"You have a notification from SCRIPE. Reference: {code}"),
         };
     }
 
@@ -227,7 +227,7 @@ public sealed class SmtpEmailSender : IEmailSender
                     <p style="color: #6366f1; font-size: 11px; margin: 0; word-break: break-all;">{paymentUrl}</p>
                 </div>
                 <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">This is an automated payment notification from NEXORA. If you didn't expect this email, please contact your administrator.</p>
+                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">This is an automated payment notification from SCRIPE. If you didn't expect this email, please contact your administrator.</p>
                 </div>
               </div>
             </body>
@@ -275,7 +275,7 @@ public sealed class SmtpEmailSender : IEmailSender
                   <p style="color: #9ca3af; font-size: 13px; text-align: center; margin: 0;">Contact your administrator to upgrade your plan.</p>
                 </div>
                 <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by NEXORA</p>
+                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE</p>
                 </div>
               </div>
             </body>

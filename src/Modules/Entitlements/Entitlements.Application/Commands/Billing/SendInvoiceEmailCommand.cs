@@ -152,7 +152,7 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
                   </div>
                 </div>
                 <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">This is an automated payment notification from NEXORA. Please do not reply to this email.</p>
+                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">This is an automated payment notification from SCRIPE. Please do not reply to this email.</p>
                 </div>
               </div>
             </body>

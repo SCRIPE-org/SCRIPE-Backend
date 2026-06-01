@@ -91,7 +91,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
             // Left: Brand & invoice number
             row.RelativeItem().Column(column =>
             {
-                column.Item().Text("NEXORA").FontSize(24).Bold().FontColor(Colors.White);
+                column.Item().Text("SCRIPE").FontSize(24).Bold().FontColor(Colors.White);
                 column.Item().PaddingTop(2).Text("Billing Engine").FontSize(10).FontColor(BrandAccent);
                 column.Item().PaddingTop(16).Text($"Invoice #{invoice.InvoiceNumber}")
                     .FontSize(16).SemiBold().FontColor(Colors.White);
@@ -291,7 +291,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
         {
             row.RelativeItem().Column(col =>
             {
-                col.Item().Text("NEXORA Billing Engine").FontSize(8).SemiBold().FontColor(BrandPrimary);
+                col.Item().Text("SCRIPE Billing Engine").FontSize(8).SemiBold().FontColor(BrandPrimary);
                 col.Item().PaddingTop(2).Text("This is a system-generated invoice. No signature required.")
                     .FontSize(7).FontColor(TextMuted);
             });

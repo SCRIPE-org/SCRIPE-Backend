@@ -313,7 +313,7 @@ public class OidcServerController : ControllerBase
             claims.Add(new Claim(OpenIddictConstants.Claims.PreferredUsername, username));
         }
 
-        // Add NEXORA custom claims
+        // Add SCRIPE custom claims
         if (isAdmin != null)
             claims.Add(new Claim("admin", isAdmin));
         if (tenantId != null)

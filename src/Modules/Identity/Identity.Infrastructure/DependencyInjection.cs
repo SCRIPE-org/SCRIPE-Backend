@@ -333,8 +333,8 @@ public static class DependencyInjection
                     ValidateAudience = true,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer = configuration["Jwt:Issuer"] ?? configuration["Branding:PlatformName"] ?? "NEXORA",
-                    ValidAudience = configuration["Jwt:Audience"] ?? configuration["Branding:PlatformName"] ?? "NEXORA",
+                    ValidIssuer = configuration["Jwt:Issuer"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
+                    ValidAudience = configuration["Jwt:Audience"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
                     IssuerSigningKey = key,
                     ClockSkew = TimeSpan.Zero,
                 };
@@ -430,7 +430,7 @@ public static class DependencyInjection
                     options.LoginPath = "/oidc/login";
                     options.Cookie.Name = configuration["Branding:CookiePrefix"] is string prefix
                         ? $"{prefix}.oidc.session"
-                        : "nexora.oidc.session";
+                        : "scr.oidc.session";
                     options.Cookie.HttpOnly = true;
                     options.Cookie.SameSite = environment.IsDevelopment()
                         ? SameSiteMode.Lax

@@ -7,10 +7,10 @@ namespace Entitlements.Application.Constants;
 /// Both checkout session creators (Application) and webhook handlers (Application + Infrastructure)
 /// use these keys to ensure producer–consumer parity.
 ///
-/// The key prefix is derived from <see cref="BrandingSettings.MetricsPrefix"/> (defaults to "nexora"),
+/// The key prefix is derived from <see cref="BrandingSettings.MetricsPrefix"/> (defaults to "scripe"),
 /// keeping metadata consistent with the platform identity and rebrandable via appsettings.json.
 ///
-/// Example: prefix "nexora" → "nexora_subscription_id", "nexora_tenant_id", etc.
+/// Example: prefix "scripe" → "scr_subscription_id", "scr_tenant_id", etc.
 /// </summary>
 public static class StripeMetadataKeys
 {

@@ -4,7 +4,7 @@
 
 ## Overview
 
-NEXORA supports two deployment modes — **Monolith** (all modules in one process) and **Microservice** (modules run as independent services). The switch is **one config value**:
+SCRIPE supports two deployment modes — **Monolith** (all modules in one process) and **Microservice** (modules run as independent services). The switch is **one config value**:
 
 ```json
 { "Architecture": { "Mode": "Monolith" } }
@@ -165,7 +165,7 @@ Modules can use their own database provider and connection string:
   "Database": {
     "Provider": "Oracle",
     "ConnectionString": "Data Source=//localhost:1521/XEPDB1;...",
-    "Schema": "NEXORA",
+    "Schema": "SCRIPE",
     "Modules": {
       "Inventory": {
         "Provider": "SqlServer",

@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Development-only data seeder that creates realistic demo data
-/// for showcasing NEXORA to prospects and developers.
+/// for showcasing SCRIPE to prospects and developers.
 ///
 /// Creates:
 /// - Demo tenant hierarchy (3-level: HQ → Regional → Branch)
@@ -57,10 +57,10 @@ public sealed class DemoDataSeeder
         // Demo admins
         var demoAdmins = new[]
         {
-            new { Email = "super@demo.nexora", FirstName = "Sarah", LastName = "Chen", Role = "Super Admin" },
-            new { Email = "regional@demo.nexora", FirstName = "Ahmed", LastName = "Hassan", Role = "Regional Admin" },
-            new { Email = "branch@demo.nexora", FirstName = "Maria", LastName = "Garcia", Role = "Branch Manager" },
-            new { Email = "viewer@demo.nexora", FirstName = "James", LastName = "Wilson", Role = "Read-Only Auditor" },
+            new { Email = "super@demo.scripe", FirstName = "Sarah", LastName = "Chen", Role = "Super Admin" },
+            new { Email = "regional@demo.scripe", FirstName = "Ahmed", LastName = "Hassan", Role = "Regional Admin" },
+            new { Email = "branch@demo.scripe", FirstName = "Maria", LastName = "Garcia", Role = "Branch Manager" },
+            new { Email = "viewer@demo.scripe", FirstName = "James", LastName = "Wilson", Role = "Read-Only Auditor" },
         };
 
         _logger.LogInformation(
@@ -93,7 +93,7 @@ public sealed class DemoDataSeeder
 
         _logger.LogInformation(
             "[DemoData] ✅ Demo data seeding complete. "
-            + "Login as super@demo.nexora (password: Demo123!) to explore."
+            + "Login as super@demo.scripe (password: Demo123!) to explore."
         );
 
         await Task.CompletedTask;

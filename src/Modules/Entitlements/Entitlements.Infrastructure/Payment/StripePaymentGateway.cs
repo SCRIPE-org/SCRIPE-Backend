@@ -356,7 +356,7 @@ public class StripePaymentGateway : IPaymentGateway
             else if (stripeEvent.Data.Object is PaymentIntent paymentIntent)
             {
                 // payment_intent.succeeded / payment_intent.created — Extract PI metadata
-                // This is CRITICAL for Connect destination charges where nexora_user_sub_id
+                // This is CRITICAL for Connect destination charges where scr_user_sub_id
                 // lives in the PaymentIntent metadata set by the simulator.
                 if (paymentIntent.Metadata != null)
                 {

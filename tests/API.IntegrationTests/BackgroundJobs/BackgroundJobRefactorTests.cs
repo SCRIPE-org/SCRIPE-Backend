@@ -115,7 +115,7 @@ public sealed class BackgroundJobRefactorTests
         var configuration = BuildConfiguration(
             "Hangfire",
             databaseProvider: "Oracle",
-            connectionString: "Data Source=//localhost:1521/XEPDB1;User Id=NEXORA;Password=nexora;");
+            connectionString: "Data Source=//localhost:1521/XEPDB1;User Id=SCRIPE;Password=scripe;");
 
         var services = new ServiceCollection();
 
@@ -233,7 +233,7 @@ public sealed class BackgroundJobRefactorTests
         bool legacyUseHangfire = false)
     {
         connectionString ??=
-            "Server=(localdb)\\MSSQLLocalDB;Database=NexoraBackgroundJobTests;Trusted_Connection=True;TrustServerCertificate=True;";
+            "Server=(localdb)\\MSSQLLocalDB;Database=ScripeBackgroundJobTests;Trusted_Connection=True;TrustServerCertificate=True;";
 
         return new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>

@@ -211,7 +211,7 @@ public static class DevSeeder
                 {
                     Id = Guid.NewGuid(),
                     Username = $"sysadmin{i + 1:D3}",
-                    Email = $"sysadmin{i + 1:D3}@nexora-dev.local",
+                    Email = $"sysadmin{i + 1:D3}@scripe-dev.local",
                     FirstName = faker.Name.FirstName(),
                     LastName = faker.Name.LastName(),
                     PhoneNumber = faker.Phone.PhoneNumber("+2##########"),
@@ -1002,7 +1002,7 @@ public static class DevSeeder
             "Tenant settings changed",
             "Permissions modified",
             "System maintenance scheduled",
-            "Welcome to NEXORA",
+            "Welcome to SCRIPE",
             "Security alert",
             "Backup completed",
         };
@@ -1102,7 +1102,7 @@ public static class DevSeeder
                         Id = Guid.NewGuid(),
                         TenantId = tenant.Id,
                         Scope = faker.Random.Bool(0.5f) ? Core.Domain.Enums.WebhookScope.TenantWithChildren : Core.Domain.Enums.WebhookScope.TenantOnly,
-                        Url = $"https://{faker.Internet.DomainName()}/webhooks/nexora",
+                        Url = $"https://{faker.Internet.DomainName()}/webhooks/scripe",
                         Description = $"Integration: {faker.Commerce.ProductName()}",
                         Events = faker.PickRandom(WebhookEvents, faker.Random.Int(1, 4)).ToArray(),
                         Secret = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),

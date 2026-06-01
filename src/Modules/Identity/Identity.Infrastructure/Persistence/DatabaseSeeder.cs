@@ -23,7 +23,7 @@ namespace Identity.Infrastructure.Persistence;
 ///
 /// Module providers (IModulePermissionProvider, IModuleMenuProvider) are
 /// auto-discovered from DI — each module registers its own in DependencyInjection.cs.
-/// The CLI (nexora new-module) generates a provider class for each new module.
+/// The CLI (scripe new-module) generates a provider class for each new module.
 /// </summary>
 public class DatabaseSeeder : IHostedService
 {

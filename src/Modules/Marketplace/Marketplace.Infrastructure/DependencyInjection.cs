@@ -88,7 +88,7 @@ public static class DependencyInjection
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new MarketplaceModuleRegistration());
 
-        // Register module seeder for CLI seed command (nexora db seed)
+        // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, MarketplaceModuleSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)

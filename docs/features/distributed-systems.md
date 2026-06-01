@@ -6,7 +6,7 @@
 
 ## Overview
 
-The distributed systems layer provides 5 foundational components that allow NEXORA to scale from monolith to microservices with **zero code changes** — only configuration toggles in `appsettings.json`.
+The distributed systems layer provides 5 foundational components that allow SCRIPE to scale from monolith to microservices with **zero code changes** — only configuration toggles in `appsettings.json`.
 
 | Component | Monolith (Default) | Distributed |
 |---|---|---|
@@ -568,6 +568,6 @@ services.AddScoped<SagaOrchestrator>();
 
 ## Related Features
 
-- [Architecture Overview](../architecture.md) — NEXORA, DDD, layers
+- [Architecture Overview](../architecture.md) — SCRIPE, DDD, layers
 - [Technical Reference](../TECHNICAL_REFERENCE.md) — Pipeline, tenancy, security
 - [Audit Logging](audit-logging.md) — Events integrated with audit pipeline

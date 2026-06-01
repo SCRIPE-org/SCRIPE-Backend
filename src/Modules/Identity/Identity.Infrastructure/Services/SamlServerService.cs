@@ -171,7 +171,7 @@ public class SamlServerService : ISamlServerService
 
         // Note: For a production IdP, we MUST expose our public X509 certificate in the XML metadata
         // using KeyDescriptor so external Service Providers can verify the assertions we send them.
-        // Due to the varying deployment environments of NEXORA, this requires injecting an IOptions<SecuritySettings>
+        // Due to the varying deployment environments of SCRIPE, this requires injecting an IOptions<SecuritySettings>
         // to load the private/public keypair dynamically.
 
         return new Saml2Metadata(entityDescriptor).CreateMetadata().ToActionResult();

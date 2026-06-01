@@ -49,11 +49,11 @@ public class StripeSettings
     public string ConnectOnboardingRefreshUrl { get; set; } = "http://localhost:3000/entitlements/stripe-connect?status=refresh";
 
     /// <summary>
-    /// Prefix for Stripe metadata keys (e.g. "nexora" → "nexora_tenant_id").
+    /// Prefix for Stripe metadata keys (e.g. "scripe" → "scr_tenant_id").
     /// Must match the prefix used in webhook handlers to ensure producer–consumer parity.
-    /// Defaults to "nexora" — change via appsettings.json for rebranded deployments.
+    /// Defaults to "scripe" — change via appsettings.json for rebranded deployments.
     /// </summary>
-    public string MetadataPrefix { get; set; } = "nexora";
+    public string MetadataPrefix { get; set; } = "scripe";
 
     /// <summary>Whether Stripe Connect is independently enabled (separate from main Stripe billing).</summary>
     public bool ConnectEnabled { get; set; } = true;

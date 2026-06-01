@@ -12,7 +12,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// OAuth Application management — CRUD for third-party apps registered to
-/// authenticate against NEXORA (OIDC Server mode).
+/// authenticate against SCRIPE (OIDC Server mode).
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]

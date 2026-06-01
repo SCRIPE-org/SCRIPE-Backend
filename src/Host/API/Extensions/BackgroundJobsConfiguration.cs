@@ -71,7 +71,7 @@ public static class BackgroundJobsConfiguration
                 new DashboardOptions
                 {
                     Authorization = [new HangfireDashboardAuthorizationFilter()],
-                    DashboardTitle = $"{configuration["Branding:PlatformName"] ?? "NEXORA"} Background Jobs",
+                    DashboardTitle = $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} Background Jobs",
                     DisplayStorageConnectionString = false,
                 });
         }

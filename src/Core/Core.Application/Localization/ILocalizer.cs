@@ -1,7 +1,7 @@
 namespace Core.Application.Localization;
 
 /// <summary>
-/// NEXORA's high-level localization interface.
+/// SCRIPE's high-level localization interface.
 /// Provides a clean, developer-friendly API on top of ASP.NET Core's IStringLocalizer.
 ///
 /// Usage in handlers:

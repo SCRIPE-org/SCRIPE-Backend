@@ -22,7 +22,7 @@ public static class HostConfiguration
         });
 
         // S0.8: Secrets provider chain — override priority: UserSecrets > EnvVars > Secrets.json > appsettings.json
-        var brandingEnvPrefix = builder.Configuration["Branding:EnvironmentPrefix"] ?? "NEXORA_";
+        var brandingEnvPrefix = builder.Configuration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
         builder
             .Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true)
             .AddEnvironmentVariables(brandingEnvPrefix);
@@ -34,9 +34,9 @@ public static class HostConfiguration
         // S0.16: Validate production secrets — crashes at startup if placeholder secrets detected
         builder.ValidateProductionSecrets();
 
-        // Initialize platform diagnostics with branding (must be before AddNexoraObservability)
-        var brandingServiceName = builder.Configuration["Branding:ServiceName"] ?? "NEXORA";
-        var brandingMetricsPrefix = builder.Configuration["Branding:MetricsPrefix"] ?? "nexora";
-        Core.Infrastructure.Observability.NexoraDiagnostics.Initialize(brandingServiceName, brandingMetricsPrefix);
+        // Initialize platform diagnostics with branding (must be before AddScripeObservability)
+        var brandingServiceName = builder.Configuration["Branding:ServiceName"] ?? "SCRIPE";
+        var brandingMetricsPrefix = builder.Configuration["Branding:MetricsPrefix"] ?? "scripe";
+        Core.Infrastructure.Observability.ScripeDiagnostics.Initialize(brandingServiceName, brandingMetricsPrefix);
     }
 }

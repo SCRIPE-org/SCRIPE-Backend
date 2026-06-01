@@ -101,7 +101,7 @@ public class DownloadComplianceReportQueryHandler(
         // MVP: Plain text summary exported as .txt (honest MIME type).
         // Full PDF generation with iText/branding/charts is planned for a future release.
         var text = "═══════════════════════════════════════════════════════\n" +
-                   "  NEXORA — Compliance Report\n" +
+                   "  SCRIPE — Compliance Report\n" +
                    "═══════════════════════════════════════════════════════\n\n" +
                    $"  Report ID:     {report.Id}\n" +
                    $"  Report Type:   {report.ReportType}\n" +

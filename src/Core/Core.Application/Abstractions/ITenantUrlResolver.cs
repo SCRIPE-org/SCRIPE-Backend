@@ -22,21 +22,21 @@ public interface ITenantUrlResolver
 {
     /// <summary>
     /// Gets the frontend base URL for a specific tenant.
-    /// Returns the full scheme + host (e.g., "https://acme.nexora.com").
+    /// Returns the full scheme + host (e.g., "https://acme.scripe.com").
     /// In dev mode, returns "http://localhost:3000".
     /// </summary>
     Task<string> GetFrontendBaseUrlAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
     /// Builds a complete login URL for a tenant.
-    /// In production: "https://acme.nexora.com/login"
+    /// In production: "https://acme.scripe.com/login"
     /// In dev: "http://localhost:3000/login?_tenant=ACME"
     /// </summary>
     Task<string> GetLoginUrlAsync(Guid tenantId, string tenantCode, CancellationToken ct = default);
 
     /// <summary>
     /// Builds a complete URL with path for a tenant.
-    /// In production: "https://acme.nexora.com/{path}"
+    /// In production: "https://acme.scripe.com/{path}"
     /// In dev: "http://localhost:3000/{path}?_tenant=ACME"
     /// </summary>
     Task<string> GetTenantUrlAsync(Guid tenantId, string tenantCode, string path, CancellationToken ct = default);

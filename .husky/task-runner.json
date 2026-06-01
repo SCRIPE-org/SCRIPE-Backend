@@ -4,7 +4,7 @@
       {
          "name": "build-backend",
          "group": "pre-commit",
-         "command": "nexora",
+         "command": "scripe",
          "args": ["build", "backend"]
       }
    ]

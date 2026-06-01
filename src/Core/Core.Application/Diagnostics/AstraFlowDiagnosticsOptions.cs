@@ -4,7 +4,7 @@ namespace Core.Application.Diagnostics;
 /// Configuration options for AstraFlow startup diagnostics.
 /// Loaded from the <c>AstraFlow:Diagnostics</c> section in appsettings.json.
 /// </summary>
-public sealed class NexoraAstraFlowDiagnosticsOptions
+public sealed class ScripeAstraFlowDiagnosticsOptions
 {
     /// <summary>Configuration section path.</summary>
     public const string SectionName = "AstraFlow:Diagnostics";

@@ -1,6 +1,6 @@
-# NEXORA Backend Documentation
+# SCRIPE Backend Documentation
 
-> Comprehensive documentation for the .NET 8 NEXORA Modular Monolith Backend — 18 controllers, ~400 endpoints, multi-database, multi-tenant.
+> Comprehensive documentation for the .NET 8 SCRIPE Modular Monolith Backend — 18 controllers, ~400 endpoints, multi-database, multi-tenant.
 
 ---
 
@@ -24,7 +24,7 @@
 
 | Document | Description | Depth |
 |----------|-------------|-------|
-| [Architecture Overview](architecture.md) | NEXORA, DDD, Clean Architecture layers | Deep |
+| [Architecture Overview](architecture.md) | SCRIPE, DDD, Clean Architecture layers | Deep |
 | [Technical Reference](TECHNICAL_REFERENCE.md) | Security pipeline, tenancy, middleware | Deep |
 | [Deep Internal Analysis](deep-analysis.md) | For architects & senior engineers | Expert |
 | [Authorization System](authorization.md) | Dynamic RBAC, permission flow, guards | Deep |
@@ -89,8 +89,8 @@ Step-by-step guides for extending the platform:
 |---|----------|------------------|-------|
 | 1 | [Add a Module](tutorials/01-add-new-module.md) | Complete new business module | 306 |
 | 2 | [Add an Entity](tutorials/02-add-entity.md) | Domain entities & repositories | 122 |
-| 3 | [Add a Command](tutorials/03-add-command.md) | NEXORA write operations | 167 |
-| 4 | [Add a Query](tutorials/04-add-query.md) | NEXORA read operations | 197 |
+| 3 | [Add a Command](tutorials/03-add-command.md) | SCRIPE write operations | 167 |
+| 4 | [Add a Query](tutorials/04-add-query.md) | SCRIPE read operations | 197 |
 | 5 | [Add a Permission](tutorials/05-add-permission.md) | Dynamic RBAC permissions | 155 |
 | 6 | [Add an API Endpoint](tutorials/06-add-api-endpoint.md) | Controllers & routing | 229 |
 

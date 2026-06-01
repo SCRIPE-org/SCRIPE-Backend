@@ -398,5 +398,5 @@ You've created a complete module with:
 The module follows:
 
 - SOLID principles (one class per file)
-- NEXORA pattern (commands return `Result<T>`)
+- SCRIPE pattern (commands return `Result<T>`)
 - Clean Architecture (dependencies flow inward)

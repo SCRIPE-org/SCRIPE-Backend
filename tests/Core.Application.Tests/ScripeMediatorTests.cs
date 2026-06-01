@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Tests;
 
-public sealed class NexoraMediatorTests
+public sealed class ScripeMediatorTests
 {
     [Fact]
     public async Task Send_WithRegisteredHandler_DispatchesRequest()
@@ -143,7 +143,7 @@ public sealed class NexoraMediatorTests
         {
             options.FailurePolicy = failurePolicy;
         });
-        services.AddAstraFlowMediator(typeof(NexoraMediatorTests));
+        services.AddAstraFlowMediator(typeof(ScripeMediatorTests));
         return services;
     }
 

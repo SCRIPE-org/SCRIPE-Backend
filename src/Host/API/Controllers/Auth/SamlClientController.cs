@@ -100,7 +100,7 @@ public class SamlClientController : ControllerBase
     /// <summary>
     /// Assertion Consumer Service (ACS) Endpoint.
     /// The external IdP posts the XML SAML Assertion here after the user authenticates.
-    /// Analyzes the assertion, links accounts, and issues NEXORA JWT tokens.
+    /// Analyzes the assertion, links accounts, and issues SCRIPE JWT tokens.
     /// </summary>
     [HttpPost("acs/{providerId}")]
     [AllowAnonymous]

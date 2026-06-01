@@ -4,9 +4,9 @@ using Core.Application.Abstractions;
 namespace Core.Application.Security;
 
 /// <summary>
-/// Connects AstraFlow secure ID mapping to the configured NEXORA ID encryption service.
+/// Connects AstraFlow secure ID mapping to the configured SCRIPE ID encryption service.
 /// </summary>
-public sealed class NexoraSecureIdCodec : ISecureIdCodec
+public sealed class ScripeSecureIdCodec : ISecureIdCodec
 {
     private readonly IIdEncryptionService _idEncryption;
 
@@ -14,7 +14,7 @@ public sealed class NexoraSecureIdCodec : ISecureIdCodec
     /// Creates a secure ID codec backed by the application ID encryption service.
     /// </summary>
     /// <param name="idEncryption">The configured ID encryption service.</param>
-    public NexoraSecureIdCodec(IIdEncryptionService idEncryption)
+    public ScripeSecureIdCodec(IIdEncryptionService idEncryption)
     {
         _idEncryption = idEncryption;
     }

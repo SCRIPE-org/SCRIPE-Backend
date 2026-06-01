@@ -2,7 +2,7 @@
 
 ## Overview
 
-Template.NEXORA supports multiple databases with zero code changes. Just update `appsettings.json`.
+Template.SCRIPE supports multiple databases with zero code changes. Just update `appsettings.json`.
 
 ## Configuration
 
@@ -27,7 +27,7 @@ Template.NEXORA supports multiple databases with zero code changes. Just update 
 {
   "Database": {
     "Provider": "SqlServer",
-    "ConnectionString": "Server=.;Database=TemplateNEXORA;Trusted_Connection=True;TrustServerCertificate=True"
+    "ConnectionString": "Server=.;Database=TemplateScripe;Trusted_Connection=True;TrustServerCertificate=True"
   }
 }
 ```
@@ -38,8 +38,8 @@ Template.NEXORA supports multiple databases with zero code changes. Just update 
 {
   "Database": {
     "Provider": "Oracle",
-    "ConnectionString": "Data Source=//localhost:1521/XE;User Id=NEXORA;Password=NEXORA;",
-    "Schema": "NEXORA"
+    "ConnectionString": "Data Source=//localhost:1521/XE;User Id=SCRIPE;Password=SCRIPE;",
+    "Schema": "SCRIPE"
   }
 }
 ```
@@ -50,7 +50,7 @@ Template.NEXORA supports multiple databases with zero code changes. Just update 
 {
   "Database": {
     "Provider": "PostgreSql",
-    "ConnectionString": "Host=localhost;Port=5432;Database=templateNEXORA;Username=postgres;Password=postgres"
+    "ConnectionString": "Host=localhost;Port=5432;Database=templateScripe;Username=postgres;Password=postgres"
   }
 }
 ```

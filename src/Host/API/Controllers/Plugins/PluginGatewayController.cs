@@ -12,7 +12,7 @@ namespace API.Controllers.Plugins;
 /// <summary>
 /// Plugin Gateway API — forwards authenticated HTTP requests to Tier 2 (sandboxed) plugin servers.
 ///
-/// This controller acts as the secure reverse proxy between the NEXORA tenant frontend
+/// This controller acts as the secure reverse proxy between the SCRIPE tenant frontend
 /// and remote Tier 2 plugin endpoints. All forwarded requests are:
 ///   - Authenticated (JWT required)
 ///   - Rate-limited (per-user ASP.NET Core policy)

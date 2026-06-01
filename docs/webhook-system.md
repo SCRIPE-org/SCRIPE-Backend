@@ -2,7 +2,7 @@
 
 > **Version**: 2.0 — February 2026
 > **Scope**: Full-stack webhook infrastructure (Backend C# + Frontend Next.js)
-> **Author**: NEXORA Platform Team
+> **Author**: SCRIPE Platform Team
 
 ---
 
@@ -35,7 +35,7 @@
 
 ## Overview
 
-The NEXORA Webhook System allows tenants and platform administrators to subscribe external endpoints to internal platform events. When an event occurs (e.g., `admin.created`, `tenant.suspended`, `email.failed`), NEXORA delivers a signed HTTP POST to every active subscriber matching that event type **and** scope.
+The SCRIPE Webhook System allows tenants and platform administrators to subscribe external endpoints to internal platform events. When an event occurs (e.g., `admin.created`, `tenant.suspended`, `email.failed`), SCRIPE delivers a signed HTTP POST to every active subscriber matching that event type **and** scope.
 
 ### Key Features
 
@@ -130,7 +130,7 @@ The UI renders scope as a colored badge:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│                         NEXORA Backend                              │
+│                         SCRIPE Backend                              │
 │                                                                     │
 │  ┌──────────────────┐    ┌──────────────────┐    ┌───────────────┐ │
 │  │  Command Handler  │    │  IWebhookService  │    │ HttpClient    │ │
@@ -380,7 +380,7 @@ public sealed record WebhookSubscriptionResponse(
 | `CreateWebhookRequest` | `Url`, `Description`, `Events`, `IncludeChildren` (default false), `MaxRetries` (default 3), `MaxConsecutiveFailures` (default 10) |
 | `UpdateWebhookRequest` | `Url?`, `Description?`, `Events?`, `IncludeChildren?`, `MaxRetries?`, `MaxConsecutiveFailures?` |
 
-### Commands (NEXORA)
+### Commands (SCRIPE)
 
 **File**: `Core.Application/Features/Webhooks/Commands/WebhookCommands.cs`
 
@@ -407,7 +407,7 @@ private static string GetScope(WebhookSubscription sub) =>
 // - Tenant Admin: TenantId = currentUser.TenantId → Tenant or Hierarchy scope
 ```
 
-### Queries (NEXORA)
+### Queries (SCRIPE)
 
 **File**: `Core.Application/Features/Webhooks/Queries/WebhookQueries.cs`
 
@@ -583,7 +583,7 @@ Every webhook delivery is signed using the **Stripe signing pattern**:
 | `X-Webhook-Event` | `admin.created` | Event type string |
 | `X-Webhook-Delivery` | `{guid}` | Unique delivery ID (for idempotency) |
 | `X-Webhook-Id` | `{guid}` | Subscription ID |
-| `User-Agent` | `NEXORA-Webhook/1.0` | Identifies the sender |
+| `User-Agent` | `SCRIPE-Webhook/1.0` | Identifies the sender |
 | `Content-Type` | `application/json` | Payload format |
 
 ### Why This Pattern?
@@ -702,7 +702,7 @@ All available webhook events, defined in `WebhookQueryHandlers.cs`:
 
 ## Frontend — Module Structure
 
-The frontend webhook module follows NEXORA's clean architecture pattern:
+The frontend webhook module follows SCRIPE's clean architecture pattern:
 
 ```
 src/modules/system/webhooks/

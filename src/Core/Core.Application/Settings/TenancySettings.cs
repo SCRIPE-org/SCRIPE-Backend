@@ -5,11 +5,11 @@ namespace Core.Application.Settings;
 /// Bound from appsettings.json "Tenancy" section.
 ///
 /// PlatformDomain: The base domain for auto-generated tenant subdomains.
-///   - e.g. "nexora.com" → tenants get "{code}.nexora.com"
-///   - e.g. "nexora.io"  → tenants get "{code}.nexora.io"
+///   - e.g. "scripe.com" → tenants get "{code}.scripe.com"
+///   - e.g. "scripe.com"  → tenants get "{code}.scripe.com"
 ///
 /// CnameTarget: Where custom domains should point their CNAME record.
-///   - e.g. "app.nexora.com" — this is shown in the DNS instructions UI.
+///   - e.g. "app.scripe.com" — this is shown in the DNS instructions UI.
 /// </summary>
 public sealed class TenancySettings
 {
@@ -17,24 +17,24 @@ public sealed class TenancySettings
 
     /// <summary>
     /// Base domain for auto-generated tenant subdomains.
-    /// Default: "nexora.com" → tenants get "{code}.nexora.com".
-    /// Change this per deployment (e.g. "nexora.io", "myplatform.dev").
+    /// Default: "scripe.com" → tenants get "{code}.scripe.com".
+    /// Change this per deployment (e.g. "scripe.com", "myplatform.dev").
     /// </summary>
-    public string PlatformDomain { get; init; } = "nexora.com";
+    public string PlatformDomain { get; init; } = "scripe.com";
 
     /// <summary>
     /// CNAME target that custom domains should point to.
     /// Shown in the DNS instructions UI.
-    /// Default: "app.nexora.com".
+    /// Default: "app.scripe.com".
     /// </summary>
-    public string CnameTarget { get; init; } = "app.nexora.com";
+    public string CnameTarget { get; init; } = "app.scripe.com";
 
     /// <summary>
     /// DNS TXT record hostname prefix for domain verification.
-    /// e.g. "_nexora-verify" → TXT record: _nexora-verify.{domain}
+    /// e.g. "_scr-verify" → TXT record: _scr-verify.{domain}
     /// Change when rebranding (e.g. "_myapp-verify").
     /// </summary>
-    public string VerificationPrefix { get; init; } = "_nexora-verify";
+    public string VerificationPrefix { get; init; } = "_scr-verify";
 
     /// <summary>
     /// Prefix for verification tokens.

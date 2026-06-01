@@ -5,7 +5,7 @@ namespace Core.Domain.Entities;
 
 /// <summary>
 /// A webhook subscription — defines an external endpoint that receives
-/// HTTP POST events when things happen in NEXORA.
+/// HTTP POST events when things happen in SCRIPE.
 /// Scope: TenantId=null → System (all tenants), TenantId=X → tenant-scoped.
 /// Secured with HMAC-SHA256 signing.
 /// </summary>

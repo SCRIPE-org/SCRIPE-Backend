@@ -16,7 +16,7 @@ namespace Entitlements.Application.EventHandlers;
 /// confirmation email with a PDF receipt to the end user who subscribed.
 ///
 /// IMPORTANT: This email is sent FROM the tenant TO their end user.
-/// The end user does NOT know what NEXORA is — they only know the tenant's brand.
+/// The end user does NOT know what SCRIPE is — they only know the tenant's brand.
 /// All branding (colors, logo, company name) comes from tenant settings.
 /// Links point to the tenant's CLIENT-FACING application, NOT the admin portal.
 ///
@@ -163,7 +163,7 @@ public sealed class UserSubscriptionPaymentEmailHandler
 
     // ════════════════════════════════════════════════════════════════════════════
     //  TENANT-BRANDED CONFIRMATION EMAIL
-    //  - Zero NEXORA references
+    //  - Zero SCRIPE references
     //  - Colors from tenant settings (PrimaryColor / SecondaryColor)
     //  - Logo from tenant settings (LogoUrl)
     //  - Links to tenant's client app (NOT admin portal)
@@ -277,7 +277,7 @@ public sealed class UserSubscriptionPaymentEmailHandler
 
     // ════════════════════════════════════════════════════════════════════════════
     //  TENANT-BRANDED PDF RECEIPT
-    //  - Tenant name as the merchant (NOT NEXORA)
+    //  - Tenant name as the merchant (NOT SCRIPE)
     //  - Tenant logo if available
     //  - Tenant primary color for header/accents
     // ════════════════════════════════════════════════════════════════════════════
@@ -307,7 +307,7 @@ public sealed class UserSubscriptionPaymentEmailHandler
                 {
                     row.RelativeItem().Column(column =>
                     {
-                        // Tenant brand name (not NEXORA)
+                        // Tenant brand name (not SCRIPE)
                         column.Item().Text(brandName).FontSize(22).Bold().FontColor(Colors.White);
                         column.Item().PaddingTop(2).Text("Payment Receipt").FontSize(10).FontColor("#B3FFFFFF");
                         column.Item().PaddingTop(14).Text($"Receipt #{receiptNumber}")

@@ -6,7 +6,7 @@ using Core.Application.Common;
 namespace Identity.Application.Abstractions;
 
 /// <summary>
-/// Service for interacting with external SAML Identity Providers (IdP) when NEXORA acts as a Service Provider (SP).
+/// Service for interacting with external SAML Identity Providers (IdP) when SCRIPE acts as a Service Provider (SP).
 /// Handles creating AuthnRequests and validating incoming SAML2 Assertions.
 /// </summary>
 public interface ISamlClientService

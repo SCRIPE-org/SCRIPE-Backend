@@ -6,11 +6,11 @@ namespace Core.Application.Events;
 /// <summary>
 /// AstraFlow-based domain event publisher.
 /// </summary>
-public class NexoraDomainEventPublisher : IDomainEventPublisher
+public class ScripeDomainEventPublisher : IDomainEventPublisher
 {
     private readonly IPublisher _publisher;
 
-    public NexoraDomainEventPublisher(IPublisher publisher)
+    public ScripeDomainEventPublisher(IPublisher publisher)
     {
         _publisher = publisher;
     }

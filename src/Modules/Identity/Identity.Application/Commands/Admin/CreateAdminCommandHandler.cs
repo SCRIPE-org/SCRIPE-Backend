@@ -338,7 +338,7 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
                         accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
                     }
 
-                    var tenantName = resolvedTenant?.Name ?? "NEXORA Platform";
+                    var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";
                     await _emailSender.SendTemplatedEmailAsync(
                         request.Email.Trim().ToLowerInvariant(),
                         "AccountSetup",

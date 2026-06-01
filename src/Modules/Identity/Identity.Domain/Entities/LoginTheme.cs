@@ -39,7 +39,7 @@ public class LoginTheme : AuditableEntity<Guid>
     public string? LongDescription { get; set; }
 
     /// <summary>
-    /// Theme author name (e.g., "NEXORA Design Team").
+    /// Theme author name (e.g., "SCRIPE Design Team").
     /// </summary>
     [MaxLength(200)]
     public string? AuthorName { get; set; }

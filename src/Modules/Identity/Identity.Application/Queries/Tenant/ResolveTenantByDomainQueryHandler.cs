@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Tenant;
 /// <summary>
 /// Resolves a tenant by domain or code for pre-authentication branding.
 /// Supports two resolution modes:
-///   1. ?domain=acme.nexora.com  — production hostname lookup via TenantDomain entity
+///   1. ?domain=acme.scripe.com  — production hostname lookup via TenantDomain entity
 ///   2. ?code=ACME               — dev/testing code-based lookup (localhost fallback)
 /// Anonymous — no authentication required.
 /// </summary>
@@ -147,7 +147,7 @@ public sealed class ResolveTenantByDomainQueryHandler
 
         return new PublicTenantBrandingDto(
             TenantId: null!,
-            Name: sys?.DefaultCompanyName ?? "NEXORA",
+            Name: sys?.DefaultCompanyName ?? "SCRIPE",
             CompanyName: sys?.DefaultCompanyName,
             LogoUrl: sys?.DefaultLogoUrl,
             FaviconUrl: sys?.DefaultFaviconUrl,

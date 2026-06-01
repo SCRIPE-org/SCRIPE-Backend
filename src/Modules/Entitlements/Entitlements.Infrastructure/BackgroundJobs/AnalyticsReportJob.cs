@@ -95,10 +95,10 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
                 // Send email
                 var cadenceLabel = pref.Cadence.ToString();
-                var email = string.IsNullOrWhiteSpace(pref.Email) ? "admin@nexora.io" : pref.Email;
-                var subject = $"NEXORA {cadenceLabel} Analytics Report — {now:dd MMM yyyy}";
+                var email = string.IsNullOrWhiteSpace(pref.Email) ? "admin@scripe.com" : pref.Email;
+                var subject = $"SCRIPE {cadenceLabel} Analytics Report — {now:dd MMM yyyy}";
                 var body = $"""
-                    <h2>NEXORA {cadenceLabel} Analytics Report</h2>
+                    <h2>SCRIPE {cadenceLabel} Analytics Report</h2>
                     <p>Your scheduled analytics report for {from:dd MMM yyyy} — {to:dd MMM yyyy} is attached.</p>
                     <table style="border-collapse:collapse;margin:16px 0;">
                       <tr><td style="padding:4px 12px;font-weight:bold;">Current MRR</td><td style="padding:4px 12px;">{pref.Currency} {exportData.CurrentMrr:N2}</td></tr>
@@ -109,7 +109,7 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                     """;
 
                 var attachment = new EmailAttachment(
-                    $"nexora-analytics-{now:yyyyMMdd}.pdf",
+                    $"scripe-analytics-{now:yyyyMMdd}.pdf",
                     pdfBytes,
                     "application/pdf");
 

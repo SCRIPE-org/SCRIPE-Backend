@@ -31,7 +31,7 @@ public static class CoreServiceRegistration
         builder.Services.AddSwaggerConfiguration(builder.Configuration);
 
         // OpenTelemetry Observability (tracing, metrics, log correlation)
-        builder.Services.AddNexoraObservability(builder.Configuration);
+        builder.Services.AddScripeObservability(builder.Configuration);
         builder.Services.AddCoreInfrastructure(builder.Configuration);
 
         // Blob Storage Abstraction (Phase 10) — Local, Azure, S3 or MinIO by config

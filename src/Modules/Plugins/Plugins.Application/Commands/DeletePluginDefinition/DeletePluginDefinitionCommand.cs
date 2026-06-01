@@ -7,7 +7,7 @@ namespace Plugins.Application.Commands.DeletePluginDefinition;
 ///
 /// Business Rules:
 ///   - A plugin definition cannot be deleted if it has active installations.
-///   - Uses the NEXORA soft-delete pattern (sets IsDeleted = true, DeletedAt = UtcNow).
+///   - Uses the SCRIPE soft-delete pattern (sets IsDeleted = true, DeletedAt = UtcNow).
 ///   - Platform-admin only — requires "plugins_definition.delete" permission.
 /// </summary>
 public record DeletePluginDefinitionCommand(

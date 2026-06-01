@@ -141,8 +141,8 @@ public static class DependencyInjection
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IImageService, ImageService>();
 
-        // Register NEXORA Localization Engine (JSON-based, replaces .resx)
-        services.AddNexoraLocalization(options =>
+        // Register SCRIPE Localization Engine (JSON-based, replaces .resx)
+        services.AddScripeLocalization(options =>
         {
             options.DefaultCulture = "en";
             options.SupportedCultures = ["en", "ar"];

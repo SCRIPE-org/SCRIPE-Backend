@@ -5,7 +5,7 @@ using Microsoft.Extensions.Localization;
 namespace Core.Infrastructure.Localization;
 
 /// <summary>
-/// NEXORA's high-level localizer implementation.
+/// SCRIPE's high-level localizer implementation.
 /// Wraps IStringLocalizer with a clean, developer-friendly API.
 ///
 /// Usage in handlers:
@@ -14,7 +14,7 @@ namespace Core.Infrastructure.Localization;
 ///   _l.Required("username")  → "Username is required" (en) / "اسم المستخدم مطلوب" (ar)
 ///   _l["quota.exceeded", new { resource = _l.Entity("admin"), current = 5, max = 10 }]
 /// </summary>
-public sealed class NexoraLocalizer : ILocalizer
+public sealed class ScripeLocalizer : ILocalizer
 {
     private readonly IStringLocalizer _shared;
     private readonly IStringLocalizer? _module;
@@ -22,7 +22,7 @@ public sealed class NexoraLocalizer : ILocalizer
     /// <summary>
     /// Create a localizer with shared resources only.
     /// </summary>
-    public NexoraLocalizer(IStringLocalizer shared)
+    public ScripeLocalizer(IStringLocalizer shared)
     {
         _shared = shared;
         _module = null;
@@ -32,7 +32,7 @@ public sealed class NexoraLocalizer : ILocalizer
     /// Create a localizer with module-specific resources and shared fallback.
     /// Module resources are checked first, then shared resources.
     /// </summary>
-    public NexoraLocalizer(IStringLocalizer module, IStringLocalizer shared)
+    public ScripeLocalizer(IStringLocalizer module, IStringLocalizer shared)
     {
         _module = module;
         _shared = shared;

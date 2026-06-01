@@ -43,12 +43,12 @@ public static class LoginThemeSeeder
             // FREE TIER (6 themes)
             // ═══════════════════════════════════════════════════════════
 
-            // #1 — NEXORA Default
+            // #1 — SCRIPE Default
             Build(ref order, now, new ThemeMeta
             {
-                Name = "NEXORA Default", Slug = "nexora-default",
-                Desc = "The official NEXORA login theme — clean, professional, and universally accessible.",
-                LongDesc = "The default NEXORA theme provides a polished, professional login experience with excellent readability and WCAG AA compliance. Features balanced spacing, modern Inter typography, and a refined blue accent palette.",
+                Name = "SCRIPE Default", Slug = "scripe-default",
+                Desc = "The official SCRIPE login theme — clean, professional, and universally accessible.",
+                LongDesc = "The default SCRIPE theme provides a polished, professional login experience with excellent readability and WCAG AA compliance. Features balanced spacing, modern Inter typography, and a refined blue accent palette.",
                 Category = "minimal", Accent = "#3b82f6",
                 Tags = "[\"default\",\"professional\",\"accessible\",\"minimal\"]",
                 IsFree = true, IsFeatured = true,
@@ -1270,7 +1270,7 @@ public static class LoginThemeSeeder
             Slug = m.Slug,
             Description = m.Desc,
             LongDescription = m.LongDesc,
-            AuthorName = "NEXORA Design Team",
+            AuthorName = "SCRIPE Design Team",
             Version = "2.0.0",
             Category = m.Category,
             TargetIndustry = m.Industry,

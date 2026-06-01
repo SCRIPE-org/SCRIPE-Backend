@@ -1,6 +1,6 @@
-# NEXORA
+# SCRIPE
 
-> **.NET 10 Modular Monolith** — NEXORA · DDD · Dynamic RBAC · Multi-Tenant · Multi-Database
+> **.NET 10 Modular Monolith** — SCRIPE · DDD · Dynamic RBAC · Multi-Tenant · Multi-Database
 
 ## 🚀 Quick Start
 
@@ -21,7 +21,7 @@ dotnet run --project src/Host/API/API.csproj
 src/
 ├── Core/                          # Shared Kernel
 │   ├── Core.Domain/              # Base entities, value objects, interfaces
-│   ├── Core.Application/        # NEXORA pipeline, behaviors, authorization
+│   ├── Core.Application/        # SCRIPE pipeline, behaviors, authorization
 │   └── Core.Infrastructure/     # Database providers, services, middleware
 ├── Modules/
 │   └── Identity/                 # Identity & Access Management Module
@@ -36,7 +36,7 @@ src/
 
 | Pattern | Implementation |
 |---------|---------------|
-| **NEXORA** | Commands (write) / Queries (read) via MediatR |
+| **SCRIPE** | Commands (write) / Queries (read) via MediatR |
 | **DDD** | Rich domain entities, value objects, repository pattern |
 | **Result Pattern** | No exceptions for flow control — `Result<T>` everywhere |
 | **Mediator Pipeline** | Validation → Authorization → Audit → Handler |
@@ -78,7 +78,7 @@ src/
 {
   "Database": {
     "Provider": "SqlServer",
-    "ConnectionString": "Server=.;Database=TemplateNEXORA;Trusted_Connection=True;TrustServerCertificate=True"
+    "ConnectionString": "Server=.;Database=TemplateScripe;Trusted_Connection=True;TrustServerCertificate=True"
   }
 }
 ```
@@ -89,7 +89,7 @@ src/
 {
   "Database": {
     "Provider": "Oracle",
-    "ConnectionString": "Data Source=//localhost:1521/XE;User Id=NEXORA;Password=NEXORA;"
+    "ConnectionString": "Data Source=//localhost:1521/XE;User Id=SCRIPE;Password=SCRIPE;"
   }
 }
 ```
@@ -100,7 +100,7 @@ src/
 {
   "Database": {
     "Provider": "PostgreSql",
-    "ConnectionString": "Host=localhost;Database=templateNEXORA;Username=postgres;Password=postgres"
+    "ConnectionString": "Host=localhost;Database=templateScripe;Username=postgres;Password=postgres"
   }
 }
 ```
@@ -314,7 +314,7 @@ src/
 | **API Controllers** | 13 |
 | **Permission Categories** | 9 |
 | **Supported Databases** | 3 (SQL Server, Oracle, PostgreSQL) |
-| **Architecture Patterns** | NEXORA, DDD, Repository, UnitOfWork, Result Pattern, MediatR Pipeline |
+| **Architecture Patterns** | SCRIPE, DDD, Repository, UnitOfWork, Result Pattern, MediatR Pipeline |
 
 ---
 

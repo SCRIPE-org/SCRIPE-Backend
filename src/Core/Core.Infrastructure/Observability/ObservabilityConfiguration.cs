@@ -19,7 +19,7 @@ public static class ObservabilityConfiguration
     /// Register OpenTelemetry tracing and metrics with config-driven exporters.
     /// Automatically detects MODULE_NAME env var for microservice mode.
     /// </summary>
-    public static IServiceCollection AddNexoraObservability(
+    public static IServiceCollection AddScripeObservability(
         this IServiceCollection services,
         IConfiguration configuration
     )
@@ -62,8 +62,8 @@ public static class ObservabilityConfiguration
                 new Dictionary<string, object>
                 {
                     ["deployment.environment"] = environment,
-                    [$"{NexoraDiagnostics.MetricsPrefix}.module"] = string.IsNullOrEmpty(moduleName) ? "Monolith" : moduleName,
-                    [$"{NexoraDiagnostics.MetricsPrefix}.architecture"] = string.IsNullOrEmpty(moduleName)
+                    [$"{ScripeDiagnostics.MetricsPrefix}.module"] = string.IsNullOrEmpty(moduleName) ? "Monolith" : moduleName,
+                    [$"{ScripeDiagnostics.MetricsPrefix}.architecture"] = string.IsNullOrEmpty(moduleName)
                         ? "Monolith"
                         : "Microservice",
                 }
@@ -79,9 +79,9 @@ public static class ObservabilityConfiguration
                     tracing
                         .SetResourceBuilder(resourceBuilder)
                         .SetSampler(new TraceIdRatioBasedSampler(options.TraceSampleRatio))
-                        .AddSource(NexoraDiagnostics.ServiceName)
-                        .AddSource($"{NexoraDiagnostics.ServiceName}.*") // Module-specific sources
-                        .AddSource("NEXORA.Mediator") // TracingBehavior spans
+                        .AddSource(ScripeDiagnostics.ServiceName)
+                        .AddSource($"{ScripeDiagnostics.ServiceName}.*") // Module-specific sources
+                        .AddSource("SCRIPE.Mediator") // TracingBehavior spans
                         .AddAspNetCoreInstrumentation(opts =>
                         {
                             // Filter out noise: health, swagger, hangfire, static files
@@ -133,7 +133,7 @@ public static class ObservabilityConfiguration
                 {
                     metrics
                         .SetResourceBuilder(resourceBuilder)
-                        .AddMeter(NexoraDiagnostics.ServiceName)
+                        .AddMeter(ScripeDiagnostics.ServiceName)
                         .AddAspNetCoreInstrumentation()
                         .AddHttpClientInstrumentation()
                         .AddRuntimeInstrumentation();

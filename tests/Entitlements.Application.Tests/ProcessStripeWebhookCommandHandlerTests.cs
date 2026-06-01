@@ -48,7 +48,7 @@ public class ProcessStripeWebhookCommandHandlerTests
 
     public ProcessStripeWebhookCommandHandlerTests()
     {
-        var brandingOptions = Options.Create(new BrandingSettings { MetricsPrefix = "nexora" });
+        var brandingOptions = Options.Create(new BrandingSettings { MetricsPrefix = "scr" });
         _invoiceRepo.GetNextSequenceNumberAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         _sut = new ProcessStripeWebhookCommandHandler(
@@ -89,7 +89,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         var subscription = new SubscriptionBuilder().PendingPayment().WithAmount(49.99m).Build();
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
         {
-            ["nexora_subscription_id"] = subscription.Id.ToString(),
+            ["scr_subscription_id"] = subscription.Id.ToString(),
             ["stripe_customer_id"] = "cus_test",
             ["stripe_subscription_id"] = "sub_test",
         });
@@ -118,7 +118,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange — transaction already exists (idempotency)
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
         {
-            ["nexora_subscription_id"] = Guid.NewGuid().ToString(),
+            ["scr_subscription_id"] = Guid.NewGuid().ToString(),
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
@@ -156,7 +156,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         var subscription = new SubscriptionBuilder().PendingPayment().Build();
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
         {
-            ["nexora_subscription_id"] = subscription.Id.ToString(),
+            ["scr_subscription_id"] = subscription.Id.ToString(),
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);
@@ -474,7 +474,7 @@ public class ProcessStripeWebhookCommandHandlerTests
         // Arrange — simulate unhandled exception in checkout handler
         var verification = CreateVerification("checkout.session.completed", new Dictionary<string, string>
         {
-            ["nexora_subscription_id"] = Guid.NewGuid().ToString(),
+            ["scr_subscription_id"] = Guid.NewGuid().ToString(),
         });
         _paymentGateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(verification);

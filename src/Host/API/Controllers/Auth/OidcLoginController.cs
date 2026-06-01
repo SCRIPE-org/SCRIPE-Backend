@@ -50,7 +50,7 @@ public class OidcLoginController : ControllerBase
         // (set by the SPA's CookieAuthMiddleware when user logged in)
         var cookieName = HttpContext.RequestServices
             .GetService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings>>()
-            ?.Value.RefreshTokenCookie ?? "nexora_refresh_token";
+            ?.Value.RefreshTokenCookie ?? "scr_refresh_token";
         var refreshTokenValue = Request.Cookies[cookieName];
 
         if (!string.IsNullOrEmpty(refreshTokenValue))

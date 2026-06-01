@@ -4,8 +4,8 @@ using Core.Domain.Abstractions;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// OAuth application registered to authenticate against NEXORA (OIDC Server mode).
-/// Third-party apps register here to use NEXORA as their identity provider.
+/// OAuth application registered to authenticate against SCRIPE (OIDC Server mode).
+/// Third-party apps register here to use SCRIPE as their identity provider.
 /// Syncs to OpenIddict's application store via a domain mapper.
 /// </summary>
 public class OAuthApplication : AuditableEntity<Guid>, ITenantAwareEntity

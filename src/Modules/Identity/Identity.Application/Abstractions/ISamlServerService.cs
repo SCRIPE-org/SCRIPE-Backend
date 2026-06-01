@@ -6,7 +6,7 @@ using Core.Application.Common;
 namespace Identity.Application.Abstractions;
 
 /// <summary>
-/// Service for handling SAML Identity Provider (IdP) flows when NEXORA acts as the IdP for external applications.
+/// Service for handling SAML Identity Provider (IdP) flows when SCRIPE acts as the IdP for external applications.
 /// </summary>
 public interface ISamlServerService
 {
@@ -43,7 +43,7 @@ public interface ISamlServerService
     );
 
     /// <summary>
-    /// Generates the SAML Identity Provider Metadata XML describing NEXORA.
+    /// Generates the SAML Identity Provider Metadata XML describing SCRIPE.
     /// External apps use this endpoint to auto-configure trust.
     /// </summary>
     IActionResult GetMetadata();

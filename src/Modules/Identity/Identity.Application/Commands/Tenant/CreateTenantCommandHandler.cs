@@ -366,7 +366,7 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
             await _quotaService.OnResourceCreatedAsync(resolvedParentId.Value, "subtenant", ct);
 
         // === BUILD ACCOUNT SETUP URL (subdomain-aware: production vs dev) ===
-        // Production: https://acme.nexora.com/setup-account?token=...
+        // Production: https://acme.scripe.com/setup-account?token=...
         // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
         var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
         var accountSetupUrl = await _urlResolver.GetTenantUrlAsync(tenant.Id, tenant.Code, setupPath, ct);

@@ -26,7 +26,7 @@
 
 ## 1. Overview
 
-The Entitlements module implements **edition-based SaaS feature gating** for the NEXORA platform.
+The Entitlements module implements **edition-based SaaS feature gating** for the SCRIPE platform.
 It controls *what* each tenant can do based on their subscribed Edition (plan).
 
 ```

@@ -12,8 +12,8 @@ public class JwtOptions
 {
     public const string SectionName = "Jwt";
     public string Secret { get; set; } = "change-this-to-a-secure-secret-key-min-32-chars";
-    public string Issuer { get; set; } = "NEXORA"; // Overridden from appsettings Jwt:Issuer
-    public string Audience { get; set; } = "NEXORA"; // Overridden from appsettings Jwt:Audience
+    public string Issuer { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Issuer
+    public string Audience { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Audience
     public int ExpiryMinutes { get; set; } = 60;
     public int RefreshExpiryDays { get; set; } = 7;
 }

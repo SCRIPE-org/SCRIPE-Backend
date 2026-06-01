@@ -169,7 +169,7 @@ public sealed class ProcessConnectWebhookCommandHandler
     /// <summary>
     /// payment_intent.succeeded on a Connected Account.
     /// Records a PlatformCommission row using the application_fee_amount from Stripe.
-    /// Then checks metadata for nexora_user_sub_id — if found, activates the UserSubscription.
+    /// Then checks metadata for scr_user_sub_id — if found, activates the UserSubscription.
     /// Idempotent — uses PaymentIntentId to deduplicate.
     /// </summary>
     private async Task<Result> HandlePaymentIntentSucceeded(
@@ -237,8 +237,8 @@ public sealed class ProcessConnectWebhookCommandHandler
             _accountRepo.Update(tracked);
         }
 
-        // ── Tier 2: Activate UserSubscription if metadata contains nexora_user_sub_id ──
-        const string userSubKey = "nexora_user_sub_id";
+        // ── Tier 2: Activate UserSubscription if metadata contains scr_user_sub_id ──
+        const string userSubKey = "scr_user_sub_id";
         if (piEvent.Metadata.TryGetValue(userSubKey, out var userSubIdStr) &&
             !string.IsNullOrWhiteSpace(userSubIdStr))
         {
@@ -250,7 +250,7 @@ public sealed class ProcessConnectWebhookCommandHandler
             if (userSubId == Guid.Empty && !Guid.TryParse(userSubIdStr, out userSubId))
             {
                 _logger.LogWarning(
-                    "Failed to decrypt/parse nexora_user_sub_id '{EncryptedValue}' — skipping activation",
+                    "Failed to decrypt/parse scr_user_sub_id '{EncryptedValue}' — skipping activation",
                     userSubIdStr);
                 userSubId = Guid.Empty;
             }
@@ -266,7 +266,7 @@ public sealed class ProcessConnectWebhookCommandHandler
                     userSub.StartedAt = DateTime.UtcNow;
 
                     // Resolve billing cycle from metadata to set expiry
-                    var billingCycle = piEvent.Metadata.GetValueOrDefault("nexoraBillingCycle", "Monthly");
+                    var billingCycle = piEvent.Metadata.GetValueOrDefault("scripeBillingCycle", "Monthly");
                     userSub.ExpiresAt = billingCycle.ToLowerInvariant() switch
                     {
                         "monthly" => DateTime.UtcNow.AddMonths(1),

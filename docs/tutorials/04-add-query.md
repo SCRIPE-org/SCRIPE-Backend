@@ -1,4 +1,4 @@
-# Add a Query (NEXORA)
+# Add a Query (SCRIPE)
 
 Queries are read operations that don't change state. This tutorial shows how to add a new query.
 

@@ -47,7 +47,7 @@ public sealed class JsonStringLocalizer : IStringLocalizer, IDisposable
         _resourceName = resourceName;
         _options = options;
         _logger = logger;
-        _cachePrefix = Observability.NexoraDiagnostics.MetricsPrefix;
+        _cachePrefix = Observability.ScripeDiagnostics.MetricsPrefix;
     }
 
     public LocalizedString this[string name]

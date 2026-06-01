@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Copy solution file
-COPY ["NEXORA-Backend.sln", "./"]
+COPY ["SCRIPE-Backend.sln", "./"]
 
 # Copy Core projects
 COPY ["src/Core/Core.Domain/Core.Domain.csproj", "src/Core/Core.Domain/"]

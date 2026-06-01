@@ -113,7 +113,7 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity
     // ═══════ Claim Mapping ═══════
 
     /// <summary>
-    /// JSON object mapping external claim names to NEXORA expected names.
+    /// JSON object mapping external claim names to SCRIPE expected names.
     /// Example: {"sub":"oid", "email":"preferred_username", "name":"display_name"}
     /// Null means use standard OIDC claim names.
     /// </summary>

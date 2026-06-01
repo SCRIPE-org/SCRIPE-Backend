@@ -109,7 +109,7 @@ public sealed class InvoicePaidEventHandler
             }
 
             // ── 4. Build login URL (subdomain-aware: production vs dev) ──
-            // Production: https://acme.nexora.com/login
+            // Production: https://acme.scripe.com/login
             // Dev:        http://localhost:3000/login?_tenant=ACME
             var loginUrl = await _urlResolver.GetLoginUrlAsync(@event.TenantId, tenantInfo.Code, ct);
 
@@ -150,7 +150,7 @@ public sealed class InvoicePaidEventHandler
                 ? new[]
                 {
                     new EmailAttachment(
-                        $"NEXORA-Invoice-{@event.InvoiceNumber}.pdf",
+                        $"SCRIPE-Invoice-{@event.InvoiceNumber}.pdf",
                         pdfBytes,
                         "application/pdf")
                 }
@@ -215,7 +215,7 @@ public sealed class InvoicePaidEventHandler
                   <div style="display: inline-block; background: rgba(255,255,255,0.18); backdrop-filter: blur(8px); border-radius: 50%; width: 72px; height: 72px; line-height: 72px; margin: 0 0 20px; font-size: 32px;">
                     🎉
                   </div>
-                  <h1 style="color: #ffffff; font-size: 26px; font-weight: 700; margin: 0 0 8px; letter-spacing: -0.5px;">Welcome to NEXORA!</h1>
+                  <h1 style="color: #ffffff; font-size: 26px; font-weight: 700; margin: 0 0 8px; letter-spacing: -0.5px;">Welcome to SCRIPE!</h1>
                   <p style="color: rgba(255,255,255,0.85); font-size: 15px; margin: 0; font-weight: 400;">Your {{editionName}} subscription is now active</p>
                 </div>
 
@@ -318,7 +318,7 @@ public sealed class InvoicePaidEventHandler
                     Need help? Reply to this email or contact our support team.
                   </p>
                   <p style="color: #9ca3af; font-size: 11px; margin: 0;">
-                    © {{DateTime.UtcNow.Year}} NEXORA. All rights reserved. This is an automated payment confirmation.
+                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved. This is an automated payment confirmation.
                   </p>
                 </div>
 
@@ -402,7 +402,7 @@ public sealed class InvoicePaidEventHandler
                 <!-- Footer -->
                 <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
                   <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                    © {{DateTime.UtcNow.Year}} NEXORA. All rights reserved. This is an automated payment confirmation.
+                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved. This is an automated payment confirmation.
                   </p>
                 </div>
 

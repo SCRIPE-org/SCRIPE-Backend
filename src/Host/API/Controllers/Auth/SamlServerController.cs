@@ -8,7 +8,7 @@ using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
-/// SAML Server endpoints — NEXORA as Identity Provider (IdP).
+/// SAML Server endpoints — SCRIPE as Identity Provider (IdP).
 /// Handles incoming AuthnRequests from external Service Providers (SPs)
 /// and generates signed SAML Assertions asserting identity.
 /// </summary>
@@ -104,7 +104,7 @@ public class SamlServerController : ControllerBase
 
     /// <summary>
     /// SAML Metadata Endpoint.
-    /// External SPs use this XML to automatically configure trust with NEXORA IdP.
+    /// External SPs use this XML to automatically configure trust with SCRIPE IdP.
     /// </summary>
     [HttpGet("metadata")]
     [AllowAnonymous]

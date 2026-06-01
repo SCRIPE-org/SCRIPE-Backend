@@ -16,7 +16,7 @@ public sealed class TfaService : ITfaService
     private const int SecretLength = 20; // 160 bits for TOTP
 
     /// <inheritdoc />
-    public TfaSetupResult GenerateSetupInfo(string email, string issuer = "NEXORA")
+    public TfaSetupResult GenerateSetupInfo(string email, string issuer = "SCRIPE")
     {
         // Generate random secret
         var secretBytes = KeyGeneration.GenerateRandomKey(SecretLength);

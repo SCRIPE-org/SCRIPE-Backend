@@ -8,32 +8,32 @@ namespace Core.Application.Settings;
 public class BrandingSettings
 {
     public const string SectionName = "Branding";
-    /// <summary>Display name of the platform (e.g. "NEXORA", "MyPlatform")</summary>
-    public string PlatformName { get; set; } = "NEXORA";
+    /// <summary>Display name of the platform (e.g. "SCRIPE", "MyPlatform")</summary>
+    public string PlatformName { get; set; } = "SCRIPE";
 
     /// <summary>OpenTelemetry service name, Swagger titles, report headers</summary>
-    public string ServiceName { get; set; } = "NEXORA";
+    public string ServiceName { get; set; } = "SCRIPE";
 
-    /// <summary>Prefix for cookies (e.g. "nexora" → "nexora_refresh_token")</summary>
-    public string CookiePrefix { get; set; } = "nexora";
+    /// <summary>Prefix for cookies (e.g. "scripe" → "scr_refresh_token")</summary>
+    public string CookiePrefix { get; set; } = "scripe";
 
-    /// <summary>Redis/cache instance prefix (e.g. "NEXORA:")</summary>
-    public string CacheInstanceName { get; set; } = "NEXORA:";
+    /// <summary>Redis/cache instance prefix (e.g. "SCRIPE:")</summary>
+    public string CacheInstanceName { get; set; } = "SCRIPE:";
 
-    /// <summary>Environment variable prefix (e.g. "NEXORA_")</summary>
-    public string EnvironmentPrefix { get; set; } = "NEXORA_";
+    /// <summary>Environment variable prefix (e.g. "SCRIPE_")</summary>
+    public string EnvironmentPrefix { get; set; } = "SCRIPE_";
 
-    /// <summary>Prefix for telemetry metric/tag names (e.g. "nexora.http.requests.total")</summary>
-    public string MetricsPrefix { get; set; } = "nexora";
+    /// <summary>Prefix for telemetry metric/tag names (e.g. "scripe.http.requests.total")</summary>
+    public string MetricsPrefix { get; set; } = "scripe";
 
-    /// <summary>Webhook User-Agent header (e.g. "NEXORA-Webhook/1.0")</summary>
-    public string WebhookUserAgent { get; set; } = "NEXORA-Webhook/1.0";
+    /// <summary>Webhook User-Agent header (e.g. "SCRIPE-Webhook/1.0")</summary>
+    public string WebhookUserAgent { get; set; } = "SCRIPE-Webhook/1.0";
 
-    /// <summary>OAuth client ID prefix (e.g. "nexora_")</summary>
-    public string OAuthClientPrefix { get; set; } = "nexora_";
+    /// <summary>OAuth client ID prefix (e.g. "scr_")</summary>
+    public string OAuthClientPrefix { get; set; } = "scr_";
 
     /// <summary>GitHub/contact URL for Swagger</summary>
-    public string ContactUrl { get; set; } = "https://github.com/nexora";
+    public string ContactUrl { get; set; } = "https://github.com/scripe";
 
     // ─── Computed helpers ──────────────────────────────────────────
     public string RefreshTokenCookie => $"{CookiePrefix}_refresh_token";

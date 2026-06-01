@@ -95,7 +95,7 @@ public interface INotificationService
 }
 ```
 
-### NEXORA Commands
+### SCRIPE Commands
 
 | Command | Description |
 |---------|-------------|
@@ -105,7 +105,7 @@ public interface INotificationService
 | `DeleteNotificationCommand` | Delete by ID |
 | `UpdatePreferencesCommand` | Upsert user preferences |
 
-### NEXORA Queries
+### SCRIPE Queries
 
 | Query | Response |
 |-------|----------|

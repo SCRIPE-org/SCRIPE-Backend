@@ -30,7 +30,7 @@ public class PayPalSettings
     public string CancelUrl { get; set; } = "http://localhost:3000/billing/cancel";
 
     /// <summary>PayPal metadata prefix for order/subscription fields.</summary>
-    public string MetadataPrefix { get; set; } = "nexora";
+    public string MetadataPrefix { get; set; } = "scripe";
 
     /// <summary>PayPal API base URL (resolved from UseSandbox).</summary>
     public string BaseUrl => UseSandbox

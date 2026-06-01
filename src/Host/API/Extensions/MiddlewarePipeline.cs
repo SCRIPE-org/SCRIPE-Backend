@@ -63,7 +63,7 @@ public static class MiddlewarePipeline
             // GET /diagnostics/astraflow/md  → Markdown report (human-readable)
             // Controlled by AstraFlow:Diagnostics:EnableDiagnosticsEndpoint in appsettings.json
             var diagnosticsOpts = app.Services
-                .GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Diagnostics.NexoraAstraFlowDiagnosticsOptions>>()
+                .GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Diagnostics.ScripeAstraFlowDiagnosticsOptions>>()
                 .Value;
 
             if (diagnosticsOpts.EnableDiagnosticsEndpoint)

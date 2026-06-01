@@ -22,7 +22,7 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Get assembly for NEXORA mediator registration
+    /// Get assembly for SCRIPE mediator registration
     /// </summary>
     public static Assembly GetAssembly() => typeof(DependencyInjection).Assembly;
 }

@@ -114,7 +114,7 @@ public sealed class IdentityFeatureProvider : IModuleFeatureProvider
 
         // ── OAuth Applications (OIDC Server) ──
         new("Identity.OAuthApps.Enabled", "OAuth Applications", "تطبيقات OAuth",
-            "Enable registering OAuth/OIDC client applications that authenticate via NEXORA", null, "Boolean", "false", "Modules", 154),
+            "Enable registering OAuth/OIDC client applications that authenticate via SCRIPE", null, "Boolean", "false", "Modules", 154),
 
         new("Identity.OAuthApps.MaxPerTenant", "Max OAuth Apps", "الحد الأقصى لتطبيقات OAuth",
             "Maximum OAuth applications per tenant (-1 = unlimited, 0 = none)", null, "Numeric", "0", "Quotas", 155),

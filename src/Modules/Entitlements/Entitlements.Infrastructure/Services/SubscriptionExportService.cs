@@ -89,7 +89,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
 
         // ── Banner (A1:H2 merged, text in A1 = top-left of merge) ──
         ws.Range("A1:H2").Merge();
-        ws.Cell("A1").Value = "NEXORA — Subscription Analytics Report";
+        ws.Cell("A1").Value = "SCRIPE — Subscription Analytics Report";
         ws.Cell("A1").Style.Font.FontSize = 22;
         ws.Cell("A1").Style.Font.Bold = true;
         ws.Cell("A1").Style.Font.FontColor = XLColor.White;
@@ -546,7 +546,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
     {
         var sb = new StringBuilder();
         sb.AppendLine("# ════════════════════════════════════════════════════════════════");
-        sb.AppendLine("#  NEXORA — Subscription Export Report");
+        sb.AppendLine("#  SCRIPE — Subscription Export Report");
         sb.AppendLine("# ════════════════════════════════════════════════════════════════");
         sb.AppendLine($"# Generated:    {data.GeneratedAt:yyyy-MM-dd HH:mm:ss} UTC");
         sb.AppendLine($"# By:           {data.GeneratedBy ?? "System"}");
@@ -740,7 +740,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     .FontColor(Color.FromHex(Primary));
                 row.ConstantItem(220)
                     .AlignRight()
-                    .Text("NEXORA — Subscription Analytics Report")
+                    .Text("SCRIPE — Subscription Analytics Report")
                     .FontSize(7)
                     .FontColor(Colors.Grey.Medium);
             });
@@ -761,7 +761,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                             )
                             .FontSize(6)
                             .FontColor(Colors.Grey.Medium);
-                        t.Span("  |  NEXORA Entitlements Platform — Confidential")
+                        t.Span("  |  SCRIPE Entitlements Platform — Confidential")
                             .FontSize(6)
                             .FontColor(Colors.Grey.Lighten1);
                     });
@@ -1526,7 +1526,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     .Column(col =>
                     {
                         col.Item()
-                            .Text("NEXORA")
+                            .Text("SCRIPE")
                             .Bold()
                             .FontSize(24)
                             .FontColor(Color.FromHex(Primary));
@@ -2003,7 +2003,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             .Row(row =>
             {
                 row.RelativeItem()
-                    .Text("NEXORA Entitlements Platform — This is an auto-generated receipt.")
+                    .Text("SCRIPE Entitlements Platform — This is an auto-generated receipt.")
                     .FontSize(7)
                     .FontColor(Colors.Grey.Medium);
                 row.ConstantItem(100)

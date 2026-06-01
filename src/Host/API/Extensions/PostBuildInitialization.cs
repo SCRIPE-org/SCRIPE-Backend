@@ -38,7 +38,7 @@ public static class PostBuildInitialization
         // Behavior governed by AstraFlow:Diagnostics in appsettings.json.
         // ═══════════════════════════════════════════════════════════
         var diagnosticsOptions = app.Services
-            .GetRequiredService<IOptions<NexoraAstraFlowDiagnosticsOptions>>()
+            .GetRequiredService<IOptions<ScripeAstraFlowDiagnosticsOptions>>()
             .Value;
 
         AstraFlowStartupDiagnostics.RunAndLog(app.Services, diagnosticsOptions);

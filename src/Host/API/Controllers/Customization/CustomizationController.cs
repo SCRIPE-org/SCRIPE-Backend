@@ -52,7 +52,7 @@ public class CustomizationController : ControllerBase
 
     /// <summary>
     /// Resolve a tenant by domain or code for pre-authentication branding.
-    /// Supports: ?domain=acme.nexora.com (production) or ?code=ACME (dev fallback).
+    /// Supports: ?domain=acme.scripe.com (production) or ?code=ACME (dev fallback).
     /// PUBLIC — no authentication required.
     /// </summary>
     [HttpGet("resolve")]
@@ -100,7 +100,7 @@ public class CustomizationController : ControllerBase
             return Ok(
                 new PublicTenantBrandingDto(
                     TenantId: null,
-                    Name: _configuration["Branding:PlatformName"] ?? "NEXORA",
+                    Name: _configuration["Branding:PlatformName"] ?? "SCRIPE",
                     CompanyName: sysSettings?.DefaultCompanyName,
                     LogoUrl: sysSettings?.DefaultLogoUrl,
                     FaviconUrl: sysSettings?.DefaultFaviconUrl,
@@ -313,7 +313,7 @@ public class CustomizationController : ControllerBase
 
     /// <summary>
     /// Reset draft branding to a known baseline.
-    /// Options: Published (revert to live), GlobalDefault (system defaults), FactoryDefault (nexora-default theme).
+    /// Options: Published (revert to live), GlobalDefault (system defaults), FactoryDefault (scripe-default theme).
     /// </summary>
     [HttpPost("my/settings/reset")]
     [PermissionRequired("tenant_settings.update")]

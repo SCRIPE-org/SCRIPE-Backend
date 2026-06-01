@@ -624,7 +624,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
     /// <summary>
     /// payment_intent.succeeded — Stripe confirmed payment intent.
     /// Records the transaction for audit AND activates any PendingPayment
-    /// UserSubscription linked via nexora_user_sub_id metadata.
+    /// UserSubscription linked via scr_user_sub_id metadata.
     ///
     /// IMPORTANT: With Stripe Connect destination charges, payment_intent.succeeded
     /// fires on the PLATFORM account (here), NOT on the connected account.
@@ -690,11 +690,11 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
 
         await _transactionRepo.AddAsync(tx, ct);
 
-        // ── Activate UserSubscription via nexora_user_sub_id metadata ────────
+        // ── Activate UserSubscription via scr_user_sub_id metadata ────────
         // This handles the Stripe Connect self-service checkout flow:
         //   Simulator → self-subscribe (PendingPayment) → Stripe Checkout → payment_intent.succeeded
-        // The nexora_user_sub_id is an AES-encrypted Guid set by the simulator in Stripe metadata.
-        const string userSubKey = "nexora_user_sub_id";
+        // The scr_user_sub_id is an AES-encrypted Guid set by the simulator in Stripe metadata.
+        const string userSubKey = "scr_user_sub_id";
         if (verification.Metadata.TryGetValue(userSubKey, out var userSubIdStr) &&
             !string.IsNullOrWhiteSpace(userSubIdStr))
         {
@@ -704,7 +704,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             if (userSubId == Guid.Empty && !Guid.TryParse(userSubIdStr, out userSubId))
             {
                 _logger.LogWarning(
-                    "Failed to decrypt/parse nexora_user_sub_id '{EncryptedValue}' — skipping activation",
+                    "Failed to decrypt/parse scr_user_sub_id '{EncryptedValue}' — skipping activation",
                     userSubIdStr);
                 userSubId = Guid.Empty;
             }
@@ -720,7 +720,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                         ? paymentIntentId : verification.EventId;
                     userSub.StartedAt = DateTime.UtcNow;
 
-                    var billingCycle = verification.Metadata.GetValueOrDefault("nexoraBillingCycle", "Monthly");
+                    var billingCycle = verification.Metadata.GetValueOrDefault("scripeBillingCycle", "Monthly");
                     userSub.ExpiresAt = billingCycle.ToLowerInvariant() switch
                     {
                         "monthly" => DateTime.UtcNow.AddMonths(1),
@@ -1010,7 +1010,7 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 <!-- Footer -->
                 <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
                   <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                    © {{DateTime.UtcNow.Year}} NEXORA. All rights reserved.
+                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved.
                   </p>
                 </div>
 

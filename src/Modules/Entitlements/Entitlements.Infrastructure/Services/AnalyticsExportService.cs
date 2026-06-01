@@ -74,7 +74,7 @@ public sealed class AnalyticsExportService : IAnalyticsExportService
 
         // Banner
         ws.Range("A1:F2").Merge();
-        ws.Cell("A1").Value = "NEXORA — Revenue Analytics Report";
+        ws.Cell("A1").Value = "SCRIPE — Revenue Analytics Report";
         ws.Cell("A1").Style.Font.FontSize = 22;
         ws.Cell("A1").Style.Font.Bold = true;
         ws.Cell("A1").Style.Font.FontColor = XLColor.White;
@@ -228,7 +228,7 @@ public sealed class AnalyticsExportService : IAnalyticsExportService
     {
         var sb = new StringBuilder();
         sb.AppendLine("# ════════════════════════════════════════════════════════════════");
-        sb.AppendLine("#  NEXORA — Revenue Analytics Export");
+        sb.AppendLine("#  SCRIPE — Revenue Analytics Export");
         sb.AppendLine("# ════════════════════════════════════════════════════════════════");
         sb.AppendLine($"# Generated:    {data.GeneratedAt:yyyy-MM-dd HH:mm:ss} UTC");
         sb.AppendLine($"# By:           {data.GeneratedBy}");
@@ -381,7 +381,7 @@ public sealed class AnalyticsExportService : IAnalyticsExportService
             {
                 t.Span($"Generated {data.GeneratedAt:yyyy-MM-dd HH:mm UTC} by {data.GeneratedBy}")
                     .FontSize(6).FontColor(Colors.Grey.Medium);
-                t.Span("  |  NEXORA Revenue Analytics — Confidential")
+                t.Span("  |  SCRIPE Revenue Analytics — Confidential")
                     .FontSize(6).FontColor(Colors.Grey.Lighten1);
             });
             row.ConstantItem(70).AlignRight().Text(t =>

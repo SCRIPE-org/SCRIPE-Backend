@@ -20,7 +20,7 @@ namespace API.Extensions;
 ///   - "Plugins"       → Plugins module only
 ///   - "Marketplace"   → Marketplace module only
 ///
-/// IMPORTANT: The nexora CLI (new-module / remove-module) auto-wires this file.
+/// IMPORTANT: The scripe CLI (new-module / remove-module) auto-wires this file.
 /// The CLI pattern-matches on:
 ///   1. "using {Module}.Infrastructure;" imports at the top
 ///   2. "if (isMonolith || moduleName.Equals(...)" conditional blocks

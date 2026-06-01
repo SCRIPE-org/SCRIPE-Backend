@@ -9,7 +9,7 @@ namespace Plugins.Application.Commands.DeletePluginDefinition;
 ///
 /// Business Rules:
 ///   - Cannot delete a definition with active installations (prevents orphan installs).
-///   - Uses the NEXORA soft-delete convention: entities are never hard-deleted.
+///   - Uses the SCRIPE soft-delete convention: entities are never hard-deleted.
 ///   - The global query filter automatically excludes soft-deleted definitions from catalog queries.
 /// </summary>
 public sealed class DeletePluginDefinitionCommandHandler(

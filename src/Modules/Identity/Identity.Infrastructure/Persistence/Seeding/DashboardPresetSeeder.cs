@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// These are system presets (IsSystem = true) — cannot be deleted by admins.
 ///
 /// IMPORTANT: The ThemeDataJson shape MUST match the Settings interface in
-/// NEXORA-Frontend/src/core/providers/settings-provider.tsx exactly.
+/// SCRIPE-Frontend/src/core/providers/settings-provider.tsx exactly.
 /// It is a FLAT key-value object — NOT nested.
 /// </summary>
 public static class DashboardPresetSeeder
@@ -43,12 +43,12 @@ public static class DashboardPresetSeeder
         return new List<DashboardPreset>
         {
             // ═══════════════════════════════════════════════════════════
-            // #1 — NEXORA Default (mirrors defaultSettings in settings-provider.tsx)
+            // #1 — SCRIPE Default (mirrors defaultSettings in settings-provider.tsx)
             // ═══════════════════════════════════════════════════════════
             Create(ref order, now,
-                name: "NEXORA Default",
-                slug: "nexora-default",
-                description: "The official NEXORA default dashboard — clean navigation layout with balanced blue tones and professional styling.",
+                name: "SCRIPE Default",
+                slug: "scripe-default",
+                description: "The official SCRIPE default dashboard — clean navigation layout with balanced blue tones and professional styling.",
                 category: "minimal",
                 accent: "#3b82f6",
                 tags: """["default","professional","blue","minimal"]""",

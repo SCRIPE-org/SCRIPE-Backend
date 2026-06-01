@@ -17,8 +17,8 @@ public static class SwaggerExtensions
     )
     {
         var groupByModule = configuration.GetValue<bool>("Swagger:GroupByModule");
-        var brandName = configuration["Branding:PlatformName"] ?? "NEXORA";
-        var contactUrl = configuration["Branding:ContactUrl"] ?? "https://github.com/nexora";
+        var brandName = configuration["Branding:PlatformName"] ?? "SCRIPE";
+        var contactUrl = configuration["Branding:ContactUrl"] ?? "https://github.com/scripe";
 
         services.AddSwaggerGen(c =>
         {
@@ -206,7 +206,7 @@ public static class SwaggerExtensions
             }
             else
             {
-                c.SwaggerEndpoint("/swagger/v1/swagger.json", $"{configuration["Branding:PlatformName"] ?? "NEXORA"} API v1");
+                c.SwaggerEndpoint("/swagger/v1/swagger.json", $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} API v1");
             }
 
             c.RoutePrefix = string.Empty; // Serve Swagger at root

@@ -10,7 +10,7 @@ namespace Core.Infrastructure.Events;
 /// Default for monolith mode — zero external dependencies.
 /// <para>
 /// Integration events are wrapped in <see cref="IntegrationEventNotification{TEvent}"/>
-/// and published as NEXORA notifications, so any <c>INotificationHandler&lt;IntegrationEventNotification&lt;TEvent&gt;&gt;</c>
+/// and published as SCRIPE notifications, so any <c>INotificationHandler&lt;IntegrationEventNotification&lt;TEvent&gt;&gt;</c>
 /// in any module will receive them.
 /// </para>
 /// </summary>

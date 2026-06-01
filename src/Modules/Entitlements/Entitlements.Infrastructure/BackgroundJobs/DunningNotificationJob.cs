@@ -218,7 +218,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
                 <!-- Footer -->
                 <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
                   <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                    © {{DateTime.UtcNow.Year}} NEXORA. All rights reserved.
+                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved.
                   </p>
                 </div>
 
@@ -290,7 +290,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
                 <!-- Footer -->
                 <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
                   <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                    © {{DateTime.UtcNow.Year}} NEXORA. All rights reserved.
+                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved.
                   </p>
                 </div>
 

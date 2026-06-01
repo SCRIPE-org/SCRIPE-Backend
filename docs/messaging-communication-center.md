@@ -21,7 +21,7 @@ graph TB
         NC[NotificationsController<br/>Pure MediatR]
     end
 
-    subgraph "Application Layer (NEXORA)"
+    subgraph "Application Layer (SCRIPE)"
         CMD[Commands<br/>SendManualEmail, SendBulk, etc.]
         QRY[Queries<br/>GetSentEmails, Statistics, etc.]
     end

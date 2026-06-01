@@ -2,7 +2,7 @@ using API.Extensions;
 using Serilog;
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// NEXORA Platform — Application Entry Point
+// SCRIPE Platform — Application Entry Point
 //
 // This file is intentionally minimal. All configuration is extracted into
 // dedicated extension files in the Extensions/ directory:

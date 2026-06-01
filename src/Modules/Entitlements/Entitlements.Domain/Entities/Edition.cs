@@ -4,7 +4,7 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// A named plan that bundles feature values (e.g. "Basic", "Pro", "Enterprise Reseller").
-/// System editions are created by NEXORA admins. Retail editions are created by reseller tenants.
+/// System editions are created by SCRIPE admins. Retail editions are created by reseller tenants.
 /// </summary>
 public class Edition : AuditableEntity<Guid>
 {

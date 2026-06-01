@@ -61,8 +61,8 @@ public sealed class ResetBrandingToDefaultCommandHandler
                 break;
 
             case ResetType.FactoryDefault:
-                // Load the factory default theme (nexora-default slug)
-                var defaultTheme = await _themeRepo.GetBySlugAsync("nexora-default", ct);
+                // Load the factory default theme (scripe-default slug)
+                var defaultTheme = await _themeRepo.GetBySlugAsync("scripe-default", ct);
                 sys.DraftBrandingJson = defaultTheme?.ThemeDataJson;
                 break;
 
@@ -106,7 +106,7 @@ public sealed class ResetBrandingToDefaultCommandHandler
 
             case ResetType.FactoryDefault:
                 // Load factory theme
-                var defaultTheme = await _themeRepo.GetBySlugAsync("nexora-default", ct);
+                var defaultTheme = await _themeRepo.GetBySlugAsync("scripe-default", ct);
                 settings.DraftBrandingJson = defaultTheme?.ThemeDataJson;
                 settings.DraftAuthPagesBrandingJson = null;
                 break;

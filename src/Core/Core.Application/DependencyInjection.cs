@@ -33,13 +33,13 @@ public static class ApplicationServiceExtensions
         {
             services.Configure<MappingOptions>(
                 configuration.GetSection(MappingOptions.SectionName));
-            services.Configure<NexoraAstraFlowDiagnosticsOptions>(
-                configuration.GetSection(NexoraAstraFlowDiagnosticsOptions.SectionName));
+            services.Configure<ScripeAstraFlowDiagnosticsOptions>(
+                configuration.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName));
         }
         else
         {
             services.AddOptions<MappingOptions>();
-            services.AddOptions<NexoraAstraFlowDiagnosticsOptions>();
+            services.AddOptions<ScripeAstraFlowDiagnosticsOptions>();
         }
 
         // ── AstraFlow Mediator ─────────────────────────────────────────────────
@@ -68,13 +68,13 @@ public static class ApplicationServiceExtensions
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         // ── AstraFlow Object Mapping + Secure ID Codec ─────────────────────────
-        services.AddScoped<ISecureIdCodec, NexoraSecureIdCodec>();
+        services.AddScoped<ISecureIdCodec, ScripeSecureIdCodec>();
         services.AddAstraFlowMapper(handlerAssemblyMarkerTypes);
 
         // ── AstraFlow Diagnostics ──────────────────────────────────────────────
         var diagnosticsOptions = configuration
-            ?.GetSection(NexoraAstraFlowDiagnosticsOptions.SectionName)
-            .Get<NexoraAstraFlowDiagnosticsOptions>() ?? new NexoraAstraFlowDiagnosticsOptions();
+            ?.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
+            .Get<ScripeAstraFlowDiagnosticsOptions>() ?? new ScripeAstraFlowDiagnosticsOptions();
 
         services.AddAstraFlowDiagnostics(opts =>
         {
@@ -92,7 +92,7 @@ public static class ApplicationServiceExtensions
         services.AddSingleton<IWebhookEventCatalog, CoreWebhookEventCatalog>();
 
         // ── Domain Event Publisher ─────────────────────────────────────────────
-        services.AddScoped<Events.IDomainEventPublisher, Events.NexoraDomainEventPublisher>();
+        services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
 
         // ── Memory Cache ───────────────────────────────────────────────────────
         services.AddMemoryCache();
