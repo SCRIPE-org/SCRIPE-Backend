@@ -39,18 +39,18 @@ public sealed class DeleteWebhookSubscriptionCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(DeleteWebhookSubscriptionCommand request, CancellationToken ct)
+    public async Task<Result> Handle(DeleteWebhookSubscriptionCommand request, CancellationToken cancellationToken)
     {
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null)
             return Result.Failure(new Error("Webhook.InvalidId", "Invalid webhook ID."));
 
-        var sub = await _repo.GetByIdAsync(id.Value, ct);
+        var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
 
-        await _repo.DeleteAsync(sub, ct);
-        await _uow.SaveChangesAsync(ct);
+        await _repo.DeleteAsync(sub, cancellationToken);
+        await _uow.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
 }

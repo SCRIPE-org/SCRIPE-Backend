@@ -29,13 +29,13 @@ public sealed class MarkAsReadCommandHandler : IRequestHandler<MarkAsReadCommand
         _l = localizer;
     }
 
-    public async Task<Result> Handle(MarkAsReadCommand request, CancellationToken ct)
+    public async Task<Result> Handle(MarkAsReadCommand request, CancellationToken cancellationToken)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.NotificationId);
         if (decryptedId is null)
             return Result.Failure(new Error("Notification.InvalidId", "Invalid notification ID."));
 
-        var success = await _repo.MarkAsReadAsync(decryptedId.Value, request.UserId, ct);
+        var success = await _repo.MarkAsReadAsync(decryptedId.Value, request.UserId, cancellationToken);
         return success
             ? Result.Success()
             : Result.Failure(new Error("Notification.NotFound", _l.NotFound("notification")));

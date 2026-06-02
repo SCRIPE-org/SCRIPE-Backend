@@ -36,7 +36,7 @@ public sealed class GetWebhookSubscriptionByIdQueryHandler
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
         GetWebhookSubscriptionByIdQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var id = _idEncryption.TryDecrypt(request.Id);
@@ -45,7 +45,7 @@ public sealed class GetWebhookSubscriptionByIdQueryHandler
                 new Error("Webhook.InvalidId", "Invalid webhook ID.")
             );
 
-        var sub = await _repo.GetByIdAsync(id.Value, ct);
+        var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
         if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookSubscriptionResponse>(
                 new Error("Webhook.NotFound", _l.NotFound("webhook"))

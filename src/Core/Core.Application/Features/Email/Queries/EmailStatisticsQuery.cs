@@ -43,10 +43,10 @@ public sealed class GetEmailStatisticsQueryHandler
 
     public async Task<Result<EmailStatisticsResponse>> Handle(
         GetEmailStatisticsQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
-        var counts = await _repo.GetStatisticsAsync(ct);
+        var counts = await _repo.GetStatisticsAsync(cancellationToken);
 
         return new EmailStatisticsResponse(
             TotalSent: counts.GetValueOrDefault("Sent"),

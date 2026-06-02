@@ -1,4 +1,4 @@
-# Entitlements Module — Architecture Reference
+﻿# Entitlements Module — Architecture Reference
 
 > **Last updated**: 2026-03-06  
 > **Status**: Production-ready (Phases 1-4 complete)  
@@ -41,7 +41,7 @@ It controls *what* each tenant can do based on their subscribed Edition (plan).
 │   (per-tenant custom deals)                                    │
 │                                                                 │
 │   Resolution: Override → Edition → Default                     │
-│   Enforcement: FeatureCheckBehavior (MediatR pipeline)         │
+│   Enforcement: FeatureCheckBehavior (AstraFlow pipeline)         │
 │   + TenantQuotaService (dual-source)                           │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -368,7 +368,7 @@ AssignEdition/ChangeEdition → extract enabled modules →
 | Identity NEVER references Entitlements | Creates circular dependency |
 | Entitlements NEVER writes to Identity tables directly | Uses Core interfaces |
 | Tenant entity has NO EditionId field | TenantSubscription owns the mapping |
-| Feature checks run as MediatR pipeline behavior | Not embedded in Identity handlers |
+| Feature checks run as AstraFlow pipeline behavior | Not embedded in Identity handlers |
 
 ### Core Interfaces
 

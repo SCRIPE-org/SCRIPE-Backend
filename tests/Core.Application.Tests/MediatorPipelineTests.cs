@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Core.Application.Tests;
 
 /// <summary>
-/// Tests for SCRIPE's MediatR pipeline extensions:
+/// Tests for SCRIPE's AstraFlow pipeline extensions:
 /// pre-processors, post-processors, and notification publish strategy.
 ///
 /// These are SCRIPE feature tests that verify the mediator pipeline behaves

@@ -36,12 +36,12 @@ public sealed class BulkToggleWebhooksCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(BulkToggleWebhooksCommand request, CancellationToken ct)
+    public async Task<Result> Handle(BulkToggleWebhooksCommand request, CancellationToken cancellationToken)
     {
         // Scope: Super Admin toggles all, Tenant Admin toggles only their tenant
         Guid? scopeTenantId = _currentUser.IsSystemProtectedAdmin ? null : _currentUser.TenantId;
 
-        var subscriptions = await _repo.GetAllByTenantAsync(scopeTenantId, ct);
+        var subscriptions = await _repo.GetAllByTenantAsync(scopeTenantId, cancellationToken);
 
         foreach (var sub in subscriptions)
         {
@@ -51,10 +51,10 @@ public sealed class BulkToggleWebhooksCommandHandler
                 sub.ConsecutiveFailures = 0;
                 sub.LastDeliveryStatus = null;
             }
-            await _repo.UpdateAsync(sub, ct);
+            await _repo.UpdateAsync(sub, cancellationToken);
         }
 
-        await _uow.SaveChangesAsync(ct);
+        await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Bulk toggled {Count} webhooks to {Status} (scope: {Scope})",

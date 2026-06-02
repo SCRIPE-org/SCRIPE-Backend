@@ -9,28 +9,29 @@ public interface IAnalyticsSnapshotRepository
 {
     /// <summary>Get snapshots for a specific tenant within a date range.</summary>
     Task<IReadOnlyList<AnalyticsSnapshot>> GetByTenantAsync(
-        Guid tenantId, DateTime from, DateTime to, CancellationToken ct = default);
+        Guid tenantId, DateTime from, DateTime endDate, CancellationToken cancellationToken = default);
 
     /// <summary>Get platform-wide aggregate snapshots (TenantId = Guid.Empty).</summary>
     Task<IReadOnlyList<AnalyticsSnapshot>> GetPlatformAggregatesAsync(
-        DateTime from, DateTime to, CancellationToken ct = default);
+        DateTime from, DateTime endDate, CancellationToken cancellationToken = default);
 
     /// <summary>Get the latest snapshot for a tenant (most recent month).</summary>
+    /// <summary>Get the latest snapshot for a tenant (most recent month).</summary>
     Task<AnalyticsSnapshot?> GetLatestForTenantAsync(
-        Guid tenantId, CancellationToken ct = default);
+        Guid tenantId, CancellationToken cancellationToken = default);
 
     /// <summary>Upsert a snapshot (insert or update by TenantId + Month).</summary>
-    Task UpsertAsync(AnalyticsSnapshot snapshot, CancellationToken ct = default);
+    Task UpsertAsync(AnalyticsSnapshot snapshot, CancellationToken cancellationToken = default);
 
     /// <summary>Batch upsert multiple snapshots in a single transaction.</summary>
-    Task UpsertBatchAsync(IEnumerable<AnalyticsSnapshot> snapshots, CancellationToken ct = default);
+    Task UpsertBatchAsync(IEnumerable<AnalyticsSnapshot> snapshots, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Get cohort data: all snapshots grouped by tenant's first subscription month.
     /// Used for retention cohort analysis.
     /// </summary>
     Task<IReadOnlyList<AnalyticsSnapshot>> GetCohortDataAsync(
-        DateTime cohortStart, DateTime cohortEnd, CancellationToken ct = default);
+        DateTime cohortStart, DateTime cohortEnd, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Get all tenant snapshots for the latest computed month (for health score dashboard).
@@ -39,11 +40,11 @@ public interface IAnalyticsSnapshotRepository
     Task<(IReadOnlyList<AnalyticsSnapshot> Items, int TotalCount)> GetLatestSnapshotsPagedAsync(
         int page, int pageSize, string? sortBy, bool sortDesc,
         decimal? minHealthScore, decimal? maxHealthScore,
-        CancellationToken ct = default);
+        CancellationToken cancellationToken = default);
 
     /// <summary>Get all distinct tenant IDs that have snapshots.</summary>
-    Task<IReadOnlyList<Guid>> GetTrackedTenantIdsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetTrackedTenantIdsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Delete snapshots older than a given date (retention policy).</summary>
-    Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct = default);
+    Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 }

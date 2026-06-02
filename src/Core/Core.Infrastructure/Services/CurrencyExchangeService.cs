@@ -11,7 +11,7 @@ namespace Core.Infrastructure.Services;
 /// Real-time currency exchange service using ExchangeRate-API (free, no API key required).
 /// https://open.er-api.com/ — Supports 160+ currencies including EGP, SAR, AED.
 /// Updates daily with real market rates. Caches until next API update time.
-/// Falls back to hardcoded rates if API is completely unreachable.
+/// Falls back toCurrency hardcoded rates if API is completely unreachable.
 /// </summary>
 public class CurrencyExchangeService : ICurrencyExchangeService
 {
@@ -55,21 +55,21 @@ public class CurrencyExchangeService : ICurrencyExchangeService
         _logger = logger;
     }
 
-    public async Task<decimal> GetExchangeRateAsync(Currency from, Currency to)
+    public async Task<decimal> GetExchangeRateAsync(Currency from, Currency toCurrency)
     {
-        if (from == to)
+        if (from == toCurrency)
             return 1.0m;
 
         var rates = await GetAllRatesAsync(from);
-        return rates.TryGetValue(to, out var rate) ? rate : 1.0m;
+        return rates.TryGetValue(toCurrency, out var rate) ? rate : 1.0m;
     }
 
-    public async Task<decimal> ConvertAsync(decimal amount, Currency from, Currency to)
+    public async Task<decimal> ConvertAsync(decimal amount, Currency from, Currency toCurrency)
     {
-        if (amount == 0 || from == to)
+        if (amount == 0 || from == toCurrency)
             return amount;
 
-        var rate = await GetExchangeRateAsync(from, to);
+        var rate = await GetExchangeRateAsync(from, toCurrency);
         return Math.Round(amount * rate, 2);
     }
 
@@ -192,7 +192,7 @@ public class CurrencyExchangeService : ICurrencyExchangeService
         {
             _logger.LogWarning(
                 ex,
-                "Failed to fetch exchange rates from ExchangeRate-API. Using fallback rates."
+                "Failed toCurrency fetch exchange rates from ExchangeRate-API. Using fallback rates."
             );
         }
 

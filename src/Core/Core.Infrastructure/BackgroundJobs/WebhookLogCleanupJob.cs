@@ -1,3 +1,4 @@
+
 using Core.Domain.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,7 +9,7 @@ namespace Core.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Background job that cleans up old webhook delivery logs.
 /// </summary>
-public sealed class WebhookLogCleanupJob : RecurringJobBase
+public sealed partial class WebhookLogCleanupJob : RecurringJobBase
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IConfiguration _configuration;
@@ -39,12 +40,7 @@ public sealed class WebhookLogCleanupJob : RecurringJobBase
 
         var cutoffDate = DateTime.UtcNow.AddDays(-RetentionDays);
 
-        Logger.LogInformation(
-            "[{JobId}] Cleaning up webhook delivery logs older than {Cutoff} (RetentionDays={Days})",
-            JobId,
-            cutoffDate,
-            RetentionDays
-        );
+        LogStartingCleanup(Logger, JobId, cutoffDate, RetentionDays);
 
         var totalDeleted = 0;
         int batchDeleted;
@@ -56,16 +52,24 @@ public sealed class WebhookLogCleanupJob : RecurringJobBase
 
             if (batchDeleted > 0)
             {
-                Logger.LogDebug("[{JobId}] Deleted batch of {Count} logs", JobId, batchDeleted);
+                LogBatchDeleted(Logger, JobId, batchDeleted);
             }
         }
         while (batchDeleted == BatchSize);
 
-        Logger.LogInformation(
-            "[{JobId}] Cleanup complete: {Total} logs deleted (retention: {Days} days)",
-            JobId,
-            totalDeleted,
-            RetentionDays
-        );
+        LogCleanupComplete(Logger, JobId, totalDeleted, RetentionDays);
     }
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Cleaning up webhook delivery logs older than {Cutoff} (RetentionDays={Days})")]
+    private static partial void LogStartingCleanup(ILogger logger, string jobId, DateTime cutoff, int days);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[{JobId}] Deleted batch of {Count} logs")]
+    private static partial void LogBatchDeleted(ILogger logger, string jobId, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Cleanup complete: {Total} logs deleted (retention: {Days} days)")]
+    private static partial void LogCleanupComplete(ILogger logger, string jobId, int total, int days);
+
+    #endregion
 }

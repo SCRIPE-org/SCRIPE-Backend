@@ -1,4 +1,4 @@
-# 📘 Technical Reference & Architecture Guide
+﻿# 📘 Technical Reference & Architecture Guide
 
 > **Deep Dive into Security, Multi-Tenancy, and RBAC Architecture**
 > _Last Updated: 2026-02-14_
@@ -210,7 +210,7 @@ See [Subscription Management](features/subscription-management.md) for full deta
 
 | Source | What It Captures |
 |--------|-----------------|
-| `AuditBehavior` (MediatR) | Every command: name, params, who, result |
+| `AuditBehavior` (AstraFlow) | Every command: name, params, who, result |
 | `AuditableEntityInterceptor` (EF Core) | Entity create/update/delete with old/new value diffs |
 | `IAuditService` (Manual) | Login attempts, security events, custom events |
 | `RequestLoggingMiddleware` | Every HTTP request: method, path, status, timing, IP |

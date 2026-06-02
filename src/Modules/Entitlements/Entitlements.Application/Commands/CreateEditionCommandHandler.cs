@@ -227,7 +227,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         {
             FeatureValueType.Boolean => "false",
             FeatureValueType.Numeric => "0",
-            FeatureValueType.String => " ",
+            FeatureValueType.Text => " ",
             _ => "false",
         };
 }

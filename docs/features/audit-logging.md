@@ -1,4 +1,4 @@
-# Audit Logging
+﻿# Audit Logging
 
 > Full audit pipeline with entity change tracking, search/filter, and export.
 
@@ -15,7 +15,7 @@ The audit system captures every significant action in the application — API re
 ```mermaid
 flowchart TB
     subgraph "Audit Sources"
-        AuditBehavior["AuditBehavior<br/>(MediatR Pipeline)"]
+        AuditBehavior["AuditBehavior<br/>(AstraFlow Pipeline)"]
         EntityInterceptor["AuditableEntityInterceptor<br/>(EF Core SaveChanges)"]
         ManualLog["IAuditService<br/>(Manual logging)"]
         RequestLog["RequestLoggingMiddleware<br/>(HTTP requests)"]
@@ -52,7 +52,7 @@ flowchart TB
 
 ## Audit Pipeline Components
 
-### 1. AuditBehavior (MediatR Pipeline)
+### 1. AuditBehavior (AstraFlow Pipeline)
 
 Wraps every command handler to capture:
 - **Who**: Admin ID from JWT

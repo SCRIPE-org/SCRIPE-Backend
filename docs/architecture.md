@@ -1,4 +1,4 @@
-# Architecture Overview
+﻿# Architecture Overview
 
 ## Modular Monolith
 
@@ -44,7 +44,7 @@ Host → Module.Infrastructure → Module.Application → Module.Domain
 ### Commands (Write Operations)
 
 ```
-Controller → MediatR → [Pipeline Behaviors] → CommandHandler → Repository → Database
+Controller → AstraFlow → [Pipeline Behaviors] → CommandHandler → Repository → Database
                               │
                     ┌─────────┼──────────┐
                     │         │          │
@@ -74,7 +74,7 @@ public class CreateAdminCommandValidator : AbstractValidator<CreateAdminCommand>
 ### Queries (Read Operations)
 
 ```
-Controller → MediatR → QueryHandler → Repository → Database
+Controller → AstraFlow → QueryHandler → Repository → Database
 ```
 
 ```csharp
@@ -83,7 +83,7 @@ public record GetAdminByIdQuery(string Id) : IQuery<AdminResponse>;
 public class GetAdminByIdQueryHandler : IQueryHandler<GetAdminByIdQuery, AdminResponse> { }
 ```
 
-### MediatR Pipeline Behaviors
+### AstraFlow Pipeline Behaviors
 
 All commands/queries pass through these behaviors in order:
 
@@ -190,7 +190,7 @@ Four sources feed into `IAuditService`:
 
 | Source | What It Captures |
 |--------|-----------------|
-| `AuditBehavior` | Every MediatR command |
+| `AuditBehavior` | Every AstraFlow command |
 | `AuditableEntityInterceptor` | Entity create/update/delete diffs |
 | `IAuditService` (manual) | Login attempts, security events |
 | `RequestLoggingMiddleware` | Every HTTP request |

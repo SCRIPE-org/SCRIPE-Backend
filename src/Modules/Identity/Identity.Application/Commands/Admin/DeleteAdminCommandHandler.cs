@@ -69,7 +69,7 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
         {
             var adminTenantIds = admin
                 .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.Value)
+                .Select(ar => ar.TenantId.GetValueOrDefault())
                 .ToList();
 
             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())

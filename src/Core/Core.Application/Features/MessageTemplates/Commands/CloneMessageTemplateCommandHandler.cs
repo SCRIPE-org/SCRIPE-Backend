@@ -28,7 +28,7 @@ public sealed class CloneMessageTemplateCommandHandler
 
     public async Task<Result<string>> Handle(
         CloneMessageTemplateCommand request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
@@ -36,7 +36,7 @@ public sealed class CloneMessageTemplateCommandHandler
             return Error.Validation("Invalid template ID.");
         var id = decryptedId.Value;
 
-        var source = await _repo.GetByIdAsync(id, ct);
+        var source = await _repo.GetByIdAsync(id, cancellationToken);
         if (source == null)
             return Error.NotFound("Source template not found.");
 
@@ -62,8 +62,8 @@ public sealed class CloneMessageTemplateCommandHandler
             Tags = source.Tags,
         };
 
-        await _repo.AddAsync(clone, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _repo.AddAsync(clone, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return _idEncryption.Encrypt(clone.Id);
     }

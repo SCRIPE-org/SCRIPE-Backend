@@ -26,7 +26,7 @@ public sealed class GetNotificationsQueryHandler
 
     public async Task<Result<NotificationListResponse>> Handle(
         GetNotificationsQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var (items, totalCount) = await _repo.GetByUserIdAsync(
@@ -35,7 +35,7 @@ public sealed class GetNotificationsQueryHandler
             request.PageSize,
             request.IsRead,
             request.Category,
-            ct
+            cancellationToken
         );
 
         var dtos = items

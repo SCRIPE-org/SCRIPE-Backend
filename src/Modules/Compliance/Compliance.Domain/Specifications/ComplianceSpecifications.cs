@@ -30,7 +30,7 @@ public sealed class DsrSearchSpec : Specification<DataSubjectRequest>
         (_tenantId == null || dsr.TenantId == _tenantId) &&
         (_status == null || dsr.Status == _status) &&
         (_requestType == null || dsr.RequestType == _requestType) &&
-        (_search == null || dsr.SubjectEmail.ToLower().Contains(_search));
+        (_search == null || dsr.SubjectEmail.Contains(_search, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>
@@ -140,7 +140,7 @@ public sealed class DataInventorySearchSpec : Specification<DataInventoryItem>
         // Tenant admin → see own items + platform-global (null TenantId) items
         (_tenantId == null || i.TenantId == null || i.TenantId == _tenantId) &&
         (_search == null ||
-         i.ModuleName.ToLower().Contains(_search) ||
-         i.EntityName.ToLower().Contains(_search) ||
-         i.FieldName.ToLower().Contains(_search));
+         i.ModuleName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+         i.EntityName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+         i.FieldName.Contains(_search, StringComparison.OrdinalIgnoreCase));
 }

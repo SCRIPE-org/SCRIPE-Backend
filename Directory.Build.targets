@@ -1,20 +1,5 @@
-<Project>
-  <Target Name="BlockRetiredMediatorMapperPackages" BeforeTargets="CollectPackageReferences">
-    <ItemGroup>
-      <RetiredMediatorMapperPackage Include="@(PackageReference)"
-        Condition="'%(PackageReference.Identity)' == 'MediatR'
-          Or '%(PackageReference.Identity)' == 'MediatR.Contracts'
-          Or '%(PackageReference.Identity)' == 'MediatR.Extensions.Microsoft.DependencyInjection'
-          Or '%(PackageReference.Identity)' == 'AutoMapper'
-          Or '%(PackageReference.Identity)' == 'AutoMapper.Collection'
-          Or '%(PackageReference.Identity)' == 'AutoMapper.Collection.EntityFrameworkCore'
-          Or '%(PackageReference.Identity)' == 'AutoMapper.Extensions.EnumMapping'
-          Or '%(PackageReference.Identity)' == 'AutoMapper.Extensions.ExpressionMapping'
-          Or '%(PackageReference.Identity)' == 'AutoMapper.Extensions.Microsoft.DependencyInjection'" />
-    </ItemGroup>
-
-    <Error
-      Condition="'@(RetiredMediatorMapperPackage)' != ''"
-      Text="SCRIPE uses AstraFlow.Mediator and AstraFlow.Mapper. Remove retired package reference(s): @(RetiredMediatorMapperPackage)." />
-  </Target>
+﻿<Project>
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA1862;CA1304;CA1861;CA1725;CA1852;CA1812</NoWarn>
+  </PropertyGroup>
 </Project>

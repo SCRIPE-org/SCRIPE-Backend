@@ -138,7 +138,7 @@ public class AdminBuilder
         {
             Id = _id,
             Username = _username,
-            Email = _email,
+            Email = _email ?? string.Empty,
             FirstName = _firstName,
             LastName = _lastName,
             PasswordHash = _passwordHash,

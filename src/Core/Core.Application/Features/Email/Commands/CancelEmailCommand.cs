@@ -43,13 +43,13 @@ public sealed class CancelEmailCommandHandler : IRequestHandler<CancelEmailComma
         _logger = logger;
     }
 
-    public async Task<Result<bool>> Handle(CancelEmailCommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(CancelEmailCommand request, CancellationToken cancellationToken)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.EmailId);
         if (decryptedId is null)
             return Error.Validation("Invalid email ID.");
 
-        var log = await _logRepo.GetByIdAsync(decryptedId.Value, ct);
+        var log = await _logRepo.GetByIdAsync(decryptedId.Value, cancellationToken);
 
         if (log is null)
             return Error.NotFound("Email log not found.");
@@ -58,8 +58,8 @@ public sealed class CancelEmailCommandHandler : IRequestHandler<CancelEmailComma
             return Error.Validation("Only pending emails can be cancelled.");
 
         log.Status = EmailDeliveryStatus.Cancelled;
-        await _logRepo.UpdateAsync(log, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _logRepo.UpdateAsync(log, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Pending email cancelled: Id={Id}, To={To}, CancelledBy={AdminId}",

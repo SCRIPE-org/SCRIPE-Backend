@@ -1,4 +1,4 @@
-# Getting Started
+﻿# Getting Started
 
 > From zero to running API in under 5 minutes.
 
@@ -119,7 +119,7 @@ Query:   GetAdminsQuery     → GetAdminsHandler   → Result<PagedResult<AdminR
 
 All handlers return `Result<T>` — no exceptions for business logic errors.
 
-### MediatR Pipeline
+### AstraFlow Pipeline
 
 Every command/query passes through:
 

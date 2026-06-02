@@ -33,10 +33,10 @@ public sealed class GetFeaturesQueryHandler
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var s = request.Search.ToLower();
+            var s = $"%{request.Search}%";
             query = query.Where(f =>
-                f.Name.ToLower().Contains(s)
-                || f.DisplayNameEn.ToLower().Contains(s)
+                EF.Functions.Like(f.Name, s)
+                || EF.Functions.Like(f.DisplayNameEn, s)
             );
         }
 

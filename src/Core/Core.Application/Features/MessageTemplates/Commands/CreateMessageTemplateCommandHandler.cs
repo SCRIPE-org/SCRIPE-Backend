@@ -32,7 +32,7 @@ public sealed class CreateMessageTemplateCommandHandler
 
     public async Task<Result<string>> Handle(
         CreateMessageTemplateCommand request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         if (!Enum.TryParse<MessageChannel>(request.Channel, true, out var channel))
@@ -43,7 +43,7 @@ public sealed class CreateMessageTemplateCommandHandler
         if (!string.IsNullOrEmpty(request.TenantId) && Guid.TryParse(request.TenantId, out var tid))
             tenantId = tid;
 
-        var existing = await _repo.GetByKeyAsync(request.Key, request.Language, tenantId, ct);
+        var existing = await _repo.GetByKeyAsync(request.Key, request.Language, tenantId, cancellationToken);
         if (existing != null)
             return Error.Validation(
                 $"A template with key '{request.Key}' already exists for language '{request.Language}'."
@@ -78,8 +78,8 @@ public sealed class CreateMessageTemplateCommandHandler
             Tags = request.Tags,
         };
 
-        await _repo.AddAsync(template, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _repo.AddAsync(template, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return _idEncryption.Encrypt(template.Id);
     }

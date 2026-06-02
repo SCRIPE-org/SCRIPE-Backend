@@ -12,9 +12,9 @@ public interface IPluginDataStore
     /// <summary>Gets a single JSON value from the plugin's namespace.</summary>
     Task<Result<string?>> GetAsync(
         Guid installationId,
-        string @namespace,
+        string dataNamespace,
         string key,
-        CancellationToken ct = default);
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Creates or updates a JSON value in the plugin's namespace.
@@ -22,23 +22,23 @@ public interface IPluginDataStore
     /// </summary>
     Task<Result> SetAsync(
         Guid installationId,
-        string @namespace,
+        string dataNamespace,
         string key,
         string valueJson,
-        CancellationToken ct = default);
+        CancellationToken cancellationToken = default);
 
     /// <summary>Deletes a specific key from the plugin's namespace.</summary>
     Task<Result> DeleteAsync(
         Guid installationId,
-        string @namespace,
+        string dataNamespace,
         string key,
-        CancellationToken ct = default);
+        CancellationToken cancellationToken = default);
 
     /// <summary>Lists all entries in a plugin namespace.</summary>
     Task<Result<IReadOnlyList<PluginDataEntry>>> ListAsync(
         Guid installationId,
-        string @namespace,
-        CancellationToken ct = default);
+        string dataNamespace,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Returns total storage consumed (bytes) by a tenant across all its plugin installations.

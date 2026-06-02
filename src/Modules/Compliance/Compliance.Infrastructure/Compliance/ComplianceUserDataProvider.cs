@@ -14,6 +14,7 @@ public class ComplianceUserDataProvider(
     ILogger<ComplianceUserDataProvider> logger
 ) : IUserDataProvider
 {
+    private readonly ILogger<ComplianceUserDataProvider> _logger = logger;
     public string ModuleName => "Compliance";
 
     public async Task<UserDataExportSection> ExportUserDataAsync(

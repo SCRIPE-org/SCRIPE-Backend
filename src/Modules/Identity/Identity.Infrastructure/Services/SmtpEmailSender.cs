@@ -22,17 +22,17 @@ public sealed class SmtpEmailSender : IEmailSender
     }
 
     public async Task SendEmailAsync(
-        string to,
+        string recipient,
         string subject,
         string body,
         CancellationToken cancellationToken = default
     )
     {
-        await SendEmailAsync(to, subject, body, null, null, null, cancellationToken);
+        await SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
     }
 
     public async Task SendEmailAsync(
-        string to,
+        string recipient,
         string subject,
         string body,
         IEnumerable<string>? cc,
@@ -54,7 +54,7 @@ public sealed class SmtpEmailSender : IEmailSender
             Body = body,
             IsBodyHtml = true,
         };
-        message.To.Add(to);
+        message.To.Add(recipient);
 
         // Add CC recipients
         if (cc != null)
@@ -91,7 +91,7 @@ public sealed class SmtpEmailSender : IEmailSender
             await client.SendMailAsync(message, cancellationToken);
             _logger.LogInformation(
                 "Email sent to {To} (CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}) with subject: {Subject}",
-                to,
+                recipient,
                 message.CC.Count,
                 message.Bcc.Count,
                 message.Attachments.Count,
@@ -100,20 +100,20 @@ public sealed class SmtpEmailSender : IEmailSender
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send email to {To}", to);
+            _logger.LogError(ex, "Failed to send email to {To}", recipient);
             throw;
         }
     }
 
     public async Task SendTemplatedEmailAsync(
-        string to,
+        string recipient,
         string templateName,
         IDictionary<string, string> templateData,
         CancellationToken cancellationToken = default
     )
     {
         var (subject, body) = GetTemplate(templateName, templateData);
-        await SendEmailAsync(to, subject, body, cancellationToken);
+        await SendEmailAsync(recipient, subject, body, cancellationToken);
     }
 
     private static (string Subject, string Body) GetTemplate(

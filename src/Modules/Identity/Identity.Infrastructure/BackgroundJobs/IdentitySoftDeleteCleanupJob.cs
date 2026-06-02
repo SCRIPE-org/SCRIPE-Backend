@@ -1,4 +1,4 @@
-using Core.Domain.Entities;
+﻿using Core.Domain.Entities;
 using Core.Infrastructure.BackgroundJobs;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
@@ -120,7 +120,7 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
     /// Junction tables → dependent records → main entities.
     /// Tenants are handled separately in PostCleanupAsync (leaf-first for self-referencing FK).
     /// </summary>
-    protected override IReadOnlyList<Type>? GetCustomCleanupOrder() =>
+    protected override List<Type>? GetCustomCleanupOrder() =>
         [
             // 1. Junction tables (no dependents, safe to delete first)
             typeof(AdminRole), // Junction: Admin ↔ Role
@@ -142,3 +142,4 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
             // leaf-first to avoid self-referencing FK (ParentTenantId)
         ];
 }
+

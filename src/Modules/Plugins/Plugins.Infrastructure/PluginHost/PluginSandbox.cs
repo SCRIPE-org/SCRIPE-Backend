@@ -18,6 +18,7 @@ public sealed class PluginSandbox(
     ILogger<PluginSandbox> logger
 )
 {
+    private readonly IPluginInstallationRepository _installationRepo = installationRepo;
     /// <summary>Internal rate-limit tracking entry stored in Redis.</summary>
     private sealed record RateLimitEntry(int Count, DateTime WindowStart);
 

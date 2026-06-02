@@ -93,7 +93,7 @@ public class UploadTenantLogoCommandHandler
         {
             return Result.Failure<string>(Error.Validation(ex.Message));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             return Result.Failure<string>(Error.Problem(_l["tenant.logoUploadFailed"]));
         }

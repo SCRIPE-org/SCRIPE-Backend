@@ -95,7 +95,7 @@ public class IdentityUserDataAnonymizer(
                 // Soft deleted users past retention period
                 var deletedUsers = await context.Users
                     .IgnoreQueryFilters()
-                    .Where(u => u.TenantId == tenantId && u.IsDeleted && u.DeletedAt < cutoffDate && !u.Email.StartsWith("ANONYMIZED-"))
+                    .Where(u => u.TenantId == tenantId && u.IsDeleted && u.DeletedAt < cutoffDate && u.Email != null && !u.Email.StartsWith("ANONYMIZED-", StringComparison.Ordinal))
                     .ToListAsync(ct);
 
                 if (deletedUsers.Count != 0)

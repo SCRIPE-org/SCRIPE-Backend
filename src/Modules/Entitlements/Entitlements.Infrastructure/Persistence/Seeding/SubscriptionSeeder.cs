@@ -102,7 +102,7 @@ public static class SubscriptionSeeder
                 // Success — break out of retry loop
                 break;
             }
-            catch (Exception ex) when (attempt < maxRetries)
+            catch (Exception) when (attempt < maxRetries)
             {
                 logger.LogInformation(
                     "SubscriptionSeeder: Tenants table not ready (attempt {Attempt}/{Max}), "
@@ -130,7 +130,10 @@ public static class SubscriptionSeeder
             return;
         }
 
-        var editionByName = editions.ToDictionary(e => e.Name.ToLower(), e => e);
+        var editionByName = editions.ToDictionary(
+            e => e.Name.ToLowerInvariant(),
+            e => e,
+            StringComparer.OrdinalIgnoreCase);
         var freeEdition = editionByName.GetValueOrDefault("free") ?? editions[0];
         var standardEdition =
             editionByName.GetValueOrDefault("standard")

@@ -67,7 +67,7 @@ public sealed class SendBulkEmailCommandHandler
 
     public async Task<Result<List<string>>> Handle(
         SendBulkEmailCommand request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         if (request.RecipientEmails == null || request.RecipientEmails.Count == 0)
@@ -93,7 +93,7 @@ public sealed class SendBulkEmailCommandHandler
                     _currentUser.Language ?? "en",
                     request.TemplatePlaceholders ?? new Dictionary<string, object>(),
                     _currentUser.TenantId,
-                    ct
+                    cancellationToken
                 );
                 body = rendered.Body;
             }
@@ -145,7 +145,7 @@ public sealed class SendBulkEmailCommandHandler
                 Bcc = bccStr,
             };
 
-            await _logRepo.AddAsync(entry, ct);
+            await _logRepo.AddAsync(entry, cancellationToken);
             ids.Add(entry.Id.ToString());
         }
 
@@ -156,7 +156,7 @@ public sealed class SendBulkEmailCommandHandler
                 request.TemplateKey,
                 _currentUser.Language ?? "en",
                 _currentUser.TenantId,
-                ct
+                cancellationToken
             );
             if (template != null)
             {
@@ -165,7 +165,7 @@ public sealed class SendBulkEmailCommandHandler
             }
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Bulk email queued: Count={Count}, Subject={Subject}, ScheduledAt={ScheduledAt}, SentBy={AdminId}",

@@ -110,7 +110,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         _emailSettings = emailSettings.Value;
     }
 
-    public async Task<Result<string>> Handle(SendManualEmailCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(SendManualEmailCommand request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.RecipientEmail))
             return Error.Validation(_l.Required("recipientEmail"));
@@ -146,7 +146,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
                     request.TemplateLanguage ?? _currentUser.Language ?? "en",
                     request.TemplatePlaceholders ?? new Dictionary<string, object>(),
                     _currentUser.TenantId,
-                    ct
+                    cancellationToken
                 );
 
                 if (!string.IsNullOrEmpty(rendered.Subject))
@@ -204,7 +204,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
                     : null,
         };
 
-        await _logRepo.AddAsync(logEntry, ct);
+        await _logRepo.AddAsync(logEntry, cancellationToken);
 
         // Track template usage statistics
         if (!string.IsNullOrWhiteSpace(request.TemplateKey))
@@ -213,7 +213,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
                 request.TemplateKey,
                 request.TemplateLanguage ?? _currentUser.Language ?? "en",
                 _currentUser.TenantId,
-                ct
+                cancellationToken
             );
             if (template != null)
             {
@@ -222,7 +222,7 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
             }
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Manual email queued: Id={Id}, To={To}, Subject={Subject}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, CC={CcCount}, BCC={BccCount}, SentBy={AdminId}",

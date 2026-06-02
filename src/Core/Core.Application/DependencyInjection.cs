@@ -175,6 +175,13 @@ public static class ApplicationServiceExtensions
                     }
                 }
             });
+            // NOTE: AFC002 warnings (source members not mapped to destination) are logged
+            // at startup. These are intentional — audit fields (DeletedAt, IsDeleted, etc.),
+            // navigation properties, and sensitive fields (PasswordHash, etc.) are excluded
+            // from DTOs by design. Log verbosity is controlled via MinimumLogSeverity in
+            // appsettings.json (AstraFlow:Diagnostics:MinimumLogSeverity = "Error" in prod).
+            // We do NOT set StrictMode=false here because that would disable the safety net
+            // that catches real mapping errors (like AFC011) at startup.
 
         // Register the base mapper (explicit rules + projections)
         services.AddAstraFlowMapper(handlerAssemblyMarkerTypes);

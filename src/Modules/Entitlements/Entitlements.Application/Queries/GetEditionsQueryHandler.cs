@@ -64,11 +64,11 @@ public sealed class GetEditionsQueryHandler
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var s = request.Search.ToLower();
+            var s = $"%{request.Search}%";
             query = query.Where(e =>
-                e.Name.ToLower().Contains(s)
-                || e.DisplayNameEn.ToLower().Contains(s)
-                || (e.DisplayNameAr != null && e.DisplayNameAr.ToLower().Contains(s))
+                EF.Functions.Like(e.Name, s)
+                || EF.Functions.Like(e.DisplayNameEn, s)
+                || (e.DisplayNameAr != null && EF.Functions.Like(e.DisplayNameAr, s))
             );
         }
 

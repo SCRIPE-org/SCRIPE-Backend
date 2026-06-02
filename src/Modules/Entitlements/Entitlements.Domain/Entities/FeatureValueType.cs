@@ -10,5 +10,5 @@ public enum FeatureValueType
     Numeric = 1,
 
     /// <summary>Freeform string — config values like "csv", "pdf,csv,xlsx".</summary>
-    String = 2,
+    Text = 2,
 }

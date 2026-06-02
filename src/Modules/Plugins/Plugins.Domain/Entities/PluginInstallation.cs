@@ -21,7 +21,7 @@ public class PluginInstallation : AuditableEntity<Guid>
     public DateTime? LastHealthCheckAt { get; set; }
     public bool HealthCheckPassing { get; set; } = true;
     /// <summary>Incremented on each consecutive health-check failure; reset to 0 on recovery.</summary>
-    public int ConsecutiveHealthCheckFails { get; set; } = 0;
+    public int ConsecutiveHealthCheckFails { get; set; }
 
     public virtual PluginDefinition PluginDefinition { get; set; } = null!;
     public virtual PluginVersion PluginVersion { get; set; } = null!;

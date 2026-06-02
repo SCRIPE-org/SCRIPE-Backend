@@ -22,14 +22,14 @@ public sealed class GetSentEmailByIdQueryHandler
 
     public async Task<Result<SentEmailResponse>> Handle(
         GetSentEmailByIdQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null)
             return Error.Validation("Invalid email ID.");
 
-        var email = await _repo.GetByIdAsync(decryptedId.Value, ct);
+        var email = await _repo.GetByIdAsync(decryptedId.Value, cancellationToken);
         if (email == null)
             return Error.NotFound("Sent email not found.");
 

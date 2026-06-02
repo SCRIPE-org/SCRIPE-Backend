@@ -1,3 +1,4 @@
+
 using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -49,7 +50,7 @@ public class SoftDeleteCleanupOptions
 ///   - PostCleanupAsync:      Run custom logic after deletion (e.g., logging, metrics)
 ///   - GetCustomCleanupOrder: Override the auto-discovered FK order with explicit entity ordering
 /// </summary>
-public abstract class SoftDeleteCleanupJob<TContext> : RecurringJobBase
+public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
     where TContext : DbContext
 {
     protected TContext Context { get; }
@@ -87,17 +88,12 @@ public abstract class SoftDeleteCleanupJob<TContext> : RecurringJobBase
     /// Return entity CLR types in the order they should be deleted (children first, parents last).
     /// Return null to use automatic FK-based topological sort.
     /// </summary>
-    protected virtual IReadOnlyList<Type>? GetCustomCleanupOrder() => null;
+    protected virtual List<Type>? GetCustomCleanupOrder() => null;
 
     protected override async Task ExecuteJobAsync(CancellationToken ct)
     {
         var cutoffDate = DateTime.UtcNow.AddDays(-Options.RetentionDays);
-        Logger.LogInformation(
-            "[{JobId}] Cleaning up soft-deleted records before {CutoffDate} (retention: {Days} days)",
-            JobId,
-            cutoffDate,
-            Options.RetentionDays
-        );
+        LogCleanupStarting(Logger, JobId, cutoffDate, Options.RetentionDays);
 
         // Run module-specific pre-cleanup logic
         await PreCleanupAsync(cutoffDate, ct);
@@ -114,36 +110,21 @@ public abstract class SoftDeleteCleanupJob<TContext> : RecurringJobBase
                 var deleted = await DeleteSoftDeletedEntitiesAsync(entityType, cutoffDate, ct);
                 if (deleted > 0)
                 {
-                    Logger.LogInformation(
-                        "[{JobId}] Deleted {Count} {EntityType} records",
-                        JobId,
-                        deleted,
-                        entityType.Name
-                    );
+                    LogEntityDeleted(Logger, JobId, deleted, entityType.Name);
                     totalDeleted += deleted;
                 }
             }
             catch (Exception ex)
             {
                 // Log but continue with other entity types
-                Logger.LogWarning(
-                    ex,
-                    "[{JobId}] Failed to clean up {EntityType}: {Message}",
-                    JobId,
-                    entityType.Name,
-                    ex.Message
-                );
+                LogEntityCleanupFailed(Logger, ex, JobId, entityType.Name, ex.Message);
             }
         }
 
         // Run module-specific post-cleanup logic
         await PostCleanupAsync(totalDeleted, ct);
 
-        Logger.LogInformation(
-            "[{JobId}] Cleanup complete. Total records permanently deleted: {Total}",
-            JobId,
-            totalDeleted
-        );
+        LogCleanupComplete(Logger, JobId, totalDeleted);
     }
 
     /// <summary>
@@ -187,7 +168,7 @@ public abstract class SoftDeleteCleanupJob<TContext> : RecurringJobBase
     /// and sort them in FK-safe deletion order (children/dependents first, principals last).
     /// Uses topological sort based on EF Core's navigation metadata.
     /// </summary>
-    private IReadOnlyList<Type> BuildFkSafeOrder()
+    private List<Type> BuildFkSafeOrder()
     {
         var model = Context.Model;
 
@@ -243,15 +224,30 @@ public abstract class SoftDeleteCleanupJob<TContext> : RecurringJobBase
         {
             if (deps.Count > 0 && !sorted.Contains(et.ClrType))
             {
-                Logger.LogWarning(
-                    "[{JobId}] Circular FK dependency detected for {Entity} — adding at end",
-                    JobId,
-                    et.ClrType.Name
-                );
+                LogCircularFk(Logger, JobId, et.ClrType.Name);
                 sorted.Add(et.ClrType);
             }
         }
 
         return sorted;
     }
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Cleaning up soft-deleted records before {CutoffDate} (retention: {Days} days)")]
+    private static partial void LogCleanupStarting(ILogger logger, string jobId, DateTime cutoffDate, int days);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Deleted {Count} {EntityType} records")]
+    private static partial void LogEntityDeleted(ILogger logger, string jobId, int count, string entityType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[{JobId}] Failed to clean up {EntityType}: {Message}")]
+    private static partial void LogEntityCleanupFailed(ILogger logger, Exception ex, string jobId, string entityType, string message);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Cleanup complete. Total records permanently deleted: {Total}")]
+    private static partial void LogCleanupComplete(ILogger logger, string jobId, int total);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[{JobId}] Circular FK dependency detected for {Entity} — adding at end")]
+    private static partial void LogCircularFk(ILogger logger, string jobId, string entity);
+
+    #endregion
 }

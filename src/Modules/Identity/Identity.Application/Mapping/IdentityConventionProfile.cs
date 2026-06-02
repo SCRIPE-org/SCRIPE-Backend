@@ -76,7 +76,7 @@ public sealed class IdentityConventionProfile : ConventionMappingProfile
             .ForMember(d => d.IsPhoneVerified, m => m.Required())
             .ForMember(d => d.BirthDate, m => m.MapFrom(s => s.BirthDate))
             .ForMember(d => d.Gender, m => m.MapFrom(s => s.Gender))
-            .ForMember(d => d.ImageUrl, m => m.NullSubstitute(string.Empty))
+            .ForMember(d => d.ImageUrl, m => m.MapFrom(s => s.ImagePath ?? string.Empty))
             .ForMember(d => d.Country, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.Government, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.City, m => m.NullSubstitute(string.Empty))

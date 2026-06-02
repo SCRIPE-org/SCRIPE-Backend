@@ -99,7 +99,7 @@ public static class FeatureSeeder
         valueType?.Trim().ToLowerInvariant() switch
         {
             "numeric" => FeatureValueType.Numeric,
-            "string" => FeatureValueType.String,
+            "string" => FeatureValueType.Text,
             _ => FeatureValueType.Boolean, // default / "boolean"
         };
 

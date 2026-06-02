@@ -16,7 +16,7 @@ namespace Core.Infrastructure.Events;
 /// to in-process publishing until MassTransit is configured.
 /// </para>
 /// </summary>
-public class RabbitMqEventBus : IEventBus
+public partial class RabbitMqEventBus : IEventBus
 {
     private readonly ILogger<RabbitMqEventBus> _logger;
     private readonly InProcessEventBus _fallback;
@@ -27,29 +27,32 @@ public class RabbitMqEventBus : IEventBus
         _fallback = fallback;
     }
 
-    public async Task PublishAsync<TEvent>(TEvent @event, CancellationToken ct = default)
+    public async Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken = default)
         where TEvent : IIntegrationEvent
     {
         // TODO: Replace with MassTransit IBus.Publish<TEvent>() when MassTransit is configured
         // For now, fall back to in-process publishing
-        _logger.LogWarning(
-            "RabbitMQ bus not fully configured — falling back to InProcess for {EventType} ({EventId}). "
-                + "Install MassTransit.RabbitMQ and configure IBus to enable distributed messaging.",
-            @event.EventType,
-            @event.EventId
-        );
+        LogFallbackTyped(_logger, integrationEvent.EventType, integrationEvent.EventId);
 
-        await _fallback.PublishAsync(@event, ct);
+        await _fallback.PublishAsync(integrationEvent, cancellationToken);
     }
 
-    public async Task PublishAsync(IIntegrationEvent @event, CancellationToken ct = default)
+    public async Task PublishAsync(IIntegrationEvent integrationEvent, CancellationToken cancellationToken = default)
     {
-        _logger.LogWarning(
-            "RabbitMQ bus not fully configured — falling back to InProcess for {EventType} ({EventId})",
-            @event.EventType,
-            @event.EventId
-        );
+        LogFallbackUntyped(_logger, integrationEvent.EventType, integrationEvent.EventId);
 
-        await _fallback.PublishAsync(@event, ct);
+        await _fallback.PublishAsync(integrationEvent, cancellationToken);
     }
+
+    #region LoggerMessages
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "RabbitMQ bus not fully configured — falling back to InProcess for {EventType} ({EventId}). Install MassTransit.RabbitMQ and configure IBus to enable distributed messaging.")]
+    private static partial void LogFallbackTyped(ILogger logger, string eventType, Guid eventId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "RabbitMQ bus not fully configured — falling back to InProcess for {EventType} ({EventId})")]
+    private static partial void LogFallbackUntyped(ILogger logger, string eventType, Guid eventId);
+    #endregion
 }

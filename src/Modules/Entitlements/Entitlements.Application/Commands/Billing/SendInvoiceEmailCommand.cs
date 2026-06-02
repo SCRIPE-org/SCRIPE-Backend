@@ -93,7 +93,7 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
             "application/pdf");
 
         await _emailSender.SendEmailAsync(
-            to: recipientEmail,
+            recipient: recipientEmail,
             subject: subject,
             body: body,
             cc: null,

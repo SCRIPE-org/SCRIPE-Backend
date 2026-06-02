@@ -1,4 +1,4 @@
-# Add a New Module
+﻿# Add a New Module
 
 This tutorial shows how to add a complete new module (e.g., `Contracts`, `Products`, `Orders`) to the template.
 
@@ -41,7 +41,7 @@ dotnet sln add src/Modules/YourModule/YourModule.Infrastructure
   <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
 </ItemGroup>
 <ItemGroup>
-  <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.1" />
+  <PackageReference Include="AstraFlow.Mapper" Version="12.0.1" />
   <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.9.0" />
 </ItemGroup>
 ```
@@ -335,7 +335,7 @@ builder.Services.AddCoreApplication(
 
 ```csharp
 using Core.Application.Authorization;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 using YourModule.Application.Commands;
 using YourModule.Application.DTOs;

@@ -10,27 +10,27 @@ public class WorkspaceRepository : Repository<Workspace, Guid>, IWorkspaceReposi
     public WorkspaceRepository(IdentityDbContext context)
         : base(context) { }
 
-    public async Task<Workspace?> GetByKeyAsync(string key, CancellationToken ct = default)
+    public async Task<Workspace?> GetByKeyAsync(string key, CancellationToken cancellationToken = default)
     {
         return await AsNoTracking()
-            .FirstOrDefaultAsync(w => w.Key == key && !w.IsDeleted, ct);
+            .FirstOrDefaultAsync(w => w.Key == key && !w.IsDeleted, cancellationToken);
     }
 
-    public async Task<List<Workspace>> GetAllEnabledAsync(CancellationToken ct = default)
+    public async Task<List<Workspace>> GetAllEnabledAsync(CancellationToken cancellationToken = default)
     {
         return await AsNoTracking()
             .Where(w => !w.IsDeleted && w.IsEnabled)
             .OrderBy(w => w.SortOrder)
             .ThenBy(w => w.NameEn)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<Workspace>> GetAllAsync(CancellationToken ct = default)
+    public new async Task<List<Workspace>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         return await AsNoTracking()
             .Where(w => !w.IsDeleted)
             .OrderBy(w => w.SortOrder)
             .ThenBy(w => w.NameEn)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
     }
 }

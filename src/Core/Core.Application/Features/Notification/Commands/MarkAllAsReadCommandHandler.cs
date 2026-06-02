@@ -26,9 +26,9 @@ public sealed class MarkAllAsReadCommandHandler : IRequestHandler<MarkAllAsReadC
         _logger = logger;
     }
 
-    public async Task<Result> Handle(MarkAllAsReadCommand request, CancellationToken ct)
+    public async Task<Result> Handle(MarkAllAsReadCommand request, CancellationToken cancellationToken)
     {
-        var count = await _repo.MarkAllAsReadAsync(request.UserId, ct);
+        var count = await _repo.MarkAllAsReadAsync(request.UserId, cancellationToken);
         _logger.LogInformation(
             "Marked {Count} notifications as read for user {UserId}",
             count,

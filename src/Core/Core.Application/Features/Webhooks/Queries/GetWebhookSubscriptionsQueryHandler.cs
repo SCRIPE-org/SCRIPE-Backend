@@ -33,7 +33,7 @@ public sealed class GetWebhookSubscriptionsQueryHandler
 
     public async Task<Result<WebhookSubscriptionListResponse>> Handle(
         GetWebhookSubscriptionsQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         // Scope visibility: Super Admins see all, Tenant Admins see only their tenant's webhooks
@@ -45,7 +45,7 @@ public sealed class GetWebhookSubscriptionsQueryHandler
             request.Search,
             request.IsActive,
             scopeTenantId,
-            ct
+            cancellationToken
         );
 
         var mapped = items

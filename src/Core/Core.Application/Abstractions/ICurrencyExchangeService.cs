@@ -12,18 +12,18 @@ public interface ICurrencyExchangeService
     /// Get the current exchange rate between two currencies.
     /// </summary>
     /// <param name="from">Source currency</param>
-    /// <param name="to">Target currency</param>
+    /// <param name="toCurrency">Target currency</param>
     /// <returns>Exchange rate (multiply by this to convert)</returns>
-    Task<decimal> GetExchangeRateAsync(Currency from, Currency to);
+    Task<decimal> GetExchangeRateAsync(Currency from, Currency toCurrency);
 
     /// <summary>
     /// Convert an amount from one currency to another.
     /// </summary>
     /// <param name="amount">Amount to convert</param>
     /// <param name="from">Source currency</param>
-    /// <param name="to">Target currency</param>
+    /// <param name="toCurrency">Target currency</param>
     /// <returns>Converted amount (rounded to 2 decimal places)</returns>
-    Task<decimal> ConvertAsync(decimal amount, Currency from, Currency to);
+    Task<decimal> ConvertAsync(decimal amount, Currency from, Currency toCurrency);
 
     /// <summary>
     /// Get all exchange rates for a base currency.

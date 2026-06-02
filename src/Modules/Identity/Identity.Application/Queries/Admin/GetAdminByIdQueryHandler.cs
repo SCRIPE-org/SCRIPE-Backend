@@ -68,7 +68,7 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
             // Case: Target Admin has a Tenant
             if (
                 admin.AdminRoles.Any(ar =>
-                    ar.TenantId.HasValue && !accessibleTenantIds.Contains(ar.TenantId.Value)
+                    ar.TenantId.HasValue && !accessibleTenantIds.Contains(ar.TenantId.GetValueOrDefault())
                 )
             )
             {
@@ -84,7 +84,7 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
 
                 var adminTenantIds = admin
                     .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                    .Select(ar => ar.TenantId.Value)
+                    .Select(ar => ar.TenantId.GetValueOrDefault())
                     .ToList();
 
                 // If admin has no tenant roles (Global only) AND I am restricted -> Hidden

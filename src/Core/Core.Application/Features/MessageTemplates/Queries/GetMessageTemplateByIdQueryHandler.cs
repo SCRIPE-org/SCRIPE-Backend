@@ -22,14 +22,14 @@ public sealed class GetMessageTemplateByIdQueryHandler
 
     public async Task<Result<MessageTemplateResponse>> Handle(
         GetMessageTemplateByIdQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null)
             return Error.Validation("Invalid template ID.");
 
-        var template = await _repo.GetByIdAsync(decryptedId.Value, ct);
+        var template = await _repo.GetByIdAsync(decryptedId.Value, cancellationToken);
         if (template == null)
             return Error.NotFound("Template not found.");
 

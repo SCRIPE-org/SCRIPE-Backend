@@ -43,13 +43,13 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         _logger = logger;
     }
 
-    public async Task ExecuteAsync(CancellationToken ct = default)
+    public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
         foreach (var contextType in _registry.ContextTypes)
         {
             try
             {
-                await ProcessContextAsync(contextType, ct);
+                await ProcessContextAsync(contextType, cancellationToken);
             }
             catch (Exception ex)
             {
@@ -62,7 +62,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         }
     }
 
-    private async Task ProcessContextAsync(Type contextType, CancellationToken ct)
+    private async Task ProcessContextAsync(Type contextType, CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var dbContext = (BaseDbContext)scope.ServiceProvider.GetRequiredService(contextType);
@@ -73,7 +73,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
             .Where(m => m.ProcessedOn == null && m.RetryCount < MaxRetries)
             .OrderBy(m => m.OccurredOn)
             .Take(BatchSize)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         if (messages.Count == 0)
             return;
@@ -101,7 +101,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 var @event = JsonSerializer.Deserialize(message.Content, eventType, JsonOptions);
                 if (@event is IIntegrationEvent integrationEvent)
                 {
-                    await eventBus.PublishAsync(integrationEvent, ct);
+                    await eventBus.PublishAsync(integrationEvent, cancellationToken);
                 }
                 else if (@event is not null)
                 {
@@ -113,7 +113,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                         .GetMethod(nameof(Application.Events.IDomainEventPublisher.PublishAsync))!
                         .MakeGenericMethod(eventType);
 
-                    var task = (Task)publishMethod.Invoke(domainEventPublisher, [@event, ct])!;
+                    var task = (Task)publishMethod.Invoke(domainEventPublisher, [@event, cancellationToken])!;
                     await task;
                 }
 
@@ -152,7 +152,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
             }
         }
 
-        await dbContext.SaveChangesAsync(ct);
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         var processed = messages.Count(m => m.ProcessedOn != null);
         var failed = messages.Count(m => m.ProcessedOn == null);

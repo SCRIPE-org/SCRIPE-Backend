@@ -14,11 +14,11 @@ public interface ITenantActivityResolver
 {
     /// <summary>Get activity signals for a single tenant within a date range.</summary>
     Task<TenantActivityInfo> GetActivityAsync(
-        Guid tenantId, DateTime from, DateTime to, CancellationToken ct = default);
+        Guid tenantId, DateTime from, DateTime endDate, CancellationToken cancellationToken = default);
 
     /// <summary>Batch: get activity signals for multiple tenants in one query.</summary>
     Task<Dictionary<Guid, TenantActivityInfo>> GetActivityBatchAsync(
-        IEnumerable<Guid> tenantIds, DateTime from, DateTime to, CancellationToken ct = default);
+        IEnumerable<Guid> tenantIds, DateTime from, DateTime endDate, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

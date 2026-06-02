@@ -26,10 +26,10 @@ public sealed class GetPreferencesQueryHandler
 
     public async Task<Result<IReadOnlyList<NotificationPreferenceResponse>>> Handle(
         GetPreferencesQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
-        var prefs = await _repo.GetByUserIdAsync(request.UserId, ct);
+        var prefs = await _repo.GetByUserIdAsync(request.UserId, cancellationToken);
 
         var dtos = prefs
             .Select(p => new NotificationPreferenceResponse(

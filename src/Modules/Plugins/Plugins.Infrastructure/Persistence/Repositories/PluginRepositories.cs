@@ -14,23 +14,23 @@ public class PluginDefinitionRepository(PluginsDbContext context)
     : Repository<PluginDefinition, Guid>(context), IPluginDefinitionRepository
 {
     /// <inheritdoc/>
-    public async Task<PluginDefinition?> GetByKeyAsync(string key, CancellationToken ct = default)
-        => await AsNoTracking().FirstOrDefaultAsync(x => x.Key == key, ct);
+    public async Task<PluginDefinition?> GetByKeyAsync(string key, CancellationToken cancellationToken = default)
+        => await AsNoTracking().FirstOrDefaultAsync(x => x.Key == key, cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<PluginDefinition>> GetPublishedAsync(CancellationToken ct = default)
+    public async Task<List<PluginDefinition>> GetPublishedAsync(CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.Status == PluginStatus.Published)
             .OrderBy(x => x.Name)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<bool> KeyExistsAsync(string key, Guid? excludeId = null, CancellationToken ct = default)
+    public async Task<bool> KeyExistsAsync(string key, Guid? excludeId = null, CancellationToken cancellationToken = default)
     {
         var query = AsNoTracking().Where(x => x.Key == key);
         if (excludeId.HasValue)
             query = query.Where(x => x.Id != excludeId.Value);
-        return await query.AnyAsync(ct);
+        return await query.AnyAsync(cancellationToken);
     }
 }
 
@@ -42,17 +42,17 @@ public class PluginVersionRepository(PluginsDbContext context)
     : Repository<PluginVersion, Guid>(context), IPluginVersionRepository
 {
     /// <inheritdoc/>
-    public async Task<PluginVersion?> GetLatestAsync(Guid pluginDefinitionId, CancellationToken ct = default)
+    public async Task<PluginVersion?> GetLatestAsync(Guid pluginDefinitionId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.PluginDefinitionId == pluginDefinitionId && x.IsLatest)
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<PluginVersion>> GetByPluginAsync(Guid pluginDefinitionId, CancellationToken ct = default)
+    public async Task<List<PluginVersion>> GetByPluginAsync(Guid pluginDefinitionId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.PluginDefinitionId == pluginDefinitionId)
             .OrderByDescending(x => x.ReleasedAt)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 }
 
 /// <summary>
@@ -63,30 +63,30 @@ public class PluginInstallationRepository(PluginsDbContext context)
     : Repository<PluginInstallation, Guid>(context), IPluginInstallationRepository
 {
     /// <inheritdoc/>
-    public async Task<List<PluginInstallation>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<List<PluginInstallation>> GetByTenantAsync(Guid tenantId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Include(x => x.PluginDefinition)
             .Include(x => x.PluginVersion)
             .Where(x => x.TenantId == tenantId)
             .OrderBy(x => x.InstalledAt)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<PluginInstallation?> GetByTenantAndPluginAsync(Guid tenantId, Guid pluginDefinitionId, CancellationToken ct = default)
+    public async Task<PluginInstallation?> GetByTenantAndPluginAsync(Guid tenantId, Guid pluginDefinitionId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
-            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.PluginDefinitionId == pluginDefinitionId, ct);
+            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.PluginDefinitionId == pluginDefinitionId, cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<int> CountActiveByTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<int> CountActiveByTenantAsync(Guid tenantId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
-            .CountAsync(x => x.TenantId == tenantId && x.Status == InstallationStatus.Active, ct);
+            .CountAsync(x => x.TenantId == tenantId && x.Status == InstallationStatus.Active, cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<PluginInstallation>> GetActiveByStatusAsync(InstallationStatus status, CancellationToken ct = default)
+    public async Task<List<PluginInstallation>> GetActiveByStatusAsync(InstallationStatus status, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Include(x => x.PluginDefinition)
             .Where(x => x.Status == status)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -94,7 +94,7 @@ public class PluginInstallationRepository(PluginsDbContext context)
     /// that have a non-null BaseUrl. This avoids loading Tier 1, Disabled, or unconfigured
     /// installations into memory during the health check background job.
     /// </remarks>
-    public async Task<List<PluginInstallation>> GetActiveTier2ForHealthCheckAsync(CancellationToken ct = default)
+    public async Task<List<PluginInstallation>> GetActiveTier2ForHealthCheckAsync(CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Include(x => x.PluginDefinition)
             .Where(x => x.Status == InstallationStatus.Active
@@ -102,7 +102,7 @@ public class PluginInstallationRepository(PluginsDbContext context)
                      && x.PluginDefinition.Tier == PluginTier.Tier2
                      && x.PluginDefinition.BaseUrl != null
                      && x.PluginDefinition.BaseUrl != string.Empty)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 }
 
 /// <summary>
@@ -114,25 +114,25 @@ public class PluginDataStoreRepository(PluginsDbContext context)
     : Repository<PluginDataStore, Guid>(context), IPluginDataStoreRepository
 {
     /// <inheritdoc/>
-    public async Task<PluginDataStore?> GetAsync(Guid installationId, string ns, string key, CancellationToken ct = default)
+    public async Task<PluginDataStore?> GetAsync(Guid installationId, string ns, string key, CancellationToken cancellationToken = default)
         => await AsNoTracking()
-            .FirstOrDefaultAsync(x => x.PluginInstallationId == installationId && x.Namespace == ns && x.Key == key, ct);
+            .FirstOrDefaultAsync(x => x.PluginInstallationId == installationId && x.Namespace == ns && x.Key == key, cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<PluginDataStore>> GetByNamespaceAsync(Guid installationId, string ns, CancellationToken ct = default)
+    public async Task<List<PluginDataStore>> GetByNamespaceAsync(Guid installationId, string ns, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.PluginInstallationId == installationId && x.Namespace == ns)
             .OrderBy(x => x.Key)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
-    public async Task UpsertAsync(PluginDataStore entry, CancellationToken ct = default)
+    public async Task UpsertAsync(PluginDataStore entry, CancellationToken cancellationToken = default)
     {
         var existing = await context.Set<PluginDataStore>()
-            .FirstOrDefaultAsync(x => x.PluginInstallationId == entry.PluginInstallationId && x.Namespace == entry.Namespace && x.Key == entry.Key, ct);
+            .FirstOrDefaultAsync(x => x.PluginInstallationId == entry.PluginInstallationId && x.Namespace == entry.Namespace && x.Key == entry.Key, cancellationToken);
 
         if (existing is null)
-            await context.Set<PluginDataStore>().AddAsync(entry, ct);
+            await context.Set<PluginDataStore>().AddAsync(entry, cancellationToken);
         else
         {
             existing.ValueJson = entry.ValueJson;
@@ -141,28 +141,28 @@ public class PluginDataStoreRepository(PluginsDbContext context)
     }
 
     /// <inheritdoc/>
-    public async Task DeleteAsync(Guid installationId, string ns, string key, CancellationToken ct = default)
+    public async Task DeleteAsync(Guid installationId, string ns, string key, CancellationToken cancellationToken = default)
     {
         var entry = await context.Set<PluginDataStore>()
-            .FirstOrDefaultAsync(x => x.PluginInstallationId == installationId && x.Namespace == ns && x.Key == key, ct);
+            .FirstOrDefaultAsync(x => x.PluginInstallationId == installationId && x.Namespace == ns && x.Key == key, cancellationToken);
         if (entry is not null)
             context.Set<PluginDataStore>().Remove(entry);
     }
 
     /// <inheritdoc/>
-    public async Task DeleteByInstallationAsync(Guid installationId, CancellationToken ct = default)
+    public async Task DeleteByInstallationAsync(Guid installationId, CancellationToken cancellationToken = default)
     {
         var entries = await context.Set<PluginDataStore>()
             .Where(x => x.PluginInstallationId == installationId)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
         context.Set<PluginDataStore>().RemoveRange(entries);
     }
 
     /// <inheritdoc/>
-    public async Task<long> GetTotalSizeByTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<long> GetTotalSizeByTenantAsync(Guid tenantId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.TenantId == tenantId)
-            .SumAsync(x => x.ValueSizeBytes, ct);
+            .SumAsync(x => x.ValueSizeBytes, cancellationToken);
 }
 
 /// <summary>
@@ -173,18 +173,18 @@ public class PluginExecutionLogRepository(PluginsDbContext context)
     : Repository<PluginExecutionLog, Guid>(context), IPluginExecutionLogRepository
 {
     /// <inheritdoc/>
-    public async Task<List<PluginExecutionLog>> GetByInstallationAsync(Guid installationId, int page, int pageSize, CancellationToken ct = default)
+    public async Task<List<PluginExecutionLog>> GetByInstallationAsync(Guid installationId, int page, int pageSize, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.PluginInstallationId == installationId)
             .OrderByDescending(x => x.ExecutedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<int> CountTotalAsync(Guid installationId, CancellationToken ct = default)
+    public async Task<int> CountTotalAsync(Guid installationId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
-            .CountAsync(x => x.PluginInstallationId == installationId, ct);
+            .CountAsync(x => x.PluginInstallationId == installationId, cancellationToken);
 }
 
 /// <summary>
@@ -195,16 +195,16 @@ public class PluginWebhookSubscriptionRepository(PluginsDbContext context)
     : Repository<PluginWebhookSubscription, Guid>(context), IPluginWebhookSubscriptionRepository
 {
     /// <inheritdoc/>
-    public async Task<List<PluginWebhookSubscription>> GetByInstallationAsync(Guid installationId, CancellationToken ct = default)
+    public async Task<List<PluginWebhookSubscription>> GetByInstallationAsync(Guid installationId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.PluginInstallationId == installationId)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<PluginWebhookSubscription>> GetActiveByEventTypeAsync(string eventType, CancellationToken ct = default)
+    public async Task<List<PluginWebhookSubscription>> GetActiveByEventTypeAsync(string eventType, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.EventType == eventType && x.IsActive)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 }
 
 /// <summary>
@@ -215,13 +215,13 @@ public class PluginApiKeyRepository(PluginsDbContext context)
     : Repository<PluginApiKey, Guid>(context), IPluginApiKeyRepository
 {
     /// <inheritdoc/>
-    public async Task<PluginApiKey?> GetActiveByHashAsync(string keyHash, Guid installationId, CancellationToken ct = default)
+    public async Task<PluginApiKey?> GetActiveByHashAsync(string keyHash, Guid installationId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
-            .FirstOrDefaultAsync(x => x.KeyHash == keyHash && x.PluginInstallationId == installationId && x.IsActive, ct);
+            .FirstOrDefaultAsync(x => x.KeyHash == keyHash && x.PluginInstallationId == installationId && x.IsActive, cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<PluginApiKey>> GetByInstallationAsync(Guid installationId, CancellationToken ct = default)
+    public async Task<List<PluginApiKey>> GetByInstallationAsync(Guid installationId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.PluginInstallationId == installationId)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 }

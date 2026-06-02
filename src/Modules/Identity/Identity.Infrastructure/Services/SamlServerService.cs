@@ -57,7 +57,7 @@ public class SamlServerService : ISamlServerService
     {
         ValidateApplication(application);
 
-        var config = CreateSaml2Configuration(application, request.Host.Value, request.Scheme);
+        var config = CreateSaml2Configuration(application, request.Host.Value ?? string.Empty, request.Scheme);
         var saml2AuthnRequest = new Saml2AuthnRequest(config);
 
         // Parse either HTTP Redirect (GET) or HTTP POST bindings from the SP
@@ -94,7 +94,7 @@ public class SamlServerService : ISamlServerService
     {
         ValidateApplication(application);
         var request = _httpContextAccessor.HttpContext!.Request;
-        var config = CreateSaml2Configuration(application, request.Host.Value, request.Scheme);
+        var config = CreateSaml2Configuration(application, request.Host.Value ?? string.Empty, request.Scheme);
 
         // Generate SAML Assertion Identity
         var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, subjectId) };

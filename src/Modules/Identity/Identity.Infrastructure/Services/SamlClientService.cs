@@ -30,7 +30,7 @@ public class SamlClientService : ISamlClientService
         ValidateProvider(provider);
 
         var request = _httpContextAccessor.HttpContext!.Request;
-        var config = CreateSaml2Configuration(provider, request.Host.Value, request.Scheme);
+        var config = CreateSaml2Configuration(provider, request.Host.Value ?? string.Empty, request.Scheme);
 
         var saml2AuthnRequest = new Saml2AuthnRequest(config)
         {
@@ -57,7 +57,7 @@ public class SamlClientService : ISamlClientService
     {
         ValidateProvider(provider);
 
-        var config = CreateSaml2Configuration(provider, request.Host.Value, request.Scheme);
+        var config = CreateSaml2Configuration(provider, request.Host.Value ?? string.Empty, request.Scheme);
 
         var saml2AuthnResponse = new Saml2AuthnResponse(config);
 
@@ -73,10 +73,10 @@ public class SamlClientService : ISamlClientService
 
         binding.Unbind(request.ToGenericHttpRequest(), saml2AuthnResponse);
 
-        return Task.FromResult(
+        return Task.FromResult<(System.Security.Claims.ClaimsPrincipal Principal, string? RelayState)>(
             (
                 new System.Security.Claims.ClaimsPrincipal(saml2AuthnResponse.ClaimsIdentity),
-                binding.RelayState
+                (string?)binding.RelayState
             )
         );
     }

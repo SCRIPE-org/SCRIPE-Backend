@@ -44,7 +44,7 @@ public sealed class RotateWebhookSecretCommandHandler
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
         RotateWebhookSecretCommand request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var id = _idEncryption.TryDecrypt(request.Id);
@@ -53,7 +53,7 @@ public sealed class RotateWebhookSecretCommandHandler
                 new Error("Webhook.InvalidId", "Invalid webhook ID.")
             );
 
-        var sub = await _repo.GetByIdAsync(id.Value, ct);
+        var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookSubscriptionResponse>(
                 new Error("Webhook.NotFound", _l.NotFound("webhook"))
@@ -67,8 +67,8 @@ public sealed class RotateWebhookSecretCommandHandler
         var newSecretBytes = RandomNumberGenerator.GetBytes(32);
         sub.Secret = Convert.ToHexString(newSecretBytes).ToLowerInvariant();
 
-        await _repo.UpdateAsync(sub, ct);
-        await _uow.SaveChangesAsync(ct);
+        await _repo.UpdateAsync(sub, cancellationToken);
+        await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Webhook {Id} secret rotated. Old secret valid until {ExpiresAt}",

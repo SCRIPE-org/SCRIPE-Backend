@@ -60,7 +60,7 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
         {
             var adminTenantIds = admin
                 .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.Value)
+                .Select(ar => ar.TenantId.GetValueOrDefault())
                 .ToList();
 
             // If admin has no tenant roles (Global) and I am restricted -> Hidden

@@ -1,4 +1,4 @@
-# Distributed Systems Infrastructure
+﻿# Distributed Systems Infrastructure
 
 > Event-driven architecture, guaranteed delivery, distributed locking, sagas, and resilience — all config-driven.
 
@@ -10,7 +10,7 @@ The distributed systems layer provides 5 foundational components that allow SCRI
 
 | Component | Monolith (Default) | Distributed |
 |---|---|---|
-| Event Bus | MediatR in-process | RabbitMQ via MassTransit |
+| Event Bus | AstraFlow in-process | RabbitMQ via MassTransit |
 | Outbox Pattern | EF Core interceptor + Hangfire | Same |
 | Distributed Locking | SemaphoreSlim | Redis LockTake/Release |
 | Saga Orchestrator | In-process sequential | Same |
@@ -34,7 +34,7 @@ graph TB
 
     subgraph "Event Bus"
         EB{IEventBus}
-        IP[InProcessEventBus<br/>MediatR]
+        IP[InProcessEventBus<br/>AstraFlow]
         RQ[RabbitMqEventBus<br/>MassTransit]
     end
 
@@ -70,7 +70,7 @@ graph TB
 | | Domain Events | Integration Events |
 |---|---|---|
 | **Scope** | Within a bounded context | Across module boundaries |
-| **Transport** | Always in-process (MediatR) | Configurable (MediatR or RabbitMQ) |
+| **Transport** | Always in-process (AstraFlow) | Configurable (AstraFlow or RabbitMQ) |
 | **Interface** | `IDomainEvent` | `IIntegrationEvent` |
 | **Publisher** | `IDomainEventPublisher` | `IEventBus` |
 | **Guaranteed?** | No (in-memory) | Yes (via outbox) |
@@ -146,9 +146,9 @@ public class OrderCreatedHandler
 |---|---|---|
 | `Core.Application/Events/IIntegrationEvent.cs` | Application | Interface + base record |
 | `Core.Application/Events/IEventBus.cs` | Application | Bus abstraction |
-| `Core.Application/Events/IntegrationEventNotification.cs` | Application | MediatR wrapper |
+| `Core.Application/Events/IntegrationEventNotification.cs` | Application | AstraFlow wrapper |
 | `Core.Infrastructure/Events/EventBusOptions.cs` | Infrastructure | Configuration |
-| `Core.Infrastructure/Events/InProcessEventBus.cs` | Infrastructure | MediatR implementation |
+| `Core.Infrastructure/Events/InProcessEventBus.cs` | Infrastructure | AstraFlow implementation |
 | `Core.Infrastructure/Events/RabbitMqEventBus.cs` | Infrastructure | MassTransit placeholder |
 
 ---

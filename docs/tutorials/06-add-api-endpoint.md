@@ -1,4 +1,4 @@
-# Add an API Endpoint
+﻿# Add an API Endpoint
 
 This tutorial shows how to add a new API endpoint following template conventions.
 
@@ -8,7 +8,7 @@ This tutorial shows how to add a new API endpoint following template conventions
 
 ```csharp
 using Core.Application.Authorization;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 using YourModule.Application.Commands.Invoice;
 using YourModule.Application.Queries.Invoice;

@@ -24,30 +24,30 @@ public sealed class AuditLogRepository : IAuditLogRepository
         AuditLogFilter filter,
         int page,
         int pageSize,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var query = BuildFilteredQuery(filter);
 
-        var totalCount = await query.CountAsync(ct);
+        var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
             .OrderByDescending(a => a.Timestamp)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .AsNoTracking()
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return new PagedResult<AuditLog>(items, totalCount, page, pageSize);
     }
 
-    public async Task<AuditLog?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    public async Task<AuditLog?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _context.AuditLogs.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
+        return await _context.AuditLogs.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
     }
 
     public IAsyncEnumerable<AuditLog> StreamAsync(
         AuditLogFilter filter,
-        CancellationToken ct = default)
+        CancellationToken cancellationToken = default)
     {
         return BuildFilteredQuery(filter)
             .OrderByDescending(a => a.Timestamp)
@@ -58,7 +58,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     public async Task<IReadOnlyList<LoginActivityPoint>> GetLoginActivityAsync(
         IReadOnlyList<Guid>? tenantIds,
         int days = 30,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var since = DateTime.UtcNow.AddDays(-days);
@@ -69,7 +69,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        // Project to anonymous type first (Oracle EF can translate this)
+        // Project endDate anonymous type first (Oracle EF can translate this)
         var raw = await query
             .GroupBy(a => new { Date = a.Timestamp.Date, a.EventType })
             .Select(g => new
@@ -78,7 +78,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
                 g.Key.EventType,
                 Count = g.Count(),
             })
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         // Merge into LoginActivityPoint per day (in memory)
         return raw.GroupBy(g => g.Date)
@@ -94,7 +94,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     public async Task<IReadOnlyList<SecurityEventSummary>> GetSecurityEventsAsync(
         IReadOnlyList<Guid>? tenantIds,
         int days = 7,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var since = DateTime.UtcNow.AddDays(-days);
@@ -115,7 +115,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        // Project to anonymous type first, then materialize (Oracle can't translate record constructors)
+        // Project endDate anonymous type first, then materialize (Oracle can't translate record constructors)
         var raw = await query
             .GroupBy(a => a.EventType)
             .Select(g => new
@@ -125,7 +125,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
                 LatestOccurrence = g.Max(a => a.Timestamp),
             })
             .OrderByDescending(s => s.Count)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return raw.Select(r => new SecurityEventSummary(r.EventType, r.Count, r.LatestOccurrence))
             .ToList();
@@ -134,7 +134,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     public async Task<IReadOnlyList<AuditLog>> GetRecentChangesAsync(
         IReadOnlyList<Guid>? tenantIds,
         int limit = 10,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var changeEventTypes = new[]
@@ -148,7 +148,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
             AuditEventTypes.PermissionRevoked,
         };
 
-        // Limit to last 30 days to avoid full table scan (was causing 1.4min queries)
+        // Limit endDate last 30 days endDate avoid full table scan (was causing 1.4min queries)
         var since = DateTime.UtcNow.AddDays(-30);
 
         var query = _context
@@ -158,14 +158,14 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        return await query.OrderByDescending(a => a.Timestamp).Take(limit).ToListAsync(ct);
+        return await query.OrderByDescending(a => a.Timestamp).Take(limit).ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<BlockedIPSummary>> GetTopBlockedIPsAsync(
         IReadOnlyList<Guid>? tenantIds,
         int days = 30,
         int limit = 10,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var since = DateTime.UtcNow.AddDays(-days);
@@ -176,7 +176,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        // Project to anonymous type first, then materialize (Oracle can't translate record constructors or subqueries in GroupBy)
+        // Project endDate anonymous type first, then materialize (Oracle can't translate record constructors or subqueries in GroupBy)
         var raw = await query
             .GroupBy(a => a.IpAddress!)
             .Select(g => new
@@ -187,9 +187,9 @@ public sealed class AuditLogRepository : IAuditLogRepository
             })
             .OrderByDescending(b => b.FailedCount)
             .Take(limit)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
-        // Map to domain records (LastUsername fetched separately if needed, or null for now)
+        // Map endDate domain records (LastUsername fetched separately if needed, or null for now)
         return raw.Select(r => new BlockedIPSummary(
                 r.IpAddress,
                 r.FailedCount,
@@ -202,7 +202,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     public async Task<IReadOnlyList<EventTypeCount>> GetEventTypeDistributionAsync(
         IReadOnlyList<Guid>? tenantIds,
         int days = 30,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var since = DateTime.UtcNow.AddDays(-days);
@@ -210,12 +210,12 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        // Project to anonymous type first, then materialize
+        // Project endDate anonymous type first, then materialize
         var raw = await query
             .GroupBy(a => a.EventType)
             .Select(g => new { EventType = g.Key, Count = g.Count() })
             .OrderByDescending(e => e.Count)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return raw.Select(r => new EventTypeCount(r.EventType, r.Count)).ToList();
     }
@@ -224,7 +224,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
         Guid userId,
         int page = 1,
         int pageSize = 50,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var securityEventTypes = new[]
@@ -251,7 +251,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
             .OrderByDescending(a => a.Timestamp)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
     }
 
     // ── Archival (Gap 1.13) ────────────────────────────────────────────
@@ -259,7 +259,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     public async Task<int> ArchiveOldRecordsAsync(
         DateTime cutoffDate,
         int targetTier,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         // Mark records as archived by setting Metadata with tier tag.
@@ -271,7 +271,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
                 && (a.Metadata == null || !a.Metadata.Contains("\"archivalTier\""))
             )
             .Take(10000) // Process in batches
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         foreach (var record in records)
         {
@@ -281,14 +281,14 @@ public sealed class AuditLogRepository : IAuditLogRepository
         }
 
         if (records.Count > 0)
-            await _context.SaveChangesAsync(ct);
+            await _context.SaveChangesAsync(cancellationToken);
 
         return records.Count;
     }
 
     public async Task<int> PurgeExpiredArchivesAsync(
         DateTime cutoffDate,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         // Remove records that are in cold tier AND past the final retention date
@@ -299,12 +299,12 @@ public sealed class AuditLogRepository : IAuditLogRepository
                 && a.Metadata.Contains("\"archivalTier\":2")
             )
             .Take(5000)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         if (expiredRecords.Count > 0)
         {
             _context.AuditLogs.RemoveRange(expiredRecords);
-            await _context.SaveChangesAsync(ct);
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
         return expiredRecords.Count;
@@ -315,7 +315,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
     public async Task<IReadOnlyList<AuditHeatmapPoint>> GetActivityHeatmapAsync(
         IReadOnlyList<Guid>? tenantIds,
         int days = 30,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var since = DateTime.UtcNow.AddDays(-days);
@@ -330,7 +330,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
                 g.Key.Hour,
                 Count = g.Count(),
             })
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return raw.Select(r => new AuditHeatmapPoint(r.DayOfWeek, r.Hour, r.Count)).ToList();
     }
@@ -338,33 +338,33 @@ public sealed class AuditLogRepository : IAuditLogRepository
     public async Task<AuditAnalyticsSummary> GetAnalyticsSummaryAsync(
         IReadOnlyList<Guid>? tenantIds,
         DateTime from,
-        DateTime to,
-        CancellationToken ct = default
+        DateTime endDate,
+        CancellationToken cancellationToken = default
     )
     {
         var query = _context
             .AuditLogs.AsNoTracking()
-            .Where(a => a.Timestamp >= from && a.Timestamp < to);
+            .Where(a => a.Timestamp >= from && a.Timestamp < endDate);
         query = ApplyTenantScope(query, tenantIds);
 
-        var totalEvents = await query.LongCountAsync(ct);
+        var totalEvents = await query.LongCountAsync(cancellationToken);
         var uniqueUsers = await query
             .Where(a => a.UserId != null)
             .Select(a => a.UserId)
             .Distinct()
-            .CountAsync(ct);
+            .CountAsync(cancellationToken);
         var uniqueIPs = await query
             .Where(a => a.IpAddress != null)
             .Select(a => a.IpAddress)
             .Distinct()
-            .CountAsync(ct);
+            .CountAsync(cancellationToken);
 
         var moduleRaw = await query
             .Where(a => a.ModuleTag != null)
             .GroupBy(a => a.ModuleTag!)
             .Select(g => new { ModuleTag = g.Key, Count = g.Count() })
             .OrderByDescending(m => m.Count)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         var totalModuleEvents = moduleRaw.Sum(m => m.Count);
         var moduleBreakdown = moduleRaw
@@ -380,13 +380,13 @@ public sealed class AuditLogRepository : IAuditLogRepository
             .Select(g => new { EventType = g.Key, Count = g.Count() })
             .OrderByDescending(e => e.Count)
             .Take(10)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         var eventTypeBreakdown = eventTypeRaw
             .Select(e => new EventTypeCount(e.EventType, e.Count))
             .ToList();
 
-        var daySpan = Math.Max(1, (to - from).TotalDays);
+        var daySpan = Math.Max(1, (endDate - from).TotalDays);
 
         return new AuditAnalyticsSummary(
             totalEvents,
@@ -402,7 +402,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
         IReadOnlyList<Guid>? tenantIds,
         int days = 30,
         int limit = 10,
-        CancellationToken ct = default
+        CancellationToken cancellationToken = default
     )
     {
         var since = DateTime.UtcNow.AddDays(-days);
@@ -424,7 +424,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
             })
             .OrderByDescending(u => u.EventCount)
             .Take(limit)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return raw
             .Select(r => new TopUserActivity(
@@ -443,13 +443,13 @@ public sealed class AuditLogRepository : IAuditLogRepository
         ComplianceReportType reportType,
         IReadOnlyList<Guid>? tenantIds,
         DateTime from,
-        DateTime to,
-        CancellationToken ct = default
+        DateTime endDate,
+        CancellationToken cancellationToken = default
     )
     {
         var query = _context
             .AuditLogs.AsNoTracking()
-            .Where(a => a.Timestamp >= from && a.Timestamp < to);
+            .Where(a => a.Timestamp >= from && a.Timestamp < endDate);
         query = ApplyTenantScope(query, tenantIds);
 
         // Apply report-type-specific filters
@@ -498,7 +498,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
         var records = await query
             .OrderByDescending(a => a.Timestamp)
             .Take(10000) // Safety limit
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         var entries = records
             .Select(r => new ComplianceReportEntry(
@@ -521,7 +521,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
             reportType,
             DateTime.UtcNow,
             from,
-            to,
+            endDate,
             GetReportTitle(reportType),
             tenantIds,
             new ComplianceReportSummary(

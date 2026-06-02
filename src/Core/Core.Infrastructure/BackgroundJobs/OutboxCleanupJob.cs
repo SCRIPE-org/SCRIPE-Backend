@@ -1,3 +1,4 @@
+
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ namespace Core.Infrastructure.BackgroundJobs;
 /// Recurring job that removes processed outbox/inbox messages older than retention period.
 /// Iterates all registered module databases via <see cref="OutboxContextRegistry"/>.
 /// </summary>
-public class OutboxCleanupJob : IAutoRegisteredJob
+public partial class OutboxCleanupJob : IAutoRegisteredJob
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly OutboxContextRegistry _registry;
@@ -40,11 +41,7 @@ public class OutboxCleanupJob : IAutoRegisteredJob
             }
             catch (Exception ex)
             {
-                _logger.LogError(
-                    ex,
-                    "[{JobId}] Error cleaning outbox for context {ContextType}",
-                    JobId,
-                    contextType.Name);
+                LogCleanError(_logger, ex, JobId, contextType.Name);
             }
         }
     }
@@ -87,13 +84,17 @@ public class OutboxCleanupJob : IAutoRegisteredJob
 
         if (outboxDeleted > 0 || inboxDeleted > 0)
         {
-            _logger.LogInformation(
-                "[{JobId}] Deleted {Outbox} outbox + {Inbox} inbox messages older than {Days} days from {Context}",
-                JobId,
-                outboxDeleted,
-                inboxDeleted,
-                RetentionDays,
-                contextType.Name);
+            LogCleanComplete(_logger, JobId, outboxDeleted, inboxDeleted, RetentionDays, contextType.Name);
         }
     }
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "[{JobId}] Error cleaning outbox for context {ContextType}")]
+    private static partial void LogCleanError(ILogger logger, Exception ex, string jobId, string contextType);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Deleted {Outbox} outbox + {Inbox} inbox messages older than {Days} days from {Context}")]
+    private static partial void LogCleanComplete(ILogger logger, string jobId, int outbox, int inbox, int days, string context);
+
+    #endregion
 }

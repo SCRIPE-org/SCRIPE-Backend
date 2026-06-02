@@ -18,10 +18,10 @@ public sealed class GetUnreadCountQueryHandler
 
     public async Task<Result<UnreadCountResponse>> Handle(
         GetUnreadCountQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
-        var count = await _repo.GetUnreadCountAsync(request.UserId, ct);
+        var count = await _repo.GetUnreadCountAsync(request.UserId, cancellationToken);
         return Result.Success<UnreadCountResponse>(new UnreadCountResponse(count));
     }
 }

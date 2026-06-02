@@ -148,7 +148,7 @@ public sealed class UserSubscriptionPaymentEmailHandler
                 : Array.Empty<EmailAttachment>();
 
             await _emailSender.SendEmailAsync(
-                to: userInfo.Email, subject: subject, body: body,
+                recipient: userInfo.Email, subject: subject, body: body,
                 cc: null, bcc: null, attachments: attachments, cancellationToken: ct);
 
             _logger.LogInformation(

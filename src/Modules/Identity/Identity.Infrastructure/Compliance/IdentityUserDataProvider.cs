@@ -14,6 +14,7 @@ public class IdentityUserDataProvider(
     ILogger<IdentityUserDataProvider> logger
 ) : IUserDataProvider
 {
+    private readonly ILogger<IdentityUserDataProvider> _logger = logger;
     public string ModuleName => "Identity";
 
     public async Task<UserDataExportSection> ExportUserDataAsync(

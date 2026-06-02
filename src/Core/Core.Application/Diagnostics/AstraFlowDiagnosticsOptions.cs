@@ -35,7 +35,7 @@ public sealed class ScripeAstraFlowDiagnosticsOptions
     /// have correct EF Core translation (AFD303). Requires AstraFlow.Mapper.EntityFrameworkCore.
     /// Default: <c>false</c> (enable when EF Core projection package is referenced).
     /// </summary>
-    public bool ValidateProjectionCatalog { get; set; } = false;
+    public bool ValidateProjectionCatalog { get; set; }
 
     /// <summary>
     /// When true, successful registration counts are emitted as informational findings (AFD000).
@@ -55,7 +55,7 @@ public sealed class ScripeAstraFlowDiagnosticsOptions
     /// Useful in development. When false only findings above <see cref="MinimumLogSeverity"/> are logged.
     /// Default: <c>false</c>.
     /// </summary>
-    public bool LogFullMarkdownReport { get; set; } = false;
+    public bool LogFullMarkdownReport { get; set; }
 
     /// <summary>
     /// Minimum finding severity to write to the logger.

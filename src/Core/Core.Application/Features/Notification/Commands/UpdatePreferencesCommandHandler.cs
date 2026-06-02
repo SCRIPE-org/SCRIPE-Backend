@@ -20,9 +20,9 @@ public sealed class UpdatePreferencesCommandHandler : IRequestHandler<UpdatePref
     public UpdatePreferencesCommandHandler(INotificationPreferenceRepository prefRepo) =>
         _prefRepo = prefRepo;
 
-    public async Task<Result> Handle(UpdatePreferencesCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdatePreferencesCommand request, CancellationToken cancellationToken)
     {
-        var existing = await _prefRepo.GetByUserIdAsync(request.UserId, ct);
+        var existing = await _prefRepo.GetByUserIdAsync(request.UserId, cancellationToken);
 
         foreach (var item in request.Preferences)
         {
@@ -33,7 +33,7 @@ public sealed class UpdatePreferencesCommandHandler : IRequestHandler<UpdatePref
             if (pref is not null)
             {
                 // Update existing
-                var tracked = await _prefRepo.GetByIdAsync(pref.Id, ct);
+                var tracked = await _prefRepo.GetByIdAsync(pref.Id, cancellationToken);
                 if (tracked is not null)
                 {
                     tracked.Enabled = item.Enabled;
@@ -54,11 +54,11 @@ public sealed class UpdatePreferencesCommandHandler : IRequestHandler<UpdatePref
                     QuietHoursStart = item.QuietHoursStart,
                     QuietHoursEnd = item.QuietHoursEnd,
                 };
-                await _prefRepo.AddAsync(newPref, ct);
+                await _prefRepo.AddAsync(newPref, cancellationToken);
             }
         }
 
-        await _prefRepo.SaveChangesAsync(ct);
+        await _prefRepo.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
 }

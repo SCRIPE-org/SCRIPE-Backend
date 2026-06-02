@@ -1,4 +1,4 @@
-# SCRIPE
+﻿# SCRIPE
 
 > **.NET 10 Modular Monolith** — SCRIPE · DDD · Dynamic RBAC · Multi-Tenant · Multi-Database
 
@@ -36,7 +36,7 @@ src/
 
 | Pattern | Implementation |
 |---------|---------------|
-| **SCRIPE** | Commands (write) / Queries (read) via MediatR |
+| **SCRIPE** | Commands (write) / Queries (read) via AstraFlow |
 | **DDD** | Rich domain entities, value objects, repository pattern |
 | **Result Pattern** | No exceptions for flow control — `Result<T>` everywhere |
 | **Mediator Pipeline** | Validation → Authorization → Audit → Handler |
@@ -314,7 +314,7 @@ src/
 | **API Controllers** | 13 |
 | **Permission Categories** | 9 |
 | **Supported Databases** | 3 (SQL Server, Oracle, PostgreSQL) |
-| **Architecture Patterns** | SCRIPE, DDD, Repository, UnitOfWork, Result Pattern, MediatR Pipeline |
+| **Architecture Patterns** | SCRIPE, DDD, Repository, UnitOfWork, Result Pattern, AstraFlow Pipeline |
 
 ---
 

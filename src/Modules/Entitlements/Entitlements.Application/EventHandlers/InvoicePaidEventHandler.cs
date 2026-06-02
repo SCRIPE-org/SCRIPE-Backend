@@ -157,7 +157,7 @@ public sealed class InvoicePaidEventHandler
                 : Array.Empty<EmailAttachment>();
 
             await _emailSender.SendEmailAsync(
-                to: adminEmail,
+                recipient: adminEmail,
                 subject: subject,
                 body: body,
                 cc: null,

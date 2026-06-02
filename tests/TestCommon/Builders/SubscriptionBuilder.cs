@@ -45,6 +45,7 @@ public class SubscriptionBuilder
     public SubscriptionBuilder WithCurrency(Currency currency) { _currency = currency; return this; }
     public SubscriptionBuilder WithAmount(decimal amount) { _baseAmount = amount; _totalAmount = amount; _totalAmountUsd = amount; return this; }
     public SubscriptionBuilder WithPromoDiscount(decimal discount) { _promotionDiscount = discount; return this; }
+    public SubscriptionBuilder WithAdjustmentAmount(decimal amount) { _adjustmentAmount = amount; return this; }
     public SubscriptionBuilder WithGatewayCustomerId(string id) { _gatewayCustomerId = id; return this; }
     public SubscriptionBuilder WithGatewaySubscriptionId(string id) { _gatewaySubscriptionId = id; return this; }
     public SubscriptionBuilder WithStartDate(DateTime date) { _startDate = date; return this; }

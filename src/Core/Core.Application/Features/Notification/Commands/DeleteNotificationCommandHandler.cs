@@ -26,13 +26,13 @@ public sealed class DeleteNotificationCommandHandler : IRequestHandler<DeleteNot
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result> Handle(DeleteNotificationCommand request, CancellationToken ct)
+    public async Task<Result> Handle(DeleteNotificationCommand request, CancellationToken cancellationToken)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.NotificationId);
         if (decryptedId is null)
             return Result.Failure(new Error("Notification.InvalidId", "Invalid notification ID."));
 
-        await _repo.DeleteAsync(decryptedId.Value, ct);
+        await _repo.DeleteAsync(decryptedId.Value, cancellationToken);
         return Result.Success();
     }
 }

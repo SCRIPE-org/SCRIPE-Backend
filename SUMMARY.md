@@ -1,4 +1,4 @@
-# Template.SCRIPE — Complete Summary
+﻿# Template.SCRIPE — Complete Summary
 
 > .NET 10 · SCRIPE · DDD · Dynamic RBAC · Multi-Tenant Hierarchy · Multi-Database
 
@@ -38,7 +38,7 @@ src/
 
 | Category | Features |
 |----------|----------|
-| **SCRIPE** | Commands (write) / Queries (read) via MediatR pipeline |
+| **SCRIPE** | Commands (write) / Queries (read) via AstraFlow pipeline |
 | **Dynamic RBAC** | Runtime permissions, categories, field-level security |
 | **Multi-Tenant** | Hierarchical tenants with settings, permission pools, cascade delete |
 | **Two-Factor Auth** | TOTP, QR code, backup codes, replay prevention |
@@ -147,4 +147,4 @@ All type conversions (bool, Guid, DateTime, naming) handled automatically per pr
 | **Total Endpoints** | 400+ |
 | **Permission Categories** | 9 |
 | **Supported Databases** | 3 |
-| **Architecture Patterns** | SCRIPE, DDD, Repository, UnitOfWork, Result Pattern, MediatR Pipeline Behaviors |
+| **Architecture Patterns** | SCRIPE, DDD, Repository, UnitOfWork, Result Pattern, AstraFlow Pipeline Behaviors |

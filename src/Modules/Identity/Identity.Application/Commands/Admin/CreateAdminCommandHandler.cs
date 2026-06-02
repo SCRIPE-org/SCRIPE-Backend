@@ -257,7 +257,7 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
                 FirstName = request.FirstName,
                 LastName = request.LastName,
                 PhoneNumber = request.PhoneNumber,
-                Email = request.Email,
+                Email = request.Email ?? string.Empty,
                 Notes = request.Notes,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,

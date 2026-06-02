@@ -127,7 +127,7 @@ public sealed class PromotionByCodeSpec : Specification<EditionPromotion>
     public override Expression<Func<EditionPromotion, bool>> ToExpression() =>
         p => p.EditionId == _editionId
              && p.PromoCode != null
-             && p.PromoCode.ToLower() == _code
+             && p.PromoCode.Equals(_code, StringComparison.OrdinalIgnoreCase)
              && !p.IsDeleted
              && p.IsActive;
 }

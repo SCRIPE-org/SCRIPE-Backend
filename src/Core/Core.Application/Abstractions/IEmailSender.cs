@@ -9,7 +9,7 @@ public interface IEmailSender
     /// Send a simple email to a single recipient.
     /// </summary>
     Task SendEmailAsync(
-        string to,
+        string recipient,
         string subject,
         string body,
         CancellationToken cancellationToken = default
@@ -19,7 +19,7 @@ public interface IEmailSender
     /// Send an email with full CC, BCC, and attachment support.
     /// </summary>
     Task SendEmailAsync(
-        string to,
+        string recipient,
         string subject,
         string body,
         IEnumerable<string>? cc,
@@ -32,7 +32,7 @@ public interface IEmailSender
     /// Send a templated email.
     /// </summary>
     Task SendTemplatedEmailAsync(
-        string to,
+        string recipient,
         string templateName,
         IDictionary<string, string> templateData,
         CancellationToken cancellationToken = default

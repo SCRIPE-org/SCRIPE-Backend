@@ -22,7 +22,7 @@ public sealed class GetMessageTemplatesQueryHandler
 
     public async Task<Result<PagedResult<MessageTemplateResponse>>> Handle(
         GetMessageTemplatesQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var (items, total) = await _repo.GetAllAsync(
@@ -33,7 +33,7 @@ public sealed class GetMessageTemplatesQueryHandler
             request.Category,
             request.Language,
             request.IsActive,
-            ct
+            cancellationToken
         );
 
         var responses = items

@@ -19,6 +19,6 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>Returns the Plugins.Application assembly for MediatR handler scanning.</summary>
+    /// <summary>Returns the Plugins.Application assembly for AstraFlow handler scanning.</summary>
     public static Assembly GetAssembly() => typeof(DependencyInjection).Assembly;
 }

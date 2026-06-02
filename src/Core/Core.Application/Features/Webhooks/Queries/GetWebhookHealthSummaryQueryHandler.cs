@@ -30,12 +30,12 @@ public sealed class GetWebhookHealthSummaryQueryHandler
 
     public async Task<Result<WebhookHealthSummaryResponse>> Handle(
         GetWebhookHealthSummaryQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         Guid? scopeTenantId = _currentUser.IsSystemProtectedAdmin ? null : _currentUser.TenantId;
 
-        var summary = await _repo.GetHealthSummaryAsync(scopeTenantId, ct);
+        var summary = await _repo.GetHealthSummaryAsync(scopeTenantId, cancellationToken);
 
         return Result.Success(new WebhookHealthSummaryResponse(
             ActiveEndpoints: summary.ActiveEndpoints,

@@ -1,3 +1,4 @@
+
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
@@ -10,7 +11,7 @@ namespace Core.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Background job that processes the persistent webhook retry queue.
 /// </summary>
-public sealed class WebhookRetryJob : RecurringJobBase
+public sealed partial class WebhookRetryJob : RecurringJobBase
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private const int RetryBatchSize = 50;
@@ -38,7 +39,7 @@ public sealed class WebhookRetryJob : RecurringJobBase
         if (dueRetries.Count == 0)
             return;
 
-        Logger.LogInformation("[{JobId}] Processing {Count} due retries", JobId, dueRetries.Count);
+        LogProcessingRetries(Logger, JobId, dueRetries.Count);
 
         var processedCount = 0;
         var successCount = 0;
@@ -58,17 +59,11 @@ public sealed class WebhookRetryJob : RecurringJobBase
             }
             catch (Exception ex)
             {
-                Logger.LogError(ex, "[{JobId}] Error processing retry for log {LogId}", JobId, log.Id);
+                LogRetryError(Logger, ex, JobId, log.Id);
             }
         }
 
-        Logger.LogInformation(
-            "[{JobId}] Processed {Processed} retries: {Success} delivered, {DL} dead-lettered",
-            JobId,
-            processedCount,
-            successCount,
-            deadLetteredCount
-        );
+        LogRetrySummary(Logger, JobId, processedCount, successCount, deadLetteredCount);
     }
 
     private async Task ProcessSingleRetryAsync(
@@ -155,18 +150,10 @@ public sealed class WebhookRetryJob : RecurringJobBase
             {
                 sub.IsActive = false;
                 sub.LastDeliveryStatus = "Auto-disabled";
-                Logger.LogError(
-                    "Webhook {SubId} auto-disabled after {Failures} consecutive failures",
-                    sub.Id,
-                    sub.ConsecutiveFailures);
+                LogAutoDisabled(Logger, sub.Id, sub.ConsecutiveFailures);
             }
 
-            Logger.LogWarning(
-                "Webhook delivery dead-lettered: {SubId} to {Url} ({EventType}) after {Attempts} attempts",
-                sub.Id,
-                sub.Url,
-                log.EventType,
-                nextAttempt);
+            LogDeadLettered(Logger, sub.Id, sub.Url, log.EventType, nextAttempt);
         }
         else
         {
@@ -178,16 +165,33 @@ public sealed class WebhookRetryJob : RecurringJobBase
                 ? $"HTTP {result.HttpStatusCode} (retrying)"
                 : $"{result.ErrorMessage ?? "Error"} (retrying)";
 
-            Logger.LogWarning(
-                "Webhook retry scheduled: {SubId} attempt {Attempt}/{Max} at {NextRetry}",
-                sub.Id,
-                nextAttempt,
-                log.MaxAttempts,
-                log.NextRetryAt);
+            LogRetryScheduled(Logger, sub.Id, nextAttempt, log.MaxAttempts, log.NextRetryAt);
         }
 
         await repo.UpdateDeliveryLogAsync(log, ct);
         await repo.UpdateSubscriptionStatusAsync(sub, ct);
         await uow.SaveChangesAsync(ct);
     }
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Processing {Count} due retries")]
+    private static partial void LogProcessingRetries(ILogger logger, string jobId, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "[{JobId}] Error processing retry for log {LogId}")]
+    private static partial void LogRetryError(ILogger logger, Exception ex, string jobId, Guid logId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Processed {Processed} retries: {Success} delivered, {DL} dead-lettered")]
+    private static partial void LogRetrySummary(ILogger logger, string jobId, int processed, int success, int dl);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Webhook {SubId} auto-disabled after {Failures} consecutive failures")]
+    private static partial void LogAutoDisabled(ILogger logger, Guid subId, int failures);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook delivery dead-lettered: {SubId} to {Url} ({EventType}) after {Attempts} attempts")]
+    private static partial void LogDeadLettered(ILogger logger, Guid subId, string url, string eventType, int attempts);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook retry scheduled: {SubId} attempt {Attempt}/{Max} at {NextRetry}")]
+    private static partial void LogRetryScheduled(ILogger logger, Guid subId, int attempt, int max, DateTime? nextRetry);
+
+    #endregion
 }

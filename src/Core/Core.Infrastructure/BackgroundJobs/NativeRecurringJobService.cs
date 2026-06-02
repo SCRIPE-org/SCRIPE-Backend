@@ -1,3 +1,4 @@
+
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +24,7 @@ namespace Core.Infrastructure.BackgroundJobs;
 /// Suitable for development and simple deployments.
 /// NOT persistent — if the app restarts, scheduled state is lost.
 /// </summary>
-public sealed class NativeRecurringJobService : BackgroundService
+public sealed partial class NativeRecurringJobService : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly IConfiguration _configuration;
@@ -47,10 +48,7 @@ public sealed class NativeRecurringJobService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation(
-            "[NativeJobService] Started — checking recurring jobs every {Interval}s",
-            _tickInterval.TotalSeconds
-        );
+        LogStarted(_logger, _tickInterval.TotalSeconds);
 
         // Wait a bit on startup so DI is fully ready
         await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
@@ -61,7 +59,7 @@ public sealed class NativeRecurringJobService : BackgroundService
             await Task.Delay(_tickInterval, stoppingToken);
         }
 
-        _logger.LogInformation("[NativeJobService] Stopped");
+        LogStopped(_logger);
     }
 
     private async Task RunDueJobsAsync(CancellationToken ct)
@@ -92,14 +90,14 @@ public sealed class NativeRecurringJobService : BackgroundService
                 )
                     continue;
 
-                _logger.LogInformation("[NativeJobService] Executing job: {JobId}", job.JobId);
+                LogExecutingJob(_logger, job.JobId);
                 await job.ExecuteAsync(ct);
                 _lastRunOccurrences[job.JobId] = dueOccurrence.Value;
-                _logger.LogInformation("[NativeJobService] Completed job: {JobId}", job.JobId);
+                LogCompletedJob(_logger, job.JobId);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "[NativeJobService] Job {JobId} failed", job.JobId);
+                LogJobFailed(_logger, ex, job.JobId);
                 // Continue with other jobs — don't let one failure stop all
             }
         }
@@ -137,4 +135,23 @@ public sealed class NativeRecurringJobService : BackgroundService
             return null;
         }
     }
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[NativeJobService] Started — checking recurring jobs every {Interval}s")]
+    private static partial void LogStarted(ILogger logger, double interval);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[NativeJobService] Stopped")]
+    private static partial void LogStopped(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[NativeJobService] Executing job: {JobId}")]
+    private static partial void LogExecutingJob(ILogger logger, string jobId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[NativeJobService] Completed job: {JobId}")]
+    private static partial void LogCompletedJob(ILogger logger, string jobId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "[NativeJobService] Job {JobId} failed")]
+    private static partial void LogJobFailed(ILogger logger, Exception ex, string jobId);
+
+    #endregion
 }

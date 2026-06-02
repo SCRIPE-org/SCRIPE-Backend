@@ -26,19 +26,19 @@ public sealed class DeleteMessageTemplateCommandHandler
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result> Handle(DeleteMessageTemplateCommand request, CancellationToken ct)
+    public async Task<Result> Handle(DeleteMessageTemplateCommand request, CancellationToken cancellationToken)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null)
             return Error.Validation("Invalid template ID.");
         var id = decryptedId.Value;
 
-        var template = await _repo.GetByIdAsync(id, ct);
+        var template = await _repo.GetByIdAsync(id, cancellationToken);
         if (template == null)
             return Error.NotFound("Template not found.");
 
-        await _repo.DeleteAsync(template, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _repo.DeleteAsync(template, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
 }

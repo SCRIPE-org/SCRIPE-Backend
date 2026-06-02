@@ -25,7 +25,7 @@ public sealed class GetAvailableWebhookEventsQueryHandler
 
     public Task<Result<IReadOnlyList<WebhookEventTypeItem>>> Handle(
         GetAvailableWebhookEventsQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         return Task.FromResult(Result.Success(_registry.GetAll()));

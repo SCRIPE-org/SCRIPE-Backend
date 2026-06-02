@@ -421,7 +421,7 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
-    /// Sync all roles for an admin (Nuke & Pave pattern).
+    /// Sync all roles for an admin (Nuke &amp; Pave pattern).
     /// Replaces ALL existing roles with the provided list.
     /// </summary>
     [HttpPost("{id}/roles/sync")]

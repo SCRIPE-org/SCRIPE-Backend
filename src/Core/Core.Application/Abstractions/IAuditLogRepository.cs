@@ -129,8 +129,8 @@ public interface IAuditLogRepository
     Task<AuditAnalyticsSummary> GetAnalyticsSummaryAsync(
         IReadOnlyList<Guid>? tenantIds,
         DateTime from,
-        DateTime to,
-        CancellationToken ct = default
+        DateTime endDate,
+        CancellationToken cancellationToken = default
     );
 
     /// <summary>
@@ -152,8 +152,8 @@ public interface IAuditLogRepository
         ComplianceReportType reportType,
         IReadOnlyList<Guid>? tenantIds,
         DateTime from,
-        DateTime to,
-        CancellationToken ct = default
+        DateTime endDate,
+        CancellationToken cancellationToken = default
     );
 }
 

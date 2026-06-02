@@ -78,9 +78,10 @@ public sealed class RedisCacheService : ICacheService
 
     public async Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
     {
-        var server = _connectionMultiplexer.GetServer(
-            _connectionMultiplexer.GetEndPoints().FirstOrDefault()
-        );
+        var endpoint = _connectionMultiplexer.GetEndPoints().FirstOrDefault();
+        if (endpoint is null)
+            return;
+        var server = _connectionMultiplexer.GetServer(endpoint);
         if (server == null)
             return;
 

@@ -16,17 +16,17 @@ public sealed class DevEmailSender : IEmailSender
     }
 
     public Task SendEmailAsync(
-        string to,
+        string recipient,
         string subject,
         string body,
         CancellationToken cancellationToken = default
     )
     {
-        return SendEmailAsync(to, subject, body, null, null, null, cancellationToken);
+        return SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
     }
 
     public Task SendEmailAsync(
-        string to,
+        string recipient,
         string subject,
         string body,
         IEnumerable<string>? cc,
@@ -37,7 +37,7 @@ public sealed class DevEmailSender : IEmailSender
     {
         _logger.LogInformation(
             "[DEV EMAIL] To: {To}, CC: {Cc}, BCC: {Bcc}, Attachments: {AttCount}, Subject: {Subject}, Body: {Body}",
-            to,
+            recipient,
             cc != null ? string.Join(", ", cc) : "(none)",
             bcc != null ? string.Join(", ", bcc) : "(none)",
             attachments?.Count() ?? 0,
@@ -48,7 +48,7 @@ public sealed class DevEmailSender : IEmailSender
     }
 
     public Task SendTemplatedEmailAsync(
-        string to,
+        string recipient,
         string templateName,
         IDictionary<string, string> templateData,
         CancellationToken cancellationToken = default
@@ -56,7 +56,7 @@ public sealed class DevEmailSender : IEmailSender
     {
         _logger.LogInformation(
             "[DEV EMAIL] To: {To}, Template: {Template}, Data: {Data}",
-            to,
+            recipient,
             templateName,
             string.Join(", ", templateData.Select(kv => $"{kv.Key}={kv.Value}"))
         );

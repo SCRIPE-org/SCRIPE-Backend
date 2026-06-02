@@ -11,5 +11,5 @@ public class AuditOptions
     /// Default: false (production-safe — skips read-only noise).
     /// Set to true in Development for debugging.
     /// </summary>
-    public bool LogGetRequests { get; set; } = false;
+    public bool LogGetRequests { get; set; }
 }

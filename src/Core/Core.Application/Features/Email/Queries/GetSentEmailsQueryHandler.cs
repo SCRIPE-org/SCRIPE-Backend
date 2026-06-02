@@ -23,7 +23,7 @@ public sealed class GetSentEmailsQueryHandler
 
     public async Task<Result<PagedResult<SentEmailResponse>>> Handle(
         GetSentEmailsQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var (items, total) = await _repo.GetAllAsync(
@@ -33,7 +33,7 @@ public sealed class GetSentEmailsQueryHandler
             request.Status,
             request.FromDate,
             request.ToDate,
-            ct
+            cancellationToken
         );
 
         var responses = items.Select(l => l.MapToResponse(_idEncryption)).ToList();

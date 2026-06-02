@@ -41,7 +41,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
         CreateWebhookSubscriptionCommand request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         // Validate URL
@@ -113,8 +113,8 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             IsActive = true,
         };
 
-        await _repo.AddAsync(subscription, ct);
-        await _uow.SaveChangesAsync(ct);
+        await _repo.AddAsync(subscription, cancellationToken);
+        await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Webhook subscription created: {Id} â†’ {Url} ({EventCount} events)",

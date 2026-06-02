@@ -36,7 +36,7 @@ public sealed class GetWebhookAnalyticsQueryHandler
 
     public async Task<Result<WebhookAnalyticsResponse>> Handle(
         GetWebhookAnalyticsQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
@@ -45,7 +45,7 @@ public sealed class GetWebhookAnalyticsQueryHandler
                 new Error("Webhook.InvalidId", "Invalid webhook ID.")
             );
 
-        var sub = await _repo.GetByIdAsync(subId.Value, ct);
+        var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);
         if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookAnalyticsResponse>(
                 new Error("Webhook.NotFound", _l.NotFound("webhook"))
@@ -54,8 +54,8 @@ public sealed class GetWebhookAnalyticsQueryHandler
         var toDate = DateTime.UtcNow;
         var fromDate = toDate.AddDays(-request.Days);
 
-        var summary = await _repo.GetAnalyticsSummaryAsync(subId.Value, ct);
-        var dailyStats = await _repo.GetDailyStatsAsync(subId.Value, fromDate, toDate, ct);
+        var summary = await _repo.GetAnalyticsSummaryAsync(subId.Value, cancellationToken);
+        var dailyStats = await _repo.GetDailyStatsAsync(subId.Value, fromDate, toDate, cancellationToken);
 
         var successRate = summary.TotalEvents > 0
             ? Math.Round((double)summary.DeliveredEvents / summary.TotalEvents * 100, 1)

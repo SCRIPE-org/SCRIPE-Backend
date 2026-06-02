@@ -200,7 +200,7 @@ public sealed class CommissionInvoicingJob : IAutoRegisteredJob
             }
 
             var amountCents = (long)(invoice.TotalCommission * 100);
-            var currency = invoice.Currency.ToString().ToLower();
+            var currency = invoice.Currency.ToString().ToLowerInvariant();
 
             var piService = new PaymentIntentService();
             var pi = await piService.CreateAsync(new PaymentIntentCreateOptions

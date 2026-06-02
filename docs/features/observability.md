@@ -177,8 +177,8 @@ In Docker containers, the OTLP endpoint points to the Aspire Dashboard container
 | `scripe.http.errors.total` | Counter | method, route, status_code |
 | `scripe.auth.failures.total` | Counter | method, route, status_code |
 | `scripe.signalr.connections.active` | UpDownCounter | — |
-| `scripe.mediatr.requests.total` | Counter | handler type |
-| `scripe.mediatr.requests.duration` | Histogram (ms) | handler type |
+| `scripe.AstraFlow.requests.total` | Counter | handler type |
+| `scripe.AstraFlow.requests.duration` | Histogram (ms) | handler type |
 
 ---
 
@@ -211,7 +211,7 @@ private static readonly ActivitySource _source = ScripeDiagnostics.CreateModuleS
 using var activity = _source.StartActivity("CalculateTotal");
 
 // Record custom metrics
-ScripeDiagnostics.MediatRRequestCount.Add(1, new TagList { { "handler", "ProcessOrder" } });
+ScripeDiagnostics.AstraFlowRequestCount.Add(1, new TagList { { "handler", "ProcessOrder" } });
 ```
 
 ---

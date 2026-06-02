@@ -42,18 +42,18 @@ public sealed class ReplayDeadLetterCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ReplayDeadLetterCommand request, CancellationToken ct)
+    public async Task<Result> Handle(ReplayDeadLetterCommand request, CancellationToken cancellationToken)
     {
         var logId = _idEncryption.TryDecrypt(request.LogId);
         if (logId is null)
             return Result.Failure(new Error("Webhook.InvalidId", "Invalid delivery log ID."));
 
-        var log = await _repo.GetDeliveryLogByIdAsync(logId.Value, ct);
+        var log = await _repo.GetDeliveryLogByIdAsync(logId.Value, cancellationToken);
         if (log is null)
             return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
 
         // Tenant isolation: verify the parent subscription belongs to the caller
-        var sub = await _repo.GetByIdAsync(log.SubscriptionId, ct);
+        var sub = await _repo.GetByIdAsync(log.SubscriptionId, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure(new Error("Webhook.LogNotFound", "Delivery log not found."));
 
@@ -64,8 +64,8 @@ public sealed class ReplayDeadLetterCommandHandler
         log.NextRetryAt = DateTime.UtcNow;
         log.AttemptNumber = 0; // Reset attempt counter for replay
 
-        await _repo.UpdateDeliveryLogAsync(log, ct);
-        await _uow.SaveChangesAsync(ct);
+        await _repo.UpdateDeliveryLogAsync(log, cancellationToken);
+        await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Dead-lettered delivery {LogId} queued for replay", log.Id);
         return Result.Success();

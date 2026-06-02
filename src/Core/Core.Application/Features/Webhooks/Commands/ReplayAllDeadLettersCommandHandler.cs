@@ -48,17 +48,17 @@ public sealed class ReplayAllDeadLettersCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ReplayAllDeadLettersCommand request, CancellationToken ct)
+    public async Task<Result> Handle(ReplayAllDeadLettersCommand request, CancellationToken cancellationToken)
     {
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
         if (subId is null)
             return Result.Failure(new Error("Webhook.InvalidId", "Invalid subscription ID."));
 
-        var sub = await _repo.GetByIdAsync(subId.Value, ct);
+        var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);
         if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure(new Error("Webhook.NotFound", _l.NotFound("webhook")));
 
-        var allDeadLetters = await _repo.GetAllDeadLettersAsync(subId.Value, ct);
+        var allDeadLetters = await _repo.GetAllDeadLettersAsync(subId.Value, cancellationToken);
         if (allDeadLetters.Count == 0)
             return Result.Failure(new Error("Webhook.NoDeadLetters", "No dead-lettered deliveries to replay."));
 
@@ -70,10 +70,10 @@ public sealed class ReplayAllDeadLettersCommandHandler
             log.Status = Core.Domain.Enums.DeliveryStatus.Retrying;
             log.NextRetryAt = DateTime.UtcNow;
             log.AttemptNumber = 0;
-            await _repo.UpdateDeliveryLogAsync(log, ct);
+            await _repo.UpdateDeliveryLogAsync(log, cancellationToken);
         }
 
-        await _uow.SaveChangesAsync(ct);
+        await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Replayed {Count}/{Total} dead-lettered deliveries for subscription {SubId}",

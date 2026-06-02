@@ -29,7 +29,7 @@ public sealed class SendNotificationCommandHandler : IRequestHandler<SendNotific
         _logger = logger;
     }
 
-    public async Task<Result> Handle(SendNotificationCommand request, CancellationToken ct)
+    public async Task<Result> Handle(SendNotificationCommand request, CancellationToken cancellationToken)
     {
         await _notificationService.SendAsync(
             request.Title,
@@ -41,7 +41,7 @@ public sealed class SendNotificationCommandHandler : IRequestHandler<SendNotific
             request.Category,
             request.ActionUrl,
             request.MetadataJson,
-            ct
+            cancellationToken
         );
 
         _logger.LogInformation(

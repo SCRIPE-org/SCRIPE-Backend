@@ -114,7 +114,7 @@ public sealed class WebhookService : IWebhookService
                     continue;
                 }
 
-                if (await IsDescendantTenantAsync(scope.ServiceProvider, sub.TenantId.Value, tenantId.Value, ct))
+                if (await IsDescendantTenantAsync(scope.ServiceProvider, sub.TenantId.GetValueOrDefault(), tenantId.Value, ct))
                     filteredSubs.Add(sub);
             }
             subs = filteredSubs;

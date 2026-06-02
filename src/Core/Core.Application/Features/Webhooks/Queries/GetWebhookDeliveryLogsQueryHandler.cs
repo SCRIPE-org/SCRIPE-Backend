@@ -36,7 +36,7 @@ public sealed class GetWebhookDeliveryLogsQueryHandler
 
     public async Task<Result<WebhookDeliveryLogListResponse>> Handle(
         GetWebhookDeliveryLogsQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
@@ -46,7 +46,7 @@ public sealed class GetWebhookDeliveryLogsQueryHandler
             );
 
         // Tenant isolation: verify the subscription belongs to the caller
-        var sub = await _repo.GetByIdAsync(subId.Value, ct);
+        var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);
         if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
             return Result.Failure<WebhookDeliveryLogListResponse>(
                 new Error("Webhook.NotFound", _l.NotFound("webhook"))
@@ -58,7 +58,7 @@ public sealed class GetWebhookDeliveryLogsQueryHandler
             request.PageSize,
             request.IsSuccess,
             request.Status,
-            ct
+            cancellationToken
         );
 
         var mapped = items
