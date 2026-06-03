@@ -535,7 +535,17 @@ public static class EditionSeeder
             ["Marketing.Backup.Frequency"] = ("Weekly Backups", "نسخ احتياطية أسبوعية"),
         };
 
-        return BuildFeatures(features, values, labels);
+        // Curated highlights for the Free plan card (what customers see first)
+        var highlights = new Dictionary<string, int>
+        {
+            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 2,
+            ["Marketing.Support.Level"] = 3,
+            ["Marketing.SLA.Uptime"] = 4,
+            ["Marketing.Onboarding.Type"] = 5,
+        };
+
+        return BuildFeatures(features, values, labels, highlights);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -751,7 +761,19 @@ public static class EditionSeeder
             ["Marketing.Backup.Frequency"] = ("Daily Backups", "نسخ احتياطية يومية"),
         };
 
-        return BuildFeatures(features, values, labels);
+        // Curated highlights for the Standard plan card
+        var highlights = new Dictionary<string, int>
+        {
+            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 2,
+            ["Modules.CRM.Contacts.Max"] = 3,
+            ["Modules.HRMS.Employees.Max"] = 4,
+            ["Marketing.Support.Level"] = 5,
+            ["Marketing.SLA.Uptime"] = 6,
+            ["Marketing.Backup.Frequency"] = 7,
+        };
+
+        return BuildFeatures(features, values, labels, highlights);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -972,19 +994,33 @@ public static class EditionSeeder
             ["Marketing.SSO.Enabled"] = ("SSO & SAML Integration", "تكامل SSO وSAML"),
         };
 
-        return BuildFeatures(features, values, labels);
+        // Curated highlights for the Enterprise plan card
+        var highlights = new Dictionary<string, int>
+        {
+            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 2,
+            ["Marketing.SSO.Enabled"] = 3,
+            ["Marketing.Support.Level"] = 4,
+            ["Marketing.SLA.Uptime"] = 5,
+            ["Marketing.AccountManager"] = 6,
+            ["Marketing.Backup.Frequency"] = 7,
+        };
+
+        return BuildFeatures(features, values, labels, highlights);
     }
 
     /// <summary>
     /// Build EditionFeature records for ALL features in the catalog.
     /// Features explicitly listed in <paramref name="overrides"/> get the specified value.
     /// All other features get the "disabled" default (false / 0 / "").
-    /// This ensures every edition starts with every feature explicitly set — nothing is left undefined.
+    /// Features listed in <paramref name="highlights"/> are marked as IsHighlight=true
+    /// with the specified HighlightOrder for plan card display.
     /// </summary>
     private static List<EditionFeature> BuildFeatures(
         Dictionary<string, Feature> features,
         Dictionary<string, string> overrides,
-        Dictionary<string, (string En, string Ar)>? displayLabels = null
+        Dictionary<string, (string En, string Ar)>? displayLabels = null,
+        Dictionary<string, int>? highlights = null
     )
     {
         var result = new List<EditionFeature>();
@@ -1009,6 +1045,13 @@ public static class EditionSeeder
             {
                 ef.DisplayLabelEn = label.En;
                 ef.DisplayLabelAr = label.Ar;
+            }
+
+            // Apply highlight flag and order if provided
+            if (highlights != null && highlights.TryGetValue(name, out var order))
+            {
+                ef.IsHighlight = true;
+                ef.HighlightOrder = order;
             }
 
             result.Add(ef);

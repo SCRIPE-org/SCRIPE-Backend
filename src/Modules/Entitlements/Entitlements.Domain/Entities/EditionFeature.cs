@@ -32,6 +32,19 @@ public class EditionFeature : Entity<Guid>
     [MaxLength(500)]
     public string? DisplayLabelAr { get; set; }
 
+    /// <summary>
+    /// When true, this feature appears in the plan card's "top features" highlight list.
+    /// When false, it only appears in the full comparison table.
+    /// Controlled via seeding or admin UI to curate what customers see first.
+    /// </summary>
+    public bool IsHighlight { get; set; }
+
+    /// <summary>
+    /// Sort order for highlighted features on plan cards (lower = higher priority).
+    /// Only meaningful when IsHighlight=true. Features with lower values appear first.
+    /// </summary>
+    public int HighlightOrder { get; set; }
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
     public Feature Feature { get; set; } = null!;

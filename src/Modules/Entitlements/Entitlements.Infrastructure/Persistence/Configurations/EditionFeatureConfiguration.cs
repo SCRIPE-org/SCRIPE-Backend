@@ -14,6 +14,8 @@ public class EditionFeatureConfiguration : IEntityTypeConfiguration<EditionFeatu
         builder.Property(ef => ef.Value).IsRequired().HasMaxLength(500);
         builder.Property(ef => ef.DisplayLabelEn).HasMaxLength(500);
         builder.Property(ef => ef.DisplayLabelAr).HasMaxLength(500);
+        builder.Property(ef => ef.IsHighlight).HasDefaultValue(false);
+        builder.Property(ef => ef.HighlightOrder).HasDefaultValue(0);
 
         // One feature value per edition
         builder.HasIndex(ef => new { ef.EditionId, ef.FeatureId }).IsUnique();

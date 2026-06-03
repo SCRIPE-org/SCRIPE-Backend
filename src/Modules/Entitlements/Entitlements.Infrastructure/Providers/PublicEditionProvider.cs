@@ -69,10 +69,14 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
             .Select(MapFeature)
             .ToList();
 
-        // Top features for the plan card: prefer ones visible as highlights
-        // Priority: higher SortOrder importance first (lower number = more important)
-        var topFeatures = orderedFeatures
-            .Take(5)
+        // Top features for the plan card: prefer curated highlights
+        // If no highlights are configured, fall back to first 5 visible features
+        var highlightFeatures = orderedFeatures
+            .Where(ef => ef.IsHighlight)
+            .OrderBy(ef => ef.HighlightOrder)
+            .ToList();
+
+        var topFeatures = (highlightFeatures.Count > 0 ? highlightFeatures : orderedFeatures.Take(5))
             .Select(MapFeature)
             .ToList();
 

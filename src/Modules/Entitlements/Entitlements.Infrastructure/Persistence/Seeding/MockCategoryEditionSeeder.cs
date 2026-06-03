@@ -57,9 +57,9 @@ public static class MockCategoryEditionSeeder
             "Basic ERP plan with CRM and Inventory modules. Perfect for small businesses.",
             tierLevel: 0, category: "ERP",
             tagline: "Start your business journey",
-            recommendationLabels: "Best for Small Business",
+            recommendationLabels: "[\"Best for Small Business\"]",
             allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
-            features: BuildFeatures(featureByName, GetErpStarterValues(), GetErpStarterLabels())
+            features: BuildFeatures(featureByName, GetErpStarterValues(), GetErpStarterLabels(), GetErpStarterHighlights())
         );
 
         var erpPro = CreateEdition(
@@ -67,9 +67,9 @@ public static class MockCategoryEditionSeeder
             "Full ERP suite including CRM, HRMS, Inventory, Accounting, and Payroll modules.",
             tierLevel: 1, category: "ERP",
             tagline: "Scale your operations",
-            recommendationLabels: "Most Popular",
+            recommendationLabels: "[\"Most Popular\"]",
             allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
-            features: BuildFeatures(featureByName, GetErpProValues(), GetErpProLabels())
+            features: BuildFeatures(featureByName, GetErpProValues(), GetErpProLabels(), GetErpProHighlights())
         );
 
         var erpUltimate = CreateEdition(
@@ -77,9 +77,9 @@ public static class MockCategoryEditionSeeder
             "Unlimited ERP with all modules, premium support, and dedicated account manager.",
             tierLevel: 2, category: "ERP",
             tagline: "Unlimited power for enterprises",
-            recommendationLabels: "Best Value",
+            recommendationLabels: "[\"Best Value\"]",
             allowMonthly: true, allowYearly: true, allowLifetime: true, allowTrial: true,
-            features: BuildFeatures(featureByName, GetErpUltimateValues(), GetErpUltimateLabels())
+            features: BuildFeatures(featureByName, GetErpUltimateValues(), GetErpUltimateLabels(), GetErpUltimateHighlights())
         );
 
         // ═══════════════════════════════════════════════════════════════
@@ -91,9 +91,9 @@ public static class MockCategoryEditionSeeder
             "Core healthcare plan for clinics and small practices.",
             tierLevel: 0, category: "Healthcare",
             tagline: "Essential clinical tools",
-            recommendationLabels: "Best for Clinics",
+            recommendationLabels: "[\"Best for Clinics\"]",
             allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
-            features: BuildFeatures(featureByName, GetHealthBasicValues(), GetHealthBasicLabels())
+            features: BuildFeatures(featureByName, GetHealthBasicValues(), GetHealthBasicLabels(), GetHealthBasicHighlights())
         );
 
         var healthPro = CreateEdition(
@@ -101,9 +101,9 @@ public static class MockCategoryEditionSeeder
             "Full clinical suite with compliance modules and advanced reporting.",
             tierLevel: 1, category: "Healthcare",
             tagline: "Complete clinical management",
-            recommendationLabels: "Most Popular",
+            recommendationLabels: "[\"Most Popular\"]",
             allowMonthly: true, allowYearly: true, allowLifetime: false, allowTrial: true,
-            features: BuildFeatures(featureByName, GetHealthProValues(), GetHealthProLabels())
+            features: BuildFeatures(featureByName, GetHealthProValues(), GetHealthProLabels(), GetHealthProHighlights())
         );
 
         var healthEnterprise = CreateEdition(
@@ -111,9 +111,9 @@ public static class MockCategoryEditionSeeder
             "Enterprise healthcare with HIPAA compliance, HL7 integration, and unlimited everything.",
             tierLevel: 2, category: "Healthcare",
             tagline: "Enterprise-grade healthcare IT",
-            recommendationLabels: "Best for Hospitals",
+            recommendationLabels: "[\"Best for Hospitals\"]",
             allowMonthly: true, allowYearly: true, allowLifetime: true, allowTrial: true,
-            features: BuildFeatures(featureByName, GetHealthEnterpriseValues(), GetHealthEnterpriseLabels())
+            features: BuildFeatures(featureByName, GetHealthEnterpriseValues(), GetHealthEnterpriseLabels(), GetHealthEnterpriseHighlights())
         );
 
         // Persist editions
@@ -209,7 +209,8 @@ public static class MockCategoryEditionSeeder
     private static List<EditionFeature> BuildFeatures(
         Dictionary<string, Feature> features,
         Dictionary<string, string> overrides,
-        Dictionary<string, (string En, string Ar)>? displayLabels = null)
+        Dictionary<string, (string En, string Ar)>? displayLabels = null,
+        Dictionary<string, int>? highlights = null)
     {
         var result = new List<EditionFeature>();
         foreach (var (name, feature) in features)
@@ -234,6 +235,12 @@ public static class MockCategoryEditionSeeder
             {
                 ef.DisplayLabelEn = label.En;
                 ef.DisplayLabelAr = label.Ar;
+            }
+
+            if (highlights != null && highlights.TryGetValue(name, out var order))
+            {
+                ef.IsHighlight = true;
+                ef.HighlightOrder = order;
             }
 
             result.Add(ef);
@@ -448,5 +455,70 @@ public static class MockCategoryEditionSeeder
         ["Marketing.Training.Sessions"] = ("Unlimited Training", "تدريب بلا حدود"),
         ["Marketing.DataRetention"] = ("Unlimited Medical Records", "سجلات طبية بلا حدود"),
         ["Marketing.SSO.Enabled"] = ("SSO, SAML & HIPAA", "SSO وSAML وHIPAA"),
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    //  HIGHLIGHT DICTIONARIES — curated plan card features
+    // ═══════════════════════════════════════════════════════════════
+
+    private static Dictionary<string, int> GetErpStarterHighlights() => new()
+    {
+        ["Identity.Users.MaxPerTenant"] = 1,
+        ["Modules.CRM.Contacts.Max"] = 2,
+        ["Modules.Inventory.Products.Max"] = 3,
+        ["Marketing.Support.Level"] = 4,
+        ["Marketing.SLA.Uptime"] = 5,
+    };
+
+    private static Dictionary<string, int> GetErpProHighlights() => new()
+    {
+        ["Identity.Users.MaxPerTenant"] = 1,
+        ["Modules.CRM.Contacts.Max"] = 2,
+        ["Modules.HRMS.Employees.Max"] = 3,
+        ["Modules.Inventory.Products.Max"] = 4,
+        ["Modules.Accounting.Invoices.Max"] = 5,
+        ["Marketing.Support.Level"] = 6,
+        ["Marketing.Training.Sessions"] = 7,
+    };
+
+    private static Dictionary<string, int> GetErpUltimateHighlights() => new()
+    {
+        ["Identity.Users.MaxPerTenant"] = 1,
+        ["Modules.CRM.Contacts.Max"] = 2,
+        ["Modules.HRMS.Employees.Max"] = 3,
+        ["Marketing.Support.Level"] = 4,
+        ["Marketing.AccountManager"] = 5,
+        ["Marketing.SSO.Enabled"] = 6,
+        ["Marketing.Backup.Frequency"] = 7,
+    };
+
+    private static Dictionary<string, int> GetHealthBasicHighlights() => new()
+    {
+        ["Identity.Users.MaxPerTenant"] = 1,
+        ["Modules.CRM.Contacts.Max"] = 2,
+        ["Marketing.Support.Level"] = 3,
+        ["Marketing.DataRetention"] = 4,
+        ["Marketing.SLA.Uptime"] = 5,
+    };
+
+    private static Dictionary<string, int> GetHealthProHighlights() => new()
+    {
+        ["Identity.Users.MaxPerTenant"] = 1,
+        ["Modules.CRM.Contacts.Max"] = 2,
+        ["Modules.HRMS.Employees.Max"] = 3,
+        ["Marketing.Support.Level"] = 4,
+        ["Marketing.Training.Sessions"] = 5,
+        ["Marketing.DataRetention"] = 6,
+    };
+
+    private static Dictionary<string, int> GetHealthEnterpriseHighlights() => new()
+    {
+        ["Identity.Users.MaxPerTenant"] = 1,
+        ["Modules.CRM.Contacts.Max"] = 2,
+        ["Modules.HRMS.Employees.Max"] = 3,
+        ["Marketing.Support.Level"] = 4,
+        ["Marketing.AccountManager"] = 5,
+        ["Marketing.SSO.Enabled"] = 6,
+        ["Marketing.DataRetention"] = 7,
     };
 }
