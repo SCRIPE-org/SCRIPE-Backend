@@ -134,6 +134,10 @@ public static class DependencyInjection
         // SubscriptionStatusProvider: Scoped — provides subscription status + grace period info to Identity
         services.AddScoped<ISubscriptionStatusProvider, SubscriptionStatusProvider>();
 
+        // PublicEditionProvider: Scoped — REPLACES Core NoOp for signup plan picker.
+        // Provides public-facing editions with pricing to the Auth signup controller.
+        services.AddScoped<IPublicEditionProvider, PublicEditionProvider>();
+
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>

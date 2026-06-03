@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Signup;
@@ -32,8 +33,28 @@ namespace API.Controllers;
 public class SelfServiceSignupController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IPublicEditionProvider _editionProvider;
 
-    public SelfServiceSignupController(ISender mediator) => _mediator = mediator;
+    public SelfServiceSignupController(
+        ISender mediator,
+        IPublicEditionProvider editionProvider)
+    {
+        _mediator = mediator;
+        _editionProvider = editionProvider;
+    }
+
+    /// <summary>
+    /// List public editions (plans) for the signup plan picker.
+    /// Returns self-service-enabled system editions with pricing info.
+    /// </summary>
+    [HttpGet("editions")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(IReadOnlyList<PublicEditionDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetEditions(CancellationToken ct)
+    {
+        var editions = await _editionProvider.GetPublicEditionsAsync(ct);
+        return Ok(editions);
+    }
 
     /// <summary>
     /// Send signup email verification OTP. Always returns 200 (enumeration-safe).

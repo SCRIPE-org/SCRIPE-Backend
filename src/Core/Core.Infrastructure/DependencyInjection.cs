@@ -131,6 +131,10 @@ public static class DependencyInjection
         // The Entitlements module overrides this with the real implementation.
         services.AddScoped<ISubscriptionDashboardProvider, NoOpSubscriptionDashboardProvider>();
 
+        // Register default (no-op) Public Edition Provider for signup plan picker.
+        // The Entitlements module overrides this with the real implementation.
+        services.AddScoped<IPublicEditionProvider, Features.NoOpPublicEditionProvider>();
+
         // Register Dynamic Permission Policy Provider
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
