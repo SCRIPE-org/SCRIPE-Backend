@@ -1,0 +1,78 @@
+using System.ComponentModel.DataAnnotations;
+using Core.Domain.Primitives;
+
+namespace Identity.Domain.Entities;
+
+/// <summary>
+/// Stores a WebAuthn/FIDO2 passkey credential registered by an admin.
+/// Each admin can have multiple passkeys (e.g., Touch ID, YubiKey, Windows Hello).
+/// Credentials are discoverable (resident) by default for passwordless flows.
+/// </summary>
+public class AdminPasskey : AuditableEntity<Guid>
+{
+    /// <summary>Admin who owns this passkey</summary>
+    public Guid AdminId { get; set; }
+
+    /// <summary>
+    /// Credential ID from the authenticator (base64url encoded).
+    /// Unique across all passkeys; used to look up the credential during authentication.
+    /// </summary>
+    [Required]
+    [MaxLength(1024)]
+    public string CredentialId { get; set; } = null!;
+
+    /// <summary>
+    /// COSE public key from the authenticator (base64url encoded).
+    /// Used to verify assertion signatures during authentication ceremonies.
+    /// </summary>
+    [Required]
+    [MaxLength(2048)]
+    public string PublicKey { get; set; } = null!;
+
+    /// <summary>
+    /// Signature counter — incremented by the authenticator on each use.
+    /// Used for clone detection: if the counter goes backwards, the credential may be cloned.
+    /// </summary>
+    public uint SignatureCounter { get; set; }
+
+    /// <summary>
+    /// AAGUID identifying the authenticator model (e.g., YubiKey 5, iCloud Keychain).
+    /// May be all zeros for privacy-preserving authenticators.
+    /// </summary>
+    [MaxLength(36)]
+    public string? Aaguid { get; set; }
+
+    /// <summary>
+    /// User-assigned friendly name for this passkey (e.g., "MacBook Touch ID", "YubiKey 5C NFC").
+    /// Displayed in the passkey management list.
+    /// </summary>
+    [Required]
+    [MaxLength(100)]
+    public string DeviceName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Attestation type used during registration (none, indirect, direct, enterprise).
+    /// "none" is the default privacy-preserving option.
+    /// </summary>
+    [MaxLength(20)]
+    public string AttestationType { get; set; } = "none";
+
+    /// <summary>
+    /// Transport hints from the authenticator (comma-separated: usb, nfc, ble, internal).
+    /// Used to filter allowCredentials by available transports during authentication.
+    /// </summary>
+    [MaxLength(100)]
+    public string? Transports { get; set; }
+
+    /// <summary>When this passkey was last successfully used for authentication</summary>
+    public DateTime? LastUsedAt { get; set; }
+
+    /// <summary>
+    /// Whether this is a discoverable/resident credential.
+    /// Discoverable credentials enable true passwordless login (no username required).
+    /// </summary>
+    public bool IsDiscoverable { get; set; }
+
+    // Navigation
+    public virtual Admin Admin { get; set; } = default!;
+}

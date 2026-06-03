@@ -626,6 +626,17 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<Admin?> GetByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    {
+        // IgnoreQueryFilters so the lookup works across all tenant scopes.
+        // Include Tenant for suspension checks in the command handler.
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.MagicLinkTokenHash == tokenHash)
+            .FirstOrDefaultAsync(ct);
+    }
+
     /// <summary>
     /// Finds ALL admin accounts for a given email across ALL tenants.
     /// Used by the workspace discovery flow to show users which organizations they belong to.

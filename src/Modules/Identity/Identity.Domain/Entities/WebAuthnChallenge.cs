@@ -1,0 +1,49 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Identity.Domain.Entities;
+
+/// <summary>
+/// Short-lived challenge entity for WebAuthn registration and authentication ceremonies.
+/// Challenges are bound to a specific origin and ceremony type, with a 5-minute TTL.
+/// Single-use: marked as used after verification to prevent replay attacks.
+/// </summary>
+public class WebAuthnChallenge : Entity<Guid>
+{
+    /// <summary>
+    /// Cryptographically random challenge bytes (base64url encoded).
+    /// Generated server-side and sent to the authenticator via the browser.
+    /// </summary>
+    [Required]
+    [MaxLength(200)]
+    public string Challenge { get; set; } = null!;
+
+    /// <summary>
+    /// Admin ID for the ceremony. Null during discoverable authentication
+    /// (where the admin is identified by the credential's userHandle).
+    /// </summary>
+    public Guid? AdminId { get; set; }
+
+    /// <summary>
+    /// Type of WebAuthn ceremony: "registration" or "authentication".
+    /// Used to match the correct challenge during verification.
+    /// </summary>
+    [Required]
+    [MaxLength(20)]
+    public string CeremonyType { get; set; } = null!;
+
+    /// <summary>Expiry timestamp — 5 minutes from creation</summary>
+    public DateTime ExpiresAt { get; set; }
+
+    /// <summary>Whether this challenge has been consumed by a ceremony completion</summary>
+    public bool IsUsed { get; set; }
+
+    /// <summary>
+    /// The origin (scheme + host) that initiated the ceremony.
+    /// Verified during completion to prevent cross-origin attacks.
+    /// </summary>
+    [MaxLength(200)]
+    public string? Origin { get; set; }
+
+    // Navigation
+    public virtual Admin? Admin { get; set; }
+}

@@ -1,0 +1,77 @@
+using Core.Application.Abstractions;
+using Identity.Application.DTOs.Auth;
+
+namespace Identity.Application.Commands.Passkey;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Registration Ceremony
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Begin passkey registration — generates a challenge and returns
+/// PublicKeyCredentialCreationOptions for navigator.credentials.create().
+/// Requires authenticated admin (existing JWT).
+/// </summary>
+public sealed record BeginPasskeyRegistrationCommand(string DeviceName)
+    : ICommand<PasskeyRegistrationOptions>;
+
+/// <summary>
+/// Complete passkey registration — verifies the attestation response
+/// and stores the credential (public key + metadata).
+/// </summary>
+public sealed record CompletePasskeyRegistrationCommand(
+    string AttestationObjectBase64,
+    string ClientDataJsonBase64,
+    string DeviceName,
+    string? Transports
+) : ICommand<PasskeyRegistrationResult>;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Authentication Ceremony
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Begin passkey authentication — generates a challenge and returns
+/// PublicKeyCredentialRequestOptions for navigator.credentials.get().
+/// No auth required (this IS the login endpoint).
+/// </summary>
+public sealed record BeginPasskeyAuthenticationCommand(
+    /// <summary>Optional: email/username for non-discoverable flow</summary>
+    string? Identifier,
+    /// <summary>Optional: tenant-scoped login</summary>
+    string? TenantId
+) : ICommand<PasskeyAuthenticationOptions>;
+
+/// <summary>
+/// Verify passkey authentication — validates the assertion response,
+/// performs all standard login checks, and issues JWT tokens.
+/// Passkey authentication counts as AAL2+ (user verification),
+/// so TOTP 2FA is NOT additionally required.
+/// </summary>
+public sealed record VerifyPasskeyAuthenticationCommand(
+    string CredentialIdBase64,
+    string AuthenticatorDataBase64,
+    string ClientDataJsonBase64,
+    string SignatureBase64,
+    /// <summary>For discoverable credentials (resident keys)</summary>
+    string? UserHandleBase64,
+    string? TenantId,
+    string? DeviceInfo,
+    string? IpAddress
+) : ICommand<TokenResponse>;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Passkey Management
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// <summary>List all passkeys for the authenticated admin</summary>
+public sealed record ListPasskeysQuery()
+    : IQuery<List<PasskeyListResponse>>;
+
+/// <summary>
+/// Remove a passkey. Requires step-up authentication (recent JWT or 2FA).
+/// </summary>
+public sealed record RemovePasskeyCommand(Guid PasskeyId) : ICommand;
+
+/// <summary>Rename a passkey (update the friendly device name)</summary>
+public sealed record RenamePasskeyCommand(Guid PasskeyId, string NewName) : ICommand;

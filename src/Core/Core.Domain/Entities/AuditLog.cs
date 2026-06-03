@@ -197,4 +197,13 @@ public static class AuditEventTypes
 
     // Tenant Cascade Events
     public const string BulkTenantCascadeDelete = "BulkTenantCascadeDelete";
+
+    // Passkey / WebAuthn Events
+    public const string PasskeyRegistered = "PasskeyRegistered";
+    public const string PasskeyRemoved = "PasskeyRemoved";
+
+    // QR Login Events
+    public const string QrSessionCreated = "QrSessionCreated";
+    public const string QrSessionApproved = "QrSessionApproved";
+    public const string QrSessionRejected = "QrSessionRejected";
 }

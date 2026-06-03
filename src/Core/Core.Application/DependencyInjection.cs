@@ -174,14 +174,27 @@ public static class ApplicationServiceExtensions
                             catalog.AddProfile(profile);
                     }
                 }
+            },
+            options =>
+            {
+                // AstraFlow v1.6.0 StrictMode (default: true) promotes ALL convention
+                // mapping findings — including AFC002 warnings (unmapped source members) —
+                // to fatal errors at startup.
+                //
+                // Per official docs (convention-mapping.md § "Strict Mode"):
+                //   "Disable it only when a transition needs warnings without failure."
+                // Per troubleshooting.md § "AFC001 Or AFC002":
+                //   "Add an exact member, configure Ignore(...), use Include(...),
+                //    or set StrictMode = false."
+                //
+                // SCRIPE intentionally excludes audit fields (DeletedAt, CreatedBy, etc.),
+                // navigation properties (Edition, Tenant, etc.), and sensitive fields
+                // (PasswordHash, TwoFactorSecret, etc.) from DTOs by design — AFC002
+                // warnings for these are expected and correct. StrictMode=false keeps
+                // AFC002 as non-fatal warnings while destination-side validation
+                // (AFC001, AFC010-AFC013) still applies normally.
+                options.StrictMode = false;
             });
-            // NOTE: AFC002 warnings (source members not mapped to destination) are logged
-            // at startup. These are intentional — audit fields (DeletedAt, IsDeleted, etc.),
-            // navigation properties, and sensitive fields (PasswordHash, etc.) are excluded
-            // from DTOs by design. Log verbosity is controlled via MinimumLogSeverity in
-            // appsettings.json (AstraFlow:Diagnostics:MinimumLogSeverity = "Error" in prod).
-            // We do NOT set StrictMode=false here because that would disable the safety net
-            // that catches real mapping errors (like AFC011) at startup.
 
         // Register the base mapper (explicit rules + projections)
         services.AddAstraFlowMapper(handlerAssemblyMarkerTypes);

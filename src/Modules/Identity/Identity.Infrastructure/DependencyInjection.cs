@@ -93,6 +93,11 @@ public static class DependencyInjection
         services.AddScoped<ILoginThemeRepository, LoginThemeRepository>();
         services.AddScoped<IAdminWorkspacePinRepository, AdminWorkspacePinRepository>();
 
+        // Auth Redesign: Passkey / QR Login / WebAuthn
+        services.AddScoped<IAdminPasskeyRepository, AdminPasskeyRepository>();
+        services.AddScoped<IWebAuthnChallengeRepository, WebAuthnChallengeRepository>();
+        services.AddScoped<IQrLoginSessionRepository, QrLoginSessionRepository>();
+
 
         // Messaging & Communication Center (Phase 10)
         services.AddScoped<IMessageTemplateRepository, MessageTemplateRepository>();
@@ -203,6 +208,10 @@ public static class DependencyInjection
         // Register 2FA/TFA service
         services.AddSingleton<ITfaService, TfaService>();
 
+        // Register WebAuthn/FIDO2 service
+        services.Configure<WebAuthnOptions>(configuration.GetSection(WebAuthnOptions.SectionName));
+        services.AddScoped<IWebAuthnService, Fido2WebAuthnService>();
+
         // Register Email service (Dev or Prod based on config)
         var emailMode = configuration[$"{EmailSettings.SectionName}:Mode"] ?? "Dev";
         if (emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
@@ -299,6 +308,10 @@ public static class DependencyInjection
         services.AddScoped<IdentitySoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<IdentitySoftDeleteCleanupJob>());
+
+        services.AddScoped<AuthSessionCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<AuthSessionCleanupJob>());
 
 
         // ── Compliance: Cross-module DSR providers (Phase 14) ───────────────────────

@@ -223,4 +223,11 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         IReadOnlyList<Guid>? accessibleTenantIds,
         int withinDays,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Get an admin by their passwordless magic-link login token hash.
+    /// Includes Tenant navigation for suspension checks.
+    /// Returns null if not found, expired, or already consumed.
+    /// </summary>
+    Task<Admin?> GetByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default);
 }

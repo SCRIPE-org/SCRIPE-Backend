@@ -94,6 +94,11 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<IdentityProvider> IdentityProviders => Set<IdentityProvider>();
     public DbSet<OAuthApplication> OAuthApplications => Set<OAuthApplication>();
 
+    // Auth Redesign: Passkey / QR Login
+    public DbSet<AdminPasskey> AdminPasskeys => Set<AdminPasskey>();
+    public DbSet<WebAuthnChallenge> WebAuthnChallenges => Set<WebAuthnChallenge>();
+    public DbSet<QrLoginSession> QrLoginSessions => Set<QrLoginSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -22,6 +22,10 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.AccountSetupTokenHash).HasMaxLength(200);
         builder.Property(a => a.IsAccountActivated).HasDefaultValue(false);
 
+        // Magic-link login token fields (passwordless, 10-min TTL, single-use)
+        builder.Property(a => a.MagicLinkTokenHash).HasMaxLength(64);
+        builder.Property(a => a.MagicLinkTokenExpiry).IsRequired(false);
+
         // 2FA Fields
         builder.Property(a => a.TwoFactorSecret).HasMaxLength(100);
         builder.Property(a => a.IsTwoFactorEnabled).HasDefaultValue(false);
@@ -40,6 +44,8 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.HasIndex(a => new { a.TenantId, a.IsActive, a.IsDeleted });
         // Index for token lookup during account activation
         builder.HasIndex(a => a.AccountSetupTokenHash);
+        // Index for magic-link token lookup
+        builder.HasIndex(a => a.MagicLinkTokenHash);
 
         builder.Ignore(a => a.DomainEvents);
 

@@ -91,6 +91,19 @@ public class Admin : AggregateRoot<Guid>
     /// </summary>
     public DateTime? AccountSetupTokenExpiry { get; set; }
 
+    /// <summary>
+    /// SHA256 hash of the one-time passwordless magic-link login token.
+    /// Null = no pending magic-link or already consumed.
+    /// 10-minute TTL; single-use; stored as hash only.
+    /// </summary>
+    [MaxLength(64)]
+    public string? MagicLinkTokenHash { get; set; }
+
+    /// <summary>
+    /// Expiry UTC for the magic-link token (10 min from generation).
+    /// </summary>
+    public DateTime? MagicLinkTokenExpiry { get; set; }
+
     public DateTime? LastLoginAt { get; set; }
 
     public int FailedLoginAttempts { get; set; }

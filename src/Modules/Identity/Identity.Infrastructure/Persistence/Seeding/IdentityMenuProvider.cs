@@ -264,12 +264,21 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Resource: "oauth_apps"
                     ),
                     new(
+                        Slug: "passkeys",
+                        NameEn: "Passkeys",
+                        NameAr: "مفاتيح المرور",
+                        Route: "/settings/passkeys",
+                        Icon: "Fingerprint",
+                        SortOrder: 5,
+                        Resource: "passkeys"
+                    ),
+                    new(
                         Slug: "customizer-studio",
                         NameEn: "Customizer Studio",
                         NameAr: "استوديو التخصيص",
                         Route: "/customizer",
                         Icon: "Paintbrush",
-                        SortOrder: 5,
+                        SortOrder: 6,
                         Resource: "tenant_settings",
                         RequiresTenantContext: true
                     ),
@@ -279,7 +288,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "السمات",
                         Route: "/customization/themes",
                         Icon: "Palette",
-                        SortOrder: 6,
+                        SortOrder: 7,
                         Resource: "themes"
                     ),
                     new(
@@ -288,7 +297,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         NameAr: "معرض السمات",
                         Route: "/customization/gallery",
                         Icon: "Store",
-                        SortOrder: 7,
+                        SortOrder: 8,
                         Resource: "themes"
                     ),
                 }.AsReadOnly()
