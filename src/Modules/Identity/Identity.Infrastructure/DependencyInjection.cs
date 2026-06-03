@@ -547,6 +547,7 @@ public static class DependencyInjection
         services.AddSingleton<IModuleFeatureProvider, MockInventoryFeatureProvider>();
         services.AddSingleton<IModuleFeatureProvider, MockAccountingFeatureProvider>();
         services.AddSingleton<IModuleFeatureProvider, MockPayrollFeatureProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MockMarketingFeatureProvider>();
 
         // Register mock providers for testing App Launcher workspaces and permissions
         services.AddSingleton<IModuleMenuProvider, MockCrmMenuProvider>();

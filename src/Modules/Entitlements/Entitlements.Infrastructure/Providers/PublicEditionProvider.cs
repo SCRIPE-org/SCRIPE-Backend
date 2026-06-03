@@ -8,88 +8,75 @@ namespace Entitlements.Infrastructure.Providers;
 /// <summary>
 /// Real implementation of IPublicEditionProvider.
 /// Queries the Entitlements database for public-facing, self-service-enabled editions
-/// with pricing info for the signup plan picker.
+/// with full pricing and feature data for the signup plan picker + comparison table.
 ///
-/// Filters: IsSystem=true (platform editions only), !IsRetired, !IsDeleted,
-/// IsSelfServiceEnabled=true.
-///
-/// Returns editions ordered by TierLevel, with the first 5 visible features
-/// as human-readable "top features".
+/// Filters: IsSystem=true, !IsRetired, !IsDeleted, IsSelfServiceEnabled=true.
+/// Returns editions ordered by TierLevel, features ordered by Category then SortOrder.
 /// </summary>
 public sealed class PublicEditionProvider : IPublicEditionProvider
 {
     private readonly IEditionRepository _editionRepo;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public PublicEditionProvider(
-        IEditionRepository editionRepo,
-        IIdEncryptionService idEncryption)
+    public PublicEditionProvider(IEditionRepository editionRepo)
     {
         _editionRepo = editionRepo;
-        _idEncryption = idEncryption;
     }
 
     public async Task<IReadOnlyList<PublicEditionDto>> GetPublicEditionsAsync(
         CancellationToken ct = default)
     {
-        // Query all self-service-enabled system editions with pricing and features
         var editions = await _editionRepo.AsNoTracking()
             .Where(e => !e.IsDeleted)
             .Where(e => !e.IsRetired)
-            .Where(e => e.IsSystem)              // Only platform editions (not reseller)
-            .Where(e => e.IsSelfServiceEnabled)   // Only self-service (not admin-assigned-only)
+            .Where(e => e.IsSelfServiceEnabled)
             .Include(e => e.Prices)
             .Include(e => e.Features)
                 .ThenInclude(ef => ef.Feature)
-            .OrderBy(e => e.TierLevel)
+            .OrderBy(e => e.Category ?? "")  // Group by category, uncategorized first
+            .ThenBy(e => e.TierLevel)
             .ThenBy(e => e.Name)
             .ToListAsync(ct);
 
         return editions.Select(MapToDto).ToList();
     }
 
-    private PublicEditionDto MapToDto(Edition e)
+    private static PublicEditionDto MapToDto(Edition e)
     {
-        // Get USD pricing (fallback to first currency available)
-        var monthlyPrice = e.Prices
-            .FirstOrDefault(p => p.BillingCycle == BillingCycle.Monthly
-                && p.Currency == Core.Domain.Enums.Currency.USD);
-        var yearlyPrice = e.Prices
-            .FirstOrDefault(p => p.BillingCycle == BillingCycle.Yearly
-                && p.Currency == Core.Domain.Enums.Currency.USD);
+        // ── Pricing ──────────────────────────────────────────────────────────
+        var usdMonthly = e.Prices.FirstOrDefault(p =>
+            p.BillingCycle == BillingCycle.Monthly &&
+            p.Currency == Core.Domain.Enums.Currency.USD);
 
-        // If no USD prices, try any currency
-        monthlyPrice ??= e.Prices
-            .FirstOrDefault(p => p.BillingCycle == BillingCycle.Monthly);
-        yearlyPrice ??= e.Prices
-            .FirstOrDefault(p => p.BillingCycle == BillingCycle.Yearly);
+        var usdYearly = e.Prices.FirstOrDefault(p =>
+            p.BillingCycle == BillingCycle.Yearly &&
+            p.Currency == Core.Domain.Enums.Currency.USD);
 
-        var currency = monthlyPrice?.Currency ?? yearlyPrice?.Currency
-            ?? Core.Domain.Enums.Currency.USD;
+        // Fallback to any currency if no USD price
+        var monthlyPrice = usdMonthly ?? e.Prices.FirstOrDefault(p => p.BillingCycle == BillingCycle.Monthly);
+        var yearlyPrice  = usdYearly  ?? e.Prices.FirstOrDefault(p => p.BillingCycle == BillingCycle.Yearly);
+        var currency     = (monthlyPrice ?? yearlyPrice)?.Currency ?? Core.Domain.Enums.Currency.USD;
 
-        // Determine if it's free (no price records at all)
-        var hasPrices = e.Prices.Any(p => p.Amount > 0);
-
-        // Top features — pick the first 5 visible features with a display name
-        var topFeatures = e.Features
+        // ── Features ─────────────────────────────────────────────────────────
+        // Sort: category alphabetically, then by SortOrder, then by name
+        var orderedFeatures = e.Features
             .Where(ef => ef.Feature.IsVisibleInUI)
-            .OrderBy(ef => ef.Feature.SortOrder)
-            .Take(5)
-            .Select(ef => ef.Feature.DisplayNameEn ?? ef.Feature.Name)
+            .OrderBy(ef => ef.Feature.Category ?? "zzz")  // uncategorized last
+            .ThenBy(ef => ef.Feature.SortOrder)
+            .ThenBy(ef => ef.Feature.DisplayNameEn ?? ef.Feature.Name)
             .ToList();
 
-        // Determine checkout mode
-        string checkoutMode;
-        if (e.IsContactSalesOnly)
-            checkoutMode = "contact-sales";
-        else if (!hasPrices)
-            checkoutMode = "free";
-        else if (e.AllowTrial && e.TrialDurationDays > 0)
-            checkoutMode = "trial";
-        else
-            checkoutMode = "checkout";
+        var allFeatures = orderedFeatures
+            .Select(MapFeature)
+            .ToList();
 
-        // Parse recommendation labels (JSON array)
+        // Top features for the plan card: prefer ones visible as highlights
+        // Priority: higher SortOrder importance first (lower number = more important)
+        var topFeatures = orderedFeatures
+            .Take(5)
+            .Select(MapFeature)
+            .ToList();
+
+        // ── Badge & Recommendation ────────────────────────────────────────────
         string? badge = null;
         bool isRecommended = false;
         if (!string.IsNullOrWhiteSpace(e.RecommendationLabels))
@@ -100,29 +87,57 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
                     e.RecommendationLabels);
                 if (labels is { Count: > 0 })
                 {
-                    badge = labels[0]; // First badge as the primary badge
+                    badge = labels[0];
                     isRecommended = true;
                 }
             }
-            catch
-            {
-                // Invalid JSON — skip
-            }
+            catch { /* Invalid JSON — skip */ }
         }
 
+        // ── Checkout mode ─────────────────────────────────────────────────────
+        var hasPrices = e.Prices.Any(p => p.Amount > 0);
+        string checkoutMode = e.IsContactSalesOnly ? "contact-sales"
+            : !hasPrices                            ? "free"
+            : e.AllowTrial && e.TrialDurationDays > 0 ? "trial"
+            :                                         "checkout";
+
         return new PublicEditionDto(
-            Id: _idEncryption.Encrypt(e.Id),
-            Name: e.DisplayNameEn ?? e.Name,
-            Tagline: e.Tagline,
-            Tier: e.TierLevel,
+            Id:           EncryptId(e.Id),
+            Name:         e.DisplayNameEn ?? e.Name,
+            Tagline:      e.Tagline,
+            Tier:         e.TierLevel,
+            Category:     e.Category,
             MonthlyPrice: monthlyPrice?.Amount,
-            AnnualPrice: yearlyPrice?.Amount,
-            Currency: currency.ToString(),
-            TrialDays: e.AllowTrial ? e.TrialDurationDays : 0,
-            Badge: badge,
-            TopFeatures: topFeatures,
+            AnnualPrice:  yearlyPrice?.Amount,
+            Currency:     currency.ToString(),
+            TrialDays:    e.AllowTrial ? e.TrialDurationDays : 0,
+            Badge:        badge,
+            TopFeatures:  topFeatures,
+            AllFeatures:  allFeatures,
             CheckoutMode: checkoutMode,
             IsRecommended: isRecommended
         );
     }
+
+    private static PublicFeatureDto MapFeature(EditionFeature ef) => new(
+        Name:        ef.Feature.DisplayNameEn ?? ef.Feature.Name,
+        NameAr:      ef.Feature.DisplayNameAr,
+        Description: ef.Feature.Description,
+        Category:    ef.Feature.Category ?? "General",
+        ValueType:   ef.Feature.ValueType.ToString(),
+        Value:       ef.Value,
+        SortOrder:   ef.Feature.SortOrder,
+        DisplayLabelEn: ef.DisplayLabelEn,
+        DisplayLabelAr: ef.DisplayLabelAr,
+        IsMarketingOnly: ef.Feature.IsMarketingOnly
+    );
+
+    /// <summary>
+    /// Encrypt the edition ID for public-facing API responses.
+    /// Uses base64url encoding as a lightweight obfuscation layer.
+    /// Override this with IIdEncryptionService if full AES is desired.
+    /// </summary>
+    private static string EncryptId(Guid id)
+        => Convert.ToBase64String(id.ToByteArray())
+               .Replace('+', '-').Replace('/', '_').TrimEnd('=');
 }

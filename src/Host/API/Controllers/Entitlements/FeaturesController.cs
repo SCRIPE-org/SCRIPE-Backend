@@ -107,7 +107,13 @@ public class FeaturesController : ControllerBase
             request.ValueType,
             request.DefaultValue,
             request.Module,
-            request.Description
+            request.Description,
+            request.DisplayNameEn,
+            request.DisplayNameAr,
+            request.Category,
+            request.SortOrder,
+            request.IsMarketingOnly,
+            request.IsVisibleInUI
         );
 
         var result = await _mediator.Send(command, ct);
@@ -141,7 +147,13 @@ public class FeaturesController : ControllerBase
             request.ValueType,
             request.DefaultValue,
             request.Module,
-            request.Description
+            request.Description,
+            request.DisplayNameEn,
+            request.DisplayNameAr,
+            request.Category,
+            request.SortOrder,
+            request.IsMarketingOnly,
+            request.IsVisibleInUI
         );
 
         var result = await _mediator.Send(command, ct);

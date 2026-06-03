@@ -22,6 +22,8 @@ public sealed record EditionResponse(
     decimal? BaseMonthlyPriceUsd,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
+    // ── Category ──
+    string? Category,
     // ── Billing Controls ──
     bool AllowMonthly,
     bool AllowYearly,
@@ -52,6 +54,8 @@ public sealed record EditionListResponse(
     int FeatureCount,
     DateTime CreatedAt,
     decimal? BaseMonthlyPriceUsd,
+    // ── Category ──
+    string? Category,
     // ── Billing Controls ──
     bool AllowMonthly,
     bool AllowYearly,
@@ -73,5 +77,11 @@ public sealed record EditionFeatureDto(
     string? Category,
     int SortOrder,
     string? DisplayNameEn,
-    string? DisplayNameAr
+    string? DisplayNameAr,
+    /// <summary>Per-edition display label override (English). When set, shown instead of feature name + value on plan cards.</summary>
+    string? DisplayLabelEn,
+    /// <summary>Per-edition display label override (Arabic).</summary>
+    string? DisplayLabelAr,
+    /// <summary>If true, this feature is for marketing display only (not enforced at runtime).</summary>
+    bool IsMarketingOnly
 );

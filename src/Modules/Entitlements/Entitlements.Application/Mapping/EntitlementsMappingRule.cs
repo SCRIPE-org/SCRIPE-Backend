@@ -80,6 +80,7 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.Module,
             src.Description,
             src.IsSystem,
+            src.IsMarketingOnly,
             src.CreatedAt,
             src.ModifiedAt);
 
@@ -96,6 +97,7 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.DefaultValue,
             src.Module,
             src.IsSystem,
+            src.IsMarketingOnly,
             src.CreatedAt);
 
     private EditionFeatureDto ToEditionFeature(EditionFeature src) =>
@@ -107,7 +109,10 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.Feature.Category,
             src.Feature.SortOrder,
             src.Feature.DisplayNameEn,
-            src.Feature.DisplayNameAr);
+            src.Feature.DisplayNameAr,
+            src.DisplayLabelEn,
+            src.DisplayLabelAr,
+            src.Feature.IsMarketingOnly);
 
     private EditionResponse ToEdition(Edition src, IMapper mapper) =>
         new(
@@ -140,6 +145,7 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
                 : null,
             src.CreatedAt,
             src.ModifiedAt,
+            src.Category,
             src.AllowMonthly,
             src.AllowYearly,
             src.AllowLifetime,
@@ -178,6 +184,7 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
                     .Select(p => (decimal?)p.Amount)
                     .FirstOrDefault()
                 : null,
+            src.Category,
             src.AllowMonthly,
             src.AllowYearly,
             src.AllowLifetime,

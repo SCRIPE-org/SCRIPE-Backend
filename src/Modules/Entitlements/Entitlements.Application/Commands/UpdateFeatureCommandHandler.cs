@@ -65,10 +65,16 @@ public sealed class UpdateFeatureCommandHandler : IRequestHandler<UpdateFeatureC
         }
 
         entity.Name = request.Name;
+        entity.DisplayNameEn = request.DisplayNameEn;
+        entity.DisplayNameAr = request.DisplayNameAr;
         entity.ValueType = valueType;
         entity.DefaultValue = request.DefaultValue;
         entity.Module = request.Module;
         entity.Description = request.Description;
+        entity.Category = request.Category;
+        entity.SortOrder = request.SortOrder;
+        entity.IsMarketingOnly = request.IsMarketingOnly;
+        entity.IsVisibleInUI = request.IsVisibleInUI;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

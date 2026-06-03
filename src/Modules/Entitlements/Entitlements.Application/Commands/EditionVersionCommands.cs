@@ -46,7 +46,9 @@ public sealed record CancelEditionVersionCommand(string EditionId, string Versio
 /// </summary>
 public sealed record DirectApplyEditionFeaturesCommand(
     string EditionId,
-    Dictionary<string, string> FeatureValues
+    Dictionary<string, string> FeatureValues,
+    /// <summary>Optional marketing display label overrides per feature name: featureName → (en, ar).</summary>
+    Dictionary<string, (string? En, string? Ar)>? DisplayLabelOverrides = null
 ) : ICommand, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];

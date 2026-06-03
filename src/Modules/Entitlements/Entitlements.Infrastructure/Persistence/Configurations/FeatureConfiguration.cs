@@ -23,6 +23,9 @@ public class FeatureConfiguration : IEntityTypeConfiguration<Feature>
         builder.HasIndex(f => f.Name).IsUnique();
         builder.HasIndex(f => f.Module);
         builder.HasIndex(f => f.IsDeleted);
+        builder.HasIndex(f => f.Category);
+
+        builder.Property(f => f.IsMarketingOnly).HasDefaultValue(false);
 
         builder
             .HasMany(f => f.EditionFeatures)

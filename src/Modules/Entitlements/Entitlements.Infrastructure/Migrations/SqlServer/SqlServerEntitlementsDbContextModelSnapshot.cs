@@ -22,6 +22,77 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EventId");
+
+                    b.Property<string>("HandlerName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("HandlerName");
+
+                    b.Property<DateTime>("ProcessedOn")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ProcessedOn");
+
+                    b.HasKey("EventId", "HandlerName");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+
+                    b.ToTable("InboxMessages", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Content");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Error");
+
+                    b.Property<DateTime>("OccurredOn")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("OccurredOn");
+
+                    b.Property<DateTime?>("ProcessedOn")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ProcessedOn");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int")
+                        .HasColumnName("RetryCount");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+
+                    b.ToTable("OutboxMessages", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsReportPreference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -707,6 +778,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("AllowYearly");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Category");
+
                     b.Property<decimal?>("ConnectCommissionRate")
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("ConnectCommissionRate");
@@ -843,6 +919,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Category");
+
                     b.HasIndex("CreatedByTenantId");
 
                     b.HasIndex("FallbackEditionId");
@@ -871,6 +949,16 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
+
+                    b.Property<string>("DisplayLabelAr")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("DisplayLabelAr");
+
+                    b.Property<string>("DisplayLabelEn")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("DisplayLabelEn");
 
                     b.Property<Guid>("EditionId")
                         .HasColumnType("uniqueidentifier")
@@ -1268,6 +1356,12 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
 
+                    b.Property<bool>("IsMarketingOnly")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsMarketingOnly");
+
                     b.Property<bool>("IsSystem")
                         .HasColumnType("bit")
                         .HasColumnName("IsSystem");
@@ -1312,6 +1406,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnName("ValueType");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Category");
 
                     b.HasIndex("IsDeleted");
 

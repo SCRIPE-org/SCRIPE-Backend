@@ -31,6 +31,7 @@ public sealed class FeatureListProjection : IProjection<Feature, FeatureListResp
             f.DefaultValue,
             f.Module,
             f.IsSystem,
+            f.IsMarketingOnly,
             f.CreatedAt
         );
 }

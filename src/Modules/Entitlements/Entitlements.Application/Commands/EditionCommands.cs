@@ -16,6 +16,8 @@ public sealed record CreateEditionCommand(
     string? RecommendationLabels,
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
+    // ── Category ──
+    string? Category = null,
     // ── Billing Controls ──
     bool AllowMonthly = true,
     bool AllowYearly = true,
@@ -48,6 +50,8 @@ public sealed record UpdateEditionCommand(
     string? RecommendationLabels,
     string? FallbackEditionId,
     string? OverflowPolicy,
+    // ── Category ──
+    string? Category = null,
     // ── Billing Controls ──
     bool? AllowMonthly = null,
     bool? AllowYearly = null,
@@ -68,8 +72,14 @@ public sealed record UpdateEditionCommand(
     public string WebhookEventType => "edition.updated";
 }
 
-/// <summary>Set a feature value on an edition (add or update).</summary>
-public sealed record SetEditionFeatureCommand(string EditionId, string FeatureId, string Value)
+/// <summary>Set a feature value on an edition (add or update), with optional display label overrides.</summary>
+public sealed record SetEditionFeatureCommand(
+    string EditionId,
+    string FeatureId,
+    string Value,
+    string? DisplayLabelEn = null,
+    string? DisplayLabelAr = null
+)
     : ICommand,
         IInvalidatesCache,
         IWebhookEmitter

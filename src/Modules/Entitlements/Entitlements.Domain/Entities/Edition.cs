@@ -44,6 +44,14 @@ public class Edition : AuditableEntity<Guid>
     public bool IsRetired { get; set; }
 
     /// <summary>
+    /// Edition category for grouping in the signup plan picker.
+    /// E.g. "General", "ERP", "Healthcare", "Education".
+    /// Null = uncategorized (shown in the default group).
+    /// </summary>
+    [MaxLength(100)]
+    public string? Category { get; set; }
+
+    /// <summary>
     /// Hierarchical tier level for feature/theme gating.
     /// Higher levels automatically inherit all access from lower levels.
     /// Fully dynamic: admin sets any integer value (0, 1, 2, 3, … N).

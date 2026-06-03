@@ -143,6 +143,9 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
             edition.IsSelfServiceEnabled = request.IsSelfServiceEnabled.Value;
         if (request.IsContactSalesOnly.HasValue)
             edition.IsContactSalesOnly = request.IsContactSalesOnly.Value;
+        // ── Category ──
+        if (request.Category != null)
+            edition.Category = string.IsNullOrEmpty(request.Category) ? null : request.Category;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

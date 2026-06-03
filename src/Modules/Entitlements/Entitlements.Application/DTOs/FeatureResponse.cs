@@ -16,6 +16,7 @@ public sealed record FeatureResponse(
     string Module,
     string? Description,
     bool IsSystem,
+    bool IsMarketingOnly,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );

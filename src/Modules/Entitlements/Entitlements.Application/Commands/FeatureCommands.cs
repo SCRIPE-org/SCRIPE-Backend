@@ -13,7 +13,13 @@ public sealed record CreateFeatureCommand(
     string ValueType,
     string DefaultValue,
     string Module,
-    string? Description
+    string? Description,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
+    string? Category,
+    int SortOrder,
+    bool IsMarketingOnly,
+    bool IsVisibleInUI
 ) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];
@@ -29,7 +35,13 @@ public sealed record UpdateFeatureCommand(
     string ValueType,
     string DefaultValue,
     string Module,
-    string? Description
+    string? Description,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
+    string? Category,
+    int SortOrder,
+    bool IsMarketingOnly,
+    bool IsVisibleInUI
 ) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Features:"];

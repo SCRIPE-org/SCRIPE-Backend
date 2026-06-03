@@ -72,6 +72,7 @@ public static class FeatureSeeder
                 IsVisibleInUI = true,
                 IsSystem = true,
                 IsActive = true,
+                IsMarketingOnly = def.IsMarketingOnly,
             });
 
             created++;

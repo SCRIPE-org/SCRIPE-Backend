@@ -134,6 +134,8 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         Guid editionId,
         Guid featureId,
         string value,
+        string? displayLabelEn = null,
+        string? displayLabelAr = null,
         CancellationToken ct = default
     )
     {
@@ -141,7 +143,10 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
 
         var rowsAffected = await editionFeatures
             .Where(ef => ef.EditionId == editionId && ef.FeatureId == featureId && !ef.IsDeleted)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Value, value), ct);
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.Value, value)
+                .SetProperty(p => p.DisplayLabelEn, displayLabelEn)
+                .SetProperty(p => p.DisplayLabelAr, displayLabelAr), ct);
 
         if (rowsAffected == 0)
         {
@@ -152,6 +157,8 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
                     EditionId = editionId,
                     FeatureId = featureId,
                     Value = value,
+                    DisplayLabelEn = displayLabelEn,
+                    DisplayLabelAr = displayLabelAr,
                     IsActive = true,
                 },
                 ct

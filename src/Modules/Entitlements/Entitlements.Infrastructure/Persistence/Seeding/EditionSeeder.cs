@@ -55,7 +55,9 @@ public static class EditionSeeder
             allowYearly: false,
             allowLifetime: false,
             allowTrial: false, // Free never needs a trial — it IS the free tier
-            GetFreeFeatureValues(featureByName)
+            GetFreeFeatureValues(featureByName),
+            tagline: "Get started for free",
+            recommendationLabels: null
         );
 
         // ── Seed Standard Edition ──
@@ -69,7 +71,9 @@ public static class EditionSeeder
             allowYearly: true,
             allowLifetime: false, // Lifetime reserved for Enterprise
             allowTrial: true,
-            GetStandardFeatureValues(featureByName)
+            GetStandardFeatureValues(featureByName),
+            tagline: "Scale your business",
+            recommendationLabels: "[\"Most Popular\"]"
         );
 
         // ── Seed Enterprise Edition ──
@@ -83,7 +87,9 @@ public static class EditionSeeder
             allowYearly: true,
             allowLifetime: true,
             allowTrial: true,
-            GetEnterpriseFeatureValues(featureByName)
+            GetEnterpriseFeatureValues(featureByName),
+            tagline: "Unlimited power for enterprises",
+            recommendationLabels: "[\"Best Value\"]"
         );
 
         await editionRepo.AddAsync(freeEdition);
@@ -285,7 +291,10 @@ public static class EditionSeeder
         bool allowYearly,
         bool allowLifetime,
         bool allowTrial,
-        List<EditionFeature> features
+        List<EditionFeature> features,
+        string? tagline = null,
+        string? recommendationLabels = null,
+        string? category = "General"
     )
     {
         var editionId = Guid.NewGuid();
@@ -300,6 +309,8 @@ public static class EditionSeeder
             DisplayNameEn = displayNameEn,
             DisplayNameAr = displayNameAr,
             Description = description,
+            Tagline = tagline,
+            RecommendationLabels = recommendationLabels,
             TierLevel = tierLevel,
             AllowMonthly = allowMonthly,
             AllowYearly = allowYearly,
@@ -310,6 +321,8 @@ public static class EditionSeeder
             TrialDiscountPercent = 100,
             IsSystem = true,
             IsRetired = false,
+            IsSelfServiceEnabled = true,
+            Category = category,
             Features = features,
         };
     }
@@ -494,9 +507,35 @@ public static class EditionSeeder
             ["Modules.Payroll.DirectDeposit.Enabled"] = "false",
             ["Modules.Payroll.TaxFiling.Enabled"] = "false",
             ["Modules.Payroll.Reports.Enabled"] = "false",
+
+            // ── Marketing Features (display-only) ──
+            ["Marketing.Support.Level"] = "Community",
+            ["Marketing.Support.ResponseTime"] = "72h",
+            ["Marketing.Support.Channels"] = "Email",
+            ["Marketing.SLA.Uptime"] = "99.5%",
+            ["Marketing.Onboarding.Type"] = "Self-serve",
+            ["Marketing.AccountManager"] = "false",
+            ["Marketing.Training.Sessions"] = "0",
+            ["Marketing.DataRetention"] = "30 days",
+            ["Marketing.Backup.Frequency"] = "Weekly",
+            ["Marketing.SSO.Enabled"] = "false",
         };
 
-        return BuildFeatures(features, values);
+        var labels = new Dictionary<string, (string En, string Ar)>
+        {
+            ["Identity.Admins.MaxPerTenant"] = ("Up to 2 Admins", "حتى 2 مسؤولين"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 5 Users", "حتى 5 مستخدمين"),
+            ["Identity.Roles.MaxPerTenant"] = ("Up to 2 Roles", "حتى 2 أدوار"),
+            ["Marketing.Support.Level"] = ("Community Support", "دعم المجتمع"),
+            ["Marketing.Support.ResponseTime"] = ("72h Response Time", "وقت استجابة 72 ساعة"),
+            ["Marketing.Support.Channels"] = ("Email Only", "البريد الإلكتروني فقط"),
+            ["Marketing.SLA.Uptime"] = ("99.5% Uptime SLA", "اتفاقية 99.5% وقت تشغيل"),
+            ["Marketing.Onboarding.Type"] = ("Self-serve Docs", "وثائق خدمة ذاتية"),
+            ["Marketing.DataRetention"] = ("30-Day Data Retention", "احتفاظ بالبيانات 30 يوماً"),
+            ["Marketing.Backup.Frequency"] = ("Weekly Backups", "نسخ احتياطية أسبوعية"),
+        };
+
+        return BuildFeatures(features, values, labels);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -681,9 +720,38 @@ public static class EditionSeeder
             ["Modules.Payroll.DirectDeposit.Enabled"] = "false",
             ["Modules.Payroll.TaxFiling.Enabled"] = "false",
             ["Modules.Payroll.Reports.Enabled"] = "false",
+
+            // ── Marketing Features (display-only) ──
+            ["Marketing.Support.Level"] = "Business",
+            ["Marketing.Support.ResponseTime"] = "24h",
+            ["Marketing.Support.Channels"] = "Email, Chat",
+            ["Marketing.SLA.Uptime"] = "99.9%",
+            ["Marketing.Onboarding.Type"] = "Guided",
+            ["Marketing.AccountManager"] = "false",
+            ["Marketing.Training.Sessions"] = "2",
+            ["Marketing.DataRetention"] = "1 year",
+            ["Marketing.Backup.Frequency"] = "Daily",
+            ["Marketing.SSO.Enabled"] = "false",
         };
 
-        return BuildFeatures(features, values);
+        var labels = new Dictionary<string, (string En, string Ar)>
+        {
+            ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 100 Users", "حتى 100 مستخدم"),
+            ["Identity.Roles.MaxPerTenant"] = ("Up to 10 Roles", "حتى 10 أدوار"),
+            ["Modules.CRM.Contacts.Max"] = ("Up to 1,000 Contacts", "حتى 1,000 جهة اتصال"),
+            ["Modules.HRMS.Employees.Max"] = ("Up to 100 Employees", "حتى 100 موظف"),
+            ["Marketing.Support.Level"] = ("Business Support", "دعم الأعمال"),
+            ["Marketing.Support.ResponseTime"] = ("24h Response Time", "وقت استجابة 24 ساعة"),
+            ["Marketing.Support.Channels"] = ("Email & Live Chat", "البريد الإلكتروني والدردشة"),
+            ["Marketing.SLA.Uptime"] = ("99.9% Uptime SLA", "اتفاقية 99.9% وقت تشغيل"),
+            ["Marketing.Onboarding.Type"] = ("Guided Onboarding", "تأهيل مُوجَّه"),
+            ["Marketing.Training.Sessions"] = ("2 Training Sessions", "جلستا تدريب"),
+            ["Marketing.DataRetention"] = ("1-Year Data Retention", "احتفاظ بالبيانات لمدة سنة"),
+            ["Marketing.Backup.Frequency"] = ("Daily Backups", "نسخ احتياطية يومية"),
+        };
+
+        return BuildFeatures(features, values, labels);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -868,9 +936,43 @@ public static class EditionSeeder
             ["Modules.Payroll.DirectDeposit.Enabled"] = "true",
             ["Modules.Payroll.TaxFiling.Enabled"] = "true",
             ["Modules.Payroll.Reports.Enabled"] = "true",
+
+            // ── Marketing Features (display-only) ──
+            ["Marketing.Support.Level"] = "Premium",
+            ["Marketing.Support.ResponseTime"] = "1h",
+            ["Marketing.Support.Channels"] = "Email, Chat, Phone, Video",
+            ["Marketing.SLA.Uptime"] = "99.99%",
+            ["Marketing.Onboarding.Type"] = "White-glove",
+            ["Marketing.AccountManager"] = "true",
+            ["Marketing.Training.Sessions"] = "Unlimited",
+            ["Marketing.DataRetention"] = "Unlimited",
+            ["Marketing.Backup.Frequency"] = "Real-time",
+            ["Marketing.SSO.Enabled"] = "true",
         };
 
-        return BuildFeatures(features, values);
+        var labels = new Dictionary<string, (string En, string Ar)>
+        {
+            ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
+            ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
+            ["Identity.Roles.MaxPerTenant"] = ("Unlimited Roles", "أدوار بلا حدود"),
+            ["Modules.CRM.Contacts.Max"] = ("Unlimited Contacts", "جهات اتصال بلا حدود"),
+            ["Modules.HRMS.Employees.Max"] = ("Unlimited Employees", "موظفون بلا حدود"),
+            ["Modules.Inventory.Products.Max"] = ("Unlimited Products", "منتجات بلا حدود"),
+            ["Modules.Accounting.Invoices.Max"] = ("Unlimited Invoices", "فواتير بلا حدود"),
+            ["Modules.Payroll.Employees.Max"] = ("Unlimited Payroll", "رواتب بلا حدود"),
+            ["Marketing.Support.Level"] = ("24/7 Premium Support", "دعم متميز على مدار الساعة"),
+            ["Marketing.Support.ResponseTime"] = ("1h Response Time", "وقت استجابة ساعة واحدة"),
+            ["Marketing.Support.Channels"] = ("Email, Chat, Phone & Video", "البريد والدردشة والهاتف والفيديو"),
+            ["Marketing.SLA.Uptime"] = ("99.99% Uptime SLA", "اتفاقية 99.99% وقت تشغيل"),
+            ["Marketing.Onboarding.Type"] = ("White-glove Onboarding", "تأهيل متميز مخصص"),
+            ["Marketing.AccountManager"] = ("Dedicated Account Manager", "مدير حساب مخصص"),
+            ["Marketing.Training.Sessions"] = ("Unlimited Training", "تدريب بلا حدود"),
+            ["Marketing.DataRetention"] = ("Unlimited Data Retention", "احتفاظ بالبيانات بلا حدود"),
+            ["Marketing.Backup.Frequency"] = ("Real-time Backups", "نسخ احتياطية فورية"),
+            ["Marketing.SSO.Enabled"] = ("SSO & SAML Integration", "تكامل SSO وSAML"),
+        };
+
+        return BuildFeatures(features, values, labels);
     }
 
     /// <summary>
@@ -881,7 +983,8 @@ public static class EditionSeeder
     /// </summary>
     private static List<EditionFeature> BuildFeatures(
         Dictionary<string, Feature> features,
-        Dictionary<string, string> overrides
+        Dictionary<string, string> overrides,
+        Dictionary<string, (string En, string Ar)>? displayLabels = null
     )
     {
         var result = new List<EditionFeature>();
@@ -893,15 +996,22 @@ public static class EditionSeeder
                 ? overrideValue
                 : GetDisabledDefault(feature.ValueType);
 
-            result.Add(
-                new EditionFeature
-                {
-                    Id = Guid.NewGuid(),
-                    FeatureId = feature.Id,
-                    Value = value,
-                    IsActive = true,
-                }
-            );
+            var ef = new EditionFeature
+            {
+                Id = Guid.NewGuid(),
+                FeatureId = feature.Id,
+                Value = value,
+                IsActive = true,
+            };
+
+            // Apply display label override if provided
+            if (displayLabels != null && displayLabels.TryGetValue(name, out var label))
+            {
+                ef.DisplayLabelEn = label.En;
+                ef.DisplayLabelAr = label.Ar;
+            }
+
+            result.Add(ef);
         }
 
         return result;

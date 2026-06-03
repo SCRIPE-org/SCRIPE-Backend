@@ -83,6 +83,19 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
             }
         }
 
+        // Apply marketing display label overrides (if any)
+        if (request.DisplayLabelOverrides != null)
+        {
+            foreach (var (featureName, labels) in request.DisplayLabelOverrides)
+            {
+                if (nameToFeature.TryGetValue(featureName, out var ef))
+                {
+                    ef.DisplayLabelEn = string.IsNullOrWhiteSpace(labels.En) ? null : labels.En;
+                    ef.DisplayLabelAr = string.IsNullOrWhiteSpace(labels.Ar) ? null : labels.Ar;
+                }
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Sync all tenants on this edition

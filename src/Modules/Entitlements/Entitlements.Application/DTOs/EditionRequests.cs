@@ -12,6 +12,8 @@ public sealed record CreateEditionRequest(
     [MaxLength(1000)] string? RecommendationLabels,
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
+    // ── Category ──
+    [MaxLength(100)] string? Category = null,
     // ── Billing Controls ──
     bool AllowMonthly = true,
     bool AllowYearly = true,
@@ -38,6 +40,8 @@ public sealed record UpdateEditionRequest(
     [MaxLength(1000)] string? RecommendationLabels,
     string? FallbackEditionId,
     string? OverflowPolicy,
+    // ── Category ──
+    [MaxLength(100)] string? Category = null,
     // ── Billing Controls ──
     bool? AllowMonthly = null,
     bool? AllowYearly = null,
@@ -57,5 +61,9 @@ public sealed record UpdateEditionRequest(
 /// <summary>Request DTO for setting a feature value on an edition.</summary>
 public sealed record SetEditionFeatureRequest(
     [Required] string FeatureId,
-    [Required][MaxLength(500)] string Value
+    [Required][MaxLength(500)] string Value,
+    /// <summary>Custom display label override (English) for this feature on plan cards.</summary>
+    [MaxLength(500)] string? DisplayLabelEn = null,
+    /// <summary>Custom display label override (Arabic) for this feature on plan cards.</summary>
+    [MaxLength(500)] string? DisplayLabelAr = null
 );

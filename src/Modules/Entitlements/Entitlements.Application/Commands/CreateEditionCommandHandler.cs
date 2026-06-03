@@ -120,9 +120,11 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
             GracePeriodDays = request.GracePeriodDays,
             MaxActiveSubscriptions = request.MaxActiveSubscriptions,
             TierLevel = request.TierLevel,
-            // â”€â”€ Self-Service Controls â”€â”€
+            // ── Self-Service Controls ──
             IsSelfServiceEnabled = request.IsSelfServiceEnabled,
             IsContactSalesOnly = request.IsContactSalesOnly,
+            // ── Category ──
+            Category = request.Category,
         };
 
         // Set fallback edition if provided
@@ -138,18 +140,18 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         }
 
         // Auto-initialize ALL features with disabled/zero defaults.
-        // Every edition starts with everything OFF â€” admin must explicitly enable what they want.
+        // Every edition starts with everything OFF — admin must explicitly enable what they want.
         var allFeatures = await _featureRepo.GetAllActiveAsync(ct);
 
-        // Build a lookup of explicit overrides from request
-        var overrides = new Dictionary<Guid, string>();
+        // Build a lookup of explicit overrides from request (value + optional display labels)
+        var overrides = new Dictionary<Guid, (string Value, string? DisplayLabelEn, string? DisplayLabelAr)>();
         if (request.Features is { Count: > 0 })
         {
             foreach (var featureReq in request.Features)
             {
                 var featureId = _idEncryption.Decrypt(featureReq.FeatureId);
                 if (featureId != Guid.Empty)
-                    overrides[featureId] = featureReq.Value;
+                    overrides[featureId] = (featureReq.Value, featureReq.DisplayLabelEn, featureReq.DisplayLabelAr);
             }
         }
 
@@ -157,9 +159,13 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         {
             // Use the explicit override if provided, otherwise use the feature's default value
             string value;
-            if (overrides.TryGetValue(feature.Id, out var overrideValue))
+            string? displayLabelEn = null;
+            string? displayLabelAr = null;
+            if (overrides.TryGetValue(feature.Id, out var overrideData))
             {
-                value = overrideValue;
+                value = overrideData.Value;
+                displayLabelEn = overrideData.DisplayLabelEn;
+                displayLabelAr = overrideData.DisplayLabelAr;
             }
             else
             {
@@ -167,7 +173,7 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
                 value = feature.DefaultValue;
             }
 
-            // Guard: Oracle treats "" as NULL â†’ ensure non-null value for the DB column
+            // Guard: Oracle treats "" as NULL → ensure non-null value for the DB column
             if (string.IsNullOrEmpty(value))
                 value = GetSafeDefault(feature.ValueType);
 
@@ -178,6 +184,8 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
                     EditionId = edition.Id,
                     FeatureId = feature.Id,
                     Value = value,
+                    DisplayLabelEn = displayLabelEn,
+                    DisplayLabelAr = displayLabelAr,
                     IsActive = true,
                 }
             );

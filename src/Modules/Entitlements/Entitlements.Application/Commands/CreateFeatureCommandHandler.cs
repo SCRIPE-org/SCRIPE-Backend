@@ -55,10 +55,16 @@ public sealed class CreateFeatureCommandHandler : IRequestHandler<CreateFeatureC
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
+            DisplayNameEn = request.DisplayNameEn,
+            DisplayNameAr = request.DisplayNameAr,
             ValueType = valueType,
             DefaultValue = request.DefaultValue,
             Module = request.Module,
             Description = request.Description,
+            Category = request.Category,
+            SortOrder = request.SortOrder,
+            IsMarketingOnly = request.IsMarketingOnly,
+            IsVisibleInUI = request.IsVisibleInUI,
             IsActive = true,
         };
 

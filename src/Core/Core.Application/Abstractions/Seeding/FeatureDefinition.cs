@@ -13,6 +13,7 @@ namespace Core.Application.Abstractions.Seeding;
 /// <param name="DefaultValue">Default value when no edition override exists.</param>
 /// <param name="Category">Optional UI grouping category.</param>
 /// <param name="SortOrder">Display order within category.</param>
+/// <param name="IsMarketingOnly">If true, this feature is for display purposes only (e.g. "24/7 Support") and is not enforced at runtime.</param>
 public sealed record FeatureDefinition(
     string Key,
     string NameEn,
@@ -22,5 +23,6 @@ public sealed record FeatureDefinition(
     string ValueType = "Boolean",
     string DefaultValue = "true",
     string? Category = null,
-    int SortOrder = 0
+    int SortOrder = 0,
+    bool IsMarketingOnly = false
 );

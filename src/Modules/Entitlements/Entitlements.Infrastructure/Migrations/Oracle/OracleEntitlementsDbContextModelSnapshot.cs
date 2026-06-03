@@ -22,6 +22,77 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EVENTID");
+
+                    b.Property<string>("HandlerName")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("HANDLERNAME");
+
+                    b.Property<DateTime>("ProcessedOn")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSEDON");
+
+                    b.HasKey("EventId", "HandlerName");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+
+                    b.ToTable("INBOXMESSAGES", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("CONTENT");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("ERROR");
+
+                    b.Property<DateTime>("OccurredOn")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("OCCURREDON");
+
+                    b.Property<DateTime?>("ProcessedOn")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSEDON");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RETRYCOUNT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("TYPE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+
+                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Entitlements.Domain.Entities.AnalyticsReportPreference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -707,6 +778,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ALLOWYEARLY");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CATEGORY");
+
                     b.Property<decimal?>("ConnectCommissionRate")
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("CONNECTCOMMISSIONRATE");
@@ -843,6 +919,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Category");
+
                     b.HasIndex("CreatedByTenantId");
 
                     b.HasIndex("FallbackEditionId");
@@ -871,6 +949,16 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("DisplayLabelAr")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DISPLAYLABELAR");
+
+                    b.Property<string>("DisplayLabelEn")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DISPLAYLABELEN");
 
                     b.Property<Guid>("EditionId")
                         .HasColumnType("RAW(16)")
@@ -1268,6 +1356,12 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISDELETED");
 
+                    b.Property<bool>("IsMarketingOnly")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("ISMARKETINGONLY");
+
                     b.Property<bool>("IsSystem")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ISSYSTEM");
@@ -1312,6 +1406,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnName("VALUETYPE");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Category");
 
                     b.HasIndex("IsDeleted");
 

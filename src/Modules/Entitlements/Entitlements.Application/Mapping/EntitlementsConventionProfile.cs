@@ -50,6 +50,7 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
             .ForMember(d => d.Module, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.Description, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.IsSystem, m => m.Required())
+            .ForMember(d => d.IsMarketingOnly, m => m.Required())
             .ForMember(d => d.CreatedAt, m => m.Required())
             .ForMember(d => d.ModifiedAt, m => m.MapFrom(s => s.ModifiedAt));
 
@@ -66,6 +67,7 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
             .ForMember(d => d.DefaultValue, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.Module, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.IsSystem, m => m.Required())
+            .ForMember(d => d.IsMarketingOnly, m => m.Required())
             .ForMember(d => d.CreatedAt, m => m.Required());
 
         // ── InvoiceLineItem → InvoiceLineItemResponse ────────────────────────────
@@ -101,6 +103,9 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
             .ForMember(d => d.Category, m => m.MapFrom(s => s.Feature.Category))
             .ForMember(d => d.SortOrder, m => m.MapFrom(s => s.Feature.SortOrder))
             .ForMember(d => d.DisplayNameEn, m => m.MapFrom(s => s.Feature.DisplayNameEn))
-            .ForMember(d => d.DisplayNameAr, m => m.MapFrom(s => s.Feature.DisplayNameAr));
+            .ForMember(d => d.DisplayNameAr, m => m.MapFrom(s => s.Feature.DisplayNameAr))
+            .ForMember(d => d.DisplayLabelEn, m => m.MapFrom(s => s.DisplayLabelEn))
+            .ForMember(d => d.DisplayLabelAr, m => m.MapFrom(s => s.DisplayLabelAr))
+            .ForMember(d => d.IsMarketingOnly, m => m.MapFrom(s => s.Feature.IsMarketingOnly));
     }
 }
