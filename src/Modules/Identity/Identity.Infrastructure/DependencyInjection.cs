@@ -499,16 +499,20 @@ public static class DependencyInjection
                 }
                 else
                 {
-                    // Production: use symmetric key derived from JWT secret for simplicity
-                    // (upgrade to X.509 certificates for maximum security)
-                    var signingKey = new SymmetricSecurityKey(
-                        Encoding.UTF8.GetBytes(
-                            configuration["Jwt:Secret"]
-                                ?? "change-this-to-a-secure-secret-key-min-32-chars"
-                        )
+                    // Production: use symmetric keys for signing and encryption.
+                    // Signing key uses the raw JWT secret bytes (any length is fine for HMAC signing).
+                    var jwtSecretBytes = Encoding.UTF8.GetBytes(
+                        configuration["Jwt:Secret"]
+                            ?? "change-this-to-a-secure-secret-key-min-32-chars"
                     );
+                    var signingKey = new SymmetricSecurityKey(jwtSecretBytes);
                     options.AddSigningKey(signingKey);
-                    options.AddEncryptionKey(signingKey);
+
+                    // Encryption key MUST be exactly 256 bits (32 bytes) for AES.
+                    // Derive a fixed-size key from the JWT secret using SHA-256.
+                    var encryptionKeyBytes = System.Security.Cryptography.SHA256.HashData(jwtSecretBytes);
+                    var encryptionKey = new SymmetricSecurityKey(encryptionKeyBytes);
+                    options.AddEncryptionKey(encryptionKey);
                 }
 
                 var aspNetCoreBuilder = options
