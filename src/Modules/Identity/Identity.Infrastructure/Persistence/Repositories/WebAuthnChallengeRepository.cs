@@ -1,0 +1,44 @@
+using Core.Infrastructure.Persistence;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Persistence.Repositories;
+
+public class WebAuthnChallengeRepository : Repository<WebAuthnChallenge, Guid>, IWebAuthnChallengeRepository
+{
+    public WebAuthnChallengeRepository(IdentityDbContext context) : base(context) { }
+
+    public async Task<WebAuthnChallenge?> GetValidChallengeAsync(
+        Guid? adminId,
+        string ceremonyType,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .Where(c => c.AdminId == adminId
+                && c.CeremonyType == ceremonyType
+                && !c.IsUsed
+                && c.ExpiresAt > DateTime.UtcNow)
+            .OrderByDescending(c => c.ExpiresAt)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task MarkAsUsedAsync(Guid challengeId, CancellationToken ct = default)
+    {
+        var challenge = await GetByIdAsync(challengeId, ct);
+        if (challenge != null)
+        {
+            challenge.IsUsed = true;
+        }
+    }
+
+    public async Task<int> DeleteExpiredAsync(CancellationToken ct = default)
+    {
+        var expired = await AsQueryable()
+            .Where(c => c.ExpiresAt < DateTime.UtcNow || c.IsUsed)
+            .ToListAsync(ct);
+
+        DeleteRange(expired);
+        return expired.Count;
+    }
+}

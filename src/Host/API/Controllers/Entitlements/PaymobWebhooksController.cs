@@ -1,0 +1,65 @@
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Billing;
+using AstraFlow.Mediator;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+using Core.Application.Common;
+namespace API.Controllers;
+
+/// <summary>
+/// Paymob webhook endpoint — part of the Entitlements module (billing subsystem).
+///
+/// SECURITY:
+/// - NO [Authorize] attribute — Paymob sends anonymous POSTs
+/// - HMAC-SHA512 signature verification via IPaymentGateway.VerifyWebhookAsync()
+/// - Rate limited to 500 req/min/IP to prevent DDoS
+/// - Raw body reading (no model binding) to preserve HMAC integrity
+///
+/// Paymob callback events:
+/// - Transaction success → payment completed
+/// - Transaction declined → payment failed
+/// - Transaction voided → payment voided
+/// - Transaction refunded → refund processed
+/// </summary>
+[ApiController]
+[Route("api/paymob-webhooks")]
+[BelongsToModule("Entitlements")]
+[EnableRateLimiting("webhook")]
+public class PaymobWebhooksController : ControllerBase
+{
+    private readonly ISender _mediator;
+
+    public PaymobWebhooksController(ISender mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Receives and processes Paymob transaction callbacks.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> HandleWebhook()
+    {
+        // Read raw body
+        using var reader = new StreamReader(HttpContext.Request.Body);
+        var payload = await reader.ReadToEndAsync();
+
+        // Paymob sends HMAC in a query parameter or header
+        var hmac = HttpContext.Request.Query["hmac"].FirstOrDefault()
+                ?? HttpContext.Request.Headers["X-Paymob-HMAC"].FirstOrDefault();
+
+        if (string.IsNullOrWhiteSpace(hmac))
+        {
+            return BadRequest(new { error = "Missing Paymob HMAC signature" });
+        }
+
+        var result = await _mediator.Send(
+            new ProcessPaymobWebhookCommand(payload, hmac));
+
+        if (result.IsSuccess)
+            return Ok(new { received = true });
+
+        return BadRequest(new { error = result.Error.Message });
+    }
+}

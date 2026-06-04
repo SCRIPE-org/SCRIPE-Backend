@@ -47,10 +47,10 @@ public sealed class AdminSearchSpec : Specification<Admin>
 
     public override Expression<Func<Admin, bool>> ToExpression() =>
         a =>
-            a.Username.ToLower().Contains(_search)
-            || (a.FirstName != null && a.FirstName.ToLower().Contains(_search))
-            || (a.LastName != null && a.LastName.ToLower().Contains(_search))
-            || (a.Email != null && a.Email.ToLower().Contains(_search));
+            a.Username.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || (a.FirstName != null && a.FirstName.Contains(_search, StringComparison.OrdinalIgnoreCase))
+            || (a.LastName != null && a.LastName.Contains(_search, StringComparison.OrdinalIgnoreCase))
+            || (a.Email != null && a.Email.Contains(_search, StringComparison.OrdinalIgnoreCase));
 }
 
 // ─── Status ─────────────────────────────────────────────────────

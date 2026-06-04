@@ -1,24 +1,30 @@
+using System.Security.Cryptography;
+using System.Text;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Handler for CreateTenantCommand
+/// Handler for CreateTenantCommand.
 /// Implements:
 /// - Permission validation (creator can only assign permissions they have)
 /// - Store TenantPermissions
 /// - Auto-create {CODE}_SUPER_ADMIN role with all selected permissions
 /// - Auto-create {CODE}_DEFAULT role with 0 permissions
-/// - Auto-create a super admin user with the SUPER_ADMIN role
+/// - Auto-create a locked admin user with setup token (no plaintext password)
+/// - Send account setup email with secure, time-limited activation link
 /// </summary>
-public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, string>
+public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, Result<CreateTenantResult>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
@@ -31,8 +37,11 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IEmailSender _emailSender;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly TenancySettings _tenancySettings;
+    private readonly ITenantUrlResolver _urlResolver;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
@@ -46,8 +55,11 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         IFeatureChecker featureChecker,
+        IEmailSender emailSender,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOptions<TenancySettings> tenancySettings,
+        ITenantUrlResolver urlResolver
     )
     {
         _tenantRepository = tenantRepository;
@@ -61,11 +73,14 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
         _featureChecker = featureChecker;
+        _emailSender = emailSender;
         _currentUser = currentUser;
         _l = localizer;
+        _tenancySettings = tenancySettings.Value;
+        _urlResolver = urlResolver;
     }
 
-    public async Task<Result<string>> Handle(CreateTenantCommand request, CancellationToken ct)
+    public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken ct)
     {
         // Check code uniqueness
         if (await _tenantRepository.CodeExistsAsync(request.Code, null, ct))
@@ -131,10 +146,6 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             tenant.HierarchyPath = $"{parent.HierarchyPath}{parent.Id}/";
 
             // ── MaxHierarchyDepth enforcement ──
-            // Check if the new tenant's depth exceeds the limit defined in the parent's Edition.
-            // Depth is measured from the Edition root (the subscription owner).
-            // The feature resolves via FeatureChecker → Edition → fallback.
-            // -1 = unlimited depth, 0 = no children allowed.
             var maxDepth = await _featureChecker.GetLimitAsync(
                 resolvedParentId.Value,
                 "Tenancy.MaxDepth",
@@ -173,7 +184,6 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 }
 
                 // System SuperAdmin (ClaimTenantId = null) can assign any permission
-                // We use ClaimTenantId (not TenantId) to preserve Super Admin capabilities when drilled down
                 if (_currentUser.ClaimTenantId != null)
                 {
                     if (!creatorPermissions.Contains(permission.PermissionCode))
@@ -192,29 +202,53 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
             }
         }
 
-        // ===== QUOTA CHECK + CREATE (Transaction with row-level locking) =====
-        // The transaction wraps: quota lock → entity creation → save → permission lock → commit
-        // This ensures the SELECT FOR UPDATE row lock is held until commit,
-        // serializing concurrent creates for the same parent tenant.
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
+        // === GENERATE ACCOUNT SETUP TOKEN (before transaction — pure crypto) ===
+        var rawToken = GenerateSecureToken();
+        var tokenHash = HashToken(rawToken);
+        var tokenExpiry = DateTime.UtcNow.AddHours(24);
+
+        // === RESOLVE ADMIN USERNAME ===
+        var tenantCodeLower = request.Code.ToLowerInvariant();
+        var adminUsername = string.IsNullOrWhiteSpace(request.AdminUsername)
+            ? $"{tenantCodeLower}_admin"                        // Auto-generate
+            : $"{tenantCodeLower}_{request.AdminUsername}";     // Manual with prefix
+
+        // === DECLARE HERE SO IT'S ACCESSIBLE AFTER TRANSACTION ===
+        Identity.Domain.Entities.Admin superAdminUser = null!;
+
+        // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
+        await _unitOfWork.ExecuteInTransactionAsync(async (cancellationToken) =>
         {
             // Check sub-tenant quota INSIDE the transaction (holds row lock)
             if (resolvedParentId.HasValue)
             {
                 var quotaResult = await _quotaService.CanCreateSubTenantAsync(
                     resolvedParentId.Value,
-                    ct
+                    cancellationToken
                 );
                 if (quotaResult.IsFailure)
                 {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
-                    return Error.Validation(quotaResult.Error.Message);
+                    throw new InvalidOperationException(quotaResult.Error.Message);
                 }
             }
 
             // === ADD ENTITIES TO CHANGE TRACKER ===
-            await _tenantRepository.AddAsync(tenant, ct);
+            await _tenantRepository.AddAsync(tenant, cancellationToken);
+
+            // ===== AUTO-GENERATE SUBDOMAIN (Shopify-like pattern) =====
+            var platformDomain = _tenancySettings.PlatformDomain;
+            var autoDomain = new Identity.Domain.Entities.TenantDomain
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenant.Id,
+                Domain = $"{tenant.Code.ToLowerInvariant()}.{platformDomain}",
+                Type = "auto",
+                IsPrimary = true,
+                IsVerified = true,
+                VerifiedAt = DateTime.UtcNow,
+                CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null
+            };
+            tenant.Domains.Add(autoDomain);
 
             // Store TenantPermissions
             if (assignedPermissionIds.Count > 0)
@@ -226,7 +260,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                     AssignedBy = _currentUser.Id ?? Guid.Empty,
                     AssignedAt = DateTime.UtcNow,
                 });
-                await _tenantPermissionRepository.AddRangeAsync(tenantPermissions, ct);
+                await _tenantPermissionRepository.AddRangeAsync(tenantPermissions, cancellationToken);
             }
 
             // === AUTO-CREATE ROLES ===
@@ -263,7 +297,7 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 );
             }
 
-            await _roleRepository.AddAsync(superAdminRole, ct);
+            await _roleRepository.AddAsync(superAdminRole, cancellationToken);
 
             // 2. Create {CODE}_DEFAULT role with 0 permissions
             var defaultRole = new Identity.Domain.Entities.Role
@@ -280,17 +314,18 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 IsDefaultRole = true,
             };
 
-            await _roleRepository.AddAsync(defaultRole, ct);
+            await _roleRepository.AddAsync(defaultRole, cancellationToken);
 
-            // === AUTO-CREATE SUPER ADMIN USER ===
-            var superAdminUsername = $"{tenant.Code.ToLowerInvariant()}_admin";
-            const string defaultPassword = "P@ssw0rd";
+            // === AUTO-CREATE LOCKED ADMIN USER (no plaintext password) ===
+            // Password is a random hash — admin cannot log in until account setup is complete
+            var randomPasswordHash = _passwordHasher.Hash(GenerateSecureToken());
 
-            var superAdminUser = new Identity.Domain.Entities.Admin
+            superAdminUser = new Identity.Domain.Entities.Admin
             {
                 Id = Guid.NewGuid(),
-                Username = superAdminUsername,
-                PasswordHash = _passwordHasher.Hash(defaultPassword),
+                Username = adminUsername,
+                PasswordHash = randomPasswordHash,
+                Email = request.AdminEmail.Trim().ToLowerInvariant(),
                 FirstName = "Super",
                 LastName = "Admin",
                 TenantId = tenant.Id,
@@ -298,6 +333,10 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 IsActive = true,
                 IsProtected = true,
                 IsLastSuperAdminInTenant = true,
+                // Account setup token fields
+                IsAccountActivated = false,
+                AccountSetupTokenHash = tokenHash,
+                AccountSetupTokenExpiry = tokenExpiry,
             };
 
             superAdminUser.AdminRoles.Add(
@@ -312,27 +351,78 @@ public sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantCom
                 }
             );
 
-            await _adminRepository.AddAsync(superAdminUser, ct);
+            await _adminRepository.AddAsync(superAdminUser, cancellationToken);
 
             // ── Phase 1: Save with permissions UNLOCKED ──
-            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             // ── Phase 2: Now LOCK the SuperAdmin role permissions ──
             superAdminRole.IsPermissionLocked = true;
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            await _unitOfWork.CommitTransactionAsync(ct);
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }, ct);
 
         // Notify quota counter system of the new sub-tenant (outside transaction, after commit)
         if (resolvedParentId.HasValue)
             await _quotaService.OnResourceCreatedAsync(resolvedParentId.Value, "subtenant", ct);
 
-        return _idEncryption.Encrypt(tenant.Id);
+        // === BUILD ACCOUNT SETUP URL (subdomain-aware: production vs dev) ===
+        // Production: https://acme.scripe.com/setup-account?token=...
+        // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
+        var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
+        var accountSetupUrl = await _urlResolver.GetTenantUrlAsync(tenant.Id, tenant.Code, setupPath, ct);
+
+        // === SEND ACCOUNT SETUP EMAIL (fire-and-forget, after commit) ===
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _emailSender.SendTemplatedEmailAsync(
+                    request.AdminEmail.Trim().ToLowerInvariant(),
+                    "AccountSetup",
+                    new Dictionary<string, string>
+                    {
+                        { "TenantName", tenant.Name },
+                        { "Username", adminUsername },
+                        { "SetupUrl", accountSetupUrl },
+                        { "ExpiryHours", "24" },
+                    },
+                    CancellationToken.None
+                );
+            }
+            catch
+            {
+                // Email failure is non-critical — admin can request resend
+            }
+        }, CancellationToken.None);
+
+        return new CreateTenantResult(
+            TenantId: _idEncryption.Encrypt(tenant.Id),
+            AdminId: _idEncryption.Encrypt(superAdminUser.Id),
+            AdminUsername: adminUsername,
+            AdminEmail: request.AdminEmail.Trim().ToLowerInvariant(),
+            AccountSetupUrl: accountSetupUrl,
+            SubscriptionId: null // Will be populated when edition assignment is implemented
+        );
+    }
+
+    /// <summary>
+    /// Generate a cryptographically secure random token (URL-safe base64, 32 bytes).
+    /// </summary>
+    private static string GenerateSecureToken()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(32);
+        return Convert.ToBase64String(bytes)
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
+    }
+
+    /// <summary>
+    /// Hash a token using SHA256 for storage (never store raw tokens).
+    /// </summary>
+    private static string HashToken(string token)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToBase64String(bytes);
     }
 }

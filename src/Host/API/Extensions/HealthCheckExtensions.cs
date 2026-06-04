@@ -2,6 +2,8 @@ using System.Text.Json;
 using API.Health;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Core.Application.Common;
 
 namespace API.Extensions;
 
@@ -11,55 +13,161 @@ public static class HealthCheckExtensions
     {
         services
             .AddHealthChecks()
-            .AddCheck<DatabaseHealthCheck>("database", tags: new[] { "db", "sql" })
-            .AddCheck<ReadinessHealthCheck>("readiness", tags: new[] { "ready" })
-            .AddCheck<ModuleHealthCheck>("modules", tags: new[] { "modules" });
+
+            // ── Database (primary dependency) ──
+            .AddCheck<DatabaseHealthCheck>("database",
+                HealthStatus.Unhealthy,
+                tags: ["db", "ready", "startup", "deep"])
+
+            // ── Redis (conditional — only relevant when Redis is configured) ──
+            .AddCheck<RedisHealthCheck>("redis",
+                HealthStatus.Degraded,
+                tags: ["cache", "ready", "deep"])
+
+            // ── SMTP (email sending) ──
+            .AddCheck<SmtpHealthCheck>("smtp",
+                HealthStatus.Degraded,
+                tags: ["smtp", "deep"])
+
+            // ── Blob Storage (file uploads) ──
+            .AddCheck<StorageHealthCheck>("storage",
+                HealthStatus.Degraded,
+                tags: ["storage", "deep"])
+
+
+            // ── Startup (DB migrated + seed data present) ──
+            .AddCheck<StartupHealthCheck>("startup",
+                HealthStatus.Unhealthy,
+                tags: ["startup"])
+
+            // ── Module Health (monolith: in-process / microservice: HTTP) ──
+            .AddCheck<ModuleHealthCheck>("modules",
+                HealthStatus.Degraded,
+                tags: ["modules", "ready", "deep"])
+
+            // ── AstraFlow (handler/mapping registration integrity at startup) ──
+            .AddCheck<AstraFlowHealthCheck>("astraflow",
+                HealthStatus.Degraded,
+                tags: ["astraflow", "ready", "deep"]);
 
         return services;
     }
 
     public static WebApplication MapHealthCheckEndpoints(this WebApplication app)
     {
-        // S0.19: Detailed health — requires auth (exposes internal infrastructure details)
-        app.MapHealthChecks(
-                "/health",
-                new HealthCheckOptions
-                {
-                    Predicate = _ => true,
-                    ResponseWriter = async (context, report) =>
-                    {
-                        context.Response.ContentType = "application/json";
-                        var result = JsonSerializer.Serialize(
-                            new
-                            {
-                                status = report.Status.ToString(),
-                                checks = report.Entries.Select(e => new
-                                {
-                                    name = e.Key,
-                                    status = e.Value.Status.ToString(),
-                                    description = e.Value.Description,
-                                }),
-                            }
-                        );
-                        await context.Response.WriteAsync(result);
-                    },
-                }
-            )
-            .RequireAuthorization();
+        // ─────────────────────────────────────────────────────────────────
+        // /health/live — Kubernetes LIVENESS probe
+        // Always returns 200 if the process is alive. No dependency checks.
+        // If this fails, K8s kills and restarts the pod.
+        // ─────────────────────────────────────────────────────────────────
+        app.MapHealthChecks("/health/live", new HealthCheckOptions
+        {
+            Predicate = _ => false, // No checks — just 200 if process runs
+        });
 
-        app.MapHealthChecks(
-            "/health/ready",
-            new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }
-        );
+        // ─────────────────────────────────────────────────────────────────
+        // /health/startup — Kubernetes STARTUP probe
+        // Verifies DB is migrated and seed data exists.
+        // K8s uses this to know when the pod is ready to receive traffic.
+        // ─────────────────────────────────────────────────────────────────
+        app.MapHealthChecks("/health/startup", new HealthCheckOptions
+        {
+            Predicate = check => check.Tags.Contains("startup"),
+            ResponseWriter = WriteJsonResponse,
+        });
 
-        app.MapHealthChecks(
-            "/health/live",
-            new HealthCheckOptions
-            {
-                Predicate = _ => false, // Just returns 200 if app is running
-            }
-        );
+        // ─────────────────────────────────────────────────────────────────
+        // /health/ready — Kubernetes READINESS probe
+        // Checks critical runtime dependencies: DB + Redis + Modules.
+        // If this fails, K8s removes the pod from load balancer endpoints.
+        // ─────────────────────────────────────────────────────────────────
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions
+        {
+            Predicate = check => check.Tags.Contains("ready"),
+            ResponseWriter = WriteJsonResponse,
+        });
+
+        // ─────────────────────────────────────────────────────────────────
+        // /health — Detailed health (requires authentication)
+        // Shows all health checks with details. For admin dashboards.
+        // ─────────────────────────────────────────────────────────────────
+        app.MapHealthChecks("/health", new HealthCheckOptions
+        {
+            Predicate = _ => true,
+            ResponseWriter = WriteDetailedJsonResponse,
+        }).RequireAuthorization();
+
+        // ─────────────────────────────────────────────────────────────────
+        // /health/deep — Full deep health check (requires authentication)
+        // Includes ALL checks: DB, Redis, SMTP, Storage, Modules.
+        // Use for monitoring dashboards and incident investigation.
+        // ─────────────────────────────────────────────────────────────────
+        app.MapHealthChecks("/health/deep", new HealthCheckOptions
+        {
+            Predicate = check => check.Tags.Contains("deep"),
+            ResponseWriter = WriteDetailedJsonResponse,
+        }).RequireAuthorization();
 
         return app;
     }
+
+    /// <summary>
+    /// Minimal JSON response for probes (startup, readiness).
+    /// </summary>
+    private static async Task WriteJsonResponse(HttpContext context, HealthReport report)
+    {
+        context.Response.ContentType = "application/json";
+
+        var result = JsonSerializer.Serialize(new
+        {
+            status = report.Status.ToString(),
+            duration = report.TotalDuration.TotalMilliseconds,
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                description = e.Value.Description,
+            }),
+        }, JsonOptions);
+
+        await context.Response.WriteAsync(result);
+    }
+
+    /// <summary>
+    /// Detailed JSON response with data and exception info (authenticated endpoints).
+    /// </summary>
+    private static async Task WriteDetailedJsonResponse(HttpContext context, HealthReport report)
+    {
+        context.Response.ContentType = "application/json";
+
+        var result = JsonSerializer.Serialize(new
+        {
+            status = report.Status.ToString(),
+            duration_ms = report.TotalDuration.TotalMilliseconds,
+            timestamp = DateTime.UtcNow,
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                description = e.Value.Description,
+                duration_ms = e.Value.Duration.TotalMilliseconds,
+                tags = e.Value.Tags,
+                data = e.Value.Data.Any()
+                    ? e.Value.Data.ToDictionary(d => d.Key, d => d.Value?.ToString())
+                    : null,
+                exception = e.Value.Exception != null
+                    ? new { type = e.Value.Exception.GetType().Name, message = e.Value.Exception.Message }
+                    : null,
+            }),
+        }, JsonOptions);
+
+        await context.Response.WriteAsync(result);
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        WriteIndented = true,
+    };
 }

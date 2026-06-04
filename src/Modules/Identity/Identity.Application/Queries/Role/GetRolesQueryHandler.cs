@@ -1,7 +1,7 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +11,7 @@ namespace Identity.Application.Queries.Role;
 /// Handler for GetRolesQuery - with tenant access filtering
 /// </summary>
 public sealed class GetRolesQueryHandler
-    : IQueryHandler<GetRolesQuery, PagedResult<RoleListItemResponse>>
+    : IRequestHandler<GetRolesQuery, Result<PagedResult<RoleListItemResponse>>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -58,8 +58,8 @@ public sealed class GetRolesQueryHandler
             tenantId,
             request.Search,
             accessibleTenantIds,
-            ct,
-            request.Strict
+            request.Strict,
+            ct
         );
 
         var dtos = _mapper.Map<List<RoleListItemResponse>>(items);

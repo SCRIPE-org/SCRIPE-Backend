@@ -3,7 +3,7 @@ using Core.Application.Common;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
-using MediatR;
+using AstraFlow.Mediator;
 using NSubstitute;
 using TestCommon.Helpers;
 

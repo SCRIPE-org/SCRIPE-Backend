@@ -33,8 +33,10 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
                         s.Type == SubscriptionType.Lifetime
                         || s.Type == SubscriptionType.Monthly
                         || s.Type == SubscriptionType.Yearly
+                        || s.Type == SubscriptionType.Trial
                     )
-                    && s.Status == SubscriptionStatus.Active
+                    // B4: include Trialing so handlers can find trial subscriptions
+                    && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
                     && !s.IsDeleted,
                 ct
             );
@@ -114,7 +116,8 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .Include(s => s.Edition)
             .ThenInclude(e => e.FallbackEdition)
             .Where(s =>
-                (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
+                // E3: include Suspended so reconciliation handles suspended subs whose grace expired
+                (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing || s.Status == SubscriptionStatus.Suspended)
                 && s.GracePeriodEndsAt.HasValue
                 && s.GracePeriodEndsAt.Value <= asOfUtc
                 && !s.IsDeleted
@@ -182,6 +185,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
                     s.Type == SubscriptionType.Lifetime
                     || s.Type == SubscriptionType.Monthly
                     || s.Type == SubscriptionType.Yearly
+                    || s.Type == SubscriptionType.Trial
                 )
                 && (
                     s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
@@ -203,4 +207,151 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             )
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetAllSubscriptionsAsync(
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .Where(s => !s.IsDeleted)
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<TenantSubscription?> GetByGatewaySubscriptionIdAsync(
+        string gatewaySubscriptionId,
+        CancellationToken ct = default
+    )
+    {
+        // No AsNoTracking — webhook handlers modify the returned subscription
+        return await DbSet
+            .Where(s => !s.IsDeleted)
+            .Include(s => s.Edition)
+            .FirstOrDefaultAsync(
+                s => s.GatewaySubscriptionId == gatewaySubscriptionId,
+                ct
+            );
+    }
+
+    // ── SEC-02: Aggregate queries (SQL-level, no in-memory loading) ──
+
+    public async Task<int> CountActiveAsync(CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .CountAsync(s => s.Status == SubscriptionStatus.Active
+                          && s.IsActive
+                          && !s.IsDeleted, ct);
+    }
+
+    public async Task<int> CountTrialingAsync(CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .CountAsync(s => s.Status == SubscriptionStatus.Trialing
+                          && s.IsActive
+                          && !s.IsDeleted, ct);
+    }
+
+    public async Task<int> CountCancelledSinceAsync(DateTime since, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .CountAsync(s => s.Status == SubscriptionStatus.Canceled
+                          && s.ModifiedAt >= since
+                          && !s.IsDeleted, ct);
+    }
+
+    public async Task<decimal> ComputeMrrAsync(CancellationToken ct = default)
+    {
+        // SQL-level aggregation: Monthly at face value + Yearly / 12
+        var monthlySum = await AsNoTracking()
+            .Where(s => s.Status == SubscriptionStatus.Active
+                     && s.IsActive
+                     && s.Type == SubscriptionType.Monthly
+                     && !s.IsDeleted)
+            .SumAsync(s => s.TotalAmount, ct);
+
+        var yearlySum = await AsNoTracking()
+            .Where(s => s.Status == SubscriptionStatus.Active
+                     && s.IsActive
+                     && s.Type == SubscriptionType.Yearly
+                     && !s.IsDeleted)
+            .SumAsync(s => s.TotalAmount, ct);
+
+        return monthlySum + Math.Round(yearlySum / 12m, 2);
+    }
+
+    public async Task<IReadOnlyList<(Guid EditionId, int Count, decimal Revenue)>> GetEditionBreakdownAsync(
+        CancellationToken ct = default)
+    {
+        var groups = await AsNoTracking()
+            .Where(s => s.Status == SubscriptionStatus.Active
+                     && s.IsActive
+                     && !s.IsDeleted)
+            .GroupBy(s => s.EditionId)
+            .Select(g => new
+            {
+                EditionId = g.Key,
+                Count = g.Count(),
+                Revenue = g.Sum(s => s.TotalAmount)
+            })
+            .OrderByDescending(g => g.Count)
+            .ToListAsync(ct);
+
+        return groups
+            .Select(g => (g.EditionId, g.Count, g.Revenue))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<(DateTime Month, int Count)>> GetMonthlyNewSubscriptionCountsAsync(
+        int months, CancellationToken ct = default)
+    {
+        var cutoff = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1)
+            .AddMonths(-(months - 1));
+
+        var groups = await AsNoTracking()
+            .Where(s => s.StartDate >= cutoff && !s.IsDeleted)
+            .GroupBy(s => new { s.StartDate.Year, s.StartDate.Month })
+            .Select(g => new
+            {
+                Year = g.Key.Year,
+                Month = g.Key.Month,
+                Count = g.Count()
+            })
+            .OrderBy(g => g.Year).ThenBy(g => g.Month)
+            .ToListAsync(ct);
+
+        return groups
+            .Select(g => (new DateTime(g.Year, g.Month, 1), g.Count))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetPastDueSubscriptionsAsync(
+        CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Include(s => s.Edition)
+            .Where(s => s.Status == SubscriptionStatus.PastDue
+                     && !s.IsDeleted)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<TenantSubscription>> GetPaymobSubscriptionsDueForRenewalAsync(
+        DateTime renewalWindowEnd,
+        CancellationToken ct = default)
+    {
+        // Tracked — job modifies EndDate and Status on success/failure
+        return await DbSet
+            .Include(s => s.Edition)
+            .ThenInclude(e => e.Prices)
+            .Where(s =>
+                !s.IsDeleted &&
+                s.Status == SubscriptionStatus.Active &&
+                s.PaymentGateway == Core.Domain.Enums.PaymentGatewayType.Paymob &&
+                s.GatewayCustomerId != null &&   // Has saved card token
+                s.EndDate.HasValue &&
+                s.EndDate.Value <= renewalWindowEnd
+            )
+            .ToListAsync(ct);
+    }
 }
+

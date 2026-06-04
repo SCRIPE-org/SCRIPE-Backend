@@ -2,12 +2,12 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 
 namespace Entitlements.Application.Queries;
 
@@ -16,11 +16,11 @@ namespace Entitlements.Application.Queries;
 /// and generates a professional PDF receipt via the export service.
 /// </summary>
 public sealed class GenerateSubscriptionReceiptQueryHandler
-    : IQueryHandler<GenerateSubscriptionReceiptQuery, ExportResult>
+    : IRequestHandler<GenerateSubscriptionReceiptQuery, Result<ExportResult>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IFeatureOverrideRepository _overrideRepo;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ISubscriptionExportService _exportService;
     private readonly ICurrencyExchangeService _exchangeService;
     private readonly IIdEncryptionService _idEncryption;
@@ -29,7 +29,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
     public GenerateSubscriptionReceiptQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IFeatureOverrideRepository overrideRepo,
-        ITenantRepository tenantRepo,
+        ITenantInfoResolver tenantInfoResolver,
         ISubscriptionExportService exportService,
         ICurrencyExchangeService exchangeService,
         IIdEncryptionService idEncryption,
@@ -38,7 +38,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
     {
         _subscriptionRepo = subscriptionRepo;
         _overrideRepo = overrideRepo;
-        _tenantRepo = tenantRepo;
+        _tenantInfoResolver = tenantInfoResolver;
         _exportService = exportService;
         _exchangeService = exchangeService;
         _idEncryption = idEncryption;
@@ -54,14 +54,15 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         if (tenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
 
-        // ── 1. Fetch subscription ──
-        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        // ── 1. Fetch subscription (most recent, regardless of status) ──
+        var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+        var subscription = allSubs.FirstOrDefault(); // Already ordered by CreatedAt DESC
         if (subscription == null)
-            return Error.NotFound(ErrorCodes.NotFound, "No active subscription found.");
+            return Error.NotFound(ErrorCodes.NotFound, "No subscription found for this tenant.");
 
         // ── 2. Fetch tenant ──
-        var tenant = await _tenantRepo.GetByIdAsync(tenantId, ct);
-        if (tenant == null)
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+        if (tenantInfo == null)
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found.");
 
         // ── 3. Fetch overrides with costs (eagerly loaded via Include) ──
@@ -121,8 +122,8 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         // ── 7. Build receipt data ──
         var receiptData = new SubscriptionReceiptData
         {
-            TenantName = tenant.Name,
-            TenantCode = tenant.Code,
+            TenantName = tenantInfo.Name,
+            TenantCode = tenantInfo.Code,
             EditionName = subscription.Edition?.Name ?? "Unknown",
             Type = subscription.Type.ToString(),
             Status = subscription.Status.ToString(),
@@ -146,7 +147,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         // ── 7. Generate PDF ──
         var pdfBytes = await _exportService.GenerateReceiptPdfAsync(receiptData, ct);
 
-        var tenantSlug = tenant.Code.Replace(" ", "-");
+        var tenantSlug = tenantInfo.Code.Replace(" ", "-");
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
 
         return new ExportResult(

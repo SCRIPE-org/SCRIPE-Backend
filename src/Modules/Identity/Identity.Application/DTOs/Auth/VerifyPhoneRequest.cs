@@ -6,6 +6,6 @@ namespace Identity.Application.DTOs.Auth;
 /// Request to verify phone with OTP code.
 /// </summary>
 public sealed record VerifyPhoneRequest(
-    [Required] [Phone] string PhoneNumber,
-    [Required] [StringLength(10, MinimumLength = 4)] string Code
+    [Required][Phone] string PhoneNumber,
+    [Required][StringLength(10, MinimumLength = 4)] string Code
 );

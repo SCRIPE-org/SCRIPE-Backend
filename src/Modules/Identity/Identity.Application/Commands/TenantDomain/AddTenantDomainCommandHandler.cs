@@ -1,0 +1,120 @@
+using System.Security.Cryptography;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Core.Application.Settings;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Tenant;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
+
+namespace Identity.Application.Commands.TenantDomain;
+
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+//  ADD TENANT DOMAIN
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+public sealed class AddTenantDomainCommandHandler
+    : IRequestHandler<AddTenantDomainCommand, Result<TenantDomainResponse>>
+{
+    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantDomainRepository _domainRepo;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IFeatureChecker _featureChecker;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+    private readonly TenancySettings _tenancySettings;
+
+    public AddTenantDomainCommandHandler(
+        ITenantRepository tenantRepo,
+        ITenantDomainRepository domainRepo,
+        IIdentityUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption,
+        IFeatureChecker featureChecker,
+        ICurrentUser currentUser,
+        ILocalizer l,
+        IOptions<TenancySettings> tenancySettings)
+    {
+        _tenantRepo = tenantRepo;
+        _domainRepo = domainRepo;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+        _featureChecker = featureChecker;
+        _currentUser = currentUser;
+        _l = l;
+        _tenancySettings = tenancySettings.Value;
+    }
+
+    public async Task<Result<TenantDomainResponse>> Handle(
+        AddTenantDomainCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+
+        var tenant = await _tenantRepo.GetByIdAsync(tenantId, ct: ct);
+        if (tenant == null || tenant.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
+        // Feature gate
+        var isEnabled = await _featureChecker.IsEnabledAsync(tenantId, "Tenancy.CustomDomain.Enabled", ct);
+        if (!isEnabled)
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["domain.customDomainsNotEnabled"]);
+
+        // Domain format validation
+        var domain = request.Domain.Trim().ToLowerInvariant();
+        if (!Identity.Domain.Entities.TenantDomain.IsValidDomain(domain))
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.invalidFormat"]);
+
+        // Reserved prefix check
+        var firstLabel = domain.Split('.')[0];
+        if (Identity.Domain.Entities.TenantDomain.ReservedPrefixes.Contains(firstLabel))
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.reservedPrefix", new { prefix = firstLabel }]);
+
+        // Uniqueness check
+        if (await _domainRepo.DomainExistsAsync(domain, ct: ct))
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l["domain.alreadyInUse", new { domain }]);
+
+        // Quota check
+        var maxDomains = await _featureChecker.GetLimitAsync(tenantId, "Tenancy.MaxCustomDomains", ct);
+        if (maxDomains >= 0) // -1 = unlimited
+        {
+            var currentCount = await _domainRepo.CountCustomDomainsAsync(tenantId, ct);
+            if (currentCount >= maxDomains)
+                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.quotaExceeded", new { max = maxDomains }]);
+        }
+
+        // Generate 128-bit verification token
+        var tokenBytes = RandomNumberGenerator.GetBytes(16);
+        var verificationToken = $"{_tenancySettings.TokenPrefix}{Convert.ToBase64String(tokenBytes).TrimEnd('=')}";
+
+        var tenantDomain = new Identity.Domain.Entities.TenantDomain
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Domain = domain,
+            Type = "custom",
+            IsPrimary = false,
+            IsVerified = false,
+            VerificationToken = verificationToken,
+            CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null
+        };
+
+        await _domainRepo.AddAsync(tenantDomain, ct);
+        await _unitOfWork.SaveChangesAsync(ct); // Persist to DB — audit interceptor sets CreatedAt
+
+        return new TenantDomainResponse(
+            _idEncryption.Encrypt(tenantDomain.Id),
+            tenantDomain.Domain,
+            tenantDomain.Type,
+            tenantDomain.IsPrimary,
+            tenantDomain.IsVerified,
+            tenantDomain.VerificationToken,
+            tenantDomain.VerifiedAt,
+            tenantDomain.CreatedAt
+        );
+    }
+}

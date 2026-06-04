@@ -1,7 +1,9 @@
 using System.Reflection;
-using Identity.Application.Mapping;
+using Core.Application.Abstractions;
+using Identity.Application.Projections;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
+
 
 namespace Identity.Application;
 
@@ -11,34 +13,28 @@ namespace Identity.Application;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Add Identity Application services (for MediatR assembly scanning)
+    /// Add Identity Application services (for mediator assembly scanning)
     /// </summary>
-    public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
+    public static IServiceCollection AddIdentityApplication(
+        this IServiceCollection services)
     {
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
+        // NOTE: IdentityMappingRule is auto-discovered by AddAstraFlowMapper via assembly scanning.
+        // Do NOT register it manually here — that causes a duplicate-pair startup error.
 
-        // Register AutoMapper ID encryption resolvers
-        services.AddTransient<AdminIdResolver>();
-        services.AddTransient<AdminTenantIdResolver>();
-        services.AddTransient<UserIdResolver>();
-        services.AddTransient<RoleIdResolver>();
-        services.AddTransient<RoleTenantIdResolver>();
-        services.AddTransient<PermissionIdResolver>();
-        services.AddTransient<TenantIdResolver>();
-        services.AddTransient<TenantParentIdResolver>();
-        services.AddTransient<AdminRoleIdResolver>();
-        services.AddTransient<AdminRoleTenantIdResolver>();
-        services.AddTransient<RolePermissionIdResolver>();
+        // Register webhook event catalog (auto-discovered post-build via IWebhookEventCatalog)
+        services.AddSingleton<IWebhookEventCatalog, IdentityWebhookEventCatalog>();
 
-        // AutoMapper profiles (v16+ API requires configuration delegate)
-        services.AddAutoMapper(cfg => cfg.AddMaps(Assembly.GetExecutingAssembly()));
+        // ── AstraFlow Projections ──────────────────────────────────────────────
+        // Registered as scoped so they can be injected into query handlers.
+        services.AddScoped<PermissionListProjection>();
 
         return services;
     }
 
     /// <summary>
-    /// Get assembly for MediatR registration
+    /// Get assembly for mediator registration
     /// </summary>
     public static Assembly GetAssembly() => typeof(DependencyInjection).Assembly;
 }

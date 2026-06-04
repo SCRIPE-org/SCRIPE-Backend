@@ -1,4 +1,4 @@
-# 10.2 Messaging & Communication Center
+﻿# 10.2 Messaging & Communication Center
 
 > Database-stored bilingual templates, manual email composer, and notification sender — all admin-facing.
 
@@ -15,13 +15,13 @@ graph TB
     end
 
     subgraph "API Controllers (Thin Connectors)"
-        EC[EmailsController<br/>Pure MediatR]
-        MTC[MessageTemplatesController<br/>MediatR + ITemplateRenderer]
+        EC[EmailsController<br/>Pure AstraFlow]
+        MTC[MessageTemplatesController<br/>AstraFlow + ITemplateRenderer]
         IUC[ImageUploadController<br/>IFileService]
-        NC[NotificationsController<br/>Pure MediatR]
+        NC[NotificationsController<br/>Pure AstraFlow]
     end
 
-    subgraph "Application Layer (CQRS)"
+    subgraph "Application Layer (SCRIPE)"
         CMD[Commands<br/>SendManualEmail, SendBulk, etc.]
         QRY[Queries<br/>GetSentEmails, Statistics, etc.]
     end
@@ -69,10 +69,10 @@ All controllers are **thin connectors** — zero business logic:
 
 | Controller | Dependencies | Pattern |
 |---|---|---|
-| `EmailsController` | `IMediator` | Pure MediatR delegation |
-| `MessageTemplatesController` | `IMediator`, `ITemplateRenderer` | MediatR + service for preview |
+| `EmailsController` | `IMediator` | Pure AstraFlow delegation |
+| `MessageTemplatesController` | `IMediator`, `ITemplateRenderer` | AstraFlow + service for preview |
 | `ImageUploadController` | `IFileService` | Service abstraction for uploads |
-| `NotificationsController` | `IMediator`, `ICurrentUser`, `IIdEncryption` | Pure MediatR delegation |
+| `NotificationsController` | `IMediator`, `ICurrentUser`, `IIdEncryption` | Pure AstraFlow delegation |
 
 > **Key refactoring**: `ImageUploadController` no longer contains inline file I/O, path construction, or filename sanitization. All file operations delegate to `IFileService`. `MessageTemplatesController` no longer contains duplicated Scriban rendering — uses `ITemplateRenderer.RenderRaw()`.
 

@@ -21,7 +21,10 @@
             "requireLowercase": "Must contain at least one lowercase letter",
             "requireNumber": "Must contain at least one number",
             "atLeastOneRole": "At least one role must be assigned",
-            "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group."
+            "atLeastOneRoleOrGroup": "Every administrator must be assigned at least one role or user group.",
+            "positiveNumber": "{field} must be a positive number",
+            "freePlanMustHaveZeroPrice": "Free plan must have a price of zero",
+            "invalidEnum": "Invalid value for {field}"
       },
       "entity": {
             "notFound": "{entity} not found",
@@ -39,6 +42,8 @@
             "invalidCredentials": "Invalid username or password",
             "accountLocked": "Account is locked due to multiple failed login attempts. Please try again after {minutes} minutes",
             "accountDeactivated": "Account is deactivated",
+            "accountNotActivated": "Your account has not been activated yet. Please check your email for the setup link or contact your administrator",
+            "platformAdministration": "Platform Administration",
             "unauthorized": "You do not have permission to access this resource",
             "notAuthenticated": "Authentication is required to access this resource",
             "tokenExpired": "Your session has expired. Please login again",
@@ -47,6 +52,7 @@
             "loginSuccess": "Login successful",
             "logoutSuccess": "Logout successful",
             "tokenRefreshed": "Token refreshed successfully",
+            "setupEmailResent": "Account setup email has been resent. Please check your inbox",
             "tenantSuspended": "Your organization's subscription has been suspended. Please contact your service provider",
             "tenantCanceled": "Your organization's subscription has been canceled. A new subscription is required to access the system"
       },
@@ -92,7 +98,12 @@
             "permissionModifyDenied": "You don't have permission to modify this tenant",
             "cannotDeleteWithDescendants": "Cannot delete tenant with {count} descendant(s). Set CascadeChildren=true to delete the entire hierarchy",
             "cascadeDeletePermissionRequired": "You do not have permission to cascade delete tenant hierarchies",
-            "logoUploadFailed": "Failed to upload tenant logo"
+            "logoUploadFailed": "Failed to upload tenant logo",
+            "settingsVersionConflict": "Expected version {expected} but current is {current}. Another admin may have published changes",
+            "noDraftToPublish": "No draft changes to publish",
+            "versionNotFound": "No audit log entry found for version {version}",
+            "auditLogTenantScoped": "Audit log is tenant-scoped",
+            "safeModeToggled": "Safe mode {status} for tenant"
       },
       "file": {
             "typeNotAllowed": "File type '{extension}' is not allowed. Allowed types: {allowed}",
@@ -153,7 +164,11 @@
             "auditLog": "Audit Log",
             "setting": "Setting",
             "notification": "Notification",
-            "userGroup": "User Group"
+            "userGroup": "User Group",
+            "identityProvider": "Identity Provider",
+            "oauthApplication": "OAuth Application",
+            "subscription": "Subscription",
+            "domain": "Domain"
       },
       "fields": {
             "username": "Username",
@@ -188,7 +203,13 @@
             "recipientEmail": "Recipient Email",
             "recipientType": "Recipient Type",
             "subject": "Subject",
-            "body": "Body"
+            "body": "Body",
+            "tenantId": "Tenant ID",
+            "price": "Price",
+            "currency": "Currency",
+            "billingCycle": "Billing Cycle",
+            "maxUsers": "Max Users",
+            "trialDays": "Trial Days"
       },
       "plural": {
             "items": {
@@ -244,7 +265,8 @@
             "insufficientPermissions": "Insufficient permissions to create global roles",
             "permissionEscalation": "Cannot assign permission '{permission}' that you do not have",
             "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
-            "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion"
+            "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
+            "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"
       },
       "admin": {
             "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
@@ -252,6 +274,21 @@
       },
       "userGroup": {
             "tenantRequired": "You must belong to a tenant to perform this operation"
+      },
+      "identityProvider": {
+            "slugAlreadyExists": "A provider with this slug already exists",
+            "authorityNotConfigured": "Authority URL is not configured",
+            "connectionSuccess": "Connection successful",
+            "connectionFailed": "Failed to connect: HTTP {statusCode}",
+            "connectionError": "Connection failed: {error}"
+      },
+      "oauthApplication": {
+            "publicClientNoSecret": "Public clients do not have a client secret",
+            "secretRegenerated": "Client secret regenerated. Store it securely — it will not be shown again"
+      },
+      "sso": {
+            "noLinkedAccount": "No account is linked to this external identity. Please link your account first in your profile settings",
+            "invalidExternalLogin": "Invalid external login record"
       },
       "menu": {
             "slugAlreadyExists": "Menu item with slug '{slug}' already exists",
@@ -291,5 +328,29 @@
             "cannotAssignRetired": "Cannot assign a retired edition",
             "downgradeOverflow": "Cannot downgrade: current resources exceed the target edition's limits ({details}). Reduce resources before downgrading",
             "downgradeImpactWarning": "Downgrading will restrict the following resources: {details}"
+      },
+      "domain": {
+            "customDomainsNotEnabled": "Custom domains are not enabled for this tenant's edition",
+            "invalidFormat": "Invalid domain format. Must be a valid hostname (e.g. app.acme.com)",
+            "reservedPrefix": "The subdomain prefix '{prefix}' is reserved",
+            "alreadyInUse": "The domain '{domain}' is already in use",
+            "quotaExceeded": "Custom domain quota exceeded. Maximum: {max}",
+            "cannotRemoveAuto": "Auto-generated domains cannot be removed",
+            "onlyVerifiedPrimary": "Only verified domains can be set as primary",
+            "tenantSuspended": "This tenant's subscription has been suspended",
+            "tenantDeleted": "This tenant has been deleted",
+            "noDomainsConfigured": "No domains configured for this tenant"
+      },
+      "stripeConnect": {
+            "invalidTenantId": "Invalid tenant ID.",
+            "alreadyOnboarded": "This tenant already has a fully onboarded Stripe Connect account.",
+            "accountNotFound": "Stripe Connect account not found for this tenant.",
+            "apiError": "A payment service error occurred. Please try again later or contact support.",
+            "accountInvalid": "The Stripe account configuration is invalid. Please contact support.",
+            "platformNotConnected": "The platform is not enabled for Connect. Please contact the administrator.",
+            "notFullyOnboarded": "Connect account is not fully onboarded yet.",
+            "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
+            "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
+            "invalidWebhookSignature": "Invalid webhook signature."
       }
 }

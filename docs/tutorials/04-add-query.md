@@ -1,4 +1,4 @@
-# Add a Query (CQRS)
+﻿# Add a Query (SCRIPE)
 
 Queries are read operations that don't change state. This tutorial shows how to add a new query.
 
@@ -206,9 +206,9 @@ public async Task<IActionResult> GetAll(
 }
 ```
 
-## Using AutoMapper (Alternative)
+## Using AstraFlow Mapper (Convention-Based)
 
-Instead of manual mapping, use AutoMapper:
+Instead of manual mapping, use AstraFlow Mapper:
 
 ```csharp
 public sealed class GetInvoiceByIdQueryHandler : IQueryHandler<GetInvoiceByIdQuery, InvoiceResponse>

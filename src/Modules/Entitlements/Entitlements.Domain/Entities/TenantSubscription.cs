@@ -99,6 +99,26 @@ public class TenantSubscription : AuditableEntity<Guid>
     [Column(TypeName = "decimal(18,2)")]
     public decimal PromotionDiscount { get; set; }
 
+    // ── Payment Gateway Integration ──
+
+    /// <summary>Which payment gateway manages this subscription (Stripe, PayPal, Paymob, Manual).</summary>
+    public PaymentGatewayType PaymentGateway { get; set; } = PaymentGatewayType.Stripe;
+
+    /// <summary>Gateway customer ID (e.g., Stripe cus_xxx, PayPal payer_id, Paymob token).</summary>
+    [MaxLength(255)]
+    public string? GatewayCustomerId { get; set; }
+
+    /// <summary>Gateway subscription ID (e.g., Stripe sub_xxx, PayPal I-xxx).</summary>
+    [MaxLength(255)]
+    public string? GatewaySubscriptionId { get; set; }
+
+    /// <summary>
+    /// A1: When the promotional discount expires (calculated from DurationDays at assignment time).
+    /// Null = promotion lasts forever (DurationDays=0 or no promo applied).
+    /// After this date, renewals should NOT carry forward the discount.
+    /// </summary>
+    public DateTime? PromotionExpiresAt { get; set; }
+
     // ── Refund Tracking ──
 
     /// <summary>Type of refund applied (None, Full, ProRata).</summary>
@@ -115,8 +135,18 @@ public class TenantSubscription : AuditableEntity<Guid>
     [MaxLength(500)]
     public string? RefundReason { get; set; }
 
+
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;
     public Edition? DowngradedFromEdition { get; set; }
     public TrialSnapshot? TrialSnapshot { get; set; }
+
+    // ── Concurrency ──
+
+    /// <summary>
+    /// E1: Optimistic concurrency stamp. Prevents race conditions
+    /// (e.g. concurrent cancel + reconciliation) by detecting mid-air collisions.
+    /// </summary>
+    [ConcurrencyCheck]
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 }

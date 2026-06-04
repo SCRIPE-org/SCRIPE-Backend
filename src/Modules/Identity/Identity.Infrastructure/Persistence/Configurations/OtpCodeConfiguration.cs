@@ -1,0 +1,32 @@
+using Identity.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Identity.Infrastructure.Persistence.Configurations;
+
+public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
+{
+    public void Configure(EntityTypeBuilder<OtpCode> builder)
+    {
+        builder.ToTable("OtpCodes");
+        builder.HasKey(o => o.Id);
+
+        builder.Property(o => o.Code).IsRequired().HasMaxLength(10);
+
+        builder.HasIndex(o => o.UserId);
+        builder.HasIndex(o => o.AdminId);
+        builder.HasIndex(o => o.ExpiresAt);
+
+        builder
+            .HasOne(o => o.User)
+            .WithMany()
+            .HasForeignKey(o => o.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder
+            .HasOne(o => o.Admin)
+            .WithMany()
+            .HasForeignKey(o => o.AdminId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

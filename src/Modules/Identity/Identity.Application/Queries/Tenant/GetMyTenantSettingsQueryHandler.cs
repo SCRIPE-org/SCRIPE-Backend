@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -12,19 +12,22 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenant_settings.view permission
 /// </summary>
 public sealed class GetMyTenantSettingsQueryHandler
-    : IQueryHandler<GetMyTenantSettingsQuery, TenantSettingsResponse>
+    : IRequestHandler<GetMyTenantSettingsQuery, Result<TenantSettingsResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepo;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public GetMyTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepo,
         ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
+        _customizationRepo = customizationRepo;
         _currentUser = currentUser;
         _l = localizer;
     }
@@ -37,10 +40,45 @@ public sealed class GetMyTenantSettingsQueryHandler
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["tenant.noTenantSettingsForSysAdmin"]
-            );
+            // System admin → return system defaults as tenant settings
+            var sysSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
+            return new TenantSettingsResponse
+            {
+                Mode = "system",
+                // Quotas — use unlimited defaults for system level
+                MaxAdmins = -1,
+                MaxRoles = -1,
+                MaxSubTenants = -1,
+                // Security defaults
+                PasswordMinLength = 8,
+                PasswordRequireUppercase = true,
+                PasswordRequireNumber = true,
+                PasswordRequireSpecial = false,
+                LoginLockoutThreshold = 5,
+                LoginLockoutMinutes = 15,
+                Require2FA = false,
+                AuditRetentionDays = 90,
+                AuditEnabled = true,
+                // Branding: from system settings
+                LogoUrl = sysSettings?.DefaultLogoUrl,
+                PrimaryColor = sysSettings?.DefaultPrimaryColor,
+                CompanyName = sysSettings?.DefaultCompanyName,
+                SecondaryColor = sysSettings?.DefaultSecondaryColor,
+                FaviconUrl = sysSettings?.DefaultFaviconUrl,
+                LoginHeadline = sysSettings?.DefaultLoginHeadline,
+                LoginSubtitle = sysSettings?.DefaultLoginSubtitle,
+                IdentityProviderMode = "inherit",
+                // Customization: from system settings
+                LoginBrandingJson = sysSettings?.LoginBrandingJson,
+                DraftBrandingJson = sysSettings?.DraftBrandingJson,
+                DashboardThemeJson = sysSettings?.DashboardThemeJson,
+                DraftDashboardThemeJson = sysSettings?.DraftDashboardThemeJson,
+                SlotConfigJson = sysSettings?.SlotConfigJson,
+                TermsOfServiceUrl = sysSettings?.DefaultTermsOfServiceUrl,
+                PrivacyPolicyUrl = sysSettings?.DefaultPrivacyPolicyUrl,
+                SettingsVersion = sysSettings?.SettingsVersion ?? 0,
+                IsSafeMode = false,
+            };
         }
 
         // Fetch tenant with settings and parent settings (for inheritance)
@@ -57,6 +95,9 @@ public sealed class GetMyTenantSettingsQueryHandler
         // Get effective settings (with inheritance)
         var settings = GetEffectiveSettings(tenant);
 
+        // Get system settings for fallback on branding fields
+        var systemSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
+
         return new TenantSettingsResponse
         {
             MaxAdmins = settings?.MaxAdmins ?? -1,
@@ -72,9 +113,30 @@ public sealed class GetMyTenantSettingsQueryHandler
             Require2FA = settings?.Require2FA ?? false,
             AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
             AuditEnabled = settings?.AuditEnabled ?? true,
-            LogoUrl = settings?.LogoUrl,
-            PrimaryColor = settings?.PrimaryColor,
-            CompanyName = settings?.CompanyName,
+            // Branding: tenant → system defaults
+            LogoUrl = settings?.LogoUrl ?? systemSettings?.DefaultLogoUrl,
+            PrimaryColor = settings?.PrimaryColor ?? systemSettings?.DefaultPrimaryColor,
+            CompanyName = settings?.CompanyName ?? systemSettings?.DefaultCompanyName,
+            SecondaryColor = settings?.SecondaryColor ?? systemSettings?.DefaultSecondaryColor,
+            FaviconUrl = settings?.FaviconUrl ?? systemSettings?.DefaultFaviconUrl,
+            LoginHeadline = settings?.LoginHeadline ?? systemSettings?.DefaultLoginHeadline,
+            LoginSubtitle = settings?.LoginSubtitle ?? systemSettings?.DefaultLoginSubtitle,
+            IdentityProviderMode = settings?.IdentityProviderMode ?? "inherit",
+            // Customization: tenant → system defaults
+            LoginBrandingJson = settings?.LoginBrandingJson ?? systemSettings?.LoginBrandingJson,
+            DashboardThemeJson = settings?.DashboardThemeJson ?? systemSettings?.DashboardThemeJson,
+            AllowedLayoutsJson = settings?.AllowedLayoutsJson,
+            AllowAdminThemeOverride = settings?.AllowAdminThemeOverride ?? false,
+            AllowedAdminSettingsJson = settings?.AllowedAdminSettingsJson,
+            DraftBrandingJson = settings?.DraftBrandingJson,
+            DraftDashboardThemeJson = settings?.DraftDashboardThemeJson,
+            LoginTextOverridesJson = settings?.LoginTextOverridesJson,
+            CustomFeaturesJson = settings?.CustomFeaturesJson,
+            SlotConfigJson = settings?.SlotConfigJson ?? systemSettings?.SlotConfigJson,
+            TermsOfServiceUrl = settings?.TermsOfServiceUrl ?? systemSettings?.DefaultTermsOfServiceUrl,
+            PrivacyPolicyUrl = settings?.PrivacyPolicyUrl ?? systemSettings?.DefaultPrivacyPolicyUrl,
+            SettingsVersion = settings?.SettingsVersion ?? 0,
+            IsSafeMode = settings?.IsSafeMode ?? false,
         };
     }
 

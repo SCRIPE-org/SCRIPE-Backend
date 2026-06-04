@@ -7,27 +7,27 @@ namespace Core.Infrastructure.Services;
 /// <summary>
 /// Hangfire implementation of background job service.
 /// Persists jobs to database - survives application restarts.
+/// Activated when "BackgroundJobs:UseHangfire" = true in appsettings.json.
 /// </summary>
 public sealed class HangfireBackgroundJobService : IBackgroundJobService
 {
-    public string Enqueue<T>(Func<T, Task> methodCall) where T : class
+    public string Enqueue<T>(Expression<Func<T, Task>> methodCall) where T : class
     {
-        // Hangfire requires Expression for serialization
-        throw new NotSupportedException("Use Enqueue(Func<Task>) with static methods or inject service via DI");
+        return BackgroundJob.Enqueue(methodCall);
     }
 
-    public string Enqueue(Func<Task> methodCall)
+    public string Enqueue(Expression<Func<Task>> methodCall)
     {
-        return BackgroundJob.Enqueue(() => methodCall());
+        return BackgroundJob.Enqueue(methodCall);
     }
 
-    public string Schedule(Func<Task> methodCall, TimeSpan delay)
+    public string Schedule(Expression<Func<Task>> methodCall, TimeSpan delay)
     {
-        return BackgroundJob.Schedule(() => methodCall(), delay);
+        return BackgroundJob.Schedule(methodCall, delay);
     }
 
-    public void RecurringJob(string jobId, Func<Task> methodCall, string cronExpression)
+    public void RecurringJob(string jobId, Expression<Func<Task>> methodCall, string cronExpression)
     {
-        Hangfire.RecurringJob.AddOrUpdate(jobId, () => methodCall(), cronExpression);
+        Hangfire.RecurringJob.AddOrUpdate(jobId, methodCall, cronExpression);
     }
 }

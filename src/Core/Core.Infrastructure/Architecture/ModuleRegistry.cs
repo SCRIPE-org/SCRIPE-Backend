@@ -1,3 +1,4 @@
+
 using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 
@@ -7,7 +8,7 @@ namespace Core.Infrastructure.Architecture;
 /// Central registry of all modules in the system.
 /// Used by the gateway, health checks, and service discovery.
 /// </summary>
-public class ModuleRegistry
+public partial class ModuleRegistry
 {
     private readonly Dictionary<string, ModuleInfo> _modules = new(
         StringComparer.OrdinalIgnoreCase
@@ -31,12 +32,7 @@ public class ModuleRegistry
         );
 
         _modules[descriptor.ModuleName] = info;
-        _logger.LogInformation(
-            "Module registered: {Module} v{Version} at {Route}",
-            info.Name,
-            info.Version,
-            info.RoutePrefix
-        );
+        LogModuleRegistered(_logger, info.Name, info.Version, info.RoutePrefix);
     }
 
     /// <summary>
@@ -45,12 +41,7 @@ public class ModuleRegistry
     public void Register(string name, string routePrefix, string version = "1.0")
     {
         _modules[name] = new ModuleInfo(name, routePrefix, version);
-        _logger.LogInformation(
-            "Module registered: {Module} v{Version} at {Route}",
-            name,
-            version,
-            routePrefix
-        );
+        LogModuleRegistered(_logger, name, version, routePrefix);
     }
 
     /// <summary>
@@ -67,6 +58,13 @@ public class ModuleRegistry
     /// Check if a module is registered
     /// </summary>
     public bool IsRegistered(string name) => _modules.ContainsKey(name);
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Module registered: {Module} v{Version} at {Route}")]
+    private static partial void LogModuleRegistered(ILogger logger, string module, string version, string route);
+
+    #endregion
 }
 
 /// <summary>

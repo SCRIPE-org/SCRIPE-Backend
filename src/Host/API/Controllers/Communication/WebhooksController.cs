@@ -6,8 +6,9 @@ using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Features.Webhooks.Queries;
 using Core.Infrastructure.Architecture;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -19,12 +20,13 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("Communication")]
+[EnableRateLimiting("per-user")]
 public class WebhooksController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public WebhooksController(IMediator mediator) => _mediator = mediator;
+    public WebhooksController(ISender mediator) => _mediator = mediator;
 
     // ─── Queries ──────────────────────────────────────────────────
 
@@ -41,6 +43,7 @@ public class WebhooksController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetWebhookSubscriptionsQuery(page, pageSize, search, isActive)
         );
@@ -74,6 +77,7 @@ public class WebhooksController : ControllerBase
         [FromQuery] bool? isSuccess = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetWebhookDeliveryLogsQuery(id, page, pageSize, isSuccess)
         );
@@ -109,7 +113,7 @@ public class WebhooksController : ControllerBase
                 request.Url,
                 request.Description,
                 request.Events,
-                request.IncludeChildren,
+                request.Scope,
                 request.MaxRetries,
                 request.MaxConsecutiveFailures
             )
@@ -136,7 +140,7 @@ public class WebhooksController : ControllerBase
                 request.Url,
                 request.Description,
                 request.Events,
-                request.IncludeChildren,
+                request.Scope,
                 request.MaxRetries,
                 request.MaxConsecutiveFailures
             )
@@ -193,5 +197,94 @@ public class WebhooksController : ControllerBase
         var result = await _mediator.Send(new TestWebhookSubscriptionCommand(id));
 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    // ─── Analytics ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Get system-wide webhook health summary.
+    /// </summary>
+    [HttpGet("health")]
+    [PermissionRequired("webhooks.view")]
+    [ProducesResponseType(typeof(WebhookHealthSummaryResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetHealthSummary()
+    {
+        var result = await _mediator.Send(new GetWebhookHealthSummaryQuery());
+
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    /// <summary>
+    /// Get delivery analytics for a specific webhook subscription.
+    /// </summary>
+    [HttpGet("{id}/analytics")]
+    [PermissionRequired("webhooks.view")]
+    [ProducesResponseType(typeof(WebhookAnalyticsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAnalytics(
+        string id,
+        [FromQuery] int days = 30
+    )
+    {
+        var result = await _mediator.Send(new GetWebhookAnalyticsQuery(id, days));
+
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    // ─── Dead Letter Queue ────────────────────────────────────────
+
+    /// <summary>
+    /// Get paginated dead-lettered delivery logs for a subscription.
+    /// </summary>
+    [HttpGet("{id}/dead-letters")]
+    [PermissionRequired("webhooks.view")]
+    [ProducesResponseType(typeof(WebhookDeliveryLogListResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDeadLetters(
+        string id,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20
+    )
+    {
+        pageSize = Math.Min(pageSize, 100);
+        var result = await _mediator.Send(new GetWebhookDeadLettersQuery(id, page, pageSize));
+
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    /// <summary>
+    /// Replay a single dead-lettered delivery log.
+    /// </summary>
+    [HttpPost("dead-letters/{logId}/replay")]
+    [PermissionRequired("webhooks.update")]
+    public async Task<IActionResult> ReplayDeadLetter(string logId)
+    {
+        var result = await _mediator.Send(new ReplayDeadLetterCommand(logId));
+
+        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+    }
+
+    /// <summary>
+    /// Replay all dead-lettered delivery logs for a subscription.
+    /// </summary>
+    [HttpPost("{id}/dead-letters/replay-all")]
+    [PermissionRequired("webhooks.update")]
+    public async Task<IActionResult> ReplayAllDeadLetters(string id)
+    {
+        var result = await _mediator.Send(new ReplayAllDeadLettersCommand(id));
+
+        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+    }
+
+    // ─── Bulk Operations ──────────────────────────────────────────
+
+    /// <summary>
+    /// Bulk toggle all webhook subscriptions (pause/resume for maintenance).
+    /// </summary>
+    [HttpPost("bulk-toggle")]
+    [PermissionRequired("webhooks.update")]
+    public async Task<IActionResult> BulkToggle([FromBody] BulkToggleWebhookRequest request)
+    {
+        var result = await _mediator.Send(new BulkToggleWebhooksCommand(request.IsActive));
+
+        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
     }
 }

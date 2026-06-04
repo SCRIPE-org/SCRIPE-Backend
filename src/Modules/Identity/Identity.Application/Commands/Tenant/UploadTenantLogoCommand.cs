@@ -1,5 +1,5 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
-using MediatR;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -8,4 +8,4 @@ public record UploadTenantLogoCommand(
     Stream FileStream,
     string FileName,
     long FileSize
-) : IRequest<Result<string>>;
+) : ICommand<string>;

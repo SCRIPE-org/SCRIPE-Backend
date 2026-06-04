@@ -5,7 +5,7 @@ using Core.Application.Common;
 using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Features.MessageTemplates.Queries;
 using Core.Infrastructure.Architecture;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,13 +20,13 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/message-templates")]
 [Authorize]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("Communication")]
 public class MessageTemplatesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ITemplateRenderer _templateRenderer;
 
-    public MessageTemplatesController(IMediator mediator, ITemplateRenderer templateRenderer)
+    public MessageTemplatesController(ISender mediator, ITemplateRenderer templateRenderer)
     {
         _mediator = mediator;
         _templateRenderer = templateRenderer;
@@ -47,6 +47,7 @@ public class MessageTemplatesController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetMessageTemplatesQuery(
                 page,

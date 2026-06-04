@@ -1,7 +1,7 @@
-# Deep Analysis & Internal Architecture Reference
+﻿# Deep Analysis & Internal Architecture Reference
 
 > **Level**: Technical Architect / Senior Developer
-> **Purpose**: Complete internal breakdown of the Template.CQRS system logic, patterns, and trade-offs.
+> **Purpose**: Complete internal breakdown of the Template.SCRIPE system logic, patterns, and trade-offs.
 
 ---
 
@@ -23,7 +23,7 @@ Unlike traditional N-Tier, our Domain is not just POCOs. It is a **Rich Domain M
   - `Error`: Typed error codes (e.g., `Error.NotFound`, `Error.Validation`) used for standardized API responses.
 
 ### 1.2 The Application Pipeline (`Core.Application`)
-We use **MediatR** behaviors to construct a pipeline around every request (AOP without external tools).
+We use **AstraFlow** behaviors to construct a pipeline around every request (AOP without external tools).
 
 **Pipeline Order (Execution Flow):**
 1.  **LoggingBehavior**: Logs entry/exit, timing, and errors (structured logging).
@@ -58,7 +58,7 @@ We follow the **Modular Monolith** pattern with strict boundaries.
 
 *How do Modules communicate?*
 - **Synchronous**: Shared interfaces in `Core.Application.Abstractions` (like `IEmailSender`).
-- **Asynchronous**: Domain Events via MediatR `INotification`.
+- **Asynchronous**: Domain Events via AstraFlow `INotification`.
 
 ### 2.2 The Identity Module Breakdown
 The `Identity` module acts as the "Gatekeeper".
@@ -158,7 +158,7 @@ Four audit sources feed into `IAuditService`:
 
 ```mermaid
 flowchart TB
-    AB["AuditBehavior<br/>(MediatR Pipeline)"] --> AS[AuditService]
+    AB["AuditBehavior<br/>(AstraFlow Pipeline)"] --> AS[AuditService]
     AEI["AuditableEntityInterceptor<br/>(EF Core)"] --> AS
     ML["Manual Logging<br/>(IAuditService.LogAsync)"] --> AS
     RL["RequestLoggingMiddleware<br/>(HTTP)"] --> AS
@@ -180,11 +180,11 @@ Each `AuditLog` record stores:
 ```mermaid
 sequenceDiagram
     Client->>API: POST /invoices
-    API->>MediatR: Send(Command)
-    MediatR->>Validator: Validate()
-    Validator-->>MediatR: Result (OK/Fail)
-    MediatR->>AuditBehavior: Log Entry
-    MediatR->>TransactionBehavior: Begin Transaction
+    API->>AstraFlow: Send(Command)
+    AstraFlow->>Validator: Validate()
+    Validator-->>AstraFlow: Result (OK/Fail)
+    AstraFlow->>AuditBehavior: Log Entry
+    AstraFlow->>TransactionBehavior: Begin Transaction
     TransactionBehavior->>Handler: Handle()
     Handler->>Repository: AddAsync()
     Handler-->>TransactionBehavior: Success

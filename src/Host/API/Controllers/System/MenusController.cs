@@ -3,10 +3,10 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.Menu;
-using Identity.Application.DTOs.Menu;
-using Identity.Application.Queries.Menu;
-using MediatR;
+using global::Identity.Application.Commands.Menu;
+using global::Identity.Application.DTOs.Menu;
+using global::Identity.Application.Queries.Menu;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,13 +19,13 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[BelongsToModule("Identity")]
+[BelongsToModule("System")]
 public class MenusController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
-    public MenusController(IMediator mediator, IIdEncryptionService idEncryption)
+    public MenusController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
@@ -59,14 +59,113 @@ public class MenusController : ControllerBase
 
     /// <summary>
     /// Get menu items for the current authenticated admin.
-    /// Returns filtered menu tree based on permissions and tenant scope.
+    /// When workspace is omitted → returns only the DEFAULT workspace's menu tree
+    ///   + lightweight WorkspaceStub metadata for all other workspaces (JIT pattern).
+    /// When workspace is provided → returns only that workspace's flat tree (JIT load on switch).
     /// </summary>
     [HttpGet("my")]
     [Authorize]
     [ProducesResponseType(typeof(MyMenuResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyMenu()
+    public async Task<IActionResult> GetMyMenu([FromQuery] string? workspace = null)
     {
-        var result = await _mediator.Send(new GetMyMenuQuery());
+        var result = await _mediator.Send(new GetMyMenuQuery(workspace));
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Get lightweight workspace metadata stubs (no menu items) for the primary rail workspace switcher.
+    /// Returns only workspace IDs, keys, names, icons, and types — no menu items at all.
+    /// Menu items for each workspace are loaded lazily on demand via GET /Menus/my?workspace={key}.
+    /// Payload: O(N workspaces × ~8 fields) instead of O(N × M menu items × K children).
+    ///
+    /// Also runs the pin bootstrap command (idempotent no-op after first login).
+    /// The bootstrap is a write operation that lives in a Command, not the Query, to preserve CQRS.
+    /// </summary>
+    [HttpGet("my/workspaces")]
+    [Authorize]
+    [ProducesResponseType(typeof(IReadOnlyList<WorkspaceStub>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyWorkspaces()
+    {
+        // Bootstrap: auto-pin the admin's first workspace if they have no pins yet.
+        // Idempotent — no-op after first call. Safe under concurrent requests (unique index guard).
+        await _mediator.Send(new BootstrapAdminPinsCommand());
+
+        var result = await _mediator.Send(new GetMyWorkspacesQuery());
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Toggle a workspace pin for the current admin.
+    /// Returns data.isPinned boolean and data.pinSortOrder to indicate the new state.
+    /// </summary>
+    [HttpPost("my/workspaces/{key}/pin")]
+    [AdminOnly]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ToggleWorkspacePin(string key)
+    {
+        var result = await _mediator.Send(new ToggleWorkspacePinCommand(key));
+
+        if (result.IsFailure)
+            return BadRequest(new { message = result.Error.Message });
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Workspace pin toggled",
+                data = new
+                {
+                    isPinned = result.Value.IsPinned,
+                    pinSortOrder = result.Value.PinSortOrder,
+                },
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Get a flat list of ALL routes the current admin can access, across every workspace.
+    ///
+    /// This is called ONCE on login (Option B / Eager Routes strategy).
+    /// The response feeds the frontend NavigationStore's allRoutes Set, giving the
+    /// route guard a complete registry before any workspace menu tree is loaded.
+    /// This eliminates the entire class of "not-authorized" race conditions during
+    /// JIT workspace fetches.
+    ///
+    /// Payload: ~2 KB for a typical admin (route strings only, no tree structure).
+    /// Also returns WorkspaceRouteMap so the frontend can pre-seed per-workspace
+    /// route sets for instant workspace switching without refetching.
+    /// </summary>
+    [HttpGet("my/routes")]
+    [Authorize]
+    [ProducesResponseType(typeof(MyRoutesResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyRoutes()
+    {
+        var result = await _mediator.Send(new GetMyRoutesQuery());
 
         if (result.IsFailure)
             return BadRequest(new { message = result.Error.Message });
@@ -121,6 +220,9 @@ public class MenusController : ControllerBase
                 ? _idEncryption.Decrypt(request.ParentMenuItemId)
                 : null;
 
+        Guid? workspaceId =
+            request.WorkspaceId != null ? _idEncryption.Decrypt(request.WorkspaceId) : null;
+
         var command = new CreateMenuItemCommand(
             request.Slug,
             request.NameEn,
@@ -131,7 +233,9 @@ public class MenusController : ControllerBase
             parentId,
             request.Resource,
             request.TenantScopeJson,
-            request.FeatureFlag
+            request.FeatureFlag,
+            workspaceId,
+            request.RequiresTenantContext
         );
 
         var result = await _mediator.Send(command);
@@ -167,6 +271,9 @@ public class MenusController : ControllerBase
                 ? _idEncryption.Decrypt(request.ParentMenuItemId)
                 : null;
 
+        Guid? workspaceId =
+            request.WorkspaceId != null ? _idEncryption.Decrypt(request.WorkspaceId) : null;
+
         var command = new UpdateMenuItemCommand(
             decryptedId,
             request.Slug,
@@ -179,7 +286,9 @@ public class MenusController : ControllerBase
             request.Resource,
             request.TenantScopeJson,
             request.FeatureFlag,
-            request.IsActive
+            request.IsActive,
+            workspaceId,
+            request.RequiresTenantContext
         );
 
         var result = await _mediator.Send(command);
@@ -384,7 +493,7 @@ public class MenusController : ControllerBase
 
 public sealed record SaveMenuOverrideRequest(
     string MenuItemId,
-    Identity.Domain.Entities.MenuOverrideScope Scope,
+    global::Identity.Domain.Entities.MenuOverrideScope Scope,
     string? NameEnOverride,
     string? NameArOverride,
     int? OrderOverride,

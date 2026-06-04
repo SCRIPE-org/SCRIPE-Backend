@@ -20,7 +20,7 @@ public class HealthCheckTests // : IClassFixture<TestWebApplicationFactory>
     // }
 
     [Fact]
-    public void IntegrationTestInfrastructure_IsScaffolded()
+    public void IntegrationTestInfrastructureIsScaffolded()
     {
         // This test validates that the integration test project compiles.
         // The actual HTTP tests will be activated once the API project

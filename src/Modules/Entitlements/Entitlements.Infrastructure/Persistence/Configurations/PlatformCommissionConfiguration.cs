@@ -1,0 +1,45 @@
+using Entitlements.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Entitlements.Infrastructure.Persistence.Configurations;
+
+public class PlatformCommissionConfiguration : IEntityTypeConfiguration<PlatformCommission>
+{
+    public void Configure(EntityTypeBuilder<PlatformCommission> builder)
+    {
+        builder.ToTable("PlatformCommissions");
+        builder.HasKey(c => c.Id);
+
+        builder.Property(c => c.StripePaymentIntentId).HasMaxLength(255).IsRequired();
+        builder.Property(c => c.StripeTransferId).HasMaxLength(255);
+        builder.Property(c => c.StripeChargeId).HasMaxLength(255);
+        builder.Property(c => c.GrossAmount).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.CommissionAmount).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.CommissionRate).HasColumnType("decimal(5,4)");
+        builder.Property(c => c.NetAmount).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.Currency).HasMaxLength(3).IsRequired();
+        builder.Property(c => c.RefundedAmount).HasColumnType("decimal(18,2)");
+        builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(30);
+
+        builder.HasIndex(c => c.TenantId);
+        builder.HasIndex(c => c.UserSubscriptionId);
+        builder.HasIndex(c => c.StripePaymentIntentId).IsUnique();
+        builder.HasIndex(c => c.Status);
+        builder.HasIndex(c => c.IsDeleted);
+        builder.HasIndex(c => new { c.TenantId, c.CreatedAt }); // Commission dashboard queries
+
+        builder
+            .HasOne(c => c.UserSubscription)
+            .WithMany()
+            .HasForeignKey(c => c.UserSubscriptionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasOne(c => c.TenantStripeAccount)
+            .WithMany()
+            .HasForeignKey(c => c.TenantStripeAccountId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}

@@ -1,8 +1,10 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Events;
 using Core.Infrastructure.Localization;
@@ -17,6 +19,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Oracle.EntityFrameworkCore.Infrastructure;
 
 namespace Core.Infrastructure;
 
@@ -46,6 +49,11 @@ public static class DependencyInjection
             configuration.GetSection(IdEncryptionOptions.SectionName)
         );
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
+
+        // Register mediator notification publishing policy.
+        services.Configure<AstraFlow.Mediator.NotificationPublishOptions>(
+            configuration.GetSection(AstraFlow.Mediator.NotificationPublishOptions.SectionName)
+        );
 
         // Register CurrentUser service
         services.AddHttpContextAccessor();
@@ -106,6 +114,10 @@ public static class DependencyInjection
         // The Entitlements module overrides this with the real QuotaCounterService.
         services.AddSingleton<IQuotaCounterService, Features.NoOpQuotaCounterService>();
 
+        // Register default (no-op) Payment Gateway.
+        // The Entitlements module overrides this with the real StripePaymentGateway.
+        services.AddScoped<IPaymentGateway, Payment.NoOpPaymentGateway>();
+
         // Register Currency Exchange Service (HTTP client for open.er-api.com)
         services
             .AddHttpClient<ICurrencyExchangeService, CurrencyExchangeService>()
@@ -119,6 +131,10 @@ public static class DependencyInjection
         // The Entitlements module overrides this with the real implementation.
         services.AddScoped<ISubscriptionDashboardProvider, NoOpSubscriptionDashboardProvider>();
 
+        // Register default (no-op) Public Edition Provider for signup plan picker.
+        // The Entitlements module overrides this with the real implementation.
+        services.AddScoped<IPublicEditionProvider, Features.NoOpPublicEditionProvider>();
+
         // Register Dynamic Permission Policy Provider
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
@@ -129,14 +145,22 @@ public static class DependencyInjection
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IImageService, ImageService>();
 
-        // Register NEXORA Localization Engine (JSON-based, replaces .resx)
-        services.AddNexoraLocalization(options =>
+        // Register SCRIPE Localization Engine (JSON-based, replaces .resx)
+        services.AddScripeLocalization(options =>
         {
             options.DefaultCulture = "en";
             options.SupportedCultures = ["en", "ar"];
             options.EnableHotReload = true;
             options.MissingKeyBehavior = MissingKeyBehavior.ReturnKey;
         });
+
+        // Register Tenancy Settings (platform domain config)
+        services.Configure<Application.Settings.TenancySettings>(
+            configuration.GetSection(Application.Settings.TenancySettings.SectionName));
+
+        // Register Branding Settings (platform identity — name, cookies, telemetry prefixes)
+        services.Configure<Application.Settings.BrandingSettings>(
+            configuration.GetSection(Application.Settings.BrandingSettings.SectionName));
 
         // Register Cache Service (Memory by default, Redis optional)
         services.Configure<CacheSettings>(configuration.GetSection(CacheSettings.SectionName));
@@ -178,18 +202,23 @@ public static class DependencyInjection
         }
 
         // Register Background Job Service and Email Queue
-        // Check if Hangfire is enabled (requires database connection)
-        var useHangfire = configuration.GetValue<bool>("BackgroundJobs:UseHangfire", false);
-
+        var backgroundJobsEnabled = configuration.GetValue("BackgroundJobs:Enabled", true);
+        var backgroundJobsProvider = configuration["BackgroundJobs:Provider"];
+        var legacyUseHangfire = configuration.GetValue<bool>("BackgroundJobs:UseHangfire", false);
+        var resolvedBackgroundJobsProvider = !string.IsNullOrWhiteSpace(backgroundJobsProvider)
+            ? backgroundJobsProvider
+            : legacyUseHangfire ? "Hangfire" : "Native";
+        var useHangfire =
+            backgroundJobsEnabled
+            && resolvedBackgroundJobsProvider.Equals("Hangfire", StringComparison.OrdinalIgnoreCase);
         if (useHangfire)
         {
             // Hangfire-backed queue (database persisted, survives restarts)
             services.AddSingleton<IBackgroundJobService, HangfireBackgroundJobService>();
             services.AddSingleton<IEmailQueue, HangfireEmailQueue>();
-            services.AddScoped<EmailJobProcessor>();
             // Note: Hangfire server is configured in Program.cs (Host layer)
-            // Deferred email processing is handled by a Hangfire recurring job
-            // (registered in BackgroundJobsConfiguration.RegisterRecurringJobs)
+            // Deferred email processing is owned by the module that registers
+            // EmailProcessingJob and its persistence dependencies.
         }
         else
         {
@@ -197,9 +226,11 @@ public static class DependencyInjection
             services.AddSingleton<IEmailQueue, EmailQueue>();
             services.AddHostedService<EmailQueueWorker>();
 
-            // Fallback: use BackgroundService to poll for deferred emails
-            services.AddHostedService<EmailSendingWorker>();
+            // Deferred email processing is owned by the module that registers
+            // EmailProcessingJob and its persistence dependencies.
         }
+
+
 
         // ═══════════════════════════════════════════════════════════════
         // Phase 3: Distributed Systems Infrastructure
@@ -221,18 +252,12 @@ public static class DependencyInjection
         }
 
         // ── Outbox Pattern ──
-        services.AddScoped<OutboxInterceptor>();
-        services.AddSingleton<OutboxProcessor>();
-        services.AddSingleton<OutboxCleanupJob>();
-
-        // Register OutboxDbContext (uses same connection string as main DB)
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
-        if (!string.IsNullOrEmpty(connectionString))
-        {
-            services.AddDbContext<OutboxDbContext>(options =>
-                options.UseSqlServer(connectionString)
-            );
-        }
+        services.AddSingleton<OutboxContextRegistry>();
+        services.AddHostedService<OutboxTableInitializer>();
+        services.AddScoped<OutboxProcessorJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
+        services.AddScoped<OutboxCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxCleanupJob>());
 
         // ── Distributed Locking (config-driven: InMemory | Redis) ──
         var lockProvider =
@@ -270,4 +295,5 @@ public static class DependencyInjection
 
         return services;
     }
+
 }

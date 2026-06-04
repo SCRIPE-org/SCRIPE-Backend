@@ -12,7 +12,7 @@ public class PermissionChecker : IPermissionChecker
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly HashSet<string> _permissions;
     private readonly Guid? _tenantId;
-    private readonly bool _isSuperAdmin;
+    private readonly bool _isSystemProtectedAdmin;
 
     public PermissionChecker(
         ICurrentUser currentUser,
@@ -23,7 +23,7 @@ public class PermissionChecker : IPermissionChecker
         _tenantHierarchyService = tenantHierarchyService;
         _permissions = currentUser.Permissions?.ToHashSet() ?? [];
         _tenantId = currentUser.TenantId;
-        _isSuperAdmin = currentUser.HasRole("SUPER_ADMIN");
+        _isSystemProtectedAdmin = currentUser.IsSystemProtectedAdmin;
     }
 
     public bool HasPermission(string permission) => _permissions.Contains(permission);
@@ -38,8 +38,8 @@ public class PermissionChecker : IPermissionChecker
 
     public bool CanAccessTenant(Guid tenantId)
     {
-        // Super Admin can access any tenant
-        if (_isSuperAdmin)
+        // System protected admin can access any tenant
+        if (_isSystemProtectedAdmin)
             return true;
 
         // No tenant assigned = global access (legacy behavior, but typically filtered by permissions)
@@ -61,8 +61,8 @@ public class PermissionChecker : IPermissionChecker
     /// </summary>
     public async Task<bool> CanAccessTenantAsync(Guid tenantId, CancellationToken ct = default)
     {
-        // Super Admin can access any tenant
-        if (_isSuperAdmin)
+        // System protected admin can access any tenant
+        if (_isSystemProtectedAdmin)
             return true;
 
         // No tenant assigned = global access

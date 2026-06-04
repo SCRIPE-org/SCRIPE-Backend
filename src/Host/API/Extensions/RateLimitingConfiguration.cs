@@ -51,6 +51,23 @@ public class RateLimitingSettings
     // ─── Export / heavy ───────────────────────────────────────────────
     /// <summary>Export limit: max export/download/report requests per minute per user.</summary>
     public int ExportHeavyLimit { get; set; } = 5;
+
+    // ─── Webhook / unauthenticated ────────────────────────────────────
+    /// <summary>Webhook limit: max webhook POSTs per minute per IP. Protects HMAC-verified endpoints from DDoS.</summary>
+    public int WebhookLimit { get; set; } = 500;
+
+    // ─── Auth-specific policies ───────────────────────────────────────
+    /// <summary>Signup limit: max signup attempts per hour per IP (prevents tenant spam).</summary>
+    public int SignupLimit { get; set; } = 3;
+
+    /// <summary>Phone OTP send limit: max SMS OTP sends per 15 min per IP (prevents SMS bombing).</summary>
+    public int PhoneOtpSendLimit { get; set; } = 3;
+
+    /// <summary>Passkey auth limit: max WebAuthn auth attempts per 15 min per IP.</summary>
+    public int PasskeyAuthLimit { get; set; } = 5;
+
+    /// <summary>QR poll limit: max QR session status checks per minute per session (generous for polling).</summary>
+    public int QrPollLimit { get; set; } = 60;
 }
 
 /// <summary>
@@ -212,6 +229,114 @@ public static class RateLimitingConfiguration
                         {
                             PermitLimit = settings.ExportHeavyLimit,
                             Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── Webhook policy: protects unauthenticated webhook endpoints ─
+            // Generous limit (Stripe can burst ~50 events/second during
+            // subscription lifecycle events). Protects against external DDoS
+            // on HMAC verification which is CPU-intensive.
+            options.AddPolicy(
+                "webhook",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        $"webhook:{clientIp}",
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.WebhookLimit,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6, // 10-second segments
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── Signup policy: prevents tenant spam ────────────────────────
+            // 3 registration attempts per hour per IP — legitimate users rarely
+            // need more, but bots will hammer this endpoint.
+            options.AddPolicy(
+                "signup",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"signup:{clientIp}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.SignupLimit,
+                            Window = TimeSpan.FromHours(1),
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── Phone OTP send policy: prevents SMS bombing ────────────────
+            // 3 SMS sends per 15 min per IP — stops attackers from running up
+            // SMS provider bills.
+            options.AddPolicy(
+                "phone-otp-send",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"phone-otp:{clientIp}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.PhoneOtpSendLimit,
+                            Window = TimeSpan.FromMinutes(15),
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── Passkey auth policy: brute-force protection ────────────────
+            // 5 WebAuthn authentication attempts per 15 min per IP — passkey
+            // auth is inherently strong but we still limit enumeration attempts.
+            options.AddPolicy(
+                "passkey-auth",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"passkey:{clientIp}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.PasskeyAuthLimit,
+                            Window = TimeSpan.FromMinutes(15),
+                            QueueLimit = 0,
+                        }
+                    );
+                }
+            );
+
+            // ─── QR poll policy: bounded polling ────────────────────────────
+            // 60 status checks per minute per IP — generous for 3s polling
+            // intervals but prevents abuse.
+            options.AddPolicy(
+                "qr-poll",
+                context =>
+                {
+                    var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetSlidingWindowLimiter(
+                        $"qr-poll:{clientIp}",
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.QrPollLimit,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6,
                             QueueLimit = 0,
                         }
                     );

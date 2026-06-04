@@ -3,8 +3,8 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Queries.Audit;
-using MediatR;
+using global::Identity.Application.Queries.Audit;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,12 +18,12 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [Authorize]
-[BelongsToModule("Identity")]
+[BelongsToModule("System")]
 public class AuditController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public AuditController(IMediator mediator)
+    public AuditController(ISender mediator)
     {
         _mediator = mediator;
     }
@@ -70,6 +70,20 @@ public class AuditController : ControllerBase
         );
 
         var result = await _mediator.Send(query, ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Lightweight activity summary for the Hub page side panel.
+    /// Returns today's action count, yesterday's count (for trend %), and 4 recent items.
+    /// </summary>
+    [HttpGet("hub-summary")]
+    [ProducesResponseType(typeof(HubActivitySummaryResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetHubSummary(CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetHubActivitySummaryQuery(), ct);
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });

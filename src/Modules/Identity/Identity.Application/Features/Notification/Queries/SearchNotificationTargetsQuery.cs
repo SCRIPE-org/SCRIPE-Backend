@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Features.Notification.Queries;
@@ -27,14 +27,14 @@ public sealed record NotificationTargetResult(
 /// Search admins by username + roles by name for the notification sender autocomplete.
 /// </summary>
 public sealed record SearchNotificationTargetsQuery(string Search)
-    : IQuery<IReadOnlyList<NotificationTargetResult>>;
+    : IQuery<Result<IReadOnlyList<NotificationTargetResult>>>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler
 // ═══════════════════════════════════════════════════════════
 
 public sealed class SearchNotificationTargetsQueryHandler
-    : IQueryHandler<SearchNotificationTargetsQuery, IReadOnlyList<NotificationTargetResult>>
+    : IRequestHandler<SearchNotificationTargetsQuery, Result<IReadOnlyList<NotificationTargetResult>>>
 {
     private readonly IAdminRepository _adminRepo;
     private readonly IRoleRepository _roleRepo;

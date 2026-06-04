@@ -1,0 +1,105 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.IdentityProvider;
+
+/// <summary>
+/// Handler for UpdateIdentityProviderCommand.
+/// Partially updates an identity provider.
+/// </summary>
+public sealed class UpdateIdentityProviderCommandHandler
+    : IRequestHandler<UpdateIdentityProviderCommand, Result>
+{
+    private readonly IIdentityProviderRepository _repository;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _l;
+
+    public UpdateIdentityProviderCommandHandler(
+        IIdentityProviderRepository repository,
+        IIdentityUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
+    )
+    {
+        _repository = repository;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(UpdateIdentityProviderCommand request, CancellationToken ct)
+    {
+        var id = _idEncryption.Decrypt(request.Id);
+        if (id == Guid.Empty)
+            return Result.Failure(Error.NotFound("NotFound", _l.NotFound("identityProvider")));
+
+        var provider = await _repository.GetByIdAsync(id, ct);
+        if (provider == null)
+            return Result.Failure(Error.NotFound("NotFound", _l.NotFound("identityProvider")));
+
+        // Check slug uniqueness if slug is being changed
+        if (request.Slug != null && request.Slug != provider.Slug)
+        {
+            if (await _repository.SlugExistsAsync(request.Slug, provider.TenantId, id, ct))
+            {
+                return Result.Failure(
+                    Error.Conflict("SlugExists", _l["identityProvider.slugAlreadyExists"])
+                );
+            }
+        }
+
+        // Partial update — only set fields that are provided
+        if (request.Name != null)
+            provider.Name = request.Name;
+        if (request.Slug != null)
+            provider.Slug = request.Slug;
+        if (request.Protocol != null)
+            provider.Protocol = request.Protocol;
+        if (request.Authority != null)
+            provider.Authority = request.Authority;
+        if (request.AuthorizationEndpoint != null)
+            provider.AuthorizationEndpoint = request.AuthorizationEndpoint;
+        if (request.TokenEndpoint != null)
+            provider.TokenEndpoint = request.TokenEndpoint;
+        if (request.UserInformationEndpoint != null)
+            provider.UserInformationEndpoint = request.UserInformationEndpoint;
+        if (request.ClientId != null)
+            provider.ClientId = request.ClientId;
+        if (request.ClientSecret != null)
+            provider.ClientSecretEncrypted = _idEncryption.EncryptString(request.ClientSecret);
+        if (request.Scopes != null)
+            provider.Scopes = request.Scopes;
+        if (request.RedirectUri != null)
+            provider.RedirectUri = request.RedirectUri;
+        if (request.SamlIdpEntityId != null)
+            provider.SamlIdpEntityId = request.SamlIdpEntityId;
+        if (request.SamlSsoUrl != null)
+            provider.SamlSsoUrl = request.SamlSsoUrl;
+        if (request.SamlCertificate != null)
+            provider.SamlCertificate = request.SamlCertificate;
+        if (request.ClaimMappingJson != null)
+            provider.ClaimMappingJson = request.ClaimMappingJson;
+        if (request.EnabledForAdmins.HasValue)
+            provider.EnabledForAdmins = request.EnabledForAdmins.Value;
+        if (request.EnabledForUsers.HasValue)
+            provider.EnabledForUsers = request.EnabledForUsers.Value;
+        if (request.IconUrl != null)
+            provider.IconUrl = request.IconUrl;
+        if (request.ButtonColor != null)
+            provider.ButtonColor = request.ButtonColor;
+        if (request.ButtonLabel != null)
+            provider.ButtonLabel = request.ButtonLabel;
+        if (request.DisplayOrder.HasValue)
+            provider.DisplayOrder = request.DisplayOrder.Value;
+
+        _repository.Update(provider);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

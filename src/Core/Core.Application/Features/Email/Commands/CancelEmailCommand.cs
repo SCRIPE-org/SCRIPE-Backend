@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -20,7 +20,7 @@ public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>;
 // Handler
 // ═══════════════════════════════════════════════════════════
 
-public sealed class CancelEmailCommandHandler : ICommandHandler<CancelEmailCommand, bool>
+public sealed class CancelEmailCommandHandler : IRequestHandler<CancelEmailCommand, Result<bool>>
 {
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IUnitOfWork _unitOfWork;
@@ -43,13 +43,13 @@ public sealed class CancelEmailCommandHandler : ICommandHandler<CancelEmailComma
         _logger = logger;
     }
 
-    public async Task<Result<bool>> Handle(CancelEmailCommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(CancelEmailCommand request, CancellationToken cancellationToken)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.EmailId);
         if (decryptedId is null)
             return Error.Validation("Invalid email ID.");
 
-        var log = await _logRepo.GetByIdAsync(decryptedId.Value, ct);
+        var log = await _logRepo.GetByIdAsync(decryptedId.Value, cancellationToken);
 
         if (log is null)
             return Error.NotFound("Email log not found.");
@@ -58,8 +58,8 @@ public sealed class CancelEmailCommandHandler : ICommandHandler<CancelEmailComma
             return Error.Validation("Only pending emails can be cancelled.");
 
         log.Status = EmailDeliveryStatus.Cancelled;
-        await _logRepo.UpdateAsync(log, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _logRepo.UpdateAsync(log, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Pending email cancelled: Id={Id}, To={To}, CancelledBy={AdminId}",

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.view permission
 /// </summary>
 public sealed class GetTenantSettingsQueryHandler
-    : IQueryHandler<GetTenantSettingsQuery, TenantSettingsResponse>
+    : IRequestHandler<GetTenantSettingsQuery, Result<TenantSettingsResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -83,6 +83,25 @@ public sealed class GetTenantSettingsQueryHandler
             LogoUrl = settings?.LogoUrl,
             PrimaryColor = settings?.PrimaryColor,
             CompanyName = settings?.CompanyName,
+            SecondaryColor = settings?.SecondaryColor,
+            FaviconUrl = settings?.FaviconUrl,
+            LoginHeadline = settings?.LoginHeadline,
+            LoginSubtitle = settings?.LoginSubtitle,
+            IdentityProviderMode = settings?.IdentityProviderMode ?? "inherit",
+            // Customization system
+            LoginBrandingJson = settings?.LoginBrandingJson,
+            DashboardThemeJson = settings?.DashboardThemeJson,
+            AllowedLayoutsJson = settings?.AllowedLayoutsJson,
+            AllowAdminThemeOverride = settings?.AllowAdminThemeOverride ?? false,
+            AllowedAdminSettingsJson = settings?.AllowedAdminSettingsJson,
+            DraftBrandingJson = settings?.DraftBrandingJson,
+            LoginTextOverridesJson = settings?.LoginTextOverridesJson,
+            CustomFeaturesJson = settings?.CustomFeaturesJson,
+            SlotConfigJson = settings?.SlotConfigJson,
+            TermsOfServiceUrl = settings?.TermsOfServiceUrl,
+            PrivacyPolicyUrl = settings?.PrivacyPolicyUrl,
+            SettingsVersion = settings?.SettingsVersion ?? 0,
+            IsSafeMode = settings?.IsSafeMode ?? false,
         };
     }
 }

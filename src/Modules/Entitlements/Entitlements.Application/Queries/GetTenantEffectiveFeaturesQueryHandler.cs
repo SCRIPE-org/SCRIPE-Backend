@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 
@@ -12,7 +12,7 @@ namespace Entitlements.Application.Queries;
 ///   Feature catalog → EditionFeature values → TenantFeatureOverrides.
 /// </summary>
 public sealed class GetTenantEffectiveFeaturesQueryHandler
-    : IQueryHandler<GetTenantEffectiveFeaturesQuery, List<TenantEffectiveFeatureResponse>>
+    : IRequestHandler<GetTenantEffectiveFeaturesQuery, Result<List<TenantEffectiveFeatureResponse>>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IFeatureOverrideRepository _overrideRepo;

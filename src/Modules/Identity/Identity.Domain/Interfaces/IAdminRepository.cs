@@ -1,5 +1,6 @@
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
+using Identity.Domain.Models;
 
 namespace Identity.Domain.Interfaces;
 
@@ -8,7 +9,13 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IAdminRepository : IRepository<Admin, Guid>
 {
-    Task<Admin?> GetByUsernameAsync(string username, CancellationToken ct = default);
+    Task<Admin?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
+    Task<Admin?> GetByIdentifierForLoginAsync(string identifier, Guid? tenantId, CancellationToken ct = default);
+    /// <summary>
+    /// Get admin by email. When tenantId is provided, filters to that tenant only.
+    /// When tenantId is null, returns the first match (platform admin first).
+    /// </summary>
+    Task<Admin?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default);
 
     Task<bool> UsernameExistsAsync(
         string username,
@@ -41,6 +48,8 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// <param name="isActive">Target status</param>
     /// <param name="search">Optional search filter (when ids is null)</param>
     /// <param name="currentStatus">Optional current status filter (when ids is null)</param>
+    /// <param name="deactivationReason">Reason for deactivation (if isActive is false)</param>
+    /// <param name="deactivationReasonFilter">Filter by existing deactivation reason</param>
     /// <param name="ct">Cancellation token</param>
     /// <returns>Number of affected records</returns>
     Task<int> BulkUpdateStatusAsync(
@@ -48,6 +57,8 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         bool isActive,
         string? search = null,
         bool? currentStatus = null,
+        string? deactivationReason = null,
+        string? deactivationReasonFilter = null,
         CancellationToken ct = default
     );
 
@@ -179,4 +190,44 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Assumes there is only exactly one protected admin per tenant.
     /// </summary>
     Task<Admin?> GetProtectedAdminAsync(Guid? tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get an admin by their account setup token hash.
+    /// Used for the token-based account activation flow.
+    /// </summary>
+    Task<Admin?> GetBySetupTokenHashAsync(string tokenHash, CancellationToken ct = default);
+
+    /// <summary>
+    /// Find all admin records with the given email across ALL tenants (including platform).
+    /// Used by the credentials-first workspace discovery flow.
+    /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Find all admin records matching an email across all tenants and validate their password.
+    /// Used for the multi-workspace login flow: validate creds → return workspace list.
+    /// Returns all admins whose password hash matches (not locked out, active, activated).
+    /// </summary>
+    Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets active admin role assignments that expire within the requested window.
+    /// </summary>
+    /// <param name="accessibleTenantIds">
+    /// Tenant IDs the current caller may inspect, or null for unrestricted platform scope.
+    /// </param>
+    /// <param name="withinDays">Number of days from now to include in the alert window.</param>
+    /// <param name="ct">Cancellation token.</param>
+    Task<IReadOnlyList<ExpiringAdminRoleProjection>> GetExpiringRoleAssignmentsAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        int withinDays,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Get an admin by their passwordless magic-link login token hash.
+    /// Includes Tenant navigation for suspension checks.
+    /// Returns null if not found, expired, or already consumed.
+    /// </summary>
+    Task<Admin?> GetByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default);
 }

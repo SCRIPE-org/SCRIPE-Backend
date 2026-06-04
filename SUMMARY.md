@@ -1,6 +1,6 @@
-# Template.CQRS — Complete Summary
+﻿# Template.SCRIPE — Complete Summary
 
-> .NET 10 · CQRS · DDD · Dynamic RBAC · Multi-Tenant Hierarchy · Multi-Database
+> .NET 10 · SCRIPE · DDD · Dynamic RBAC · Multi-Tenant Hierarchy · Multi-Database
 
 ---
 
@@ -10,7 +10,7 @@
 dotnet run --project src/Host/API/API.csproj
 ```
 
-**Default Admin**: `superadmin` / `Admin@123`  
+**Default Admin**: `superadmin` / `P@ssw0rd`  
 **Swagger UI**: `https://localhost:5001`
 
 ---
@@ -21,7 +21,7 @@ dotnet run --project src/Host/API/API.csproj
 src/
 ├── Core/                          # Shared Kernel
 │   ├── Core.Domain/              # Base entities, value objects, interfaces
-│   ├── Core.Application/        # CQRS pipeline, behaviors, authorization
+│   ├── Core.Application/        # SCRIPE pipeline, behaviors, authorization
 │   └── Core.Infrastructure/     # Database providers, services, middleware
 ├── Modules/
 │   └── Identity/                 # Identity & Access Management Module
@@ -38,7 +38,7 @@ src/
 
 | Category | Features |
 |----------|----------|
-| **CQRS** | Commands (write) / Queries (read) via MediatR pipeline |
+| **SCRIPE** | Commands (write) / Queries (read) via AstraFlow pipeline |
 | **Dynamic RBAC** | Runtime permissions, categories, field-level security |
 | **Multi-Tenant** | Hierarchical tenants with settings, permission pools, cascade delete |
 | **Two-Factor Auth** | TOTP, QR code, backup codes, replay prevention |
@@ -108,7 +108,7 @@ All type conversions (bool, Guid, DateTime, naming) handled automatically per pr
 |-----|---------|
 | [Getting Started](docs/getting-started.md) | Quick setup guide |
 | [Database Config](docs/database-configuration.md) | Multi-DB support |
-| [Architecture](docs/architecture.md) | CQRS, DDD patterns |
+| [Architecture](docs/architecture.md) | SCRIPE, DDD patterns |
 | [Technical Reference](docs/TECHNICAL_REFERENCE.md) | Deep dive: security, tenancy, pipeline |
 | [Authorization](docs/authorization.md) | RBAC system |
 | [Feature Docs](docs/features/) | Per-feature deep dives (14 docs) |
@@ -144,7 +144,7 @@ All type conversions (bool, Guid, DateTime, naming) handled automatically per pr
 | **Command Handlers** | 54+ |
 | **Query Handlers** | 33+ |
 | **API Controllers** | 13 |
-| **Total Endpoints** | 119+ |
+| **Total Endpoints** | 400+ |
 | **Permission Categories** | 9 |
 | **Supported Databases** | 3 |
-| **Architecture Patterns** | CQRS, DDD, Repository, UnitOfWork, Result Pattern, MediatR Pipeline Behaviors |
+| **Architecture Patterns** | SCRIPE, DDD, Repository, UnitOfWork, Result Pattern, AstraFlow Pipeline Behaviors |

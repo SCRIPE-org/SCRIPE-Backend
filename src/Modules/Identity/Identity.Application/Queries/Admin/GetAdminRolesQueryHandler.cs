@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Admin;
 /// Handler for GetAdminRolesQuery
 /// </summary>
 public sealed class GetAdminRolesQueryHandler
-    : IQueryHandler<GetAdminRolesQuery, List<AdminRoleResponse>>
+    : IRequestHandler<GetAdminRolesQuery, Result<List<AdminRoleResponse>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;

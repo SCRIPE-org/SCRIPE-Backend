@@ -1,6 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-
 namespace Core.Infrastructure.Outbox;
 
 /// <summary>
@@ -23,22 +20,4 @@ public class InboxMessage
     /// When the event was processed
     /// </summary>
     public DateTime ProcessedOn { get; set; }
-}
-
-/// <summary>
-/// EF Core configuration for InboxMessage
-/// </summary>
-public class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMessage>
-{
-    public void Configure(EntityTypeBuilder<InboxMessage> builder)
-    {
-        builder.ToTable("InboxMessages");
-
-        // Composite key: same event can be processed by different handlers
-        builder.HasKey(x => new { x.EventId, x.HandlerName });
-
-        builder.Property(x => x.HandlerName).IsRequired().HasMaxLength(500);
-
-        builder.Property(x => x.ProcessedOn).IsRequired();
-    }
 }

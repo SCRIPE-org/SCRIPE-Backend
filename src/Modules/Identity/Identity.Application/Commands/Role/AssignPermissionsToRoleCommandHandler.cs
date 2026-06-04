@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Role;
 /// Handler for assign permissions command
 /// </summary>
 public sealed class AssignPermissionsToRoleCommandHandler
-    : ICommandHandler<AssignPermissionsToRoleCommand, bool>
+    : IRequestHandler<AssignPermissionsToRoleCommand, Result<bool>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IPermissionRepository _permissionRepository;

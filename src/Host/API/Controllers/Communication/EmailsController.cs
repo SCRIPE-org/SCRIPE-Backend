@@ -4,8 +4,8 @@ using Core.Application.Common;
 using Core.Application.Features.Email.Commands;
 using Core.Application.Features.Email.Queries;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Features.Email.Queries;
-using MediatR;
+using global::Identity.Application.Features.Email.Queries;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,12 +19,12 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/emails")]
 [Authorize]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("Communication")]
 public class EmailsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public EmailsController(IMediator mediator) => _mediator = mediator;
+    public EmailsController(ISender mediator) => _mediator = mediator;
 
     /// <summary>
     /// Send a manual email
@@ -90,6 +90,7 @@ public class EmailsController : ControllerBase
         [FromQuery] DateTime? toDate = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
             new GetSentEmailsQuery(page, pageSize, search, status, fromDate, toDate)
         );

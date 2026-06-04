@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for SetAdminActiveCommand
 /// </summary>
-public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiveCommand>
+public sealed class SetAdminActiveCommandHandler : IRequestHandler<SetAdminActiveCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -41,7 +41,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
         _l = localizer;
     }
 
-    public async Task<Result> Handle(SetAdminActiveCommand request, CancellationToken ct)
+    public async Task<Result> Handle(SetAdminActiveCommand request, CancellationToken cancellationToken)
     {
         var id = _idEncryption.Decrypt(request.Id);
         if (id == Guid.Empty)
@@ -52,7 +52,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
             );
         }
 
-        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
+        var admin = await _adminRepository.GetWithRolesAsync(id, cancellationToken);
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -61,13 +61,13 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "admins.update",
-            ct
+            cancellationToken
         );
         if (accessibleTenantIds != null)
         {
             var adminTenantIds = admin
                 .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.Value)
+                .Select(ar => ar.TenantId.GetValueOrDefault())
                 .ToList();
 
             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
@@ -97,7 +97,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
                 System.Text.Json.JsonSerializer.Serialize(
                     new { AdminId = id, Username = admin.Username }
                 ),
-                ct
+                cancellationToken
             );
             return Error.Forbidden(
                 ErrorCodes.AdminProtected,
@@ -106,7 +106,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
         }
 
         admin.IsActive = request.IsActive;
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         // Invalidate cache on deactivation so permissions are immediately revoked
         if (!request.IsActive)
@@ -124,7 +124,7 @@ public sealed class SetAdminActiveCommandHandler : ICommandHandler<SetAdminActiv
                     IsActive = request.IsActive,
                 }
             ),
-            ct
+            cancellationToken
         );
 
         return Result.Success();

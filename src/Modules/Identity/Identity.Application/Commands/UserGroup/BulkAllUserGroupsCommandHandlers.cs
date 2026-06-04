@@ -1,9 +1,10 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.UserGroup;
 
@@ -12,9 +13,9 @@ public class BulkDeleteAllUserGroupsCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer
-) : IRequestHandler<BulkDeleteAllUserGroupsCommand, int>
+) : IRequestHandler<BulkDeleteAllUserGroupsCommand, Result<int>>
 {
-    public async Task<int> Handle(
+    public async Task<Result<int>> Handle(
         BulkDeleteAllUserGroupsCommand request,
         CancellationToken cancellationToken
     )
@@ -28,7 +29,7 @@ public class BulkDeleteAllUserGroupsCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
+                return Error.Forbidden(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Filter);
@@ -63,9 +64,9 @@ public class BulkUpdateAllUserGroupsStatusCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer
-) : IRequestHandler<BulkUpdateAllUserGroupsStatusCommand, int>
+) : IRequestHandler<BulkUpdateAllUserGroupsStatusCommand, Result<int>>
 {
-    public async Task<int> Handle(
+    public async Task<Result<int>> Handle(
         BulkUpdateAllUserGroupsStatusCommand request,
         CancellationToken cancellationToken
     )
@@ -79,7 +80,7 @@ public class BulkUpdateAllUserGroupsStatusCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
+                return Error.Forbidden(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Filter);

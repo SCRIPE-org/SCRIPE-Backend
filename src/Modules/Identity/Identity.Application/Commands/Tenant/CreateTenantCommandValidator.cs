@@ -7,6 +7,7 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
 {
     public CreateTenantCommandValidator(ILocalizer l)
     {
+        // Step 1: Tenant Info
         RuleFor(v => v.Name)
             .NotEmpty()
             .WithMessage(l["validation.required", new { field = l["fields.tenantName"] }])
@@ -25,6 +26,29 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
             .Matches("^[a-zA-Z0-9_-]+$")
             .WithMessage(
                 l["validation.alphanumericDashUnderscore", new { field = l["fields.tenantCode"] }]
+            );
+
+        // Step 2: Admin Setup
+        RuleFor(v => v.AdminEmail)
+            .NotEmpty()
+            .WithMessage(l["validation.required", new { field = l["fields.email"] }])
+            .MaximumLength(200)
+            .WithMessage(l["validation.maxLength", new { field = l["fields.email"], max = 200 }])
+            .EmailAddress()
+            .WithMessage(l["validation.invalidEmail"]);
+
+        RuleFor(v => v.AdminUsername)
+            .MaximumLength(50)
+            .WithMessage(
+                l["validation.maxLength", new { field = l["fields.username"], max = 50 }]
+            )
+            .Matches("^[a-zA-Z0-9_-]*$")
+            .When(v => !string.IsNullOrEmpty(v.AdminUsername))
+            .WithMessage(
+                l[
+                    "validation.alphanumericDashUnderscore",
+                    new { field = l["fields.username"] }
+                ]
             );
     }
 }

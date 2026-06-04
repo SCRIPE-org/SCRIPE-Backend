@@ -1,4 +1,4 @@
-# Getting Started
+﻿# Getting Started
 
 > From zero to running API in under 5 minutes.
 
@@ -22,10 +22,10 @@
 
 ```bash
 git clone <repository-url>
-cd NEXORA-Backend
+cd SCRIPE-Backend
 ```
 
-Open `NEXORA-Backend.sln` in your IDE.
+Open `SCRIPE-Backend.sln` in your IDE.
 
 ### 2. Configure Database
 
@@ -35,7 +35,7 @@ Edit `src/Host/API/appsettings.json`:
 {
   "Database": {
     "Provider": "SqlServer",
-    "ConnectionString": "Server=.;Database=NEXORA;Trusted_Connection=True;TrustServerCertificate=True"
+    "ConnectionString": "Server=.;Database=SCRIPE;Trusted_Connection=True;TrustServerCertificate=True"
   }
 }
 ```
@@ -44,10 +44,10 @@ Edit `src/Host/API/appsettings.json`:
 
 ```json
 // PostgreSQL
-{ "Provider": "PostgreSQL", "ConnectionString": "Host=localhost;Database=nexora;Username=admin;Password=secret" }
+{ "Provider": "PostgreSQL", "ConnectionString": "Host=localhost;Database=scripe;Username=admin;Password=secret" }
 
 // Oracle
-{ "Provider": "Oracle", "ConnectionString": "User Id=admin;Password=secret;Data Source=localhost:1521/NEXORA" }
+{ "Provider": "Oracle", "ConnectionString": "User Id=admin;Password=secret;Data Source=localhost:1521/SCRIPE" }
 ```
 
 ### 3. Apply Migrations
@@ -68,7 +68,7 @@ dotnet run --project src/Host/API
 
 ### 5. Open Swagger
 
-Navigate to `https://localhost:5001/swagger` — you'll see all 18 controllers with ~119 endpoints.
+Navigate to `https://localhost:5001/swagger` — you'll see all 18 controllers with ~400 endpoints.
 
 ### 6. Login
 
@@ -76,19 +76,19 @@ Navigate to `https://localhost:5001/swagger` — you'll see all 18 controllers w
 
 | Field | Value |
 |-------|-------|
-| Email | `superadmin@nexora.com` |
-| Password | `Admin@123` |
+| Email | `superadmin@scripe.com` |
+| Password | `P@ssw0rd` |
 
 ---
 
 ## Project Structure
 
 ```
-NEXORA-Backend/
+SCRIPE-Backend/
 ├── src/
 │   ├── Core/                          # Shared Kernel (no business logic)
 │   │   ├── Core.Domain/              # Base entities, value objects, interfaces
-│   │   ├── Core.Application/         # CQRS abstractions, pipeline behaviors, validation
+│   │   ├── Core.Application/         # SCRIPE abstractions, pipeline behaviors, validation
 │   │   └── Core.Infrastructure/      # EF Core, caching, email, storage, resilience
 │   ├── Modules/
 │   │   └── Identity/                 # Identity & Access Management module
@@ -108,7 +108,7 @@ NEXORA-Backend/
 
 ## Key Architecture Concepts
 
-### CQRS Pattern
+### SCRIPE Pattern
 
 Every operation is either a **Command** (write) or **Query** (read):
 
@@ -119,7 +119,7 @@ Query:   GetAdminsQuery     → GetAdminsHandler   → Result<PagedResult<AdminR
 
 All handlers return `Result<T>` — no exceptions for business logic errors.
 
-### MediatR Pipeline
+### AstraFlow Pipeline
 
 Every command/query passes through:
 

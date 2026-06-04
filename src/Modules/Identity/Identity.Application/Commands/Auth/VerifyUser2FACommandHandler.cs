@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -49,7 +49,7 @@ public class VerifyUser2FACommandHandler
     )
     {
         // 1. Validate Credentials First (Prevent probing)
-        var user = await _userRepository.GetByUsernameAsync(request.Username, ct);
+        var user = await _userRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (user == null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
             return Result.Failure<TokenResponse>(
@@ -118,7 +118,7 @@ public class VerifyUser2FACommandHandler
         }
 
         // 4. Generate Tokens
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken

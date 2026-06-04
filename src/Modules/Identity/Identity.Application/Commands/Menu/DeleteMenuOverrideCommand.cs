@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Menu;
 

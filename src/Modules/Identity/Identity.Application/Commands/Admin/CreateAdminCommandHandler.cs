@@ -1,19 +1,25 @@
+using System.Security.Cryptography;
+using System.Text;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Handler for create admin command
-/// Enforces tenant-specific password policies and quota limits.
+/// Handler for create admin command — supports two modes:
+/// 1. Email invitation (SendSetupEmail=true): Generates setup token, sends email, blocks login until activated
+/// 2. Manual password (SendSetupEmail=false): Uses provided password, optionally forces change on first login
 /// </summary>
-public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminCommand, string>
+public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminCommand, Result<string>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
@@ -26,6 +32,10 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
+    private readonly IEmailSender _emailSender;
+    private readonly ITenantUrlResolver _urlResolver;
+    private readonly TenancySettings _tenancySettings;
+    private readonly ILogger<CreateAdminCommandHandler> _logger;
     private readonly ILocalizer _l;
 
     public CreateAdminCommandHandler(
@@ -40,6 +50,10 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
+        IEmailSender emailSender,
+        ITenantUrlResolver urlResolver,
+        IOptions<TenancySettings> tenancySettings,
+        ILogger<CreateAdminCommandHandler> logger,
         ILocalizer localizer
     )
     {
@@ -54,6 +68,10 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
+        _emailSender = emailSender;
+        _urlResolver = urlResolver;
+        _tenancySettings = tenancySettings.Value;
+        _logger = logger;
         _l = localizer;
     }
 
@@ -71,15 +89,18 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 
         // ===== ENFORCE TENANT SETTINGS =====
 
-        // 1. Validate password against tenant security policies
-        var passwordResult = await _passwordValidator.ValidateAsync(
-            request.Password,
-            request.TenantId,
-            ct
-        );
-        if (passwordResult.IsFailure)
+        // Only validate password against tenant policies in manual mode
+        if (!request.SendSetupEmail)
         {
-            return Error.Validation(passwordResult.Error.Message);
+            var passwordResult = await _passwordValidator.ValidateAsync(
+                request.Password!,
+                request.TenantId,
+                ct
+            );
+            if (passwordResult.IsFailure)
+            {
+                return Error.Validation(passwordResult.Error.Message);
+            }
         }
 
         // 🔒 SECURITY: ENFORCE SCOPE & QUOTA
@@ -147,11 +168,12 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
 
         // Build tenant code prefix
         string prefix = "system";
+        Identity.Domain.Entities.Tenant? resolvedTenant = null;
         if (request.TenantId.HasValue)
         {
-            var tenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
-            if (tenant != null)
-                prefix = tenant.Code;
+            resolvedTenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
+            if (resolvedTenant != null)
+                prefix = resolvedTenant.Code;
         }
         var username = $"{prefix}_{request.Username}";
 
@@ -163,42 +185,89 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
             );
         }
 
-        // ===== QUOTA CHECK + CREATE =====
-        try
-        {
-            await _unitOfWork.BeginTransactionAsync(ct);
+        // ===== VALIDATE EMAIL UNIQUENESS (scoped to same tenant) =====
 
+        if (!string.IsNullOrWhiteSpace(request.Email))
+        {
+            var existingByEmail = await _adminRepository.GetByEmailAsync(request.Email, request.TenantId, ct);
+            if (existingByEmail != null && existingByEmail.TenantId == request.TenantId)
+            {
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    _l["validation.unique", new { field = _l["fields.email"] }]
+                );
+            }
+        }
+
+        // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
+        Identity.Domain.Entities.Admin admin = null!;
+        string? rawSetupToken = null;
+
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
+        {
             // 2. Re-check admin quota inside the transaction
             if (request.TenantId.HasValue)
             {
                 var quotaResult = await _quotaService.CanCreateAdminAsync(
                     request.TenantId.Value,
-                    ct
+                    cancellationToken
                 );
                 if (quotaResult.IsFailure)
                 {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
                     return Error.Validation(quotaResult.Error.Message);
                 }
             }
 
             // ===== CREATE ADMIN =====
 
-            var admin = new Identity.Domain.Entities.Admin
+            // Determine password hash and activation state based on mode
+            string passwordHash;
+            bool isAccountActivated;
+            bool mustChangePassword;
+            string? setupTokenHash = null;
+            DateTime? setupTokenExpiry = null;
+
+            if (request.SendSetupEmail)
+            {
+                // === EMAIL INVITATION MODE ===
+                // Generate unknowable password (blocks login until account setup)
+                var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+                passwordHash = _passwordHasher.Hash(randomPassword);
+                isAccountActivated = false;
+                mustChangePassword = false; // They'll set their own password via setup link
+
+                // Generate setup token
+                rawSetupToken = GenerateSecureToken();
+                setupTokenHash = HashToken(rawSetupToken);
+                setupTokenExpiry = DateTime.UtcNow.AddHours(24);
+            }
+            else
+            {
+                // === MANUAL PASSWORD MODE ===
+                passwordHash = _passwordHasher.Hash(request.Password!);
+                isAccountActivated = true;
+                mustChangePassword = request.MustChangePassword;
+            }
+
+            admin = new Identity.Domain.Entities.Admin
             {
                 Id = Guid.NewGuid(),
                 Username = username, // Already prefixed with tenant code
-                PasswordHash = _passwordHasher.Hash(request.Password),
+                PasswordHash = passwordHash,
                 FirstName = request.FirstName,
                 LastName = request.LastName,
                 PhoneNumber = request.PhoneNumber,
-                Email = request.Email,
+                Email = request.Email ?? string.Empty,
                 Notes = request.Notes,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
                 TenantId = request.TenantId,
                 IsSuperAdmin = request.TenantId == null, // System admin if no tenant
-                PasswordLastChanged = DateTime.UtcNow, // Track for password expiry
+                PasswordLastChanged = request.SendSetupEmail ? null : DateTime.UtcNow,
+                IsAccountActivated = isAccountActivated,
+                MustChangePassword = mustChangePassword,
+                AccountSetupTokenHash = setupTokenHash,
+                AccountSetupTokenExpiry = setupTokenExpiry,
             };
 
             // ===== ASSIGN ALL ROLES =====
@@ -234,19 +303,83 @@ public sealed class CreateAdminCommandHandler : ICommandHandler<CreateAdminComma
                 );
             }
 
-            await _adminRepository.AddAsync(admin, ct);
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            // Notify quota counter system of the new admin
-            if (request.TenantId.HasValue)
-                await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
+            await _adminRepository.AddAsync(admin, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return _idEncryption.Encrypt(admin.Id);
-        }
-        catch
+        }, ct);
+
+        if (txResult.IsFailure)
+            return txResult;
+
+        // Notify quota counter system of the new admin (outside transaction, after commit)
+        if (request.TenantId.HasValue)
+            await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
+
+        // ===== SEND SETUP EMAIL (fire-and-forget, after commit) =====
+        if (request.SendSetupEmail && rawSetupToken != null && !string.IsNullOrWhiteSpace(request.Email))
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
+                    string accountSetupUrl;
+
+                    if (resolvedTenant != null)
+                    {
+                        // Tenant admin — use tenant-specific URL
+                        accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
+                            resolvedTenant.Id, resolvedTenant.Code, setupPath, CancellationToken.None);
+                    }
+                    else
+                    {
+                        // System admin — use platform root URL
+                        accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
+                    }
+
+                    var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";
+                    await _emailSender.SendTemplatedEmailAsync(
+                        request.Email.Trim().ToLowerInvariant(),
+                        "AccountSetup",
+                        new Dictionary<string, string>
+                        {
+                            { "TenantName", tenantName },
+                            { "Username", username },
+                            { "SetupUrl", accountSetupUrl },
+                            { "ExpiryHours", "24" },
+                        },
+                        CancellationToken.None
+                    );
+
+                    _logger.LogInformation(
+                        "Sent account setup email to {Email} for admin {AdminId}",
+                        request.Email, admin.Id);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "Failed to send account setup email to {Email} for admin {AdminId}",
+                        request.Email, admin.Id);
+                }
+            }, CancellationToken.None);
         }
+
+        return txResult;
+    }
+
+    private static string GenerateSecureToken()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(32);
+        return Convert.ToBase64String(bytes)
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
+    }
+
+    private static string HashToken(string token)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToBase64String(bytes);
     }
 }

@@ -2,14 +2,14 @@ using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
-public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOverrideCommand, Guid>
+public sealed class SaveMenuOverrideCommandHandler : IRequestHandler<SaveMenuOverrideCommand, Result<Guid>>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly IMenuItemRepository _menuItemRepository;
@@ -39,8 +39,8 @@ public sealed class SaveMenuOverrideCommandHandler : ICommandHandler<SaveMenuOve
         if (menuItem == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuItem"));
 
-        // 2. Per-scope permission check (super admins bypass)
-        if (!_currentUser.IsSuperAdmin)
+        // 2. Per-scope permission check (system protected admin bypasses)
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
             var requiredPermission = request.Scope switch
             {

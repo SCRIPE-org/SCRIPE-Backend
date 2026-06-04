@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.Admin;
 /// Reads ImpersonatorAdminId from the current refresh token to restore the original admin session.
 /// </summary>
 public sealed class StopImpersonationCommandHandler
-    : ICommandHandler<StopImpersonationCommand, TokenResponse>
+    : IRequestHandler<StopImpersonationCommand, Result<TokenResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -94,7 +94,8 @@ public sealed class StopImpersonationCommandHandler
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
-            tokenData.PermissionScopes
+            tokenData.PermissionScopes,
+            tokenData.IsSystemProtectedAdmin
         );
 
         // 6. Generate new tokens for the original admin

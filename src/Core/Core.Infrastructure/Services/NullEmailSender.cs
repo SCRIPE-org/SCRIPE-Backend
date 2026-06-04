@@ -17,17 +17,17 @@ public sealed class NullEmailSender : IEmailSender
     }
 
     public Task SendEmailAsync(
-        string to,
+        string recipient,
         string subject,
         string body,
         CancellationToken cancellationToken = default
     )
     {
-        return SendEmailAsync(to, subject, body, null, null, null, cancellationToken);
+        return SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
     }
 
     public Task SendEmailAsync(
-        string to,
+        string recipient,
         string subject,
         string body,
         IEnumerable<string>? cc,
@@ -39,7 +39,7 @@ public sealed class NullEmailSender : IEmailSender
         _logger.LogWarning(
             "NullEmailSender: Email to {To} (CC: {CcCount}, BCC: {BccCount}) with subject '{Subject}' was discarded. "
                 + "No email provider is configured in this container.",
-            to,
+            recipient,
             cc?.Count() ?? 0,
             bcc?.Count() ?? 0,
             subject
@@ -48,7 +48,7 @@ public sealed class NullEmailSender : IEmailSender
     }
 
     public Task SendTemplatedEmailAsync(
-        string to,
+        string recipient,
         string templateName,
         IDictionary<string, string> templateData,
         CancellationToken cancellationToken = default
@@ -58,7 +58,7 @@ public sealed class NullEmailSender : IEmailSender
             "NullEmailSender: Templated email '{Template}' to {To} was discarded. "
                 + "No email provider is configured in this container.",
             templateName,
-            to
+            recipient
         );
         return Task.CompletedTask;
     }

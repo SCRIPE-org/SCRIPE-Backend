@@ -1,11 +1,12 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.DTOs.Permission;
-using Identity.Application.Queries.Permission;
-using MediatR;
+using global::Identity.Application.DTOs.Permission;
+using global::Identity.Application.Queries.Permission;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -20,9 +21,9 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class PermissionsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public PermissionsController(IMediator mediator)
+    public PermissionsController(ISender mediator)
     {
         _mediator = mediator;
     }
@@ -94,4 +95,25 @@ public class PermissionsController : ControllerBase
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Get all permissions grouped by Module → Category.
+    /// Backend-driven hierarchy — no client-side grouping needed.
+    /// Used by the Permissions page.
+    /// </summary>
+    [HttpGet("grouped")]
+    [PermissionRequired("permissions.view")]
+    [ProducesResponseType(typeof(List<PermissionModuleGroup>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetGroupedPermissions(
+        [FromQuery] string? search = null
+    )
+    {
+        var query = new GetGroupedPermissionsQuery(search);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
 }
+

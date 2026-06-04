@@ -32,13 +32,20 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
 
+    public Task<bool> GetIsSystemProtectedAdminAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
+
     public void PrimeCache(
         Guid adminId,
         IReadOnlyList<string> roles,
         IReadOnlyList<string> permissions,
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
-        IReadOnlyDictionary<string, string>? permissionScopes = null
-    ) { }
+        IReadOnlyDictionary<string, string>? permissionScopes = null,
+        bool isSystemProtectedAdmin = false
+    )
+    { }
 
     public void InvalidateAdmin(Guid adminId) { }
 

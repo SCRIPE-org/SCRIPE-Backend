@@ -5,7 +5,7 @@ using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -24,9 +24,9 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class EditionsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public EditionsController(IMediator mediator)
+    public EditionsController(ISender mediator)
     {
         _mediator = mediator;
     }
@@ -81,8 +81,11 @@ public class EditionsController : ControllerBase
             request.DisplayNameEn,
             request.DisplayNameAr,
             request.Description,
+            request.Tagline,
+            request.RecommendationLabels,
             request.FallbackEditionId,
             request.Features,
+            request.Category,
             request.AllowMonthly,
             request.AllowYearly,
             request.AllowLifetime,
@@ -90,7 +93,11 @@ public class EditionsController : ControllerBase
             request.TrialDurationDays,
             request.TrialIsFree,
             request.TrialDiscountPercent,
-            request.GracePeriodDays
+            request.GracePeriodDays,
+            request.MaxActiveSubscriptions,
+            request.TierLevel,
+            request.IsSelfServiceEnabled,
+            request.IsContactSalesOnly
         );
 
         var result = await _mediator.Send(command, ct);
@@ -124,8 +131,11 @@ public class EditionsController : ControllerBase
             request.DisplayNameEn,
             request.DisplayNameAr,
             request.Description,
+            request.Tagline,
+            request.RecommendationLabels,
             request.FallbackEditionId,
             request.OverflowPolicy,
+            request.Category,
             request.AllowMonthly,
             request.AllowYearly,
             request.AllowLifetime,
@@ -133,7 +143,11 @@ public class EditionsController : ControllerBase
             request.TrialDurationDays,
             request.TrialIsFree,
             request.TrialDiscountPercent,
-            request.GracePeriodDays
+            request.GracePeriodDays,
+            request.MaxActiveSubscriptions,
+            request.TierLevel,
+            request.IsSelfServiceEnabled,
+            request.IsContactSalesOnly
         );
 
         var result = await _mediator.Send(command, ct);
@@ -163,7 +177,7 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new SetEditionFeatureCommand(editionId, featureId, request.Value);
+        var command = new SetEditionFeatureCommand(editionId, featureId, request.Value, request.DisplayLabelEn, request.DisplayLabelAr);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
@@ -272,7 +286,14 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new DirectApplyEditionFeaturesCommand(editionId, request.FeatureValues);
+        // Map JSON display label overrides → value tuple dict
+        Dictionary<string, (string? En, string? Ar)>? labelOverrides = null;
+        if (request.DisplayLabelOverrides != null && request.DisplayLabelOverrides.Count > 0)
+        {
+            labelOverrides = request.DisplayLabelOverrides
+                .ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.En, kvp.Value.Ar));
+        }
+        var command = new DirectApplyEditionFeaturesCommand(editionId, request.FeatureValues, labelOverrides);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
@@ -359,8 +380,12 @@ public class EditionsController : ControllerBase
     }
 }
 
-/// <summary>Request body for setting a feature value.</summary>
-public sealed record SetEditionFeatureValueRequest(string Value);
+/// <summary>Request body for setting a feature value with optional display label overrides.</summary>
+public sealed record SetEditionFeatureValueRequest(
+    string Value,
+    string? DisplayLabelEn = null,
+    string? DisplayLabelAr = null
+);
 
 /// <summary>Request body for creating a version.</summary>
 public sealed record CreateEditionVersionRequest(
@@ -377,4 +402,10 @@ public sealed record PublishEditionVersionRequest(
 );
 
 /// <summary>Request body for direct-apply features.</summary>
-public sealed record DirectApplyFeaturesRequest(Dictionary<string, string> FeatureValues);
+public sealed record DirectApplyFeaturesRequest(
+    Dictionary<string, string> FeatureValues,
+    Dictionary<string, DisplayLabelOverrideItem>? DisplayLabelOverrides = null
+);
+
+/// <summary>Display label override for a single feature (used in DirectApply request).</summary>
+public sealed record DisplayLabelOverrideItem(string? En = null, string? Ar = null);

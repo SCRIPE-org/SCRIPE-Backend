@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +37,34 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<EditionPrice> EditionPrices => Set<EditionPrice>();
     public DbSet<OverrideCostAdjustment> OverrideCostAdjustments => Set<OverrideCostAdjustment>();
     public DbSet<EditionPromotion> EditionPromotions => Set<EditionPromotion>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
+    public DbSet<DunningNotification> DunningNotifications => Set<DunningNotification>();
+
+    // ── Tier 2: User Subscription System ──
+    public DbSet<TenantPlan> TenantPlans => Set<TenantPlan>();
+    public DbSet<TenantPlanFeature> TenantPlanFeatures => Set<TenantPlanFeature>();
+    public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
+    public DbSet<TenantFeatureDefinition> TenantFeatureDefinitions => Set<TenantFeatureDefinition>();
+    public DbSet<TenantPlanPrice> TenantPlanPrices => Set<TenantPlanPrice>();
+    public DbSet<TenantPlanVersion> TenantPlanVersions => Set<TenantPlanVersion>();
+    public DbSet<TenantPlanPromotion> TenantPlanPromotions => Set<TenantPlanPromotion>();
+
+    // ── Stripe Connect & Tenant Gateways ──
+    public DbSet<TenantStripeAccount> TenantStripeAccounts => Set<TenantStripeAccount>();
+    public DbSet<TenantPaymentGateway> TenantPaymentGateways => Set<TenantPaymentGateway>();
+    public DbSet<PlatformCommission> PlatformCommissions => Set<PlatformCommission>();
+    public DbSet<ConnectPlatformSettings> ConnectPlatformSettings => Set<ConnectPlatformSettings>();
+
+    // ── Revenue Analytics ──
+    public DbSet<AnalyticsSnapshot> AnalyticsSnapshots => Set<AnalyticsSnapshot>();
+    public DbSet<AnalyticsReportPreference> AnalyticsReportPreferences => Set<AnalyticsReportPreference>();
+
+    // ── Post-Billing Commission System (PayPal/Paymob Tier 2) ──
+    public DbSet<CommissionLedgerEntry> CommissionLedgerEntries => Set<CommissionLedgerEntry>();
+    public DbSet<CommissionInvoice> CommissionInvoices => Set<CommissionInvoice>();
+    public DbSet<GatewayPriceMapping> GatewayPriceMappings => Set<GatewayPriceMapping>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,7 +1,7 @@
 namespace Core.Infrastructure.Localization;
 
 /// <summary>
-/// Configuration options for NEXORA's JSON-based localization engine.
+/// Configuration options for SCRIPE's JSON-based localization engine.
 /// </summary>
 public sealed class JsonLocalizationOptions
 {

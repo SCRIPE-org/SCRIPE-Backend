@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Admin;
 /// Handler for GetCurrentAdminQuery.
 /// Caches the response for 30 seconds to avoid repeated heavy DB projections.
 /// </summary>
-public sealed class GetCurrentAdminQueryHandler : IQueryHandler<GetCurrentAdminQuery, AdminResponse>
+public sealed class GetCurrentAdminQueryHandler : IRequestHandler<GetCurrentAdminQuery, Result<AdminResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;

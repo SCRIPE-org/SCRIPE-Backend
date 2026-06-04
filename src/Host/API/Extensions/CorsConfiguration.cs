@@ -42,18 +42,21 @@ public static class CorsConfiguration
 
         services.AddCors(options =>
         {
-            // Development policy: Allow local development origins with credentials
+            // Development policy: Allow configured origins with credentials
+            // Uses Cors:AllowedOrigins from appsettings.json; falls back to localhost defaults
             options.AddPolicy(
                 "Development",
                 builder =>
                     builder
                         .WithOrigins(
-                            "http://localhost:3000",
-                            "https://localhost:3000",
-                            "http://localhost:3001",
-                            "https://localhost:3001",
-                            "http://192.168.1.10:3000",
-                            "http://192.168.137.205:3000"
+                            corsSettings.AllowedOrigins?.Length > 0
+                                ? corsSettings.AllowedOrigins
+                                : [
+                                    "http://localhost:3000",
+                                    "https://localhost:3000",
+                                    "http://localhost:3001",
+                                    "https://localhost:3001",
+                                ]
                         )
                         .AllowAnyMethod()
                         .AllowAnyHeader()
@@ -92,11 +95,8 @@ public static class CorsConfiguration
                 }
             );
 
-            // AllowAll policy: Explicit allow-all for backward compatibility
-            options.AddPolicy(
-                "AllowAll",
-                builder => builder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()
-            );
+            // S0.14: AllowAll policy REMOVED — was a security risk.
+            // Use "Development" or "Production" policies instead.
         });
 
         return services;

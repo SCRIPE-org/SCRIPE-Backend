@@ -12,8 +12,8 @@ public class JwtOptions
 {
     public const string SectionName = "Jwt";
     public string Secret { get; set; } = "change-this-to-a-secure-secret-key-min-32-chars";
-    public string Issuer { get; set; } = "TemplateCQRS";
-    public string Audience { get; set; } = "TemplateCQRS";
+    public string Issuer { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Issuer
+    public string Audience { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Audience
     public int ExpiryMinutes { get; set; } = 60;
     public int RefreshExpiryDays { get; set; } = 7;
 }
@@ -38,7 +38,8 @@ public sealed class JwtService : IJwtService
         Guid adminId,
         string username,
         Guid? tenantId,
-        string? hierarchyPath = null
+        string? hierarchyPath = null,
+        bool mustChangePassword = false
     )
     {
         var claims = new List<Claim>
@@ -58,6 +59,12 @@ public sealed class JwtService : IJwtService
             claims.Add(new Claim("hierarchy_path", hierarchyPath));
         }
 
+        // Must-change-password claim — enforced by MustChangePasswordMiddleware
+        if (mustChangePassword)
+        {
+            claims.Add(new Claim("mcp", "true"));
+        }
+
         // NOTE: Roles, permissions, restricted_fields, and permission_scopes
         // are NO LONGER in the JWT token. They are resolved from the
         // IAdminPermissionCache on each request. This keeps the token lean
@@ -66,7 +73,7 @@ public sealed class JwtService : IJwtService
         return GenerateToken(claims);
     }
 
-    public string GenerateUserToken(Guid userId, string username)
+    public string GenerateUserToken(Guid userId, string username, Guid? tenantId = null)
     {
         var claims = new List<Claim>
         {
@@ -74,6 +81,11 @@ public sealed class JwtService : IJwtService
             new(ClaimTypes.Name, username),
             new("admin", "false"),
         };
+
+        if (tenantId.HasValue)
+        {
+            claims.Add(new Claim("tenantId", tenantId.Value.ToString()));
+        }
 
         return GenerateToken(claims);
     }

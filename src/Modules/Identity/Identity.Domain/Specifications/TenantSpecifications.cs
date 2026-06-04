@@ -62,7 +62,7 @@ public sealed class TenantSearchSpec : Specification<Tenant>
 
     public override Expression<Func<Tenant, bool>> ToExpression() =>
         t =>
-            t.Name.ToLower().Contains(_search)
-            || t.Code.ToLower().Contains(_search)
-            || (t.Description != null && t.Description.ToLower().Contains(_search));
+            t.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || t.Code.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || (t.Description != null && t.Description.Contains(_search, StringComparison.OrdinalIgnoreCase));
 }

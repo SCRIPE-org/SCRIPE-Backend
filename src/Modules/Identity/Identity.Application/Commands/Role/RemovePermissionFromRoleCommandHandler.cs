@@ -2,7 +2,7 @@ using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Role;
 /// Handler for RemovePermissionFromRoleCommand
 /// </summary>
 public sealed class RemovePermissionFromRoleCommandHandler
-    : ICommandHandler<RemovePermissionFromRoleCommand>
+    : IRequestHandler<RemovePermissionFromRoleCommand, Result>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;

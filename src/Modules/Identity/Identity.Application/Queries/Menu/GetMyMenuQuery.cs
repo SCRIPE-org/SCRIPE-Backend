@@ -1,10 +1,13 @@
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Menu;
+using Identity.Application.DTOs.Workspace;
+using Core.Application.Common;
 
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Query to get menu items for the current authenticated admin.
-/// Returns filtered menu tree based on admin's permissions and tenant scope.
+/// When WorkspaceKey is null → returns workspace-grouped response (Nexus layout / WorkspaceProvider).
+/// When WorkspaceKey is set → returns only that workspace's menu tree (legacy flat sidebar).
 /// </summary>
-public sealed record GetMyMenuQuery() : IQuery<MyMenuResponse>;
+public sealed record GetMyMenuQuery(string? WorkspaceKey = null) : IQuery<Result<MyMenuResponse>>;

@@ -4,11 +4,12 @@ using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -23,9 +24,9 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class TenantFeaturesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public TenantFeaturesController(IMediator mediator)
+    public TenantFeaturesController(ISender mediator)
     {
         _mediator = mediator;
     }

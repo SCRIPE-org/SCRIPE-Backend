@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Entities;
 
 namespace Identity.Application.Queries.Audit;
@@ -20,7 +20,7 @@ public sealed record GetAuditLogsQuery(
     DateTime? DateFrom = null,
     DateTime? DateTo = null,
     bool? IsSuccess = null
-) : IQuery<PagedResult<AuditLogListResponse>>, IRequireFeature
+) : IQuery<Result<PagedResult<AuditLogListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Audit.Enabled";
 }
@@ -28,7 +28,7 @@ public sealed record GetAuditLogsQuery(
 /// <summary>
 /// Get a single audit log entry with full detail (old/new values).
 /// </summary>
-public sealed record GetAuditLogDetailQuery(Guid Id) : IQuery<AuditLogDetailResponse>;
+public sealed record GetAuditLogDetailQuery(Guid Id) : IQuery<Result<AuditLogDetailResponse>>;
 
 /// <summary>
 /// Export audit logs in multiple formats (csv, excel, pdf) with analytics.
@@ -45,7 +45,7 @@ public sealed record ExportAuditLogsQuery(
     DateTime? DateFrom = null,
     DateTime? DateTo = null,
     bool? IsSuccess = null
-) : IQuery<ExportResult>, IRequireFeature
+) : IQuery<Result<ExportResult>>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Audit.Export.Enabled";
 }

@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.RecycleBin;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -10,14 +10,14 @@ namespace Identity.Application.Queries.RecycleBin;
 /// <summary>
 /// Query to get all soft-deleted items in the recycle bin
 /// </summary>
-public sealed record GetDeletedItemsQuery : IQuery<DeletedItemsResponse>;
+public sealed record GetDeletedItemsQuery : ICommand<DeletedItemsResponse>;
 
 /// <summary>
 /// Handler for GetDeletedItemsQuery
 /// Returns all soft-deleted Tenants, Admins, Users, and Roles
 /// </summary>
 public sealed class GetDeletedItemsQueryHandler
-    : IQueryHandler<GetDeletedItemsQuery, DeletedItemsResponse>
+    : IRequestHandler<GetDeletedItemsQuery, Result<DeletedItemsResponse>>
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;

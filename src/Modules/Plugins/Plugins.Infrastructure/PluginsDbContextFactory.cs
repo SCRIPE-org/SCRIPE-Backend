@@ -1,0 +1,116 @@
+using Core.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.Configuration;
+using Plugins.Infrastructure.Persistence;
+
+namespace Plugins.Infrastructure;
+
+/// <summary>
+/// Base design-time factory for creating Plugins DbContext instances during EF Core
+/// migration scaffolding. Resolves connection strings from appsettings.json.
+/// </summary>
+/// <typeparam name="TContext">The provider-specific DbContext type.</typeparam>
+public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
+{
+    protected abstract string ProviderName { get; }
+
+    public TContext CreateDbContext(string[] args)
+    {
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(FindHostDirectory())
+            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.Development.json", optional: true)
+            .Build();
+
+        var databaseOptions = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(databaseOptions);
+
+        if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
+            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+
+        var connectionString = databaseOptions.GetConnectionString("Plugins");
+
+        var resolvedOptions = new DatabaseOptions
+        {
+            Provider = ProviderName,
+            ConnectionString = connectionString,
+            Schema = databaseOptions.GetSchema("Plugins"),
+            EnableRetryOnFailure = databaseOptions.EnableRetryOnFailure,
+            MaxRetryCount = databaseOptions.MaxRetryCount,
+            CommandTimeout = databaseOptions.CommandTimeout,
+        };
+
+        var optionsBuilder = new DbContextOptionsBuilder<TContext>();
+        ConfigureOptions(optionsBuilder, connectionString);
+
+        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions, null)!;
+    }
+
+    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString);
+
+    private static string FindHostDirectory()
+    {
+        var current = Directory.GetCurrentDirectory();
+
+        if (File.Exists(Path.Combine(current, "appsettings.json")))
+            return current;
+
+        var candidates = new[]
+        {
+            Path.Combine(current, "src", "Host", "API"),
+            Path.Combine(current, "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "Host", "API"),
+            Path.Combine(current, "..", "..", "..", "Host", "API"),
+        };
+
+        foreach (var candidate in candidates)
+        {
+            var fullPath = Path.GetFullPath(candidate);
+            if (File.Exists(Path.Combine(fullPath, "appsettings.json")))
+                return fullPath;
+        }
+
+        return current;
+    }
+}
+
+/// <summary>Design-time factory for SQL Server Plugins migrations.</summary>
+public class SqlServerPluginsDbContextFactory : BasePluginsDbContextFactory<SqlServerPluginsDbContext>
+{
+    protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
+
+    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    {
+        optionsBuilder.UseSqlServer(connectionString, o =>
+            o.MigrationsAssembly(typeof(SqlServerPluginsDbContext).Assembly.GetName().Name));
+    }
+}
+
+/// <summary>Design-time factory for Oracle Plugins migrations.</summary>
+public class OraclePluginsDbContextFactory : BasePluginsDbContextFactory<OraclePluginsDbContext>
+{
+    protected override string ProviderName => DatabaseProvider.Oracle.ToString();
+
+    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    {
+        optionsBuilder.UseOracle(connectionString, o =>
+        {
+            o.MigrationsAssembly(typeof(OraclePluginsDbContext).Assembly.GetName().Name);
+            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+        });
+    }
+}
+
+/// <summary>Design-time factory for PostgreSQL Plugins migrations.</summary>
+public class PostgreSqlPluginsDbContextFactory : BasePluginsDbContextFactory<PostgreSqlPluginsDbContext>
+{
+    protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
+
+    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    {
+        optionsBuilder.UseNpgsql(connectionString, o =>
+            o.MigrationsAssembly(typeof(PostgreSqlPluginsDbContext).Assembly.GetName().Name));
+    }
+}

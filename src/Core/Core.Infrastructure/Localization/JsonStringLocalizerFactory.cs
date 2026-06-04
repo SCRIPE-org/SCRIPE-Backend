@@ -50,7 +50,7 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
 
     /// <summary>
     /// Create a localizer for the "shared" resources (Core.Application/Resources/shared/).
-    /// Used by NexoraLocalizer for common keys like "validation.required", "entity.notFound".
+    /// Used by ScripeLocalizer for common keys like "validation.required", "entity.notFound".
     /// </summary>
     public IStringLocalizer CreateSharedLocalizer()
     {

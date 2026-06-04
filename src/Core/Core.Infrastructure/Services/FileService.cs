@@ -3,9 +3,10 @@ using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Configuration;
+
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -33,7 +34,7 @@ public sealed class FileService : IFileService
         {
             ["image"] = new FileSettings
             {
-                StoragePath = "uploads/images",
+                StoragePath = "FileHost/images",
                 RequestPath = "/api/files/images",
                 AllowedExtensions = ["jpg", "jpeg", "png", "gif", "webp"],
                 MaxFileSizeMb = 10,
@@ -58,21 +59,21 @@ public sealed class FileService : IFileService
                 },
             ["video"] = new FileSettings
             {
-                StoragePath = "uploads/videos",
+                StoragePath = "FileHost/videos",
                 RequestPath = "/api/files/videos",
                 AllowedExtensions = ["mp4", "webm", "mov", "avi"],
                 MaxFileSizeMb = 10240, // 10GB
             },
             ["pdf"] = new FileSettings
             {
-                StoragePath = "uploads/pdfs",
+                StoragePath = "FileHost/pdfs",
                 RequestPath = "/api/files/pdfs",
                 AllowedExtensions = ["pdf"],
                 MaxFileSizeMb = 100,
             },
             ["document"] = new FileSettings
             {
-                StoragePath = "uploads/documents",
+                StoragePath = "FileHost/documents",
                 RequestPath = "/api/files/documents",
                 AllowedExtensions = ["pdf", "doc", "docx", "xls", "xlsx", "pptx"],
                 MaxFileSizeMb = 100,
@@ -184,7 +185,7 @@ public sealed class FileService : IFileService
         // Remove URL prefix if present
         foreach (var settings in _schemeSettings.Values)
         {
-            if (relativePath.StartsWith(settings.RequestPath ?? ""))
+            if (relativePath.StartsWith(settings.RequestPath ?? "", StringComparison.Ordinal))
             {
                 relativePath = relativePath.Replace(settings.RequestPath!, settings.StoragePath!);
                 break;

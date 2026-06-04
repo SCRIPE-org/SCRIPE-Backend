@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
 
 public sealed class BulkUpdateUsersStatusCommandHandler
-    : ICommandHandler<BulkUpdateUsersStatusCommand, int>
+    : IRequestHandler<BulkUpdateUsersStatusCommand, Result<int>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IAdminRepository _adminRepository;

@@ -1,7 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 
+using Core.Application.Common;
 namespace Identity.Application.Queries.Dashboard;
 
 /// <summary>
@@ -12,7 +13,7 @@ public sealed record ExportDashboardOverviewQuery(
     string Format = "csv",
     DateTime? DateFrom = null,
     DateTime? DateTo = null
-) : IQuery<ExportResult>, IRequireFeature
+) : IQuery<Result<ExportResult>>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Dashboard.ExportReports.Enabled";
 }
@@ -24,7 +25,7 @@ public sealed record ExportDashboardAnalyticsQuery(
     string Format = "csv",
     DateTime? DateFrom = null,
     DateTime? DateTo = null
-) : IQuery<ExportResult>, IRequireFeature
+) : IQuery<Result<ExportResult>>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Dashboard.ExportReports.Enabled";
 }
@@ -36,7 +37,7 @@ public sealed record ExportDashboardSecurityQuery(
     string Format = "csv",
     DateTime? DateFrom = null,
     DateTime? DateTo = null
-) : IQuery<ExportResult>, IRequireFeature
+) : IQuery<Result<ExportResult>>, IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Dashboard.ExportReports.Enabled";
 }

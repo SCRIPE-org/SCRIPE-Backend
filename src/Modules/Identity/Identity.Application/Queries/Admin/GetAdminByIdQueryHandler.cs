@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Admin;
 /// <summary>
 /// Handler for get admin by ID query
 /// </summary>
-public sealed class GetAdminByIdQueryHandler : IQueryHandler<GetAdminByIdQuery, AdminResponse>
+public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery, Result<AdminResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -68,7 +68,7 @@ public sealed class GetAdminByIdQueryHandler : IQueryHandler<GetAdminByIdQuery, 
             // Case: Target Admin has a Tenant
             if (
                 admin.AdminRoles.Any(ar =>
-                    ar.TenantId.HasValue && !accessibleTenantIds.Contains(ar.TenantId.Value)
+                    ar.TenantId.HasValue && !accessibleTenantIds.Contains(ar.TenantId.GetValueOrDefault())
                 )
             )
             {
@@ -84,7 +84,7 @@ public sealed class GetAdminByIdQueryHandler : IQueryHandler<GetAdminByIdQuery, 
 
                 var adminTenantIds = admin
                     .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                    .Select(ar => ar.TenantId.Value)
+                    .Select(ar => ar.TenantId.GetValueOrDefault())
                     .ToList();
 
                 // If admin has no tenant roles (Global only) AND I am restricted -> Hidden

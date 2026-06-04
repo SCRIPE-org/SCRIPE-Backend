@@ -88,7 +88,7 @@ public class EditionPromotion : AuditableEntity<Guid>
     public bool FirstTimeOnly { get; set; }
 
     /// <summary>Whether this promotion is currently active.</summary>
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 
     // ── Navigation ──
     public Edition Edition { get; set; } = null!;

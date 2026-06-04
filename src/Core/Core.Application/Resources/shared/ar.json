@@ -21,7 +21,10 @@
             "requireLowercase": "يجب أن يحتوي على حرف صغير واحد على الأقل",
             "requireNumber": "يجب أن يحتوي على رقم واحد على الأقل",
             "atLeastOneRole": "يجب تعيين دور واحد على الأقل",
-            "atLeastOneRoleOrGroup": "يجب تعيين كل مسؤول إلى دور واحد أو مجموعة مستخدمين واحدة على الأقل."
+            "atLeastOneRoleOrGroup": "يجب تعيين كل مسؤول إلى دور واحد أو مجموعة مستخدمين واحدة على الأقل.",
+            "positiveNumber": "{field} يجب أن يكون رقمًا موجبًا",
+            "freePlanMustHaveZeroPrice": "الخطة المجانية يجب أن يكون سعرها صفرًا",
+            "invalidEnum": "قيمة غير صالحة لـ {field}"
       },
       "entity": {
             "notFound": "{entity} غير موجود",
@@ -39,6 +42,8 @@
             "invalidCredentials": "اسم المستخدم أو كلمة المرور غير صحيحة",
             "accountLocked": "الحساب مقفل بسبب تجاوز عدد محاولات الدخول الخاطئة. يرجى المحاولة بعد {minutes} دقائق",
             "accountDeactivated": "الحساب معطل",
+            "accountNotActivated": "لم يتم تفعيل حسابك بعد. يرجى التحقق من بريدك الإلكتروني للحصول على رابط الإعداد أو التواصل مع المسؤول",
+            "platformAdministration": "إدارة المنصة",
             "unauthorized": "ليس لديك صلاحية للوصول إلى هذا المورد",
             "notAuthenticated": "المصادقة مطلوبة للوصول إلى هذا المورد",
             "tokenExpired": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى",
@@ -47,6 +52,7 @@
             "loginSuccess": "تم تسجيل الدخول بنجاح",
             "logoutSuccess": "تم تسجيل الخروج بنجاح",
             "tokenRefreshed": "تم تحديث الرمز بنجاح",
+            "setupEmailResent": "تم إعادة إرسال بريد إعداد الحساب. يرجى التحقق من صندوق الوارد",
             "tenantSuspended": "تم تعليق اشتراك مؤسستك. يرجى التواصل مع مزود الخدمة",
             "tenantCanceled": "تم إلغاء اشتراك مؤسستك. يلزم اشتراك جديد للوصول إلى النظام"
       },
@@ -92,7 +98,12 @@
             "permissionModifyDenied": "ليس لديك صلاحية لتعديل هذا المستأجر",
             "cannotDeleteWithDescendants": "لا يمكن حذف المستأجر مع وجود {count} فرع(فروع). عيّن CascadeChildren=true لحذف التسلسل الهرمي بالكامل",
             "cascadeDeletePermissionRequired": "ليس لديك صلاحية حذف التسلسلات الهرمية للمستأجرين",
-            "logoUploadFailed": "فشل في رفع شعار المستأجر"
+            "logoUploadFailed": "فشل في رفع شعار المستأجر",
+            "settingsVersionConflict": "الإصدار المتوقع {expected} ولكن الحالي هو {current}. ربما قام مسؤول آخر بنشر التغييرات",
+            "noDraftToPublish": "لا توجد تغييرات مسودة للنشر",
+            "versionNotFound": "لم يتم العثور على سجل تدقيق للإصدار {version}",
+            "auditLogTenantScoped": "سجل التدقيق مرتبط بالمستأجر",
+            "safeModeToggled": "تم {status} وضع الأمان للمستأجر"
       },
       "file": {
             "typeNotAllowed": "نوع الملف '{extension}' غير مسموح به. الأنواع المسموحة: {allowed}",
@@ -153,7 +164,11 @@
             "auditLog": "سجل المراقبة",
             "setting": "الإعداد",
             "notification": "الإشعار",
-            "userGroup": "مجموعة المستخدمين"
+            "userGroup": "مجموعة المستخدمين",
+            "identityProvider": "موفر الهوية",
+            "oauthApplication": "تطبيق OAuth",
+            "subscription": "الاشتراك",
+            "domain": "النطاق"
       },
       "fields": {
             "username": "اسم المستخدم",
@@ -188,7 +203,13 @@
             "recipientEmail": "البريد الإلكتروني للمستلم",
             "recipientType": "نوع المستلم",
             "subject": "الموضوع",
-            "body": "المحتوى"
+            "body": "المحتوى",
+            "tenantId": "معرّف المستأجر",
+            "price": "السعر",
+            "currency": "العملة",
+            "billingCycle": "دورة الفوترة",
+            "maxUsers": "الحد الأقصى للمستخدمين",
+            "trialDays": "أيام الفترة التجريبية"
       },
       "plural": {
             "items": {
@@ -244,7 +265,8 @@
             "insufficientPermissions": "صلاحيات غير كافية لإنشاء أدوار عامة",
             "permissionEscalation": "لا يمكن تعيين الصلاحية '{permission}' التي لا تملكها",
             "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر",
-            "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف"
+            "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف",
+            "protectedRoleExclusive": "دور SYSTEM_SUPER_ADMIN يمكن تعيينه فقط لمدير النظام المحمي"
       },
       "admin": {
             "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
@@ -252,6 +274,21 @@
       },
       "userGroup": {
             "tenantRequired": "يجب أن تنتمي إلى مستأجر لتنفيذ هذه العملية"
+      },
+      "identityProvider": {
+            "slugAlreadyExists": "يوجد موفر هوية بهذا المعرّف بالفعل",
+            "authorityNotConfigured": "رابط السلطة غير مكوّن",
+            "connectionSuccess": "الاتصال ناجح",
+            "connectionFailed": "فشل الاتصال: HTTP {statusCode}",
+            "connectionError": "فشل الاتصال: {error}"
+      },
+      "oauthApplication": {
+            "publicClientNoSecret": "العملاء العامّون لا يملكون سر عميل",
+            "secretRegenerated": "تم تجديد سر العميل. احفظه بأمان — لن يتم عرضه مرة أخرى"
+      },
+      "sso": {
+            "noLinkedAccount": "لا يوجد حساب مرتبط بهذه الهوية الخارجية. يرجى ربط حسابك أولاً من إعدادات الملف الشخصي",
+            "invalidExternalLogin": "سجل تسجيل دخول خارجي غير صالح"
       },
       "menu": {
             "slugAlreadyExists": "عنصر القائمة بالمعرف '{slug}' موجود بالفعل",
@@ -291,5 +328,29 @@
             "cannotAssignRetired": "لا يمكن تعيين إصدار متقاعد",
             "downgradeOverflow": "لا يمكن تخفيض الاشتراك: الموارد الحالية تتجاوز حدود الإصدار المستهدف ({details}). قلل الموارد قبل التخفيض",
             "downgradeImpactWarning": "سيؤدي التخفيض إلى تقييد الموارد التالية: {details}"
+      },
+      "domain": {
+            "customDomainsNotEnabled": "النطاقات المخصصة غير مفعلة لباقة هذا المستأجر",
+            "invalidFormat": "صيغة النطاق غير صحيحة. يجب أن يكون اسم مضيف صالح (مثال: app.acme.com)",
+            "reservedPrefix": "بادئة النطاق الفرعي '{prefix}' محجوزة",
+            "alreadyInUse": "النطاق '{domain}' مُستخدم بالفعل",
+            "quotaExceeded": "تم تجاوز حصة النطاقات المخصصة. الحد الأقصى: {max}",
+            "cannotRemoveAuto": "لا يمكن إزالة النطاقات المُنشأة تلقائياً",
+            "onlyVerifiedPrimary": "فقط النطاقات المُتحقق منها يمكن تعيينها كنطاق رئيسي",
+            "tenantSuspended": "تم تعليق اشتراك هذا المستأجر",
+            "tenantDeleted": "تم حذف هذا المستأجر",
+            "noDomainsConfigured": "لا توجد نطاقات مُكوّنة لهذا المستأجر"
+      },
+      "stripeConnect": {
+            "invalidTenantId": "معرّف المستأجر غير صالح.",
+            "alreadyOnboarded": "هذا المستأجر لديه بالفعل حساب Stripe Connect مكتمل الإعداد.",
+            "accountNotFound": "حساب Stripe Connect غير موجود لهذا المستأجر.",
+            "apiError": "حدث خطأ في خدمة الدفع. يرجى المحاولة لاحقًا أو التواصل مع الدعم.",
+            "accountInvalid": "تكوين حساب Stripe غير صالح. يرجى التواصل مع الدعم.",
+            "platformNotConnected": "المنصة غير مفعّلة لـ Connect. يرجى التواصل مع المسؤول.",
+            "notFullyOnboarded": "حساب Connect لم يكتمل إعداده بعد.",
+            "commissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0.00 و 1.00.",
+            "globalCommissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0% و 50%.",
+            "invalidWebhookSignature": "توقيع Webhook غير صالح."
       }
 }

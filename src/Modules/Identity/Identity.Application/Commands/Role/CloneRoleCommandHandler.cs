@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
 
-public sealed class CloneRoleCommandHandler : ICommandHandler<CloneRoleCommand, Guid>
+public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, Result<Guid>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentUser _currentUser;
@@ -43,11 +43,11 @@ public sealed class CloneRoleCommandHandler : ICommandHandler<CloneRoleCommand, 
         var clonerPermissions = _currentUser.Permissions.ToHashSet(
             StringComparer.OrdinalIgnoreCase
         );
-        var isSuperAdmin = _currentUser.IsSuperAdmin;
+        var isSystemProtected = _currentUser.IsSystemProtectedAdmin;
 
         var sourcePermissionIds = sourceRole
             .RolePermissions.Where(rp =>
-                isSuperAdmin
+                isSystemProtected
                 || clonerPermissions.Contains($"{rp.Permission?.Resource}.{rp.Permission?.Action}")
             )
             .Select(rp => rp.PermissionId)

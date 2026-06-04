@@ -1,0 +1,23 @@
+using Compliance.Domain.Entities;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Compliance.Domain.Interfaces;
+
+namespace Compliance.Application.Commands.Retention;
+
+public class DeleteRetentionPolicyCommandHandler(IComplianceUnitOfWork unitOfWork, IRetentionPolicyRepository repository) : IRequestHandler<DeleteRetentionPolicyCommand, Result>
+{
+    public async Task<Result> Handle(DeleteRetentionPolicyCommand request, CancellationToken cancellationToken)
+    {
+
+        var policy = await repository.GetByIdAsync(request.PolicyId, cancellationToken);
+
+        if (policy == null || policy.TenantId != request.TenantId)
+            return Error.NotFound("NotFound", "Retention policy not found");
+
+        repository.Delete(policy);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

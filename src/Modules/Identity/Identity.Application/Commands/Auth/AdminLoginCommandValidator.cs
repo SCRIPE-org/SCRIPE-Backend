@@ -7,7 +7,7 @@ public sealed class AdminLoginCommandValidator : AbstractValidator<AdminLoginCom
 {
     public AdminLoginCommandValidator(ILocalizer l)
     {
-        RuleFor(x => x.Username)
+        RuleFor(x => x.Identifier)
             .NotEmpty()
             .WithMessage(l["validation.required", new { field = l["fields.username"] }])
             .MaximumLength(100);

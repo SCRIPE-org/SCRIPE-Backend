@@ -71,4 +71,5 @@ public class Tenant : AuditableEntity<Guid>
     public virtual ICollection<TenantPermission> TenantPermissions { get; set; } = [];
     public virtual ICollection<UserGroup> UserGroups { get; set; } = [];
     public virtual TenantSettings? Settings { get; set; }
+    public virtual ICollection<TenantDomain> Domains { get; set; } = [];
 }

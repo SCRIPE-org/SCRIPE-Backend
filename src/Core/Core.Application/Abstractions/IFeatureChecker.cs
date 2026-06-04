@@ -30,4 +30,13 @@ public interface IFeatureChecker
     /// <param name="featureName">Feature name (e.g. "Identity.MaxAdminsPerTenant")</param>
     /// <param name="ct">Cancellation token</param>
     Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get the tier level of a tenant's active edition.
+    /// Used for hierarchical theme/feature gating (higher tiers inherit lower tier access).
+    /// Returns 0 (free tier) if Entitlements module is not deployed or tenant has no subscription.
+    /// </summary>
+    /// <param name="tenantId">The tenant to resolve tier level for</param>
+    /// <param name="ct">Cancellation token</param>
+    Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default);
 }

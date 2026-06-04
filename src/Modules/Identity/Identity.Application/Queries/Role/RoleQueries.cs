@@ -1,6 +1,6 @@
 using Core.Application.Caching;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 
@@ -15,24 +15,24 @@ public sealed record GetRolesQuery(
     string? Search = null,
     string? TenantId = null,
     bool Strict = false
-) : IQuery<PagedResult<RoleListItemResponse>>;
+) : IQuery<Result<PagedResult<RoleListItemResponse>>>;
 
 /// <summary>
 /// Get roles belonging to the current user's tenant (paginated — NOT cached)
 /// </summary>
 public sealed record GetMyTenantRolesQuery(int Page = 1, int PageSize = 20, string? Search = null)
-    : IQuery<PagedResult<RoleListItemResponse>>;
+    : IQuery<Result<PagedResult<RoleListItemResponse>>>;
 
 /// <summary>
 /// Get available permissions that can be assigned to roles in current user's tenant
 /// </summary>
 public sealed record GetMyTenantAvailablePermissionsQuery(string? Category = null)
-    : IQuery<List<PermissionResponse>>;
+    : IQuery<Result<List<PermissionResponse>>>;
 
 /// <summary>
 /// Get role by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetRoleByIdQuery(string Id) : IQuery<RoleResponse>, ICacheable
+public sealed record GetRoleByIdQuery(string Id) : IQuery<Result<RoleResponse>>, ICacheable
 {
     public string CacheKey => $"Roles:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
@@ -42,9 +42,18 @@ public sealed record GetRoleByIdQuery(string Id) : IQuery<RoleResponse>, ICachea
 /// Get role's permissions — cached for 10 minutes
 /// </summary>
 public sealed record GetRolePermissionsQuery(string RoleId)
-    : IQuery<List<RolePermissionResponse>>,
+    : IQuery<Result<List<RolePermissionResponse>>>,
         ICacheable
 {
     public string CacheKey => $"Roles:permissions:{RoleId}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }
+
+/// <summary>
+/// Get available permissions for the current user's tenant, grouped by Module → Category.
+/// Super admin receives full catalog; tenant admin receives tenant's permission pool.
+/// Used by the Role Detail page — no client-side grouping needed.
+/// </summary>
+public sealed record GetMyTenantAvailablePermissionsGroupedQuery(string? Search = null)
+    : IQuery<Result<List<PermissionModuleGroup>>>;
+

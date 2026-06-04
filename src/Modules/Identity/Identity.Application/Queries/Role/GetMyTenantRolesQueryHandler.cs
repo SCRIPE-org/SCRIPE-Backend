@@ -1,7 +1,7 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Role;
 /// - Else: returns roles where TenantId == currentUser.TenantId
 /// </summary>
 public sealed class GetMyTenantRolesQueryHandler
-    : IQueryHandler<GetMyTenantRolesQuery, PagedResult<RoleListItemResponse>>
+    : IRequestHandler<GetMyTenantRolesQuery, Result<PagedResult<RoleListItemResponse>>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentUser _currentUser;
@@ -46,8 +46,8 @@ public sealed class GetMyTenantRolesQueryHandler
             tenantId, // Pass exact tenant ID (null for super admins)
             request.Search,
             null, // No accessibleTenantIds - strict match only
-            ct,
-            strictTenantFilter: true // STRICT: exactly match tenantId including null
+            true,
+            ct
         );
 
         var dtos = _mapper.Map<List<RoleListItemResponse>>(items);

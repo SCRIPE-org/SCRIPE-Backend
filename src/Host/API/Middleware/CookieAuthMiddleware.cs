@@ -18,7 +18,7 @@ public class CookieAuthOptions
     /// <summary>
     /// Cookie name for the refresh token
     /// </summary>
-    public string CookieName { get; set; } = "nexora_refresh_token";
+    public string CookieName { get; set; } = "scr_refresh_token"; // Overridden at runtime via BrandingSettings.RefreshTokenCookie
 
     /// <summary>
     /// Cookie max age (should match refresh token expiry)
@@ -138,7 +138,8 @@ public class CookieAuthMiddleware
             try
             {
                 var responseBody = await new StreamReader(memoryStream).ReadToEndAsync();
-                var doc = JsonDocument.Parse(responseBody);
+
+                using var doc = JsonDocument.Parse(responseBody);
                 var root = doc.RootElement;
 
                 if (
@@ -153,9 +154,14 @@ public class CookieAuthMiddleware
                         // Set httpOnly cookie with refresh token
                         SetRefreshTokenCookie(context, refreshToken);
 
-                        // Strip refreshToken from response body
-                        var modifiedResponse = StripRefreshToken(root);
-                        var modifiedBytes = JsonSerializer.SerializeToUtf8Bytes(modifiedResponse);
+                        // Surgically remove refreshToken using mutable JSON DOM.
+                        // This preserves all serializer settings (camelCase, nulls, etc.)
+                        // and avoids the double-encoding bug that manual Dictionary
+                        // reconstruction caused with nested objects like userProfile.
+                        var node = System.Text.Json.Nodes.JsonNode.Parse(responseBody)!.AsObject();
+                        node.Remove("refreshToken");
+                        node.Remove("RefreshToken");
+                        var modifiedBytes = JsonSerializer.SerializeToUtf8Bytes(node);
 
                         context.Response.ContentLength = modifiedBytes.Length;
                         await originalBodyStream.WriteAsync(modifiedBytes);
@@ -243,6 +249,10 @@ public class CookieAuthMiddleware
 
     private void ClearRefreshTokenCookie(HttpContext context)
     {
+        // Guard: if the response has already started (e.g., CSRF middleware wrote a 403),
+        // we cannot modify headers/cookies anymore.
+        if (context.Response.HasStarted) return;
+
         context.Response.Cookies.Delete(
             _options.CookieName,
             new CookieOptions
@@ -295,29 +305,6 @@ public class CookieAuthMiddleware
         {
             context.Request.Body.Position = 0;
         }
-    }
-
-    private static Dictionary<string, object?> StripRefreshToken(JsonElement root)
-    {
-        var result = new Dictionary<string, object?>();
-
-        foreach (var prop in root.EnumerateObject())
-        {
-            if (prop.Name.Equals("refreshToken", StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            result[prop.Name] = prop.Value.ValueKind switch
-            {
-                JsonValueKind.String => prop.Value.GetString(),
-                JsonValueKind.Number => prop.Value.GetDecimal(),
-                JsonValueKind.True => true,
-                JsonValueKind.False => false,
-                JsonValueKind.Null => null,
-                _ => prop.Value.GetRawText(),
-            };
-        }
-
-        return result;
     }
 }
 

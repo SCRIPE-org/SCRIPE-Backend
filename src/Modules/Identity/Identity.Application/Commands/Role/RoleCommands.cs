@@ -1,5 +1,7 @@
+using Core.Application.Abstractions;
 using Core.Application.Caching;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Role;
 
@@ -13,9 +15,10 @@ public sealed record UpdateRoleCommand(
     string? DescriptionEn,
     string? DescriptionAr,
     int Priority
-) : ICommand, IInvalidatesCache
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Roles:"];
+    public string WebhookEventType => "role.updated";
 }
 
 /// <summary>
@@ -25,9 +28,11 @@ public sealed record UpdateRoleCommand(
 /// <param name="FallbackRoleId">Optional encrypted role ID to transfer admins to before deletion</param>
 public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Roles:"];
+    public string WebhookEventType => "role.deleted";
 }
 
 /// <summary>

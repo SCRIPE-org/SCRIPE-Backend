@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -30,12 +31,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     )
     {
         return await AsQueryable()
-            .Where(o =>
-                o.Email == email
-                && o.Purpose == purpose
-                && !o.IsUsed
-                && o.ExpiresAt > DateTime.UtcNow
-            )
+            .Where(new OtpValidByEmailSpec(email, purpose))
             .OrderByDescending(o => o.ExpiresAt)
             .FirstOrDefaultAsync(ct);
     }
@@ -56,7 +52,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     public async Task InvalidateAllAsync(string email, int purpose, CancellationToken ct = default)
     {
         var codes = await AsQueryable()
-            .Where(o => o.Email == email && o.Purpose == purpose && !o.IsUsed)
+            .Where(new OtpUnusedByEmailSpec(email, purpose))
             .ToListAsync(ct);
 
         foreach (var code in codes)
@@ -67,7 +63,9 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 
     public async Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
-        var codes = await AsQueryable().Where(o => o.UserId == userId && !o.IsUsed).ToListAsync(ct);
+        var codes = await AsQueryable()
+            .Where(new OtpUnusedByUserSpec(userId))
+            .ToListAsync(ct);
 
         foreach (var code in codes)
         {
@@ -78,7 +76,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     public async Task InvalidateAllForAdminAsync(Guid adminId, CancellationToken ct = default)
     {
         var codes = await AsQueryable()
-            .Where(o => o.AdminId == adminId && !o.IsUsed)
+            .Where(new OtpUnusedByAdminSpec(adminId))
             .ToListAsync(ct);
 
         foreach (var code in codes)
@@ -90,7 +88,9 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
         var cutoff = DateTime.UtcNow.AddDays(-7);
-        var expired = await AsQueryable().Where(o => o.ExpiresAt < cutoff).ToListAsync(ct);
+        var expired = await AsQueryable()
+            .Where(new OtpExpiredBeforeSpec(cutoff))
+            .ToListAsync(ct);
 
         DeleteRange(expired);
     }

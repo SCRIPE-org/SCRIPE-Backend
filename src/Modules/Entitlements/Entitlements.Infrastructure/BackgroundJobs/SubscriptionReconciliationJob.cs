@@ -6,7 +6,8 @@ using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using MediatR;
+
+using AstraFlow.Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -65,6 +66,16 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 scope.ServiceProvider.GetRequiredService<IQuotaCounterProvisioner>();
             var hierarchyService =
                 scope.ServiceProvider.GetRequiredService<ITenantHierarchyService>();
+            var overrideRepo =
+                scope.ServiceProvider.GetRequiredService<IFeatureOverrideRepository>();
+            var pricingService =
+                scope.ServiceProvider.GetRequiredService<ISubscriptionPricingService>();
+            var dbContext =
+                scope.ServiceProvider.GetRequiredService<Persistence.EntitlementsDbContext>();
+            var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+            var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
+            var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
+            var dunningRepo = scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
 
             // Find all trialing subscriptions that have passed their trial end date
             var trialingSubscriptions = await subscriptionRepo.GetExpiredSubscriptionsAsync(
@@ -74,20 +85,64 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
             foreach (var sub in trialingSubscriptions)
             {
-                if (sub.GracePeriodEndsAt.HasValue && sub.GracePeriodEndsAt.Value > now)
+                try
                 {
-                    // Trial ended but grace period still active — mark as grace period
-                    graceStarted++;
-                    _logger.LogDebug(
-                        "Subscription {SubId} for tenant {TenantId}: trial ended, grace period until {GraceEnd}",
-                        sub.Id,
-                        sub.TenantId,
-                        sub.GracePeriodEndsAt
-                    );
+                    if (sub.GracePeriodEndsAt.HasValue && sub.GracePeriodEndsAt.Value > now)
+                    {
+                        // Trial ended but grace period still active — mark as grace period
+                        graceStarted++;
+                        _logger.LogDebug(
+                            "Subscription {SubId} for tenant {TenantId}: trial ended, grace period until {GraceEnd}",
+                            sub.Id,
+                            sub.TenantId,
+                            sub.GracePeriodEndsAt
+                        );
+                    }
+                    else
+                    {
+                        // Trial and grace period both expired → try fallback or expire
+                        var wasDowngraded = await TryFallbackOrExpireAsync(
+                            sub,
+                            now,
+                            subscriptionRepo,
+                            editionRepo,
+                            featureCache,
+                            publisher,
+                            featureChecker,
+                            resourceCountProvider,
+                            quotaProvisioner,
+                            hierarchyService,
+                            overrideRepo,
+                            pricingService,
+                            dbContext,
+                            emailSender,
+                            contactResolver,
+                            urlResolver,
+                            dunningRepo,
+                            ct
+                        );
+
+                        if (wasDowngraded)
+                            downgraded++;
+                        else
+                            expired++;
+                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    // Trial and grace period both expired → try fallback or expire
+                    // ARCH-03: Per-subscription isolation — log and continue to next
+                    _logger.LogError(ex,
+                        "Reconciliation failed for subscription {SubId} (Tenant: {TenantId}). Skipping.",
+                        sub.Id, sub.TenantId);
+                }
+            }
+
+            // Also check for expired grace periods on subscriptions still active
+            var graceExpired = await subscriptionRepo.GetExpiredGracePeriodsAsync(now, ct);
+            foreach (var sub in graceExpired)
+            {
+                try
+                {
                     var wasDowngraded = await TryFallbackOrExpireAsync(
                         sub,
                         now,
@@ -99,6 +154,13 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                         resourceCountProvider,
                         quotaProvisioner,
                         hierarchyService,
+                        overrideRepo,
+                        pricingService,
+                        dbContext,
+                        emailSender,
+                        contactResolver,
+                        urlResolver,
+                        dunningRepo,
                         ct
                     );
 
@@ -107,37 +169,18 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     else
                         expired++;
                 }
-            }
-
-            // Also check for expired grace periods on subscriptions still active
-            var graceExpired = await subscriptionRepo.GetExpiredGracePeriodsAsync(now, ct);
-            foreach (var sub in graceExpired)
-            {
-                var wasDowngraded = await TryFallbackOrExpireAsync(
-                    sub,
-                    now,
-                    subscriptionRepo,
-                    editionRepo,
-                    featureCache,
-                    publisher,
-                    featureChecker,
-                    resourceCountProvider,
-                    quotaProvisioner,
-                    hierarchyService,
-                    ct
-                );
-
-                if (wasDowngraded)
-                    downgraded++;
-                else
-                    expired++;
+                catch (Exception ex)
+                {
+                    // ARCH-03: Per-subscription isolation — log and continue to next
+                    _logger.LogError(ex,
+                        "Reconciliation failed for grace-expired subscription {SubId} (Tenant: {TenantId}). Skipping.",
+                        sub.Id, sub.TenantId);
+                }
             }
 
             // Save all changes
             if (expired > 0 || graceStarted > 0 || downgraded > 0)
             {
-                var dbContext =
-                    scope.ServiceProvider.GetRequiredService<Persistence.EntitlementsDbContext>();
                 await dbContext.SaveChangesAsync(ct);
             }
 
@@ -170,6 +213,13 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         ITenantResourceCountProvider? resourceCountProvider,
         IQuotaCounterProvisioner quotaProvisioner,
         ITenantHierarchyService hierarchyService,
+        IFeatureOverrideRepository overrideRepo,
+        ISubscriptionPricingService pricingService,
+        Persistence.EntitlementsDbContext dbContext,
+        IEmailSender emailSender,
+        ITenantAdminEmailResolver contactResolver,
+        ITenantUrlResolver urlResolver,
+        IDunningNotificationRepository dunningRepo,
         CancellationToken ct
     )
     {
@@ -184,8 +234,26 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             if (fallbackEdition != null && !fallbackEdition.IsDeleted && !fallbackEdition.IsRetired)
             {
                 // Cancel current subscription
+                // A6: Save original EndDate BEFORE mutation for downgrade tracking
+                var originalEndDate = sub.EndDate;
                 sub.Status = SubscriptionStatus.Expired;
+                sub.IsActive = false; // G2: mark inactive on expiry
                 sub.EndDate = now;
+
+                // Soft-delete overrides — they belong to the old edition
+                await overrideRepo.SoftDeleteByTenantAsync(sub.TenantId, ct);
+
+                // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
+                await dbContext.SaveChangesAsync(ct);
+
+                // Calculate pricing for fallback edition
+                var fallbackPricing = await pricingService.CalculateAsync(
+                    fallbackEdition.Id,
+                    sub.Currency,
+                    SubscriptionType.Lifetime,
+                    sub.TenantId,
+                    ct
+                );
 
                 // Create new Lifetime subscription on fallback edition
                 var fallbackSub = new TenantSubscription
@@ -202,8 +270,20 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     // Downgrade tracking (?? preserves original plan through cascading downgrades)
                     DowngradedFromEditionId = sub.DowngradedFromEditionId ?? sub.EditionId,
                     DowngradedFromType = sub.DowngradedFromType ?? sub.Type,
-                    DowngradedFromEndDate = sub.DowngradedFromEndDate ?? sub.EndDate,
+                    DowngradedFromEndDate = sub.DowngradedFromEndDate ?? originalEndDate, // A6: use original, not mutated
                     DowngradedAt = sub.DowngradedAt ?? now,
+                    // Pricing for fallback edition
+                    Currency = fallbackPricing.Currency,
+                    BaseAmount = fallbackPricing.BaseAmount,
+                    AdjustmentAmount = fallbackPricing.AdjustmentAmount,
+                    TotalAmount = fallbackPricing.TotalAmount,
+                    TotalAmountUsd = fallbackPricing.TotalAmountUsd,
+                    ExchangeRateToUsd = fallbackPricing.ExchangeRateToUsd,
+                    // ── CARRY PROMOTION from old sub so Restore can recover it ──
+                    AppliedPromotionId = sub.AppliedPromotionId,
+                    AppliedPromoCode = sub.AppliedPromoCode,
+                    AppliedPromotionName = sub.AppliedPromotionName,
+                    PromotionDiscount = sub.PromotionDiscount,
                 };
 
                 await subscriptionRepo.AddAsync(fallbackSub, ct);
@@ -268,13 +348,22 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                     );
                 }
 
+                // ── Dunning Stage 4: Send "Account Downgraded" email ──
+                await SendExpiredDunningEmailAsync(
+                    sub, fallbackEdition.DisplayNameEn ?? fallbackEdition.Name,
+                    emailSender, contactResolver, urlResolver, dunningRepo, ct);
+
                 return true;
             }
         }
 
         // No fallback available or ExpiryBehavior == Suspend → expire normally
         sub.Status = SubscriptionStatus.Expired;
+        sub.IsActive = false; // G2: mark inactive on expiry
         sub.EndDate = now;
+
+        // Soft-delete overrides to prevent stale data leaking into future subscriptions
+        await overrideRepo.SoftDeleteByTenantAsync(sub.TenantId, ct);
 
         featureCache.InvalidateTenant(sub.TenantId);
 
@@ -295,6 +384,11 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             sub.Id,
             sub.TenantId
         );
+
+        // ── Dunning Stage 4: Send "Account Expired" email ──
+        await SendExpiredDunningEmailAsync(
+            sub, null,
+            emailSender, contactResolver, urlResolver, dunningRepo, ct);
 
         return false;
     }
@@ -385,5 +479,157 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 ct
             );
         }
+    }
+
+    // ────────────────────────────────────────────────────────────────────────────
+    //  Dunning Stage 4: Expired / Downgraded Email
+    // ────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Sends the final dunning email after grace period expiry.
+    /// If fallbackEditionName is provided → "Account Downgraded" email.
+    /// If null → "Account Expired/Suspended" email.
+    /// </summary>
+    private async Task SendExpiredDunningEmailAsync(
+        TenantSubscription sub,
+        string? fallbackEditionName,
+        IEmailSender emailSender,
+        ITenantAdminEmailResolver contactResolver,
+        ITenantUrlResolver urlResolver,
+        IDunningNotificationRepository dunningRepo,
+        CancellationToken ct)
+    {
+        try
+        {
+            // Dedup: check if we already sent this stage for this subscription
+            var alreadySent = await dunningRepo.ExistsAsync(sub.Id, "Expired", ct);
+            if (alreadySent) return;
+
+            var contact = await contactResolver.ResolveAsync(sub.TenantId, ct);
+            if (contact == null) return;
+
+            var editionName = sub.Edition?.DisplayNameEn ?? sub.Edition?.Name ?? "Your Plan";
+            var billingUrl = await urlResolver.GetTenantUrlAsync(
+                sub.TenantId, contact.TenantCode, "entitlements/billing-dashboard", ct);
+
+            var isDowngrade = !string.IsNullOrEmpty(fallbackEditionName);
+            var subject = isDowngrade
+                ? $"📦 Your {editionName} subscription has been downgraded to {fallbackEditionName}"
+                : $"⛔ Your {editionName} subscription has been suspended";
+
+            var body = BuildExpiredEmailBody(contact.DisplayName, contact.TenantName, editionName, fallbackEditionName, billingUrl);
+
+            await emailSender.SendEmailAsync(contact.Email, subject, body, ct);
+
+            // Track notification
+            await dunningRepo.AddAsync(new DunningNotification
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = sub.Id,
+                TenantId = sub.TenantId,
+                Stage = "Expired",
+                SentAt = DateTime.UtcNow,
+                SentToEmail = contact.Email
+            }, ct);
+
+            _logger.LogInformation(
+                "Sent Expired dunning email to {Email} for Subscription {SubId} (Tenant: {TenantName}, Downgraded: {IsDowngrade})",
+                contact.Email, sub.Id, contact.TenantName, isDowngrade);
+        }
+        catch (Exception ex)
+        {
+            // Email failure must NOT break the reconciliation job
+            _logger.LogWarning(ex,
+                "Failed to send expired dunning email for Subscription {SubId}",
+                sub.Id);
+        }
+    }
+
+    private static string BuildExpiredEmailBody(
+        string adminName, string tenantName, string editionName,
+        string? fallbackEditionName, string billingUrl)
+    {
+        var isDowngrade = !string.IsNullOrEmpty(fallbackEditionName);
+        var headerGradient = isDowngrade
+            ? "linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%)"
+            : "linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)";
+        var headerIcon = isDowngrade ? "📦" : "⛔";
+        var headerTitle = isDowngrade ? "Plan Downgraded" : "Account Suspended";
+        var headerSubtext = isDowngrade
+            ? $"Your plan has been changed to {fallbackEditionName}"
+            : "Your subscription has been suspended due to non-payment";
+
+        var actionSection = isDowngrade
+            ? $$"""
+                  <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-left: 4px solid #8b5cf6; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
+                    <p style="color: #5b21b6; font-size: 14px; margin: 0; font-weight: 500;">
+                      Your account has been moved to the <strong>{{fallbackEditionName}}</strong> plan. Some premium features
+                      may no longer be available. You can upgrade at any time to restore full access.
+                    </p>
+                  </div>
+              """
+            : $$"""
+                  <div style="background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #ef4444; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
+                    <p style="color: #991b1b; font-size: 14px; margin: 0; font-weight: 600;">
+                      Your account access has been suspended. Your data is safe, but you will not be able to use
+                      premium features until payment is resolved.
+                    </p>
+                  </div>
+              """;
+
+        var ctaColor = isDowngrade
+            ? "linear-gradient(135deg, #8b5cf6, #7c3aed)"
+            : "linear-gradient(135deg, #ef4444, #dc2626)";
+        var ctaText = isDowngrade ? "Upgrade Your Plan →" : "Reactivate Account →";
+
+        return $$"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0f172a; padding: 0; margin: 0; -webkit-font-smoothing: antialiased;">
+              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+
+                <!-- Header -->
+                <div style="background: {{headerGradient}}; border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
+                  <div style="display: inline-block; background: rgba(255,255,255,0.18); border-radius: 50%; width: 64px; height: 64px; line-height: 64px; margin: 0 0 16px; font-size: 28px;">
+                    {{headerIcon}}
+                  </div>
+                  <h1 style="color: #ffffff; font-size: 24px; font-weight: 700; margin: 0 0 6px;">{{headerTitle}}</h1>
+                  <p style="color: rgba(255,255,255,0.85); font-size: 14px; margin: 0;">{{headerSubtext}}</p>
+                </div>
+
+                <!-- Body -->
+                <div style="background: #ffffff; padding: 36px 32px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb;">
+                  <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 24px;">
+                    Hi <strong>{{adminName}}</strong>,<br/><br/>
+                    The grace period for your <strong>{{editionName}}</strong> subscription
+                    for <strong>{{tenantName}}</strong> has ended.
+                  </p>
+
+                  {{actionSection}}
+
+                  <!-- CTA -->
+                  <div style="text-align: center; margin: 0 0 24px;">
+                    <a href="{{billingUrl}}" style="display: inline-block; background: {{ctaColor}}; color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.2);">
+                      {{ctaText}}
+                    </a>
+                  </div>
+
+                  <p style="color: #6b7280; font-size: 13px; line-height: 1.6; margin: 0;">
+                    Need help? Reply to this email or contact our support team.
+                  </p>
+                </div>
+
+                <!-- Footer -->
+                <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
+                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved.
+                  </p>
+                </div>
+
+              </div>
+            </body>
+            </html>
+            """;
     }
 }

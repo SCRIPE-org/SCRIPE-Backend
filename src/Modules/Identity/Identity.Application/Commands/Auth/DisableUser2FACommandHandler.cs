@@ -4,7 +4,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -52,7 +52,7 @@ public class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FAComman
             );
             if (accessibleTenantIds != null)
             {
-                if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
+                if (!accessibleTenantIds.Contains(user.TenantId))
                 {
                     return Result.Failure<bool>(
                         Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"))

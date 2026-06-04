@@ -5,14 +5,18 @@ using Core.Domain.Abstractions;
 using FluentAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using AstraFlow.Mapper;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using TestCommon.Builders;
 using TestCommon.Helpers;
+
 
 namespace Identity.Application.Tests;
 
@@ -34,8 +38,21 @@ public class AdminLoginCommandHandlerTests
         Substitute.For<IAdminSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
+        Substitute.For<ISubscriptionStatusProvider>();
+    private readonly ITenantPasswordValidator _tenantPasswordValidator =
+        Substitute.For<ITenantPasswordValidator>();
+    private readonly IWorkspaceRepository _workspaceRepository =
+        Substitute.For<IWorkspaceRepository>();
+    private readonly IMenuItemRepository _menuItemRepository =
+        Substitute.For<IMenuItemRepository>();
+    private readonly IRoleMenuItemRepository _roleMenuItemRepository =
+        Substitute.For<IRoleMenuItemRepository>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly ILogger<AdminLoginCommandHandler> _logger = Substitute.For<ILogger<AdminLoginCommandHandler>>();
 
     private readonly SecurityOptions _securityOptions = new()
     {
@@ -53,6 +70,11 @@ public class AdminLoginCommandHandlerTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
 
+        // Default: no workspaces (so redirect path defaults to "/")
+        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _roleMenuItemRepository.GetByRoleIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+
         _sut = new AdminLoginCommandHandler(
             _adminRepo,
             _refreshTokenRepo,
@@ -61,16 +83,24 @@ public class AdminLoginCommandHandlerTests
             _unitOfWork,
             _adminSecurityService,
             _permissionCache,
+            _idEncryption,
             options,
             _auditService,
-            _localizer
+            _subscriptionStatusProvider,
+            _tenantPasswordValidator,
+            _workspaceRepository,
+            _menuItemRepository,
+            _roleMenuItemRepository,
+            _localizer,
+            _mapper,
+            _logger
         );
     }
 
     private AdminLoginCommand CreateCommand(
         string username = "testadmin",
         string password = "Password@123"
-    ) => new(username, password, "TestDevice", "127.0.0.1");
+    ) => new(username, password, null, "TestDevice", "127.0.0.1", false);
 
     /// <summary>
     /// Creates a TokenGenerationModel with default values for testing.
@@ -78,7 +108,8 @@ public class AdminLoginCommandHandlerTests
     private static TokenGenerationModel CreateTokenData(
         List<string>? roles = null,
         List<string>? permissions = null,
-        Guid? tenantId = null
+        Guid? tenantId = null,
+        bool isSystemProtectedAdmin = false
     ) =>
         new(
             Roles: roles ?? [],
@@ -86,7 +117,8 @@ public class AdminLoginCommandHandlerTests
             TenantId: tenantId,
             HierarchyPath: "/",
             RestrictedFields: new Dictionary<string, List<string>>(),
-            PermissionScopes: new Dictionary<string, string>()
+            PermissionScopes: new Dictionary<string, string>(),
+            IsSystemProtectedAdmin: isSystemProtectedAdmin
         );
 
     /// <summary>
@@ -94,7 +126,7 @@ public class AdminLoginCommandHandlerTests
     /// </summary>
     private void SetupSuccessfulLogin(Admin admin, TokenGenerationModel? tokenData = null)
     {
-        _adminRepo.GetByUsernameAsync(admin.Username, Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepo.GetByIdentifierForLoginAsync(admin.Username, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify(Arg.Any<string>(), admin.PasswordHash).Returns(true);
         _adminRepo.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _adminSecurityService
@@ -109,6 +141,34 @@ public class AdminLoginCommandHandlerTests
             )
             .Returns("jwt-access-token");
         _jwtService.GenerateRefreshToken().Returns("jwt-refresh-token");
+
+        // Configure IMapper to return a stub AdminResponse for any Admin source.
+        // This test is about login flow correctness, not mapping fidelity —
+        // the real mapping is validated by the object-mapper tests in Core.Application.Tests.
+        _mapper.Map<AdminResponse>(Arg.Any<Admin>())
+            .Returns(_ => new AdminResponse(
+                Id: "stub-encrypted-id",
+                Username: admin.Username ?? "test",
+                FirstName: admin.FirstName,
+                LastName: admin.LastName,
+                PhoneNumber: null,
+                Email: admin.Email,
+                ProfileImageUrl: null,
+                IsActive: admin.IsActive,
+                LastLoginAt: admin.LastLoginAt,
+                CreatedAt: admin.CreatedAt,
+                ModifiedAt: null,
+                Notes: null,
+                Roles: [],
+                Permissions: [],
+                TenantId: null,
+                TenantName: null,
+                IsSuperAdmin: admin.IsSuperAdmin,
+                IsProtected: false,
+                IsAccountActivated: true,
+                MustChangePassword: false,
+                IsTwoFactorEnabled: false
+            ));
     }
 
     // ──────────────────────────────────────────────
@@ -118,9 +178,7 @@ public class AdminLoginCommandHandlerTests
     [Fact]
     public async Task Handle_UserNotFound_ReturnsUnauthorized()
     {
-        _adminRepo
-            .GetByUsernameAsync("unknown", Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+        _adminRepo.GetByIdentifierForLoginAsync("unknown", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns((Admin?)null);
 
         var result = await _sut.Handle(CreateCommand("unknown"), CancellationToken.None);
 
@@ -131,9 +189,7 @@ public class AdminLoginCommandHandlerTests
     [Fact]
     public async Task Handle_UserNotFound_AuditsFailedLoginAttempt()
     {
-        _adminRepo
-            .GetByUsernameAsync("unknown", Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+        _adminRepo.GetByIdentifierForLoginAsync("unknown", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns((Admin?)null);
 
         await _sut.Handle(CreateCommand("unknown"), CancellationToken.None);
 
@@ -143,7 +199,7 @@ public class AdminLoginCommandHandlerTests
                 "unknown",
                 false,
                 true,
-                "User not found",
+                "Platform admin not found by username — use email or log in via tenant domain",
                 Arg.Any<CancellationToken>()
             );
     }
@@ -156,7 +212,7 @@ public class AdminLoginCommandHandlerTests
     public async Task Handle_DeactivatedAccount_ReturnsUnauthorized()
     {
         var admin = new AdminBuilder().WithUsername("blocked").Blocked().Build();
-        _adminRepo.GetByUsernameAsync("blocked", Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepo.GetByIdentifierForLoginAsync("blocked", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
 
         var result = await _sut.Handle(CreateCommand("blocked"), CancellationToken.None);
 
@@ -174,7 +230,7 @@ public class AdminLoginCommandHandlerTests
             .WithUsername("locked")
             .LockedOut(DateTime.UtcNow.AddMinutes(10))
             .Build();
-        _adminRepo.GetByUsernameAsync("locked", Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepo.GetByIdentifierForLoginAsync("locked", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
 
         var result = await _sut.Handle(CreateCommand("locked"), CancellationToken.None);
 
@@ -188,7 +244,7 @@ public class AdminLoginCommandHandlerTests
             .WithUsername("expired-lock")
             .LockedOut(DateTime.UtcNow.AddMinutes(-1)) // Lockout expired
             .Build();
-        _adminRepo.GetByUsernameAsync("expired-lock", Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepo.GetByIdentifierForLoginAsync("expired-lock", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("Password@123", admin.PasswordHash).Returns(false);
 
         var result = await _sut.Handle(CreateCommand("expired-lock"), CancellationToken.None);
@@ -205,7 +261,7 @@ public class AdminLoginCommandHandlerTests
     public async Task Handle_InvalidPassword_ReturnsUnauthorized()
     {
         var admin = new AdminBuilder().WithUsername("admin1").Build();
-        _adminRepo.GetByUsernameAsync("admin1", Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepo.GetByIdentifierForLoginAsync("admin1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
 
         var result = await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
@@ -217,7 +273,7 @@ public class AdminLoginCommandHandlerTests
     public async Task Handle_InvalidPassword_IncrementsFailedAttempts()
     {
         var admin = new AdminBuilder().WithUsername("admin1").WithFailedAttempts(0).Build();
-        _adminRepo.GetByUsernameAsync("admin1", Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepo.GetByIdentifierForLoginAsync("admin1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
 
         await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
@@ -233,7 +289,7 @@ public class AdminLoginCommandHandlerTests
             .WithUsername("admin1")
             .WithFailedAttempts(_securityOptions.MaxFailedAttempts - 1)
             .Build();
-        _adminRepo.GetByUsernameAsync("admin1", Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepo.GetByIdentifierForLoginAsync("admin1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
 
         await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
@@ -250,7 +306,7 @@ public class AdminLoginCommandHandlerTests
     public async Task Handle_TwoFactorEnabled_ReturnsChallengeResponse()
     {
         var admin = new AdminBuilder().WithUsername("admin2fa").With2FA().Build();
-        _adminRepo.GetByUsernameAsync("admin2fa", Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepo.GetByIdentifierForLoginAsync("admin2fa", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("Password@123", admin.PasswordHash).Returns(true);
 
         var result = await _sut.Handle(CreateCommand("admin2fa"), CancellationToken.None);
@@ -328,7 +384,8 @@ public class AdminLoginCommandHandlerTests
                 Arg.Is<IReadOnlyList<string>>(r => r.Contains("Admin")),
                 Arg.Is<IReadOnlyList<string>>(p => p.Contains("admins.view")),
                 Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
-                Arg.Any<IReadOnlyDictionary<string, string>?>()
+                Arg.Any<IReadOnlyDictionary<string, string>?>(),
+                Arg.Any<bool>()
             );
     }
 }

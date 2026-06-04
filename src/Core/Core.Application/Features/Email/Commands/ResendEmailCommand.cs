@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -21,7 +21,7 @@ public sealed record ResendEmailCommand(string OriginalEmailId) : ICommand<strin
 // Handler
 // ═══════════════════════════════════════════════════════════
 
-public sealed class ResendEmailCommandHandler : ICommandHandler<ResendEmailCommand, string>
+public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailCommand, Result<string>>
 {
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IUnitOfWork _unitOfWork;
@@ -44,13 +44,13 @@ public sealed class ResendEmailCommandHandler : ICommandHandler<ResendEmailComma
         _logger = logger;
     }
 
-    public async Task<Result<string>> Handle(ResendEmailCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(ResendEmailCommand request, CancellationToken cancellationToken)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.OriginalEmailId);
         if (decryptedId is null)
             return Error.Validation("Invalid email ID.");
 
-        var original = await _logRepo.GetByIdAsync(decryptedId.Value, ct);
+        var original = await _logRepo.GetByIdAsync(decryptedId.Value, cancellationToken);
 
         if (original is null)
             return Error.NotFound("Original email not found.");
@@ -82,8 +82,8 @@ public sealed class ResendEmailCommandHandler : ICommandHandler<ResendEmailComma
             OriginalEmailId = original.OriginalEmailId ?? original.Id, // Link to root original
         };
 
-        await _logRepo.AddAsync(newEntry, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _logRepo.AddAsync(newEntry, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Email resent: NewId={NewId}, OriginalId={OriginalId}, To={To}, RetryCount={RetryCount}, SentBy={AdminId}",

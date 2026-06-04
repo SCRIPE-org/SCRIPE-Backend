@@ -53,20 +53,30 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         }
 
         if (!string.IsNullOrEmpty(search))
+        {
+            // L-10: Use EF.Functions.Like instead of .ToLower().Contains() to allow SQL index usage.
+            // LIKE is case-insensitive on SQL Server (CI collation) and PostgreSQL (EF translates to ILIKE).
+            var pattern = $"%{search}%";
             query = query.Where(e =>
-                e.Name.Contains(search)
-                || (e.DisplayNameEn != null && e.DisplayNameEn.Contains(search))
-                || (e.DisplayNameAr != null && e.DisplayNameAr.Contains(search))
+                EF.Functions.Like(e.Name, pattern)
+                || (e.DisplayNameEn != null && EF.Functions.Like(e.DisplayNameEn, pattern))
+                || (e.DisplayNameAr != null && EF.Functions.Like(e.DisplayNameAr, pattern))
             );
+        }
 
         var totalCount = await query.CountAsync(ct);
 
+        // L-09: Include only the navigation properties needed for the list mapper.
+        // The mapper needs Features (for count) and Prices (for BaseMonthlyPriceUsd).
+        // FallbackEdition is needed for the FallbackEditionName display field.
         var items = await query
             .Include(e => e.Features)
             .Include(e => e.FallbackEdition)
+            .Include(e => e.Prices)
             .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .AsSplitQuery() // L-09: Use split query to avoid cartesian explosion with 3 Includes
             .ToListAsync(ct);
 
         return (items, totalCount);
@@ -94,7 +104,9 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .Include(e => e.Features)
             .ThenInclude(ef => ef.Feature)
             .Include(e => e.FallbackEdition)
+            .Include(e => e.Prices) // Needed for BaseMonthlyPriceUsd + full prices in EditionResponse
             .Include(e => e.Versions.Where(v => !v.IsDeleted))
+            .AsSplitQuery() // Avoid cartesian explosion with multiple Includes
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 
@@ -122,6 +134,8 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         Guid editionId,
         Guid featureId,
         string value,
+        string? displayLabelEn = null,
+        string? displayLabelAr = null,
         CancellationToken ct = default
     )
     {
@@ -129,7 +143,10 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
 
         var rowsAffected = await editionFeatures
             .Where(ef => ef.EditionId == editionId && ef.FeatureId == featureId && !ef.IsDeleted)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Value, value), ct);
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.Value, value)
+                .SetProperty(p => p.DisplayLabelEn, displayLabelEn)
+                .SetProperty(p => p.DisplayLabelAr, displayLabelAr), ct);
 
         if (rowsAffected == 0)
         {
@@ -140,6 +157,8 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
                     EditionId = editionId,
                     FeatureId = featureId,
                     Value = value,
+                    DisplayLabelEn = displayLabelEn,
+                    DisplayLabelAr = displayLabelAr,
                     IsActive = true,
                 },
                 ct

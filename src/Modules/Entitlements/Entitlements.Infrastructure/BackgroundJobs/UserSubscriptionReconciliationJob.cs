@@ -1,0 +1,234 @@
+using Core.Application.Events;
+using Core.Domain.Events;
+using Core.Infrastructure.BackgroundJobs;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Events;
+using Entitlements.Infrastructure.Persistence;
+using AstraFlow.Mediator;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Entitlements.Infrastructure.BackgroundJobs;
+
+/// <summary>
+/// Daily background job that handles the Tier 2 user subscription lifecycle:
+///
+///   1. Trial → Active:   finds UserSubscriptions where Status == Trial and TrialEndsAt &lt;= now
+///                        → transitions to Active (trial period over, subscription begins)
+///
+///   2. Active → Expired: finds UserSubscriptions where Status == Active and ExpiresAt &lt;= now
+///                        and IsAutoRenew == false → transitions to Expired
+///
+///   3. Auto-Renew:       finds UserSubscriptions where Status == Active and ExpiresAt &lt;= now
+///                        and IsAutoRenew == true → extends ExpiresAt by one billing cycle
+///                        (no payment taken — admin-managed renewals; Stripe Connect in Phase 10)
+///
+/// Per-subscription failure isolation: each record is processed in its own try/catch.
+/// A failure on one subscription never blocks others.
+///
+/// Schedule: runs daily at 5:00 AM UTC — after all Tier 1 jobs
+///   (Reconciliation@2:00, TrialNotification@3:00, DunningNotification@4:00)
+///
+/// Provider-agnostic: implements IAutoRegisteredJob, auto-wired by all three providers
+/// (Native, Hangfire, Quartz) via BackgroundJobsConfiguration.
+/// </summary>
+public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
+{
+    private readonly IServiceProvider _serviceProvider;
+    private readonly ILogger<UserSubscriptionReconciliationJob> _logger;
+
+    public UserSubscriptionReconciliationJob(
+        IServiceProvider serviceProvider,
+        ILogger<UserSubscriptionReconciliationJob> logger)
+    {
+        _serviceProvider = serviceProvider;
+        _logger = logger;
+    }
+
+    public string JobId => "entitlements-user-subscription-reconciliation";
+    public string CronExpression => "0 5 * * *"; // 5:00 AM UTC daily
+
+    public async Task ExecuteAsync(CancellationToken ct = default)
+    {
+        _logger.LogInformation("[{JobId}] User subscription reconciliation job started.", JobId);
+
+        var now = DateTime.UtcNow;
+        var trialConverted = 0;
+        var expired = 0;
+        var autoRenewed = 0;
+
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+            var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
+
+            // ── Step 1: Trial → Active ────────────────────────────────────────
+            // Subscriptions whose trial period has ended; transition to Active so
+            // the subscription proper begins (ExpiresAt was already set to
+            // TrialEndsAt + billing cycle duration at creation time).
+            var trialExpired = await db.Set<UserSubscription>()
+                .Where(s =>
+                    !s.IsDeleted &&
+                    s.Status == UserSubscriptionStatus.Trial &&
+                    s.TrialEndsAt.HasValue &&
+                    s.TrialEndsAt <= now)
+                .Include(s => s.TenantPlan)
+                .ToListAsync(ct);
+
+            foreach (var sub in trialExpired)
+            {
+                try
+                {
+                    sub.Status = UserSubscriptionStatus.Active;
+                    sub.ModifiedAt = now;
+
+                    await publisher.Publish(
+                        new DomainEventNotification<UserSubscriptionTrialConvertedEvent>(
+                            new UserSubscriptionTrialConvertedEvent(
+                                SubscriptionId: sub.Id,
+                                UserId: sub.UserId,
+                                TenantId: sub.TenantId,
+                                PlanName: sub.TenantPlan?.Name ?? "Unknown Plan",
+                                ConvertedAt: now
+                            )
+                        ), ct);
+
+                    trialConverted++;
+                    _logger.LogInformation(
+                        "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): Trial → Active",
+                        JobId, sub.Id, sub.UserId, sub.TenantId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex,
+                        "[{JobId}] Failed to convert trial for UserSubscription {SubId}. Skipping.",
+                        JobId, sub.Id);
+                }
+            }
+
+            // ── Step 2: Active → Expired (non-auto-renew) ────────────────────
+            var expiredSubs = await db.Set<UserSubscription>()
+                .Where(s =>
+                    !s.IsDeleted &&
+                    s.Status == UserSubscriptionStatus.Active &&
+                    s.ExpiresAt.HasValue &&
+                    s.ExpiresAt <= now &&
+                    !s.IsAutoRenew)
+                .Include(s => s.TenantPlan)
+                .ToListAsync(ct);
+
+            foreach (var sub in expiredSubs)
+            {
+                try
+                {
+                    sub.Status = UserSubscriptionStatus.Expired;
+                    sub.ModifiedAt = now;
+
+                    await publisher.Publish(
+                        new DomainEventNotification<UserSubscriptionExpiredEvent>(
+                            new UserSubscriptionExpiredEvent(
+                                SubscriptionId: sub.Id,
+                                UserId: sub.UserId,
+                                TenantId: sub.TenantId,
+                                PlanName: sub.TenantPlan?.Name ?? "Unknown Plan",
+                                ExpiredAt: now
+                            )
+                        ), ct);
+
+                    expired++;
+                    _logger.LogInformation(
+                        "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): Active → Expired (no auto-renew)",
+                        JobId, sub.Id, sub.UserId, sub.TenantId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex,
+                        "[{JobId}] Failed to expire UserSubscription {SubId}. Skipping.",
+                        JobId, sub.Id);
+                }
+            }
+
+            // ── Step 3: Auto-Renew (extend ExpiresAt by one billing cycle) ───
+            // NOTE: No payment is taken here — auto-renew is admin-managed in Tier 2.
+            // Stripe Connect billing for Tier 2 is reserved for Phase 10.
+            var autoRenewSubs = await db.Set<UserSubscription>()
+                .Where(s =>
+                    !s.IsDeleted &&
+                    s.Status == UserSubscriptionStatus.Active &&
+                    s.ExpiresAt.HasValue &&
+                    s.ExpiresAt <= now &&
+                    s.IsAutoRenew)
+                .Include(s => s.TenantPlan)
+                .ToListAsync(ct);
+
+            foreach (var sub in autoRenewSubs)
+            {
+                try
+                {
+                    // Extend from current ExpiresAt (not from now) to avoid drift
+                    var baseFrom = sub.ExpiresAt!.Value;
+                    // Determine renewal cycle from the plan's pricing flags (BillingCycle removed from TenantPlan)
+                    var renewPlan = sub.TenantPlan;
+                    var cycle = renewPlan != null
+                        ? (renewPlan.AllowMonthly ? PlanBillingCycle.Monthly
+                            : renewPlan.AllowYearly ? PlanBillingCycle.Yearly
+                            : PlanBillingCycle.Monthly)
+                        : PlanBillingCycle.Monthly;
+
+                    sub.ExpiresAt = cycle switch
+                    {
+                        PlanBillingCycle.Yearly => baseFrom.AddYears(1),
+                        PlanBillingCycle.Lifetime => null,   // Lifetime shouldn't reach here (no ExpiresAt)
+                        PlanBillingCycle.Free => null,   // Free shouldn't expire either
+                        _ => baseFrom.AddMonths(1),
+                    };
+                    sub.ModifiedAt = now;
+
+                    if (sub.ExpiresAt.HasValue)
+                    {
+                        await publisher.Publish(
+                            new DomainEventNotification<UserSubscriptionRenewedEvent>(
+                                new UserSubscriptionRenewedEvent(
+                                    SubscriptionId: sub.Id,
+                                    UserId: sub.UserId,
+                                    TenantId: sub.TenantId,
+                                    PlanName: sub.TenantPlan?.Name ?? "Unknown Plan",
+                                    NewExpiresAt: sub.ExpiresAt.Value,
+                                    IsAutoRenew: true
+                                )
+                            ), ct);
+                    }
+
+                    autoRenewed++;
+                    _logger.LogInformation(
+                        "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): auto-renewed until {NewExpiry}",
+                        JobId, sub.Id, sub.UserId, sub.TenantId, sub.ExpiresAt);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex,
+                        "[{JobId}] Failed to auto-renew UserSubscription {SubId}. Skipping.",
+                        JobId, sub.Id);
+                }
+            }
+
+            // ── Batch save (one SaveChanges covers all three passes) ──────────
+            var totalChanged = trialConverted + expired + autoRenewed;
+            if (totalChanged > 0)
+            {
+                await db.SaveChangesAsync(ct);
+            }
+
+            _logger.LogInformation(
+                "[{JobId}] Completed. Trial→Active: {TrialConverted}, Active→Expired: {Expired}, Auto-Renewed: {AutoRenewed}",
+                JobId, trialConverted, expired, autoRenewed);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[{JobId}] User subscription reconciliation job failed.", JobId);
+            throw;
+        }
+    }
+}

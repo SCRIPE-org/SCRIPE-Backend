@@ -21,11 +21,16 @@ public sealed record TenantResponse(
     int AdminCount,
     string? EditionName,
     DateTime? EditionEndDate,
+    // ── Domain Info ──
+    string? PrimaryDomain = null,
+    int DomainCount = 0,
     // ── Pricing (from Entitlements via ISubscriptionPricingSummary in Core) ──
     string? SubscriptionCurrency = null,
     decimal? SubscriptionAmount = null,
     decimal? SubscriptionAmountUsd = null,
     string? SubscriptionBillingCycle = null,
     string? SubscriptionStatus = null,
-    bool HasOverrideAdjustments = false
+    bool HasOverrideAdjustments = false,
+    // ── Admin Info ──
+    string? AdminEmail = null
 );

@@ -1,7 +1,7 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -15,7 +15,7 @@ namespace Identity.Application.Queries.Tenant;
 /// System admins get a "System" pseudo-tenant with null ID
 /// </summary>
 public sealed class GetMyTenantAndChildrenQueryHandler
-    : IQueryHandler<GetMyTenantAndChildrenQuery, List<TenantTreeNode>>
+    : IRequestHandler<GetMyTenantAndChildrenQuery, Result<List<TenantTreeNode>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
@@ -42,8 +42,8 @@ public sealed class GetMyTenantAndChildrenQueryHandler
     {
         var result = new List<TenantTreeNode>();
         var myTenantId = _currentUser.TenantId;
-        var isSuperAdmin = _currentUser.IsSuperAdmin;
-        // For Super Admins (no tenant), add "System" pseudo-tenant
+        var isSuperAdmin = _currentUser.IsSystemProtectedAdmin;
+        // For System Protected Admin (no tenant), add "System" pseudo-tenant
         if (myTenantId == null && isSuperAdmin)
         {
             result.Add(new TenantTreeNode
@@ -58,10 +58,10 @@ public sealed class GetMyTenantAndChildrenQueryHandler
                 Children = []
             });
         }
-        
+
         // Get accessible tenant IDs based on user's scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.transfer", ct);
-        
+
         // Get all tenants
         var allTenants = await _tenantRepository.GetAllAsync(ct);
         var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
@@ -84,7 +84,7 @@ public sealed class GetMyTenantAndChildrenQueryHandler
 
         // Get ALL descendants of current user's tenant (or root tenants for system admin)
         var descendants = accessibleTenants
-            .Where(t => myTenantId == null 
+            .Where(t => myTenantId == null
                 ? t.ParentTenantId == null  // System admin: get root tenants
                 : t.ParentTenantId == myTenantId || IsDescendantOf(t, myTenantId.Value, accessibleTenants))
             .OrderBy(t => t.Name)
@@ -95,7 +95,7 @@ public sealed class GetMyTenantAndChildrenQueryHandler
         {
             var searchLower = request.Search.ToLower();
             descendants = descendants
-                .Where(t => t.Name.ToLower().Contains(searchLower) || 
+                .Where(t => t.Name.ToLower().Contains(searchLower) ||
                             t.Code.ToLower().Contains(searchLower))
                 .ToList();
         }
@@ -133,7 +133,7 @@ public sealed class GetMyTenantAndChildrenQueryHandler
         {
             if (current.ParentTenantId == ancestorId)
                 return true;
-            
+
             current = allTenants.FirstOrDefault(t => t.Id == current.ParentTenantId);
             if (current == null)
                 break;

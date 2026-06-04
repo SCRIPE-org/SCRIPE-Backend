@@ -3,7 +3,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 

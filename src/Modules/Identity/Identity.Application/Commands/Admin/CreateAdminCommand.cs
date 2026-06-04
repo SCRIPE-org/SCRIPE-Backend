@@ -1,15 +1,17 @@
 using Core.Application.Abstractions;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Create admin command
-/// RoleIds is required - admin must be assigned to at least one role at creation
+/// Create admin command — supports two modes:
+/// 1. Email invitation (default): SendSetupEmail=true, Password is null, Email is required
+/// 2. Manual password: SendSetupEmail=false, Password is required, optional MustChangePassword flag
 /// </summary>
 public sealed record CreateAdminCommand(
     string Username,
-    string Password,
+    string? Password,
     string? FirstName,
     string? LastName,
     string? PhoneNumber,
@@ -17,8 +19,11 @@ public sealed record CreateAdminCommand(
     string? Notes,
     List<string>? RoleIds,
     List<string>? UserGroupIds,
-    Guid? TenantId = null
-) : ICommand<string>, IRequireFeature
+    Guid? TenantId = null,
+    bool SendSetupEmail = true,
+    bool MustChangePassword = false
+) : ICommand<string>, IRequireFeature, IWebhookEmitter
 {
     public string RequiredFeatureName => "Identity.Admins.Enabled";
+    public string WebhookEventType => "admin.created";
 }

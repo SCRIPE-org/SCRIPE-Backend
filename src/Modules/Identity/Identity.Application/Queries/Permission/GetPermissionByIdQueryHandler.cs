@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Permission;
 /// Handler for GetPermissionByIdQuery
 /// </summary>
 public sealed class GetPermissionByIdQueryHandler
-    : IQueryHandler<GetPermissionByIdQuery, PermissionResponse>
+    : IRequestHandler<GetPermissionByIdQuery, Result<PermissionResponse>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly IIdEncryptionService _idEncryption;

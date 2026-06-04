@@ -2,7 +2,10 @@
   "validation": {
     "required": "{field} is required",
     "maxLength": "{field} must not exceed {max} characters",
-    "minLength": "{field} must be at least {min} characters"
+    "minLength": "{field} must be at least {min} characters",
+    "invalidEnum": "{field} has an invalid value",
+    "futureDate": "{field} must be a future date",
+    "positiveNumber": "{field} must be a positive number"
   },
   "entity": {
     "notFound": "{entity} not found",
@@ -11,17 +14,55 @@
     "updateSuccess": "{entity} updated successfully",
     "deleteSuccess": "{entity} deleted successfully"
   },
+  "error": {
+    "invalidTenantId": "Invalid tenant ID."
+  },
   "subscription": {
     "renewSuccess": "Subscription renewed successfully",
     "convertSuccess": "Trial converted to paid subscription",
     "suspendSuccess": "Subscription suspended",
     "resumeSuccess": "Subscription resumed",
-    "cancelSuccess": "Subscription canceled"
+    "cancelSuccess": "Subscription canceled",
+    "cannotRenewInactive": "Cannot renew a subscription that is not active or trialing.",
+    "cannotRenewAsTrial": "Cannot renew as a trial subscription.",
+    "cannotConvertToTrial": "Cannot convert a trial to another trial.",
+    "onlyTrialCanConvert": "Only trial subscriptions can be converted to a paid plan.",
+    "alreadySuspended": "Subscription is already suspended.",
+    "cannotSuspendExpired": "Cannot suspend a canceled or expired subscription.",
+    "onlyCanResumeSuspended": "Only suspended or downgraded subscriptions can be resumed.",
+    "expiredWhileSuspended": "Cannot resume — subscription expired while suspended. Please renew or change plan.",
+    "noActiveToResync": "Tenant has no active subscription to resync from.",
+    "noAllowedTypes": "This edition has no allowed subscription types configured."
+  },
+  "fields": {
+    "tenantId": "Tenant ID",
+    "editionId": "Edition ID",
+    "subscriptionId": "Subscription ID",
+    "subscriptionType": "Subscription type",
+    "expiryBehavior": "Expiry behavior",
+    "currency": "Currency",
+    "promoCode": "Promo code",
+    "endDate": "End date",
+    "reason": "Reason",
+    "refundType": "Refund type",
+    "refundAmount": "Refund amount"
   },
   "PromoCode": {
     "Invalid": "The promo code you entered is invalid.",
     "NotStarted": "This promotion has not started yet.",
     "Expired": "This promo code has expired.",
     "LimitReached": "This promo code has reached its maximum redemption limit."
+  },
+  "stripeConnect": {
+    "invalidTenantId": "Invalid tenant ID.",
+    "alreadyOnboarded": "This tenant already has a fully onboarded Stripe Connect account.",
+    "accountNotFound": "Stripe Connect account not found for this tenant.",
+    "apiError": "A payment service error occurred. Please try again later or contact support.",
+    "accountInvalid": "The Stripe account configuration is invalid. Please contact support.",
+    "platformNotConnected": "The platform is not enabled for Connect. Please contact the administrator.",
+    "notFullyOnboarded": "Connect account is not fully onboarded yet.",
+    "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
+    "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
+    "invalidWebhookSignature": "Invalid webhook signature."
   }
 }

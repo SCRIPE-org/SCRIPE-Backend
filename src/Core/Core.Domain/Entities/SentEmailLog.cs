@@ -86,7 +86,7 @@ public class SentEmailLog : AuditableEntity<Guid>
     /// <summary>
     /// Number of retry/resend attempts for this email.
     /// </summary>
-    public int RetryCount { get; set; } = 0;
+    public int RetryCount { get; set; }
 
     /// <summary>
     /// ID of the original email if this is a resend/retry.

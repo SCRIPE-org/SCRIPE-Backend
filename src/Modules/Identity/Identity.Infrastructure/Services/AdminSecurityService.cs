@@ -110,7 +110,8 @@ public sealed class AdminSecurityService : IAdminSecurityService
             TenantId: tenantId,
             HierarchyPath: hierarchyPath,
             RestrictedFields: restrictedFields,
-            PermissionScopes: permissionScopes
+            PermissionScopes: permissionScopes,
+            IsSystemProtectedAdmin: admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null
         );
     }
 

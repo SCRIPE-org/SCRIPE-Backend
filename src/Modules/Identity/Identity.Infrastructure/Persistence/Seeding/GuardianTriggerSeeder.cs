@@ -18,7 +18,7 @@ public static class GuardianTriggerSeeder
 
         if (context.Database.IsOracle())
         {
-            await EnsureOracleAsync(context, ct);
+            await EnsureOracleAsync(context, logger, ct);
         }
         else if (context.Database.IsSqlServer())
         {
@@ -267,11 +267,17 @@ END;
         );
     }
 
-    private static async Task EnsureOracleAsync(IdentityDbContext context, CancellationToken ct)
+    private static async Task EnsureOracleAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
     {
-        // Trigger 1: Prevent deletion of protected admins or last super admin
-        await context.Database.ExecuteSqlRawAsync(
-            @"
+        try
+        {
+            // Trigger 1: Prevent deletion of protected admins or last super admin
+            await context.Database.ExecuteSqlRawAsync(
+                @"
 CREATE OR REPLACE TRIGGER TR_GUARDIAN_ADMIN_DELETE
 BEFORE DELETE ON ADMINS
 FOR EACH ROW
@@ -286,12 +292,12 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20002, 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant');
     END IF;
 END;",
-            ct
-        );
+                ct
+            );
 
-        // Trigger 2: Prevent deletion of protected roles (super admin, default)
-        await context.Database.ExecuteSqlRawAsync(
-            @"
+            // Trigger 2: Prevent deletion of protected roles (super admin, default)
+            await context.Database.ExecuteSqlRawAsync(
+                @"
 CREATE OR REPLACE TRIGGER TR_GUARDIAN_ROLE_DELETE
 BEFORE DELETE ON ROLES
 FOR EACH ROW
@@ -311,12 +317,12 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20005, 'GUARDIAN_ERROR: Cannot delete default role');
     END IF;
 END;",
-            ct
-        );
+                ct
+            );
 
-        // Trigger 3: Prevent permission changes on locked roles (INSERT)
-        await context.Database.ExecuteSqlRawAsync(
-            @"
+            // Trigger 3: Prevent permission changes on locked roles (INSERT)
+            await context.Database.ExecuteSqlRawAsync(
+                @"
 CREATE OR REPLACE TRIGGER TR_GUARDIAN_ROLEPERM_INSERT
 BEFORE INSERT ON ROLEPERMISSIONS
 FOR EACH ROW
@@ -330,12 +336,12 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20006, 'GUARDIAN_ERROR: Cannot add permissions to locked role');
     END IF;
 END;",
-            ct
-        );
+                ct
+            );
 
-        // Trigger 4: Prevent permission changes on locked roles (DELETE)
-        await context.Database.ExecuteSqlRawAsync(
-            @"
+            // Trigger 4: Prevent permission changes on locked roles (DELETE)
+            await context.Database.ExecuteSqlRawAsync(
+                @"
 CREATE OR REPLACE TRIGGER TR_GUARDIAN_ROLEPERM_DELETE
 BEFORE DELETE ON ROLEPERMISSIONS
 FOR EACH ROW
@@ -349,8 +355,17 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20007, 'GUARDIAN_ERROR: Cannot remove permissions from locked role');
     END IF;
 END;",
-            ct
-        );
+                ct
+            );
+        }
+        catch (Exception ex) when (ex.Message.Contains("ORA-01031"))
+        {
+            logger.LogWarning(
+                "Guardian triggers could not be created — Oracle user lacks CREATE TRIGGER privilege. "
+                    + "Application-level guards are still active. "
+                    + "Grant CREATE TRIGGER to the Oracle user for defense-in-depth protection."
+            );
+        }
     }
 
     private static async Task EnsureSqlServerAsync(IdentityDbContext context, CancellationToken ct)

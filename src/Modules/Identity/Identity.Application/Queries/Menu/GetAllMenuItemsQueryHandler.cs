@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -15,7 +15,7 @@ namespace Identity.Application.Queries.Menu;
 /// frontend does not need a separate /overrides/my call.
 /// </summary>
 public sealed class GetAllMenuItemsQueryHandler
-    : IQueryHandler<GetAllMenuItemsQuery, IReadOnlyList<MenuItemResponse>>
+    : IRequestHandler<GetAllMenuItemsQuery, Result<IReadOnlyList<MenuItemResponse>>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ITenantMenuOverrideRepository _overrideRepository;
@@ -138,8 +138,11 @@ public sealed class GetAllMenuItemsQueryHandler
                     null, // No per-user actions in admin view
                     BuildTree(items, m.Id, userOverrides, tenantOverrides, idMap),
                     m.IsActive,
+                    m.RequiresTenantContext,
                     userOv,
-                    tenantOv
+                    tenantOv,
+                    WorkspaceId: m.WorkspaceId.HasValue ? _idEncryption.Encrypt(m.WorkspaceId.Value) : null,
+                    IsSystem: m.IsSystem
                 );
             })
             .ToList();

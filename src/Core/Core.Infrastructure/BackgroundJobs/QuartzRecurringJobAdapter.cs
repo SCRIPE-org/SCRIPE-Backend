@@ -1,3 +1,4 @@
+
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -7,11 +8,11 @@ namespace Core.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Quartz.NET IJob adapter that wraps an IAutoRegisteredJob.
-/// This bridges Quartz's IJob interface with our IRecurringJob pattern.
+/// This bridges Quartz's IJob interface with the auto-registered job contract.
 ///
 /// The job type is resolved from DI at execution time via the JobDataMap.
 /// </summary>
-public sealed class QuartzRecurringJobAdapter : IJob
+public sealed partial class QuartzRecurringJobAdapter : IJob
 {
     public const string JobTypeKey = "RecurringJobType";
 
@@ -32,41 +33,60 @@ public sealed class QuartzRecurringJobAdapter : IJob
         var jobTypeName = context.MergedJobDataMap.GetString(JobTypeKey);
         if (string.IsNullOrEmpty(jobTypeName))
         {
-            _logger.LogError("[QuartzAdapter] No job type specified in JobDataMap");
+            LogNoJobType(_logger);
             return;
         }
 
         var jobType = Type.GetType(jobTypeName);
         if (jobType is null)
         {
-            _logger.LogError("[QuartzAdapter] Could not resolve type: {TypeName}", jobTypeName);
+            LogCannotResolveType(_logger, jobTypeName);
             return;
         }
 
         using var scope = _serviceProvider.CreateScope();
-        var job = scope.ServiceProvider.GetService(jobType) as IRecurringJob;
+        var job = scope.ServiceProvider.GetService(jobType) as IAutoRegisteredJob;
 
         if (job is null)
         {
-            _logger.LogError(
-                "[QuartzAdapter] Could not resolve IRecurringJob for type: {TypeName}",
-                jobTypeName
-            );
+            LogCannotResolveJob(_logger, jobTypeName);
             return;
         }
 
-        var jobId = (job as IAutoRegisteredJob)?.JobId ?? jobTypeName;
-        _logger.LogInformation("[QuartzAdapter] Executing job: {JobId}", jobId);
+        var jobId = job.JobId;
+        LogExecutingJob(_logger, jobId);
 
         try
         {
             await job.ExecuteAsync(context.CancellationToken);
-            _logger.LogInformation("[QuartzAdapter] Completed job: {JobId}", jobId);
+            LogCompletedJob(_logger, jobId);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[QuartzAdapter] Job {JobId} failed", jobId);
+            LogJobFailed(_logger, ex, jobId);
             throw new JobExecutionException(ex, refireImmediately: false);
         }
     }
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "[QuartzAdapter] No job type specified in JobDataMap")]
+    private static partial void LogNoJobType(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "[QuartzAdapter] Could not resolve type: {TypeName}")]
+    private static partial void LogCannotResolveType(ILogger logger, string typeName);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "[QuartzAdapter] Could not resolve IAutoRegisteredJob for type: {TypeName}")]
+    private static partial void LogCannotResolveJob(ILogger logger, string typeName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[QuartzAdapter] Executing job: {JobId}")]
+    private static partial void LogExecutingJob(ILogger logger, string jobId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[QuartzAdapter] Completed job: {JobId}")]
+    private static partial void LogCompletedJob(ILogger logger, string jobId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "[QuartzAdapter] Job {JobId} failed")]
+    private static partial void LogJobFailed(ILogger logger, Exception ex, string jobId);
+
+    #endregion
 }

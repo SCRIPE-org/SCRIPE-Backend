@@ -17,6 +17,8 @@ public static class SwaggerExtensions
     )
     {
         var groupByModule = configuration.GetValue<bool>("Swagger:GroupByModule");
+        var brandName = configuration["Branding:PlatformName"] ?? "SCRIPE";
+        var contactUrl = configuration["Branding:ContactUrl"] ?? "https://github.com/scripe";
 
         services.AddSwaggerGen(c =>
         {
@@ -41,7 +43,7 @@ public static class SwaggerExtensions
                     "All",
                     new OpenApiInfo
                     {
-                        Title = "NEXORA API — All Modules",
+                        Title = $"{brandName} API — All Modules",
                         Version = "v1",
                         Description = "Complete API surface across all modules",
                     }
@@ -54,7 +56,7 @@ public static class SwaggerExtensions
                         moduleName,
                         new OpenApiInfo
                         {
-                            Title = $"NEXORA API — {moduleName}",
+                            Title = $"{brandName} API — {moduleName}",
                             Version = "v1",
                             Description = $"API endpoints belonging to the {moduleName} module",
                         }
@@ -101,14 +103,14 @@ public static class SwaggerExtensions
                     "v1",
                     new OpenApiInfo
                     {
-                        Title = "NEXORA API",
+                        Title = $"{brandName} API",
                         Version = "v1",
                         Description =
                             "Modular Monolith API with CQRS, DDD, Dynamic RBAC, and Multi-Tenancy",
                         Contact = new OpenApiContact
                         {
-                            Name = "NEXORA",
-                            Url = new Uri("https://github.com/nexora"),
+                            Name = brandName,
+                            Url = new Uri(contactUrl),
                         },
                     }
                 );
@@ -204,7 +206,7 @@ public static class SwaggerExtensions
             }
             else
             {
-                c.SwaggerEndpoint("/swagger/v1/swagger.json", "NEXORA API v1");
+                c.SwaggerEndpoint("/swagger/v1/swagger.json", $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} API v1");
             }
 
             c.RoutePrefix = string.Empty; // Serve Swagger at root

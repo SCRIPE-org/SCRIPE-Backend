@@ -1,0 +1,81 @@
+using Core.Application.Abstractions;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Infrastructure.Services;
+
+/// <summary>
+/// Implementation of ITenantInfoResolver that uses Identity's ITenantRepository
+/// to resolve basic tenant information for cross-module consumers.
+/// </summary>
+public sealed class TenantInfoResolver : ITenantInfoResolver
+{
+    private readonly ITenantRepository _tenantRepo;
+
+    public TenantInfoResolver(ITenantRepository tenantRepo)
+    {
+        _tenantRepo = tenantRepo;
+    }
+
+    public async Task<TenantBasicInfo?> GetByIdAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        // Load with settings to populate branding fields for emails/PDFs
+        var tenant = await _tenantRepo.GetByIdWithSettingsAsync(tenantId, ct);
+        if (tenant == null) return null;
+
+        return new TenantBasicInfo(
+            tenant.Id,
+            tenant.Name,
+            tenant.Code ?? "",
+            LogoUrl: tenant.Settings?.LogoUrl,
+            PrimaryColor: tenant.Settings?.PrimaryColor,
+            SecondaryColor: tenant.Settings?.SecondaryColor,
+            CompanyName: tenant.Settings?.CompanyName
+        );
+    }
+
+    public async Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(
+        IEnumerable<Guid> tenantIds, CancellationToken ct = default)
+    {
+        var ids = tenantIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, TenantBasicInfo>();
+
+        var tenants = await _tenantRepo.FindAsync(t => ids.Contains(t.Id), ct);
+
+        return tenants.ToDictionary(
+            t => t.Id,
+            t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? "")
+        );
+    }
+
+    public async Task<IReadOnlyList<TenantBasicInfo>> SearchAsync(
+        string? search,
+        int maxResults = 50,
+        CancellationToken ct = default)
+    {
+        // GetPagedAsync returns all non-deleted tenants.
+        // There is no seeded "System" tenant entity to exclude — the system super admin
+        // has TenantId = null (not its own tenant row). All tenants in the DB are legitimate
+        // user-created tenants eligible for Connect onboarding.
+        var (items, _) = await _tenantRepo.GetPagedAsync(
+            page: 1,
+            pageSize: maxResults,
+            parentTenantId: null,
+            search: search,
+            accessibleTenantIds: null,
+            ct: ct
+        );
+
+        return items
+            .Select(t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? ""))
+            .ToList();
+    }
+
+    public async Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default)
+    {
+        var tenant = await _tenantRepo.GetByCodeAsync(code, ct);
+        if (tenant == null) return null;
+
+        return new TenantBasicInfo(tenant.Id, tenant.Name, tenant.Code ?? "");
+    }
+
+}

@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -17,7 +18,9 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
 
     public async Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken ct = default)
     {
-        return await AsNoTracking().FirstOrDefaultAsync(rt => rt.Token == token, ct);
+        return await AsNoTracking()
+            .Where(new RefreshTokenByTokenSpec(token))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task RevokeAllForUserAsync(
@@ -27,7 +30,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         var tokens = await AsQueryable()
-            .Where(rt => rt.UserId == userId && rt.RevokedAt == null)
+            .Where(new RefreshTokenNonRevokedByUserSpec(userId))
             .ToListAsync(ct);
 
         foreach (var token in tokens)
@@ -43,7 +46,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         var tokens = await AsQueryable()
-            .Where(rt => rt.AdminId == adminId && rt.RevokedAt == null)
+            .Where(new RefreshTokenNonRevokedByAdminSpec(adminId))
             .ToListAsync(ct);
 
         foreach (var token in tokens)
@@ -55,7 +58,9 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
         var cutoff = DateTime.UtcNow.AddDays(-30);
-        var expired = await AsQueryable().Where(rt => rt.ExpiresAt < cutoff).ToListAsync(ct);
+        var expired = await AsQueryable()
+            .Where(new RefreshTokenExpiredBeforeSpec(cutoff))
+            .ToListAsync(ct);
 
         DeleteRange(expired);
     }
@@ -66,9 +71,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         return await AsNoTracking()
-            .Where(rt =>
-                rt.AdminId == adminId && rt.RevokedAt == null && rt.ExpiresAt > DateTime.UtcNow
-            )
+            .Where(new RefreshTokenActiveByAdminSpec(adminId))
             .OrderByDescending(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
@@ -81,7 +84,8 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         var tokens = await AsQueryable()
-            .Where(rt => rt.AdminId == adminId && rt.RevokedAt == null && rt.Token != exceptToken)
+            .Where(new RefreshTokenNonRevokedByAdminSpec(adminId))
+            .Where(rt => rt.Token != exceptToken)
             .ToListAsync(ct);
 
         foreach (var token in tokens)

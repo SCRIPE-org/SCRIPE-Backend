@@ -1,0 +1,51 @@
+using Compliance.Application.DTOs;
+using Compliance.Domain.Interfaces;
+using Core.Application.Abstractions;
+
+using Core.Application.Common;
+namespace Compliance.Application.Queries.Dsr;
+
+public class GetDsrListQueryHandler(
+    IDataSubjectRequestRepository dsrRepo,
+    IIdEncryptionService enc
+) : IRequestHandler<GetDsrListQuery, Result<PagedResult<DsrListResponse>>>
+{
+    public async Task<Result<PagedResult<DsrListResponse>>> Handle(
+        GetDsrListQuery request, CancellationToken ct)
+    {
+        var allItems = await dsrRepo.FindAsync(dsr =>
+            (!request.TenantId.HasValue || dsr.TenantId == request.TenantId) &&
+            (!request.Status.HasValue || dsr.Status == request.Status) &&
+            (!request.RequestType.HasValue || dsr.RequestType == request.RequestType) &&
+            (string.IsNullOrEmpty(request.Search) || dsr.SubjectEmail.Contains(request.Search)), ct);
+
+        var total = allItems.Count;
+        var paged = allItems
+            .OrderByDescending(d => d.CreatedAt)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize);
+
+        var responses = paged.Select(dsr => new DsrListResponse(
+            Id: enc.Encrypt(dsr.Id),
+            SubjectEmail: dsr.SubjectEmail,
+            SubjectType: dsr.SubjectType,
+            RequestType: dsr.RequestType,
+            Status: dsr.Status,
+            RegulationCode: dsr.RegulationProfile?.Code ?? string.Empty,
+            Deadline: dsr.Deadline,
+            DaysRemaining: Math.Max(0, (int)(dsr.Deadline - DateTime.UtcNow).TotalDays),
+            SlaPercent: CalculateSlaPercent(dsr.CreatedAt, dsr.Deadline),
+            CreatedAt: dsr.CreatedAt
+        )).ToList();
+
+        return Result.Success<PagedResult<DsrListResponse>>(
+            new PagedResult<DsrListResponse>(responses, total, request.Page, request.PageSize));
+    }
+
+    private static int CalculateSlaPercent(DateTime createdAt, DateTime deadline)
+    {
+        var total = (deadline - createdAt).TotalMinutes;
+        var elapsed = (DateTime.UtcNow - createdAt).TotalMinutes;
+        return total <= 0 ? 100 : (int)Math.Min(100, elapsed / total * 100);
+    }
+}

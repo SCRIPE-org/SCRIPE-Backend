@@ -24,6 +24,7 @@ public static class ChartRenderer
     /// <summary>
     /// Render a pie chart with labels and percentages.
     /// </summary>
+    [Obsolete]
     public static byte[] RenderPieChart(
         IReadOnlyList<(string Label, double Value)> data,
         int width = 500,
@@ -98,6 +99,7 @@ public static class ChartRenderer
     /// <summary>
     /// Render a vertical bar chart with category labels.
     /// </summary>
+    [Obsolete]
     public static byte[] RenderBarChart(
         IReadOnlyList<(string Label, double Value)> data,
         int width = 600,
@@ -193,6 +195,7 @@ public static class ChartRenderer
     /// <summary>
     /// Render a line chart with a date axis (daily activity).
     /// </summary>
+    [Obsolete]
     public static byte[] RenderLineChart(
         IReadOnlyList<(DateTime Date, double Success, double Failure)> data,
         int width = 600,

@@ -39,7 +39,10 @@ public static class SecurityConfiguration
             ?? new SecuritySettings();
 
         // HSTS: Enforce HTTPS
-        if (settings.EnableHsts)
+        // S0.17: Force HSTS in non-development — defense in depth.
+        // Even if EnableHsts is false in config, production MUST have HSTS.
+        var environment = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
+        if (settings.EnableHsts || !environment.IsDevelopment())
         {
             app.UseHsts();
         }
@@ -72,6 +75,15 @@ public static class SecurityConfiguration
                     );
 
                     // S0.9: Content Security Policy — prevents XSS at browser level
+                    // form-action must allow cross-origin POST for OAuth consent flow
+                    // (frontend submits consent form to backend /connect/authorize)
+                    // Origins are read from Cors:AllowedOrigins in appsettings.json — no hardcoding.
+                    var config = context.RequestServices.GetRequiredService<IConfiguration>();
+                    var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+                    var formAction = corsOrigins.Length > 0
+                        ? $"form-action 'self' {string.Join(' ', corsOrigins)}"
+                        : "form-action 'self'";
+
                     context.Response.Headers.Append(
                         "Content-Security-Policy",
                         "default-src 'self'; "
@@ -81,7 +93,7 @@ public static class SecurityConfiguration
                             + "img-src 'self' data: blob:; "
                             + "frame-ancestors 'none'; "
                             + "base-uri 'self'; "
-                            + "form-action 'self'"
+                            + formAction
                     );
 
                     await next();

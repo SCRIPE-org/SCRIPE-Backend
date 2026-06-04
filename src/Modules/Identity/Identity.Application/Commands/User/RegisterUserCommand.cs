@@ -1,5 +1,7 @@
-using Core.Application.Messaging;
+using Core.Application.Abstractions;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Auth;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.User;
 
@@ -11,5 +13,8 @@ public sealed record RegisterUserCommand(
     string Password,
     string? Email,
     string? PhoneNumber,
-    Guid? TenantId
-) : ICommand<TokenResponse>;
+    string TenantCode
+) : ICommand<TokenResponse>, IWebhookEmitter
+{
+    public string WebhookEventType => "user.created";
+}

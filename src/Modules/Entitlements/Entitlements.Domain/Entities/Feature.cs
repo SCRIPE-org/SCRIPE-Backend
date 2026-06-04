@@ -52,6 +52,13 @@ public class Feature : AuditableEntity<Guid>
     /// <summary>If true, managed by FeatureSeeder and not user-editable via API.</summary>
     public bool IsSystem { get; set; }
 
+    /// <summary>
+    /// If true, this feature is for marketing/display purposes only (e.g. "24/7 Support", "Dedicated Account Manager").
+    /// Marketing features appear on plan cards and comparison tables but are NEVER enforced by FeatureCheckBehavior.
+    /// They are stored in EditionFeature like system features but skipped during runtime gating.
+    /// </summary>
+    public bool IsMarketingOnly { get; set; }
+
     // ── Navigation ──
     public ICollection<EditionFeature> EditionFeatures { get; set; } = new List<EditionFeature>();
 }

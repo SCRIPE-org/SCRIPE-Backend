@@ -56,14 +56,14 @@ public class User : AggregateRoot<Guid>
     public DateTime? LastLoginAt { get; set; }
     public int FailedLoginAttempts { get; set; }
     public DateTime? LockoutEnd { get; set; }
-    
-    public Guid? TenantId { get; set; }
+
+    public Guid TenantId { get; set; }
 
     // 2FA Fields
     [MaxLength(100)]
     public string? TwoFactorSecret { get; set; }
     public bool IsTwoFactorEnabled { get; set; }
-    
+
     [MaxLength(2000)]
     public string? BackupCodesJson { get; set; }
 
@@ -71,5 +71,11 @@ public class User : AggregateRoot<Guid>
     public string? LastTwoFactorCodeUsed { get; set; }
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
-    public virtual Tenant? Tenant { get; set; }
+    /// <summary>
+    /// Set to true when a DSR Restriction request is active for this user.
+    /// Managed by IdentityUserDataRestrictor via DSR workflow.
+    /// </summary>
+    public bool IsProcessingRestricted { get; set; }
+
+    public virtual Tenant Tenant { get; set; } = default!;
 }

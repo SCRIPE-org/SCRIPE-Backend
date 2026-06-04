@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
 
-public sealed class BulkDeleteUsersCommandHandler : ICommandHandler<BulkDeleteUsersCommand, int>
+public sealed class BulkDeleteUsersCommandHandler : IRequestHandler<BulkDeleteUsersCommand, Result<int>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IAdminRepository _adminRepository;

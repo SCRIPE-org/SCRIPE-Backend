@@ -2,12 +2,12 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using MediatR;
+using Identity.Application.Validation;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -16,7 +16,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.update permission
 /// </summary>
 public sealed class UpdateTenantSettingsCommandHandler
-    : ICommandHandler<UpdateTenantSettingsCommand>
+    : IRequestHandler<UpdateTenantSettingsCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -110,6 +110,45 @@ public sealed class UpdateTenantSettingsCommandHandler
             settings.PrimaryColor = request.PrimaryColor;
         if (request.CompanyName != null)
             settings.CompanyName = request.CompanyName;
+        if (request.SecondaryColor != null)
+            settings.SecondaryColor = request.SecondaryColor;
+        if (request.FaviconUrl != null)
+            settings.FaviconUrl = request.FaviconUrl;
+        if (request.LoginHeadline != null)
+            settings.LoginHeadline = request.LoginHeadline;
+        if (request.LoginSubtitle != null)
+            settings.LoginSubtitle = request.LoginSubtitle;
+        if (request.IdentityProviderMode != null)
+            settings.IdentityProviderMode = request.IdentityProviderMode;
+
+        // Customization system
+        if (request.LoginBrandingJson != null)
+            settings.LoginBrandingJson = request.LoginBrandingJson;
+        if (request.DashboardThemeJson != null)
+        {
+            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DashboardThemeJson, out _);
+        }
+        if (request.AllowedLayoutsJson != null)
+            settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
+        if (request.AllowAdminThemeOverride.HasValue)
+            settings.AllowAdminThemeOverride = request.AllowAdminThemeOverride.Value;
+        if (request.AllowedAdminSettingsJson != null)
+            settings.AllowedAdminSettingsJson = request.AllowedAdminSettingsJson;
+        if (request.DraftBrandingJson != null)
+            settings.DraftBrandingJson = request.DraftBrandingJson;
+        if (request.LoginTextOverridesJson != null)
+            settings.LoginTextOverridesJson = request.LoginTextOverridesJson;
+        if (request.CustomFeaturesJson != null)
+            settings.CustomFeaturesJson = request.CustomFeaturesJson;
+        if (request.SlotConfigJson != null)
+            settings.SlotConfigJson = request.SlotConfigJson;
+        if (request.TermsOfServiceUrl != null)
+            settings.TermsOfServiceUrl = request.TermsOfServiceUrl;
+        if (request.PrivacyPolicyUrl != null)
+            settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
+        if (request.DraftDashboardThemeJson != null)
+            settings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);

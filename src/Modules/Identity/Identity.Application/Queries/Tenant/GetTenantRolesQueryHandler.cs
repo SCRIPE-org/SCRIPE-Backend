@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.view_roles permission
 /// </summary>
 public sealed class GetTenantRolesQueryHandler
-    : IQueryHandler<GetTenantRolesQuery, PagedResult<RoleListResponse>>
+    : IRequestHandler<GetTenantRolesQuery, Result<PagedResult<RoleListResponse>>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -77,6 +77,7 @@ public sealed class GetTenantRolesQueryHandler
             tenantId, // Filter to this specific tenant
             request.Search,
             [tenantId], // Also pass as accessible tenant to satisfy data scope validation
+            false,
             ct
         );
 

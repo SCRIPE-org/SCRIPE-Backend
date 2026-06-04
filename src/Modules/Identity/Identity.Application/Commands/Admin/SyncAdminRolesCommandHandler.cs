@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Admin;
 /// Handler for syncing admin roles using Nuke & Pave pattern.
 /// Replaces individual add/remove operations for reliability and clean audit trails.
 /// </summary>
-public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRolesCommand, bool>
+public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRolesCommand, Result<bool>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
@@ -112,12 +112,21 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
             }
 
             decryptedAssignments.Add((roleId.Value, tenantId, assignment.InheritToChildren));
+
+            // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
+            if (role.Code == "SYSTEM_SUPER_ADMIN" && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null))
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["role.protectedRoleExclusive"]
+                );
+            }
         }
 
         // ... (Privilege Check ignored for brevity in this snippet as it remains same) ...
 
-        // 4. Privilege Escalation Check (skip for SuperAdmin)
-        if (!_currentUser.HasRole("SUPER_ADMIN"))
+        // 4. Privilege Escalation Check (skip for System Protected Admin)
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
             var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
                 _currentUser.Id!.Value,
@@ -178,13 +187,11 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
             }
         }
 
-        // 6. Start Transaction
-        await _unitOfWork.BeginTransactionAsync(ct);
-
-        try
+        // 6. Execute in retriable transaction
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async (cancellationToken) =>
         {
             // 7. NUKE: Remove existing roles SCOPED to the target tenant (or global)
-            await _adminRepository.RemoveRolesByScopeAsync(adminId.Value, scopeTenantId, ct);
+            await _adminRepository.RemoveRolesByScopeAsync(adminId.Value, scopeTenantId, cancellationToken);
 
             // 8. PAVE: Insert new roles directly
             if (decryptedAssignments.Count > 0)
@@ -203,36 +210,33 @@ public sealed class SyncAdminRolesCommandHandler : ICommandHandler<SyncAdminRole
                     })
                     .ToList();
 
-                await _adminRepository.AddRolesDirectAsync(newAdminRoles, ct);
+                await _adminRepository.AddRolesDirectAsync(newAdminRoles, cancellationToken);
             }
 
-            // 9. Commit Transaction
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            // Recalculate cached flags after role changes
-            await _guardianService.RecalculateLastSuperAdminFlags(scopeTenantId, ct);
-
-            // 10. Audit Log (after commit)
-            await _auditService.LogAdminRolesSyncAsync(
-                new AdminRolesSyncAuditEvent(
-                    AdminId: adminId.Value,
-                    AddedRoleIds: addedRoleIds,
-                    RemovedRoleIds: removedRoleIds,
-                    PerformedBy: _currentUser.Id,
-                    OccurredAt: DateTime.UtcNow
-                ),
-                ct
-            );
-
-            // Invalidate the admin's permission cache — their roles have been completely replaced
-            _permissionCache.InvalidateAdmin(adminId.Value);
-
             return true;
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+        }, ct);
+
+        if (txResult.IsFailure)
+            return txResult;
+
+        // Post-commit: Recalculate cached flags after role changes
+        await _guardianService.RecalculateLastSuperAdminFlags(scopeTenantId, ct);
+
+        // Post-commit: Audit Log
+        await _auditService.LogAdminRolesSyncAsync(
+            new AdminRolesSyncAuditEvent(
+                AdminId: adminId.Value,
+                AddedRoleIds: addedRoleIds,
+                RemovedRoleIds: removedRoleIds,
+                PerformedBy: _currentUser.Id,
+                OccurredAt: DateTime.UtcNow
+            ),
+            ct
+        );
+
+        // Post-commit: Invalidate the admin's permission cache — their roles have been completely replaced
+        _permissionCache.InvalidateAdmin(adminId.Value);
+
+        return true;
     }
 }

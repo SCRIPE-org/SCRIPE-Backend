@@ -14,13 +14,15 @@ public interface IJwtService
         Guid adminId,
         string username,
         Guid? tenantId,
-        string? hierarchyPath = null
+        string? hierarchyPath = null,
+        bool mustChangePassword = false
     );
 
     /// <summary>
-    /// Generate access token for user
+    /// Generate access token for user.
+    /// Includes tenantId claim so downstream services can resolve tenant context.
     /// </summary>
-    string GenerateUserToken(Guid userId, string username);
+    string GenerateUserToken(Guid userId, string username, Guid? tenantId = null);
 
     /// <summary>
     /// Generate refresh token

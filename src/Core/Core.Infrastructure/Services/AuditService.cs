@@ -63,6 +63,7 @@ public class AuditService : IAuditService
             IsAdmin = _currentUser.IsAdmin,
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
+            ModuleTag = DetectModuleFromEndpoint(endpoint),
             Timestamp = DateTime.UtcNow,
         };
 
@@ -89,6 +90,7 @@ public class AuditService : IAuditService
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
             CorrelationId = _httpContextInfo.CorrelationId,
+            ModuleTag = "Identity",
             Timestamp = DateTime.UtcNow,
         };
 
@@ -121,6 +123,7 @@ public class AuditService : IAuditService
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
             CorrelationId = _httpContextInfo.CorrelationId,
+            ModuleTag = DetectModuleFromEntityType(entityType),
             IsSuccess = true,
             Timestamp = DateTime.UtcNow,
         };
@@ -146,6 +149,7 @@ public class AuditService : IAuditService
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
             CorrelationId = _httpContextInfo.CorrelationId,
+            ModuleTag = "Identity",
             Timestamp = DateTime.UtcNow,
         };
 
@@ -173,6 +177,7 @@ public class AuditService : IAuditService
             IsAdmin = _currentUser.IsAdmin,
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
+            ModuleTag = DetectModuleFromEndpoint(endpoint),
             Timestamp = DateTime.UtcNow,
         };
 
@@ -259,6 +264,77 @@ public class AuditService : IAuditService
                 log.EventType
             );
         }
+    }
+
+    // ── Module Auto-Detection ──────────────────────────────────────────
+
+    /// <summary>
+    /// Detect the originating module from an API endpoint path.
+    /// Maps controller names to module names.
+    /// "/api/admins/123" → "Identity", "/api/editions" → "Entitlements"
+    /// </summary>
+    private static string? DetectModuleFromEndpoint(string? endpoint)
+    {
+        if (string.IsNullOrEmpty(endpoint))
+            return null;
+
+        // Parse: /api/{controller}/... → extract controller segment
+        var segments = endpoint.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length < 2)
+            return null;
+
+        // segments[0] = "api", segments[1] = controller name
+        var controller = segments.Length >= 2 ? segments[1].ToLowerInvariant() : null;
+        if (controller is null)
+            return null;
+
+        return controller switch
+        {
+            // Identity module controllers
+            "auth" or "admins" or "users" or "roles" or "permissions"
+            or "tenants" or "menu-items" or "user-groups" or "dashboard"
+            or "notifications" or "webhooks" or "settings" or "identity-providers"
+            or "external-logins" or "message-templates" or "login-themes"
+            => "Identity",
+
+            // Entitlements module controllers
+            "editions" or "features" or "subscriptions" or "tenant-overrides"
+            or "entitlements"
+            => "Entitlements",
+
+            // Audit & system
+            "audit-logs" or "health" or "metrics"
+            => "System",
+
+            // Default: use the controller name as-is (future modules auto-map)
+            _ => char.ToUpperInvariant(controller[0]) + controller[1..],
+        };
+    }
+
+    /// <summary>
+    /// Detect the module from entity type name (used in entity change auditing).
+    /// "Admin" → "Identity", "Edition" → "Entitlements"
+    /// </summary>
+    private static string? DetectModuleFromEntityType(string? entityType)
+    {
+        if (string.IsNullOrEmpty(entityType))
+            return null;
+
+        return entityType switch
+        {
+            "Admin" or "User" or "Role" or "Permission" or "Tenant"
+            or "RolePermission" or "AdminRole" or "RefreshToken" or "OtpCode"
+            or "MenuItem" or "TenantPermission" or "TenantSettings"
+            or "UserGroup" or "WebhookSubscription" or "LoginTheme"
+            or "NotificationPreference" or "MessageTemplate"
+            => "Identity",
+
+            "Edition" or "Feature" or "EditionFeature" or "TenantSubscription"
+            or "TenantFeatureOverride"
+            => "Entitlements",
+
+            _ => null, // Unknown entity — leave null
+        };
     }
 }
 

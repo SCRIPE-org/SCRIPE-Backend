@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries;
 
 /// <summary>Get all promotions for an edition.</summary>
 public sealed record GetEditionPromotionsQuery(string EditionId)
-    : IQuery<List<EditionPromotionResponse>>;
+    : IQuery<Result<List<EditionPromotionResponse>>>;
 
 /// <summary>Response DTO for edition promotions.</summary>
 public sealed record EditionPromotionResponse(
@@ -21,6 +21,7 @@ public sealed record EditionPromotionResponse(
     int DurationDays,
     string? ApplicableCycle,
     bool RequiresCode,
+    string? PromoCode,
     DateTime? ValidFrom,
     DateTime? ValidUntil,
     int? MaxRedemptions,
@@ -32,7 +33,7 @@ public sealed record EditionPromotionResponse(
 
 /// <summary>Handler for GetEditionPromotionsQuery.</summary>
 public sealed class GetEditionPromotionsQueryHandler
-    : IQueryHandler<GetEditionPromotionsQuery, List<EditionPromotionResponse>>
+    : IRequestHandler<GetEditionPromotionsQuery, Result<List<EditionPromotionResponse>>>
 {
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -69,6 +70,7 @@ public sealed class GetEditionPromotionsQueryHandler
                 DurationDays: p.DurationDays,
                 ApplicableCycle: p.ApplicableCycle?.ToString(),
                 RequiresCode: p.RequiresCode,
+                PromoCode: p.RequiresCode ? p.PromoCode : null,
                 ValidFrom: p.ValidFrom,
                 ValidUntil: p.ValidUntil,
                 MaxRedemptions: p.MaxRedemptions,

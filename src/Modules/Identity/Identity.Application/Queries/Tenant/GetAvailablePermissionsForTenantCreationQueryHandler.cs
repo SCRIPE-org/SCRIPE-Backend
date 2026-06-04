@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
@@ -14,7 +14,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Returns permissions that can be assigned when creating a child tenant
 /// </summary>
 public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
-    : IQueryHandler<GetAvailablePermissionsForTenantCreationQuery, List<PermissionResponse>>
+    : IRequestHandler<GetAvailablePermissionsForTenantCreationQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;

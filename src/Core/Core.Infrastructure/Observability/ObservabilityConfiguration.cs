@@ -11,7 +11,7 @@ namespace Core.Infrastructure.Observability;
 /// DI extension to wire OpenTelemetry tracing, metrics, and log correlation.
 /// Automatically adapts to:
 ///   - Dev (Aspire Dashboard via OTLP) / Prod (Jaeger, Grafana Tempo, Datadog via OTLP)
-///   - Monolith (service = "NEXORA") / Microservice (service = "NEXORA.Identity", "NEXORA.Orders", etc.)
+///   - Monolith (service = "Platform") / Microservice (service = "Platform.Identity", "Platform.Orders", etc.)
 /// </summary>
 public static class ObservabilityConfiguration
 {
@@ -19,7 +19,7 @@ public static class ObservabilityConfiguration
     /// Register OpenTelemetry tracing and metrics with config-driven exporters.
     /// Automatically detects MODULE_NAME env var for microservice mode.
     /// </summary>
-    public static IServiceCollection AddNexoraObservability(
+    public static IServiceCollection AddScripeObservability(
         this IServiceCollection services,
         IConfiguration configuration
     )
@@ -37,8 +37,8 @@ public static class ObservabilityConfiguration
         var serviceName =
             string.IsNullOrEmpty(moduleName)
             || moduleName.Equals("Gateway", StringComparison.OrdinalIgnoreCase)
-                ? options.ServiceName // Monolith: "NEXORA"
-                : $"{options.ServiceName}.{moduleName}"; // Microservice: "NEXORA.Identity"
+                ? options.ServiceName // Monolith: uses configured service name
+                : $"{options.ServiceName}.{moduleName}"; // Microservice: "ServiceName.Identity"
 
         // ── Resolve Instance ID (for distinguishing replicas) ──
         var instanceId =
@@ -62,8 +62,8 @@ public static class ObservabilityConfiguration
                 new Dictionary<string, object>
                 {
                     ["deployment.environment"] = environment,
-                    ["nexora.module"] = string.IsNullOrEmpty(moduleName) ? "Monolith" : moduleName,
-                    ["nexora.architecture"] = string.IsNullOrEmpty(moduleName)
+                    [$"{ScripeDiagnostics.MetricsPrefix}.module"] = string.IsNullOrEmpty(moduleName) ? "Monolith" : moduleName,
+                    [$"{ScripeDiagnostics.MetricsPrefix}.architecture"] = string.IsNullOrEmpty(moduleName)
                         ? "Monolith"
                         : "Microservice",
                 }
@@ -79,8 +79,9 @@ public static class ObservabilityConfiguration
                     tracing
                         .SetResourceBuilder(resourceBuilder)
                         .SetSampler(new TraceIdRatioBasedSampler(options.TraceSampleRatio))
-                        .AddSource(NexoraDiagnostics.ServiceName)
-                        .AddSource($"{NexoraDiagnostics.ServiceName}.*") // Module-specific sources
+                        .AddSource(ScripeDiagnostics.ServiceName)
+                        .AddSource($"{ScripeDiagnostics.ServiceName}.*") // Module-specific sources
+                        .AddSource("SCRIPE.Mediator") // TracingBehavior spans
                         .AddAspNetCoreInstrumentation(opts =>
                         {
                             // Filter out noise: health, swagger, hangfire, static files
@@ -132,12 +133,19 @@ public static class ObservabilityConfiguration
                 {
                     metrics
                         .SetResourceBuilder(resourceBuilder)
-                        .AddMeter(NexoraDiagnostics.ServiceName)
+                        .AddMeter(ScripeDiagnostics.ServiceName)
                         .AddAspNetCoreInstrumentation()
                         .AddHttpClientInstrumentation()
                         .AddRuntimeInstrumentation();
 
                     ConfigureMetricExporter(metrics, options);
+
+                    // Prometheus: always-on scrape endpoint at /metrics
+                    // Works alongside OTLP (dual export)
+                    if (options.EnablePrometheus)
+                    {
+                        metrics.AddPrometheusExporter();
+                    }
                 });
         }
 

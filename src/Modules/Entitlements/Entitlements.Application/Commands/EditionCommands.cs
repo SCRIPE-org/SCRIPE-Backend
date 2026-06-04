@@ -1,7 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Commands;
 
@@ -11,8 +12,12 @@ public sealed record CreateEditionCommand(
     string? DisplayNameEn,
     string? DisplayNameAr,
     string? Description,
+    string? Tagline,
+    string? RecommendationLabels,
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
+    // ── Category ──
+    string? Category = null,
     // ── Billing Controls ──
     bool AllowMonthly = true,
     bool AllowYearly = true,
@@ -21,11 +26,17 @@ public sealed record CreateEditionCommand(
     int TrialDurationDays = 14,
     bool TrialIsFree = true,
     int TrialDiscountPercent = 100,
-    int GracePeriodDays = 0
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+    int GracePeriodDays = 0,
+    int MaxActiveSubscriptions = -1,
+    int TierLevel = 0,
+    // ── Self-Service Controls ──
+    bool IsSelfServiceEnabled = true,
+    bool IsContactSalesOnly = false
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string RequiredFeatureName => "Entitlements.Editions.Enabled";
+    public string WebhookEventType => "edition.created";
 }
 
 /// <summary>Update an existing edition's metadata.</summary>
@@ -35,8 +46,12 @@ public sealed record UpdateEditionCommand(
     string? DisplayNameEn,
     string? DisplayNameAr,
     string? Description,
+    string? Tagline,
+    string? RecommendationLabels,
     string? FallbackEditionId,
     string? OverflowPolicy,
+    // ── Category ──
+    string? Category = null,
     // ── Billing Controls ──
     bool? AllowMonthly = null,
     bool? AllowYearly = null,
@@ -45,30 +60,47 @@ public sealed record UpdateEditionCommand(
     int? TrialDurationDays = null,
     bool? TrialIsFree = null,
     int? TrialDiscountPercent = null,
-    int? GracePeriodDays = null
-) : ICommand, IInvalidatesCache
+    int? GracePeriodDays = null,
+    int? MaxActiveSubscriptions = null,
+    int? TierLevel = null,
+    // ── Self-Service Controls ──
+    bool? IsSelfServiceEnabled = null,
+    bool? IsContactSalesOnly = null
+) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
+    public string WebhookEventType => "edition.updated";
 }
 
-/// <summary>Set a feature value on an edition (add or update).</summary>
-public sealed record SetEditionFeatureCommand(string EditionId, string FeatureId, string Value)
+/// <summary>Set a feature value on an edition (add or update), with optional display label overrides.</summary>
+public sealed record SetEditionFeatureCommand(
+    string EditionId,
+    string FeatureId,
+    string Value,
+    string? DisplayLabelEn = null,
+    string? DisplayLabelAr = null
+)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "Features:"];
+    public string WebhookEventType => "edition.feature_changed";
 }
 
 /// <summary>Remove a feature value from an edition.</summary>
 public sealed record RemoveEditionFeatureCommand(string EditionId, string FeatureId)
     : ICommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:", "Features:"];
+    public string WebhookEventType => "edition.feature_removed";
 }
 
 /// <summary>Delete an edition (soft delete).</summary>
-public sealed record DeleteEditionCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteEditionCommand(string Id) : ICommand, IInvalidatesCache, IWebhookEmitter
 {
     public string[] CachePrefixesToInvalidate => ["Editions:"];
+    public string WebhookEventType => "edition.deleted";
 }

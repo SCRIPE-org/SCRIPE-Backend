@@ -2,7 +2,7 @@ using Entitlements.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -14,7 +14,7 @@ using Entity = Entitlements.Domain.Entities.Feature;
 /// <summary>
 /// Handler for CreateFeatureCommand
 /// </summary>
-public sealed class CreateFeatureCommandHandler : ICommandHandler<CreateFeatureCommand, string>
+public sealed class CreateFeatureCommandHandler : IRequestHandler<CreateFeatureCommand, Result<string>>
 {
     private readonly IFeatureRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -55,10 +55,16 @@ public sealed class CreateFeatureCommandHandler : ICommandHandler<CreateFeatureC
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
+            DisplayNameEn = request.DisplayNameEn,
+            DisplayNameAr = request.DisplayNameAr,
             ValueType = valueType,
             DefaultValue = request.DefaultValue,
             Module = request.Module,
             Description = request.Description,
+            Category = request.Category,
+            SortOrder = request.SortOrder,
+            IsMarketingOnly = request.IsMarketingOnly,
+            IsVisibleInUI = request.IsVisibleInUI,
             IsActive = true,
         };
 

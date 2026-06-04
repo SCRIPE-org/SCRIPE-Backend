@@ -1,0 +1,16 @@
+using Core.Application.Common;
+using AstraFlow.Mediator;
+
+namespace Identity.Application.Commands.Menu;
+
+/// <summary>
+/// Ensures the current admin has at least one workspace pinned (bootstrap).
+///
+/// Called by the NavigationProvider immediately after login (before workspace stubs are fetched).
+/// If the admin already has pins, this is a no-op.
+/// If no pins exist, auto-pins the admin's first Admin-type workspace (SortOrder = 0).
+///
+/// This command exists to keep the auto-pin bootstrap out of the GetMyWorkspacesQueryHandler
+/// (Queries must be side-effect-free — CQRS principle).
+/// </summary>
+public record BootstrapAdminPinsCommand : ICommand<bool>;

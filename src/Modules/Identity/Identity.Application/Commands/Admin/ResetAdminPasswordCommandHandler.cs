@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for ResetAdminPasswordCommand
 /// </summary>
-public sealed class ResetAdminPasswordCommandHandler : ICommandHandler<ResetAdminPasswordCommand>
+public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdminPasswordCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -67,7 +67,7 @@ public sealed class ResetAdminPasswordCommandHandler : ICommandHandler<ResetAdmi
         {
             var adminTenantIds = admin
                 .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.Value)
+                .Select(ar => ar.TenantId.GetValueOrDefault())
                 .ToList();
 
             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())

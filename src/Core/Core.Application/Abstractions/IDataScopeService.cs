@@ -33,16 +33,16 @@ public static class DataScope
 {
     /// <summary>Only own records (CreatedBy == CurrentUserId)</summary>
     public const string Own = "own";
-    
+
     /// <summary>All records in own tenant</summary>
     public const string OwnTenant = "own_tenant";
-    
+
     /// <summary>All records in own tenant + child tenants</summary>
     public const string Hierarchy = "hierarchy";
-    
+
     /// <summary>All records in all tenants</summary>
     public const string AllTenants = "all_tenants";
-    
+
     /// <summary>Records in a specific tenant context (via X-Tenant-Context header)</summary>
     public const string ContextTenant = "context_tenant";
 }

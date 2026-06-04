@@ -1,0 +1,30 @@
+using Compliance.Domain.Entities;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Compliance.Domain.Interfaces;
+
+namespace Compliance.Application.Commands.Regulations;
+
+public class AddConsentPurposeCommandHandler(IComplianceUnitOfWork unitOfWork, IConsentPurposeRepository repository) : IRequestHandler<AddConsentPurposeCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(AddConsentPurposeCommand request, CancellationToken cancellationToken)
+    {
+        var purpose = new ConsentPurpose
+        {
+            RegulationProfileId = request.RegulationProfileId,
+            Key = request.Key,
+            Name = request.Name,
+            Description = request.Description,
+            LegalBasis = request.LegalBasis,
+            IsRequired = request.IsRequired,
+            SortOrder = request.SortOrder,
+            IsActive = true
+        };
+
+
+        await repository.AddAsync(purpose, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<Guid>.Success(purpose.Id);
+    }
+}

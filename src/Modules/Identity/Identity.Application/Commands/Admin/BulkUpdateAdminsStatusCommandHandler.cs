@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -8,7 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Admin;
 
 public sealed class BulkUpdateAdminsStatusCommandHandler
-    : ICommandHandler<BulkUpdateAdminsStatusCommand, int>
+    : IRequestHandler<BulkUpdateAdminsStatusCommand, Result<int>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IAuditService _auditService;
@@ -35,7 +35,8 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
             request.IsActive,
             request.Search,
             request.CurrentStatus,
-            ct
+            deactivationReason: request.IsActive ? null : "Manual", // H1: manual deactivation
+            ct: ct
         );
 
         // Invalidate all caches on bulk deactivation (individual IDs not available)

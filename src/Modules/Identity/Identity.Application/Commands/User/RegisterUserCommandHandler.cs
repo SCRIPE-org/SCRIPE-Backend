@@ -1,6 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -9,7 +9,7 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
 
-public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCommand, TokenResponse>
+public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -62,16 +62,13 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             );
         }
 
-        if (request.TenantId.HasValue)
+        var tenant = await _tenantRepository.GetByCodeAsync(request.TenantCode, ct);
+        if (tenant == null)
         {
-            var tenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
-            if (tenant == null)
-            {
-                return Error.Validation(
-                    ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
-                );
-            }
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
 
         var user = new Identity.Domain.Entities.User
@@ -81,12 +78,13 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             PasswordHash = _passwordHasher.Hash(request.Password),
             Email = request.Email,
             PhoneNumber = request.PhoneNumber,
-            TenantId = request.TenantId,            CreatedAt = DateTime.UtcNow,
+            TenantId = tenant.Id,
+            CreatedAt = DateTime.UtcNow,
         };
 
         await _userRepository.AddAsync(user, ct);
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, tenant.Id);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken
@@ -95,7 +93,8 @@ public sealed class RegisterUserCommandHandler : ICommandHandler<RegisterUserCom
             UserId = user.Id,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),        };
+            ExpiresAt = DateTime.UtcNow.AddDays(7),
+        };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
         await _unitOfWork.SaveChangesAsync(ct);

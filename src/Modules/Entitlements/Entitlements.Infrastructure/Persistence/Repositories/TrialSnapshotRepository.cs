@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Specifications;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,7 @@ public class TrialSnapshotRepository : Repository<TrialSnapshot, Guid>, ITrialSn
     )
     {
         return await AsNoTracking()
-            .FirstOrDefaultAsync(s => s.SubscriptionId == subscriptionId, ct);
+            .Where(new TrialSnapshotBySubscriptionSpec(subscriptionId))
+            .FirstOrDefaultAsync(ct);
     }
 }

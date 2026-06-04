@@ -1,0 +1,95 @@
+using Asp.Versioning;
+using Compliance.Application.Commands.DataInventory;
+using Compliance.Application.Queries.DataInventory;
+using Compliance.Application.DTOs;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
+using AstraFlow.Mediator;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+using Core.Application.Common;
+namespace API.Controllers;
+
+/// <summary>
+/// Compliance Data Inventory endpoints — GDPR Article 30 Records of Processing Activities (RoPA).
+/// Tenant-scoped: each tenant manages their own processing activities register.
+/// Only accessible to admin users.
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/compliance/data-inventory")]
+[BelongsToModule("Compliance")]
+[Authorize]
+[AdminOnly]
+[EnableRateLimiting("per-user")]
+public class ComplianceDataInventoryController(
+    ISender mediator,
+    ICurrentUser currentUser,
+    IIdEncryptionService idEnc) : ControllerBase
+{
+    /// <summary>
+    /// Get PII field registry for the current tenant (GDPR Art. 30 RoPA).
+    /// Platform-global entries (seeded at startup) are included as reference data.
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("compliance_data_inventory.view")]
+    [ProducesResponseType(typeof(List<DataInventoryItemResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDataInventory(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default)
+    {
+        pageSize = Math.Min(pageSize, 100);
+        var tenantId = currentUser.TenantId;
+        var result = await mediator.Send(new GetDataInventoryQuery(tenantId, page, pageSize, search), ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>
+    /// Create a new data processing activity record for this tenant's RoPA.
+    /// </summary>
+    [HttpPost]
+    [PermissionRequired("compliance_data_inventory.manage")]
+    [ProducesResponseType(typeof(string), StatusCodes.Status201Created)]
+    public async Task<IActionResult> CreateDataInventoryItem([FromBody] CreateDataInventoryRequest request, CancellationToken ct)
+    {
+        var tenantId = currentUser.TenantId ?? Guid.Empty;
+        var command = new CreateDataInventoryCommand(
+            tenantId, request.ModuleName, request.EntityName, request.FieldName,
+            request.Category, request.Description,
+            request.IsErasable, request.IsExportable, request.LegalBasis);
+        var result = await mediator.Send(command, ct);
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetDataInventory), null, idEnc.Encrypt(result.Value))
+            : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Update a data processing activity record by encrypted ID.</summary>
+    [HttpPut("{id}")]
+    [PermissionRequired("compliance_data_inventory.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> UpdateDataInventoryItem(string id, [FromBody] UpdateDataInventoryRequest request, CancellationToken ct)
+    {
+        var itemId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var command = new UpdateDataInventoryCommand(
+            itemId, request.ModuleName, request.EntityName, request.FieldName, request.Category,
+            request.Description, request.IsErasable, request.IsExportable, request.LegalBasis);
+        var result = await mediator.Send(command, ct);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+
+    /// <summary>Delete a data processing activity record by encrypted ID.</summary>
+    [HttpDelete("{id}")]
+    [PermissionRequired("compliance_data_inventory.manage")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteDataInventoryItem(string id, CancellationToken ct)
+    {
+        var itemId = idEnc.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
+        var result = await mediator.Send(new DeleteDataInventoryCommand(itemId), ct);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+    }
+}

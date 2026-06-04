@@ -14,7 +14,7 @@ namespace API.IntegrationTests.Controllers;
 public class AdminAuthControllerTests // : IClassFixture<TestWebApplicationFactory>
 {
     [Fact]
-    public void AuthControllerTests_AreScaffolded()
+    public void AuthControllerTestsAreScaffolded()
     {
         // This test validates the project compiles.
         // See commented-out tests below for what will be tested

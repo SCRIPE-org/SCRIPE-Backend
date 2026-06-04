@@ -1,0 +1,64 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using AstraFlow.Mediator;
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
+using Scriban;
+
+namespace Core.Application.Features.MessageTemplates.Commands;
+
+
+public sealed class UpdateMessageTemplateCommandHandler
+    : IRequestHandler<UpdateMessageTemplateCommand, Result>
+{
+    private readonly IMessageTemplateRepository _repo;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public UpdateMessageTemplateCommandHandler(
+        IMessageTemplateRepository repo,
+        IUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption
+    )
+    {
+        _repo = repo;
+        _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result> Handle(UpdateMessageTemplateCommand request, CancellationToken cancellationToken)
+    {
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null)
+            return Error.Validation("Invalid template ID.");
+        var id = decryptedId.Value;
+
+        var template = await _repo.GetByIdAsync(id, cancellationToken);
+        if (template == null)
+            return Error.NotFound("Template not found.");
+
+        // Validate Scriban syntax before saving
+        if (!string.IsNullOrWhiteSpace(request.Body))
+        {
+            var parsed = Template.Parse(request.Body);
+            if (parsed.HasErrors)
+            {
+                var errors = string.Join("; ", parsed.Messages.Select(m => m.Message));
+                return Error.Validation($"Template body has syntax errors: {errors}");
+            }
+        }
+
+        template.Subject = request.Subject;
+        template.Body = request.Body;
+        template.IsActive = request.IsActive;
+        template.Description = request.Description;
+        template.PlaceholderSchema = request.PlaceholderSchema;
+        template.DesignVariables = request.DesignVariables;
+        template.Category = request.Category;
+        template.Tags = request.Tags;
+        template.Version += 1;
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+}

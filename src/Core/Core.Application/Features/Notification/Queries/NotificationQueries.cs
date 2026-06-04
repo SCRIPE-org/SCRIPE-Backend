@@ -1,6 +1,7 @@
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Enums;
+using Core.Application.Common;
 
 namespace Core.Application.Features.Notification.Queries;
 
@@ -13,15 +14,15 @@ public sealed record GetNotificationsQuery(
     int PageSize = 20,
     bool? IsRead = null,
     NotificationCategory? Category = null
-) : IQuery<NotificationListResponse>;
+) : IQuery<Result<NotificationListResponse>>;
 
 /// <summary>
 /// Get unread notification count for the bell badge.
 /// </summary>
-public sealed record GetUnreadCountQuery(Guid UserId) : IQuery<UnreadCountResponse>;
+public sealed record GetUnreadCountQuery(Guid UserId) : IQuery<Result<UnreadCountResponse>>;
 
 /// <summary>
 /// Get notification preferences for a user.
 /// </summary>
 public sealed record GetPreferencesQuery(Guid UserId)
-    : IQuery<IReadOnlyList<NotificationPreferenceResponse>>;
+    : IQuery<Result<IReadOnlyList<NotificationPreferenceResponse>>>;

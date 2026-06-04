@@ -5,7 +5,7 @@ namespace Core.Domain.Entities;
 
 /// <summary>
 /// A webhook subscription — defines an external endpoint that receives
-/// HTTP POST events when things happen in NEXORA.
+/// HTTP POST events when things happen in SCRIPE.
 /// Scope: TenantId=null → System (all tenants), TenantId=X → tenant-scoped.
 /// Secured with HMAC-SHA256 signing.
 /// </summary>
@@ -18,15 +18,25 @@ public class WebhookSubscription : AuditableEntity<Guid>
     public Guid? TenantId { get; set; }
 
     /// <summary>
-    /// When true AND TenantId is set, events from child tenants
-    /// (in the hierarchy) are also delivered. Ignored for System scope.
+    /// The scoping rule for this webhook subscription.
+    /// Replaces the legacy IncludeChildren and PlatformEventsOnly flags.
     /// </summary>
-    public bool IncludeChildren { get; set; }
+    public Core.Domain.Enums.WebhookScope Scope { get; set; } = Core.Domain.Enums.WebhookScope.TenantOnly;
 
     /// <summary>
-    /// System-level webhooks have no owning tenant — they receive ALL events.
+    /// Computed: Is this a system-scoped webhook?
     /// </summary>
     public bool IsSystemScope => TenantId is null;
+
+    /// <summary>
+    /// Computed: Does this webhook include child tenants?
+    /// </summary>
+    public bool IncludesChildren => Scope == Core.Domain.Enums.WebhookScope.TenantWithChildren;
+
+    /// <summary>
+    /// Computed: Is this webhook limited to platform events only?
+    /// </summary>
+    public bool IsPlatformOnly => Scope == Core.Domain.Enums.WebhookScope.PlatformOnly;
 
     // ─── Configuration ────────────────────────────────────────────────
 
@@ -93,6 +103,10 @@ public class WebhookSubscription : AuditableEntity<Guid>
     public int MaxConsecutiveFailures { get; set; } = 10;
 
     // ─── Statistics ───────────────────────────────────────────────────
+    // NOTE: These counters track EVENTS not individual ATTEMPTS.
+    // An event that succeeds after 3 retries counts as 1 total, 1 success.
+    // An event that exhausts all retries counts as 1 total, 1 failed.
+    // Stats are updated only at final delivery outcome (success or dead-letter).
 
     /// <summary>
     /// Timestamp of the most recent delivery attempt.
@@ -106,17 +120,17 @@ public class WebhookSubscription : AuditableEntity<Guid>
     public string? LastDeliveryStatus { get; set; }
 
     /// <summary>
-    /// Total lifetime delivery attempts for this subscription.
+    /// Total events dispatched (not attempts — each event counts once regardless of retries).
     /// </summary>
     public long TotalDeliveries { get; set; }
 
     /// <summary>
-    /// Total successful deliveries (HTTP 2xx).
+    /// Events that were eventually delivered successfully (including after retries).
     /// </summary>
     public long SuccessfulDeliveries { get; set; }
 
     /// <summary>
-    /// Total failed deliveries (non-2xx or network error).
+    /// Events that exhausted all retry attempts and were dead-lettered.
     /// </summary>
     public long FailedDeliveries { get; set; }
 }

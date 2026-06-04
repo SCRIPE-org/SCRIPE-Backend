@@ -1,18 +1,18 @@
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Queries;
 
 /// <summary>Get all subscriptions for a tenant (including history).</summary>
 public sealed record GetTenantSubscriptionsQuery(string TenantId)
-    : IQuery<List<SubscriptionListResponse>>;
+    : IQuery<Result<List<SubscriptionListResponse>>>;
 
 /// <summary>Get a specific subscription by ID.</summary>
-public sealed record GetSubscriptionByIdQuery(string Id) : IQuery<SubscriptionResponse>;
+public sealed record GetSubscriptionByIdQuery(string Id) : IQuery<Result<SubscriptionResponse>>;
 
 /// <summary>Get all active subscriptions across all tenants (for subscriptions overview).</summary>
-public sealed record GetAllSubscriptionsQuery() : IQuery<List<GlobalSubscriptionItem>>;
+public sealed record GetAllSubscriptionsQuery() : IQuery<Result<List<GlobalSubscriptionItem>>>;
 
 /// <summary>DTO for global subscription list items — includes TenantId (string) for frontend resolution.</summary>
 public sealed record GlobalSubscriptionItem(
@@ -31,9 +31,15 @@ public sealed record GlobalSubscriptionItem(
     string Currency,
     decimal TotalAmount,
     decimal TotalAmountUsd,
+    decimal ExchangeRateToUsd,
     decimal BaseAmount,
     decimal AdjustmentAmount,
     // ── Promotion ──
     string? AppliedPromotionName,
-    decimal PromotionDiscount
+    decimal PromotionDiscount,
+    // ── Refund ──
+    string? RefundType,
+    decimal? RefundAmount,
+    DateTime? RefundedAt,
+    string? RefundReason
 );

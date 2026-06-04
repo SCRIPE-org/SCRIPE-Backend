@@ -1,9 +1,10 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Role;
 
@@ -12,9 +13,9 @@ public class BulkDeleteAllRolesCommandHandler(
     ICurrentUser currentUser,
     IFeatureChecker featureChecker,
     ILocalizer localizer
-) : IRequestHandler<BulkDeleteAllRolesCommand, int>
+) : IRequestHandler<BulkDeleteAllRolesCommand, Result<int>>
 {
-    public async Task<int> Handle(
+    public async Task<Result<int>> Handle(
         BulkDeleteAllRolesCommand request,
         CancellationToken cancellationToken
     )
@@ -28,7 +29,7 @@ public class BulkDeleteAllRolesCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
+                return Error.Forbidden(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Filter);
@@ -48,7 +49,7 @@ public class BulkDeleteAllRolesCommandHandler(
             search: request.Filter.Search,
             accessibleTenantIds: null,
             ct: cancellationToken,
-            strictTenantFilter: !currentUser.IsSuperAdmin
+            strictTenantFilter: !currentUser.IsSystemProtectedAdmin
         );
 
         // Filter out system roles, undeletable roles

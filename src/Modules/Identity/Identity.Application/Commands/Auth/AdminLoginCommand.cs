@@ -1,5 +1,5 @@
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
@@ -8,8 +8,16 @@ namespace Identity.Application.Commands.Auth;
 /// Admin login command
 /// </summary>
 public sealed record AdminLoginCommand(
-    string Username,
+    string Identifier,
     string Password,
+    string? TenantId,
     string? DeviceInfo,
-    string? IpAddress
+    string? IpAddress,
+    /// <summary>
+    /// When true, the user explicitly chose the Platform Administration workspace
+    /// from the multi-workspace picker. The backend skips CASE B discovery and
+    /// authenticates the admin directly against the platform (TenantId = null),
+    /// preventing the workspace picker infinite loop.
+    /// </summary>
+    bool IsPlatformAdmin = false
 ) : ICommand<TokenResponse>;

@@ -1,0 +1,31 @@
+using Core.Domain.Abstractions;
+using Identity.Domain.Entities;
+
+namespace Identity.Domain.Interfaces;
+
+/// <summary>
+/// Repository for TenantDomain entity — manages domain CRUD and lookups.
+/// </summary>
+public interface ITenantDomainRepository : IRepository<TenantDomain, Guid>
+{
+    /// <summary>
+    /// Find a domain record by its domain name (case-insensitive).
+    /// Includes Tenant + Settings for branding resolution.
+    /// </summary>
+    Task<TenantDomain?> GetByDomainAsync(string domain, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get all domains belonging to a tenant.
+    /// </summary>
+    Task<IReadOnlyList<TenantDomain>> GetByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Check if a domain already exists (for uniqueness validation).
+    /// </summary>
+    Task<bool> DomainExistsAsync(string domain, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Count custom domains for a tenant (excludes auto-generated).
+    /// </summary>
+    Task<int> CountCustomDomainsAsync(Guid tenantId, CancellationToken ct = default);
+}

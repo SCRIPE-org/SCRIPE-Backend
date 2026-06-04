@@ -1,11 +1,12 @@
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.RecycleBin;
-using Identity.Application.Queries.RecycleBin;
-using MediatR;
+using global::Identity.Application.Commands.RecycleBin;
+using global::Identity.Application.Queries.RecycleBin;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -15,12 +16,12 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/recycle-bin")]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("System")]
 public class RecycleBinController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public RecycleBinController(IMediator mediator)
+    public RecycleBinController(ISender mediator)
     {
         _mediator = mediator;
     }
@@ -43,6 +44,8 @@ public class RecycleBinController : ControllerBase
     /// </summary>
     /// <param name="entityType">Entity type: tenant, admin, user, role</param>
     /// <param name="id">Encrypted entity ID</param>
+    /// <param name="restoreAdmins"></param>
+    /// <param name="ct"></param>
     [HttpPost("{entityType}/{id}/restore")]
     [PermissionRequired("recycle_bin.restore")]
     public async Task<IActionResult> RestoreItem(

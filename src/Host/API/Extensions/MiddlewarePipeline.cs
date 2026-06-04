@@ -1,0 +1,204 @@
+using System.Globalization;
+using API.Middleware;
+using Core.Infrastructure.Observability;
+using Microsoft.AspNetCore.Localization;
+
+namespace API.Extensions;
+
+/// <summary>
+/// Configures the HTTP middleware pipeline in the correct execution order.
+///
+/// ORDERING IS CRITICAL — middleware runs in the order registered:
+///   1. Forwarded Headers (real client IP)
+///   2. Global Exception Handler (catch-all)
+///   3. Security Headers (HSTS, X-Frame-Options)
+///   4. Correlation ID (request tracing)
+///   5. Observability (OpenTelemetry enrichment)
+///   6. HTTPS Redirect (production only)
+///   7. Response Compression
+///   8. Localization
+///   9. Static Files
+///  10. CORS
+///  11. Background Jobs Dashboard
+///  12. Rate Limiting
+///  13. Response Caching + Cache Headers
+///  14. Cookie Auth (httpOnly refresh token)
+///  15. Authentication
+///  16. CSRF Protection
+///  17. Input Sanitization
+///  18. Authorization
+///  19. Must Change Password
+///  20. Replay Protection
+///  21. Tenant Context Validation
+///  22. Field Projection
+///  23. Request Logging (after auth — includes user info)
+///  24. Health Check Endpoints
+///  25. ETag
+///  26. Controllers
+///  27. Prometheus Metrics
+///  28. SignalR Hubs
+///  29. YARP Gateway
+/// </summary>
+public static class MiddlewarePipeline
+{
+    /// <summary>
+    /// Configures all middleware in the correct order. Do NOT reorder without understanding dependencies.
+    /// </summary>
+    public static void ConfigureMiddlewarePipeline(this WebApplication app, IConfiguration configuration)
+    {
+        // S0.17: Forwarded Headers — MUST be the VERY FIRST middleware
+        // Reads X-Forwarded-For from reverse proxies (Render, nginx) to get real client IP
+        app.UseForwardedHeadersConfiguration();
+
+        // S0.20: Global Exception Handler — ALL environments (prevents stack trace leakage)
+        app.UseMiddleware<GlobalExceptionMiddleware>();
+
+        // Configure the HTTP request pipeline
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseSwaggerConfiguration(configuration);
+
+            // ── Dev-only: AstraFlow Diagnostics Endpoints ────────────────────
+            // GET /diagnostics/astraflow     → full JSON report
+            // GET /diagnostics/astraflow/md  → Markdown report (human-readable)
+            // Controlled by AstraFlow:Diagnostics:EnableDiagnosticsEndpoint in appsettings.json
+            var diagnosticsOpts = app.Services
+                .GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Diagnostics.ScripeAstraFlowDiagnosticsOptions>>()
+                .Value;
+
+            if (diagnosticsOpts.EnableDiagnosticsEndpoint)
+            {
+                app.MapGet("/diagnostics/astraflow", (AstraFlow.Diagnostics.IAstraFlowDiagnosticsReporter reporter) =>
+                    Results.Content(reporter.CreateJsonReport(), "application/json"))
+                    .ExcludeFromDescription(); // Hide from Swagger
+
+                app.MapGet("/diagnostics/astraflow/md", (AstraFlow.Diagnostics.IAstraFlowDiagnosticsReporter reporter) =>
+                    Results.Content(reporter.CreateMarkdownReport(), "text/markdown"))
+                    .ExcludeFromDescription();
+            }
+        }
+        else
+        {
+            // S0.17: HSTS for production/staging
+            app.UseHsts();
+        }
+
+        // Security headers (HSTS, X-Frame-Options, etc.) - runs early
+        app.UseSecurityConfiguration(configuration);
+
+        // Correlation ID for request tracing (all logs will include this ID)
+        app.UseCorrelationId();
+
+        // OpenTelemetry: enrich traces with platform module, tenant_id, user_id tags
+        app.UseObservabilityMiddleware();
+
+        // S0.17: HTTPS redirect — only in non-development (dev uses HTTP)
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseHttpsRedirection();
+        }
+
+        // P0.1: Response Compression — must come before static files and response caching
+        app.UseResponseCompression();
+
+        // Request Localization (reads Accept-Language header to set culture)
+        var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("ar") };
+        app.UseRequestLocalization(
+            new RequestLocalizationOptions
+            {
+                DefaultRequestCulture = new RequestCulture("en"),
+                SupportedCultures = supportedCultures,
+                SupportedUICultures = supportedCultures,
+                RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()],
+            }
+        );
+
+        // Serve all files from FileHost centrally under /api/files/
+        var fileHostPath = Path.Combine(app.Environment.ContentRootPath, "FileHost");
+        if (!Directory.Exists(fileHostPath))
+        {
+            Directory.CreateDirectory(fileHostPath);
+        }
+
+        // Ensure video MIME types are served correctly
+        var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+        contentTypeProvider.Mappings[".mp4"] = "video/mp4";
+        contentTypeProvider.Mappings[".webm"] = "video/webm";
+        contentTypeProvider.Mappings[".ogg"] = "video/ogg";
+        contentTypeProvider.Mappings[".mov"] = "video/quicktime";
+        contentTypeProvider.Mappings[".svg"] = "image/svg+xml";
+
+        app.UseStaticFiles(
+            new StaticFileOptions
+            {
+                FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(fileHostPath),
+                RequestPath = "/api/files",
+                ContentTypeProvider = contentTypeProvider,
+                // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
+            }
+        );
+
+        // Use environment-aware CORS policy
+        app.UseCorsConfiguration(app.Environment);
+
+        // Background Jobs Dashboard (accessible at /hangfire)
+        app.UseBackgroundJobsConfiguration(configuration);
+
+        // Register discovered recurring jobs for providers that need explicit scheduling.
+        app.RegisterRecurringJobs(configuration);
+
+        // Rate Limiting middleware
+        app.UseRateLimitingConfiguration(configuration);
+
+        // Response caching (supports VaryByQueryKeys in [ResponseCache] attributes)
+        app.UseResponseCaching();
+
+        // Cache Headers
+        app.UseMiddleware<CacheHeadersMiddleware>();
+
+        // P5.2: httpOnly cookie middleware — intercepts auth responses to set refresh token as httpOnly cookie
+        app.UseCookieAuth();
+
+        app.UseAuthentication();
+
+        // S0.15: CSRF protection — validates double-submit cookie on all mutations
+        app.UseCsrfProtection();
+
+        // S0.18: Input sanitization — strips HTML tags from JSON string values
+        app.UseInputSanitization();
+
+        app.UseAuthorization();
+
+        // S0.21: Force password change enforcement — blocks all API requests except
+        // change-password/me/refresh/logout when JWT contains the "mcp" claim
+        app.UseMiddleware<MustChangePasswordMiddleware>();
+
+        // P6.3: Request replay protection (timestamp + nonce validation)
+        app.UseReplayProtection();
+
+        // Validate tenant context switching permission (returns 403 if unauthorized)
+        app.UseTenantContextValidation();
+
+        // Filter sensitive fields from responses based on user role
+        app.UseMiddleware<FieldProjectionMiddleware>();
+
+        // Request logging for audit trail (after auth so we have user info)
+        app.UseRequestLogging();
+
+        app.MapHealthCheckEndpoints();
+
+        // ETag middleware (wraps controller execution)
+        app.UseMiddleware<ETagMiddleware>();
+
+        app.MapControllers();
+
+        // OpenTelemetry: Prometheus scrape endpoint (Grafana/Prometheus pulls metrics from here)
+        app.MapPrometheusScrapingEndpoint("/metrics");
+
+        // SignalR Hubs (after auth middleware so JWT tokens are validated)
+        app.MapSignalRHubs();
+
+        // YARP Reverse Proxy (only maps routes in Microservice mode)
+        app.UseGatewayConfiguration(configuration);
+    }
+}

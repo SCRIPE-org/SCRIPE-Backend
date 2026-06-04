@@ -130,6 +130,14 @@ public class AuditLog
     /// Additional metadata (JSON)
     /// </summary>
     public string? Metadata { get; set; }
+
+    /// <summary>
+    /// Module that generated this audit event (e.g., "Identity", "Entitlements").
+    /// Auto-detected from the API endpoint or entity namespace.
+    /// Used for filtering and partitioning audit logs per module.
+    /// </summary>
+    [MaxLength(50)]
+    public string? ModuleTag { get; set; }
 }
 
 /// <summary>
@@ -189,4 +197,13 @@ public static class AuditEventTypes
 
     // Tenant Cascade Events
     public const string BulkTenantCascadeDelete = "BulkTenantCascadeDelete";
+
+    // Passkey / WebAuthn Events
+    public const string PasskeyRegistered = "PasskeyRegistered";
+    public const string PasskeyRemoved = "PasskeyRemoved";
+
+    // QR Login Events
+    public const string QrSessionCreated = "QrSessionCreated";
+    public const string QrSessionApproved = "QrSessionApproved";
+    public const string QrSessionRejected = "QrSessionRejected";
 }

@@ -1,5 +1,6 @@
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Specifications;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -10,7 +11,7 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// EF Core implementation of IQuotaCounterRepository.
 /// Uses atomic SQL updates for reservation pattern to prevent race conditions.
 /// </summary>
-public class QuotaCounterRepository : IQuotaCounterRepository
+public partial class QuotaCounterRepository : IQuotaCounterRepository
 {
     private readonly EntitlementsDbContext _db;
     private readonly ILogger<QuotaCounterRepository> _logger;
@@ -21,16 +22,36 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         _logger = logger;
     }
 
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No QuotaCounter found for tenant {TenantId}, resource {ResourceType}. Skipping reservation (no quota enforced).")]
+    private partial void LogNoQuotaCounterFound(Guid tenantId, string resourceType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Per-tenant quota full for {TenantId}/{ResourceType}: {Used}+{Reserved} >= {Max}")]
+    private partial void LogPerTenantQuotaFull(Guid tenantId, string resourceType, int used, int reserved, int max);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Pool quota full for root {RootTenantId}/{ResourceType}: pool usage {PoolUsage} >= {PoolMax}")]
+    private partial void LogPoolQuotaFull(Guid rootTenantId, string resourceType, int poolUsage, int poolMax);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Reserved slot for {TenantId}/{ResourceType}: Used={Used}, Reserved={Reserved}, Max={Max}")]
+    private partial void LogReservedSlot(Guid tenantId, string resourceType, int used, int reserved, int max);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Confirmed reservation for {TenantId}/{ResourceType}: Used={Used}, Reserved={Reserved}")]
+    private partial void LogConfirmedReservation(Guid tenantId, string resourceType, int used, int reserved);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Released reservation for {TenantId}/{ResourceType}: Reserved={Reserved}")]
+    private partial void LogReleasedReservation(Guid tenantId, string resourceType, int reserved);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reconciling {TenantId}/{ResourceType}: counter={CounterUsed}, actual={ActualCount}. Correcting.")]
+    private partial void LogReconciling(Guid tenantId, string resourceType, int counterUsed, int actualCount);
+
     public async Task<QuotaCounter?> GetAsync(
         Guid tenantId,
         string resourceType,
         CancellationToken ct = default
     )
     {
-        return await _db.QuotaCounters.FirstOrDefaultAsync(
-            q => q.TenantId == tenantId && q.ResourceType == resourceType && !q.IsDeleted,
-            ct
-        );
+        return await _db.QuotaCounters
+            .Where(new QuotaByTenantAndResourceSpec(tenantId, resourceType))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<QuotaCounter>> GetByTenantAsync(
@@ -38,8 +59,8 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .QuotaCounters.Where(q => q.TenantId == tenantId && !q.IsDeleted)
+        return await _db.QuotaCounters
+            .Where(new QuotaByTenantSpec(tenantId))
             .ToListAsync(ct);
     }
 
@@ -49,12 +70,8 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .QuotaCounters.Where(q =>
-                q.PoolRootTenantId == poolRootTenantId
-                && q.ResourceType == resourceType
-                && !q.IsDeleted
-            )
+        return await _db.QuotaCounters
+            .Where(new QuotaByPoolRootSpec(poolRootTenantId, resourceType))
             .SumAsync(q => q.Used + q.Reserved, ct);
     }
 
@@ -67,25 +84,14 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         var counter = await GetAsync(tenantId, resourceType, ct);
         if (counter == null)
         {
-            _logger.LogDebug(
-                "No QuotaCounter found for tenant {TenantId}, resource {ResourceType}. Skipping reservation (no quota enforced).",
-                tenantId,
-                resourceType
-            );
+            LogNoQuotaCounterFound(tenantId, resourceType);
             return true; // No counter = no quota enforced
         }
 
         // Check 1: Per-tenant limit
         if (counter.Max != -1 && (counter.Used + counter.Reserved) >= counter.Max)
         {
-            _logger.LogWarning(
-                "Per-tenant quota full for {TenantId}/{ResourceType}: {Used}+{Reserved} >= {Max}",
-                tenantId,
-                resourceType,
-                counter.Used,
-                counter.Reserved,
-                counter.Max
-            );
+            LogPerTenantQuotaFull(tenantId, resourceType, counter.Used, counter.Reserved, counter.Max);
             return false;
         }
 
@@ -102,13 +108,7 @@ public class QuotaCounterRepository : IQuotaCounterRepository
                 );
                 if (poolUsage >= rootCounter.PoolMax)
                 {
-                    _logger.LogWarning(
-                        "Pool quota full for root {RootTenantId}/{ResourceType}: pool usage {PoolUsage} >= {PoolMax}",
-                        counter.PoolRootTenantId.Value,
-                        resourceType,
-                        poolUsage,
-                        rootCounter.PoolMax
-                    );
+                    LogPoolQuotaFull(counter.PoolRootTenantId.Value, resourceType, poolUsage, rootCounter.PoolMax);
                     return false;
                 }
             }
@@ -118,14 +118,7 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         counter.Reserved++;
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogDebug(
-            "Reserved slot for {TenantId}/{ResourceType}: Used={Used}, Reserved={Reserved}, Max={Max}",
-            tenantId,
-            resourceType,
-            counter.Used,
-            counter.Reserved,
-            counter.Max
-        );
+        LogReservedSlot(tenantId, resourceType, counter.Used, counter.Reserved, counter.Max);
         return true;
     }
 
@@ -143,13 +136,7 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         counter.Used++;
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogDebug(
-            "Confirmed reservation for {TenantId}/{ResourceType}: Used={Used}, Reserved={Reserved}",
-            tenantId,
-            resourceType,
-            counter.Used,
-            counter.Reserved
-        );
+        LogConfirmedReservation(tenantId, resourceType, counter.Used, counter.Reserved);
     }
 
     public async Task ReleaseReservationAsync(
@@ -165,12 +152,7 @@ public class QuotaCounterRepository : IQuotaCounterRepository
         counter.Reserved = Math.Max(0, counter.Reserved - 1);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogDebug(
-            "Released reservation for {TenantId}/{ResourceType}: Reserved={Reserved}",
-            tenantId,
-            resourceType,
-            counter.Reserved
-        );
+        LogReleasedReservation(tenantId, resourceType, counter.Reserved);
     }
 
     public async Task IncrementUsedAsync(
@@ -233,13 +215,7 @@ public class QuotaCounterRepository : IQuotaCounterRepository
 
         if (counter.Used != actualCount)
         {
-            _logger.LogInformation(
-                "Reconciling {TenantId}/{ResourceType}: counter={CounterUsed}, actual={ActualCount}. Correcting.",
-                tenantId,
-                resourceType,
-                counter.Used,
-                actualCount
-            );
+            LogReconciling(tenantId, resourceType, counter.Used, actualCount);
             counter.Used = actualCount;
             counter.Reserved = 0; // Clear stale reservations during reconciliation
             await _db.SaveChangesAsync(ct);

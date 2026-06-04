@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <UserSecretsId>Template-CQRS-Secrets</UserSecretsId>
+    <UserSecretsId>Template-SCRIPE-Secrets</UserSecretsId>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
@@ -26,6 +26,8 @@
     </PackageReference>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
     <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
+    <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
+    <PackageReference Include="Serilog.Sinks.Grafana.Loki" Version="8.3.0" />
     <PackageReference Include="Asp.Versioning.Mvc" Version="8.1.1" />
     <PackageReference Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
     <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
@@ -38,6 +40,18 @@
     <ProjectReference Include="..\..\Modules\Identity\Identity.Application\Identity.Application.csproj" />
       <ProjectReference Include="..\..\Modules\Entitlements\Entitlements.Infrastructure\Entitlements.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Entitlements\Entitlements.Application\Entitlements.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Compliance\Compliance.Application\Compliance.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Plugins\Plugins.Infrastructure\Plugins.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Plugins\Plugins.Application\Plugins.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\Marketplace\Marketplace.Infrastructure\Marketplace.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Marketplace\Marketplace.Application\Marketplace.Application.csproj" />
   </ItemGroup>
+
+  <!-- Husky.Net: auto-install git hooks on restore (team auto-wiring) -->
+  <Target Name="husky" BeforeTargets="Restore;CollectPackageReferences" Condition="'$(HUSKY)' != '0'">
+    <Exec Command="dotnet tool restore" StandardOutputImportance="Low" StandardErrorImportance="High" />
+    <Exec Command="if exist &quot;.git\&quot; dotnet husky install" StandardOutputImportance="Low" StandardErrorImportance="High" WorkingDirectory="../../.." ContinueOnError="true" />
+  </Target>
 
 </Project>

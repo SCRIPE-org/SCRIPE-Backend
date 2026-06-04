@@ -25,6 +25,7 @@ public class AdminBuilder
     private int _failedLoginAttempts;
     private DateTime? _lockoutEnd;
     private DateTime? _lastLoginAt;
+    private bool _isAccountActivated = true;
 
     public AdminBuilder WithId(Guid id)
     {
@@ -125,13 +126,19 @@ public class AdminBuilder
         return this;
     }
 
+    public AdminBuilder NotAccountActivated()
+    {
+        _isAccountActivated = false;
+        return this;
+    }
+
     public Admin Build()
     {
         return new Admin
         {
             Id = _id,
             Username = _username,
-            Email = _email,
+            Email = _email ?? string.Empty,
             FirstName = _firstName,
             LastName = _lastName,
             PasswordHash = _passwordHash,
@@ -146,6 +153,7 @@ public class AdminBuilder
             FailedLoginAttempts = _failedLoginAttempts,
             LockoutEnd = _lockoutEnd,
             LastLoginAt = _lastLoginAt,
+            IsAccountActivated = _isAccountActivated,
             CreatedAt = DateTime.UtcNow,
         };
     }

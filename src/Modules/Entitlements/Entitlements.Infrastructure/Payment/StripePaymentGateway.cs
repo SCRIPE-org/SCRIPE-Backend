@@ -1,0 +1,486 @@
+using Core.Application.Abstractions.Payment;
+using Core.Application.Settings;
+using Entitlements.Application.Constants;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Stripe;
+using Stripe.BillingPortal;
+using Stripe.Checkout;
+
+namespace Entitlements.Infrastructure.Payment;
+
+/// <summary>
+/// Stripe implementation of <see cref="IPaymentGateway"/>.
+/// Uses the Stripe.net SDK for all payment operations.
+/// 
+/// PCI Compliance: This gateway uses Stripe Checkout (hosted) and Customer Portal,
+/// ensuring raw card data never touches our servers (SAQ A compliance).
+/// </summary>
+public class StripePaymentGateway : IPaymentGateway
+{
+    private readonly StripeSettings _settings;
+    private readonly BrandingSettings _branding;
+    private readonly ILogger<StripePaymentGateway> _logger;
+
+    public string GatewayName => "Stripe";
+
+    public StripePaymentGateway(
+        IOptions<StripeSettings> settings,
+        IOptions<BrandingSettings> branding,
+        ILogger<StripePaymentGateway> logger)
+    {
+        _settings = settings.Value;
+        _branding = branding.Value;
+        _logger = logger;
+        // M-05: StripeConfiguration.ApiKey is now set once at startup in DependencyInjection.cs
+    }
+
+    /// <inheritdoc />
+    public async Task<CheckoutSessionResult> CreateCheckoutSessionAsync(
+        CheckoutRequest request, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        _logger.LogInformation(
+            "Creating Stripe checkout session for Subscription {SubscriptionId}, Edition {EditionName}",
+            request.SubscriptionId, request.EditionName);
+
+        var isLifetime = request.BillingInterval.Equals("lifetime", StringComparison.OrdinalIgnoreCase);
+
+        var options = new Stripe.Checkout.SessionCreateOptions
+        {
+            Mode = isLifetime ? "payment" : "subscription",
+            CustomerEmail = string.IsNullOrEmpty(request.GatewayCustomerId)
+                ? request.CustomerEmail
+                : null,
+            Customer = !string.IsNullOrEmpty(request.GatewayCustomerId)
+                ? request.GatewayCustomerId
+                : null,
+            LineItems = new List<Stripe.Checkout.SessionLineItemOptions>
+            {
+                new()
+                {
+                    PriceData = new Stripe.Checkout.SessionLineItemPriceDataOptions
+                    {
+                        Currency = request.Currency.ToLowerInvariant(),
+                        ProductData = new Stripe.Checkout.SessionLineItemPriceDataProductDataOptions
+                        {
+                            Name = request.EditionName,
+                            Description = $"{_branding.PlatformName} {request.EditionName} Subscription",
+                        },
+                        UnitAmount = request.AmountInSmallestUnit,
+                        Recurring = isLifetime ? null : new Stripe.Checkout.SessionLineItemPriceDataRecurringOptions
+                        {
+                            Interval = request.BillingInterval.ToLowerInvariant(),
+                        }
+                    },
+                    Quantity = 1,
+                }
+            },
+            SuccessUrl = !string.IsNullOrEmpty(request.SuccessUrl)
+                ? request.SuccessUrl
+                : _settings.SuccessUrl,
+            CancelUrl = !string.IsNullOrEmpty(request.CancelUrl)
+                ? request.CancelUrl
+                : _settings.CancelUrl,
+            Metadata = new Dictionary<string, string>(request.Metadata)
+            {
+                [StripeMetadataKeys.SubscriptionId(_settings.MetadataPrefix)] = request.SubscriptionId.ToString(),
+                [StripeMetadataKeys.TenantId(_settings.MetadataPrefix)] = request.TenantId.ToString(),
+                [StripeMetadataKeys.EditionId(_settings.MetadataPrefix)] = request.EditionId.ToString(),
+            },
+        };
+
+        // For "payment" mode (Lifetime), we want to generate an invoice automatically
+        if (isLifetime)
+        {
+            options.InvoiceCreation = new Stripe.Checkout.SessionInvoiceCreationOptions
+            {
+                Enabled = true
+            };
+        }
+
+        // NOTE: Promo discounts are pre-applied to the amount (via subscription.TotalAmount).
+        // We do NOT set AllowPromotionCodes = true because the price already
+        // reflects the discount — enabling it would allow stacking an extra
+        // Stripe-side promo code on top (double discount).
+
+        try
+        {
+            var service = new Stripe.Checkout.SessionService();
+            var session = await service.CreateAsync(options, cancellationToken: ct);
+
+            _logger.LogInformation(
+                "Stripe checkout session created: {SessionId} for Subscription {SubscriptionId}",
+                session.Id, request.SubscriptionId);
+
+            return new CheckoutSessionResult
+            {
+                SessionId = session.Id,
+                Url = session.Url,
+                GatewayCustomerId = session.CustomerId,
+                // L-12: Capture session expiry for frontend countdown timer
+                ExpiresAt = session.ExpiresAt,
+            };
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Stripe checkout session creation failed for Subscription {SubscriptionId}: {Message}",
+                request.SubscriptionId, ex.Message);
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<PaymentLinkResult> CreatePaymentLinkAsync(
+        PaymentLinkRequest request, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        _logger.LogInformation(
+            "Creating Stripe payment link for Subscription {SubscriptionId}",
+            request.SubscriptionId);
+
+        try
+        {
+            var priceOptions = new PriceCreateOptions
+            {
+                Currency = request.Currency.ToLowerInvariant(),
+                UnitAmount = request.AmountInSmallestUnit,
+                ProductData = new PriceProductDataOptions
+                {
+                    Name = request.EditionName,
+                },
+            };
+
+            // Only set Recurring for subscription-based pricing (not one-time/lifetime)
+            if (!request.IsOneTime)
+            {
+                priceOptions.Recurring = new PriceRecurringOptions
+                {
+                    Interval = request.BillingInterval.ToLowerInvariant(),
+                };
+            }
+
+            var priceService = new PriceService();
+            var price = await priceService.CreateAsync(priceOptions, cancellationToken: ct);
+
+            // Then create the payment link using that price
+            var linkService = new PaymentLinkService();
+            var link = await linkService.CreateAsync(new PaymentLinkCreateOptions
+            {
+                LineItems = new List<PaymentLinkLineItemOptions>
+                {
+                    new()
+                    {
+                        Price = price.Id,
+                        Quantity = 1,
+                    }
+                },
+                Metadata = new Dictionary<string, string>(request.Metadata)
+                {
+                    [StripeMetadataKeys.SubscriptionId(_settings.MetadataPrefix)] = request.SubscriptionId.ToString(),
+                },
+            }, cancellationToken: ct);
+
+            _logger.LogInformation(
+                "Stripe payment link created: {LinkId} for Subscription {SubscriptionId}",
+                link.Id, request.SubscriptionId);
+
+            return new PaymentLinkResult
+            {
+                Url = link.Url,
+                LinkId = link.Id,
+            };
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Stripe payment link creation failed for Subscription {SubscriptionId}: {Message}",
+                request.SubscriptionId, ex.Message);
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<PortalSessionResult> CreatePortalSessionAsync(
+        string gatewayCustomerId, string returnUrl, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        if (string.IsNullOrWhiteSpace(gatewayCustomerId))
+            throw new ArgumentException("Gateway customer ID is required for portal session.", nameof(gatewayCustomerId));
+
+        _logger.LogInformation(
+            "Creating Stripe portal session for Customer {CustomerId}",
+            gatewayCustomerId);
+
+        try
+        {
+            var service = new Stripe.BillingPortal.SessionService();
+            var session = await service.CreateAsync(new Stripe.BillingPortal.SessionCreateOptions
+            {
+                Customer = gatewayCustomerId,
+                ReturnUrl = !string.IsNullOrEmpty(returnUrl)
+                    ? returnUrl
+                    : _settings.PortalReturnUrl,
+            }, cancellationToken: ct);
+
+            _logger.LogInformation(
+                "Stripe portal session created: {SessionId} for Customer {CustomerId}",
+                session.Id, gatewayCustomerId);
+
+            return new PortalSessionResult
+            {
+                Url = session.Url,
+                SessionId = session.Id,
+            };
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Stripe portal session creation failed for Customer {CustomerId}: {Message}",
+                gatewayCustomerId, ex.Message);
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> CancelSubscriptionAsync(
+        string gatewaySubscriptionId, bool immediately = false, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        if (string.IsNullOrWhiteSpace(gatewaySubscriptionId))
+            throw new ArgumentException("Gateway subscription ID is required.", nameof(gatewaySubscriptionId));
+
+        _logger.LogInformation(
+            "Cancelling Stripe subscription {SubscriptionId}, Immediately: {Immediately}",
+            gatewaySubscriptionId, immediately);
+
+        try
+        {
+            var service = new SubscriptionService();
+
+            if (immediately)
+            {
+                await service.CancelAsync(gatewaySubscriptionId, cancellationToken: ct);
+            }
+            else
+            {
+                // Cancel at period end — subscription remains active until current billing cycle ends
+                await service.UpdateAsync(gatewaySubscriptionId, new SubscriptionUpdateOptions
+                {
+                    CancelAtPeriodEnd = true,
+                }, cancellationToken: ct);
+            }
+
+            _logger.LogInformation(
+                "Stripe subscription {SubscriptionId} cancellation processed",
+                gatewaySubscriptionId);
+
+            return true;
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Stripe subscription cancellation failed for {SubscriptionId}: {Message}",
+                gatewaySubscriptionId, ex.Message);
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<WebhookVerificationResult> VerifyWebhookAsync(
+        string payload, string signatureHeader, CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        if (string.IsNullOrWhiteSpace(payload))
+            throw new ArgumentException("Webhook payload is required.", nameof(payload));
+
+        if (string.IsNullOrWhiteSpace(signatureHeader))
+            throw new ArgumentException("Webhook signature header is required.", nameof(signatureHeader));
+
+        try
+        {
+            // Verify the webhook signature using Stripe's built-in HMAC verification
+            var stripeEvent = EventUtility.ConstructEvent(
+                payload,
+                signatureHeader,
+                _settings.WebhookSecret);
+
+            // Extract metadata from the event data
+            var metadata = new Dictionary<string, string>();
+            if (stripeEvent.Data.Object is Stripe.Checkout.Session session)
+            {
+                if (session.Metadata != null)
+                {
+                    foreach (var kvp in session.Metadata)
+                        metadata[kvp.Key] = kvp.Value;
+                }
+                // Extract Stripe IDs from the Session object properties
+                if (!string.IsNullOrEmpty(session.CustomerId))
+                    metadata["stripe_customer_id"] = session.CustomerId;
+                if (session.Subscription is Stripe.Subscription sessionSub)
+                    metadata["stripe_subscription_id"] = sessionSub.Id;
+                else if (!string.IsNullOrEmpty(session.SubscriptionId))
+                    metadata["stripe_subscription_id"] = session.SubscriptionId;
+                if (!string.IsNullOrEmpty(session.InvoiceId))
+                    metadata["stripe_invoice_id"] = session.InvoiceId;
+            }
+            else if (stripeEvent.Data.Object is Invoice invoice)
+            {
+                if (invoice.Metadata != null)
+                {
+                    foreach (var kvp in invoice.Metadata)
+                        metadata[kvp.Key] = kvp.Value;
+                }
+                metadata["stripe_customer_id"] = invoice.CustomerId ?? string.Empty;
+                // Stripe v51+: SubscriptionId moved to Parent.SubscriptionDetails.Subscription
+                if (invoice.Parent?.Type == "subscription_details")
+                {
+                    metadata["stripe_subscription_id"] = invoice.Parent.SubscriptionDetails?.Subscription?.Id ?? string.Empty;
+                }
+            }
+            else if (stripeEvent.Data.Object is Subscription subscription)
+            {
+                if (subscription.Metadata != null)
+                {
+                    foreach (var kvp in subscription.Metadata)
+                        metadata[kvp.Key] = kvp.Value;
+                }
+                metadata["stripe_customer_id"] = subscription.CustomerId ?? string.Empty;
+            }
+            else if (stripeEvent.Data.Object is PaymentIntent paymentIntent)
+            {
+                // payment_intent.succeeded / payment_intent.created — Extract PI metadata
+                // This is CRITICAL for Connect destination charges where scr_user_sub_id
+                // lives in the PaymentIntent metadata set by the simulator.
+                if (paymentIntent.Metadata != null)
+                {
+                    foreach (var kvp in paymentIntent.Metadata)
+                        metadata[kvp.Key] = kvp.Value;
+                }
+                if (!string.IsNullOrEmpty(paymentIntent.CustomerId))
+                    metadata["stripe_customer_id"] = paymentIntent.CustomerId;
+                if (!string.IsNullOrEmpty(paymentIntent.Id))
+                    metadata["stripe_payment_intent_id"] = paymentIntent.Id;
+            }
+            else if (stripeEvent.Data.Object is Charge charge)
+            {
+                // charge.succeeded / charge.refunded — Extract charge metadata
+                if (charge.Metadata != null)
+                {
+                    foreach (var kvp in charge.Metadata)
+                        metadata[kvp.Key] = kvp.Value;
+                }
+                if (!string.IsNullOrEmpty(charge.CustomerId))
+                    metadata["stripe_customer_id"] = charge.CustomerId;
+                if (charge.AmountRefunded > 0)
+                    metadata["amount_refunded"] = (charge.AmountRefunded / 100m).ToString("F2");
+            }
+
+            _logger.LogInformation(
+                "Stripe webhook verified: EventType={EventType}, EventId={EventId}",
+                stripeEvent.Type, stripeEvent.Id);
+
+            return Task.FromResult(new WebhookVerificationResult
+            {
+                IsValid = true,
+                EventType = stripeEvent.Type,
+                EventId = stripeEvent.Id,
+                RawJson = payload,
+                Metadata = metadata,
+            });
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogWarning(ex, "Stripe webhook verification failed: {Message}", ex.Message);
+
+            return Task.FromResult(new WebhookVerificationResult
+            {
+                IsValid = false,
+                EventType = string.Empty,
+                EventId = string.Empty,
+                RawJson = payload,
+            });
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<CreateCustomerResult> CreateCustomerAsync(
+        string email, string name, Dictionary<string, string>? metadata = null,
+        CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        _logger.LogInformation("Creating Stripe customer for {Email}", email);
+
+        try
+        {
+            var service = new CustomerService();
+            var customer = await service.CreateAsync(new CustomerCreateOptions
+            {
+                Email = email,
+                Name = name,
+                Metadata = metadata,
+            }, cancellationToken: ct);
+
+            _logger.LogInformation(
+                "Stripe customer created: {CustomerId} for {Email}",
+                customer.Id, email);
+
+            return new CreateCustomerResult
+            {
+                CustomerId = customer.Id,
+            };
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex,
+                "Stripe customer creation failed for {Email}: {Message}",
+                email, ex.Message);
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> VerifyConnectionAsync(CancellationToken ct = default)
+    {
+        EnsureEnabled();
+
+        try
+        {
+            var service = new CustomerService();
+            // Perform a minimal, non-mutating request to verify the API key
+            await service.ListAsync(new CustomerListOptions { Limit = 1 }, cancellationToken: ct);
+            return true;
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogWarning(ex, "Stripe connection verification failed: {Message}", ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Ensures Stripe integration is enabled. Throws if disabled.
+    /// </summary>
+    private void EnsureEnabled()
+    {
+        if (!_settings.Enabled)
+        {
+            throw new InvalidOperationException(
+                "Stripe payment gateway is not enabled. Set 'Stripe:Enabled' to true in appsettings.json " +
+                "and provide valid API keys.");
+        }
+
+        if (string.IsNullOrWhiteSpace(_settings.SecretKey))
+        {
+            throw new InvalidOperationException(
+                "Stripe SecretKey is not configured. Set 'Stripe:SecretKey' in appsettings.json.");
+        }
+    }
+}

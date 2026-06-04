@@ -1,5 +1,6 @@
 using Core.Application.Caching;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -16,7 +17,9 @@ public sealed record CreateMenuItemCommand(
     Guid? ParentMenuItemId,
     string? Resource,
     string? TenantScopeJson,
-    string? FeatureFlag
+    string? FeatureFlag,
+    Guid? WorkspaceId = null,
+    bool RequiresTenantContext = false
 ) : ICommand<Guid>, IInvalidatesCache
 {
     public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions.Seeding;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -10,14 +11,19 @@ namespace Identity.Infrastructure.Persistence;
 /// <summary>
 /// Database seeder orchestrator — runs on application startup.
 ///
-/// Seeding strategy:
-///   1. Guardian Triggers  → always idempotent (CREATE OR REPLACE)
-///   2. Permissions         → SMART SYNC (insert new, update existing, re-create deleted)
-///   3. Roles + Super Admin → SMART RECOVERY (re-create if deleted, fix missing assignments)
-///   4. Menu Items          → SEED ONCE (only if table is empty)
-///   5. Message Templates   → SEED ONCE (only if table is empty)
+/// Seeding strategy (updated — provider-based architecture):
+///   1. Guardian Triggers    → always idempotent (CREATE OR REPLACE)
+///   2. Permissions          → SMART SYNC via IModulePermissionProvider (all modules)
+///   3. Roles + Super Admin  → SMART RECOVERY (re-create if deleted, fix missing assignments)
+///   4. Workspaces           → SMART SYNC via IModuleMenuProvider (workspace metadata)
+///   5. Menu Items           → SMART SYNC via IModuleMenuProvider (upsert by Slug)
+///   6. Message Templates    → SEED ONCE (only if table is empty)
+///   7. Login Themes         → SEED ONCE (only if table is empty)
+///   8. Dashboard Presets    → SEED ONCE (only if table is empty)
 ///
-/// Individual seeders live in the Seeding/ folder for readability.
+/// Module providers (IModulePermissionProvider, IModuleMenuProvider) are
+/// auto-discovered from DI — each module registers its own in DependencyInjection.cs.
+/// The CLI (scripe new-module) generates a provider class for each new module.
 /// </summary>
 public class DatabaseSeeder : IHostedService
 {
@@ -42,18 +48,40 @@ public class DatabaseSeeder : IHostedService
         var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
+        // Resolve all registered module providers from DI
+        var permissionProviders = scope.ServiceProvider
+            .GetServices<IModulePermissionProvider>()
+            .ToList();
+
+        var menuProviders = scope.ServiceProvider
+            .GetServices<IModuleMenuProvider>()
+            .ToList();
+
         // Apply pending migrations
         await context.Database.MigrateAsync(cancellationToken);
 
-        _logger.LogInformation("Starting database seeding...");
+        _logger.LogInformation(
+            "Starting database seeding... ({PermissionProviders} permission providers, {MenuProviders} menu providers)",
+            permissionProviders.Count,
+            menuProviders.Count
+        );
 
-        // 1. Guardian triggers (idempotent — CREATE OR REPLACE)
+        // ── 1. Guardian triggers (idempotent — CREATE OR REPLACE) ──────────
         await GuardianTriggerSeeder.EnsureAsync(context, _logger, cancellationToken);
 
-        // 2. Permissions — smart sync (new → insert, existing → update, missing → re-create)
-        var allPermissions = await PermissionSeeder.SyncAsync(context, _logger, cancellationToken);
+        // ── 2. Permissions — provider-based smart sync ──────────────────────
+        List<Identity.Domain.Entities.Permission> allPermissions = new();
+        if (permissionProviders.Count > 0)
+        {
+            allPermissions = await PermissionSeeder.SyncFromProvidersAsync(
+                context,
+                permissionProviders,
+                _logger,
+                cancellationToken
+            );
+        }
 
-        // 3. Roles + Super Admin — smart recovery (re-create if deleted, fix assignments)
+        // ── 3. Roles + Super Admin — smart recovery ─────────────────────────
         await RoleAndAdminSeeder.SyncAsync(
             context,
             passwordHasher,
@@ -62,22 +90,45 @@ public class DatabaseSeeder : IHostedService
             cancellationToken
         );
 
-        // 4. Menu Items — seed once (only if table is empty)
-        await MenuItemSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
+        // ── 4. Workspaces — provider-based smart sync ───────────────────────
+        //    New workspaces declared by providers are inserted; existing system
+        //    workspaces get their metadata updated; custom workspaces are preserved.
+        if (menuProviders.Count > 0)
+        {
+            await WorkspaceSeeder.SyncAsync(context, menuProviders, _logger, cancellationToken);
 
-        // 5. Message Templates — seed once (only if table is empty)
+            // ── 5. Menu Items — provider-based smart sync ───────────────────
+            //    Runs AFTER WorkspaceSeeder so WorkspaceIds can be resolved.
+            //    Upserts by Slug; preserves custom (IsSystem=false) items.
+            await MenuItemSeeder.SyncFromProvidersAsync(
+                context,
+                menuProviders,
+                _logger,
+                cancellationToken
+            );
+        }
+        else
+        {
+            // No providers registered — menu items will not be seeded.
+            // Register at least one IModuleMenuProvider to populate the menu.
+            _logger.LogWarning("No IModuleMenuProvider registrations found. Menu items will not be seeded.");
+        }
+
+        // ── 6. Message Templates — seed once ────────────────────────────────
         await MessageTemplateSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
 
-        // 6. Dev-only seeder — DISABLED (uncomment to seed massive dev data)
+        // ── 7. Login Themes — seed once ─────────────────────────────────────
+        await LoginThemeSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
+
+        // ── 8. Dashboard Presets — seed once ────────────────────────────────
+        await DashboardPresetSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
+
+        // Dev-only seeder — DISABLED (uncomment to seed massive dev data)
         // if (_environment.IsDevelopment())
         // {
         //     _logger.LogInformation("Development environment detected — running DevSeeder...");
         //     await DevSeeder.SeedAsync(
-        //         context,
-        //         passwordHasher,
-        //         allPermissions,
-        //         _logger,
-        //         cancellationToken
+        //         context, passwordHasher, allPermissions, _logger, cancellationToken
         //     );
         // }
 

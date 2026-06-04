@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for DeleteAdminCommand
 /// </summary>
-public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminCommand>
+public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -69,7 +69,7 @@ public sealed class DeleteAdminCommandHandler : ICommandHandler<DeleteAdminComma
         {
             var adminTenantIds = admin
                 .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.Value)
+                .Select(ar => ar.TenantId.GetValueOrDefault())
                 .ToList();
 
             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())

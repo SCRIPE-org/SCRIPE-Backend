@@ -6,11 +6,12 @@ using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -25,15 +26,16 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class SubscriptionsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ILocalizer _localizer;
 
-    public SubscriptionsController(IMediator mediator, ILocalizer localizer)
+    public SubscriptionsController(ISender mediator, ILocalizer localizer)
     {
         _mediator = mediator;
         _localizer = localizer;
     }
 
+    // ═══════════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════════
     // ASSIGN
     // ═══════════════════════════════════════════════════════════════
@@ -58,7 +60,8 @@ public class SubscriptionsController : ControllerBase
             request.ExpiryBehavior,
             request.Currency,
             request.PromoCode,
-            request.PromotionId
+            request.PromotionId,
+            request.SkipPayment
         );
         var result = await _mediator.Send(command, ct);
 
@@ -98,9 +101,11 @@ public class SubscriptionsController : ControllerBase
             tenantId,
             request.EditionId,
             request.Type,
+            request.ExpiryBehavior,
             request.Currency,
             request.PromoCode,
-            request.PromotionId
+            request.PromotionId,
+            request.SkipPayment
         );
         var result = await _mediator.Send(command, ct);
 
@@ -191,7 +196,8 @@ public class SubscriptionsController : ControllerBase
             tenantId,
             request.Reason,
             request.UseFallback,
-            request.RefundType
+            request.RefundType,
+            request.CustomRefundAmount
         );
         var result = await _mediator.Send(command, ct);
 
@@ -238,7 +244,8 @@ public class SubscriptionsController : ControllerBase
             tenantId,
             request.Reason,
             request.UseFallback,
-            request.RefundType
+            request.RefundType,
+            request.CustomRefundAmount
         );
         var result = await _mediator.Send(command, ct);
 

@@ -1,4 +1,4 @@
-# Authentication & Session Management
+﻿# Authentication & Session Management
 
 > Admin login, JWT tokens, refresh flow, logout, and session tracking.
 
@@ -16,7 +16,7 @@ The authentication system handles admin login with username/password, issues JWT
 sequenceDiagram
     participant Client
     participant Controller as AdminAuthController
-    participant MediatR
+    participant AstraFlow
     participant Handler as AdminLoginCommandHandler
     participant Repo as AdminRepository
     participant JWT as JwtService
@@ -24,8 +24,8 @@ sequenceDiagram
     participant Audit as AuditService
 
     Client->>Controller: POST /api/auth/admin/login
-    Controller->>MediatR: Send(AdminLoginCommand)
-    MediatR->>Handler: Handle()
+    Controller->>AstraFlow: Send(AdminLoginCommand)
+    AstraFlow->>Handler: Handle()
     Handler->>Repo: GetByUsernameAsync()
     Handler->>Handler: Verify password (bcrypt)
     Handler->>Handler: Check lockout status

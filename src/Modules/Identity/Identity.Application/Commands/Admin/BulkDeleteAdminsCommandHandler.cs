@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
 
-public sealed class BulkDeleteAdminsCommandHandler : ICommandHandler<BulkDeleteAdminsCommand, int>
+public sealed class BulkDeleteAdminsCommandHandler : IRequestHandler<BulkDeleteAdminsCommand, Result<int>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IAuditService _auditService;

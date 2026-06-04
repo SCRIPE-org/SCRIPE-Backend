@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for ChangeAdminPasswordCommand
 /// </summary>
-public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAdminPasswordCommand>
+public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAdminPasswordCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -70,7 +70,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
         {
             var adminTenantIds = admin
                 .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.Value)
+                .Select(ar => ar.TenantId.GetValueOrDefault())
                 .ToList();
 
             if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
@@ -123,6 +123,7 @@ public sealed class ChangeAdminPasswordCommandHandler : ICommandHandler<ChangeAd
 
         admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
         admin.PasswordLastChanged = DateTime.UtcNow;
+        admin.MustChangePassword = false; // Clear forced change flag
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(

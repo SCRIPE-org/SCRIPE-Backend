@@ -1,0 +1,137 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using AstraFlow.Mediator;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Queries;
+
+/// <summary>
+/// Handler for GetBillingDashboardQuery — computes all billing KPIs server-side.
+///
+/// SEC-02 FIX: All metrics now use SQL-level aggregate queries (COUNT, SUM, GROUP BY)
+/// instead of loading all subscriptions into memory. This prevents OOM on large datasets
+/// and reduces memory pressure from O(N) to O(1) for scalar metrics.
+///
+/// Metrics computed:
+///   - MRR (Monthly Recurring Revenue): SQL SUM at DB level
+///   - ARR (Annual Recurring Revenue): MRR × 12
+///   - Total Revenue: Sum of all paid invoices (from invoice repo)
+///   - Active/Trial/Cancelled subscription counts: SQL COUNT
+///   - Churn Rate: Cancelled ÷ (Active + Cancelled) × 100
+///   - Revenue Trend: Last 12 months from invoice repo + new sub counts from DB
+///   - Edition Breakdown: SQL GROUP BY EditionId
+/// </summary>
+public sealed class GetBillingDashboardQueryHandler
+    : IRequestHandler<GetBillingDashboardQuery, Result<BillingDashboardResponse>>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IInvoiceRepository _invoiceRepo;
+    private readonly IEditionRepository _editionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public GetBillingDashboardQueryHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IInvoiceRepository invoiceRepo,
+        IEditionRepository editionRepo,
+        IIdEncryptionService idEncryption)
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _invoiceRepo = invoiceRepo;
+        _editionRepo = editionRepo;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result<BillingDashboardResponse>> Handle(
+        GetBillingDashboardQuery request, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var thirtyDaysAgo = now.AddDays(-30);
+
+        // ── 1. SQL-level aggregate counts (SEC-02: no in-memory loading) ──
+        var activeCount = await _subscriptionRepo.CountActiveAsync(ct);
+        var trialCount = await _subscriptionRepo.CountTrialingAsync(ct);
+        var cancelledLast30Days = await _subscriptionRepo.CountCancelledSinceAsync(thirtyDaysAgo, ct);
+
+        // ── 2. SQL-level MRR computation ──
+        var mrr = await _subscriptionRepo.ComputeMrrAsync(ct);
+        var arr = Math.Round(mrr * 12m, 2);
+
+        // ── 3. Churn Rate ──
+        var totalAtStartOfPeriod = activeCount + cancelledLast30Days;
+        var churnRate = totalAtStartOfPeriod > 0
+            ? Math.Round((decimal)cancelledLast30Days / totalAtStartOfPeriod * 100m, 2)
+            : 0m;
+
+        // ── 4. Total Revenue (from paid invoices) ──
+        var (invoices, _) = await _invoiceRepo.GetPagedByTenantAsync(
+            tenantId: null, status: "Paid", page: 1, pageSize: int.MaxValue, ct: ct);
+
+        var totalRevenue = invoices.Sum(i => i.Total);
+
+        // ── 5. Revenue Trend (last 12 months) ──
+        var trendStart = new DateTime(now.Year, now.Month, 1).AddMonths(-11);
+        var revenueTrend = new List<MonthlyRevenuePoint>();
+
+        // Get monthly new sub counts from DB aggregate (SEC-02)
+        var monthlySubCounts = await _subscriptionRepo.GetMonthlyNewSubscriptionCountsAsync(12, ct);
+        var subCountMap = monthlySubCounts.ToDictionary(
+            m => m.Month.ToString("yyyy-MM"),
+            m => m.Count);
+
+        for (var monthStart = trendStart; monthStart <= now; monthStart = monthStart.AddMonths(1))
+        {
+            var monthEnd = monthStart.AddMonths(1);
+            var monthLabel = monthStart.ToString("yyyy-MM");
+
+            var monthRevenue = invoices
+                .Where(i => i.PaidAt.HasValue
+                            && i.PaidAt.Value >= monthStart
+                            && i.PaidAt.Value < monthEnd)
+                .Sum(i => i.Total);
+
+            var newSubs = subCountMap.GetValueOrDefault(monthLabel, 0);
+
+            revenueTrend.Add(new MonthlyRevenuePoint(monthLabel, monthRevenue, newSubs));
+        }
+
+        // ── 6. Edition Breakdown (SQL GROUP BY — SEC-02) ──
+        var breakdownRaw = await _subscriptionRepo.GetEditionBreakdownAsync(ct);
+
+        // Resolve edition names (small set — usually < 20 editions)
+        var editionIds = breakdownRaw.Select(b => b.EditionId).Distinct().ToList();
+        var editions = new Dictionary<Guid, string>();
+        foreach (var edId in editionIds)
+        {
+            var edition = await _editionRepo.GetByIdAsync(edId, ct);
+            if (edition != null)
+                editions[edId] = edition.DisplayNameEn ?? edition.Name;
+        }
+
+        var editionBreakdown = breakdownRaw
+            .Select(b => new EditionBreakdownItem(
+                EditionId: _idEncryption.Encrypt(b.EditionId),
+                EditionName: editions.GetValueOrDefault(b.EditionId, "Unknown"),
+                ActiveCount: b.Count,
+                Revenue: b.Revenue
+            ))
+            .ToList();
+
+        // ── 7. Determine currency ──
+        var currency = request.Currency ?? "USD";
+
+        return new BillingDashboardResponse(
+            Mrr: mrr,
+            Arr: arr,
+            TotalRevenue: totalRevenue,
+            ActiveSubscriptions: activeCount,
+            TrialSubscriptions: trialCount,
+            CancelledLast30Days: cancelledLast30Days,
+            ChurnRate: churnRate,
+            RevenueTrend: revenueTrend,
+            EditionBreakdown: editionBreakdown,
+            Currency: currency
+        );
+    }
+}

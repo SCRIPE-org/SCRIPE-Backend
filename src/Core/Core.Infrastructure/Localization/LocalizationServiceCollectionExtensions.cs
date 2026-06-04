@@ -5,12 +5,12 @@ using Microsoft.Extensions.Localization;
 namespace Core.Infrastructure.Localization;
 
 /// <summary>
-/// Extension methods for registering NEXORA's JSON-based localization services.
+/// Extension methods for registering SCRIPE's JSON-based localization services.
 ///
 /// Usage in Program.cs:
-///   builder.Services.AddNexoraLocalization();
+///   builder.Services.AddScripeLocalization();
 ///   // or with custom options:
-///   builder.Services.AddNexoraLocalization(options => {
+///   builder.Services.AddScripeLocalization(options => {
 ///       options.DefaultCulture = "en";
 ///       options.SupportedCultures = ["en", "ar", "fr"];
 ///       options.EnableHotReload = true;
@@ -19,18 +19,18 @@ namespace Core.Infrastructure.Localization;
 public static class LocalizationServiceCollectionExtensions
 {
     /// <summary>
-    /// Register NEXORA's JSON-based localization engine with default options.
+    /// Register SCRIPE's JSON-based localization engine with default options.
     /// Replaces the default .resx-based localization with JSON files.
     /// </summary>
-    public static IServiceCollection AddNexoraLocalization(this IServiceCollection services)
+    public static IServiceCollection AddScripeLocalization(this IServiceCollection services)
     {
-        return services.AddNexoraLocalization(_ => { });
+        return services.AddScripeLocalization(_ => { });
     }
 
     /// <summary>
-    /// Register NEXORA's JSON-based localization engine with custom options.
+    /// Register SCRIPE's JSON-based localization engine with custom options.
     /// </summary>
-    public static IServiceCollection AddNexoraLocalization(
+    public static IServiceCollection AddScripeLocalization(
         this IServiceCollection services,
         Action<JsonLocalizationOptions> configure
     )
@@ -50,12 +50,12 @@ public static class LocalizationServiceCollectionExtensions
         // Register generic IStringLocalizer<T> support
         services.AddTransient(typeof(IStringLocalizer<>), typeof(StringLocalizer<>));
 
-        // Register ILocalizer (the high-level NEXORA API)
+        // Register ILocalizer (the high-level SCRIPE API)
         services.AddScoped<ILocalizer>(sp =>
         {
             var factory = sp.GetRequiredService<JsonStringLocalizerFactory>();
             var sharedLocalizer = factory.CreateSharedLocalizer();
-            return new NexoraLocalizer(sharedLocalizer);
+            return new ScripeLocalizer(sharedLocalizer);
         });
 
         // Keep memory cache (needed for JsonStringLocalizer)

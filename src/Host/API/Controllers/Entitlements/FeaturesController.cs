@@ -1,11 +1,11 @@
-﻿using Asp.Versioning;
+using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -24,9 +24,9 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class FeaturesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public FeaturesController(IMediator mediator)
+    public FeaturesController(ISender mediator)
     {
         _mediator = mediator;
     }
@@ -107,7 +107,13 @@ public class FeaturesController : ControllerBase
             request.ValueType,
             request.DefaultValue,
             request.Module,
-            request.Description
+            request.Description,
+            request.DisplayNameEn,
+            request.DisplayNameAr,
+            request.Category,
+            request.SortOrder,
+            request.IsMarketingOnly,
+            request.IsVisibleInUI
         );
 
         var result = await _mediator.Send(command, ct);
@@ -141,7 +147,13 @@ public class FeaturesController : ControllerBase
             request.ValueType,
             request.DefaultValue,
             request.Module,
-            request.Description
+            request.Description,
+            request.DisplayNameEn,
+            request.DisplayNameAr,
+            request.Category,
+            request.SortOrder,
+            request.IsMarketingOnly,
+            request.IsVisibleInUI
         );
 
         var result = await _mediator.Send(command, ct);
@@ -171,4 +183,26 @@ public class FeaturesController : ControllerBase
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
     }
+
+    /// <summary>
+    /// Get ALL features grouped by Module → Category.
+    /// Backend-driven hierarchy — no client-side grouping needed.
+    /// Used by the Feature Catalog page and Edition Detail features tab.
+    /// </summary>
+    [HttpGet("grouped")]
+    [PermissionRequired("features.view")]
+    [ProducesResponseType(typeof(List<FeatureModuleGroup>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetGroupedFeatures(
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = new GetGroupedFeaturesQuery(search);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error.Message });
+    }
 }
+

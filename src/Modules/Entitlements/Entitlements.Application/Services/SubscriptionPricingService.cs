@@ -28,18 +28,21 @@ public class SubscriptionPricingService : ISubscriptionPricingService
     private readonly IOverrideCostRepository _overrideCostRepo;
     private readonly ICurrencyExchangeService _exchangeService;
     private readonly ILogger<SubscriptionPricingService> _logger;
+    private readonly IEditionRepository _editionRepo;
 
     public SubscriptionPricingService(
         IEditionPriceRepository priceRepo,
         IOverrideCostRepository overrideCostRepo,
         ICurrencyExchangeService exchangeService,
-        ILogger<SubscriptionPricingService> logger
+        ILogger<SubscriptionPricingService> logger,
+        IEditionRepository editionRepo
     )
     {
         _priceRepo = priceRepo;
         _overrideCostRepo = overrideCostRepo;
         _exchangeService = exchangeService;
         _logger = logger;
+        _editionRepo = editionRepo;
     }
 
     public async Task<SubscriptionPricing> CalculateAsync(
@@ -52,7 +55,7 @@ public class SubscriptionPricingService : ISubscriptionPricingService
     {
         var billingCycle = BillingCycleHelper.ToBillingCycle(type);
 
-        // Trials are always free
+        // A3: Trials respect TrialIsFree and TrialDiscountPercent
         if (type == SubscriptionType.Trial)
         {
             var trialRate =
@@ -60,14 +63,38 @@ public class SubscriptionPricingService : ISubscriptionPricingService
                     ? 1.0m
                     : await _exchangeService.GetExchangeRateAsync(currency, Currency.USD);
 
+            // Load edition to check trial pricing config
+            var edition = await _editionRepo.GetByIdAsync(editionId, ct);
+            if (edition == null || edition.TrialIsFree)
+            {
+                // Default: free trial
+                return new SubscriptionPricing(
+                    BaseAmount: 0m,
+                    AdjustmentAmount: 0m,
+                    TotalAmount: 0m,
+                    TotalAmountUsd: 0m,
+                    ExchangeRateToUsd: trialRate,
+                    Currency: currency,
+                    BillingCycle: billingCycle
+                );
+            }
+
+            // Paid trial: apply discount to the monthly/yearly base price
+            // Use Monthly billing cycle as the reference for trial pricing
+            var trialBillingCycle = BillingCycle.Monthly;
+            var trialBaseAmount = await ResolveBaseAmountAsync(editionId, currency, trialBillingCycle, ct);
+            var discountPercent = (decimal)edition.TrialDiscountPercent;
+            var discountedAmount = Math.Round(trialBaseAmount * (1m - discountPercent / 100m), 2);
+            var trialTotalUsd = Math.Round(discountedAmount * trialRate, 2);
+
             return new SubscriptionPricing(
-                BaseAmount: 0m,
-                AdjustmentAmount: 0m,
-                TotalAmount: 0m,
-                TotalAmountUsd: 0m,
+                BaseAmount: trialBaseAmount,
+                AdjustmentAmount: -(trialBaseAmount - discountedAmount), // negative = discount
+                TotalAmount: discountedAmount,
+                TotalAmountUsd: trialTotalUsd,
                 ExchangeRateToUsd: trialRate,
                 Currency: currency,
-                BillingCycle: billingCycle
+                BillingCycle: trialBillingCycle
             );
         }
 

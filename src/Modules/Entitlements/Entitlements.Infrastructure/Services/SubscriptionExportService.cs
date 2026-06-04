@@ -89,7 +89,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
 
         // ── Banner (A1:H2 merged, text in A1 = top-left of merge) ──
         ws.Range("A1:H2").Merge();
-        ws.Cell("A1").Value = "NEXORA — Subscription Analytics Report";
+        ws.Cell("A1").Value = "SCRIPE — Subscription Analytics Report";
         ws.Cell("A1").Style.Font.FontSize = 22;
         ws.Cell("A1").Style.Font.Bold = true;
         ws.Cell("A1").Style.Font.FontColor = XLColor.White;
@@ -159,6 +159,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ("Suspended", data.SuspendedCount.ToString("N0"), RedC),
             ($"MRR ({dc})", $"{data.TotalMRR:N2}", PurpleC),
             ($"Revenue ({dc})", $"{data.TotalRevenue:N2}", CyanC),
+            ($"Refunded ({dc})", $"{data.TotalRefunded:N2}", RedC),
+            ($"Net Revenue ({dc})", $"{data.NetRevenue:N2}", GreenC),
         };
 
         // KPI labels
@@ -413,9 +415,13 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "Discount %",
             "Start Date",
             "End Date",
+            "Days Left",
             "Downgraded",
             "Expiry Behavior",
             "Created",
+            "Refund Type",
+            "Refund Amount",
+            "Refund Date",
         };
 
         for (int i = 0; i < headers.Length; i++)
@@ -461,6 +467,10 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(row, 16).Value = r.IsDowngraded ? "Yes" : "No";
             ws.Cell(row, 17).Value = r.ExpiryBehavior;
             ws.Cell(row, 18).Value = r.CreatedAt.ToString("yyyy-MM-dd HH:mm");
+            ws.Cell(row, 19).Value = r.RefundType ?? "None";
+            ws.Cell(row, 20).Value = r.RefundAmount.HasValue ? r.RefundAmount.Value : 0;
+            ws.Cell(row, 20).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 21).Value = r.RefundedAt?.ToString("yyyy-MM-dd") ?? "—";
 
             // Status colors
             var (bg, fg) = r.Status switch
@@ -536,7 +546,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
     {
         var sb = new StringBuilder();
         sb.AppendLine("# ════════════════════════════════════════════════════════════════");
-        sb.AppendLine("#  NEXORA — Subscription Export Report");
+        sb.AppendLine("#  SCRIPE — Subscription Export Report");
         sb.AppendLine("# ════════════════════════════════════════════════════════════════");
         sb.AppendLine($"# Generated:    {data.GeneratedAt:yyyy-MM-dd HH:mm:ss} UTC");
         sb.AppendLine($"# By:           {data.GeneratedBy ?? "System"}");
@@ -552,6 +562,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         var csvSym = CurrencySymbol(data.DisplayCurrency);
         sb.AppendLine($"# MRR ({data.DisplayCurrency ?? "USD"}):    {csvSym}{data.TotalMRR:N2}");
         sb.AppendLine($"# Revenue:      {csvSym}{data.TotalRevenue:N2}");
+        sb.AppendLine($"# Refunded:     {csvSym}{data.TotalRefunded:N2}");
+        sb.AppendLine($"# Net Revenue:  {csvSym}{data.NetRevenue:N2}");
         sb.AppendLine(
             $"# Avg Revenue:  {csvSym}{(data.TotalSubscriptions > 0 ? data.TotalRevenue / data.TotalSubscriptions : 0):N2}"
         );
@@ -603,6 +615,9 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "Downgraded",
             "On Expiry",
             "Created",
+            "Refund Type",
+            "Refund Amount",
+            "Refund Date",
         };
         sb.AppendLine(string.Join(",", headers.Select(Esc)));
 
@@ -632,6 +647,9 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                         Esc(r.IsDowngraded ? "Yes" : "No"),
                         Esc(r.ExpiryBehavior),
                         Esc(r.CreatedAt.ToString("yyyy-MM-dd HH:mm")),
+                        Esc(r.RefundType ?? "None"),
+                        Esc(r.RefundAmount?.ToString("F2") ?? ""),
+                        Esc(r.RefundedAt?.ToString("yyyy-MM-dd") ?? ""),
                     }
                 )
             );
@@ -655,6 +673,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
     //  Cover → Dashboard (KPIs + 2 charts) → Analytics (2 charts + 3 tables) → Data
     // ════════════════════════════════════════════════════════════════
 
+    [Obsolete]
     public Task<byte[]> GeneratePdfAsync(
         SubscriptionExportData data,
         CancellationToken ct = default
@@ -721,7 +740,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     .FontColor(Color.FromHex(Primary));
                 row.ConstantItem(220)
                     .AlignRight()
-                    .Text("NEXORA — Subscription Analytics Report")
+                    .Text("SCRIPE — Subscription Analytics Report")
                     .FontSize(7)
                     .FontColor(Colors.Grey.Medium);
             });
@@ -742,7 +761,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                             )
                             .FontSize(6)
                             .FontColor(Colors.Grey.Medium);
-                        t.Span("  |  NEXORA Entitlements Platform — Confidential")
+                        t.Span("  |  SCRIPE Entitlements Platform — Confidential")
                             .FontSize(6)
                             .FontColor(Colors.Grey.Lighten1);
                     });
@@ -897,6 +916,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     Colors.DeepPurple.Darken1
                 );
                 CoverKpi(row, $"{coverSym}{data.TotalRevenue:N2}", "Revenue", Colors.Teal.Darken1);
+                CoverKpi(row, $"{coverSym}{data.TotalRefunded:N2}", "Refunded", Colors.Red.Darken1);
+                CoverKpi(row, $"{coverSym}{data.NetRevenue:N2}", "Net Revenue", Colors.Green.Darken1);
                 CoverKpi(row, $"{activeRate:F0}%", "Active Rate", Colors.Green.Medium);
             });
     }
@@ -913,6 +934,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
 
     // ── PDF Dashboard ───────────────────────────────────────────
 
+    [Obsolete]
     private static void PdfDashboard(ColumnDescriptor col, SubscriptionExportData data)
     {
         // KPI row — 6 cards tight
@@ -932,6 +954,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     Colors.DeepPurple.Darken1
                 );
                 KpiCard(row, "Revenue", $"{pdfSym}{data.TotalRevenue:N2}", Colors.Teal.Darken1);
+                KpiCard(row, "Refunded", $"{pdfSym}{data.TotalRefunded:N2}", Colors.Red.Darken1);
+                KpiCard(row, "Net Revenue", $"{pdfSym}{data.NetRevenue:N2}", Colors.Green.Darken1);
             });
 
         // Calculated metrics row
@@ -1049,6 +1073,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
 
     // ── PDF Analytics ───────────────────────────────────────────
 
+    [Obsolete]
     private static void PdfAnalytics(ColumnDescriptor col, SubscriptionExportData data)
     {
         // Two charts side by side
@@ -1501,7 +1526,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                     .Column(col =>
                     {
                         col.Item()
-                            .Text("NEXORA")
+                            .Text("SCRIPE")
                             .Bold()
                             .FontSize(24)
                             .FontColor(Color.FromHex(Primary));
@@ -1978,7 +2003,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             .Row(row =>
             {
                 row.RelativeItem()
-                    .Text("NEXORA Entitlements Platform — This is an auto-generated receipt.")
+                    .Text("SCRIPE Entitlements Platform — This is an auto-generated receipt.")
                     .FontSize(7)
                     .FontColor(Colors.Grey.Medium);
                 row.ConstantItem(100)

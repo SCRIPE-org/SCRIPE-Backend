@@ -33,6 +33,12 @@ public interface IAdminPermissionCache
     );
 
     /// <summary>
+    /// Get whether the admin is the system protected admin (the ONE god-mode admin).
+    /// True only when admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null.
+    /// </summary>
+    Task<bool> GetIsSystemProtectedAdminAsync(Guid adminId, CancellationToken ct = default);
+
+    /// <summary>
     /// Prime the cache with pre-extracted token data (called on login, refresh, impersonate).
     /// </summary>
     void PrimeCache(
@@ -40,7 +46,8 @@ public interface IAdminPermissionCache
         IReadOnlyList<string> roles,
         IReadOnlyList<string> permissions,
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
-        IReadOnlyDictionary<string, string>? permissionScopes = null
+        IReadOnlyDictionary<string, string>? permissionScopes = null,
+        bool isSystemProtectedAdmin = false
     );
 
     /// <summary>

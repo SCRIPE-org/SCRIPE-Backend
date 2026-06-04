@@ -3,12 +3,16 @@ namespace Core.Application.Caching;
 /// <summary>
 /// Marker interface for queries that should be cached.
 /// Implement on any IRequest to enable automatic caching via CachingBehavior.
+/// The pipeline automatically appends authenticated user, tenant, actor, and hierarchy scope
+/// to the provided key so tenant-sensitive responses are not shared across callers.
 /// </summary>
 public interface ICacheable
 {
     /// <summary>
-    /// Unique cache key for this request.
-    /// Example: "Roles:all:tenant-id" or "Permissions:categories"
+    /// Logical cache key for this request before pipeline security scoping is appended.
+    /// Keep the domain prefix first so mutation commands can invalidate all scoped variants
+    /// with <see cref="IInvalidatesCache.CachePrefixesToInvalidate"/>.
+    /// Example: "Roles:all" or "Permissions:categories".
     /// </summary>
     string CacheKey { get; }
 

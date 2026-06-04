@@ -6,9 +6,15 @@ namespace Entitlements.Application.DTOs;
 /// Request DTO for creating a feature
 /// </summary>
 public sealed record CreateFeatureRequest(
-    [Required] [MaxLength(200)] string Name,
+    [Required][MaxLength(200)] string Name,
     [Required] string ValueType,
-    [Required] [MaxLength(500)] string DefaultValue,
-    [Required] [MaxLength(100)] string Module,
-    [MaxLength(500)] string? Description
+    [Required][MaxLength(500)] string DefaultValue,
+    [Required][MaxLength(100)] string Module,
+    [MaxLength(500)] string? Description,
+    [MaxLength(300)] string? DisplayNameEn = null,
+    [MaxLength(300)] string? DisplayNameAr = null,
+    [MaxLength(100)] string? Category = null,
+    int SortOrder = 0,
+    bool IsMarketingOnly = false,
+    bool IsVisibleInUI = true
 );

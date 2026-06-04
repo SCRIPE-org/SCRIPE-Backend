@@ -10,7 +10,7 @@ namespace Entitlements.Infrastructure.Services;
 /// Replaces NoOpQuotaCounterService when the Entitlements module is deployed.
 /// Delegates to IQuotaCounterRepository for all operations.
 /// </summary>
-public sealed class QuotaCounterService : IQuotaCounterService
+public sealed partial class QuotaCounterService : IQuotaCounterService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<QuotaCounterService> _logger;
@@ -23,6 +23,24 @@ public sealed class QuotaCounterService : IQuotaCounterService
         _serviceProvider = serviceProvider;
         _logger = logger;
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error in TryReserveSlotAsync for {TenantId}/{ResourceType}. Allowing through.")]
+    private partial void LogTryReserveSlotError(Exception ex, Guid tenantId, string resourceType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ConfirmReservationAsync for {TenantId}/{ResourceType}")]
+    private partial void LogConfirmReservationError(Exception ex, Guid tenantId, string resourceType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ReleaseReservationAsync for {TenantId}/{ResourceType}")]
+    private partial void LogReleaseReservationError(Exception ex, Guid tenantId, string resourceType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error in IncrementUsedAsync for {TenantId}/{ResourceType}")]
+    private partial void LogIncrementUsedError(Exception ex, Guid tenantId, string resourceType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error in DecrementUsedAsync for {TenantId}/{ResourceType}")]
+    private partial void LogDecrementUsedError(Exception ex, Guid tenantId, string resourceType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error in GetPoolStatusAsync for {TenantId}/{ResourceType}")]
+    private partial void LogGetPoolStatusError(Exception ex, Guid tenantId, string resourceType);
 
     public async Task<bool> TryReserveSlotAsync(
         Guid tenantId,
@@ -38,12 +56,7 @@ public sealed class QuotaCounterService : IQuotaCounterService
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "Error in TryReserveSlotAsync for {TenantId}/{ResourceType}. Allowing through.",
-                tenantId,
-                resourceType
-            );
+            LogTryReserveSlotError(ex, tenantId, resourceType);
             return true; // Fail-open: don't block creates if counter system fails
         }
     }
@@ -62,12 +75,7 @@ public sealed class QuotaCounterService : IQuotaCounterService
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "Error in ConfirmReservationAsync for {TenantId}/{ResourceType}",
-                tenantId,
-                resourceType
-            );
+            LogConfirmReservationError(ex, tenantId, resourceType);
         }
     }
 
@@ -85,12 +93,7 @@ public sealed class QuotaCounterService : IQuotaCounterService
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "Error in ReleaseReservationAsync for {TenantId}/{ResourceType}",
-                tenantId,
-                resourceType
-            );
+            LogReleaseReservationError(ex, tenantId, resourceType);
         }
     }
 
@@ -108,12 +111,7 @@ public sealed class QuotaCounterService : IQuotaCounterService
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "Error in IncrementUsedAsync for {TenantId}/{ResourceType}",
-                tenantId,
-                resourceType
-            );
+            LogIncrementUsedError(ex, tenantId, resourceType);
         }
     }
 
@@ -131,12 +129,7 @@ public sealed class QuotaCounterService : IQuotaCounterService
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "Error in DecrementUsedAsync for {TenantId}/{ResourceType}",
-                tenantId,
-                resourceType
-            );
+            LogDecrementUsedError(ex, tenantId, resourceType);
         }
     }
 
@@ -167,12 +160,7 @@ public sealed class QuotaCounterService : IQuotaCounterService
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "Error in GetPoolStatusAsync for {TenantId}/{ResourceType}",
-                tenantId,
-                resourceType
-            );
+            LogGetPoolStatusError(ex, tenantId, resourceType);
             return null;
         }
     }

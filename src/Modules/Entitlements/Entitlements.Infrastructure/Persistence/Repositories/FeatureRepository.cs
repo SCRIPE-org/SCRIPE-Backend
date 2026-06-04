@@ -49,7 +49,7 @@ public class FeatureRepository : Repository<Entity, Guid>, IFeatureRepository
     )
     {
         return await AsNoTracking()
-            .AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
+            .AnyAsync(e => e.Name == name && !e.IsDeleted && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
     }
 
     public async Task<Entity?> GetByNameAsync(string name, CancellationToken ct = default)

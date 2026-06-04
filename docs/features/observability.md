@@ -59,10 +59,10 @@ Dashboard is always at **http://localhost:18888**.
 ```
 ┌─────────────── Single Process ──────────────────┐
 │                                                  │
-│  NEXORA (all modules)                           │
-│  service.name = "NEXORA"                        │
-│  nexora.architecture = "Monolith"               │
-│  nexora.module = (detected from route)           │
+│  SCRIPE (all modules)                           │
+│  service.name = "SCRIPE"                        │
+│  scripe.architecture = "Monolith"               │
+│  scripe.module = (detected from route)           │
 │    /api/v1/admins   → "Identity"                │
 │    /api/v1/orders   → "orders"                  │
 │                                                  │
@@ -75,7 +75,7 @@ Dashboard is always at **http://localhost:18888**.
           └─────────────────┘
 ```
 
-- **One service** appears in the dashboard: `NEXORA`
+- **One service** appears in the dashboard: `SCRIPE`
 - Module is auto-detected from the URL route
 - All traces are in one place
 
@@ -84,7 +84,7 @@ Dashboard is always at **http://localhost:18888**.
 ```
 ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
 │   Gateway    │  │   Identity   │  │  Inventory   │  │   Orders     │
-│ NEXORA       │  │ NEXORA       │  │ NEXORA       │  │ NEXORA       │
+│ SCRIPE       │  │ SCRIPE       │  │ SCRIPE       │  │ SCRIPE       │
 │  .Gateway    │  │  .Identity   │  │  .Inventory  │  │  .Orders     │
 └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘
        │                 │                 │                 │
@@ -97,7 +97,7 @@ Dashboard is always at **http://localhost:18888**.
                           └─────────────────┘
 ```
 
-- **Four services** appear: `NEXORA.Gateway`, `NEXORA.Identity`, `NEXORA.Inventory`, `NEXORA.Orders`
+- **Four services** appear: `SCRIPE.Gateway`, `SCRIPE.Identity`, `SCRIPE.Inventory`, `SCRIPE.Orders`
 - **Distributed tracing**: a request through Gateway → Identity shows as a single connected trace
 - MODULE_NAME env var automatically sets the service name
 - Each replica gets a unique instance ID (`hostname-PID`)
@@ -110,7 +110,7 @@ Dashboard is always at **http://localhost:18888**.
 
 ```json
 "Observability": {
-    "ServiceName": "NEXORA",
+    "ServiceName": "SCRIPE",
     "ExporterType": "OTLP",
     "OtlpEndpoint": "http://localhost:4317",
     "EnableTracing": true,
@@ -124,7 +124,7 @@ Dashboard is always at **http://localhost:18888**.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| `ServiceName` | Base service name | `"NEXORA"` |
+| `ServiceName` | Base service name | `"SCRIPE"` |
 | `ExporterType` | Where to send data | `"OTLP"` (or `"Console"` for raw text) |
 | `OtlpEndpoint` | OTLP collector gRPC endpoint | `"http://localhost:4317"` |
 | `EnableTracing` | Distributed tracing on/off | `true` |
@@ -172,13 +172,13 @@ In Docker containers, the OTLP endpoint points to the Aspire Dashboard container
 
 | Metric | Type | Tags |
 |--------|------|------|
-| `nexora.http.requests.total` | Counter | method, route, status_code |
-| `nexora.http.requests.duration` | Histogram (ms) | method, route, status_code |
-| `nexora.http.errors.total` | Counter | method, route, status_code |
-| `nexora.auth.failures.total` | Counter | method, route, status_code |
-| `nexora.signalr.connections.active` | UpDownCounter | — |
-| `nexora.mediatr.requests.total` | Counter | handler type |
-| `nexora.mediatr.requests.duration` | Histogram (ms) | handler type |
+| `scripe.http.requests.total` | Counter | method, route, status_code |
+| `scripe.http.requests.duration` | Histogram (ms) | method, route, status_code |
+| `scripe.http.errors.total` | Counter | method, route, status_code |
+| `scripe.auth.failures.total` | Counter | method, route, status_code |
+| `scripe.signalr.connections.active` | UpDownCounter | — |
+| `scripe.AstraFlow.requests.total` | Counter | handler type |
+| `scripe.AstraFlow.requests.duration` | Histogram (ms) | handler type |
 
 ---
 
@@ -186,13 +186,13 @@ In Docker containers, the OTLP endpoint points to the Aspire Dashboard container
 
 | Tag | Source | When Set |
 |-----|--------|----------|
-| `nexora.architecture` | `MODULE_NAME` env var | Always |
-| `nexora.module` | MODULE_NAME (microservice) or route-detection (monolith) | Always |
-| `nexora.correlation_id` | `X-Correlation-ID` header or auto-generated | Before request |
-| `nexora.user_id` | JWT `sub` or `UserId` claim | After auth |
-| `nexora.tenant_id` | JWT `TenantId` claim or `X-Tenant-ID` header | After auth |
+| `scripe.architecture` | `MODULE_NAME` env var | Always |
+| `scripe.module` | MODULE_NAME (microservice) or route-detection (monolith) | Always |
+| `scripe.correlation_id` | `X-Correlation-ID` header or auto-generated | Before request |
+| `scripe.user_id` | JWT `sub` or `UserId` claim | After auth |
+| `scripe.tenant_id` | JWT `TenantId` claim or `X-Tenant-ID` header | After auth |
 | `deployment.environment` | `ASPNETCORE_ENVIRONMENT` | Resource attribute |
-| `service.name` | `NEXORA` (monolith) or `NEXORA.Identity` (microservice) | Resource attribute |
+| `service.name` | `SCRIPE` (monolith) or `SCRIPE.Identity` (microservice) | Resource attribute |
 | `service.instance.id` | `hostname-PID` | Resource attribute |
 
 ---
@@ -203,15 +203,15 @@ In Docker containers, the OTLP endpoint points to the Aspire Dashboard container
 using Core.Infrastructure.Observability;
 
 // Simple span
-using var activity = NexoraDiagnostics.StartActivity("ProcessOrder");
+using var activity = ScripeDiagnostics.StartActivity("ProcessOrder");
 activity?.SetTag("order.id", request.OrderId);
 
 // Module-specific source
-private static readonly ActivitySource _source = NexoraDiagnostics.CreateModuleSource("Orders");
+private static readonly ActivitySource _source = ScripeDiagnostics.CreateModuleSource("Orders");
 using var activity = _source.StartActivity("CalculateTotal");
 
 // Record custom metrics
-NexoraDiagnostics.MediatRRequestCount.Add(1, new TagList { { "handler", "ProcessOrder" } });
+ScripeDiagnostics.AstraFlowRequestCount.Add(1, new TagList { { "handler", "ProcessOrder" } });
 ```
 
 ---
@@ -221,7 +221,7 @@ NexoraDiagnostics.MediatRRequestCount.Add(1, new TagList { { "handler", "Process
 ```
 Core.Infrastructure/Observability/
 ├── ObservabilityOptions.cs          # Config (ServiceName, Exporter, SampleRatio, InstanceId)
-├── NexoraDiagnostics.cs             # ActivitySource + Meter + 7 pre-defined metrics
+├── ScripeDiagnostics.cs             # ActivitySource + Meter + 7 pre-defined metrics
 ├── ObservabilityConfiguration.cs    # DI (monolith/microservice auto-detection)
 └── ObservabilityMiddleware.cs       # Tag enrichment + metric recording
 

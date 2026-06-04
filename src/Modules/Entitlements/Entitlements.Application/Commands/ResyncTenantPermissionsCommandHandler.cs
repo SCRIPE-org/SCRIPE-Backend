@@ -2,12 +2,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands;
@@ -18,7 +17,7 @@ namespace Entitlements.Application.Commands;
 /// Used for data backfill on older tenants that were created before the permission sync fix.
 /// </summary>
 public sealed class ResyncTenantPermissionsCommandHandler
-    : ICommandHandler<ResyncTenantPermissionsCommand>
+    : IRequestHandler<ResyncTenantPermissionsCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
@@ -54,14 +53,14 @@ public sealed class ResyncTenantPermissionsCommandHandler
     {
         var tenantId = _idEncryption.Decrypt(request.TenantId);
         if (tenantId == Guid.Empty)
-            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
+            return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
 
         // Find the current active subscription
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
             return Error.NotFound(
                 ErrorCodes.NotFound,
-                "Tenant has no active subscription to resync from."
+                _l["subscription.noActiveToResync"]
             );
 
         // Load the edition with features

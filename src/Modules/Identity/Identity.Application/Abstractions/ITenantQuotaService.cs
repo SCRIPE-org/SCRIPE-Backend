@@ -19,6 +19,16 @@ public interface ITenantQuotaService
     Task<Result> CanCreateRoleAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
+    /// Checks if a new identity provider can be created within the tenant's quota.
+    /// </summary>
+    Task<Result> CanCreateIdentityProviderAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks if a new OAuth application can be created within the tenant's quota.
+    /// </summary>
+    Task<Result> CanCreateOAuthApplicationAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
     /// Checks if a new sub-tenant can be created within the parent's quota.
     /// </summary>
     Task<Result> CanCreateSubTenantAsync(Guid parentTenantId, CancellationToken ct = default);

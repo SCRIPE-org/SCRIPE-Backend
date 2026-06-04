@@ -1,7 +1,7 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -11,14 +11,14 @@ namespace Identity.Application.Queries.Permission;
 /// Handler for GetMyPermissionsQuery - returns only permissions assigned to current user
 /// </summary>
 public sealed class GetMyPermissionsQueryHandler
-    : IQueryHandler<GetMyPermissionsQuery, List<PermissionResponse>>
+    : IRequestHandler<GetMyPermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
     public GetMyPermissionsQueryHandler(
-        IPermissionRepository permissionRepository, 
+        IPermissionRepository permissionRepository,
         ICurrentUser currentUser,
         IMapper mapper)
     {
@@ -33,7 +33,7 @@ public sealed class GetMyPermissionsQueryHandler
     )
     {
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
-        
+
         // Filter to only permissions the user has
         var userPermissionCodes = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var permissions = allPermissions

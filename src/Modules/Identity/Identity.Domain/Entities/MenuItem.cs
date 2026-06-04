@@ -6,6 +6,10 @@ namespace Identity.Domain.Entities;
 /// MenuItem entity for dynamic navigation menus.
 /// Supports hierarchical structure, permission-based filtering,
 /// bilingual names, and role-level visibility control.
+///
+/// WorkspaceId links this item to a Workspace for the Nexus dual-rail layout.
+/// IsSystem = true → managed by an IModuleMenuProvider (smart-sync protected).
+/// IsSystem = false → created by a SuperAdmin (fully user-editable).
 /// </summary>
 public class MenuItem : AuditableEntity<Guid>
 {
@@ -53,13 +57,68 @@ public class MenuItem : AuditableEntity<Guid>
     public string? TenantScopeJson { get; set; }
 
     /// <summary>
+    /// When true, this menu item is only visible to system admins without a tenant context.
+    /// Tenant admins, or system admins drilling down into a tenant, will NOT see this item.
+    /// </summary>
+    public bool RequiresPlatformContext { get; set; }
+
+    /// <summary>
+    /// When true, this menu item is only visible to admins who have a tenant context
+    /// (either their own TenantId, or via drill-down ContextTenantId).
+    /// System super admins with no tenant context will NOT see this item
+    /// unless they drill-down into a specific tenant.
+    /// </summary>
+    public bool RequiresTenantContext { get; set; }
+
+    /// <summary>
     /// Optional feature flag dependency.
     /// </summary>
     [MaxLength(100)]
     public string? FeatureFlag { get; set; }
 
+    /// <summary>
+    /// The workspace this menu item belongs to (for Nexus dual-rail layout).
+    /// Null = visible in all workspaces (legacy / fallback behaviour).
+    /// </summary>
+    public Guid? WorkspaceId { get; set; }
+
+    /// <summary>
+    /// True when this item was seeded by an IModuleMenuProvider.
+    /// Provider-seeded items are upserted on startup; display names and routes
+    /// are refreshed, but admin-only fields (Order, TenantScopeJson) are preserved.
+    /// False items are created by SuperAdmins and are never auto-modified by seeders.
+    /// </summary>
+    public bool IsSystem { get; set; } = true;
+
     // Navigation
     public virtual MenuItem? ParentMenuItem { get; set; }
     public virtual ICollection<MenuItem> Children { get; set; } = [];
     public virtual ICollection<RoleMenuItem> RoleMenuItems { get; set; } = [];
+    public virtual Workspace? Workspace { get; set; }
+
+    /// <summary>
+    /// Creates a shallow copy of this MenuItem for safe mutation in read-only query handlers.
+    /// Navigation properties are intentionally excluded (not needed for menu building).
+    /// </summary>
+    public MenuItem ShallowClone() => new()
+    {
+        Id = Id,
+        Slug = Slug,
+        NameEn = NameEn,
+        NameAr = NameAr,
+        Href = Href,
+        Icon = Icon,
+        Order = Order,
+        ParentMenuItemId = ParentMenuItemId,
+        Resource = Resource,
+        TenantScopeJson = TenantScopeJson,
+        RequiresPlatformContext = RequiresPlatformContext,
+        RequiresTenantContext = RequiresTenantContext,
+        FeatureFlag = FeatureFlag,
+        WorkspaceId = WorkspaceId,
+        IsSystem = IsSystem,
+        IsDeleted = IsDeleted,
+        IsActive = IsActive,
+    };
 }
+

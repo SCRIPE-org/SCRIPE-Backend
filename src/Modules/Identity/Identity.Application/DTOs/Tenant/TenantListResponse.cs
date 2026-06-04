@@ -14,5 +14,8 @@ public sealed record TenantListResponse(
     string? EditionName = null,
     string? SubscriptionCurrency = null,
     decimal? SubscriptionAmount = null,
-    string? SubscriptionStatus = null
+    string? SubscriptionStatus = null,
+    // ── Domain quick-view ──
+    string? PrimaryDomain = null,
+    int DomainCount = 0
 );

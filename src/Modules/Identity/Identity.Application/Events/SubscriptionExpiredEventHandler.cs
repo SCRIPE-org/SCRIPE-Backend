@@ -48,7 +48,7 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
             // 1. Deactivate all active admins for this tenant
             var (admins, _) = await _adminRepository.GetPagedAsync(
                 page: 1,
-                pageSize: 10000,
+                pageSize: int.MaxValue, // H2: no artificial ceiling
                 isActive: true,
                 accessibleTenantIds: new[] { @event.TenantId },
                 ct: cancellationToken
@@ -60,6 +60,7 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
                 var affected = await _adminRepository.BulkUpdateStatusAsync(
                     ids: adminIds,
                     isActive: false,
+                    deactivationReason: "SubscriptionExpired", // H1: track reason
                     ct: cancellationToken
                 );
 
@@ -70,12 +71,57 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
                 );
             }
 
-            // 2. Suspend the tenant
+            // 2. Suspend the tenant and clear stale edition info (H3)
             var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
-            if (tenant != null && !tenant.IsSuspended)
+            if (tenant != null)
             {
-                tenant.Suspend(@event.Reason ?? "Subscription expired.");
+                tenant.EditionName = null; // H3: clear stale edition info
+                if (!tenant.IsSuspended)
+                {
+                    tenant.Suspend(@event.Reason ?? "Subscription expired.");
+                }
                 _tenantRepository.Update(tenant);
+            }
+
+            // H4: Cascade suspension to ALL descendant tenants (matching Cancel handler)
+            var descendantIds = await _tenantRepository.GetDescendantIdsAsync(@event.TenantId, cancellationToken);
+            if (descendantIds.Count > 0)
+            {
+                foreach (var childId in descendantIds)
+                {
+                    var child = await _tenantRepository.GetByIdAsync(childId, cancellationToken);
+                    if (child != null && !child.IsSuspended)
+                    {
+                        child.Suspend("Parent tenant subscription expired.", "ParentExpired");
+                        _tenantRepository.Update(child);
+                    }
+                }
+
+                // Deactivate all admins across all descendant tenants
+                var (childAdmins, _) = await _adminRepository.GetPagedAsync(
+                    page: 1,
+                    pageSize: int.MaxValue, // H2: no artificial ceiling
+                    accessibleTenantIds: descendantIds.ToArray(),
+                    ct: cancellationToken
+                );
+
+                if (childAdmins.Count > 0)
+                {
+                    var childAdminIds = childAdmins.Select(a => a.Id).ToList();
+                    var childAffected = await _adminRepository.BulkUpdateStatusAsync(
+                        ids: childAdminIds,
+                        isActive: false,
+                        deactivationReason: "SubscriptionExpired", // H1: track reason
+                        ct: cancellationToken
+                    );
+
+                    _logger.LogWarning(
+                        "Cascade: Deactivated {Count} admins across {DescendantCount} descendant tenants of Tenant {TenantId} due to parent expiration.",
+                        childAffected,
+                        descendantIds.Count,
+                        @event.TenantId
+                    );
+                }
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);

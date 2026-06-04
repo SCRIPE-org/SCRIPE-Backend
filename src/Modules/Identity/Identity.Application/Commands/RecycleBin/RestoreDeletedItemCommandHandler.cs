@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -23,7 +23,7 @@ public sealed record RestoreDeletedItemCommand(
 /// Handler for RestoreDeletedItemCommand.
 /// Restores a single soft-deleted entity by setting IsDeleted=false.
 /// </summary>
-public sealed class RestoreDeletedItemCommandHandler : ICommandHandler<RestoreDeletedItemCommand>
+public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDeletedItemCommand, Result>
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;

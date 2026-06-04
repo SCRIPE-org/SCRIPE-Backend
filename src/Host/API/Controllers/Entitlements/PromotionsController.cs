@@ -1,11 +1,14 @@
 using Core.Application.Authorization;
+using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands;
 using Entitlements.Application.Queries;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -14,12 +17,15 @@ namespace API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v1/editions/{editionId}/promotions")]
+[BelongsToModule("Entitlements")]
 [Authorize]
+[AdminOnly]
+[EnableRateLimiting("per-user")]
 public class PromotionsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public PromotionsController(IMediator mediator)
+    public PromotionsController(ISender mediator)
     {
         _mediator = mediator;
     }

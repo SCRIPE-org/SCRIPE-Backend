@@ -1,8 +1,9 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Interfaces;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.UserGroup;
 
@@ -12,9 +13,9 @@ public class BulkDeleteUserGroupsCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer
-) : IRequestHandler<BulkDeleteUserGroupsCommand, int>
+) : IRequestHandler<BulkDeleteUserGroupsCommand, Result<int>>
 {
-    public async Task<int> Handle(
+    public async Task<Result<int>> Handle(
         BulkDeleteUserGroupsCommand request,
         CancellationToken cancellationToken
     )
@@ -28,7 +29,7 @@ public class BulkDeleteUserGroupsCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
+                return Error.Forbidden(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Ids);
@@ -54,9 +55,9 @@ public class BulkUpdateUserGroupsStatusCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer
-) : IRequestHandler<BulkUpdateUserGroupsStatusCommand, int>
+) : IRequestHandler<BulkUpdateUserGroupsStatusCommand, Result<int>>
 {
-    public async Task<int> Handle(
+    public async Task<Result<int>> Handle(
         BulkUpdateUserGroupsStatusCommand request,
         CancellationToken cancellationToken
     )
@@ -70,7 +71,7 @@ public class BulkUpdateUserGroupsStatusCommandHandler(
                 cancellationToken
             );
             if (!isEnabled)
-                throw new UnauthorizedAccessException(localizer["feature.bulkNotAvailable"]);
+                return Error.Forbidden(localizer["feature.bulkNotAvailable"]);
         }
 
         ArgumentNullException.ThrowIfNull(request.Ids);

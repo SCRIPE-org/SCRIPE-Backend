@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +11,7 @@ namespace Identity.Application.Queries.Tenant;
 /// <summary>
 /// Handler for GetTenantByIdQuery
 /// </summary>
-public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery, TenantResponse>
+public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQuery, Result<TenantResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -53,7 +53,7 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
 
         var tenant = await _tenantRepository.GetByIdAsync(
             id,
-            ["ParentTenant", "ChildTenants", "AdminRoles"],
+            ["ParentTenant", "ChildTenants", "AdminRoles.Admin"],
             ct
         );
         if (tenant == null || tenant.IsDeleted)
@@ -89,6 +89,16 @@ public sealed class GetTenantByIdQueryHandler : IQueryHandler<GetTenantByIdQuery
                 SubscriptionStatus = pricing.SubscriptionStatus,
                 HasOverrideAdjustments = pricing.HasOverrideAdjustments,
             };
+        }
+
+        // Enrich with primary admin email (first active admin)
+        var primaryAdminEmail = tenant.AdminRoles
+            .Where(ar => ar.Admin != null && !ar.Admin.IsDeleted)
+            .Select(ar => ar.Admin.Email)
+            .FirstOrDefault();
+        if (!string.IsNullOrEmpty(primaryAdminEmail))
+        {
+            response = response with { AdminEmail = primaryAdminEmail };
         }
 
         return response;

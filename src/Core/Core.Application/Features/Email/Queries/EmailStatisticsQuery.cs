@@ -1,5 +1,5 @@
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.Email.Queries;
@@ -28,14 +28,14 @@ public sealed record EmailStatisticsResponse(
 /// <summary>
 /// Get email sending statistics (totals by status + time-based counts).
 /// </summary>
-public sealed record GetEmailStatisticsQuery() : IQuery<EmailStatisticsResponse>;
+public sealed record GetEmailStatisticsQuery() : IQuery<Result<EmailStatisticsResponse>>;
 
 // ═══════════════════════════════════════════════════════════
 // Handler
 // ═══════════════════════════════════════════════════════════
 
 public sealed class GetEmailStatisticsQueryHandler
-    : IQueryHandler<GetEmailStatisticsQuery, EmailStatisticsResponse>
+    : IRequestHandler<GetEmailStatisticsQuery, Result<EmailStatisticsResponse>>
 {
     private readonly ISentEmailLogRepository _repo;
 
@@ -43,10 +43,10 @@ public sealed class GetEmailStatisticsQueryHandler
 
     public async Task<Result<EmailStatisticsResponse>> Handle(
         GetEmailStatisticsQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
-        var counts = await _repo.GetStatisticsAsync(ct);
+        var counts = await _repo.GetStatisticsAsync(cancellationToken);
 
         return new EmailStatisticsResponse(
             TotalSent: counts.GetValueOrDefault("Sent"),

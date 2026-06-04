@@ -2,7 +2,7 @@ using Entitlements.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -12,7 +12,7 @@ namespace Entitlements.Application.Commands;
 /// <summary>
 /// Handler for UpdateFeatureCommand
 /// </summary>
-public sealed class UpdateFeatureCommandHandler : ICommandHandler<UpdateFeatureCommand>
+public sealed class UpdateFeatureCommandHandler : IRequestHandler<UpdateFeatureCommand, Result>
 {
     private readonly IFeatureRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -65,10 +65,16 @@ public sealed class UpdateFeatureCommandHandler : ICommandHandler<UpdateFeatureC
         }
 
         entity.Name = request.Name;
+        entity.DisplayNameEn = request.DisplayNameEn;
+        entity.DisplayNameAr = request.DisplayNameAr;
         entity.ValueType = valueType;
         entity.DefaultValue = request.DefaultValue;
         entity.Module = request.Module;
         entity.Description = request.Description;
+        entity.Category = request.Category;
+        entity.SortOrder = request.SortOrder;
+        entity.IsMarketingOnly = request.IsMarketingOnly;
+        entity.IsVisibleInUI = request.IsVisibleInUI;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

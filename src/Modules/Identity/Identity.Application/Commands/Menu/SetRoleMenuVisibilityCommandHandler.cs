@@ -1,11 +1,11 @@
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
 public sealed class SetRoleMenuVisibilityCommandHandler
-    : ICommandHandler<SetRoleMenuVisibilityCommand>
+    : IRequestHandler<SetRoleMenuVisibilityCommand, Result>
 {
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
 

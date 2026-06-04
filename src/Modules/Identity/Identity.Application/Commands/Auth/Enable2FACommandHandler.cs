@@ -2,7 +2,7 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for enabling 2FA.
 /// Generates secret, QR code, and backup codes.
 /// </summary>
-public sealed class Enable2FACommandHandler : ICommandHandler<Enable2FACommand, Enable2FAResult>
+public sealed class Enable2FACommandHandler : IRequestHandler<Enable2FACommand, Result<Enable2FAResult>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;

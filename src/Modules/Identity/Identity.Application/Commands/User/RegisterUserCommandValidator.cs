@@ -15,5 +15,8 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
 
         RuleFor(x => x.Email)
             .EmailAddress().When(x => !string.IsNullOrEmpty(x.Email));
+
+        RuleFor(x => x.TenantCode)
+            .NotEmpty().MaximumLength(100).WithMessage("TenantCode is required.");
     }
 }

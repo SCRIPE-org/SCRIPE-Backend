@@ -34,7 +34,10 @@ public sealed record SubscriptionResponse(
     string RefundType,
     decimal RefundAmount,
     DateTime? RefundedAt,
-    string? RefundReason
+    string? RefundReason,
+    // ── Stripe ──
+    string? GatewayCustomerId,
+    string? GatewaySubscriptionId
 );
 
 /// <summary>Response DTO for subscription list items.</summary>
@@ -60,12 +63,16 @@ public sealed record SubscriptionListResponse(
     decimal AdjustmentAmount,
     decimal TotalAmount,
     decimal TotalAmountUsd,
-    // ── Promotion ──
+    decimal ExchangeRateToUsd, // C4: was missing from list DTO
+                               // ── Promotion ──
     string? AppliedPromotionName,
     decimal PromotionDiscount,
     // ── Refund ──
     string RefundType,
     decimal RefundAmount,
     DateTime? RefundedAt,
-    string? RefundReason
+    string? RefundReason,
+    // ── Stripe ──
+    string? GatewayCustomerId,
+    string? GatewaySubscriptionId
 );

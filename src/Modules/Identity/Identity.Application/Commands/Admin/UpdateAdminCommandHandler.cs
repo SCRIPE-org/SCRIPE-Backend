@@ -2,7 +2,7 @@ using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for UpdateAdminCommand
 /// </summary>
-public sealed class UpdateAdminCommandHandler : ICommandHandler<UpdateAdminCommand>
+public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -60,7 +60,7 @@ public sealed class UpdateAdminCommandHandler : ICommandHandler<UpdateAdminComma
         {
             var adminTenantIds = admin
                 .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.Value)
+                .Select(ar => ar.TenantId.GetValueOrDefault())
                 .ToList();
 
             // If admin has no tenant roles (Global) and I am restricted -> Hidden

@@ -1,6 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.User;
 
-public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, TokenResponse>
+public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -42,7 +42,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
 
     public async Task<Result<TokenResponse>> Handle(UserLoginCommand request, CancellationToken ct)
     {
-        var user = await _userRepository.GetByUsernameAsync(request.Username, ct);
+        var user = await _userRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (user == null)
         {
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -103,7 +103,7 @@ public sealed class UserLoginCommandHandler : ICommandHandler<UserLoginCommand, 
             );
         }
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken

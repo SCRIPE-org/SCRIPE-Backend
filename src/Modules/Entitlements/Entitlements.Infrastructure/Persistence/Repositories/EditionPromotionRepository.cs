@@ -1,5 +1,6 @@
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
@@ -23,7 +24,7 @@ public class EditionPromotionRepository : IEditionPromotionRepository
     {
         return await _context
             .EditionPromotions.AsNoTracking()
-            .Where(p => p.EditionId == editionId && !p.IsDeleted)
+            .Where(new PromotionByEditionSpec(editionId))
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync(ct);
     }
@@ -45,15 +46,9 @@ public class EditionPromotionRepository : IEditionPromotionRepository
         CancellationToken ct = default
     )
     {
-        return await _context.EditionPromotions.FirstOrDefaultAsync(
-            p =>
-                p.EditionId == editionId
-                && p.PromoCode != null
-                && p.PromoCode.ToLower() == promoCode.ToLower()
-                && !p.IsDeleted
-                && p.IsActive,
-            ct
-        );
+        return await _context.EditionPromotions
+            .Where(new PromotionByCodeSpec(editionId, promoCode))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task AddAsync(EditionPromotion promotion, CancellationToken ct = default)
@@ -84,7 +79,7 @@ public class EditionPromotionRepository : IEditionPromotionRepository
             p =>
                 p.EditionId == editionId
                 && p.PromoCode != null
-                && p.PromoCode.ToLower() == promoCode.ToLower(),
+                && EF.Functions.Like(p.PromoCode, promoCode),
             ct
         );
     }

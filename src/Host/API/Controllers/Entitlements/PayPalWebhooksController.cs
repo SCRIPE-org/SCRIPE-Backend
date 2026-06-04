@@ -1,0 +1,74 @@
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Billing;
+using AstraFlow.Mediator;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+using Core.Application.Common;
+namespace API.Controllers;
+
+/// <summary>
+/// PayPal webhook endpoint — part of the Entitlements module (billing subsystem).
+///
+/// SECURITY:
+/// - NO [Authorize] attribute — PayPal sends anonymous POSTs
+/// - Webhook signature verification via PayPal API (/v1/notifications/verify-webhook-signature)
+/// - Rate limited to 500 req/min/IP to prevent DDoS
+/// - Raw body reading (no model binding) to preserve signature integrity
+///
+/// PayPal webhook events:
+/// - BILLING.SUBSCRIPTION.ACTIVATED → subscription becomes active
+/// - BILLING.SUBSCRIPTION.CANCELLED → subscription cancelled
+/// - PAYMENT.SALE.COMPLETED → recurring payment succeeded
+/// - PAYMENT.SALE.REFUNDED → payment refunded
+/// - CHECKOUT.ORDER.APPROVED → one-time order approved
+/// </summary>
+[ApiController]
+[Route("api/paypal-webhooks")]
+[BelongsToModule("Entitlements")]
+[EnableRateLimiting("webhook")]
+public class PayPalWebhooksController : ControllerBase
+{
+    private readonly ISender _mediator;
+
+    public PayPalWebhooksController(ISender mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Receives and processes PayPal webhook events.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> HandleWebhook()
+    {
+        // Read raw body
+        using var reader = new StreamReader(HttpContext.Request.Body);
+        var payload = await reader.ReadToEndAsync();
+
+        // Collect PayPal signature headers into a JSON object for the gateway
+        var headers = new Dictionary<string, string>
+        {
+            ["transmission_id"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-ID"].FirstOrDefault() ?? "",
+            ["transmission_time"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-TIME"].FirstOrDefault() ?? "",
+            ["cert_url"] = HttpContext.Request.Headers["PAYPAL-CERT-URL"].FirstOrDefault() ?? "",
+            ["auth_algo"] = HttpContext.Request.Headers["PAYPAL-AUTH-ALGO"].FirstOrDefault() ?? "",
+            ["transmission_sig"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-SIG"].FirstOrDefault() ?? "",
+        };
+
+        if (headers.Values.Any(string.IsNullOrEmpty))
+        {
+            return BadRequest(new { error = "Missing PayPal webhook signature headers" });
+        }
+
+        var signatureJson = System.Text.Json.JsonSerializer.Serialize(headers);
+
+        var result = await _mediator.Send(
+            new ProcessPayPalWebhookCommand(payload, signatureJson));
+
+        if (result.IsSuccess)
+            return Ok(new { received = true });
+
+        return BadRequest(new { error = result.Error.Message });
+    }
+}

@@ -61,8 +61,8 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         Guid? tenantId = null,
         string? search = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
-        CancellationToken ct = default,
-        bool strictTenantFilter = false // When true, strictly matches tenantId (including null)
+        bool strictTenantFilter = false, // When true, strictly matches tenantId (including null)
+        CancellationToken ct = default
     )
     {
         var query = AsNoTracking()

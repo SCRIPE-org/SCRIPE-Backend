@@ -2,9 +2,10 @@ using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
+using Identity.Application.Validation;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -13,21 +14,24 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenant_settings.update permission
 /// </summary>
 public sealed class UpdateMyTenantSettingsCommandHandler
-    : ICommandHandler<UpdateMyTenantSettingsCommand>
+    : IRequestHandler<UpdateMyTenantSettingsCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly ICustomizationRepository _customizationRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateMyTenantSettingsCommandHandler(
         ITenantRepository tenantRepository,
+        ICustomizationRepository customizationRepo,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
+        _customizationRepo = customizationRepo;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -38,10 +42,8 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["tenant.noTenantSettingsForSysAdmin"]
-            );
+            // System admin → route saves to system settings
+            return await HandleSystemSettingsUpdate(request, ct);
         }
 
         // Fetch tenant with settings
@@ -89,9 +91,106 @@ public sealed class UpdateMyTenantSettingsCommandHandler
             settings.PrimaryColor = request.PrimaryColor;
         if (request.CompanyName != null)
             settings.CompanyName = request.CompanyName;
+        if (request.SecondaryColor != null)
+            settings.SecondaryColor = request.SecondaryColor;
+        if (request.FaviconUrl != null)
+            settings.FaviconUrl = request.FaviconUrl;
+        if (request.LoginHeadline != null)
+            settings.LoginHeadline = request.LoginHeadline;
+        if (request.LoginSubtitle != null)
+            settings.LoginSubtitle = request.LoginSubtitle;
+        if (request.IdentityProviderMode != null)
+            settings.IdentityProviderMode = request.IdentityProviderMode;
+
+        // Customization system
+        if (request.LoginBrandingJson != null)
+            settings.LoginBrandingJson = request.LoginBrandingJson;
+        if (request.DashboardThemeJson != null)
+        {
+            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DashboardThemeJson, out _);
+        }
+        if (request.AllowedLayoutsJson != null)
+            settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
+        if (request.AllowAdminThemeOverride.HasValue)
+            settings.AllowAdminThemeOverride = request.AllowAdminThemeOverride.Value;
+        if (request.AllowedAdminSettingsJson != null)
+            settings.AllowedAdminSettingsJson = request.AllowedAdminSettingsJson;
+        if (request.DraftBrandingJson != null)
+            settings.DraftBrandingJson = request.DraftBrandingJson;
+        if (request.LoginTextOverridesJson != null)
+            settings.LoginTextOverridesJson = request.LoginTextOverridesJson;
+        if (request.CustomFeaturesJson != null)
+            settings.CustomFeaturesJson = request.CustomFeaturesJson;
+        if (request.SlotConfigJson != null)
+            settings.SlotConfigJson = request.SlotConfigJson;
+        if (request.AuthPagesBrandingJson != null)
+            settings.AuthPagesBrandingJson = request.AuthPagesBrandingJson;
+        if (request.DraftAuthPagesBrandingJson != null)
+            settings.DraftAuthPagesBrandingJson = request.DraftAuthPagesBrandingJson;
+        if (request.TermsOfServiceUrl != null)
+            settings.TermsOfServiceUrl = request.TermsOfServiceUrl;
+        if (request.PrivacyPolicyUrl != null)
+            settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
+        if (request.DraftDashboardThemeJson != null)
+            settings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// System admin save: route to system settings instead of tenant settings.
+    /// Maps request fields → SystemSettings default fields.
+    /// </summary>
+    private async Task<Result> HandleSystemSettingsUpdate(
+        UpdateMyTenantSettingsCommand request,
+        CancellationToken ct
+    )
+    {
+        var sysSettings =
+            await _customizationRepo.GetSystemSettingsAsync(ct)
+            ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
+
+        // Map tenant branding fields → system default fields
+        if (request.LogoUrl != null)
+            sysSettings.DefaultLogoUrl = request.LogoUrl;
+        if (request.PrimaryColor != null)
+            sysSettings.DefaultPrimaryColor = request.PrimaryColor;
+        if (request.CompanyName != null)
+            sysSettings.DefaultCompanyName = request.CompanyName;
+        if (request.SecondaryColor != null)
+            sysSettings.DefaultSecondaryColor = request.SecondaryColor;
+        if (request.FaviconUrl != null)
+            sysSettings.DefaultFaviconUrl = request.FaviconUrl;
+        if (request.LoginHeadline != null)
+            sysSettings.DefaultLoginHeadline = request.LoginHeadline;
+        if (request.LoginSubtitle != null)
+            sysSettings.DefaultLoginSubtitle = request.LoginSubtitle;
+        if (request.TermsOfServiceUrl != null)
+            sysSettings.DefaultTermsOfServiceUrl = request.TermsOfServiceUrl;
+        if (request.PrivacyPolicyUrl != null)
+            sysSettings.DefaultPrivacyPolicyUrl = request.PrivacyPolicyUrl;
+
+        // Customization system
+        if (request.LoginBrandingJson != null)
+            sysSettings.LoginBrandingJson = request.LoginBrandingJson;
+        if (request.DraftBrandingJson != null)
+            sysSettings.DraftBrandingJson = request.DraftBrandingJson;
+        if (request.DashboardThemeJson != null)
+        {
+            sysSettings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
+                request.DashboardThemeJson, out _);
+        }
+        if (request.SlotConfigJson != null)
+            sysSettings.SlotConfigJson = request.SlotConfigJson;
+        if (request.DraftDashboardThemeJson != null)
+            sysSettings.DraftDashboardThemeJson = request.DraftDashboardThemeJson;
+
+        await _customizationRepo.UpsertSystemSettingsAsync(sysSettings, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

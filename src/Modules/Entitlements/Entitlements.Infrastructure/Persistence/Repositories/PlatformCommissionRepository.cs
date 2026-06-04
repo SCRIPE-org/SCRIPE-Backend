@@ -1,0 +1,185 @@
+using Core.Domain.Specifications;
+using Core.Infrastructure.Persistence;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Entitlements.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Entitlements.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// Repository implementation for PlatformCommission.
+/// </summary>
+public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>, IPlatformCommissionRepository
+{
+    public PlatformCommissionRepository(EntitlementsDbContext context)
+        : base(context) { }
+
+    public async Task<PlatformCommission?> GetByPaymentIntentIdAsync(string paymentIntentId, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .FirstOrDefaultAsync(c => c.StripePaymentIntentId == paymentIntentId && !c.IsDeleted, ct);
+    }
+
+    public async Task<(IReadOnlyList<PlatformCommission> Items, int TotalCount)> GetByTenantIdPagedAsync(
+        Guid tenantId,
+        int page,
+        int pageSize,
+        CommissionStatus? status = null,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(c => c.TenantId == tenantId && !c.IsDeleted);
+        query = ApplyFilters(query, status, fromDate, toDate);
+
+        var totalCount = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(c => c.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<(IReadOnlyList<PlatformCommission> Items, int TotalCount)> GetAllPagedAsync(
+        int page,
+        int pageSize,
+        CommissionStatus? status = null,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(c => !c.IsDeleted);
+        query = ApplyFilters(query, status, fromDate, toDate);
+
+        var totalCount = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(c => c.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<(decimal TotalCommission, decimal TotalRefunded, int TotalCount)> GetTenantStatsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(c => c.TenantId == tenantId && !c.IsDeleted);
+
+        var totalCommission = await query
+            .Where(c => c.Status == CommissionStatus.Collected || c.Status == CommissionStatus.PartiallyRefunded)
+            .SumAsync(c => c.CommissionAmount, ct);
+
+        var totalRefunded = await query
+            .Where(c => c.RefundedAmount.HasValue)
+            .SumAsync(c => c.RefundedAmount!.Value, ct);
+
+        var totalCount = await query.CountAsync(ct);
+
+        return (totalCommission, totalRefunded, totalCount);
+    }
+
+    public async Task<(decimal TotalCommission, decimal TotalRefunded, decimal TotalPending, int TotalCount, int ActiveTenants)> GetPlatformStatsAsync(
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(c => !c.IsDeleted);
+
+        var totalCommission = await query
+            .Where(c => c.Status == CommissionStatus.Collected || c.Status == CommissionStatus.PartiallyRefunded)
+            .SumAsync(c => c.CommissionAmount, ct);
+
+        var totalRefunded = await query
+            .Where(c => c.RefundedAmount.HasValue)
+            .SumAsync(c => c.RefundedAmount!.Value, ct);
+
+        var totalPending = await query
+            .Where(c => c.Status == CommissionStatus.Pending)
+            .SumAsync(c => c.CommissionAmount, ct);
+
+        var totalCount = await query.CountAsync(ct);
+
+        var activeTenants = await query
+            .Select(c => c.TenantId)
+            .Distinct()
+            .CountAsync(ct);
+
+        return (totalCommission, totalRefunded, totalPending, totalCount, activeTenants);
+    }
+
+    public async Task<IReadOnlyList<(DateTime Date, decimal Amount, int Count)>> GetDailyTrendsAsync(
+        int days,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
+    {
+        var since = DateTime.UtcNow.AddDays(-days);
+        var query = AsNoTracking()
+            .Where(c => !c.IsDeleted && c.CreatedAt >= since);
+
+        if (tenantId.HasValue)
+            query = query.Where(c => c.TenantId == tenantId.Value);
+
+        var trends = await query
+            .GroupBy(c => c.CreatedAt.Date)
+            .Select(g => new
+            {
+                Date = g.Key,
+                Amount = g.Sum(c => c.CommissionAmount),
+                Count = g.Count()
+            })
+            .OrderBy(g => g.Date)
+            .ToListAsync(ct);
+
+        return trends.Select(t => (t.Date, t.Amount, t.Count)).ToList();
+    }
+
+    public async Task<IReadOnlyList<(Guid TenantId, decimal TotalCommission, int TransactionCount)>> GetTopTenantsAsync(
+        int top,
+        DateTime? fromDate = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(c => !c.IsDeleted);
+
+        if (fromDate.HasValue)
+            query = query.Where(c => c.CreatedAt >= fromDate.Value);
+
+        var topTenants = await query
+            .GroupBy(c => c.TenantId)
+            .Select(g => new
+            {
+                TenantId = g.Key,
+                TotalCommission = g.Sum(c => c.CommissionAmount),
+                TransactionCount = g.Count()
+            })
+            .OrderByDescending(g => g.TotalCommission)
+            .Take(top)
+            .ToListAsync(ct);
+
+        return topTenants.Select(t => (t.TenantId, t.TotalCommission, t.TransactionCount)).ToList();
+    }
+
+    private static IQueryable<PlatformCommission> ApplyFilters(
+        IQueryable<PlatformCommission> query,
+        CommissionStatus? status,
+        DateTime? fromDate,
+        DateTime? toDate
+    )
+    {
+        if (status.HasValue)
+            query = query.Where(c => c.Status == status.Value);
+        if (fromDate.HasValue)
+            query = query.Where(c => c.CreatedAt >= fromDate.Value);
+        if (toDate.HasValue)
+            query = query.Where(c => c.CreatedAt <= toDate.Value);
+        return query;
+    }
+}

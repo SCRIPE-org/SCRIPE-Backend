@@ -1,12 +1,12 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
-using Identity.Domain.Interfaces;
+
 
 namespace Entitlements.Application.Queries;
 
@@ -15,24 +15,24 @@ namespace Entitlements.Application.Queries;
 /// Supports comprehensive filters: status, type, edition, date range, expiring-soon.
 /// </summary>
 public sealed class ExportSubscriptionsQueryHandler
-    : IQueryHandler<ExportSubscriptionsQuery, ExportResult>
+    : IRequestHandler<ExportSubscriptionsQuery, Result<ExportResult>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
-    private readonly ITenantRepository _tenantRepo;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ISubscriptionExportService _exportService;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService _exchangeService;
 
     public ExportSubscriptionsQueryHandler(
         ISubscriptionRepository subscriptionRepo,
-        ITenantRepository tenantRepo,
+        ITenantInfoResolver tenantInfoResolver,
         ISubscriptionExportService exportService,
         ICurrentUser currentUser,
         ICurrencyExchangeService exchangeService
     )
     {
         _subscriptionRepo = subscriptionRepo;
-        _tenantRepo = tenantRepo;
+        _tenantInfoResolver = tenantInfoResolver;
         _exportService = exportService;
         _currentUser = currentUser;
         _exchangeService = exchangeService;
@@ -49,8 +49,8 @@ public sealed class ExportSubscriptionsQueryHandler
                 new Error("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
-        // Fetch all active subscriptions
-        var subscriptions = await _subscriptionRepo.GetAllActiveAsync(ct);
+        // Fetch all subscriptions (including canceled/suspended/expired)
+        var subscriptions = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
 
         // ── Apply filters ────────────────────────────────────────
         var filtered = subscriptions.AsEnumerable();
@@ -106,8 +106,8 @@ public sealed class ExportSubscriptionsQueryHandler
 
         // Batch-resolve tenant names
         var tenantIds = filteredList.Select(s => s.TenantId).Distinct().ToList();
-        var tenants = await _tenantRepo.FindAsync(t => tenantIds.Contains(t.Id), ct);
-        var tenantNameMap = tenants.ToDictionary(t => t.Id, t => t.Name);
+        var tenantInfoMap = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
+        var tenantNameMap = tenantInfoMap.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Name);
 
         var now2 = DateTime.UtcNow;
 
@@ -124,6 +124,7 @@ public sealed class ExportSubscriptionsQueryHandler
                         Currency: s.Currency.ToString(),
                         TotalAmount: s.TotalAmount,
                         TotalAmountUsd: s.TotalAmountUsd,
+                        ExchangeRateToUsd: s.ExchangeRateToUsd,
                         BaseAmount: s.BaseAmount,
                         AdjustmentAmount: s.AdjustmentAmount,
                         PromotionName: s.AppliedPromotionName,
@@ -135,7 +136,10 @@ public sealed class ExportSubscriptionsQueryHandler
                         CreatedAt: s.CreatedAt,
                         DaysUntilExpiry: s.EndDate.HasValue
                             ? (int)Math.Ceiling((s.EndDate.Value - now2).TotalDays)
-                            : null
+                            : null,
+                        RefundType: s.RefundType.ToString(),
+                        RefundAmount: s.RefundAmount > 0 ? s.RefundAmount : (decimal?)null,
+                        RefundedAt: s.RefundedAt
                     )
             )
             .ToList();
@@ -204,8 +208,20 @@ public sealed class ExportSubscriptionsQueryHandler
         var trialingCount = rows.Count(r => r.Status == "Trialing");
         var suspendedCount = rows.Count(r => r.Status == "Suspended");
         var canceledCount = rows.Count(r => r.Status == "Canceled");
-        var totalMrr = rows.Sum(CalcMrr);
+        var totalMrr = rows.Where(r => r.Status == "Active").Sum(CalcMrr);
+        // Total Revenue = ALL subscriptions (gross billing — total ever invoiced)
+        // Cancel with No Refund: money stays in revenue
+        // Cancel with Full Refund: money stays in gross, netRevenue decreases
         var totalRevenue = rows.Sum(r => r.TotalAmountUsd);
+        // Refunds tracked across ALL subscriptions (converted to USD)
+        var totalRefunded = rows.Sum(r =>
+        {
+            if (!r.RefundAmount.HasValue || r.RefundAmount.Value == 0) return 0m;
+            var rate = r.ExchangeRateToUsd > 0 ? r.ExchangeRateToUsd :
+                      (r.TotalAmount > 0 ? (r.TotalAmountUsd / r.TotalAmount) : 1m);
+            return Math.Round(r.RefundAmount.Value * rate, 2);
+        });
+        var netRevenue = totalRevenue - totalRefunded;
 
         // Distributions
         var statusDist = rows.GroupBy(r => r.Status)
@@ -255,6 +271,8 @@ public sealed class ExportSubscriptionsQueryHandler
             CanceledCount = canceledCount,
             TotalMRR = totalMrr,
             TotalRevenue = totalRevenue,
+            TotalRefunded = totalRefunded,
+            NetRevenue = netRevenue,
             StatusDistribution = statusDist,
             TypeDistribution = typeDist,
             CurrencyDistribution = currencyDist,

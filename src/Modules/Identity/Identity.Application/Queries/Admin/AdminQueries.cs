@@ -1,14 +1,15 @@
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Admin;
+using Core.Application.Common;
 
 namespace Identity.Application.Queries.Admin;
 
 /// <summary>
 /// Get current logged-in admin's profile
 /// </summary>
-public sealed record GetCurrentAdminQuery() : IQuery<AdminResponse>;
+public sealed record GetCurrentAdminQuery() : IQuery<Result<AdminResponse>>;
 
 /// <summary>
 /// Get admin's assigned roles
 /// </summary>
-public sealed record GetAdminRolesQuery(string AdminId) : IQuery<List<AdminRoleResponse>>;
+public sealed record GetAdminRolesQuery(string AdminId) : IQuery<Result<List<AdminRoleResponse>>>;

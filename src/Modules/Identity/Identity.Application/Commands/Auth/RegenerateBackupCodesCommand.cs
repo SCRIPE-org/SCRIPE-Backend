@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -21,7 +21,7 @@ public sealed record RegenerateBackupCodesCommand(Guid AdminId, string TwoFactor
 /// Handler for RegenerateBackupCodesCommand
 /// </summary>
 public sealed class RegenerateBackupCodesCommandHandler
-    : ICommandHandler<RegenerateBackupCodesCommand, IReadOnlyList<string>>
+    : IRequestHandler<RegenerateBackupCodesCommand, Result<IReadOnlyList<string>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;

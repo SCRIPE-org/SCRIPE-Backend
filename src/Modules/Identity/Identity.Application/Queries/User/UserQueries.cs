@@ -1,5 +1,5 @@
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.User;
 
 namespace Identity.Application.Queries.User;
@@ -12,14 +12,14 @@ public record GetUsersQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<PagedResult<UserListResponse>>;
+) : IQuery<Result<PagedResult<UserListResponse>>>;
 
 /// <summary>
 /// Query to get user by ID
 /// </summary>
-public record GetUserByIdQuery(string Id) : IQuery<UserResponse>;
+public record GetUserByIdQuery(string Id) : IQuery<Result<UserResponse>>;
 
 /// <summary>
 /// Query to get current user (for authenticated users)
 /// </summary>
-public record GetCurrentUserQuery() : IQuery<UserResponse>;
+public record GetCurrentUserQuery() : IQuery<Result<UserResponse>>;

@@ -1,0 +1,75 @@
+namespace Identity.Domain.Entities;
+
+/// <summary>
+/// Represents a workspace that an admin has pinned to their primary navigation rail.
+///
+/// Each row = one admin + one workspace pin, scoped to a specific tenant context.
+/// Pinned workspaces are displayed in the primary rail below the MODULES divider,
+/// ordered by <see cref="SortOrder"/> (ascending).
+///
+/// Platform admins pin Admin and Module workspaces they care about.
+/// Tenant admins pin Module workspaces they actively use.
+///
+/// Default seeding: when an admin first fetches workspaces, their admin workspace is auto-pinned
+/// via BootstrapAdminPinsCommand (idempotent, race-condition safe).
+///
+/// ── Architecture Note ──────────────────────────────────────────────────────────
+/// This entity intentionally does NOT extend AuditableEntity or BaseEntity.
+/// Rationale:
+///   • Pins are ephemeral user-preference data (like bookmarks), NOT business transactions.
+///   • Soft-delete is inappropriate — unpinning should immediately and permanently remove the row.
+///   • No audit trail is needed for pin operations.
+///   • No RowVersion/optimistic concurrency is needed (last-write-wins on sort order is acceptable).
+/// This is a documented exception to the project convention.
+/// ───────────────────────────────────────────────────────────────────────────────
+/// </summary>
+public class AdminWorkspacePin
+{
+    private AdminWorkspacePin() { }
+
+    public Guid Id { get; private set; }
+
+    /// <summary>The admin who owns this pin.</summary>
+    public Guid AdminId { get; private set; }
+
+    /// <summary>
+    /// The tenant context this pin belongs to.
+    /// null = platform-level pin (admin is NOT drilled into any tenant).
+    /// GUID = tenant-specific pin (admin is drilled into / belongs to that tenant).
+    /// Pins are isolated per-context: switching tenants shows a different pin set.
+    /// </summary>
+    public Guid? TenantId { get; private set; }
+
+    /// <summary>The pinned workspace.</summary>
+    public Guid WorkspaceId { get; private set; }
+
+    /// <summary>
+    /// Display order in the primary rail (ascending).
+    /// Lower values appear first. Gaps are allowed (no need for sequential).
+    /// </summary>
+    public int SortOrder { get; private set; }
+
+    /// <summary>When the pin was created.</summary>
+    public DateTime PinnedAt { get; private set; }
+
+    // Navigation properties
+    public virtual Admin Admin { get; private set; } = default!;
+    public virtual Workspace Workspace { get; private set; } = default!;
+
+    // ── Factory ──────────────────────────────────────────────────────────
+
+    public static AdminWorkspacePin Create(Guid adminId, Guid? tenantId, Guid workspaceId, int sortOrder = 0) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TenantId = tenantId,
+            WorkspaceId = workspaceId,
+            SortOrder = sortOrder,
+            PinnedAt = DateTime.UtcNow,
+        };
+
+    // ── Mutators ─────────────────────────────────────────────────────────
+
+    public void SetSortOrder(int sortOrder) => SortOrder = sortOrder;
+}

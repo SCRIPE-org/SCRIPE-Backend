@@ -1,4 +1,5 @@
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 
 namespace Core.Domain.Abstractions;
 
@@ -47,9 +48,36 @@ public interface IWebhookRepository
     Task UpdateAsync(WebhookSubscription subscription, CancellationToken ct = default);
 
     /// <summary>
+    /// Update ONLY non-stats fields (ConsecutiveFailures, LastDeliveryAt, LastDeliveryStatus, IsActive).
+    /// Use this after atomic stat increments to avoid overwriting TotalDeliveries/SuccessfulDeliveries/FailedDeliveries.
+    /// </summary>
+    Task UpdateSubscriptionStatusAsync(WebhookSubscription subscription, CancellationToken ct = default);
+
+    /// <summary>
     /// Hard-delete a subscription (cascades to delivery logs).
     /// </summary>
     Task DeleteAsync(WebhookSubscription subscription, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get all subscriptions for a specific tenant (or all if scopeTenantId is null).
+    /// Used for bulk toggle operations.
+    /// </summary>
+    Task<List<WebhookSubscription>> GetAllByTenantAsync(
+        Guid? scopeTenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Atomically increment subscription stats using SQL UPDATE.
+    /// Avoids read-modify-write race conditions.
+    /// </summary>
+    Task IncrementStatsAtomicAsync(
+        Guid subscriptionId,
+        bool incrementTotal,
+        bool incrementSuccess,
+        bool incrementFailed,
+        CancellationToken ct = default
+    );
 
     // ─── Delivery Logs ────────────────────────────────────────────────
 
@@ -59,13 +87,99 @@ public interface IWebhookRepository
     Task AddDeliveryLogAsync(WebhookDeliveryLog log, CancellationToken ct = default);
 
     /// <summary>
+    /// Update an existing delivery log entry (status, NextRetryAt, etc.).
+    /// </summary>
+    Task UpdateDeliveryLogAsync(WebhookDeliveryLog log, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get a delivery log by ID.
+    /// </summary>
+    Task<WebhookDeliveryLog?> GetDeliveryLogByIdAsync(Guid logId, CancellationToken ct = default);
+
+    /// <summary>
     /// Get paginated delivery logs for a subscription, most recent first.
+    /// Optionally filter by success status or delivery status.
     /// </summary>
     Task<(IReadOnlyList<WebhookDeliveryLog> Items, int Total)> GetDeliveryLogsAsync(
         Guid subscriptionId,
         int page,
         int pageSize,
         bool? isSuccess = null,
+        DeliveryStatus? status = null,
+        CancellationToken ct = default
+    );
+
+    // ─── Retry Queue ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// Get delivery logs that are due for retry (Status = Retrying, NextRetryAt <= now).
+    /// Returns a capped batch to prevent memory pressure.
+    /// </summary>
+    Task<List<WebhookDeliveryLog>> GetDueRetriesAsync(
+        int batchSize = 50,
+        CancellationToken ct = default
+    );
+
+    // ─── Dead Letter Queue ───────────────────────────────────────────
+
+    /// <summary>
+    /// Get paginated dead-lettered delivery logs for a subscription.
+    /// </summary>
+    Task<(IReadOnlyList<WebhookDeliveryLog> Items, int Total)> GetDeadLettersAsync(
+        Guid subscriptionId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get all dead-lettered delivery logs for a subscription (for replay-all).
+    /// </summary>
+    Task<List<WebhookDeliveryLog>> GetAllDeadLettersAsync(
+        Guid subscriptionId,
+        CancellationToken ct = default
+    );
+
+    // ─── Analytics ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Get daily delivery stats for a subscription over a date range.
+    /// Groups by date and returns totals for delivered, failed, and average latency.
+    /// </summary>
+    Task<List<DailyDeliveryStatsRow>> GetDailyStatsAsync(
+        Guid subscriptionId,
+        DateTime fromDate,
+        DateTime toDate,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get aggregate summary counts for a subscription.
+    /// </summary>
+    Task<WebhookAnalyticsSummary> GetAnalyticsSummaryAsync(
+        Guid subscriptionId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get system-wide health summary across all subscriptions.
+    /// Optionally scoped to a tenant.
+    /// </summary>
+    Task<WebhookHealthSummary> GetHealthSummaryAsync(
+        Guid? scopeTenantId = null,
+        CancellationToken ct = default
+    );
+
+    // ─── Cleanup ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Delete delivery logs older than the cutoff date.
+    /// NEVER deletes logs with Status = Retrying or DeadLettered.
+    /// Returns the number of rows deleted.
+    /// </summary>
+    Task<int> CleanupOldLogsAsync(
+        DateTime cutoffDate,
+        int batchSize = 1000,
         CancellationToken ct = default
     );
 
@@ -92,3 +206,45 @@ public interface IWebhookRepository
         CancellationToken ct = default
     );
 }
+
+// ─── Analytics DTOs (repository layer) ────────────────────────────────
+
+/// <summary>
+/// Single day's delivery statistics row from the database.
+/// </summary>
+public record DailyDeliveryStatsRow(
+    DateOnly Date,
+    int Total,
+    int Delivered,
+    int Failed,
+    double AvgLatencyMs
+);
+
+/// <summary>
+/// Aggregate analytics summary for a single subscription.
+/// </summary>
+public record WebhookAnalyticsSummary(
+    int TotalEvents,
+    int DeliveredEvents,
+    int FailedEvents,
+    int DeadLetteredCount,
+    int RetryingCount,
+    double AvgLatencyMs,
+    double P95LatencyMs
+);
+
+/// <summary>
+/// System-wide webhook health summary.
+/// </summary>
+public record WebhookHealthSummary(
+    int ActiveEndpoints,
+    int DisabledEndpoints,
+    int AutoDisabledEndpoints,
+    double SystemSuccessRate,
+    int Last24hTotal,
+    int Last24hDelivered,
+    int Last24hFailed,
+    int TotalDeadLettered,
+    int TotalRetrying,
+    double AvgLatencyMs
+);

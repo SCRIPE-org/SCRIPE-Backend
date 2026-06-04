@@ -1,3 +1,4 @@
+
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -11,7 +12,7 @@ namespace Core.Infrastructure.Architecture;
 /// Microservice: HTTP calls to each module's /health endpoint.
 /// </para>
 /// </summary>
-public class ModuleHealthCheck : IHealthCheck
+public partial class ModuleHealthCheck : IHealthCheck
 {
     private readonly ModuleRegistry _registry;
     private readonly ArchitectureOptions _architecture;
@@ -79,7 +80,7 @@ public class ModuleHealthCheck : IHealthCheck
             {
                 allHealthy = false;
                 data[module.Name] = new { status = "Unhealthy", error = ex.Message };
-                _logger.LogWarning(ex, "Health check failed for module {Module}", module.Name);
+                LogHealthCheckFailed(_logger, ex, module.Name);
             }
         }
 
@@ -87,4 +88,11 @@ public class ModuleHealthCheck : IHealthCheck
             ? HealthCheckResult.Healthy("All modules healthy", data)
             : HealthCheckResult.Degraded("One or more modules unhealthy", data: data);
     }
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Health check failed for module {Module}")]
+    private static partial void LogHealthCheckFailed(ILogger logger, Exception ex, string module);
+
+    #endregion
 }

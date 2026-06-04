@@ -1,10 +1,12 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Services;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using OpenIddict.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence;
 
@@ -25,6 +27,14 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     )
         : base(options, databaseOptions, currentUser) { }
 
+    /// <summary>
+    /// Identity is the platform host module — it owns the outbox/inbox table migrations.
+    /// In Single-mode, all modules share this database's tables.
+    /// In Multi-mode, the <see cref="Core.Infrastructure.Outbox.OutboxTableInitializer"/>
+    /// ensures tables exist in other module databases.
+    /// </summary>
+    protected override bool IncludeOutboxInMigrations => true;
+
     // Identity Entities
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<User> Users => Set<User>();
@@ -36,10 +46,27 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<TenantPermission> TenantPermissions => Set<TenantPermission>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<RoleMenuItem> RoleMenuItems => Set<RoleMenuItem>();
     public DbSet<TenantMenuOverride> TenantMenuOverrides => Set<TenantMenuOverride>();
+
+    // Customization System
+    public DbSet<SystemSettings> SystemSettings => Set<SystemSettings>();
+    public DbSet<LoginTheme> LoginThemes => Set<LoginTheme>();
+    public DbSet<SettingsAuditLog> SettingsAuditLogs => Set<SettingsAuditLog>();
+
+    // Theme Marketplace
+    public DbSet<TenantThemeFavorite> TenantThemeFavorites => Set<TenantThemeFavorite>();
+    public DbSet<ThemeApplyLog> ThemeApplyLogs => Set<ThemeApplyLog>();
+    public DbSet<LoginThemePurchase> LoginThemePurchases => Set<LoginThemePurchase>();
+
+    // Dashboard Builder
+    public DbSet<DashboardPreset> DashboardPresets => Set<DashboardPreset>();
+
+    // Workspace Pinning
+    public DbSet<AdminWorkspacePin> AdminWorkspacePins => Set<AdminWorkspacePin>();
 
     // User Groups
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
@@ -62,6 +89,16 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
     public DbSet<WebhookDeliveryLog> WebhookDeliveryLogs => Set<WebhookDeliveryLog>();
 
+    // Unified Identity System
+    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
+    public DbSet<IdentityProvider> IdentityProviders => Set<IdentityProvider>();
+    public DbSet<OAuthApplication> OAuthApplications => Set<OAuthApplication>();
+
+    // Auth Redesign: Passkey / QR Login
+    public DbSet<AdminPasskey> AdminPasskeys => Set<AdminPasskey>();
+    public DbSet<WebAuthnChallenge> WebAuthnChallenges => Set<WebAuthnChallenge>();
+    public DbSet<QrLoginSession> QrLoginSessions => Set<QrLoginSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -79,6 +116,106 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             .WithOne(s => s.Tenant)
             .HasForeignKey<TenantSettings>(s => s.TenantId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Configure SettingsAuditLog relationships
+        modelBuilder.Entity<SettingsAuditLog>(entity =>
+        {
+            entity
+                .HasOne(a => a.Tenant)
+                .WithMany()
+                .HasForeignKey(a => a.TenantId)
+                .IsRequired(false)  // Nullable: system-level changes have no tenant
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity
+                .HasOne(a => a.ChangedByAdmin)
+                .WithMany()
+                .HasForeignKey(a => a.ChangedByAdminId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // Configure ExternalLogin relationships
+        modelBuilder.Entity<ExternalLogin>(entity =>
+        {
+            entity
+                .HasOne(e => e.Admin)
+                .WithMany()
+                .HasForeignKey(e => e.AdminId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity
+                .HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity
+                .HasOne(e => e.IdentityProvider)
+                .WithMany(ip => ip.ExternalLogins)
+                .HasForeignKey(e => e.IdentityProviderId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Configure IdentityProvider → Tenant relationship
+        modelBuilder.Entity<IdentityProvider>(entity =>
+        {
+            entity
+                .HasOne(ip => ip.Tenant)
+                .WithMany()
+                .HasForeignKey(ip => ip.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure OAuthApplication → Tenant relationship
+        modelBuilder.Entity<OAuthApplication>(entity =>
+        {
+            entity
+                .HasOne(oa => oa.Tenant)
+                .WithMany()
+                .HasForeignKey(oa => oa.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // OpenIddict EF Core stores
+        modelBuilder.UseOpenIddict();
+
+        if (Database.IsOracle())
+        {
+            modelBuilder.Entity<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreToken>(
+                entity =>
+                {
+                    entity.Property(e => e.Payload).HasColumnType("NCLOB");
+                    entity.Property(e => e.Properties).HasColumnType("NCLOB");
+                }
+            );
+
+            modelBuilder.Entity<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication>(
+                entity =>
+                {
+                    entity.Property(e => e.Properties).HasColumnType("NCLOB");
+                    entity.Property(e => e.RedirectUris).HasColumnType("NCLOB");
+                    entity.Property(e => e.PostLogoutRedirectUris).HasColumnType("NCLOB");
+                    entity.Property(e => e.Permissions).HasColumnType("NCLOB");
+                    entity.Property(e => e.Requirements).HasColumnType("NCLOB");
+                }
+            );
+
+            modelBuilder.Entity<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization>(
+                entity =>
+                {
+                    entity.Property(e => e.Properties).HasColumnType("NCLOB");
+                    entity.Property(e => e.Scopes).HasColumnType("NCLOB");
+                }
+            );
+
+            modelBuilder.Entity<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreScope>(
+                entity =>
+                {
+                    entity.Property(e => e.Properties).HasColumnType("NCLOB");
+                    entity.Property(e => e.Resources).HasColumnType("NCLOB");
+                }
+            );
+        }
     }
 
     private void ConfigureIndexes(ModelBuilder modelBuilder)
@@ -261,7 +398,161 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
                 .HasForeignKey(l => l.SubscriptionId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        // ─── ExternalLogin indexes ───────────────────────────────
+        modelBuilder.Entity<ExternalLogin>(entity =>
+        {
+            // Primary lookup: find linked account by external provider + key
+            entity.HasIndex(e => new { e.ProviderName, e.ProviderKey }).IsUnique();
+
+            // Admin's linked accounts
+            entity.HasIndex(e => e.AdminId);
+
+            // User's linked accounts
+            entity.HasIndex(e => e.UserId);
+
+            // Look up by provider config
+            entity.HasIndex(e => e.IdentityProviderId);
+        });
+
+        // ─── IdentityProvider indexes ────────────────────────────
+        modelBuilder.Entity<IdentityProvider>(entity =>
+        {
+            // Slug must be unique within tenant scope
+            entity.HasIndex(ip => new { ip.Slug, ip.TenantId }).IsUnique();
+
+            // Query providers for login page
+            entity.HasIndex(ip => ip.TenantId);
+            entity.HasIndex(ip => ip.EnabledForAdmins);
+            entity.HasIndex(ip => ip.EnabledForUsers);
+        });
+
+        // ─── OAuthApplication indexes ────────────────────────────
+        modelBuilder.Entity<OAuthApplication>(entity =>
+        {
+            // client_id must be globally unique
+            entity.HasIndex(oa => oa.ClientId).IsUnique();
+
+            // Tenant-scoped queries
+            entity.HasIndex(oa => oa.TenantId);
+        });
+
+        // ─── LoginTheme indexes ──────────────────────────────────
+        modelBuilder.Entity<LoginTheme>(entity =>
+        {
+            entity.HasIndex(t => t.Slug).IsUnique();
+            entity.HasIndex(t => t.IsActive);
+            entity.HasIndex(t => t.Category);
+            entity.HasIndex(t => t.PricingType);
+            entity.HasIndex(t => t.MinTierLevel);
+            entity.HasIndex(t => t.TargetIndustry);
+            entity.HasIndex(t => t.IsFeatured);
+            entity.HasIndex(t => t.IsNew);
+            entity.HasIndex(t => new { t.IsActive, t.UsageCount });
+            entity.HasIndex(t => new { t.IsActive, t.LikeCount });
+
+            entity.Property(t => t.PricingType)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            entity.Property(t => t.Price).HasPrecision(18, 2);
+        });
+
+        // ─── LoginThemePurchase indexes + relationships ───────────
+        modelBuilder.Entity<LoginThemePurchase>(entity =>
+        {
+            entity.HasIndex(p => new { p.TenantId, p.LoginThemeId }).IsUnique();
+            entity.HasIndex(p => p.TenantId);
+            entity.HasIndex(p => p.LoginThemeId);
+
+            entity.Property(p => p.PaidAmount).HasPrecision(18, 2);
+
+            entity.HasOne(p => p.LoginTheme)
+                .WithMany()
+                .HasForeignKey(p => p.LoginThemeId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ─── TenantThemeFavorite indexes + relationships ─────────
+        modelBuilder.Entity<TenantThemeFavorite>(entity =>
+        {
+            entity.HasIndex(f => new { f.AdminId, f.LoginThemeId }).IsUnique();
+            entity.HasIndex(f => f.TenantId);
+            entity.HasIndex(f => f.AdminId);
+
+            entity.HasOne(f => f.Tenant)
+                .WithMany()
+                .HasForeignKey(f => f.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(f => f.Admin)
+                .WithMany()
+                .HasForeignKey(f => f.AdminId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(f => f.LoginTheme)
+                .WithMany()
+                .HasForeignKey(f => f.LoginThemeId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ─── ThemeApplyLog indexes + relationships ───────────────
+        modelBuilder.Entity<ThemeApplyLog>(entity =>
+        {
+            entity.HasIndex(l => l.TenantId);
+            entity.HasIndex(l => l.LoginThemeId);
+            entity.HasIndex(l => new { l.TenantId, l.AppliedAt });
+            entity.HasIndex(l => l.ThemeSlug);
+
+            entity.HasOne(l => l.Tenant)
+                .WithMany()
+                .HasForeignKey(l => l.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(l => l.Admin)
+                .WithMany()
+                .HasForeignKey(l => l.AdminId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(l => l.LoginTheme)
+                .WithMany()
+                .HasForeignKey(l => l.LoginThemeId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ─── SettingsAuditLog indexes ────────────────────────────
+        modelBuilder.Entity<SettingsAuditLog>(entity =>
+        {
+            entity.HasIndex(a => a.TenantId);
+            entity.HasIndex(a => a.ChangedByAdminId);
+            entity.HasIndex(a => new { a.TenantId, a.ChangedAt });
+            entity.HasIndex(a => new { a.TenantId, a.VersionNumber });
+        });
+
+        // ─── AdminWorkspacePin indexes + relationships ───────────────
+        modelBuilder.Entity<AdminWorkspacePin>(entity =>
+        {
+            // One admin cannot pin the same workspace twice in the same tenant context.
+            // TenantId = null means platform-level pin, GUID means tenant-scoped pin.
+            entity.HasIndex(p => new { p.AdminId, p.TenantId, p.WorkspaceId }).IsUnique();
+
+            // Fast lookup: all pins for a given admin in a given tenant context
+            entity.HasIndex(p => new { p.AdminId, p.TenantId });
+
+            entity.HasOne(p => p.Admin)
+                .WithMany()
+                .HasForeignKey(p => p.AdminId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.Workspace)
+                .WithMany()
+                .HasForeignKey(p => p.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
     }
+
+
 
     // ─── INotificationDbContext Query Methods ───────────────────
 

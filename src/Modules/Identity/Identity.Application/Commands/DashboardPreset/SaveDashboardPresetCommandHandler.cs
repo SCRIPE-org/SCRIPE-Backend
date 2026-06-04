@@ -1,0 +1,104 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Tenant;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using System.Text.RegularExpressions;
+
+namespace Identity.Application.Commands.DashboardPreset;
+
+
+// ═══════════════════════════════════════════════════════════
+// SAVE CURRENT DASHBOARD AS PRESET
+// ═══════════════════════════════════════════════════════════
+
+public sealed class SaveDashboardPresetCommandHandler
+    : IRequestHandler<SaveDashboardPresetCommand, Result<string>>
+{
+    private readonly ICustomizationRepository _customizationRepo;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer _l;
+
+    public SaveDashboardPresetCommandHandler(
+        ICustomizationRepository customizationRepo,
+        ITenantRepository tenantRepository,
+        IIdEncryptionService idEncryption,
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        ILocalizer localizer)
+    {
+        _customizationRepo = customizationRepo;
+        _tenantRepository = tenantRepository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _l = localizer;
+    }
+
+    public async Task<Result<string>> Handle(SaveDashboardPresetCommand request, CancellationToken ct)
+    {
+        var tenantId = _currentUser.TenantId;
+
+        // Get the current tenant's DashboardThemeJson to snapshot
+        string? themeDataJson = null;
+
+        if (tenantId.HasValue)
+        {
+            var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
+            if (tenant?.Settings == null)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+
+            themeDataJson = tenant.Settings.DashboardThemeJson;
+        }
+        else
+        {
+            // System admin — snapshot system-level dashboard theme
+            var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
+            themeDataJson = sys?.DashboardThemeJson;
+        }
+
+        if (string.IsNullOrEmpty(themeDataJson))
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["dashboardPreset.noThemeToSave"] ?? "No dashboard theme configured to save as a preset.");
+
+        // Generate slug from name
+        var slug = GenerateSlug(request.Name);
+
+        var preset = new Identity.Domain.Entities.DashboardPreset
+        {
+            Id = Guid.NewGuid(),
+            Name = request.Name,
+            Slug = slug,
+            Description = request.Description,
+            Category = request.Category,
+            AccentColor = request.AccentColor,
+            TagsJson = request.TagsJson,
+            ThemeDataJson = themeDataJson,
+            IsSystem = false,
+            TenantId = tenantId,
+            CreatedByAdminId = _currentUser.Id!.Value,
+            IsActive = true,
+        };
+
+        await _customizationRepo.AddDashboardPresetAsync(preset, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return _idEncryption.Encrypt(preset.Id);
+    }
+
+    private static string GenerateSlug(string name)
+    {
+        var slug = name.ToLowerInvariant();
+        slug = Regex.Replace(slug, @"[^a-z0-9\s-]", "");
+        slug = Regex.Replace(slug, @"\s+", "-");
+        slug = Regex.Replace(slug, @"-+", "-").Trim('-');
+        // Add timestamp suffix for uniqueness
+        return $"{slug}-{DateTime.UtcNow:yyyyMMddHHmmss}";
+    }
+}

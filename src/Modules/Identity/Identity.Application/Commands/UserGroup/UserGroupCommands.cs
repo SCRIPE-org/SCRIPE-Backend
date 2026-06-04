@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.UserGroup;
 
@@ -15,9 +15,10 @@ public sealed record CreateUserGroupCommand(
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds,
     Guid? TenantId
-) : ICommand<string>, IRequireFeature
+) : ICommand<string>, IRequireFeature, IWebhookEmitter
 {
     public string RequiredFeatureName => "Identity.UserGroups.Enabled";
+    public string WebhookEventType => "user_group.created";
 }
 
 /// <summary>
@@ -30,9 +31,10 @@ public sealed record CreateUserGroupForMyTenantCommand(
     string? DescriptionEn,
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds
-) : ICommand<string>, IRequireFeature
+) : ICommand<string>, IRequireFeature, IWebhookEmitter
 {
     public string RequiredFeatureName => "Identity.UserGroups.Enabled";
+    public string WebhookEventType => "user_group.created";
 }
 
 /// <summary>
@@ -46,12 +48,18 @@ public sealed record UpdateUserGroupCommand(
     string? DescriptionAr,
     IReadOnlyList<string> RoleIds,
     bool IsActive
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "user_group.updated";
+}
 
 /// <summary>
 /// Delete a user group (soft delete)
 /// </summary>
-public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false) : ICommand;
+public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "user_group.deleted";
+}
 
 /// <summary>
 /// Add members (admins) to a user group

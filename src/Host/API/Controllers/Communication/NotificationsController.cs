@@ -6,8 +6,8 @@ using Core.Application.DTOs;
 using Core.Application.Features.Notification.Commands;
 using Core.Application.Features.Notification.Queries;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Features.Notification.Queries;
-using MediatR;
+using global::Identity.Application.Features.Notification.Queries;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -20,15 +20,15 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
-[BelongsToModule("Identity")]
+[BelongsToModule("Communication")]
 public class NotificationsController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
     public NotificationsController(
-        IMediator mediator,
+        ISender mediator,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption
     )
@@ -53,6 +53,7 @@ public class NotificationsController : ControllerBase
         [FromQuery] string? category = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         Core.Domain.Enums.NotificationCategory? cat = null;
         if (
             !string.IsNullOrEmpty(category)

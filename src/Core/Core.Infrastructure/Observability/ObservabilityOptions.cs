@@ -11,9 +11,9 @@ public class ObservabilityOptions
 
     /// <summary>
     /// Base service name reported to the telemetry backend.
-    /// In microservice mode, MODULE_NAME is automatically appended (e.g. "NEXORA.Identity").
+    /// In microservice mode, MODULE_NAME is automatically appended (e.g. "SCRIPE.Identity").
     /// </summary>
-    public string ServiceName { get; set; } = "NEXORA";
+    public string ServiceName { get; set; } = "SCRIPE";
 
     /// <summary>
     /// Exporter type: "Console" (fallback), "OTLP" (recommended for dev + prod).
@@ -60,4 +60,10 @@ public class ObservabilityOptions
     /// Auto-detected from ASPNETCORE_ENVIRONMENT if not set.
     /// </summary>
     public string? Environment { get; set; }
+
+    /// <summary>
+    /// Enable Prometheus /metrics scrape endpoint.
+    /// Use alongside OTLP for production monitoring with Grafana.
+    /// </summary>
+    public bool EnablePrometheus { get; set; } = true;
 }

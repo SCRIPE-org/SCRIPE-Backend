@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Used by RolePermissionsDialog when assigning permissions to roles
 /// </summary>
 public sealed class GetTenantPermissionsQueryHandler
-    : IQueryHandler<GetTenantPermissionsQuery, List<PermissionResponse>>
+    : IRequestHandler<GetTenantPermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
@@ -47,8 +47,21 @@ public sealed class GetTenantPermissionsQueryHandler
         CancellationToken ct
     )
     {
-        // Decrypt tenant ID
-        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        // Resolve tenant ID — supports both encrypted IDs and raw GUIDs
+        var decrypted = _idEncryption.TryDecrypt(request.TenantId);
+        Guid tenantId;
+        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+        {
+            tenantId = decrypted.Value;
+        }
+        else if (Guid.TryParse(request.TenantId, out var rawGuid))
+        {
+            tenantId = rawGuid;
+        }
+        else
+        {
+            return Error.Validation(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+        }
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);

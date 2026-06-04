@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -40,8 +41,8 @@ public class DataScopeService : IDataScopeService
             return Task.FromResult(NormalizeScope(scopeOverride));
         }
 
-        // Priority 3: Super admin always has all_tenants scope
-        if (_currentUser.IsSuperAdmin)
+        // Priority 3: System protected admin always has all_tenants scope
+        if (_currentUser.IsSystemProtectedAdmin)
         {
             return Task.FromResult(DataScope.AllTenants);
         }
@@ -67,8 +68,8 @@ public class DataScopeService : IDataScopeService
 
     public bool CanAccessScope(string requiredScope)
     {
-        // Super admin can access any scope
-        if (_currentUser.IsSuperAdmin)
+        // System protected admin can access any scope
+        if (_currentUser.IsSystemProtectedAdmin)
             return true;
 
         var userScope = GetCurrentUserScope();
@@ -109,7 +110,7 @@ public class DataScopeService : IDataScopeService
 
     private string GetCurrentUserScope()
     {
-        if (_currentUser.IsSuperAdmin)
+        if (_currentUser.IsSystemProtectedAdmin)
             return DataScope.AllTenants;
 
         if (

@@ -2,11 +2,12 @@ using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Queries.Dashboard;
-using MediatR;
+using global::Identity.Application.Queries.Dashboard;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -17,12 +18,12 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [Authorize]
-[BelongsToModule("Identity")]
+[BelongsToModule("System")]
 public class DashboardController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public DashboardController(IMediator mediator)
+    public DashboardController(ISender mediator)
     {
         _mediator = mediator;
     }

@@ -1,25 +1,24 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// MediatR pipeline behavior that checks edition-based feature availability before handler execution.
+/// AstraFlow pipeline behavior that checks edition-based feature availability before handler execution.
 /// Commands opt-in by implementing <see cref="IRequireFeature"/>.
 ///
 /// When the Entitlements module is not deployed, NoOpFeatureChecker returns true for all checks,
 /// so this behavior is effectively a no-op — zero overhead, zero behavior change.
 ///
-/// Pipeline order: Logging → Caching → Validation → FeatureCheck → Handler
+/// Default pipeline order is configured through <see cref="ScripeMediatorOptions.DefaultPipelineOrder"/>.
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type (must be Result or Result&lt;T&gt;)</typeparam>
 public sealed class FeatureCheckBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
-    where TResponse : Result
 {
     private readonly IFeatureChecker _featureChecker;
     private readonly ICurrentUser _currentUser;
@@ -48,10 +47,29 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
-        // System admin / host-level operations bypass feature checks
-        if (!_currentUser.TenantId.HasValue)
+        if (!typeof(Result).IsAssignableFrom(typeof(TResponse)))
         {
             return await next();
+        }
+
+        // The one fully-protected system admin bypasses everything
+        if (_currentUser.IsSystemProtectedAdmin)
+        {
+            return await next();
+        }
+
+        // Platform super admins (TenantId == null AND IsSuperAdmin) bypass feature checks.
+        // Feature gating is tenant-scoped; platform-level super admins operate above
+        // any single tenant and cannot be gated by edition features.
+        if (!_currentUser.TenantId.HasValue && _currentUser.IsSuperAdmin)
+        {
+            return await next();
+        }
+
+        if (!_currentUser.TenantId.HasValue)
+        {
+            return CreateFailureResult(
+                Error.Forbidden("Tenant context is required for feature-gated requests."));
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -90,5 +108,28 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         }
 
         return await next();
+    }
+
+    private static TResponse CreateFailureResult(Error error)
+    {
+        if (typeof(TResponse) == typeof(Result))
+        {
+            return (TResponse)(object)Result.Failure(error);
+        }
+
+        var resultType = typeof(TResponse);
+        if (
+            resultType.IsGenericType
+            && resultType.GetGenericTypeDefinition() == typeof(Result<>)
+        )
+        {
+            var valueType = resultType.GetGenericArguments()[0];
+            var failureMethod = typeof(Result)
+                .GetMethod(nameof(Result.Failure), 1, [typeof(Error)])!
+                .MakeGenericMethod(valueType);
+            return (TResponse)failureMethod.Invoke(null, [error])!;
+        }
+
+        return (TResponse)(object)Result.Failure(error);
     }
 }

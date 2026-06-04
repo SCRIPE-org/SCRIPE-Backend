@@ -1,6 +1,7 @@
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
@@ -24,7 +25,7 @@ public class EditionPriceRepository : IEditionPriceRepository
     {
         return await _context
             .EditionPrices.AsNoTracking()
-            .Where(p => p.EditionId == editionId && !p.IsDeleted)
+            .Where(new EditionPriceByEditionSpec(editionId))
             .OrderBy(p => p.Currency)
             .ThenBy(p => p.BillingCycle)
             .ToListAsync(ct);
@@ -39,14 +40,9 @@ public class EditionPriceRepository : IEditionPriceRepository
     {
         return await _context
             .EditionPrices.AsNoTracking()
-            .FirstOrDefaultAsync(
-                p =>
-                    p.EditionId == editionId
-                    && p.Currency == currency
-                    && p.BillingCycle == cycle
-                    && !p.IsDeleted,
-                ct
-            );
+            .Where(new EditionPriceByEditionSpec(editionId))
+            .Where(p => p.Currency == currency && p.BillingCycle == cycle)
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task UpsertAsync(EditionPrice price, CancellationToken ct = default)
@@ -72,10 +68,16 @@ public class EditionPriceRepository : IEditionPriceRepository
 
     public async Task DeleteByEditionAsync(Guid editionId, CancellationToken ct = default)
     {
+        // L-08 fix: Soft-delete instead of hard delete to maintain audit trail
         var prices = await _context
-            .EditionPrices.Where(p => p.EditionId == editionId && !p.IsDeleted)
+            .EditionPrices
+            .Where(new EditionPriceByEditionSpec(editionId))
             .ToListAsync(ct);
 
-        _context.EditionPrices.RemoveRange(prices);
+        foreach (var price in prices)
+        {
+            price.IsDeleted = true;
+            price.DeletedAt = DateTime.UtcNow;
+        }
     }
 }

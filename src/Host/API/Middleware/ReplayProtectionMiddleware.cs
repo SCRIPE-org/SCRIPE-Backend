@@ -42,6 +42,22 @@ public sealed class ReplayProtectionMiddleware
             return;
         }
 
+        // Skip SignalR hub paths — the SignalR client library sends POST requests
+        // to /hubs/*/negotiate internally and cannot inject custom headers.
+        if (context.Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+
+        // Skip OpenIddict endpoints — client apps and consent forms use standard OIDC
+        // CSRF mechanisms (state param, consent_ticket) and cannot inject custom replay headers
+        if (context.Request.Path.StartsWithSegments("/connect", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+
         // Skip unauthenticated requests
         if (context.User.Identity?.IsAuthenticated != true)
         {
@@ -52,11 +68,22 @@ public sealed class ReplayProtectionMiddleware
         var timestampHeader = context.Request.Headers["X-Request-Timestamp"].FirstOrDefault();
         var nonceHeader = context.Request.Headers["X-Request-Nonce"].FirstOrDefault();
 
-        // If headers are missing, allow the request but log it
-        // This enables gradual rollout — old clients still work
+        // S0.19: Replay headers are MANDATORY on all authenticated mutations.
+        // Reject requests with missing headers — no gradual rollout bypass.
         if (string.IsNullOrEmpty(timestampHeader) || string.IsNullOrEmpty(nonceHeader))
         {
-            await _next(context);
+            _logger.LogWarning(
+                "Replay protection: missing {Missing} header for {Method} {Path}",
+                string.IsNullOrEmpty(timestampHeader) ? "X-Request-Timestamp" : "X-Request-Nonce",
+                method,
+                context.Request.Path
+            );
+
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(
+                """{"statusCode":400,"errorCode":"MISSING_REPLAY_HEADERS","message":"X-Request-Timestamp and X-Request-Nonce headers are required for mutating requests"}"""
+            );
             return;
         }
 

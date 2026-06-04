@@ -1,8 +1,9 @@
 using Core.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
@@ -21,8 +22,10 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 ///
 /// De-duplication: Each notification is tracked in TrialNotification table.
 /// Schedule: runs daily at 3:00 AM UTC (after SubscriptionReconciliationJob at 2:00 AM).
+///
+/// Provider-agnostic: implements IAutoRegisteredJob so it works with Native, Hangfire, and Quartz.
 /// </summary>
-public sealed class TrialNotificationJob : BackgroundService
+public sealed class TrialNotificationJob : IAutoRegisteredJob
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<TrialNotificationJob> _logger;
@@ -51,42 +54,12 @@ public sealed class TrialNotificationJob : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public string JobId => "entitlements-trial-notification";
+    public string CronExpression => "0 3 * * *"; // 3:00 AM UTC daily
+
+    public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        _logger.LogInformation("TrialNotificationJob started. Waiting for first cycle...");
-
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                // Calculate delay until next 3:00 AM UTC
-                var now = DateTime.UtcNow;
-                var next3am = now.Date.AddHours(3);
-                if (next3am <= now)
-                    next3am = next3am.AddDays(1);
-
-                var delay = next3am - now;
-                _logger.LogDebug("TrialNotificationJob: sleeping {Delay} until next run", delay);
-                await Task.Delay(delay, stoppingToken);
-
-                await ProcessNotificationsAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                _logger.LogInformation("TrialNotificationJob stopping (cancellation requested).");
-                break;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "TrialNotificationJob failed. Will retry next cycle.");
-                await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken);
-            }
-        }
-    }
-
-    private async Task ProcessNotificationsAsync(CancellationToken ct)
-    {
-        _logger.LogInformation("TrialNotificationJob: starting daily notification scan...");
+        _logger.LogInformation("[{JobId}] Starting daily trial notification scan...", JobId);
 
         using var scope = _serviceProvider.CreateScope();
         var subscriptionRepo = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
@@ -96,6 +69,7 @@ public sealed class TrialNotificationJob : BackgroundService
 
         // 1. Process active trialing subscriptions
         var activeTrials = await subscriptionRepo.GetTrialSubscriptionsAsync(ct);
+        var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
         var now = DateTime.UtcNow;
         var sentCount = 0;
 
@@ -106,6 +80,7 @@ public sealed class TrialNotificationJob : BackgroundService
                 now,
                 notificationRepo,
                 emailSender,
+                contactResolver,
                 true,
                 ct
             );
@@ -124,13 +99,15 @@ public sealed class TrialNotificationJob : BackgroundService
                 now,
                 notificationRepo,
                 emailSender,
+                contactResolver,
                 false,
                 ct
             );
         }
 
         _logger.LogInformation(
-            "TrialNotificationJob: completed. Processed {ActiveCount} active + {ExpiredCount} expired trials, sent {SentCount} notifications.",
+            "[{JobId}] Completed. Processed {ActiveCount} active + {ExpiredCount} expired trials, sent {SentCount} notifications.",
+            JobId,
             activeTrials.Count,
             expiredTrials.Count,
             sentCount
@@ -142,12 +119,16 @@ public sealed class TrialNotificationJob : BackgroundService
         DateTime now,
         ITrialNotificationRepository notificationRepo,
         IEmailSender emailSender,
+        ITenantAdminEmailResolver contactResolver,
         bool isActiveTrialing,
         CancellationToken ct
     )
     {
         var daysSinceStart = (int)(now - sub.StartDate).TotalDays;
         var sentCount = 0;
+
+        // Resolve admin email once per subscription (not per stage)
+        string? adminEmail = null;
 
         foreach (var (stage, triggerDay, requiresActive) in Stages)
         {
@@ -170,10 +151,24 @@ public sealed class TrialNotificationJob : BackgroundService
 
             try
             {
+                // Lazy-resolve admin email on first needed stage
+                if (adminEmail == null)
+                {
+                    var contact = await contactResolver.ResolveAsync(sub.TenantId, ct);
+                    if (contact == null)
+                    {
+                        _logger.LogWarning(
+                            "No protected admin email found for tenant {TenantId}, skipping all trial notifications",
+                            sub.TenantId);
+                        return 0; // No point trying other stages
+                    }
+                    adminEmail = contact.Email;
+                }
+
                 var templateName = GetEmailTemplate(stage);
 
                 await emailSender.SendTemplatedEmailAsync(
-                    sub.TenantId.ToString(), // Resolved by template engine to tenant contact email
+                    adminEmail,
                     templateName,
                     new Dictionary<string, string>
                     {
@@ -199,16 +194,17 @@ public sealed class TrialNotificationJob : BackgroundService
                     TenantId = sub.TenantId,
                     Stage = stage,
                     SentAt = now,
-                    SentToEmail = sub.TenantId.ToString(),
+                    SentToEmail = adminEmail,
                 };
                 await notificationRepo.AddAsync(notification, ct);
                 sentCount++;
 
                 _logger.LogInformation(
-                    "Sent {Stage} notification for Subscription {SubId} (Tenant {TenantId})",
+                    "Sent {Stage} notification for Subscription {SubId} (Tenant {TenantId}, Email: {Email})",
                     stage,
                     sub.Id,
-                    sub.TenantId
+                    sub.TenantId,
+                    adminEmail
                 );
             }
             catch (Exception ex)

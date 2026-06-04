@@ -1,24 +1,34 @@
-using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// Webhook delivery service — dispatches events to matching subscribers.
-/// Uses queue-first architecture: each delivery is a background task.
-/// Implements HMAC-SHA256 + timestamp signing (Stripe-style).
+/// Webhook dispatch service — dispatches events to matching subscribers.
+///
+/// NEW DESIGN (persistent retry):
+///   1. DispatchAsync creates a delivery log per subscriber with Status=Pending
+///   2. First attempt is immediate and synchronous (no added latency for 95% success case)
+///   3. On failure → Status=Retrying, NextRetryAt=now+backoff (persisted to DB)
+///   4. WebhookRetryJob picks up due retries every 60s
+///   5. After all retries exhausted → Status=DeadLettered, subscription.FailedDeliveries++
+///
+/// Stats are now updated atomically per-event (not per-attempt):
+///   - +1 TotalDeliveries at dispatch time
+///   - +1 SuccessfulDeliveries when ANY attempt succeeds
+///   - +1 FailedDeliveries when all attempts exhaust (dead-lettered)
 /// </summary>
 public sealed class WebhookService : IWebhookService
 {
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IWebhookDeliveryEngine _engine;
+    private readonly IHostEnvironment _env;
     private readonly ILogger<WebhookService> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -28,24 +38,28 @@ public sealed class WebhookService : IWebhookService
     };
 
     /// <summary>
-    /// Retry delays (exponential backoff): immediate, 5s, 30s, 5min.
+    /// Retry backoff delays (exponential).
+    /// Applied AFTER each failed attempt:
+    /// Attempt 1 fails → retry in 10s, Attempt 2 fails → retry in 60s, etc.
     /// </summary>
-    private static readonly TimeSpan[] RetryDelays =
+    internal static readonly TimeSpan[] RetryDelays =
     [
-        TimeSpan.Zero,
-        TimeSpan.FromSeconds(5),
-        TimeSpan.FromSeconds(30),
-        TimeSpan.FromMinutes(5),
+        TimeSpan.FromSeconds(10),   // After attempt 1 fails
+        TimeSpan.FromSeconds(60),   // After attempt 2 fails
+        TimeSpan.FromMinutes(5),    // After attempt 3 fails
+        TimeSpan.FromMinutes(30),   // After attempt 4 fails (final)
     ];
 
     public WebhookService(
         IServiceScopeFactory scopeFactory,
-        IHttpClientFactory httpClientFactory,
+        IWebhookDeliveryEngine engine,
+        IHostEnvironment env,
         ILogger<WebhookService> logger
     )
     {
         _scopeFactory = scopeFactory;
-        _httpClientFactory = httpClientFactory;
+        _engine = engine;
+        _env = env;
         _logger = logger;
     }
 
@@ -59,61 +73,48 @@ public sealed class WebhookService : IWebhookService
     {
         using var scope = _scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
+        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var subs = await repo.GetActiveByEventAsync(eventType, ct);
 
         // ─── Scope matching ──────────────────────────────────────────
-        // System webhooks (TenantId=null): always match
-        // Tenant webhooks: match only if TenantId == event's tenantId
-        // Hierarchy webhooks: match if event tenant is the webhook's tenant OR a child of it
         subs = subs.Where(sub =>
             {
-                // System scope: always matches every event
-                if (sub.TenantId is null)
-                    return true;
-
-                // No tenant on the event: only system webhooks match
-                if (!tenantId.HasValue)
-                    return false;
-
-                // Exact tenant match
-                if (sub.TenantId == tenantId.Value)
-                    return true;
-
-                // Hierarchy match: event tenant is a child of the subscription's tenant
-                // We use a simple string contains on HierarchyPath for performance
-                if (sub.IncludeChildren)
+                switch (sub.Scope)
                 {
-                    // Hierarchy check is deferred — we'll filter in a second pass below
-                    return true; // Allow through, filtered below
-                }
+                    case WebhookScope.PlatformOnly:
+                        return tenantId is null;
 
-                return false;
+                    case WebhookScope.AllTenants:
+                        return true;
+
+                    case WebhookScope.TenantOnly:
+                        return tenantId.HasValue && sub.TenantId == tenantId.Value;
+
+                    case WebhookScope.TenantWithChildren:
+                        if (!tenantId.HasValue) return false;
+                        if (sub.TenantId == tenantId.Value) return true;
+                        return true; // Verified in second pass below
+
+                    default:
+                        return false;
+                }
             })
             .ToList();
 
-        // Second pass: verify hierarchy for IncludeChildren subscriptions
-        if (tenantId.HasValue && subs.Any(s => s.IncludeChildren && s.TenantId != tenantId.Value))
+        // Second pass: verify hierarchy for TenantWithChildren subscriptions
+        if (tenantId.HasValue && subs.Any(s => s.Scope == WebhookScope.TenantWithChildren && s.TenantId != tenantId.Value))
         {
             var filteredSubs = new List<WebhookSubscription>();
             foreach (var sub in subs)
             {
-                if (sub.TenantId is null || sub.TenantId == tenantId.Value)
+                if (sub.TenantId == tenantId.Value || sub.Scope != WebhookScope.TenantWithChildren)
                 {
                     filteredSubs.Add(sub);
                     continue;
                 }
 
-                // sub.IncludeChildren == true and sub.TenantId != tenantId
-                // Check if tenantId is a descendant of sub.TenantId
-                if (
-                    await IsDescendantTenantAsync(
-                        scope.ServiceProvider,
-                        sub.TenantId.Value,
-                        tenantId.Value,
-                        ct
-                    )
-                )
+                if (await IsDescendantTenantAsync(scope.ServiceProvider, sub.TenantId.GetValueOrDefault(), tenantId.Value, ct))
                     filteredSubs.Add(sub);
             }
             subs = filteredSubs;
@@ -133,33 +134,94 @@ public sealed class WebhookService : IWebhookService
             subs.Count
         );
 
-        // Fire-and-forget: each subscriber gets an independent delivery task
+        // ─── Persistent dispatch: first attempt per subscriber ────────
         foreach (var sub in subs)
         {
-            _ = Task.Run(() => DeliverWithRetryAsync(sub.Id, eventType, payloadJson));
+            try
+            {
+                await DispatchToSubscriberAsync(repo, uow, sub, eventType, payloadJson, tenantId, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error dispatching webhook to {SubId}", sub.Id);
+            }
         }
     }
 
     /// <summary>
-    /// Check if eventTenantId is a descendant of parentTenantId
-    /// using the tenant's HierarchyPath.
-    /// Delegates to IWebhookRepository to avoid cross-module dependency.
+    /// Dispatch a single event to one subscriber.
+    /// First attempt is immediate. On failure, queues for persistent retry.
     /// </summary>
-    private static async Task<bool> IsDescendantTenantAsync(
-        IServiceProvider sp,
-        Guid parentTenantId,
-        Guid eventTenantId,
-        CancellationToken ct
-    )
+    private async Task DispatchToSubscriberAsync(
+        IWebhookRepository repo,
+        IUnitOfWork uow,
+        WebhookSubscription sub,
+        string eventType,
+        string payloadJson,
+        Guid? eventTenantId,
+        CancellationToken ct)
     {
-        try
+        var eventDeliveryId = Guid.NewGuid();
+        var maxAttempts = sub.MaxRetries + 1; // 1 initial + N retries
+
+        // Increment TotalDeliveries atomically (counts EVENTS, not attempts)
+        await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: true, incrementSuccess: false, incrementFailed: false, ct);
+
+        // ─── First attempt (synchronous) ────────────────────────────
+        var log = await _engine.DeliverAsync(sub, eventType, payloadJson, eventDeliveryId, 1, eventTenantId, ct);
+        log.MaxAttempts = maxAttempts;
+
+        if (log.IsSuccess)
         {
-            var repo = sp.GetRequiredService<IWebhookRepository>();
-            return await repo.IsDescendantTenantAsync(parentTenantId, eventTenantId, ct);
+            log.Status = DeliveryStatus.Delivered;
+            await repo.AddDeliveryLogAsync(log, ct);
+
+            // Increment success atomically
+            await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: false, incrementSuccess: true, incrementFailed: false, ct);
+
+            // Update ONLY non-stats fields to avoid overwriting atomic increments.
+            // The sub entity in memory has stale stats (pre-increment values),
+            // so we must NOT let EF write those back to DB.
+            sub.ConsecutiveFailures = 0;
+            sub.LastDeliveryAt = log.CreatedAt;
+            sub.LastDeliveryStatus = $"{log.HttpStatusCode} OK";
+            await repo.UpdateSubscriptionStatusAsync(sub, ct);
+            await uow.SaveChangesAsync(ct);
+
+            _logger.LogInformation(
+                "Webhook delivered: {SubId} → {Url} ({EventType}) in {LatencyMs}ms",
+                sub.Id, sub.Url, eventType, Math.Round(log.LatencyMs));
         }
-        catch
+        else
         {
-            return false;
+            // First attempt failed — queue for persistent retry
+            if (maxAttempts > 1)
+            {
+                log.Status = DeliveryStatus.Retrying;
+                log.NextRetryAt = DateTime.UtcNow + GetRetryDelay(1);
+            }
+            else
+            {
+                // No retries configured — dead letter immediately
+                log.Status = DeliveryStatus.DeadLettered;
+                await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: false, incrementSuccess: false, incrementFailed: true, ct);
+                sub.ConsecutiveFailures++;
+                CheckAutoDisable(sub);
+            }
+
+            await repo.AddDeliveryLogAsync(log, ct);
+
+            sub.LastDeliveryAt = log.CreatedAt;
+            sub.LastDeliveryStatus = log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage ?? "Unknown error";
+
+            // Update ONLY non-stats fields to avoid overwriting atomic increments
+            await repo.UpdateSubscriptionStatusAsync(sub, ct);
+            await uow.SaveChangesAsync(ct);
+
+            _logger.LogWarning(
+                "Webhook delivery failed (attempt 1/{Max}): {SubId} → {Url} = {Status}",
+                maxAttempts, sub.Id, sub.Url,
+                log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage);
         }
     }
 
@@ -179,17 +241,37 @@ public sealed class WebhookService : IWebhookService
             {
                 @event = "webhook.test",
                 timestamp = DateTimeOffset.UtcNow,
-                message = "This is a test ping from NEXORA.",
+                message = "This is a test ping.",
                 subscriptionId = subscriptionId.ToString(),
             },
             JsonOptions
         );
 
-        var log = await DeliverSingleAsync(sub, "webhook.test", testPayload, 1);
+        var eventDeliveryId = Guid.NewGuid();
+        var log = await _engine.DeliverAsync(sub, "webhook.test", testPayload, eventDeliveryId, 1, sub.TenantId, ct);
+        log.Status = log.IsSuccess ? DeliveryStatus.Delivered : DeliveryStatus.DeadLettered;
+        log.MaxAttempts = 1; // Test pings don't retry
 
         await repo.AddDeliveryLogAsync(log, ct);
-        UpdateSubscriptionStats(sub, log);
-        await repo.UpdateAsync(sub, ct);
+
+        // Development: count test pings in stats for full visibility during testing
+        // Production: test pings create delivery logs only — stats reserved for real events
+        if (_env.IsDevelopment())
+        {
+            await repo.IncrementStatsAtomicAsync(
+                sub.Id,
+                incrementTotal: true,
+                incrementSuccess: log.IsSuccess,
+                incrementFailed: !log.IsSuccess,
+                ct);
+        }
+
+        // Update last delivery status only
+        sub.LastDeliveryAt = log.CreatedAt;
+        sub.LastDeliveryStatus = log.IsSuccess
+            ? $"{log.HttpStatusCode} OK"
+            : log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage ?? "Unknown error";
+        await repo.UpdateSubscriptionStatusAsync(sub, ct);
         await uow.SaveChangesAsync(ct);
 
         return new WebhookTestResult(
@@ -201,321 +283,44 @@ public sealed class WebhookService : IWebhookService
         );
     }
 
-    // ─── Internal Delivery ────────────────────────────────────────────
+    // ─── Helpers ──────────────────────────────────────────────────────
 
     /// <summary>
-    /// Deliver with retry + exponential backoff. Each attempt is logged.
-    /// Auto-disables subscription after MaxConsecutiveFailures.
+    /// Get the retry delay for a given attempt number.
     /// </summary>
-    private async Task DeliverWithRetryAsync(
-        Guid subscriptionId,
-        string eventType,
-        string payloadJson
-    )
+    internal static TimeSpan GetRetryDelay(int attemptNumber)
     {
-        try
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
-            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-
-            var sub = await repo.GetByIdAsync(subscriptionId, default);
-            if (sub is null || !sub.IsActive)
-                return;
-
-            var maxAttempts = sub.MaxRetries + 1; // 1 initial + N retries
-
-            for (var attempt = 1; attempt <= maxAttempts; attempt++)
-            {
-                // Wait before retry (first attempt is immediate)
-                if (attempt > 1)
-                {
-                    var delayIndex = Math.Min(attempt - 1, RetryDelays.Length - 1);
-                    await Task.Delay(RetryDelays[delayIndex]);
-
-                    // Re-check subscription is still active
-                    sub = await repo.GetByIdAsync(subscriptionId, default);
-                    if (sub is null || !sub.IsActive)
-                        return;
-                }
-
-                var log = await DeliverSingleAsync(sub, eventType, payloadJson, attempt);
-
-                // Persist log
-                await repo.AddDeliveryLogAsync(log, default);
-                UpdateSubscriptionStats(sub, log);
-
-                if (log.IsSuccess)
-                {
-                    // Reset consecutive failures on success
-                    sub.ConsecutiveFailures = 0;
-                    await repo.UpdateAsync(sub, default);
-                    await uow.SaveChangesAsync(default);
-
-                    _logger.LogInformation(
-                        "Webhook delivered: {SubId} → {Url} ({EventType}) in {LatencyMs}ms",
-                        subscriptionId,
-                        sub.Url,
-                        eventType,
-                        Math.Round(log.LatencyMs)
-                    );
-                    return;
-                }
-
-                _logger.LogWarning(
-                    "Webhook delivery failed (attempt {Attempt}/{Max}): {SubId} → {Url} = {Status}",
-                    attempt,
-                    maxAttempts,
-                    subscriptionId,
-                    sub.Url,
-                    log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage
-                );
-            }
-
-            // All attempts failed — increment consecutive failures
-            sub.ConsecutiveFailures++;
-
-            // Auto-disable if threshold exceeded
-            if (sub.ConsecutiveFailures >= sub.MaxConsecutiveFailures)
-            {
-                sub.IsActive = false;
-                sub.LastDeliveryStatus = "Auto-disabled";
-                _logger.LogError(
-                    "Webhook {SubId} auto-disabled after {Failures} consecutive failures",
-                    subscriptionId,
-                    sub.ConsecutiveFailures
-                );
-            }
-
-            await repo.UpdateAsync(sub, default);
-            await uow.SaveChangesAsync(default);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Unhandled error in webhook delivery for {SubId}", subscriptionId);
-        }
+        var index = Math.Min(attemptNumber - 1, RetryDelays.Length - 1);
+        return RetryDelays[Math.Max(0, index)];
     }
 
     /// <summary>
-    /// Execute a single HTTP POST delivery with HMAC-SHA256 + timestamp signing.
+    /// Auto-disable subscription if consecutive failures exceed threshold.
     /// </summary>
-    private async Task<WebhookDeliveryLog> DeliverSingleAsync(
-        WebhookSubscription sub,
-        string eventType,
-        string payloadJson,
-        int attemptNumber
-    )
+    private void CheckAutoDisable(WebhookSubscription sub)
     {
-        var deliveryId = Guid.NewGuid();
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-
-        // S0.10: SSRF Protection — validate URL before delivery
-        if (!IsAllowedWebhookUrl(sub.Url))
+        if (sub.ConsecutiveFailures >= sub.MaxConsecutiveFailures)
         {
-            _logger.LogWarning("Webhook URL blocked by SSRF protection: {Url}", sub.Url);
-            return new WebhookDeliveryLog
-            {
-                Id = deliveryId,
-                SubscriptionId = sub.Id,
-                EventType = eventType,
-                AttemptNumber = attemptNumber,
-                IsSuccess = false,
-                ErrorMessage = "URL blocked: private/internal addresses are not allowed.",
-                PayloadJson = payloadJson,
-                RequestUrl = sub.Url,
-                CreatedAt = DateTime.UtcNow,
-            };
-        }
-
-        // ─── 1. HMAC-SHA256 signature: sign "{timestamp}.{payload}" ───
-        var signatureInput = $"{timestamp}.{payloadJson}";
-        var signatureInputBytes = Encoding.UTF8.GetBytes(signatureInput);
-        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(sub.Secret));
-        var hashBytes = hmac.ComputeHash(signatureInputBytes);
-        var signature = $"sha256={Convert.ToHexString(hashBytes).ToLowerInvariant()}";
-
-        // ─── 2. Build request ───
-        var request = new HttpRequestMessage(HttpMethod.Post, sub.Url)
-        {
-            Content = new StringContent(payloadJson, Encoding.UTF8, "application/json"),
-        };
-        request.Headers.Add("X-Webhook-Signature", signature);
-        request.Headers.Add("X-Webhook-Timestamp", timestamp.ToString());
-        request.Headers.Add("X-Webhook-Event", eventType);
-        request.Headers.Add("X-Webhook-Delivery", deliveryId.ToString());
-        request.Headers.Add("X-Webhook-Id", sub.Id.ToString());
-        request.Headers.Add("User-Agent", "NEXORA-Webhook/1.0");
-
-        // Capture sent headers for audit (excluding secret)
-        var headersJson = JsonSerializer.Serialize(
-            new Dictionary<string, string>
-            {
-                ["X-Webhook-Signature"] = signature,
-                ["X-Webhook-Timestamp"] = timestamp.ToString(),
-                ["X-Webhook-Event"] = eventType,
-                ["X-Webhook-Delivery"] = deliveryId.ToString(),
-                ["X-Webhook-Id"] = sub.Id.ToString(),
-            },
-            JsonOptions
-        );
-
-        // ─── 3. Send with 30s timeout ───
-        var sw = Stopwatch.StartNew();
-        try
-        {
-            var client = _httpClientFactory.CreateClient("WebhookDelivery");
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var response = await client.SendAsync(request, cts.Token);
-            sw.Stop();
-
-            var responseBody = await response.Content.ReadAsStringAsync();
-            if (responseBody.Length > 2048)
-                responseBody = responseBody[..2048];
-
-            return new WebhookDeliveryLog
-            {
-                Id = deliveryId,
-                SubscriptionId = sub.Id,
-                EventType = eventType,
-                PayloadJson = payloadJson,
-                RequestUrl = sub.Url,
-                RequestHeaders = headersJson,
-                HttpStatusCode = (int)response.StatusCode,
-                ResponseBody = responseBody,
-                AttemptNumber = attemptNumber,
-                LatencyMs = sw.Elapsed.TotalMilliseconds,
-                IsSuccess = response.IsSuccessStatusCode,
-                CreatedAt = DateTime.UtcNow,
-            };
-        }
-        catch (TaskCanceledException)
-        {
-            sw.Stop();
-            return new WebhookDeliveryLog
-            {
-                Id = deliveryId,
-                SubscriptionId = sub.Id,
-                EventType = eventType,
-                PayloadJson = payloadJson,
-                RequestUrl = sub.Url,
-                RequestHeaders = headersJson,
-                HttpStatusCode = 0,
-                ErrorMessage = "Request timed out (30s)",
-                AttemptNumber = attemptNumber,
-                LatencyMs = sw.Elapsed.TotalMilliseconds,
-                IsSuccess = false,
-                CreatedAt = DateTime.UtcNow,
-            };
-        }
-        catch (Exception ex)
-        {
-            sw.Stop();
-            return new WebhookDeliveryLog
-            {
-                Id = deliveryId,
-                SubscriptionId = sub.Id,
-                EventType = eventType,
-                PayloadJson = payloadJson,
-                RequestUrl = sub.Url,
-                RequestHeaders = headersJson,
-                HttpStatusCode = 0,
-                ErrorMessage = ex.Message,
-                AttemptNumber = attemptNumber,
-                LatencyMs = sw.Elapsed.TotalMilliseconds,
-                IsSuccess = false,
-                CreatedAt = DateTime.UtcNow,
-            };
+            sub.IsActive = false;
+            sub.LastDeliveryStatus = "Auto-disabled";
+            _logger.LogError(
+                "Webhook {SubId} auto-disabled after {Failures} consecutive failures",
+                sub.Id, sub.ConsecutiveFailures
+            );
         }
     }
 
-    /// <summary>
-    /// Update subscription statistics after a delivery attempt.
-    /// </summary>
-    private static void UpdateSubscriptionStats(WebhookSubscription sub, WebhookDeliveryLog log)
+    private static async Task<bool> IsDescendantTenantAsync(
+        IServiceProvider sp, Guid parentTenantId, Guid eventTenantId, CancellationToken ct)
     {
-        sub.TotalDeliveries++;
-        sub.LastDeliveryAt = log.CreatedAt;
-
-        if (log.IsSuccess)
-        {
-            sub.SuccessfulDeliveries++;
-            sub.LastDeliveryStatus = $"{log.HttpStatusCode} OK";
-        }
-        else
-        {
-            sub.FailedDeliveries++;
-            sub.LastDeliveryStatus =
-                log.HttpStatusCode > 0
-                    ? $"HTTP {log.HttpStatusCode}"
-                    : log.ErrorMessage ?? "Unknown error";
-        }
-    }
-
-    /// <summary>
-    /// S0.10: SSRF protection — blocks private/internal URLs.
-    /// Prevents webhook URLs from targeting internal infrastructure
-    /// (e.g., http://169.254.169.254/latest/meta-data/ on AWS).
-    /// </summary>
-    private static bool IsAllowedWebhookUrl(string url)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-            return false;
-
-        // Only HTTPS allowed for webhook targets
-        if (uri.Scheme != "https")
-            return false;
-
-        var host = uri.Host.ToLowerInvariant();
-
-        // Block obvious internal hostnames
-        if (host is "localhost" or "127.0.0.1" or "::1" or "0.0.0.0")
-            return false;
-
-        // Resolve hostname and check IP ranges
         try
         {
-            var addresses = System.Net.Dns.GetHostAddresses(host);
-            foreach (var ip in addresses)
-            {
-                var bytes = ip.GetAddressBytes();
-                if (
-                    ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
-                    && bytes.Length == 4
-                )
-                {
-                    // Block private ranges: 10.x.x.x, 172.16-31.x.x, 192.168.x.x
-                    if (bytes[0] == 10)
-                        return false;
-                    if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
-                        return false;
-                    if (bytes[0] == 192 && bytes[1] == 168)
-                        return false;
-                    // Block loopback: 127.x.x.x
-                    if (bytes[0] == 127)
-                        return false;
-                    // Block link-local: 169.254.x.x (AWS/cloud metadata)
-                    if (bytes[0] == 169 && bytes[1] == 254)
-                        return false;
-                    // Block 0.x.x.x
-                    if (bytes[0] == 0)
-                        return false;
-                }
-                else if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
-                {
-                    // Block IPv6 loopback and link-local
-                    if (System.Net.IPAddress.IsLoopback(ip))
-                        return false;
-                    if (ip.IsIPv6LinkLocal)
-                        return false;
-                }
-            }
+            var repo = sp.GetRequiredService<IWebhookRepository>();
+            return await repo.IsDescendantTenantAsync(parentTenantId, eventTenantId, ct);
         }
         catch
         {
-            // DNS resolution failed — block
             return false;
         }
-
-        return true;
     }
 }

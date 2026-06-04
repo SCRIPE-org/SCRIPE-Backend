@@ -30,6 +30,8 @@ public sealed class SubscriptionExportData
     public int CanceledCount { get; init; }
     public decimal TotalMRR { get; init; }
     public decimal TotalRevenue { get; init; }
+    public decimal TotalRefunded { get; init; }
+    public decimal NetRevenue { get; init; }
 
     // ─── Distribution Analytics ───────────────────────────
     public IReadOnlyList<StatusDistribution> StatusDistribution { get; init; } = [];
@@ -48,6 +50,7 @@ public sealed record SubscriptionExportRow(
     string Currency,
     decimal TotalAmount,
     decimal TotalAmountUsd,
+    decimal ExchangeRateToUsd,
     decimal BaseAmount,
     decimal AdjustmentAmount,
     string? PromotionName,
@@ -57,7 +60,11 @@ public sealed record SubscriptionExportRow(
     bool IsDowngraded,
     string ExpiryBehavior,
     DateTime CreatedAt,
-    int? DaysUntilExpiry
+    int? DaysUntilExpiry,
+    // ── Refund ──
+    string? RefundType,
+    decimal? RefundAmount,
+    DateTime? RefundedAt
 );
 
 public sealed record StatusDistribution(string Status, int Count, double Percentage);

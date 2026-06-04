@@ -1,12 +1,14 @@
 namespace Entitlements.Application.DTOs;
 
-/// <summary>Response DTO for edition details.</summary>
+/// <summary>Response DTO for edition details (includes full prices array).</summary>
 public sealed record EditionResponse(
     string Id,
     string Name,
     string? DisplayNameEn,
     string? DisplayNameAr,
     string? Description,
+    string? Tagline,
+    string? RecommendationLabels,
     bool IsSystem,
     bool IsRetired,
     string? CreatedByTenantId,
@@ -14,8 +16,14 @@ public sealed record EditionResponse(
     string? FallbackEditionName,
     string OverflowPolicy,
     List<EditionFeatureDto> Features,
+    /// <summary>All prices for this edition (multi-currency × billing cycle).</summary>
+    List<EditionPriceResponse> Prices,
+    /// <summary>Convenience: USD monthly price (null = free or contact-sales).</summary>
+    decimal? BaseMonthlyPriceUsd,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
+    // ── Category ──
+    string? Category,
     // ── Billing Controls ──
     bool AllowMonthly,
     bool AllowYearly,
@@ -24,7 +32,12 @@ public sealed record EditionResponse(
     int TrialDurationDays,
     bool TrialIsFree,
     int TrialDiscountPercent,
-    int GracePeriodDays
+    int GracePeriodDays,
+    int MaxActiveSubscriptions,
+    int TierLevel,
+    // ── Self-Service Controls ──
+    bool IsSelfServiceEnabled,
+    bool IsContactSalesOnly
 );
 
 /// <summary>Response DTO for edition list items.</summary>
@@ -33,17 +46,26 @@ public sealed record EditionListResponse(
     string Name,
     string? DisplayNameEn,
     string? DisplayNameAr,
+    string? Tagline,
+    string? RecommendationLabels,
     bool IsSystem,
     bool IsRetired,
     string? FallbackEditionName,
     int FeatureCount,
     DateTime CreatedAt,
     decimal? BaseMonthlyPriceUsd,
+    // ── Category ──
+    string? Category,
     // ── Billing Controls ──
     bool AllowMonthly,
     bool AllowYearly,
     bool AllowLifetime,
-    bool AllowTrial
+    bool AllowTrial,
+    int TierLevel,
+    int MaxActiveSubscriptions,
+    // ── Self-Service Controls ──
+    bool IsSelfServiceEnabled,
+    bool IsContactSalesOnly
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>
@@ -51,5 +73,15 @@ public sealed record EditionFeatureDto(
     string FeatureId,
     string FeatureName,
     string Value,
-    string ValueType
+    string ValueType,
+    string? Category,
+    int SortOrder,
+    string? DisplayNameEn,
+    string? DisplayNameAr,
+    /// <summary>Per-edition display label override (English). When set, shown instead of feature name + value on plan cards.</summary>
+    string? DisplayLabelEn,
+    /// <summary>Per-edition display label override (Arabic).</summary>
+    string? DisplayLabelAr,
+    /// <summary>If true, this feature is for marketing display only (not enforced at runtime).</summary>
+    bool IsMarketingOnly
 );

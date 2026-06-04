@@ -1,5 +1,7 @@
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Domain.Enums;
+using Core.Application.Common;
 
 namespace Core.Application.Features.Webhooks.Queries;
 
@@ -11,25 +13,49 @@ public sealed record GetWebhookSubscriptionsQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<WebhookSubscriptionListResponse>;
+) : IQuery<Result<WebhookSubscriptionListResponse>>;
 
 /// <summary>
 /// Get a single webhook subscription by encrypted ID (includes full detail).
 /// </summary>
 public sealed record GetWebhookSubscriptionByIdQuery(string Id)
-    : IQuery<WebhookSubscriptionResponse>;
+    : IQuery<Result<WebhookSubscriptionResponse>>;
 
 /// <summary>
 /// Get paginated delivery logs for a specific subscription.
+/// Enhanced with DeliveryStatus filter.
 /// </summary>
 public sealed record GetWebhookDeliveryLogsQuery(
     string SubscriptionId,
     int Page = 1,
     int PageSize = 20,
-    bool? IsSuccess = null
-) : IQuery<WebhookDeliveryLogListResponse>;
+    bool? IsSuccess = null,
+    DeliveryStatus? Status = null
+) : IQuery<Result<WebhookDeliveryLogListResponse>>;
 
 /// <summary>
 /// Get the catalog of all available webhook event types.
 /// </summary>
-public sealed record GetAvailableWebhookEventsQuery() : IQuery<IReadOnlyList<WebhookEventTypeItem>>;
+public sealed record GetAvailableWebhookEventsQuery() : IQuery<Result<IReadOnlyList<WebhookEventTypeItem>>>;
+
+/// <summary>
+/// Get delivery analytics for a specific webhook subscription.
+/// </summary>
+public sealed record GetWebhookAnalyticsQuery(
+    string SubscriptionId,
+    int Days = 30
+) : IQuery<Result<WebhookAnalyticsResponse>>;
+
+/// <summary>
+/// Get paginated dead-lettered delivery logs for a subscription.
+/// </summary>
+public sealed record GetWebhookDeadLettersQuery(
+    string SubscriptionId,
+    int Page = 1,
+    int PageSize = 20
+) : IQuery<Result<WebhookDeliveryLogListResponse>>;
+
+/// <summary>
+/// Get system-wide webhook health summary.
+/// </summary>
+public sealed record GetWebhookHealthSummaryQuery() : IQuery<Result<WebhookHealthSummaryResponse>>;

@@ -1,0 +1,200 @@
+using System.Security.Cryptography;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.DTOs;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace Core.Application.Features.Webhooks.Commands;
+
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+//  CREATE
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+public sealed class CreateWebhookSubscriptionCommandHandler
+    : IRequestHandler<CreateWebhookSubscriptionCommand, Result<WebhookSubscriptionResponse>>
+{
+    private readonly IWebhookRepository _repo;
+    private readonly IUnitOfWork _uow;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILogger<CreateWebhookSubscriptionCommandHandler> _logger;
+
+    public CreateWebhookSubscriptionCommandHandler(
+        IWebhookRepository repo,
+        IUnitOfWork uow,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption,
+        ILogger<CreateWebhookSubscriptionCommandHandler> logger
+    )
+    {
+        _repo = repo;
+        _uow = uow;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _logger = logger;
+    }
+
+    public async Task<Result<WebhookSubscriptionResponse>> Handle(
+        CreateWebhookSubscriptionCommand request,
+        CancellationToken cancellationToken
+    )
+    {
+        // Validate URL
+        if (string.IsNullOrWhiteSpace(request.Url))
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.UrlRequired", "Webhook URL is required.")
+            );
+
+        if (
+            !Uri.TryCreate(request.Url, UriKind.Absolute, out var uri)
+            || (uri.Scheme != "https" && uri.Scheme != "http")
+        )
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.InvalidUrl", "Webhook URL must be a valid HTTP(S) URL.")
+            );
+
+        if (request.Events.Length == 0)
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.EventsRequired", "At least one event type must be selected.")
+            );
+
+        // â”€â”€â”€ Scope logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // Super Admin with no tenant â†’ System scope (TenantId = null)
+        // Admin with tenant â†’ Tenant scope
+        // Non-admin without tenant â†’ blocked
+        if (_currentUser.TenantId is null && !_currentUser.IsSystemProtectedAdmin)
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error(
+                    "Webhook.Unauthorized",
+                    "You must be a system protected admin or belong to a tenant to create webhooks."
+                )
+            );
+
+        // Parse scope
+        var scope = request.Scope.ToLowerInvariant() switch
+        {
+            "platform_only" => Core.Domain.Enums.WebhookScope.PlatformOnly,
+            "all_tenants" => Core.Domain.Enums.WebhookScope.AllTenants,
+            "tenant_with_children" => Core.Domain.Enums.WebhookScope.TenantWithChildren,
+            _ => Core.Domain.Enums.WebhookScope.TenantOnly
+        };
+
+        // Validate scope permissions
+        if (_currentUser.TenantId is null && scope != Core.Domain.Enums.WebhookScope.PlatformOnly && scope != Core.Domain.Enums.WebhookScope.AllTenants)
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.InvalidScope", "System admins can only create platform or all-tenants webhooks.")
+            );
+
+        if (_currentUser.TenantId is not null && scope != Core.Domain.Enums.WebhookScope.TenantOnly && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren)
+            return Result.Failure<WebhookSubscriptionResponse>(
+                new Error("Webhook.InvalidScope", "Tenant admins can only create tenant-scoped webhooks.")
+            );
+
+        // Auto-generate 64-char hex secret
+        var secretBytes = RandomNumberGenerator.GetBytes(32);
+        var secret = Convert.ToHexString(secretBytes).ToLowerInvariant();
+
+        var subscription = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _currentUser.TenantId, // null = System, Guid = Tenant
+            Scope = scope,
+            Url = request.Url.Trim(),
+            Description = request.Description?.Trim(),
+            Events = request.Events,
+            Secret = secret,
+            MaxRetries = request.MaxRetries,
+            MaxConsecutiveFailures = request.MaxConsecutiveFailures,
+            IsActive = true,
+        };
+
+        await _repo.AddAsync(subscription, cancellationToken);
+        await _uow.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "Webhook subscription created: {Id} â†’ {Url} ({EventCount} events)",
+            subscription.Id,
+            subscription.Url,
+            subscription.Events.Length
+        );
+
+        return Result.Success(MapToResponseWithSecret(subscription, _idEncryption));
+    }
+
+    internal static string GetScope(WebhookSubscription sub) =>
+        sub.Scope switch
+        {
+            Core.Domain.Enums.WebhookScope.PlatformOnly => "platform_only",
+            Core.Domain.Enums.WebhookScope.AllTenants => "all_tenants",
+            Core.Domain.Enums.WebhookScope.TenantWithChildren => "tenant_with_children",
+            _ => "tenant_only"
+        };
+
+    /// <summary>
+    /// Maps subscription to response with SECRET MASKED.
+    /// Use for GET/detail endpoints where secret should not be visible.
+    /// </summary>
+    internal static WebhookSubscriptionResponse MapToResponse(
+        WebhookSubscription sub,
+        IIdEncryptionService enc,
+        string? tenantName = null
+    ) => MapToResponseInternal(sub, enc, maskSecret: true, tenantName);
+
+    /// <summary>
+    /// Maps subscription to response with FULL SECRET visible.
+    /// Use ONLY for Create and RotateSecret responses.
+    /// </summary>
+    internal static WebhookSubscriptionResponse MapToResponseWithSecret(
+        WebhookSubscription sub,
+        IIdEncryptionService enc,
+        string? tenantName = null
+    ) => MapToResponseInternal(sub, enc, maskSecret: false, tenantName);
+
+    private static WebhookSubscriptionResponse MapToResponseInternal(
+        WebhookSubscription sub,
+        IIdEncryptionService enc,
+        bool maskSecret,
+        string? tenantName = null
+    ) =>
+        new(
+            Id: enc.Encrypt(sub.Id),
+            Scope: GetScope(sub),
+            TenantId: sub.TenantId?.ToString(),
+            TenantName: tenantName,
+            Url: sub.Url,
+            Description: sub.Description,
+            Events: sub.Events,
+            IsActive: sub.IsActive,
+            Secret: maskSecret
+                ? $"****{sub.Secret[Math.Max(0, sub.Secret.Length - 8)..]}" // Last 8 chars only
+                : sub.Secret,
+            HasPreviousSecret: sub.PreviousSecret is not null
+                && sub.PreviousSecretExpiresAt > DateTime.UtcNow,
+            PreviousSecretExpiresAt: sub.PreviousSecretExpiresAt,
+            MaxRetries: sub.MaxRetries,
+            ConsecutiveFailures: sub.ConsecutiveFailures,
+            MaxConsecutiveFailures: sub.MaxConsecutiveFailures,
+            LastDeliveryAt: sub.LastDeliveryAt,
+            LastDeliveryStatus: sub.LastDeliveryStatus,
+            TotalDeliveries: sub.TotalDeliveries,
+            SuccessfulDeliveries: sub.SuccessfulDeliveries,
+            FailedDeliveries: sub.FailedDeliveries,
+            SuccessRate: sub.TotalDeliveries > 0
+                ? Math.Round((double)sub.SuccessfulDeliveries / sub.TotalDeliveries * 100, 1)
+                : 0,
+            CreatedAt: sub.CreatedAt,
+            ModifiedAt: sub.ModifiedAt
+        );
+
+    /// <summary>
+    /// Verifies the current user has access to the given subscription.
+    /// System protected admin can access all; tenant admins only their own.
+    /// </summary>
+    internal static bool HasTenantAccess(ICurrentUser currentUser, WebhookSubscription sub) =>
+        currentUser.IsSystemProtectedAdmin || sub.TenantId == currentUser.TenantId;
+}

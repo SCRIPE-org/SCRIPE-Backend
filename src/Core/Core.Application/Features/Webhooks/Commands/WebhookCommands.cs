@@ -1,7 +1,9 @@
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.DTOs;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 
+using Core.Application.Common;
 namespace Core.Application.Features.Webhooks.Commands;
 
 /// <summary>
@@ -11,12 +13,13 @@ public sealed record CreateWebhookSubscriptionCommand(
     string Url,
     string? Description,
     string[] Events,
-    bool IncludeChildren = false,
+    string Scope = "tenant_only",
     int MaxRetries = 3,
     int MaxConsecutiveFailures = 10
-) : ICommand<WebhookSubscriptionResponse>, IRequireFeature
+) : ICommand<WebhookSubscriptionResponse>, IRequireFeature, IInvalidatesCache
 {
     public string RequiredFeatureName => "Communication.Webhooks.Enabled";
+    public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
 }
 
 /// <summary>
@@ -27,29 +30,61 @@ public sealed record UpdateWebhookSubscriptionCommand(
     string? Url,
     string? Description,
     string[]? Events,
-    bool? IncludeChildren,
+    string? Scope,
     int? MaxRetries,
     int? MaxConsecutiveFailures
-) : ICommand;
+) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
+}
 
 /// <summary>
 /// Hard-delete a webhook subscription and all its delivery logs.
 /// </summary>
-public sealed record DeleteWebhookSubscriptionCommand(string Id) : ICommand;
+public sealed record DeleteWebhookSubscriptionCommand(string Id) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
+}
 
 /// <summary>
 /// Toggle a webhook subscription active/inactive.
 /// Re-activating resets the consecutive failure counter.
 /// </summary>
-public sealed record ToggleWebhookSubscriptionCommand(string Id) : ICommand;
+public sealed record ToggleWebhookSubscriptionCommand(string Id) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
+}
 
 /// <summary>
 /// Rotate the HMAC signing secret. Moves current → PreviousSecret (24h grace).
 /// </summary>
-public sealed record RotateWebhookSecretCommand(string Id) : ICommand<WebhookSubscriptionResponse>;
+public sealed record RotateWebhookSecretCommand(string Id) : ICommand<WebhookSubscriptionResponse>, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
+}
 
 /// <summary>
 /// Send a synchronous test ping to a specific subscription.
 /// </summary>
 public sealed record TestWebhookSubscriptionCommand(string Id)
     : ICommand<Core.Application.Abstractions.WebhookTestResult>;
+
+/// <summary>
+/// Replay a single dead-lettered delivery log.
+/// Resets status to Pending and sets NextRetryAt to now.
+/// </summary>
+public sealed record ReplayDeadLetterCommand(string LogId) : ICommand;
+
+/// <summary>
+/// Replay all dead-lettered delivery logs for a specific subscription.
+/// </summary>
+public sealed record ReplayAllDeadLettersCommand(string SubscriptionId) : ICommand;
+
+/// <summary>
+/// Bulk toggle (pause/resume) all webhook subscriptions.
+/// Used for maintenance mode.
+/// </summary>
+public sealed record BulkToggleWebhooksCommand(bool IsActive) : ICommand, IInvalidatesCache
+{
+    public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
+}

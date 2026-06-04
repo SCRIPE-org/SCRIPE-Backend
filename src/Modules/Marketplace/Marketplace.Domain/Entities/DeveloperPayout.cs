@@ -1,0 +1,37 @@
+using Marketplace.Domain.Enums;
+
+namespace Marketplace.Domain.Entities;
+
+/// <summary>
+/// Records a revenue-sharing payout to a developer for a specific period.
+/// Payouts are calculated from purchase commissions and transferred to the
+/// developer's Stripe Connect account.
+/// </summary>
+public class DeveloperPayout : AuditableEntity<Guid>
+{
+    /// <summary>Foreign key to the developer receiving this payout.</summary>
+    public Guid DeveloperProfileId { get; set; }
+
+    /// <summary>Total payout amount after platform commission deduction.</summary>
+    public decimal Amount { get; set; }
+
+    /// <summary>ISO 4217 currency code (e.g., "USD").</summary>
+    public string Currency { get; set; } = string.Empty;
+
+    /// <summary>Start date of the payout period (inclusive).</summary>
+    public DateTime PeriodStart { get; set; }
+
+    /// <summary>End date of the payout period (inclusive).</summary>
+    public DateTime PeriodEnd { get; set; }
+
+    /// <summary>Current payout status (Pending, Processing, Paid, Failed).</summary>
+    public PayoutStatus Status { get; set; }
+
+    /// <summary>Stripe Transfer ID for reconciliation (empty until transfer is initiated).</summary>
+    public string StripeTransferId { get; set; } = string.Empty;
+
+    // ── Navigation Properties ──
+
+    /// <summary>The developer profile receiving this payout.</summary>
+    public virtual DeveloperProfile DeveloperProfile { get; set; } = default!;
+}

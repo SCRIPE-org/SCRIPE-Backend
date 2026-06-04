@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using API.Serialization;
 using Asp.Versioning;
 using Serilog;
+using Serilog.Sinks.Grafana.Loki;
 
 namespace API.Extensions;
 
@@ -12,10 +13,31 @@ public static class ServiceExtensions
         WebApplicationBuilder builder
     )
     {
-        // Configure Serilog
-        builder.Host.UseSerilog(
-            (context, config) => config.ReadFrom.Configuration(context.Configuration)
-        );
+        // Configure Serilog with enrichment + optional Loki sink
+        builder.Host.UseSerilog((context, loggerConfig) =>
+        {
+            loggerConfig
+                .ReadFrom.Configuration(context.Configuration)
+                .Enrich.FromLogContext()
+                .Enrich.WithMachineName()
+                .Enrich.WithEnvironmentName()
+                .Enrich.WithProperty("Application", "SCRIPE");
+
+            // Loki sink — opt-in via configuration
+            var lokiUrl = context.Configuration["Loki:Url"];
+            if (!string.IsNullOrEmpty(lokiUrl))
+            {
+                loggerConfig.WriteTo.GrafanaLoki(
+                    lokiUrl,
+                    labels:
+                    [
+                        new LokiLabel { Key = "app", Value = "scripe" },
+                        new LokiLabel { Key = "environment", Value = context.HostingEnvironment.EnvironmentName },
+                    ],
+                    propertiesAsLabels: ["Application", "CorrelationId", "TenantId", "ModuleTag"]
+                );
+            }
+        });
 
         // Add basic API services — serialize enums as strings (e.g. "User" not 0)
         var mvcBuilder = services

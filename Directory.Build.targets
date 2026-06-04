@@ -1,0 +1,5 @@
+﻿<Project>
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA1862;CA1304;CA1861;CA1725;CA1852;CA1812</NoWarn>
+  </PropertyGroup>
+</Project>

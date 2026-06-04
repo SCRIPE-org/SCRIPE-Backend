@@ -1,0 +1,66 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Commands.UserGroup;
+
+
+// ═══════════════════════════════════════════════════════════════
+// SET RESTRICTIONS
+// ═══════════════════════════════════════════════════════════════
+
+public sealed class SetGroupRestrictionsCommandHandler
+    : IRequestHandler<SetGroupRestrictionsCommand, Result>
+{
+    private readonly IUserGroupRepository _repo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _l;
+
+    public SetGroupRestrictionsCommandHandler(
+        IUserGroupRepository repo,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
+    )
+    {
+        _repo = repo;
+        _idEncryption = idEncryption;
+        _l = localizer;
+    }
+
+    public async Task<Result> Handle(SetGroupRestrictionsCommand request, CancellationToken ct)
+    {
+        var groupId = _idEncryption.Decrypt(request.GroupId);
+        if (groupId == Guid.Empty)
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("userGroup") }]
+            );
+
+        var group = await _repo.GetByIdAsync(groupId, ct);
+        if (group == null)
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+
+        var restrictions = request.Restrictions.Select(
+            r => new Identity.Domain.Entities.UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = groupId,
+                PermissionCode = r.PermissionCode,
+                RestrictedFieldsJson = System.Text.Json.JsonSerializer.Serialize(
+                    r.RestrictedFields
+                ),
+            }
+        );
+
+        await _repo.SetRestrictionsAsync(groupId, restrictions, ct);
+
+        return Result.Success();
+    }
+}

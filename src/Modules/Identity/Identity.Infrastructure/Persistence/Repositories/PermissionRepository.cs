@@ -1,6 +1,7 @@
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
@@ -17,7 +18,8 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
     )
     {
         return await AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Resource == resource && p.Action == action, ct);
+            .Where(new PermissionByCodeSpec(resource, action))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<Permission>> GetByCategoryAsync(
@@ -26,7 +28,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
     )
     {
         return await AsNoTracking()
-            .Where(p => p.Category == category)
+            .Where(new PermissionByCategorySpec(category))
             .OrderBy(p => p.DisplayOrder)
             .ToListAsync(ct);
     }
@@ -47,7 +49,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
     )
     {
         return await AsNoTracking()
-            .Where(p => p.RequiredModule == requiredModule && !p.IsDeleted)
+            .Where(new PermissionByModuleSpec(requiredModule))
             .Select(p => p.Id)
             .ToListAsync(ct);
     }
@@ -57,7 +59,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
     )
     {
         return await AsNoTracking()
-            .Where(p => p.RequiredModule != null && !p.IsDeleted)
+            .Where(new PermissionModuleTaggedSpec())
             .Select(p => p.Id)
             .ToListAsync(ct);
     }

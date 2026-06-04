@@ -1,7 +1,7 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Role;
 /// - Else: returns current tenant's permission pool
 /// </summary>
 public sealed class GetMyTenantAvailablePermissionsQueryHandler
-    : IQueryHandler<GetMyTenantAvailablePermissionsQuery, List<PermissionResponse>>
+    : IRequestHandler<GetMyTenantAvailablePermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
@@ -52,7 +52,7 @@ public sealed class GetMyTenantAvailablePermissionsQueryHandler
             // Tenant user: return only tenant's available permissions
             var permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(tenantId.Value, ct);
             var permissionIdSet = permissionIds.ToHashSet();
-            
+
             var allPermissions = await _permissionRepository.GetAllAsync(ct);
             permissions = allPermissions
                 .Where(p => permissionIdSet.Contains(p.Id))
@@ -63,7 +63,7 @@ public sealed class GetMyTenantAvailablePermissionsQueryHandler
         if (!string.IsNullOrEmpty(request.Category))
         {
             permissions = permissions
-                .Where(p => p.Category != null && 
+                .Where(p => p.Category != null &&
                        p.Category.Equals(request.Category, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }

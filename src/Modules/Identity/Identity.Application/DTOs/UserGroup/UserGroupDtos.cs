@@ -75,12 +75,12 @@ public sealed record UserGroupRestrictionResponse(
 /// Request DTO for creating a new user group
 /// </summary>
 public sealed record CreateUserGroupRequest(
-    [Required] [MaxLength(100)] string NameEn,
-    [Required] [MaxLength(100)] string NameAr,
-    [Required] [MaxLength(50)] string Code,
+    [Required][MaxLength(100)] string NameEn,
+    [Required][MaxLength(100)] string NameAr,
+    [Required][MaxLength(50)] string Code,
     [MaxLength(500)] string? DescriptionEn,
     [MaxLength(500)] string? DescriptionAr,
-    [Required] [MinLength(1)] IReadOnlyList<string> RoleIds,
+    [Required][MinLength(1)] IReadOnlyList<string> RoleIds,
     string? TenantId
 );
 
@@ -88,11 +88,11 @@ public sealed record CreateUserGroupRequest(
 /// Request DTO for updating a user group
 /// </summary>
 public sealed record UpdateUserGroupRequest(
-    [Required] [MaxLength(100)] string NameEn,
-    [Required] [MaxLength(100)] string NameAr,
+    [Required][MaxLength(100)] string NameEn,
+    [Required][MaxLength(100)] string NameAr,
     [MaxLength(500)] string? DescriptionEn,
     [MaxLength(500)] string? DescriptionAr,
-    [Required] [MinLength(1)] IReadOnlyList<string> RoleIds,
+    [Required][MinLength(1)] IReadOnlyList<string> RoleIds,
     bool IsActive
 );
 
@@ -117,7 +117,7 @@ public sealed record SetGroupRestrictionsRequest(
 /// DTO for a single group restriction entry
 /// </summary>
 public sealed record GroupRestrictionDto(
-    [Required] [MaxLength(100)] string PermissionCode,
+    [Required][MaxLength(100)] string PermissionCode,
     [Required] IReadOnlyList<string> RestrictedFields
 );
 

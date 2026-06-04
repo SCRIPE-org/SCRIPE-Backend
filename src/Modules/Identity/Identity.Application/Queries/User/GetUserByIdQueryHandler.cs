@@ -1,8 +1,8 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.User;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +11,7 @@ namespace Identity.Application.Queries.User;
 /// <summary>
 /// Handler for GetUserByIdQuery
 /// </summary>
-public sealed class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, UserResponse>
+public sealed class GetUserByIdQueryHandler : IRequestHandler<GetUserByIdQuery, Result<UserResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -58,7 +58,7 @@ public sealed class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, Us
         );
         if (accessibleTenantIds != null)
         {
-            if (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
+            if (!accessibleTenantIds.Contains(user.TenantId))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }

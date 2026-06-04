@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for refresh token command.
 /// Generates a lean JWT and primes the server-side permission cache.
 /// </summary>
-public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, TokenResponse>
+public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCommand, Result<TokenResponse>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminRepository _adminRepository;
@@ -23,6 +23,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
     public RefreshTokenCommandHandler(
@@ -33,6 +34,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer
     )
     {
@@ -43,6 +45,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
     }
 
@@ -51,23 +54,12 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         CancellationToken ct
     )
     {
-        Console.WriteLine(
-            $"[DEBUG-HANDLER] Received RefreshTokenCommand. Token length: {request.RefreshToken?.Length}, Value: {request.RefreshToken}"
-        );
-
         var token = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
 
         if (token == null)
-        {
-            Console.WriteLine(
-                "[DEBUG-HANDLER] GetByTokenAsync returned NULL. Token not found in DB."
-            );
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
-        }
 
-        Console.WriteLine(
-            $"[DEBUG-HANDLER] DB Token found! RevokedAt: {token.RevokedAt}, ExpiresAt: {token.ExpiresAt}"
-        );
+
 
         if (token.RevokedAt.HasValue)
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
@@ -80,6 +72,11 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
 
         string accessToken;
         string newRefreshTokenValue = _jwtService.GenerateRefreshToken();
+        var mustChangePassword = false;
+        string? subscriptionStatus = null;
+        string? gracePhase = null;
+        string? editionName = null;
+
 
         var newRefreshToken = new RefreshToken
         {
@@ -104,6 +101,18 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             if (admin == null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
+            // Block admins whose tenant has been suspended/canceled
+            if (admin.TenantId.HasValue)
+            {
+                var tenant = admin.Tenant;
+                if (tenant != null && tenant.IsSuspended)
+                {
+                    var isCanceled = tenant.SuspensionType == "Canceled";
+                    var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                    return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+                }
+            }
+
             // Block deactivated or soft-deleted admins from refreshing tokens
             if (!admin.IsActive || admin.IsDeleted)
                 return Error.Unauthorized(
@@ -120,7 +129,8 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                 tokenData.Roles,
                 tokenData.Permissions,
                 tokenData.RestrictedFields,
-                tokenData.PermissionScopes
+                tokenData.PermissionScopes,
+                tokenData.IsSystemProtectedAdmin
             );
 
             // Generate lean JWT (identity claims only)
@@ -128,8 +138,25 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
                 admin.Id,
                 admin.Username,
                 tokenData.TenantId,
-                tokenData.HierarchyPath
+                tokenData.HierarchyPath,
+                admin.MustChangePassword
             );
+
+            // Capture mustChangePassword from the already-loaded admin
+            mustChangePassword = admin.MustChangePassword;
+
+            // Query subscription status — reuse the admin already loaded above, no second DB call
+            if (admin.TenantId.HasValue)
+            {
+                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                    admin.TenantId.Value, ct);
+                if (subInfo != null)
+                {
+                    subscriptionStatus = subInfo.Status;
+                    gracePhase = subInfo.GracePhase;
+                    editionName = subInfo.EditionName;
+                }
+            }
         }
         else if (token.UserId.HasValue)
         {
@@ -137,7 +164,7 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             if (user == null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
-            accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+            accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         }
         else
         {
@@ -150,7 +177,12 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1)
+            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            MustChangePassword: mustChangePassword,
+            SubscriptionStatus: subscriptionStatus,
+            GracePhase: gracePhase,
+            EditionName: editionName
         );
     }
 }
+

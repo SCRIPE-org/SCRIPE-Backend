@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Core.Application.Common;
 
 namespace Identity.Infrastructure.Services;
 

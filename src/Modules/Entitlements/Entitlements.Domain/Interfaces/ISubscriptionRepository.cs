@@ -66,4 +66,62 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// Used for dashboard KPI calculations (MRR, subscriber counts).
     /// </summary>
     Task<IReadOnlyList<TenantSubscription>> GetAllActiveAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get ALL subscriptions across all tenants regardless of status (Active, Trialing, Suspended, Canceled, Expired).
+    /// Used for global overview, exports, and KPI calculations that need full lifecycle data.
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetAllSubscriptionsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Find a subscription by its Stripe subscription ID (sub_xxx).
+    /// Used by webhook handler — direct indexed lookup avoids N+1.
+    /// </summary>
+    Task<TenantSubscription?> GetByGatewaySubscriptionIdAsync(string gatewaySubscriptionId, CancellationToken ct = default);
+
+    // ── SEC-02: Aggregate queries for dashboard (avoid loading all rows into memory) ──
+
+    /// <summary>Count active subscriptions (Status = Active, IsActive = true).</summary>
+    Task<int> CountActiveAsync(CancellationToken ct = default);
+
+    /// <summary>Count trial subscriptions (Status = Trialing, IsActive = true).</summary>
+    Task<int> CountTrialingAsync(CancellationToken ct = default);
+
+    /// <summary>Count subscriptions cancelled in the last N days.</summary>
+    Task<int> CountCancelledSinceAsync(DateTime since, CancellationToken ct = default);
+
+    /// <summary>
+    /// Compute MRR from active subscriptions at the DB level.
+    /// Formula: SUM(Monthly.TotalAmount) + SUM(Yearly.TotalAmount / 12)
+    /// </summary>
+    Task<decimal> ComputeMrrAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get edition breakdown (active sub counts + revenue grouped by EditionId).
+    /// Returns (EditionId, Count, Revenue) tuples.
+    /// </summary>
+    Task<IReadOnlyList<(Guid EditionId, int Count, decimal Revenue)>> GetEditionBreakdownAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get monthly new subscription counts for the last N months (for trend chart).
+    /// Returns (Month, Count) tuples.
+    /// </summary>
+    Task<IReadOnlyList<(DateTime Month, int Count)>> GetMonthlyNewSubscriptionCountsAsync(int months, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get all subscriptions in PastDue status (for dunning notification job).
+    /// Includes Edition navigation property for grace period and name resolution.
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetPastDueSubscriptionsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Get active Paymob tenant subscriptions due for renewal within the given window.
+    /// Used exclusively by PaymobRecurringBillingJob to charge saved card tokens.
+    /// Returns subscriptions where: PaymentGateway = Paymob, Status = Active,
+    ///   EndDate &lt;= renewalWindowEnd, and GatewayCustomerId is not null.
+    /// </summary>
+    Task<IReadOnlyList<TenantSubscription>> GetPaymobSubscriptionsDueForRenewalAsync(
+        DateTime renewalWindowEnd,
+        CancellationToken ct = default
+    );
 }

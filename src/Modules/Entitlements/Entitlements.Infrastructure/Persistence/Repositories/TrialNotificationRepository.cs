@@ -1,5 +1,6 @@
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
+using Entitlements.Domain.Specifications;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,10 +24,9 @@ public class TrialNotificationRepository : ITrialNotificationRepository
         CancellationToken ct = default
     )
     {
-        return await _db.TrialNotifications.AnyAsync(
-            n => n.SubscriptionId == subscriptionId && n.Stage == stage && !n.IsDeleted,
-            ct
-        );
+        return await _db.TrialNotifications
+            .Where(new TrialNotificationByStageSpec(subscriptionId, stage))
+            .AnyAsync(ct);
     }
 
     public async Task AddAsync(TrialNotification notification, CancellationToken ct = default)
@@ -40,8 +40,8 @@ public class TrialNotificationRepository : ITrialNotificationRepository
         CancellationToken ct = default
     )
     {
-        return await _db
-            .TrialNotifications.Where(n => n.SubscriptionId == subscriptionId && !n.IsDeleted)
+        return await _db.TrialNotifications
+            .Where(new TrialNotificationBySubscriptionSpec(subscriptionId))
             .OrderBy(n => n.SentAt)
             .ToListAsync(ct);
     }

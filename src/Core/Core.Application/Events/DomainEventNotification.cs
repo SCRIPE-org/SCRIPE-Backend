@@ -1,10 +1,10 @@
 using Core.Domain.Events;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Core.Application.Events;
 
 /// <summary>
-/// Wrapper to publish domain events via MediatR
+/// Wrapper to publish domain events via the AstraFlow.
 /// </summary>
 public class DomainEventNotification<TEvent> : INotification where TEvent : IDomainEvent
 {

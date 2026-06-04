@@ -1,6 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for ExternalLoginCommand.
 /// </summary>
 public sealed class ExternalLoginCommandHandler
-    : ICommandHandler<ExternalLoginCommand, TokenResponse>
+    : IRequestHandler<ExternalLoginCommand, Result<TokenResponse>>
 {
     private readonly IExternalAuthService _externalAuthService;
     private readonly IUserRepository _userRepository;
@@ -91,6 +91,24 @@ public sealed class ExternalLoginCommandHandler
         }
         else
         {
+            // ── Security gates: same checks as all other token-issuing paths ──
+            // Check tenant suspension FIRST — show the real reason instead of generic deactivated
+            if (user.Tenant != null && user.Tenant.IsSuspended)
+            {
+                var isCanceled = user.Tenant.SuspensionType == "Canceled";
+                var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                return Result.Failure<TokenResponse>(
+                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey])
+                );
+            }
+
+            if (!user.IsActive)
+            {
+                return Result.Failure<TokenResponse>(
+                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
+                );
+            }
+
             // Add provider to existing user if not already present
             var currentProviders = (AuthProvider)user.Providers;
             if (!currentProviders.HasFlag(externalUser.Provider))
@@ -108,7 +126,7 @@ public sealed class ExternalLoginCommandHandler
         }
 
         // Generate tokens
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         // Store refresh token

@@ -15,5 +15,6 @@ public sealed record FeatureListResponse(
     string DefaultValue,
     string Module,
     bool IsSystem,
+    bool IsMarketingOnly,
     DateTime CreatedAt
 );

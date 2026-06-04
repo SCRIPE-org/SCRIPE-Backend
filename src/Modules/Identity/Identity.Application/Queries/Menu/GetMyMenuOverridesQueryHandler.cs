@@ -1,13 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Menu;
 
 public sealed class GetMyMenuOverridesQueryHandler
-    : IQueryHandler<GetMyMenuOverridesQuery, IReadOnlyList<MenuOverrideDto>>
+    : IRequestHandler<GetMyMenuOverridesQuery, Result<IReadOnlyList<MenuOverrideDto>>>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;

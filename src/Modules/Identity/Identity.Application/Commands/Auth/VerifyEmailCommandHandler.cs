@@ -1,6 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Enums;
@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Handler for VerifyEmailCommand.
 /// </summary>
-public sealed class VerifyEmailCommandHandler : ICommandHandler<VerifyEmailCommand>
+public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailCommand, Result>
 {
     private readonly IOtpService _otpService;
     private readonly IUserRepository _userRepository;

@@ -1,70 +1,72 @@
 using Core.Application.Events;
-using MediatR;
+using AstraFlow.Mediator;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.Events;
 
 /// <summary>
-/// In-process event bus implementation using MediatR.
+/// In-process event bus implementation using the AstraFlow.
 /// Default for monolith mode — zero external dependencies.
 /// <para>
 /// Integration events are wrapped in <see cref="IntegrationEventNotification{TEvent}"/>
-/// and published as MediatR notifications, so any <c>INotificationHandler&lt;IntegrationEventNotification&lt;TEvent&gt;&gt;</c>
+/// and published as SCRIPE notifications, so any <c>INotificationHandler&lt;IntegrationEventNotification&lt;TEvent&gt;&gt;</c>
 /// in any module will receive them.
 /// </para>
 /// </summary>
-public class InProcessEventBus : IEventBus
+public partial class InProcessEventBus : IEventBus
 {
-    private readonly IPublisher _publisher;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<InProcessEventBus> _logger;
 
-    public InProcessEventBus(IPublisher publisher, ILogger<InProcessEventBus> logger)
+    public InProcessEventBus(IServiceScopeFactory scopeFactory, ILogger<InProcessEventBus> logger)
     {
-        _publisher = publisher;
+        _scopeFactory = scopeFactory;
         _logger = logger;
     }
 
-    public async Task PublishAsync<TEvent>(TEvent @event, CancellationToken ct = default)
+    public async Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken = default)
         where TEvent : IIntegrationEvent
     {
-        _logger.LogDebug(
-            "Publishing integration event {EventType} ({EventId}) via InProcess bus",
-            @event.EventType,
-            @event.EventId
-        );
+        LogPublishingEvent(_logger, integrationEvent.EventType, integrationEvent.EventId);
 
-        var notification = new IntegrationEventNotification<TEvent>(@event);
-        await _publisher.Publish(notification, ct);
+        var notification = new IntegrationEventNotification<TEvent>(integrationEvent);
+        using var scope = _scopeFactory.CreateScope();
+        var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
+        await publisher.Publish(notification, cancellationToken);
 
-        _logger.LogInformation(
-            "Published integration event {EventType} ({EventId}) successfully",
-            @event.EventType,
-            @event.EventId
-        );
+        LogPublishedEvent(_logger, integrationEvent.EventType, integrationEvent.EventId);
     }
 
-    public async Task PublishAsync(IIntegrationEvent @event, CancellationToken ct = default)
+    public async Task PublishAsync(IIntegrationEvent integrationEvent, CancellationToken cancellationToken = default)
     {
-        _logger.LogDebug(
-            "Publishing integration event {EventType} ({EventId}) via InProcess bus (untyped)",
-            @event.EventType,
-            @event.EventId
-        );
+        LogPublishingEventUntyped(_logger, integrationEvent.EventType, integrationEvent.EventId);
 
         // Create IntegrationEventNotification<TActualType> dynamically
-        var eventType = @event.GetType();
+        var eventType = integrationEvent.GetType();
         var notificationType = typeof(IntegrationEventNotification<>).MakeGenericType(eventType);
-        var notification = Activator.CreateInstance(notificationType, @event);
+        var notification = Activator.CreateInstance(notificationType, integrationEvent);
 
         if (notification != null)
         {
-            await _publisher.Publish(notification, ct);
+            using var scope = _scopeFactory.CreateScope();
+            var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
+            await publisher.Publish(notification, cancellationToken);
         }
 
-        _logger.LogInformation(
-            "Published integration event {EventType} ({EventId}) successfully",
-            @event.EventType,
-            @event.EventId
-        );
+        LogPublishedEvent(_logger, integrationEvent.EventType, integrationEvent.EventId);
     }
+
+    #region LoggerMessages
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Publishing integration event {EventType} ({EventId}) via InProcess bus")]
+    private static partial void LogPublishingEvent(ILogger logger, string eventType, Guid eventId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Publishing integration event {EventType} ({EventId}) via InProcess bus (untyped)")]
+    private static partial void LogPublishingEventUntyped(ILogger logger, string eventType, Guid eventId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Published integration event {EventType} ({EventId}) successfully")]
+    private static partial void LogPublishedEvent(ILogger logger, string eventType, Guid eventId);
+
+    #endregion
 }

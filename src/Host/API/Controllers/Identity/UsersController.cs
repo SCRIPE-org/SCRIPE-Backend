@@ -2,10 +2,10 @@ using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.User;
-using Identity.Application.DTOs.User;
-using Identity.Application.Queries.User;
-using MediatR;
+using global::Identity.Application.Commands.User;
+using global::Identity.Application.DTOs.User;
+using global::Identity.Application.Queries.User;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -20,9 +20,9 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 public class UsersController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
 
-    public UsersController(IMediator mediator)
+    public UsersController(ISender mediator)
     {
         _mediator = mediator;
     }
@@ -40,6 +40,7 @@ public class UsersController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
+        pageSize = Math.Min(pageSize, 100);
         var query = new GetUsersQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 

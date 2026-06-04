@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
 
@@ -10,13 +10,13 @@ namespace Identity.Application.Queries.Admin;
 /// Query to get all active sessions for the current admin
 /// </summary>
 public sealed record GetMySessionsQuery(Guid AdminId, string? CurrentToken)
-    : IQuery<IReadOnlyList<ActiveSessionResponse>>;
+    : IQuery<Result<IReadOnlyList<ActiveSessionResponse>>>;
 
 /// <summary>
 /// Handler for GetMySessionsQuery
 /// </summary>
 public sealed class GetMySessionsQueryHandler
-    : IQueryHandler<GetMySessionsQuery, IReadOnlyList<ActiveSessionResponse>>
+    : IRequestHandler<GetMySessionsQuery, Result<IReadOnlyList<ActiveSessionResponse>>>
 {
     private readonly IRefreshTokenRepository _tokenRepository;
     private readonly IIdEncryptionService _idEncryption;

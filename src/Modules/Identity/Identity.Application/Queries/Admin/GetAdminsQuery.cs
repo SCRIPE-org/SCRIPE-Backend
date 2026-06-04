@@ -1,5 +1,5 @@
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Admin;
 
 namespace Identity.Application.Queries.Admin;
@@ -12,7 +12,7 @@ public sealed record GetAdminsQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<PagedResult<AdminListResponse>>;
+) : IQuery<Result<PagedResult<AdminListResponse>>>;
 
 /// <summary>
 /// Get admins for a specific tenant by tenant ID
@@ -24,7 +24,7 @@ public sealed record GetAdminsByTenantIdQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<PagedResult<AdminListResponse>>;
+) : IQuery<Result<PagedResult<AdminListResponse>>>;
 
 /// <summary>
 /// Get admins belonging to the current user's tenant
@@ -35,4 +35,4 @@ public sealed record GetMyTenantAdminsQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<PagedResult<AdminListResponse>>;
+) : IQuery<Result<PagedResult<AdminListResponse>>>;

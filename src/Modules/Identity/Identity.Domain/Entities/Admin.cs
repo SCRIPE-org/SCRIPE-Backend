@@ -18,10 +18,12 @@ public class Admin : AggregateRoot<Guid>
     public string? PhoneNumber { get; set; }
 
     /// <summary>
-    /// Optional email address for receiving system emails and manual messages.
+    /// Email address for receiving system emails, payment links, and account setup.
+    /// Required and unique per tenant.
     /// </summary>
+    [Required]
     [MaxLength(200)]
-    public string? Email { get; set; }
+    public string Email { get; set; } = null!;
 
     [Required]
     [MaxLength(100)]
@@ -55,6 +57,52 @@ public class Admin : AggregateRoot<Guid>
     /// Recalculated on admin create/delete/transfer/role changes.
     /// </summary>
     public bool IsLastSuperAdminInTenant { get; set; }
+
+    /// <summary>
+    /// H1: Tracks WHY an admin was deactivated. Used by Resume to only reactivate
+    /// subscription-deactivated admins (not manually-deactivated ones).
+    /// Null = never deactivated or unknown legacy reason.
+    /// </summary>
+    [MaxLength(50)]
+    public string? DeactivationReason { get; set; }
+
+    /// <summary>
+    /// Whether the admin has completed the account setup flow (set their password).
+    /// False = locked account, cannot log in until setup is complete.
+    /// </summary>
+    public bool IsAccountActivated { get; set; }
+
+    /// <summary>
+    /// When true, the admin must change their password on next login.
+    /// Set when an admin is created with a manual password and the creator
+    /// enables "force password change". Cleared after the admin changes their password.
+    /// </summary>
+    public bool MustChangePassword { get; set; }
+
+    /// <summary>
+    /// SHA256 hash of the one-time account setup token.
+    /// Null = no pending setup or token already consumed.
+    /// </summary>
+    [MaxLength(200)]
+    public string? AccountSetupTokenHash { get; set; }
+
+    /// <summary>
+    /// Expiry timestamp for the account setup token (24h from generation).
+    /// </summary>
+    public DateTime? AccountSetupTokenExpiry { get; set; }
+
+    /// <summary>
+    /// SHA256 hash of the one-time passwordless magic-link login token.
+    /// Null = no pending magic-link or already consumed.
+    /// 10-minute TTL; single-use; stored as hash only.
+    /// </summary>
+    [MaxLength(64)]
+    public string? MagicLinkTokenHash { get; set; }
+
+    /// <summary>
+    /// Expiry UTC for the magic-link token (10 min from generation).
+    /// </summary>
+    public DateTime? MagicLinkTokenExpiry { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
 
@@ -99,6 +147,23 @@ public class Admin : AggregateRoot<Guid>
 
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
+    // ===== CUSTOMIZATION =====
+
+    /// <summary>
+    /// Per-admin dashboard preferences (theme, layout, compact mode, etc.).
+    /// Versioned JSON blob. Loaded with admin record during auth — no extra JOIN.
+    /// Overrides validated against tenant's AllowedAdminSettingsJson path whitelist.
+    /// </summary>
+    [MaxLength(10000)]
+    public string? AdminSettingsJson { get; set; }
+
+    /// <summary>
+    /// Set to true when a DSR Restriction request is active for this admin.
+    /// When true, non-essential data processing (analytics, profiling) must stop.
+    /// Managed by IdentityUserDataRestrictor via DSR workflow.
+    /// </summary>
+    public bool IsProcessingRestricted { get; set; }
+
     // Navigation
     public virtual Tenant? Tenant { get; set; }
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
@@ -110,5 +175,6 @@ public class Admin : AggregateRoot<Guid>
     public List<(
         string PermissionCode,
         string RestrictedFieldsJson
-    )> GroupRestrictions { get; set; } = [];
+    )> GroupRestrictions
+    { get; set; } = [];
 }

@@ -10,5 +10,6 @@ public sealed record TokenGenerationModel(
     Guid? TenantId,
     string? HierarchyPath,
     Dictionary<string, List<string>> RestrictedFields,
-    Dictionary<string, string> PermissionScopes
+    Dictionary<string, string> PermissionScopes,
+    bool IsSystemProtectedAdmin
 );

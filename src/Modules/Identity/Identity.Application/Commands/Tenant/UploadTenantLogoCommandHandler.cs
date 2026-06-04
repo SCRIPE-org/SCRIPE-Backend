@@ -5,7 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using MediatR;
+using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -93,7 +93,7 @@ public class UploadTenantLogoCommandHandler
         {
             return Result.Failure<string>(Error.Validation(ex.Message));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             return Result.Failure<string>(Error.Problem(_l["tenant.logoUploadFailed"]));
         }

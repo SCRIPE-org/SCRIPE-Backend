@@ -1,7 +1,7 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -16,23 +16,26 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.view permission.
 /// </summary>
 public sealed class GetMyChildrenQueryHandler
-    : IQueryHandler<GetMyChildrenQuery, PagedResult<TenantTreeNode>>
+    : IRequestHandler<GetMyChildrenQuery, Result<PagedResult<TenantTreeNode>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IMapper _mapper;
 
     public GetMyChildrenQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
+        ISubscriptionStatusProvider subscriptionStatusProvider,
         IMapper mapper
     )
     {
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
         _mapper = mapper;
     }
 
@@ -82,6 +85,11 @@ public sealed class GetMyChildrenQueryHandler
             accessibleTenants = activeTenants.Where(t => idSet.Contains(t.Id));
         }
 
+        // Batch-fetch subscription statuses for all visible tenants
+        var tenantGuids = accessibleTenants.Select(t => t.Id).ToList();
+        var subscriptionStatuses = await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(
+            tenantGuids, ct);
+
         // Get DIRECT children of the current context (or root tenants for Super Admin)
         var directChildren = accessibleTenants
             .Where(t => t.ParentTenantId == myTenantId)
@@ -111,9 +119,12 @@ public sealed class GetMyChildrenQueryHandler
                 .Select(BuildTreeNode)
                 .ToList();
 
+            subscriptionStatuses.TryGetValue(tenant.Id, out var subStatus);
+
             return node with
             {
                 Children = children,
+                SubscriptionStatus = subStatus,
             };
         }
 
@@ -130,3 +141,4 @@ public sealed class GetMyChildrenQueryHandler
         return new PagedResult<TenantTreeNode>(items, totalCount, request.Page, request.PageSize);
     }
 }
+

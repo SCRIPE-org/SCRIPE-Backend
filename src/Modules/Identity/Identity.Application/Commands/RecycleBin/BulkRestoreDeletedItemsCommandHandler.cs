@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -25,7 +25,7 @@ public sealed record BulkRestoreItem(string EntityType, string Id, bool RestoreA
 /// Restores multiple soft-deleted entities, returns the count of items successfully restored.
 /// </summary>
 public sealed class BulkRestoreDeletedItemsCommandHandler
-    : ICommandHandler<BulkRestoreDeletedItemsCommand, int>
+    : IRequestHandler<BulkRestoreDeletedItemsCommand, Result<int>>
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;

@@ -2,7 +2,10 @@
   "validation": {
     "required": "{field} مطلوب",
     "maxLength": "{field} يجب ألا يتجاوز {max} حرف",
-    "minLength": "{field} يجب أن يكون على الأقل {min} حرف"
+    "minLength": "{field} يجب أن يكون على الأقل {min} حرف",
+    "invalidEnum": "{field} يحتوي على قيمة غير صالحة",
+    "futureDate": "{field} يجب أن يكون تاريخاً مستقبلياً",
+    "positiveNumber": "{field} يجب أن يكون رقماً موجباً"
   },
   "entity": {
     "notFound": "{entity} غير موجود",
@@ -11,17 +14,55 @@
     "updateSuccess": "تم تحديث {entity} بنجاح",
     "deleteSuccess": "تم حذف {entity} بنجاح"
   },
+  "error": {
+    "invalidTenantId": "معرّف المستأجر غير صالح."
+  },
   "subscription": {
     "renewSuccess": "تم تجديد الاشتراك بنجاح",
     "convertSuccess": "تم تحويل الفترة التجريبية إلى اشتراك مدفوع",
     "suspendSuccess": "تم تعليق الاشتراك",
     "resumeSuccess": "تم استئناف الاشتراك",
-    "cancelSuccess": "تم إلغاء الاشتراك"
+    "cancelSuccess": "تم إلغاء الاشتراك",
+    "cannotRenewInactive": "لا يمكن تجديد اشتراك غير نشط أو تجريبي.",
+    "cannotRenewAsTrial": "لا يمكن التجديد كاشتراك تجريبي.",
+    "cannotConvertToTrial": "لا يمكن تحويل الفترة التجريبية إلى فترة تجريبية أخرى.",
+    "onlyTrialCanConvert": "يمكن تحويل الاشتراكات التجريبية فقط إلى خطة مدفوعة.",
+    "alreadySuspended": "الاشتراك معلّق بالفعل.",
+    "cannotSuspendExpired": "لا يمكن تعليق اشتراك ملغى أو منتهي الصلاحية.",
+    "onlyCanResumeSuspended": "يمكن استئناف الاشتراكات المعلّقة أو المخفّضة فقط.",
+    "expiredWhileSuspended": "لا يمكن الاستئناف — انتهت صلاحية الاشتراك أثناء التعليق. يرجى التجديد أو تغيير الخطة.",
+    "noActiveToResync": "لا يوجد اشتراك نشط لهذا المستأجر لإعادة المزامنة منه.",
+    "noAllowedTypes": "لم يتم تكوين أي أنواع اشتراك مسموح بها لهذا الإصدار."
+  },
+  "fields": {
+    "tenantId": "معرّف المستأجر",
+    "editionId": "معرّف الإصدار",
+    "subscriptionId": "معرّف الاشتراك",
+    "subscriptionType": "نوع الاشتراك",
+    "expiryBehavior": "سلوك انتهاء الصلاحية",
+    "currency": "العملة",
+    "promoCode": "كود العرض",
+    "endDate": "تاريخ الانتهاء",
+    "reason": "السبب",
+    "refundType": "نوع الاسترداد",
+    "refundAmount": "مبلغ الاسترداد"
   },
   "PromoCode": {
     "Invalid": "كود العرض الذي أدخلته غير صالح.",
     "NotStarted": "هذا العرض الترويجي لم يبدأ بعد.",
     "Expired": "انتهت صلاحية كود العرض هذا.",
     "LimitReached": "وصل كود العرض هذا إلى الحد الأقصى لعدد مرات الاستخدام."
+  },
+  "stripeConnect": {
+    "invalidTenantId": "معرّف المستأجر غير صالح.",
+    "alreadyOnboarded": "هذا المستأجر لديه بالفعل حساب Stripe Connect مكتمل الإعداد.",
+    "accountNotFound": "لم يتم العثور على حساب Stripe Connect لهذا المستأجر.",
+    "apiError": "حدث خطأ في خدمة الدفع. يرجى المحاولة مرة أخرى لاحقاً أو التواصل مع الدعم.",
+    "accountInvalid": "تكوين حساب Stripe غير صالح. يرجى التواصل مع الدعم.",
+    "platformNotConnected": "المنصة غير مفعّلة لخدمة Connect. يرجى التواصل مع المسؤول.",
+    "notFullyOnboarded": "حساب Connect لم يكتمل إعداده بعد.",
+    "commissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0.00 و 1.00.",
+    "globalCommissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0% و 50%.",
+    "invalidWebhookSignature": "توقيع webhook غير صالح."
   }
 }

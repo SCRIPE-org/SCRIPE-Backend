@@ -28,6 +28,36 @@ public record TenantSettingsResponse
     public string? LogoUrl { get; init; }
     public string? PrimaryColor { get; init; }
     public string? CompanyName { get; init; }
+    public string? SecondaryColor { get; init; }
+    public string? FaviconUrl { get; init; }
+    public string? LoginHeadline { get; init; }
+    public string? LoginSubtitle { get; init; }
+
+    // Identity Provider settings
+    public string IdentityProviderMode { get; init; } = "inherit";
+
+    // Customization system
+    public string? LoginBrandingJson { get; init; }
+    public string? DashboardThemeJson { get; init; }
+    public string? AllowedLayoutsJson { get; init; }
+    public bool AllowAdminThemeOverride { get; init; }
+    public string? AllowedAdminSettingsJson { get; init; }
+    public string? DraftBrandingJson { get; init; }
+    public string? DraftDashboardThemeJson { get; init; }
+    public string? LoginTextOverridesJson { get; init; }
+    public string? CustomFeaturesJson { get; init; }
+    public string? SlotConfigJson { get; init; }
+    public string? AuthPagesBrandingJson { get; init; }
+    public string? DraftAuthPagesBrandingJson { get; init; }
+    public string? TermsOfServiceUrl { get; init; }
+    public string? PrivacyPolicyUrl { get; init; }
+    public int SettingsVersion { get; init; }
+    public bool IsSafeMode { get; init; }
+
+    /// <summary>
+    /// Context mode: "my" (tenant admin), "system" (system admin), "tenant" (drilldown)
+    /// </summary>
+    public string Mode { get; init; } = "my";
 }
 
 /// <summary>
@@ -58,4 +88,34 @@ public record UpdateTenantSettingsRequest
     public string? LogoUrl { get; init; }
     public string? PrimaryColor { get; init; }
     public string? CompanyName { get; init; }
+    public string? SecondaryColor { get; init; }
+    public string? FaviconUrl { get; init; }
+    public string? LoginHeadline { get; init; }
+    public string? LoginSubtitle { get; init; }
+
+    // Identity Provider settings (null = don't change)
+    public string? IdentityProviderMode { get; init; }
+
+    // Customization settings (null = don't change)
+    public string? LoginBrandingJson { get; init; }
+    public string? DashboardThemeJson { get; init; }
+    public string? AllowedLayoutsJson { get; init; }
+    public bool? AllowAdminThemeOverride { get; init; }
+    public string? AllowedAdminSettingsJson { get; init; }
+    public string? DraftBrandingJson { get; init; }
+    public string? DraftDashboardThemeJson { get; init; }
+    public string? LoginTextOverridesJson { get; init; }
+    public string? CustomFeaturesJson { get; init; }
+    public string? SlotConfigJson { get; init; }
+    public string? AuthPagesBrandingJson { get; init; }
+    public string? DraftAuthPagesBrandingJson { get; init; }
+    public string? TermsOfServiceUrl { get; init; }
+    public string? PrivacyPolicyUrl { get; init; }
+}
+
+/// <summary>Request to reset draft branding to a known baseline.</summary>
+public record ResetBrandingRequest
+{
+    /// <summary>Published, GlobalDefault, or FactoryDefault</summary>
+    public string Type { get; init; } = "Published";
 }

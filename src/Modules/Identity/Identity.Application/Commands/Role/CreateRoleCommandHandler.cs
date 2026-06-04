@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Handler for create role command
 /// </summary>
-public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand, string>
+public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, Result<string>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;
@@ -138,18 +138,15 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }
 
-        // ===== QUOTA CHECK + CREATE =====
-        try
+        // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
         {
-            await _unitOfWork.BeginTransactionAsync(ct);
-
             // Check role quota inside transaction
             if (tenantId.HasValue)
             {
-                var quotaResult = await _quotaService.CanCreateRoleAsync(tenantId.Value, ct);
+                var quotaResult = await _quotaService.CanCreateRoleAsync(tenantId.Value, cancellationToken);
                 if (quotaResult.IsFailure)
                 {
-                    await _unitOfWork.RollbackTransactionAsync(ct);
                     return Error.Validation(quotaResult.Error.Message);
                 }
             }
@@ -169,19 +166,19 @@ public sealed class CreateRoleCommandHandler : ICommandHandler<CreateRoleCommand
                 CreatedAt = DateTime.UtcNow,
             };
 
-            await _roleRepository.AddAsync(role, ct);
-            await _unitOfWork.CommitTransactionAsync(ct);
-
-            // Notify quota counter system of the new role
-            if (tenantId.HasValue)
-                await _quotaService.OnResourceCreatedAsync(tenantId.Value, "role", ct);
+            await _roleRepository.AddAsync(role, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return _idEncryption.Encrypt(role.Id);
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(ct);
-            throw;
-        }
+        }, ct);
+
+        if (txResult.IsFailure)
+            return txResult;
+
+        // Notify quota counter system of the new role (outside transaction, after commit)
+        if (tenantId.HasValue)
+            await _quotaService.OnResourceCreatedAsync(tenantId.Value, "role", ct);
+
+        return txResult;
     }
 }

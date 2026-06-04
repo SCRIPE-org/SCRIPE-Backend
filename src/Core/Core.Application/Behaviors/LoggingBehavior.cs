@@ -1,11 +1,11 @@
 using System.Diagnostics;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// MediatR pipeline behavior for logging requests and responses.
+/// AstraFlow pipeline behavior for logging requests and responses.
 /// Logs request start, completion time, and any errors.
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>

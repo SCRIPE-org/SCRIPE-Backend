@@ -15,7 +15,7 @@ public class UserBuilder
     private string? _lastName = "User";
     private string _passwordHash = "hashed_password_123";
     private string? _phoneNumber;
-    private Guid? _tenantId = Guid.NewGuid();
+    private Guid _tenantId = Guid.NewGuid();
     private bool _isEmailVerified;
     private bool _isTwoFactorEnabled;
     private string? _twoFactorSecret;

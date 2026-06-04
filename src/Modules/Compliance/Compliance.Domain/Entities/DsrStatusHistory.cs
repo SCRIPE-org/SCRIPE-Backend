@@ -1,0 +1,28 @@
+using System.ComponentModel.DataAnnotations;
+using Compliance.Domain.Enums;
+
+namespace Compliance.Domain.Entities;
+
+/// <summary>
+/// Append-only audit trail of DSR status transitions.
+/// Every time a DSR moves to a new status, a new row is inserted — never updated.
+/// </summary>
+public class DsrStatusHistory : Entity<Guid>
+{
+    public Guid DataSubjectRequestId { get; set; }
+
+    public DsrStatus FromStatus { get; set; }
+
+    public DsrStatus ToStatus { get; set; }
+
+    /// <summary>Admin who triggered this transition. Null for system-triggered transitions.</summary>
+    public Guid? ChangedByAdminId { get; set; }
+
+    [MaxLength(1000)]
+    public new string? Notes { get; set; }
+
+    public DateTime OccurredAt { get; set; } = DateTime.UtcNow;
+
+    // Navigation
+    public virtual DataSubjectRequest DataSubjectRequest { get; set; } = null!;
+}

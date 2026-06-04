@@ -20,4 +20,7 @@ public enum SubscriptionStatus
 
     /// <summary>Trial ended without conversion (Phase 2).</summary>
     Expired = 5,
+
+    /// <summary>Checkout created but payment not yet received.</summary>
+    PendingPayment = 6,
 }

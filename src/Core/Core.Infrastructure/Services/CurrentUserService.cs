@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -35,6 +36,7 @@ public class CurrentUserService : ICurrentUser
     private HashSet<string>? _cachedPermissions;
     private IReadOnlyDictionary<string, List<string>>? _cachedRestrictedFields;
     private IReadOnlyDictionary<string, string>? _cachedPermissionScopes;
+    private bool? _cachedIsSystemProtected;
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
@@ -100,6 +102,24 @@ public class CurrentUserService : ICurrentUser
     }
 
     public bool IsSuperAdmin => HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN");
+
+    /// <summary>
+    /// The ONE system protected admin who bypasses everything.
+    /// Computed from: admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null.
+    /// Loaded from server-side cache — NOT from JWT claims.
+    /// </summary>
+    public bool IsSystemProtectedAdmin
+    {
+        get
+        {
+            if (!Id.HasValue) return false;
+            _cachedIsSystemProtected ??= _permissionCache
+                .GetIsSystemProtectedAdminAsync(Id.Value)
+                .GetAwaiter()
+                .GetResult();
+            return _cachedIsSystemProtected.Value;
+        }
+    }
 
     public Guid? ContextTenantId
     {
@@ -182,11 +202,11 @@ public class CurrentUserService : ICurrentUser
         if (!HasPermission(permission))
             return false;
 
-        // Super admins have access to all tenants
-        if (IsSuperAdmin)
+        // System protected admin has access to all tenants
+        if (IsSystemProtectedAdmin)
             return true;
 
-        // System-level resources (null tenant) - only super admins (handled above)
+        // System-level resources (null tenant) - only system protected admin (handled above)
         if (!targetTenantId.HasValue)
             return false;
 
@@ -196,12 +216,12 @@ public class CurrentUserService : ICurrentUser
 
     public bool CanAccessTenant(Guid? targetTenantId)
     {
-        // Null target means system-level - only super admins
+        // Null target means system-level - only system protected admin
         if (!targetTenantId.HasValue)
-            return IsSuperAdmin;
+            return IsSystemProtectedAdmin;
 
-        // If user has no tenant (and not super admin), deny access
-        if (!TenantId.HasValue && !IsSuperAdmin)
+        // If user has no tenant (and not system protected admin), deny access
+        if (!TenantId.HasValue && !IsSystemProtectedAdmin)
             return false;
 
         // If context tenant is set (system admin operating in a tenant), use that

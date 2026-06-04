@@ -8,7 +8,7 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IUserRepository : IRepository<User, Guid>
 {
-    Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default);
+    Task<User?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
     Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
     Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default);
     Task<User?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default);

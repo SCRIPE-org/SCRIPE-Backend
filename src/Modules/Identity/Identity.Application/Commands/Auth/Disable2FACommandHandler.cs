@@ -2,7 +2,7 @@ using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for disabling 2FA.
 /// Requires password + valid TOTP code or backup code.
 /// </summary>
-public sealed class Disable2FACommandHandler : ICommandHandler<Disable2FACommand, bool>
+public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand, Result<bool>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IPasswordHasher _passwordHasher;

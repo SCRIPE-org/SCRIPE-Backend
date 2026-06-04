@@ -4,11 +4,12 @@ using Core.Application.Authorization;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Queries;
-using MediatR;
+using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
+using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -23,10 +24,10 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public class CurrencyController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _mediator;
     private readonly ICurrencyExchangeService _exchangeService;
 
-    public CurrencyController(IMediator mediator, ICurrencyExchangeService exchangeService)
+    public CurrencyController(ISender mediator, ICurrencyExchangeService exchangeService)
     {
         _mediator = mediator;
         _exchangeService = exchangeService;

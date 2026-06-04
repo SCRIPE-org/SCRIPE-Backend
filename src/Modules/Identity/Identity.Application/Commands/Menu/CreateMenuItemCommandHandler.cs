@@ -1,14 +1,14 @@
 using Identity.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
-public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuItemCommand, Guid>
+public sealed class CreateMenuItemCommandHandler : IRequestHandler<CreateMenuItemCommand, Result<Guid>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -49,7 +49,10 @@ public sealed class CreateMenuItemCommandHandler : ICommandHandler<CreateMenuIte
             Resource = request.Resource,
             TenantScopeJson = request.TenantScopeJson,
             FeatureFlag = request.FeatureFlag,
+            WorkspaceId = request.WorkspaceId,
+            RequiresTenantContext = request.RequiresTenantContext,
             IsActive = true,
+            IsSystem = false, // Admin-created items are not system items
             CreatedAt = DateTime.UtcNow,
         };
 

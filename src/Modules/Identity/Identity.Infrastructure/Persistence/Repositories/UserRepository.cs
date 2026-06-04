@@ -12,12 +12,15 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
     public UserRepository(IdentityDbContext context)
         : base(context) { }
 
-    public async Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default)
+    public async Task<User?> GetByUsernameOrEmailAsync(
+        string identifier,
+        CancellationToken ct = default
+    )
     {
         // Do NOT use AsNoTracking here - the login handler needs to update FailedLoginAttempts
         return await AsQueryable()
             .Include(u => u.Tenant)
-            .FirstOrDefaultAsync(u => u.Username == username, ct);
+            .FirstOrDefaultAsync(u => u.Username == identifier || u.Email == identifier, ct);
     }
 
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
@@ -82,7 +85,7 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
                 return (Array.Empty<User>(), 0);
             }
 
-            // Filter users by TenantId (include null = global users if needed)
+            // Filter users by TenantId (all users are tenant-scoped)
             query = query.Where(new UserByTenantScopeSpec(accessibleTenantIds));
         }
 

@@ -1,11 +1,11 @@
 using System.Text.Json.Serialization;
 using Core.Application.Common;
-using Identity.Application.DTOs.Admin;
-using Identity.Application.DTOs.Auth;
-using Identity.Application.DTOs.Permission;
-using Identity.Application.DTOs.Role;
-using Identity.Application.DTOs.Tenant;
-using Identity.Application.DTOs.User;
+using global::Identity.Application.DTOs.Admin;
+using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.DTOs.Permission;
+using global::Identity.Application.DTOs.Role;
+using global::Identity.Application.DTOs.Tenant;
+using global::Identity.Application.DTOs.User;
 
 namespace API.Serialization;
 

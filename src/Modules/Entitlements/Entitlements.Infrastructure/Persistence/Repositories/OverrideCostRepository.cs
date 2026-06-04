@@ -44,8 +44,9 @@ public class OverrideCostRepository : IOverrideCostRepository
 
     public async Task UpsertAsync(OverrideCostAdjustment adjustment, CancellationToken ct = default)
     {
+        // Include soft-deleted records to reuse the same row instead of creating duplicates
         var existing = await _context.OverrideCostAdjustments.FirstOrDefaultAsync(
-            a => a.OverrideId == adjustment.OverrideId && !a.IsDeleted,
+            a => a.OverrideId == adjustment.OverrideId,
             ct
         );
 
@@ -53,6 +54,9 @@ public class OverrideCostRepository : IOverrideCostRepository
         {
             existing.AmountUsd = adjustment.AmountUsd;
             existing.Reason = adjustment.Reason;
+            // Undelete if it was previously soft-deleted
+            existing.IsDeleted = false;
+            existing.DeletedAt = null;
         }
         else
         {
@@ -63,13 +67,15 @@ public class OverrideCostRepository : IOverrideCostRepository
     public async Task DeleteAsync(Guid overrideId, CancellationToken ct = default)
     {
         var existing = await _context.OverrideCostAdjustments.FirstOrDefaultAsync(
-            a => a.OverrideId == overrideId,
+            a => a.OverrideId == overrideId && !a.IsDeleted,
             ct
         );
 
         if (existing != null)
         {
-            _context.OverrideCostAdjustments.Remove(existing);
+            // Soft-delete for consistency with the rest of the system
+            existing.IsDeleted = true;
+            existing.DeletedAt = DateTime.UtcNow;
         }
     }
 }

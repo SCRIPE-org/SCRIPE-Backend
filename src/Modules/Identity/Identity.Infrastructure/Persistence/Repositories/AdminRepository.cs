@@ -2,6 +2,7 @@ using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Domain.Models;
 using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,12 +13,51 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public AdminRepository(IdentityDbContext context)
         : base(context) { }
 
-    public async Task<Admin?> GetByUsernameAsync(string username, CancellationToken ct = default)
+    public async Task<Admin?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default)
     {
         // Do NOT use AsNoTracking here - the login handler needs to update FailedLoginAttempts
         return await AsQueryable()
             .Include(a => a.Tenant)
-            .FirstOrDefaultAsync(a => a.Username == username, ct);
+            .FirstOrDefaultAsync(a => a.Username == identifier || a.Email == identifier, ct);
+    }
+
+    public async Task<Admin?> GetByIdentifierForLoginAsync(string identifier, Guid? tenantId, CancellationToken ct = default)
+    {
+        var query = AsQueryable().Include(a => a.Tenant).AsQueryable();
+
+        if (tenantId.HasValue)
+        {
+            // Strict domain isolation: if tenant is specified (subdomain), ONLY allow that tenant's admins
+            query = query.Where(a => a.TenantId == tenantId.Value);
+        }
+        else
+        {
+            // Strict domain isolation: if no tenant is specified (root domain), ONLY allow System Admins
+            query = query.Where(a => a.TenantId == null);
+        }
+
+        return await query
+            .Where(a => a.Username == identifier || a.Email == identifier)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<Admin?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default)
+    {
+        var query = AsQueryable().Include(a => a.Tenant);
+
+        if (tenantId.HasValue)
+        {
+            // Tenant-scoped: only return admin belonging to that tenant
+            return await query.FirstOrDefaultAsync(
+                a => a.TenantId == tenantId.Value && a.Email == email, ct);
+        }
+
+        // No tenant specified: return platform admin first (TenantId = null), then any match
+        // Platform admin takes priority to preserve existing request-password-reset behaviour
+        return await query
+            .Where(a => a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<bool> UsernameExistsAsync(
@@ -58,6 +98,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .Select(a => new
             {
                 Admin = a,
+                // Include Tenant for suspension checks in handlers
+                Tenant = a.Tenant,
                 // Mirrors ActiveAdminRoleSpec: IsActive + !IsDeleted + not expired
                 // NOTE: Can't use Specification.ToExpression() inside .Select() —
                 // EF Core requires inline lambdas for subquery translation.
@@ -115,6 +157,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         // Re-assemble the entity graph from the flat projection
         var admin = projection.Admin;
+        admin.Tenant = projection.Tenant;
         var adminRoles = new List<AdminRole>();
 
         // 1. Direct roles
@@ -248,6 +291,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         bool isActive,
         string? search = null,
         bool? currentStatus = null,
+        string? deactivationReason = null,
+        string? deactivationReasonFilter = null,
         CancellationToken ct = default
     )
     {
@@ -270,9 +315,15 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 query = query.Where(new AdminStatusSpec(currentStatus.Value));
         }
 
-        // Use ExecuteUpdateAsync for efficient bulk update
+        // H1: Filter by deactivation reason (e.g., only reactivate admins deactivated by subscription)
+        if (!string.IsNullOrEmpty(deactivationReasonFilter))
+            query = query.Where(a => a.DeactivationReason == deactivationReasonFilter);
+
+        // H1: Set/clear DeactivationReason alongside IsActive
         return await query.ExecuteUpdateAsync(
-            setters => setters.SetProperty(a => a.IsActive, isActive),
+            setters => setters
+                .SetProperty(a => a.IsActive, isActive)
+                .SetProperty(a => a.DeactivationReason, isActive ? null : deactivationReason),
             ct
         );
     }
@@ -562,5 +613,115 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     {
         return await AsQueryable()
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.IsProtected, ct);
+    }
+
+    public async Task<Admin?> GetBySetupTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    {
+        // Use IgnoreQueryFilters to find admins in any tenant scope.
+        // Include Tenant for display purposes on the setup page.
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.AccountSetupTokenHash == tokenHash)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<Admin?> GetByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    {
+        // IgnoreQueryFilters so the lookup works across all tenant scopes.
+        // Include Tenant for suspension checks in the command handler.
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.MagicLinkTokenHash == tokenHash)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Finds ALL admin accounts for a given email across ALL tenants.
+    /// Used by the workspace discovery flow to show users which organizations they belong to.
+    /// Returns only active, non-deleted admins (including non-activated ones — shown as "setup pending").
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()   // Bypass TenantId global filter to search globally
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admins first
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .AsNoTracking()
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Returns ALL admin records matching the given email across ALL tenants (platform + all tenants).
+    /// Used by the credentials-first multi-workspace login flow:
+    ///   1. Validate credentials
+    ///   2. If only 1 match → issue JWT for that tenant
+    ///   3. If multiple → return workspace list for user to choose
+    /// Ordered: platform admin first, then by tenant name.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()   // Cross-tenant lookup — bypass global TenantId filter
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
+            .Where(a =>
+                !a.IsDeleted &&
+                a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admin first
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Gets active admin role assignments that expire within the requested UTC window.
+    /// </summary>
+    public async Task<IReadOnlyList<ExpiringAdminRoleProjection>> GetExpiringRoleAssignmentsAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        int withinDays,
+        CancellationToken ct = default)
+    {
+        if (accessibleTenantIds is { Count: 0 })
+            return Array.Empty<ExpiringAdminRoleProjection>();
+
+        var context = (IdentityDbContext)Context;
+        var now = DateTime.UtcNow;
+        var cutoff = now.AddDays(Math.Max(0, withinDays));
+
+        var query = context
+            .AdminRoles.AsNoTracking()
+            .Where(ar =>
+                ar.IsActive
+                && !ar.IsDeleted
+                && ar.ExpiresAt.HasValue
+                && ar.ExpiresAt.Value >= now
+                && ar.ExpiresAt.Value <= cutoff
+                && ar.Admin.IsActive
+                && !ar.Admin.IsDeleted
+                && ar.Role.IsActive
+                && !ar.Role.IsDeleted);
+
+        if (accessibleTenantIds != null)
+        {
+            query = query.Where(ar =>
+                ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value));
+        }
+
+        return await query
+            .OrderBy(ar => ar.ExpiresAt)
+            .ThenBy(ar => ar.Admin.Username)
+            .Select(ar => new ExpiringAdminRoleProjection(
+                ar.Admin.Username,
+                ar.Role.NameEn,
+                ar.ExpiresAt!.Value,
+                ar.Tenant != null ? ar.Tenant.Name : null))
+            .ToListAsync(ct);
     }
 }

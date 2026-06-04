@@ -33,7 +33,4 @@ public class OtpCode : Entity<Guid>
     // Navigation
     public virtual User? User { get; set; }
     public virtual Admin? Admin { get; set; }
-
-    [Timestamp]
-    public byte[] RowVersion { get; set; } = [];
 }

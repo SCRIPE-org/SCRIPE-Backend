@@ -1,21 +1,26 @@
-using AutoMapper;
+using AstraFlow.Mapper;
 using Core.Application.Common;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Application.Queries.Permission;
 
 /// <summary>
-/// Handler for GetPermissionsQuery
+/// Handler for GetPermissionsQuery.
+/// Uses IQueryable filtering at the database level, then maps to PermissionResponse via IMapper.
 /// </summary>
 public sealed class GetPermissionsQueryHandler
-    : IQueryHandler<GetPermissionsQuery, List<PermissionResponse>>
+    : IRequestHandler<GetPermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly IMapper _mapper;
 
-    public GetPermissionsQueryHandler(IPermissionRepository permissionRepository, IMapper mapper)
+    public GetPermissionsQueryHandler(
+        IPermissionRepository permissionRepository,
+        IMapper mapper
+    )
     {
         _permissionRepository = permissionRepository;
         _mapper = mapper;
@@ -26,41 +31,35 @@ public sealed class GetPermissionsQueryHandler
         CancellationToken ct
     )
     {
-        var permissions = await _permissionRepository.GetAllAsync(ct);
+        var query = _permissionRepository.AsNoTracking().Where(p => !p.IsDeleted);
 
-        // Filter by category if specified
+        // Filter by category if specified (DB-level)
         if (!string.IsNullOrEmpty(request.Category))
         {
-            permissions = permissions
-                .Where(p =>
-                    p.Category?.Equals(request.Category, StringComparison.OrdinalIgnoreCase) == true
-                )
-                .ToList();
+            query = query.Where(p =>
+                p.Category != null && p.Category.ToLower() == request.Category.ToLower()
+            );
         }
 
-        // Filter by search term
+        // Filter by search term (DB-level)
         if (!string.IsNullOrEmpty(request.Search))
         {
-            var search = request.Search.ToLowerInvariant();
-            permissions = permissions
-                .Where(p =>
-                    p.Resource.Contains(search, StringComparison.OrdinalIgnoreCase)
-                    || p.Action.Contains(search, StringComparison.OrdinalIgnoreCase)
-                    || (
-                        (p.DescriptionEn != null && p.DescriptionEn.Contains(search, StringComparison.OrdinalIgnoreCase))
-                        || (p.DescriptionAr != null && p.DescriptionAr.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    )
-                )
-                .ToList();
+            var s = request.Search.ToLower();
+            query = query.Where(p =>
+                p.Resource.ToLower().Contains(s)
+                || p.Action.ToLower().Contains(s)
+                || (p.DescriptionEn != null && p.DescriptionEn.ToLower().Contains(s))
+                || (p.DescriptionAr != null && p.DescriptionAr.ToLower().Contains(s))
+            );
         }
 
-        var orderedPermissions = permissions
+        var permissions = await query
             .OrderBy(p => p.Category)
             .ThenBy(p => p.DisplayOrder)
             .ThenBy(p => p.Resource)
             .ThenBy(p => p.Action)
-            .ToList();
+            .ToListAsync(ct);
 
-        return _mapper.Map<List<PermissionResponse>>(orderedPermissions);
+        return _mapper.Map<List<PermissionResponse>>(permissions);
     }
 }

@@ -1,10 +1,10 @@
-# Mono ↔ Micro Architecture Toggle
+﻿# Mono ↔ Micro Architecture Toggle
 
 > Switch between monolith and microservice deployment with a single config value.
 
 ## Overview
 
-NEXORA supports two deployment modes — **Monolith** (all modules in one process) and **Microservice** (modules run as independent services). The switch is **one config value**:
+SCRIPE supports two deployment modes — **Monolith** (all modules in one process) and **Microservice** (modules run as independent services). The switch is **one config value**:
 
 ```json
 { "Architecture": { "Mode": "Monolith" } }
@@ -14,9 +14,9 @@ Change to `"Microservice"` and every component adapts automatically:
 
 | Concern | Monolith | Microservice |
 |---------|----------|-------------|
-| Communication | Direct MediatR calls | HTTP/gRPC via event bus |
+| Communication | Direct AstraFlow calls | HTTP/gRPC via event bus |
 | Database | Shared connection string | Per-module connection string |
-| Events | InProcess (MediatR) | RabbitMQ/message broker |
+| Events | InProcess (AstraFlow) | RabbitMQ/message broker |
 | Locking | InMemory (SemaphoreSlim) | Redis distributed lock |
 | Service Discovery | N/A (all in-process) | Config-based URL mapping |
 | Gateway | Not needed | YARP reverse proxy |
@@ -126,7 +126,7 @@ public class CrossModuleService
 
         if (url is null)
         {
-            // Monolith: call directly via MediatR
+            // Monolith: call directly via AstraFlow
             return await _mediator.Send(new GetUserQuery(userId));
         }
 
@@ -165,7 +165,7 @@ Modules can use their own database provider and connection string:
   "Database": {
     "Provider": "Oracle",
     "ConnectionString": "Data Source=//localhost:1521/XEPDB1;...",
-    "Schema": "CQRS",
+    "Schema": "SCRIPE",
     "Modules": {
       "Inventory": {
         "Provider": "SqlServer",

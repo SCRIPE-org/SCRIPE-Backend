@@ -1,13 +1,13 @@
 using Identity.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
-public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuItemCommand>
+public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuItemCommand, Result>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -52,6 +52,8 @@ public sealed class UpdateMenuItemCommandHandler : ICommandHandler<UpdateMenuIte
         menuItem.TenantScopeJson = request.TenantScopeJson;
         menuItem.FeatureFlag = request.FeatureFlag;
         menuItem.IsActive = request.IsActive;
+        menuItem.WorkspaceId = request.WorkspaceId;
+        menuItem.RequiresTenantContext = request.RequiresTenantContext;
         menuItem.ModifiedAt = DateTime.UtcNow;
 
         _menuItemRepository.Update(menuItem);

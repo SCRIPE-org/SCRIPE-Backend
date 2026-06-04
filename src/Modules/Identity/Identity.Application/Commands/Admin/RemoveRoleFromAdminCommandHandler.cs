@@ -2,7 +2,7 @@ using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Events;
@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Admin;
 /// Handler for remove role from admin command
 /// </summary>
 public sealed class RemoveRoleFromAdminCommandHandler
-    : ICommandHandler<RemoveRoleFromAdminCommand, bool>
+    : IRequestHandler<RemoveRoleFromAdminCommand, Result<bool>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;

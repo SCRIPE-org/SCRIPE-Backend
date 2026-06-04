@@ -1,0 +1,153 @@
+using System.Text.Json;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using AstraFlow.Mediator;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Tenant;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Theme;
+
+
+/// <summary>
+/// Apply a theme to the current tenant's draft branding.
+/// CORE BUSINESS LOGIC:
+/// 1. Validates edition permission (server-side)
+/// 2. Validates theme is not deprecated (server-side)
+/// 3. Copies ThemeDataJson → DraftBrandingJson (full replace or deep merge)
+/// 4. Records apply log entry
+/// 5. Increments usage count
+/// Does NOT auto-publish — tenant must still click Publish.
+/// </summary>
+public sealed class ApplyThemeCommandHandler
+    : IRequestHandler<ApplyThemeCommand, Result>
+{
+    private readonly ILoginThemeRepository _themeRepo;
+    private readonly ITenantRepository _tenantRepo;
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IFeatureChecker _featureChecker;
+
+    public ApplyThemeCommandHandler(
+        ILoginThemeRepository themeRepo,
+        ITenantRepository tenantRepo,
+        ICurrentUser currentUser,
+        IIdentityUnitOfWork unitOfWork,
+        IFeatureChecker featureChecker)
+    {
+        _themeRepo = themeRepo;
+        _tenantRepo = tenantRepo;
+        _currentUser = currentUser;
+        _unitOfWork = unitOfWork;
+        _featureChecker = featureChecker;
+    }
+
+    public async Task<Result> Handle(ApplyThemeCommand request, CancellationToken ct)
+    {
+        // Resolve target tenant: use TenantId from command (system admin drilldown) or current user
+        var targetTenantId = request.TargetTenantId ?? _currentUser.TenantId;
+        if (!targetTenantId.HasValue)
+            return Result.Failure(Error.Forbidden("Theme.NoTenant",
+                "System admins must specify a target tenant or use drilldown context"));
+
+        var theme = await _themeRepo.GetBySlugAsync(request.Slug, ct);
+        if (theme == null || !theme.IsActive)
+            return Result.Failure(Error.NotFound("Theme.NotFound", $"Theme '{request.Slug}' not found"));
+
+        // Business rule: cannot apply deprecated themes
+        if (theme.DeprecatedAt.HasValue)
+            return Result.Failure(Error.Validation("Theme.Deprecated",
+                $"Theme '{request.Slug}' is deprecated. {theme.DeprecationNotice}"));
+
+        // Business rule: pricing/edition gating (server-side)
+        bool isSystemAdmin = !_currentUser.TenantId.HasValue;
+        if (!isSystemAdmin)
+        {
+            var tenantTierLevel = await _featureChecker.GetTenantTierLevelAsync(targetTenantId.Value, ct);
+            var purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(targetTenantId.Value, ct);
+
+            if (!GetThemeMarketplaceQueryHandler.IsThemeAvailable(theme, tenantTierLevel, purchasedIds))
+            {
+                // Not available — check if buyable
+                if (GetThemeMarketplaceQueryHandler.IsThemeBuyable(theme))
+                    return Result.Failure(Error.Forbidden("Theme.PurchaseRequired",
+                        $"This theme requires purchase ({theme.Price} {theme.PriceCurrency})"));
+                else
+                    return Result.Failure(Error.Forbidden("Theme.EditionRequired",
+                        $"This theme requires edition tier {theme.MinTierLevel} or higher"));
+            }
+        }
+        // System admins bypass all gating — they can apply any theme to any tenant
+
+        var tenant = await _tenantRepo.GetByIdAsync(targetTenantId.Value, ct);
+        if (tenant == null)
+            return Result.Failure(Error.NotFound("Tenant.NotFound", "Target tenant not found"));
+
+        // Get tenant settings to apply theme
+        var settings = tenant.Settings;
+        if (settings == null)
+            return Result.Failure(Error.NotFound("TenantSettings.NotFound", "Tenant settings not found"));
+
+        // Get previous theme slug for audit log
+        var previousSlug = await _themeRepo.GetCurrentThemeSlugAsync(targetTenantId.Value, ct);
+
+        // CORE: Copy ThemeDataJson → DraftBrandingJson
+        if (request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson))
+        {
+            settings.DraftBrandingJson = DeepMergeJson(settings.DraftBrandingJson, theme.ThemeDataJson);
+        }
+        else
+        {
+            settings.DraftBrandingJson = theme.ThemeDataJson;
+        }
+
+        // Increment usage count (business metric)
+        theme.UsageCount++;
+        _themeRepo.Update(theme);
+
+        // Record apply log (audit + analytics)
+        var applyLog = new ThemeApplyLog
+        {
+            Id = Guid.NewGuid(),
+            TenantId = targetTenantId.Value,
+            AdminId = _currentUser.Id!.Value,
+            LoginThemeId = theme.Id,
+            ThemeSlug = theme.Slug,
+            AppliedAt = DateTime.UtcNow,
+            PreviousThemeSlug = previousSlug,
+            WasPublished = false,
+            MergeMode = request.MergeWithCurrent,
+        };
+        await _themeRepo.AddApplyLogAsync(applyLog, ct);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+
+    private static string DeepMergeJson(string targetJson, string? sourceJson)
+    {
+        if (string.IsNullOrEmpty(sourceJson)) return targetJson;
+
+        try
+        {
+            using var targetDoc = JsonDocument.Parse(targetJson);
+            using var sourceDoc = JsonDocument.Parse(sourceJson);
+
+            var merged = new Dictionary<string, JsonElement>();
+
+            foreach (var prop in targetDoc.RootElement.EnumerateObject())
+                merged[prop.Name] = prop.Value.Clone();
+
+            foreach (var prop in sourceDoc.RootElement.EnumerateObject())
+                merged[prop.Name] = prop.Value.Clone();
+
+            return JsonSerializer.Serialize(merged);
+        }
+        catch
+        {
+            return sourceJson!;
+        }
+    }
+}

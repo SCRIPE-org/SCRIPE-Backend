@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
-using Core.Application.Messaging;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Identity.Application.Commands.User;
 
@@ -17,17 +18,26 @@ public record UpdateUserCommand(
     string? Government,
     string? City,
     string? Notes
-) : ICommand;
+) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "user.updated";
+}
 
 /// <summary>
 /// Command to delete user (soft delete)
 /// </summary>
-public record DeleteUserCommand(string Id) : ICommand;
+public record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter
+{
+    public string WebhookEventType => "user.deleted";
+}
 
 /// <summary>
 /// Command to activate/deactivate user
 /// </summary>
-public record SetUserActiveCommand(string Id, bool IsActive) : ICommand;
+public record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic
+{
+    public string ResolveWebhookEventType() => IsActive ? "user.unblocked" : "user.blocked";
+}
 
 /// <summary>
 /// Command to unlock a locked user account
