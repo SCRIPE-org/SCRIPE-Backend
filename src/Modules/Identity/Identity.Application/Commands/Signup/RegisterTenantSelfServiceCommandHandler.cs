@@ -132,18 +132,9 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         }
 
         // ═══════════════════════════════════════════════════════════════════
-        // Step 3: Check email not already registered
+        // Step 3: Check email not already registered (Removed for multi-tenant same-email support)
         // ═══════════════════════════════════════════════════════════════════
-        var existingAdmin = await _adminRepository.GetByEmailAsync(email, null, ct);
-        if (existingAdmin != null)
-        {
-            // Return a specific error so frontend can show "Already have an account? Sign in"
-            // This is a deliberate UX choice — the email was already verified via OTP,
-            // so the user proving email ownership is acceptable for this disclosure.
-            return Error.Conflict(
-                "email_in_use",
-                "An account with this email already exists. Please sign in instead.");
-        }
+
 
         // ═══════════════════════════════════════════════════════════════════
         // Step 4: Hash password (Argon2id)
@@ -258,10 +249,14 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             await _roleRepository.AddAsync(defaultRole, cancellationToken);
 
             // ── Create Admin (owner) — account is pre-activated ──
+            var requestUsername = request.Username?.Trim();
+            var resolvedUsername = string.IsNullOrWhiteSpace(requestUsername) ? "admin" : requestUsername.ToLowerInvariant();
+            var username = $"{tenantCode}_{resolvedUsername}";
+
             superAdminUser = new AdminEntity
             {
                 Id = adminId,
-                Username = email, // Email as username initially (can be changed later)
+                Username = username,
                 PasswordHash = passwordHash,
                 Email = email,
                 FirstName = firstName,

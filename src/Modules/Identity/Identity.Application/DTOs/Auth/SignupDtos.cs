@@ -113,6 +113,7 @@ public sealed record SelfServiceSignupRequest(
     // Workspace (Step 4)
     string WorkspaceName,
     string Subdomain,
+    string? Username,
     string? Region,
     string? DefaultLocale,
     string? Timezone

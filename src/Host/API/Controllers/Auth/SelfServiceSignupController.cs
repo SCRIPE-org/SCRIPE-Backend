@@ -142,6 +142,7 @@ public class SelfServiceSignupController : ControllerBase
                 EmailVerificationToken: body.EmailVerificationToken,
                 WorkspaceName: body.WorkspaceName,
                 Subdomain: body.Subdomain,
+                Username: body.Username,
                 Region: body.Region,
                 DefaultLocale: body.DefaultLocale,
                 Timezone: body.Timezone,

@@ -47,6 +47,7 @@ public sealed record RegisterTenantSelfServiceCommand(
     // Workspace (Step 4)
     string WorkspaceName,
     string Subdomain,
+    string? Username,
     string? Region,
     string? DefaultLocale,
     string? Timezone,

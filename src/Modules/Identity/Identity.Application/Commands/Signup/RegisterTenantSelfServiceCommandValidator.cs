@@ -77,6 +77,13 @@ public sealed class RegisterTenantSelfServiceCommandValidator
             .Must(subdomain => !ReservedSubdomains.Contains(subdomain))
                 .WithMessage("This subdomain is reserved. Please choose another.");
 
+        // ── Username (optional, 3–30 chars, alphanumeric + underscores) ──
+        RuleFor(x => x.Username)
+            .MinimumLength(3).WithMessage("Username must be at least 3 characters.")
+            .MaximumLength(30).WithMessage("Username must not exceed 30 characters.")
+            .Matches(@"^[a-zA-Z0-9_]+$").WithMessage("Username can only contain letters, numbers, and underscores.")
+            .When(x => !string.IsNullOrEmpty(x.Username));
+
         // ── Billing Cycle (optional, must be valid if provided) ──
         RuleFor(x => x.BillingCycle)
             .Must(cycle => cycle == null || cycle is "Monthly" or "Annual" or "Lifetime")
