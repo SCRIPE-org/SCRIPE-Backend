@@ -80,9 +80,9 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
 
         // ── PaymentTransaction → PaymentTransactionResponse ──────────────────────
         CreateMap<PaymentTransaction, PaymentTransactionResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
-            .ForMember(d => d.InvoiceId, m => m.ConvertUsing<Guid?>(s => s.InvoiceId, id => id.HasValue ? idEncryption.Encrypt(id.Value) : null))
-            .ForMember(d => d.TenantId, m => m.ConvertUsing<Guid>(s => s.TenantId, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id) ?? string.Empty))
+            .ForMember(d => d.InvoiceId, m => m.ConvertUsing<Guid?>(s => s.InvoiceId, id => id.HasValue ? idEncryption.Encrypt(id.Value) ?? string.Empty : string.Empty))
+            .ForMember(d => d.TenantId, m => m.ConvertUsing<Guid>(s => s.TenantId, id => idEncryption.Encrypt(id) ?? string.Empty))
             .ForMember(d => d.Gateway, m => m.MapFrom(s => s.Gateway.ToString()))
             .ForMember(d => d.GatewayTransactionId, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.GatewayCustomerId, m => m.NullSubstitute(string.Empty))

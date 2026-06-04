@@ -307,9 +307,9 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
 
     private PaymentTransactionResponse ToTransaction(PaymentTransaction src) =>
         new(
-            _ids.Encrypt(src.Id),
-            _ids.Encrypt(src.InvoiceId),
-            _ids.Encrypt(src.TenantId),
+            _ids.Encrypt(src.Id) ?? string.Empty,
+            _ids.Encrypt(src.InvoiceId) ?? string.Empty,
+            _ids.Encrypt(src.TenantId) ?? string.Empty,
             src.Gateway.ToString(),
             src.GatewayTransactionId,
             src.GatewayCustomerId,

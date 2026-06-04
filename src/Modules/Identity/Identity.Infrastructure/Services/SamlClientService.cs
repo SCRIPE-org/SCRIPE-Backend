@@ -105,7 +105,7 @@ public class SamlClientService : ISamlClientService
         if (!string.IsNullOrEmpty(provider.SamlCertificate))
         {
             config.SignatureValidationCertificates.Add(
-                new X509Certificate2(Convert.FromBase64String(provider.SamlCertificate))
+                X509CertificateLoader.LoadCertificate(Convert.FromBase64String(provider.SamlCertificate))
             );
         }
 
