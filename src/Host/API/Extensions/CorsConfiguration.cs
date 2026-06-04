@@ -66,16 +66,44 @@ public static class CorsConfiguration
                         .SetPreflightMaxAge(TimeSpan.FromHours(1))
             );
 
-            // Production policy: Restricted origins from configuration
+            // Production policy: Restricted origins from configuration with wildcard subdomain support
             options.AddPolicy(
                 "Production",
                 builder =>
                 {
                     if (corsSettings.AllowedOrigins?.Length > 0)
                     {
-                        // Restricted: Only allow specified origins
                         builder
-                            .WithOrigins(corsSettings.AllowedOrigins)
+                            .SetIsOriginAllowed(origin =>
+                            {
+                                // Check exact origins first
+                                if (origin != null && corsSettings.AllowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase))
+                                {
+                                    return true;
+                                }
+
+                                // Check wildcard patterns (e.g., https://*.app.scripe.org)
+                                foreach (var allowed in corsSettings.AllowedOrigins)
+                                {
+                                    if (origin != null && !string.IsNullOrEmpty(allowed) && allowed.Contains('*'))
+                                    {
+                                        var parts = allowed.Split('*');
+                                        if (parts.Length == 2)
+                                        {
+                                            var prefix = parts[0]; // e.g., "https://"
+                                            var suffix = parts[1]; // e.g., ".app.scripe.org"
+                                            if (origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                                                && origin.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+                                                && origin.Length > prefix.Length + suffix.Length)
+                                            {
+                                                return true;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                return false;
+                            })
                             .AllowAnyMethod()
                             .AllowAnyHeader()
                             // P1.10: Cache preflight for 1 hour

@@ -15,6 +15,26 @@ COPY ["src/Modules/Identity/Identity.Domain/Identity.Domain.csproj", "src/Module
 COPY ["src/Modules/Identity/Identity.Application/Identity.Application.csproj", "src/Modules/Identity/Identity.Application/"]
 COPY ["src/Modules/Identity/Identity.Infrastructure/Identity.Infrastructure.csproj", "src/Modules/Identity/Identity.Infrastructure/"]
 
+# Copy Module projects — Compliance
+COPY ["src/Modules/Compliance/Compliance.Domain/Compliance.Domain.csproj", "src/Modules/Compliance/Compliance.Domain/"]
+COPY ["src/Modules/Compliance/Compliance.Application/Compliance.Application.csproj", "src/Modules/Compliance/Compliance.Application/"]
+COPY ["src/Modules/Compliance/Compliance.Infrastructure/Compliance.Infrastructure.csproj", "src/Modules/Compliance/Compliance.Infrastructure/"]
+
+# Copy Module projects — Entitlements
+COPY ["src/Modules/Entitlements/Entitlements.Domain/Entitlements.Domain.csproj", "src/Modules/Entitlements/Entitlements.Domain/"]
+COPY ["src/Modules/Entitlements/Entitlements.Application/Entitlements.Application.csproj", "src/Modules/Entitlements/Entitlements.Application/"]
+COPY ["src/Modules/Entitlements/Entitlements.Infrastructure/Entitlements.Infrastructure.csproj", "src/Modules/Entitlements/Entitlements.Infrastructure/"]
+
+# Copy Module projects — Marketplace
+COPY ["src/Modules/Marketplace/Marketplace.Domain/Marketplace.Domain.csproj", "src/Modules/Marketplace/Marketplace.Domain/"]
+COPY ["src/Modules/Marketplace/Marketplace.Application/Marketplace.Application.csproj", "src/Modules/Marketplace/Marketplace.Application/"]
+COPY ["src/Modules/Marketplace/Marketplace.Infrastructure/Marketplace.Infrastructure.csproj", "src/Modules/Marketplace/Marketplace.Infrastructure/"]
+
+# Copy Module projects — Plugins
+COPY ["src/Modules/Plugins/Plugins.Domain/Plugins.Domain.csproj", "src/Modules/Plugins/Plugins.Domain/"]
+COPY ["src/Modules/Plugins/Plugins.Application/Plugins.Application.csproj", "src/Modules/Plugins/Plugins.Application/"]
+COPY ["src/Modules/Plugins/Plugins.Infrastructure/Plugins.Infrastructure.csproj", "src/Modules/Plugins/Plugins.Infrastructure/"]
+
 
 # Copy Host project
 COPY ["src/Host/API/API.csproj", "src/Host/API/"]
@@ -41,6 +61,7 @@ COPY --from=build /app/publish .
 
 # Environment variables
 ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
 
 ENTRYPOINT ["dotnet", "API.dll"]

@@ -13,16 +13,31 @@ obj/
 packages/
 *.nupkg
 
-# Ignore local development files
+# Ignore local development / generated .env files (keep .env.example)
 .env
 .env.local
+.env.development
+.env.production
+!.env.example
+**/src/Host/API/.env
+**/src/Host/API/.env.*
+!**/src/Host/API/.env.example
 
 # Ignore IDE-specific files
 .idea/
 *.swp
 *.sln.iml
 
-# Ignore appsettings.json
-# appsettings.json
+# Ignore ALL appsettings with real values (keep .example files)
+**/appsettings.json
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.local.json
+**/appsettings.Local.json
+**/appsettings.*.json
+!**/appsettings.example.json
+!**/appsettings.*.example.json
+
+# Other ignores
 *FileHost
 logs/
