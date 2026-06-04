@@ -18,10 +18,12 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
 
     public TContext CreateDbContext(string[] args)
     {
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+
         var configuration = new ConfigurationBuilder()
             .SetBasePath(FindHostDirectory())
             .AddJsonFile("appsettings.json", optional: false)
-            .AddJsonFile("appsettings.Development.json", optional: true)
+            .AddJsonFile($"appsettings.{environment}.json", optional: true)
             .Build();
 
         var databaseOptions = new DatabaseOptions();
