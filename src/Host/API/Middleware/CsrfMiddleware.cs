@@ -97,6 +97,23 @@ public sealed class CsrfMiddleware
             return;
         }
 
+        // Skip requests authenticated via Bearer token (Authorization: Bearer <JWT>).
+        // CSRF attacks exploit the browser's automatic cookie-sending behavior —
+        // an attacker on evil.com can trigger a request to api.scripe.com and the browser
+        // will attach cookies automatically. But the attacker CANNOT read or forge the
+        // Authorization header, so Bearer-authenticated requests are inherently CSRF-proof.
+        //
+        // Additionally, when frontend (app.scripe.org) and backend (onrender.com) are on
+        // different origins, the double-submit cookie pattern cannot work because JavaScript
+        // on one domain cannot read cookies set by another domain via document.cookie.
+        var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
+        if (!string.IsNullOrEmpty(authHeader) &&
+            authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+
         // Skip excluded paths (SignalR, OIDC, SAML, webhooks)
         foreach (var prefix in _options.ExcludedPathPrefixes)
         {

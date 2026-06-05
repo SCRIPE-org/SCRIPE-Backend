@@ -170,6 +170,10 @@ public static class ObservabilityConfiguration
                 }
                 break;
 
+            case "NONE":
+                // Do not register any push trace exporter
+                break;
+
             case "CONSOLE":
             default:
                 builder.AddConsoleExporter();
@@ -193,6 +197,10 @@ public static class ObservabilityConfiguration
                 {
                     builder.AddOtlpExporter();
                 }
+                break;
+
+            case "NONE":
+                // Do not register any push metric exporter (relies solely on Prometheus /metrics scrape endpoint)
                 break;
 
             case "CONSOLE":
