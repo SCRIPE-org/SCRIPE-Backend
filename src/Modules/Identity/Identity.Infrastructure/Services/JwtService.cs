@@ -44,6 +44,7 @@ public sealed class JwtService : IJwtService
     {
         var claims = new List<Claim>
         {
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
             new(ClaimTypes.NameIdentifier, adminId.ToString()),
             new(ClaimTypes.Name, username),
             new("admin", "true"),
@@ -77,6 +78,7 @@ public sealed class JwtService : IJwtService
     {
         var claims = new List<Claim>
         {
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
             new(ClaimTypes.NameIdentifier, userId.ToString()),
             new(ClaimTypes.Name, username),
             new("admin", "false"),

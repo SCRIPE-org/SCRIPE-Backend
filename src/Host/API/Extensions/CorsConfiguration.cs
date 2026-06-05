@@ -61,7 +61,8 @@ public static class CorsConfiguration
                         .AllowAnyMethod()
                         .AllowAnyHeader()
                         .AllowCredentials()
-                        .WithExposedHeaders("X-SignalR-User-Agent")
+                        // P1.11: Expose X-CSRF-Token so cross-origin SPAs can read the signed CSRF token
+                        .WithExposedHeaders("X-SignalR-User-Agent", "X-CSRF-Token")
                         // P1.10: Cache preflight for 1 hour — halves latency for cross-origin requests
                         .SetPreflightMaxAge(TimeSpan.FromHours(1))
             );
@@ -111,7 +112,10 @@ public static class CorsConfiguration
 
                         if (corsSettings.AllowCredentials)
                         {
-                            builder.AllowCredentials();
+                            builder
+                                .AllowCredentials()
+                                // P1.11: Expose X-CSRF-Token so cross-origin SPAs can read the signed CSRF token
+                                .WithExposedHeaders("X-CSRF-Token");
                         }
                     }
                     else
