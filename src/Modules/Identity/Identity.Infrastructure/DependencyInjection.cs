@@ -499,20 +499,23 @@ public static class DependencyInjection
                 }
                 else
                 {
-                    // Production: use symmetric keys for signing and encryption.
-                    // Signing key uses the raw JWT secret bytes (any length is fine for HMAC signing).
-                    var jwtSecretBytes = Encoding.UTF8.GetBytes(
-                        configuration["Jwt:Secret"]
-                            ?? "change-this-to-a-secure-secret-key-min-32-chars"
-                    );
-                    var signingKey = new SymmetricSecurityKey(jwtSecretBytes);
-                    options.AddSigningKey(signingKey);
-
-                    // Encryption key MUST be exactly 256 bits (32 bytes) for AES.
-                    // Derive a fixed-size key from the JWT secret using SHA-256.
-                    var encryptionKeyBytes = System.Security.Cryptography.SHA256.HashData(jwtSecretBytes);
-                    var encryptionKey = new SymmetricSecurityKey(encryptionKeyBytes);
-                    options.AddEncryptionKey(encryptionKey);
+                    // Production: OpenIddict 7.x REQUIRES at least one asymmetric signing key
+                    // for OIDC token operations (ID tokens, authorization codes, etc.).
+                    //
+                    // Strategy for single-instance deployment (Render):
+                    //   - Use ephemeral RSA keys for OpenIddict OIDC tokens
+                    //   - OIDC tokens are short-lived (access: 30min, auth code: 5min)
+                    //   - Key rotation on restart is acceptable (users re-authenticate)
+                    //   - Regular JWT auth uses symmetric HMAC key (configured separately above)
+                    //
+                    // For multi-replica production (Kubernetes, etc.), replace with:
+                    //   options.AddSigningCertificate(certificate)
+                    //   options.AddEncryptionCertificate(certificate)
+                    //
+                    // Security: RSA 2048 = NIST SP 800-57 compliant (~112-bit security)
+                    options
+                        .AddEphemeralSigningKey()      // RSA 2048 — new key per app start
+                        .AddEphemeralEncryptionKey();   // RSA 2048 — new key per app start
                 }
 
                 var aspNetCoreBuilder = options
@@ -576,3 +579,4 @@ public static class DependencyInjection
         return services;
     }
 }
+
