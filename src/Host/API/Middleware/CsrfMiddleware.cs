@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
+using API.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace API.Middleware;
@@ -10,14 +11,21 @@ namespace API.Middleware;
 //
 // Defense layers (in order of execution):
 //
-//   Layer 1 — Sec-Fetch-Site header (modern browser enforcement, ~98% coverage)
-//              Blocks cross-site state-changing requests at the browser metadata level.
-//              Cannot be forged by JavaScript from another origin.
+//   Layer 1 — Sec-Fetch-Metadata + Origin validation (cross-origin SPA aware)
+//              Uses Sec-Fetch-Site + Sec-Fetch-Mode together (per OWASP Fetch Metadata
+//              recommendation). For cross-origin SPA architectures where frontend and
+//              backend are on different domains:
+//                - cross-site + cors mode → ALLOWED (browser did CORS preflight)
+//                - cross-site + navigate mode → BLOCKED (form-based CSRF attack)
+//              Origin header is validated against the CORS whitelist as defense-in-depth.
+//              Reference: https://web.dev/articles/fetch-metadata
 //              Reference: https://w3c.github.io/webappsec-fetch-metadata/
 //
 //   Layer 2 — Bearer token bypass
-//              Bearer tokens (Authorization: Bearer <JWT>) cannot be attached to
-//              cross-origin requests by the browser, making CSRF impossible.
+//              Bearer tokens (Authorization: Bearer <JWT>) are stored in JS memory
+//              and manually attached to requests. An attacker's page cannot read or
+//              attach them cross-origin. This makes Bearer-authenticated requests
+//              inherently CSRF-proof.
 //              Reference: OWASP CSRF Cheat Sheet — "Employing Custom Request Headers"
 //
 //   Layer 3 — HMAC-SHA256 Signed Double-Submit Cookie (OWASP RECOMMENDED)
@@ -64,6 +72,13 @@ public class CsrfOptions
     public TimeSpan CookieMaxAge { get; set; } = TimeSpan.FromHours(12);
 
     /// <summary>
+    /// Trusted origins for cross-origin SPA requests.
+    /// Loaded from Cors:AllowedOrigins configuration.
+    /// Requests from these origins with Sec-Fetch-Mode: cors are allowed through Layer 1.
+    /// </summary>
+    public HashSet<string> TrustedOrigins { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Path prefixes to skip CSRF validation entirely.
     /// These paths use their own CSRF mechanisms (OIDC state param, SAML RelayState, etc.)
     /// or are server-to-server calls that cannot include CSRF headers.
@@ -98,15 +113,23 @@ public class CsrfConfiguration
 /// Enterprise-grade CSRF Protection Middleware.
 ///
 /// Implements OWASP Signed Double-Submit Cookie pattern with four defense layers:
-/// Sec-Fetch-Site validation → Bearer bypass → HMAC token validation → __Host- cookie prefix.
+/// Sec-Fetch-Metadata + Origin validation → Bearer bypass → HMAC token validation → __Host- cookie prefix.
+///
+/// Cross-Origin SPA Architecture Support:
+///   When the frontend (e.g., app.scripe.org) and backend (e.g., scripe-backend.onrender.com)
+///   are on different origins, Sec-Fetch-Site will ALWAYS be "cross-site". This is correct
+///   browser behavior. Layer 1 handles this by checking Sec-Fetch-Mode alongside Sec-Fetch-Site:
+///     - cross-site + cors → the browser performed a CORS preflight check → ALLOWED
+///     - cross-site + navigate → form submission from another site → BLOCKED (actual CSRF)
+///   Additionally, the Origin header is validated against Cors:AllowedOrigins.
 ///
 /// Token lifecycle:
 ///   1. On each response, a new HMAC-signed CSRF token is issued and:
 ///      a) Set as the __Host-XSRF-TOKEN cookie (Secure, Path=/, no Domain)
 ///      b) Included in the X-CSRF-Token response header (for cross-origin SPAs)
 ///   2. On state-changing mutations (POST/PUT/PATCH/DELETE), the middleware:
-///      a) First checks Sec-Fetch-Site — rejects cross-site requests
-///      b) Skips validation for Bearer-authenticated requests
+///      a) Validates Sec-Fetch-Metadata + Origin — blocks navigate-mode cross-site requests
+///      b) Skips further checks for Bearer-authenticated requests
 ///      c) Validates X-CSRF-Token header against a fresh HMAC computed server-side
 /// </summary>
 public sealed class CsrfMiddleware
@@ -163,31 +186,89 @@ public sealed class CsrfMiddleware
             }
         }
 
-        // ── Layer 1: Sec-Fetch-Site (modern browser enforcement) ────────────
-        // Browsers that support Fetch Metadata (Chrome 76+, Firefox 90+, Safari 16.4+,
-        // Edge 79+ — ~98% global coverage as of 2025) send this header automatically.
-        // It cannot be forged by JavaScript from another origin.
+        // ── Layer 1: Sec-Fetch-Metadata + Origin validation ─────────────────
+        // OWASP Fetch Metadata defense-in-depth for modern browsers (~98% coverage).
+        //
+        // For CROSS-ORIGIN SPA architectures (frontend and backend on different domains):
+        //   Sec-Fetch-Site will ALWAYS be "cross-site" — this is correct browser behavior.
+        //   We use Sec-Fetch-Mode to distinguish legitimate API calls from CSRF attacks:
+        //
+        //   | Sec-Fetch-Site | Sec-Fetch-Mode | Scenario                        | Action  |
+        //   |----------------|----------------|---------------------------------|---------|
+        //   | same-origin    | *              | Same-origin request             | ALLOW   |
+        //   | same-site      | *              | Same-site (subdomain) request   | ALLOW   |
+        //   | none           | *              | Direct navigation / bookmark    | ALLOW   |
+        //   | cross-site     | cors           | JS fetch() with CORS preflight  | ALLOW * |
+        //   | cross-site     | navigate       | Form submission from other site | BLOCK   |
+        //   | cross-site     | no-cors        | Simple request without preflight| BLOCK   |
+        //   | cross-site     | websocket      | WebSocket from other site       | BLOCK   |
+        //
+        //   * cross-site + cors is allowed ONLY when the Origin header matches our
+        //     Cors:AllowedOrigins whitelist. The browser already enforced CORS preflight,
+        //     and we double-check Origin server-side.
+        //
+        // Reference: https://web.dev/articles/fetch-metadata
+        // Reference: OWASP — "Using Fetch Metadata" defense
         var secFetchSite = context.Request.Headers["Sec-Fetch-Site"].FirstOrDefault();
         if (!string.IsNullOrEmpty(secFetchSite))
         {
             if (string.Equals(secFetchSite, "cross-site", StringComparison.OrdinalIgnoreCase))
             {
-                _logger.LogWarning(
-                    "CSRF blocked by Sec-Fetch-Site: cross-site for {Method} {Path}",
-                    method, path
-                );
-                await WriteForbiddenAsync(context, "CSRF_SEC_FETCH_BLOCKED",
-                    "Cross-site requests are not allowed.");
-                return;
+                var secFetchMode = context.Request.Headers["Sec-Fetch-Mode"].FirstOrDefault();
+
+                // cross-site + cors = JavaScript fetch() that went through CORS preflight.
+                // The browser already validated the origin against our CORS policy.
+                // We additionally verify the Origin header against our whitelist.
+                if (string.Equals(secFetchMode, "cors", StringComparison.OrdinalIgnoreCase))
+                {
+                    var origin = context.Request.Headers.Origin.FirstOrDefault();
+
+                    if (!string.IsNullOrEmpty(origin) && IsOriginTrusted(origin))
+                    {
+                        // Trusted origin + CORS mode → legitimate cross-origin SPA request.
+                        // Fall through to Layer 2/3 for additional validation.
+                        _logger.LogDebug(
+                            "CSRF Layer 1: Allowed cross-site CORS request from trusted origin {Origin} for {Method} {Path}",
+                            origin, method, path
+                        );
+                    }
+                    else
+                    {
+                        // cross-site + cors but from an UNTRUSTED origin.
+                        // CORS policy would block this anyway, but we fail early with a clear message.
+                        _logger.LogWarning(
+                            "CSRF blocked: cross-site CORS request from untrusted origin {Origin} for {Method} {Path}",
+                            context.Request.Headers.Origin.FirstOrDefault() ?? "(none)", method, path
+                        );
+                        await WriteForbiddenAsync(context, "CSRF_UNTRUSTED_ORIGIN",
+                            "Request origin is not in the trusted origins list.");
+                        return;
+                    }
+                }
+                else
+                {
+                    // cross-site + navigate/no-cors/websocket = potential CSRF attack.
+                    // - navigate: HTML form submission from another site (classic CSRF vector)
+                    // - no-cors: Simple request that bypasses CORS preflight (<img>, <form>)
+                    // - websocket: WebSocket connection from another site
+                    _logger.LogWarning(
+                        "CSRF blocked by Sec-Fetch-Metadata: cross-site + {Mode} for {Method} {Path}",
+                        secFetchMode ?? "(none)", method, path
+                    );
+                    await WriteForbiddenAsync(context, "CSRF_CROSS_SITE_BLOCKED",
+                        "Cross-site non-CORS requests are not allowed.");
+                    return;
+                }
             }
             // same-origin, same-site, none → allowed (fall through to next layers)
         }
-        // If Sec-Fetch-Site is absent → legacy browser or direct API call.
-        // Fall through to the HMAC token validation (Layer 3).
+        // If Sec-Fetch-Site is absent → legacy browser or direct API call (e.g., Postman, curl).
+        // Fall through to Layer 2/3 for authentication-based validation.
 
         // ── Layer 2: Bearer token bypass ────────────────────────────────────
         // Requests with Authorization: Bearer <JWT> are inherently CSRF-proof.
-        // The browser cannot attach this header to cross-origin requests.
+        // The browser stores JWT in JavaScript memory (not cookies), so a CSRF
+        // attacker's page cannot read or attach it to cross-origin requests.
         // Reference: OWASP CSRF Cheat Sheet — "Employing Custom Request Headers"
         var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
         if (!string.IsNullOrEmpty(authHeader)
@@ -198,7 +279,9 @@ public sealed class CsrfMiddleware
         }
 
         // ── Layer 2.5: Unauthenticated requests bypass ─────────────────────
-        // If the request is not authenticated, there is no session to exploit.
+        // If the request is not authenticated (no session cookie, no Bearer token),
+        // there is no authenticated session for an attacker to exploit via CSRF.
+        // Login endpoints are unauthenticated — they establish a session, not exploit one.
         if (context.User.Identity?.IsAuthenticated != true)
         {
             await _next(context);
@@ -239,6 +322,45 @@ public sealed class CsrfMiddleware
         }
 
         await _next(context);
+    }
+
+    // ── Origin Validation ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Checks if the given origin is in the Cors:AllowedOrigins whitelist.
+    /// Supports exact matches and wildcard patterns (e.g., https://*.app.scripe.org).
+    /// This mirrors the logic in CorsConfiguration.cs for consistency.
+    /// </summary>
+    private bool IsOriginTrusted(string origin)
+    {
+        if (_options.TrustedOrigins.Count == 0)
+            return false;
+
+        // Check exact match first (fast path via HashSet)
+        if (_options.TrustedOrigins.Contains(origin))
+            return true;
+
+        // Check wildcard patterns (e.g., "https://*.app.scripe.org")
+        foreach (var trusted in _options.TrustedOrigins)
+        {
+            if (trusted.Contains('*'))
+            {
+                var parts = trusted.Split('*');
+                if (parts.Length == 2)
+                {
+                    var prefix = parts[0]; // e.g., "https://"
+                    var suffix = parts[1]; // e.g., ".app.scripe.org"
+                    if (origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                        && origin.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+                        && origin.Length > prefix.Length + suffix.Length)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     // ── Token Issuance ──────────────────────────────────────────────────────
@@ -390,27 +512,51 @@ public static class CsrfMiddlewareExtensions
 {
     /// <summary>
     /// S0.15: Registers enterprise-grade CSRF protection middleware.
-    /// Implements OWASP Signed Double-Submit Cookie + Sec-Fetch-Site + __Host- prefix.
+    /// Implements OWASP Signed Double-Submit Cookie + Sec-Fetch-Metadata + Origin validation + __Host- prefix.
     ///
     /// Must be placed AFTER UseAuthentication and BEFORE UseAuthorization.
     /// Requires 'Csrf:Secret' configuration key (min 32 chars, cryptographically random).
+    /// Reads 'Cors:AllowedOrigins' to build the trusted origins whitelist for Layer 1.
     /// </summary>
     public static IApplicationBuilder UseCsrfProtection(
         this IApplicationBuilder app,
         Action<CsrfOptions>? configure = null
     )
     {
-        // Resolve HMAC secret from DI configuration
+        // Resolve configuration from DI
         var config = app.ApplicationServices.GetRequiredService<IConfiguration>();
+
+        // Resolve HMAC secret
         var csrfConfig = config.GetSection(CsrfConfiguration.SectionName).Get<CsrfConfiguration>()
                          ?? new CsrfConfiguration();
+
+        // Resolve trusted origins from CORS configuration (Cors:AllowedOrigins)
+        var corsSettings = config.GetSection("Cors").Get<CorsSettings>();
+        var trustedOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (corsSettings?.AllowedOrigins?.Length > 0)
+        {
+            foreach (var origin in corsSettings.AllowedOrigins)
+            {
+                if (!string.IsNullOrWhiteSpace(origin))
+                    trustedOrigins.Add(origin);
+            }
+        }
 
         var options = new CsrfOptions
         {
             HmacSecret = csrfConfig.Secret,
+            TrustedOrigins = trustedOrigins,
         };
 
         configure?.Invoke(options);
+
+        var logger = app.ApplicationServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("CsrfMiddleware");
+        logger.LogInformation(
+            "CSRF middleware initialized with {Count} trusted origins: {Origins}",
+            trustedOrigins.Count,
+            string.Join(", ", trustedOrigins)
+        );
 
         return app.UseMiddleware<CsrfMiddleware>(options);
     }
