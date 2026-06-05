@@ -1,9 +1,11 @@
 using System.Text.RegularExpressions;
 using AstraFlow.Mediator;
+using Core.Application.Settings;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -18,6 +20,7 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IConfiguration _configuration;
     private readonly ILogger<CheckSubdomainAvailabilityQueryHandler> _logger;
+    private readonly string _platformDomain;
 
     // Default reserved subdomains (overridable via config)
     private static readonly HashSet<string> DefaultReservedSubdomains = new(StringComparer.OrdinalIgnoreCase)
@@ -36,12 +39,14 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
         ITenantDomainRepository tenantDomainRepository,
         ITenantRepository tenantRepository,
         IConfiguration configuration,
-        ILogger<CheckSubdomainAvailabilityQueryHandler> logger)
+        ILogger<CheckSubdomainAvailabilityQueryHandler> logger,
+        IOptions<TenancySettings> tenancySettings)
     {
         _tenantDomainRepository = tenantDomainRepository;
         _tenantRepository = tenantRepository;
         _configuration = configuration;
         _logger = logger;
+        _platformDomain = tenancySettings.Value.PlatformDomain;
     }
 
     public async Task<SubdomainCheckResult> Handle(
@@ -72,7 +77,7 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
 
         // 3. Check existing tenant domains
         var domainExists = await _tenantDomainRepository.DomainExistsAsync(
-            $"{subdomain}.scripe.app", ct: ct);
+            $"{subdomain}.{_platformDomain}", ct: ct);
 
         if (domainExists)
         {
@@ -125,7 +130,7 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
             if (candidate.Length > 30) continue;
 
             var domainExists = await _tenantDomainRepository.DomainExistsAsync(
-                $"{candidate}.scripe.app", ct: ct);
+                $"{candidate}.{_platformDomain}", ct: ct);
             var tenantExists = await _tenantRepository.CodeExistsAsync(candidate, ct: ct);
             var reserved = GetReservedSubdomains().Contains(candidate);
 
