@@ -193,7 +193,14 @@ public static class MiddlewarePipeline
         app.MapControllers();
 
         // OpenTelemetry: Prometheus scrape endpoint (Grafana/Prometheus pulls metrics from here)
-        app.MapPrometheusScrapingEndpoint("/metrics");
+        // Only map when metrics are enabled — MeterProvider is not registered otherwise
+        var observabilityOptions = configuration
+            .GetSection(ObservabilityOptions.SectionName)
+            .Get<ObservabilityOptions>() ?? new ObservabilityOptions();
+        if (observabilityOptions.EnableMetrics)
+        {
+            app.MapPrometheusScrapingEndpoint("/metrics");
+        }
 
         // SignalR Hubs (after auth middleware so JWT tokens are validated)
         app.MapSignalRHubs();
