@@ -55,11 +55,7 @@ public class QrLoginController : ControllerBase
         return Ok(result.Value);
     }
 
-    /// <summary>
-    /// Poll the status of a QR login session.
-    /// Returns tokens when status transitions to "approved" (single-use delivery).
-    /// </summary>
-    [HttpGet("session/{sessionId}")]
+    [HttpGet("session/{sessionId}/status")]
     [AllowAnonymous]
     [EnableRateLimiting("qr-poll")]
     [ProducesResponseType(typeof(QrSessionStatusResponse), StatusCodes.Status200OK)]
@@ -72,10 +68,14 @@ public class QrLoginController : ControllerBase
             new CheckQrSessionStatusQuery(sessionId),
             ct);
 
-        if (result == null)
-            return NotFound();
+        if (!result.IsSuccess)
+        {
+            if (result.Error.Type == ErrorType.NotFound)
+                return NotFound(new { error = result.Error.Message });
+            return BadRequest(new { error = result.Error.Message });
+        }
 
-        return Ok(result);
+        return Ok(result.Value);
     }
 
     /// <summary>

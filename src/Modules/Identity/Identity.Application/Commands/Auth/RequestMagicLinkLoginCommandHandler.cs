@@ -35,6 +35,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ITenantUrlResolver _tenantUrlResolver;
     private readonly ILogger<RequestMagicLinkLoginCommandHandler> _logger;
 
     private static readonly TimeSpan TokenTtl = TimeSpan.FromMinutes(10);
@@ -44,12 +45,14 @@ public sealed class RequestMagicLinkLoginCommandHandler
         IEmailSender emailSender,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
+        ITenantUrlResolver tenantUrlResolver,
         ILogger<RequestMagicLinkLoginCommandHandler> logger)
     {
         _adminRepository = adminRepository;
         _emailSender = emailSender;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _tenantUrlResolver = tenantUrlResolver;
         _logger = logger;
     }
 
@@ -124,6 +127,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
         // The email uses the first active admin's display name for personalization.
         var displayAdmin = activeAdmins[0];
         var workspaceCount = activeAdmins.Count;
+        var magicLinkUrl = _tenantUrlResolver.GetPlatformUrl($"magic-link?token={rawToken}");
 
         try
         {
@@ -133,6 +137,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
                 new Dictionary<string, string>
                 {
                     { "Token", rawToken },
+                    { "MagicLinkUrl", magicLinkUrl },
                     { "UserName", displayAdmin.FirstName ?? displayAdmin.Username },
                     { "ExpiryMinutes", TokenTtl.TotalMinutes.ToString("0") },
                     // Passed so email template can say "Sign in to your N workspace(s)" if multi
