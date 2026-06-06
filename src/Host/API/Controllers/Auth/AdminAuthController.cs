@@ -54,7 +54,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new { error = result.Error.Message });
+            : Unauthorized(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -77,7 +77,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new { error = result.Error.Message });
+            : Unauthorized(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -116,10 +116,8 @@ public class AdminAuthController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(
-                    new { error = result.Error.Message }
-                ),
-                _ => NotFound(new { error = result.Error.Message }),
+                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(ErrorResponse.FromError(result.Error)),
+                _ => NotFound(ErrorResponse.FromError(result.Error)),
             };
         }
 
@@ -148,7 +146,7 @@ public class AdminAuthController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -175,7 +173,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { imageUrl = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -193,7 +191,7 @@ public class AdminAuthController : ControllerBase
         var command = new RemoveAdminAvatarCommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -230,7 +228,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -248,7 +246,7 @@ public class AdminAuthController : ControllerBase
         var command = new RevokeSessionCommand(id, tokenId);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
+        return result.IsSuccess ? NoContent() : NotFound(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -268,7 +266,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { revokedCount = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     #endregion
@@ -293,7 +291,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -314,7 +312,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "2FA enabled successfully" })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -333,7 +331,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : Unauthorized(new { error = result.Error.Message });
+            : Unauthorized(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -354,7 +352,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { message = "2FA disabled successfully" })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -375,7 +373,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(new { backupCodes = result.Value })
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     #endregion
@@ -403,7 +401,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     #endregion
@@ -429,7 +427,7 @@ public class AdminAuthController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
-            : BadRequest(new { error = result.Error.Message });
+            : BadRequest(ErrorResponse.FromError(result.Error));
     }
 
     /// <summary>
@@ -454,10 +452,8 @@ public class AdminAuthController : ControllerBase
         {
             return result.Error.Type switch
             {
-                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(
-                    new { error = result.Error.Message }
-                ),
-                _ => BadRequest(new { error = result.Error.Message }),
+                Core.Application.Common.ErrorType.Unauthorized => Unauthorized(ErrorResponse.FromError(result.Error)),
+                _ => BadRequest(ErrorResponse.FromError(result.Error)),
             };
         }
 
