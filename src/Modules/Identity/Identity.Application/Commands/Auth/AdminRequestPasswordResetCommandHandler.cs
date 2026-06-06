@@ -6,17 +6,21 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Sends a password reset OTP email to an Admin account.
+/// Sends password reset instructions to an Admin account.
+/// Supports two delivery methods:
+///   - "otp"        → 6-digit OTP code sent by email (default)
+///   - "magic-link" → Passwordless link sent by email
+///
 /// Unlike RequestPasswordResetCommandHandler, this targets the Admins table —
 /// admins are separate entities from users.
 ///
 /// When TenantId is provided (encrypted), the admin lookup is scoped to that tenant only.
-/// This prevents the platform super admin from getting a reset email intended for a tenant admin
-/// who shares the same email address.
+/// Anti-enumeration: always returns success regardless of whether admin exists.
 /// </summary>
 public sealed class AdminRequestPasswordResetCommandHandler
     : IRequestHandler<AdminRequestPasswordResetCommand, Result<OtpSendResponse>>
@@ -25,18 +29,21 @@ public sealed class AdminRequestPasswordResetCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IConfiguration _configuration;
 
     public AdminRequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
         IAdminRepository adminRepository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IConfiguration configuration
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
+        _configuration = configuration;
     }
 
     public async Task<Result<OtpSendResponse>> Handle(
@@ -57,7 +64,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
         var admin = await _adminRepository.GetByEmailAsync(request.Email, tenantId, ct);
         if (admin is null)
         {
-            // Return success to prevent email enumeration attacks
+            // Anti-enumeration: always return "sent" even if no account found
             return new OtpSendResponse(true, null, null);
         }
 
@@ -68,27 +75,62 @@ public sealed class AdminRequestPasswordResetCommandHandler
             return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
         }
 
-        // Generate OTP — admin.Id is the entity ID
-        var code = await _otpService.GenerateOtpAsync(
-            admin.Id,
-            null,
-            request.Email,
-            null,
-            OtpPurpose.PasswordReset,
-            ct
-        );
+        var method = request.Method?.ToLowerInvariant() ?? "otp";
 
-        // Send email with reset code
-        await _emailSender.SendTemplatedEmailAsync(
-            request.Email,
-            "PasswordReset",
-            new Dictionary<string, string>
-            {
-                { "Code", code },
-                { "UserName", admin.FirstName ?? admin.Username },
-            },
-            ct
-        );
+        if (method == "magic-link")
+        {
+            // Generate a single-use OTP as the "token" embedded in the magic link.
+            // The link format: /reset-password?otp=CODE&email=EMAIL
+            var code = await _otpService.GenerateOtpAsync(
+                admin.Id,
+                null,
+                request.Email,
+                null,
+                OtpPurpose.PasswordReset,
+                ct
+            );
+
+            // Build reset link
+            var baseUrl = _configuration["App:FrontendUrl"]?.TrimEnd('/') ?? "https://app.scripe.org";
+            var encodedEmail = Uri.EscapeDataString(request.Email);
+            var resetLink = $"{baseUrl}/reset-password?otp={code}&email={encodedEmail}";
+
+            // Send magic link email
+            await _emailSender.SendTemplatedEmailAsync(
+                request.Email,
+                "PasswordResetMagicLink",
+                new Dictionary<string, string>
+                {
+                    { "ResetLink", resetLink },
+                    { "UserName", admin.FirstName ?? admin.Username },
+                    { "ExpiresInMinutes", "15" },
+                },
+                ct
+            );
+        }
+        else
+        {
+            // Default: OTP code
+            var code = await _otpService.GenerateOtpAsync(
+                admin.Id,
+                null,
+                request.Email,
+                null,
+                OtpPurpose.PasswordReset,
+                ct
+            );
+
+            await _emailSender.SendTemplatedEmailAsync(
+                request.Email,
+                "PasswordReset",
+                new Dictionary<string, string>
+                {
+                    { "Code", code },
+                    { "UserName", admin.FirstName ?? admin.Username },
+                },
+                ct
+            );
+        }
 
         return new OtpSendResponse(true, null, null);
     }

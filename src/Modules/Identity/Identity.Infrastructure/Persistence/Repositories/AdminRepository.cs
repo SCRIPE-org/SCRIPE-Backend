@@ -638,6 +638,30 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     }
 
     /// <summary>
+    /// Returns ALL admin records that share the given magic-link token hash and
+    /// have not yet expired. Used by the verify handler for multi-workspace support:
+    /// one token is stored on every admin record for the email, so we retrieve all
+    /// of them and either issue JWT directly (1 result) or show workspace picker (N).
+    /// Includes Tenant + Settings navigation for workspace picker cards.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> GetAllByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
+            .Where(a =>
+                !a.IsDeleted &&
+                a.MagicLinkTokenHash == tokenHash &&
+                a.MagicLinkTokenExpiry != null &&
+                a.MagicLinkTokenExpiry > now)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);
+    }
+
+        /// <summary>
     /// Finds ALL admin accounts for a given email across ALL tenants.
     /// Used by the workspace discovery flow to show users which organizations they belong to.
     /// Returns only active, non-deleted admins (including non-activated ones — shown as "setup pending").
@@ -722,6 +746,35 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 ar.Role.NameEn,
                 ar.ExpiresAt!.Value,
                 ar.Tenant != null ? ar.Tenant.Name : null))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Find ALL admin records matching an identifier (email, username, or phone)
+    /// across ALL tenants. Used for phone OTP and other passwordless sign-in flows
+    /// when no tenantId is specified, to discover which workspaces the identifier belongs to.
+    /// Returns active, non-deleted admins (including non-activated ones shown as "setup pending").
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> FindByIdentifierAcrossTenantsAsync(
+        string identifier,
+        CancellationToken ct = default)
+    {
+        var normalized = identifier.Trim().ToLowerInvariant();
+        return await AsQueryable()
+            .IgnoreQueryFilters()          // Bypass TenantId global filter
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
+            .Where(a =>
+                !a.IsDeleted &&
+                a.IsActive &&
+                (
+                    a.Email.ToLower() == normalized ||
+                    a.Username.ToLower() == normalized ||
+                    (a.PhoneNumber != null && a.PhoneNumber == identifier.Trim())
+                ))
+            .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admin first
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .AsNoTracking()
             .ToListAsync(ct);
     }
 }

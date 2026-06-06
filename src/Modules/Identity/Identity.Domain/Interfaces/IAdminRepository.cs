@@ -230,4 +230,22 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Returns null if not found, expired, or already consumed.
     /// </summary>
     Task<Admin?> GetByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get ALL admins that share the same magic-link token hash.
+    /// Used for multi-workspace magic-link: one token is stored on every admin record
+    /// for the email. Returns all non-expired records so the verify handler can decide
+    /// whether to issue JWT directly (single) or show workspace picker (multiple).
+    /// Includes Tenant and Settings navigation properties.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> GetAllByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default);
+
+    /// <summary>
+    /// Find all admin records matching an identifier (email, username, or phone)
+    /// across ALL tenants. Used by phone OTP and other passwordless flows to discover
+    /// workspaces when no tenantId is specified in the request.
+    /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
+    /// Includes Tenant and Tenant.Settings navigation for workspace picker display.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> FindByIdentifierAcrossTenantsAsync(string identifier, CancellationToken ct = default);
 }
