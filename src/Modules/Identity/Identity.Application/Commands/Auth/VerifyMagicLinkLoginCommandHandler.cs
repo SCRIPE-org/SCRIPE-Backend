@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using AdminEntity = Identity.Domain.Entities.Admin;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using AstraFlow.Mapper;
@@ -13,14 +14,24 @@ using System.Text;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Verifies a magic-link login token and issues a full JWT session.
+/// Verifies a magic-link login token and issues a full JWT session (or returns
+/// a workspace picker when the email belongs to multiple workspaces).
 ///
 /// Security invariants:
 ///   - Token compared via SHA256 hash (SHA256 is preimage-resistant).
-///   - Single-use: token hash is cleared immediately on successful verification.
+///   - Single-use: token hash is cleared immediately on ALL admin records on success.
 ///   - Expired tokens rejected regardless of hash match.
 ///   - All failure paths return the same generic error (enumeration-safe).
 ///   - All account-health checks are identical to password login — no weaker path.
+///
+/// Multi-workspace flow:
+///   1. GetAllByMagicLinkTokenHashAsync returns ALL admin records with this hash.
+///   2. If 1 valid admin → issue JWT directly (existing single-workspace behaviour).
+///   3. If multiple valid admins → return RequiresWorkspaceSelection + workspace list.
+///      Frontend shows workspace picker; user selects one and calls
+///      POST /auth/magic-link/select-workspace with the token + chosen tenantId.
+///   4. The "select-workspace" endpoint re-validates the token (still valid)
+///      and issues JWT for the selected workspace only.
 /// </summary>
 public sealed class VerifyMagicLinkLoginCommandHandler
     : IRequestHandler<VerifyMagicLinkLoginCommand, Result<TokenResponse>>
@@ -68,7 +79,7 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         var tokenHash = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(request.Token)));
 
-        // Resolve tenantId if provided (encrypted)
+        // Resolve tenantId if provided — frontend passes this when user picks a workspace
         Guid? tenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
@@ -76,34 +87,129 @@ public sealed class VerifyMagicLinkLoginCommandHandler
             if (tenantId == Guid.Empty) tenantId = null;
         }
 
-        // Look up admin by magic-link hash
-        var admin = await _adminRepository.GetByMagicLinkTokenHashAsync(tokenHash, ct);
+        // ── Tenant-scoped login (from a tenant login page) ────────────────────────
+        // When tenantId is specified, validate only that specific workspace.
+        // This is the "select-workspace" second-step call OR a tenant-domain magic link.
+        if (tenantId.HasValue)
+        {
+            return await VerifyForSingleTenantAsync(tokenHash, tenantId.Value, request, ct);
+        }
 
-        // Validate: existence, TTL, tenant scope
-        if (admin is null
-            || admin.MagicLinkTokenExpiry is null
-            || admin.MagicLinkTokenExpiry < DateTime.UtcNow
-            || (tenantId.HasValue && admin.TenantId != tenantId))
+        // ── Platform login: multi-workspace discovery ──────────────────────────────
+        // Retrieve ALL admin records sharing this token hash (non-expired).
+        var allAdmins = await _adminRepository.GetAllByMagicLinkTokenHashAsync(tokenHash, ct);
+
+        if (allAdmins.Count == 0)
         {
             return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.magicLink.invalidOrExpired"]);
         }
 
-        // Account health checks — same gates as password login (no weaker path)
+        // Filter to healthy accounts (active + activated + tenant not suspended)
+        var validAdmins = allAdmins
+            .Where(a => a.IsActive && a.IsAccountActivated && a.Tenant?.IsSuspended != true)
+            .ToList();
+
+        if (validAdmins.Count == 0)
+        {
+            // Token found but no account is in a usable state
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
+        // ── Single valid workspace → authenticate directly ─────────────────────────
+        if (validAdmins.Count == 1)
+        {
+            return await AuthenticateAdminAsync(validAdmins[0], allAdmins, request, ct);
+        }
+
+        // ── Multiple valid workspaces → return workspace picker ───────────────────
+        // Token stays valid — frontend will call verify again with a chosen tenantId.
+        // We do NOT consume the token here; it's consumed on the second call.
+        var workspaces = validAdmins.Select(a =>
+        {
+            var isDisabled = false;
+            string? disabledReason = null;
+            if (!a.IsActive)
+            {
+                isDisabled = true;
+                disabledReason = _l["auth.accountDeactivated"];
+            }
+            else if (a.Tenant?.IsSuspended == true)
+            {
+                isDisabled = true;
+                disabledReason = _l["auth.tenantSuspended"];
+            }
+
+            return new WorkspaceChoiceDto(
+                TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
+                TenantCode: a.Tenant?.Code ?? "",
+                TenantName: a.Tenant?.Name ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
+                LogoUrl: a.Tenant?.Settings?.LogoUrl,
+                IsPlatformAdmin: a.TenantId == null,
+                IsActivated: a.IsAccountActivated,
+                IsDisabled: isDisabled,
+                DisabledReason: disabledReason,
+                IsPasswordVerified: true  // Magic link = credentials already verified
+            );
+        }).ToList();
+
+        return new TokenResponse(
+            AccessToken: null!,
+            RefreshToken: null!,
+            ExpiresAt: DateTime.MinValue,
+            RequiresWorkspaceSelection: true,
+            AvailableWorkspaces: workspaces
+        );
+    }
+
+    // ── Tenant-scoped verify (second step or tenant-domain flow) ─────────────────
+    private async Task<Result<TokenResponse>> VerifyForSingleTenantAsync(
+        string tokenHash,
+        Guid tenantId,
+        VerifyMagicLinkLoginCommand request,
+        CancellationToken ct)
+    {
+        // Find the specific admin for this tenant with this token
+        var admin = await _adminRepository.GetByMagicLinkTokenHashAsync(tokenHash, ct);
+
+        if (admin is null
+            || admin.MagicLinkTokenExpiry is null
+            || admin.MagicLinkTokenExpiry < DateTime.UtcNow
+            || admin.TenantId != tenantId)
+        {
+            return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.magicLink.invalidOrExpired"]);
+        }
+
         if (!admin.IsActive || !admin.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
         if (admin.Tenant?.IsSuspended == true)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
 
-        // Consume the token immediately (single-use)
-        admin.MagicLinkTokenHash = null;
-        admin.MagicLinkTokenExpiry = null;
+        // Consume token on this one admin only — other workspaces retain their token
+        // (in case user picks a different workspace from the picker later)
+        return await AuthenticateAdminAsync(admin, [admin], request, ct);
+    }
+
+    // ── Shared authentication logic ───────────────────────────────────────────────
+    private async Task<Result<TokenResponse>> AuthenticateAdminAsync(
+        AdminEntity admin,
+        IReadOnlyList<AdminEntity> allAdminsToConsume,
+        VerifyMagicLinkLoginCommand request,
+        CancellationToken ct)
+    {
+        // Consume the token immediately (single-use) on ALL records sharing this hash
+        // to prevent replay attacks across workspaces.
+        foreach (var a in allAdminsToConsume)
+        {
+            a.MagicLinkTokenHash = null;
+            a.MagicLinkTokenExpiry = null;
+        }
+
         admin.LastLoginAt = DateTime.UtcNow;
         admin.FailedLoginAttempts = 0;
         admin.LockoutEnd = null;
 
-        // Issue JWT (same token generation as password login — no 2FA skip by design;
-        // if 2FA is required, the admin should use password login until WebAuthn ships)
+        // Issue JWT
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));

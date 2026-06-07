@@ -93,7 +93,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
         await _unitOfWork.SaveChangesAsync(ct);
 
         // === BUILD SETUP URL (subdomain-aware: production vs dev) ===
-        // Production: https://acme.scripe.com/setup-account?token=...
+        // Production: https://acme.scripe.org/setup-account?token=...
         // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
         var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
         string accountSetupUrl;

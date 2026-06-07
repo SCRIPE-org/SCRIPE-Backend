@@ -43,6 +43,18 @@ public interface IOtpService
     );
 
     /// <summary>
+    /// Check if an OTP code is valid WITHOUT consuming/invalidating it.
+    /// Used for intermediate steps like workspace selection where the OTP
+    /// must remain valid until the final reset step.
+    /// </summary>
+    Task<OtpVerificationResult> PeekOtpAsync(
+        string email,
+        string code,
+        OtpPurpose purpose,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
     /// Check if user can request a new OTP (respects resend limits).
     /// </summary>
     /// <param name="email">Email address.</param>

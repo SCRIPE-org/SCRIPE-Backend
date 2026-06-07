@@ -5,11 +5,11 @@ namespace Core.Application.Settings;
 /// Bound from appsettings.json "Tenancy" section.
 ///
 /// PlatformDomain: The base domain for auto-generated tenant subdomains.
-///   - e.g. "scripe.com" → tenants get "{code}.scripe.com"
-///   - e.g. "scripe.com"  → tenants get "{code}.scripe.com"
+///   - e.g. "scripe.org" → tenants get "{code}.scripe.org"
+///   - e.g. "scripe.org"  → tenants get "{code}.scripe.org"
 ///
 /// CnameTarget: Where custom domains should point their CNAME record.
-///   - e.g. "app.scripe.com" — this is shown in the DNS instructions UI.
+///   - e.g. "app.scripe.org" — this is shown in the DNS instructions UI.
 /// </summary>
 public sealed class TenancySettings
 {
@@ -17,17 +17,17 @@ public sealed class TenancySettings
 
     /// <summary>
     /// Base domain for auto-generated tenant subdomains.
-    /// Default: "scripe.com" → tenants get "{code}.scripe.com".
-    /// Change this per deployment (e.g. "scripe.com", "myplatform.dev").
+    /// Default: "scripe.org" → tenants get "{code}.scripe.org".
+    /// Change this per deployment (e.g. "scripe.org", "myplatform.dev").
     /// </summary>
-    public string PlatformDomain { get; init; } = "scripe.com";
+    public string PlatformDomain { get; init; } = "scripe.org";
 
     /// <summary>
     /// CNAME target that custom domains should point to.
     /// Shown in the DNS instructions UI.
-    /// Default: "app.scripe.com".
+    /// Default: "app.scripe.org".
     /// </summary>
-    public string CnameTarget { get; init; } = "app.scripe.com";
+    public string CnameTarget { get; init; } = "app.scripe.org";
 
     /// <summary>
     /// DNS TXT record hostname prefix for domain verification.
@@ -38,10 +38,10 @@ public sealed class TenancySettings
 
     /// <summary>
     /// Prefix for verification tokens.
-    /// e.g. "nxr_" → token: nxr_abc123...
+    /// e.g. "scr_" → token: scr_abc123...
     /// Change when rebranding (e.g. "myapp_").
     /// </summary>
-    public string TokenPrefix { get; init; } = "nxr_";
+    public string TokenPrefix { get; init; } = "scr_";
 
     /// <summary>
     /// Frontend base URL used for building account setup links,

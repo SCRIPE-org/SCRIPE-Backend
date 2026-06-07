@@ -108,6 +108,45 @@ public sealed class OtpService : IOtpService
         return new OtpVerificationResult(true);
     }
 
+    /// <summary>
+    /// Checks OTP validity WITHOUT consuming/invalidating it.
+    /// Used for intermediate multi-step flows (e.g., verify → workspace picker → reset).
+    /// </summary>
+    public async Task<OtpVerificationResult> PeekOtpAsync(
+        string email,
+        string code,
+        OtpPurpose purpose,
+        CancellationToken ct = default
+    )
+    {
+        var otp = await _otpRepository.GetLatestValidAsync(email, (int)purpose, ct);
+
+        if (otp is null)
+            return new OtpVerificationResult(false, "No valid verification code found");
+
+        if (otp.IsUsed)
+            return new OtpVerificationResult(false, "Verification code has already been used");
+
+        if (otp.ExpiresAt < DateTime.UtcNow)
+            return new OtpVerificationResult(false, "Verification code has expired");
+
+        if (otp.Attempts >= otp.MaxAttempts)
+            return new OtpVerificationResult(false, "Maximum verification attempts exceeded", 0);
+
+        // Increment attempts without invalidating (just checking)
+        otp.Attempts++;
+        if (otp.Code != code)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            var remaining = otp.MaxAttempts - otp.Attempts;
+            return new OtpVerificationResult(false, "Invalid verification code", remaining);
+        }
+
+        // Valid — do NOT call otp.Invalidate() — that happens in the final reset step
+        await _unitOfWork.SaveChangesAsync(ct);
+        return new OtpVerificationResult(true);
+    }
+
     public async Task<OtpSendCheckResult> CanSendOtpAsync(
         string email,
         OtpPurpose purpose,

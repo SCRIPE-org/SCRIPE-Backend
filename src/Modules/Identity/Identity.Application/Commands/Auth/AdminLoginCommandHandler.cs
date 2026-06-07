@@ -187,13 +187,17 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         }
 
         // ── CASE B-EMAIL: Cross-tenant discovery ─────────────────────────────────
-        // Discover ALL admin records (platform + all tenants) that match this email.
-        // This is the path for multi-workspace users: same email, multiple orgs.
+        // Load ALL admin records for this email across ALL tenants (platform + all tenants).
+        // This includes admins where the password is wrong — the hybrid picker shows them
+        // all, with different visual states based on IsPasswordVerified + IsLocked.
         sw.Start();
-        var allMatches = await _adminRepository.GetAllByEmailForLoginDiscoveryAsync(request.Identifier, ct);
+        // CRITICAL: Use the tracked version (no AsNoTracking) so that mutations below
+        // (FailedLoginAttempts++, LockoutEnd) are persisted by SaveChangesAsync.
+        // FindByEmailAcrossTenantsAsync uses AsNoTracking (read-only use only).
+        var allAdmins = await _adminRepository.GetAllByEmailForLoginDiscoveryAsync(request.Identifier, ct);
         sw.Stop();
 
-        if (allMatches.Count == 0)
+        if (allAdmins.Count == 0)
         {
             await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
                 "No admin found for this email", ct);
@@ -201,44 +205,38 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         }
 
         // ── Validate password against ALL matches ────────────────────────────────
-        // Different workspaces may have different passwords (independent accounts).
-        // We must:
-        //   • Increment FailedLoginAttempts on records where password is wrong
-        //   • Reset FailedLoginAttempts on records where password is correct
-        //   • Only include workspaces where the password matched in the picker
-        //
-        // Lockout is applied consistently across ALL workspaces to prevent probing.
+        // Each workspace is evaluated independently:
+        //   • Locked admins   → IsLocked = true, LockedUntil = lockout expiry
+        //   • Wrong password  → IsPasswordVerified = false (still shown, can unlock inline)
+        //   • Right password  → IsPasswordVerified = true
+        //   • Suspended/deactivated → IsDisabled = true (shown but non-clickable)
+        // Failed attempts incremented only on wrong-password workspaces.
+        // We always save lockout/attempt updates to prevent probing.
 
-        var validAdmins = new List<AdminEntity>();
-        var allLocked = true;
-        AdminEntity? firstLockedAdmin = null;
-        var anyFailedAttempt = false;
+        var workspaceResults = new List<(AdminEntity Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
+        var anyChanges = false;
 
-        foreach (var candidate in allMatches)
+        foreach (var candidate in allAdmins)
         {
             // ── Lockout check ────────────────────────────────────────────────────
             if (candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow)
             {
-                firstLockedAdmin ??= candidate;
-                // This account is locked — skip password check, do NOT include in picker
+                workspaceResults.Add((candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd));
                 continue;
             }
-
-            allLocked = false;
 
             // ── Password check ───────────────────────────────────────────────────
             var pwdValid = _passwordHasher.Verify(request.Password, candidate.PasswordHash);
             if (pwdValid)
             {
-                // Password matched — reset failed attempts for this account
                 candidate.FailedLoginAttempts = 0;
                 candidate.LockoutEnd = null;
-                validAdmins.Add(candidate);
+                anyChanges = true;
+                workspaceResults.Add((candidate, PwdVerified: true, IsLocked: false, null));
             }
             else
             {
-                // Password wrong — increment counter, apply lockout if threshold reached
-                anyFailedAttempt = true;
+                anyChanges = true;
                 candidate.FailedLoginAttempts++;
                 if (candidate.FailedLoginAttempts >= _securityOptions.MaxFailedAttempts)
                 {
@@ -247,68 +245,70 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
                         AuditEventTypes.AccountLocked,
                         $"Admin '{request.Identifier}' locked after {candidate.FailedLoginAttempts} failed attempts (tenant: {candidate.TenantId?.ToString() ?? "platform"})",
                         ct);
+                    workspaceResults.Add((candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd));
+                }
+                else
+                {
+                    workspaceResults.Add((candidate, PwdVerified: false, IsLocked: false, null));
                 }
             }
         }
 
-        // Persist failed attempt / lockout changes across all accounts
-        if (anyFailedAttempt || validAdmins.Any())
+        // Persist failed attempt / lockout changes
+        if (anyChanges)
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
-        // ── All accounts locked → return lockout error ───────────────────────────
-        if (allLocked && firstLockedAdmin != null)
+        var passwordVerifiedAdmins = workspaceResults
+            .Where(r => r.PwdVerified)
+            .Select(r => r.Admin)
+            .ToList();
+
+        // ── No valid password match at all and all accounts are locked ───────────
+        var allLocked2 = workspaceResults.All(r => r.IsLocked);
+        if (allLocked2 && passwordVerifiedAdmins.Count == 0)
         {
             await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
                 "All matching accounts are locked", ct);
             return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
         }
 
-        // ── No valid password match → return generic credentials error ───────────
-        if (validAdmins.Count == 0)
+        // ── No password matched anywhere (all wrong passwords, none locked) ──────
+        // We still show the workspace picker — just with all cards locked (wrong pwd)
+        // so the user can pick the workspace and enter the correct password inline.
+        // This is the "hybrid picker" UX decision from brainstorming.
+        // NOTE: We only auto-login if exactly ONE workspace has a verified password.
+
+        // ── Single password-verified workspace → authenticate directly ───────────
+        if (passwordVerifiedAdmins.Count == 1 && workspaceResults.All(r => r.PwdVerified || r.IsLocked))
         {
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                "Invalid password for all matching accounts", ct);
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+            // All workspaces either match or are locked — if only 1 matches, go straight in
+            var onlyMatch = workspaceResults.Where(r => r.PwdVerified).Select(r => r.Admin).First();
+            // But only auto-login if there's only 1 workspace total, otherwise show picker
+            if (workspaceResults.Count == 1)
+            {
+                return await AuthenticateSingleAdminAsync(onlyMatch, request, sw.ElapsedMilliseconds, totalSw, ct);
+            }
         }
 
-        // ── Single valid match → authenticate directly ───────────────────────────
-        if (validAdmins.Count == 1)
+        // ── Build workspace list for picker (all workspaces, mixed states) ───────
+        var workspaces = workspaceResults.Select(r =>
         {
-            return await AuthenticateSingleAdminAsync(validAdmins[0], request, sw.ElapsedMilliseconds, totalSw, ct);
-        }
-
-        // ── Multiple valid matches → workspace selection required ─────────────────
-        // Credentials have been verified ✓. No tokens issued yet.
-        // The frontend will show the workspace picker. User selects one and re-calls
-        // login with the chosen encrypted tenantId — that hits CASE A above.
-        //
-        // IMPORTANT — 2FA ordering:
-        //   If any workspace has 2FA enabled, 2FA is NOT challenged here.
-        //   It will be challenged on the SECOND login call (CASE A) once the
-        //   user has selected their workspace. This is the correct flow because:
-        //   - 2FA secrets are per-admin-record (per-workspace)
-        //   - We cannot challenge 2FA until we know WHICH workspace's secret to use
-        //
-        // Suspended / deactivated workspaces are included as disabled cards
-        // so users understand why they can't enter them.
-
-        var workspaces = validAdmins.Select(a =>
-        {
-            // Determine disabled state
+            var a = r.Admin;
             var isDisabled = false;
             string? disabledReason = null;
 
-            if (!a.IsActive)
-            {
-                isDisabled = true;
-                disabledReason = _l["auth.accountDeactivated"];
-            }
-            else if (a.Tenant?.IsSuspended == true)
+            // Suspended/cancelled tenant takes priority over other states
+            if (a.Tenant?.IsSuspended == true)
             {
                 isDisabled = true;
                 disabledReason = _l["auth.tenantSuspended"];
+            }
+            else if (!a.IsActive)
+            {
+                isDisabled = true;
+                disabledReason = _l["auth.accountDeactivated"];
             }
 
             return new WorkspaceChoiceDto(
@@ -319,13 +319,15 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
                 IsPlatformAdmin: a.TenantId == null,
                 IsActivated: a.IsAccountActivated,
                 IsDisabled: isDisabled,
-                DisabledReason: disabledReason
+                DisabledReason: disabledReason,
+                IsPasswordVerified: r.PwdVerified,
+                IsLocked: r.IsLocked,
+                LockedUntil: r.LockedUntil
             );
         }).ToList();
 
-
         _ = _auditService.LogLoginAttemptAsync(request.Identifier, false, false,
-            $"Workspace selection required — {validAdmins.Count} valid workspaces found", ct);
+            $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified", ct);
 
         return new TokenResponse(
             AccessToken: null!,

@@ -70,6 +70,21 @@ public sealed record WorkspaceChoiceDto(
     /// Human-readable reason the workspace is disabled (e.g. "Suspended", "Cancelled", "Account deactivated").
     /// Null when IsDisabled is false.
     /// </summary>
-    string? DisabledReason = null
+    string? DisabledReason = null,
+    /// <summary>
+    /// True when the password entered matched this specific workspace's credentials.
+    /// False = wrong password for this workspace — card shows a lock icon +
+    /// inline password form so user can unlock without going back.
+    /// </summary>
+    bool IsPasswordVerified = false,
+    /// <summary>
+    /// True when the account for this workspace is currently locked out (too many failed attempts).
+    /// Card is fully disabled — user must wait until LockedUntil expires.
+    /// </summary>
+    bool IsLocked = false,
+    /// <summary>
+    /// UTC timestamp when the lockout expires (only set when IsLocked = true).
+    /// Frontend uses this to show a countdown timer.
+    /// </summary>
+    DateTime? LockedUntil = null
 );
-

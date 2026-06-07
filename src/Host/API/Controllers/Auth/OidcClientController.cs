@@ -214,18 +214,58 @@ public class OidcClientController : ControllerBase
                     return BadRequest(new { error = _l["sso.missingClaims"] });
                 }
 
-                // Auto-link: check if an Admin exists with this email
-                var existingAdmin = await _adminRepository.GetByEmailAsync(userInfo.Email);
-                if (existingAdmin != null)
+                // Auto-link: check if Admin(s) exist with this email (multi-workspace aware)
+                var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(userInfo.Email);
+                var activeAdmins = allMatchingAdmins.Where(a => a.IsActive && a.IsAccountActivated).ToList();
+
+                if (activeAdmins.Count > 0)
                 {
-                    externalLogin = new global::Identity.Domain.Entities.ExternalLogin
+                    // ── Multi-workspace: create ExternalLogin for ALL matching admin accounts ──
+                    foreach (var matchedAdmin in activeAdmins)
                     {
-                        AdminId = existingAdmin.Id,
-                        ProviderName = userInfo.ProviderName,
-                        ProviderKey = userInfo.Subject,
-                    };
-                    await _externalLoginRepository.AddAsync(externalLogin);
+                        var existsAlready = await _externalLoginRepository.GetByAdminAndProviderAsync(
+                            matchedAdmin.Id, userInfo.ProviderName);
+                        if (existsAlready is null)
+                        {
+                            await _externalLoginRepository.AddAsync(new global::Identity.Domain.Entities.ExternalLogin
+                            {
+                                AdminId = matchedAdmin.Id,
+                                ProviderName = userInfo.ProviderName,
+                                ProviderKey = userInfo.Subject,
+                            });
+                        }
+                    }
                     await _unitOfWork.SaveChangesAsync(HttpContext.RequestAborted);
+
+                    // If multiple workspaces found → return workspace picker
+                    if (activeAdmins.Count > 1)
+                    {
+                        var workspaces = activeAdmins.Select(a => new
+                        {
+                            tenantId = a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
+                            tenantCode = a.Tenant?.Code ?? "",
+                            tenantName = a.Tenant?.Name ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
+                            logoUrl = a.Tenant?.Settings?.LogoUrl,
+                            isPlatformAdmin = a.TenantId == null,
+                            isActivated = a.IsAccountActivated,
+                            isDisabled = false,
+                            isPasswordVerified = true,  // SSO = credentials already verified
+                        }).ToList();
+
+                        return Ok(new
+                        {
+                            requiresWorkspaceSelection = true,
+                            availableWorkspaces = workspaces,
+                            providerName = userInfo.ProviderName,
+                            email = userInfo.Email,
+                            providerKey = userInfo.Subject,
+                            identityProviderId = request.ProviderId,
+                        });
+                    }
+
+                    // Single matching workspace — set externalLogin to proceed to JWT issuance
+                    externalLogin = await _externalLoginRepository.GetByProviderAsync(
+                        userInfo.ProviderName, userInfo.Subject);
                 }
                 else
                 {
@@ -244,7 +284,7 @@ public class OidcClientController : ControllerBase
                     }
                 }
 
-                // If still null, return explicit error to Prompt standard registration routing
+                // If still null, return explicit error for standard registration routing
                 if (externalLogin == null)
                 {
                     return NotFound(

@@ -95,7 +95,7 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
                 // Send email
                 var cadenceLabel = pref.Cadence.ToString();
-                var email = string.IsNullOrWhiteSpace(pref.Email) ? "admin@scripe.com" : pref.Email;
+                var email = string.IsNullOrWhiteSpace(pref.Email) ? "admin@scripe.org" : pref.Email;
                 var subject = $"SCRIPE {cadenceLabel} Analytics Report — {now:dd MMM yyyy}";
                 var body = $"""
                     <h2>SCRIPE {cadenceLabel} Analytics Report</h2>

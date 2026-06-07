@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -19,18 +20,22 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
     private readonly IMemoryCache _cache;
     private readonly JsonLocalizationOptions _options;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<JsonStringLocalizerFactory> _logger;
     private readonly string _applicationBasePath;
+    private readonly ConcurrentDictionary<string, string> _pathCache = new();
 
     public JsonStringLocalizerFactory(
         IMemoryCache cache,
         IOptions<JsonLocalizationOptions> options,
         ILoggerFactory loggerFactory,
+        ILogger<JsonStringLocalizerFactory> logger,
         IWebHostEnvironmentAccessor environmentAccessor
     )
     {
         _cache = cache;
         _options = options.Value;
         _loggerFactory = loggerFactory;
+        _logger = logger;
         _applicationBasePath = environmentAccessor.ContentRootPath;
     }
 
@@ -93,34 +98,75 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
 
     /// <summary>
     /// Find the Resources directory for a given assembly.
-    /// Searches the source tree: src/{Layer}/{AssemblyName}/Resources/
     /// </summary>
     private string FindResourcePath(string assemblyName)
     {
-        // Walk up from content root to find the src directory
-        var searchBase = _applicationBasePath;
+        return _pathCache.GetOrAdd(assemblyName, ResolveResourcePath);
+    }
 
-        // Navigate from Host/API to src root
-        var srcDir = Path.GetFullPath(Path.Combine(searchBase, "..", ".."));
-        if (!Directory.Exists(srcDir))
-            srcDir = searchBase;
+    /// <summary>
+    /// Resolve the Resources directory path using a three-tier strategy.
+    /// </summary>
+    private string ResolveResourcePath(string assemblyName)
+    {
+        var triedPaths = new List<string>();
 
-        // Search for the assembly's Resources directory
-        string[] searchPaths =
-        [
-            Path.Combine(srcDir, "Core", assemblyName, _options.ResourcesPath),
-            Path.Combine(srcDir, "Modules", "Identity", assemblyName, _options.ResourcesPath),
-            Path.Combine(srcDir, assemblyName, _options.ResourcesPath),
-        ];
-
-        foreach (var path in searchPaths)
+        // Tier 1: AppContext.BaseDirectory (build output / published)
+        // This is the primary target where Directory.Build.targets copies the resources.
+        var tier1Path = Path.Combine(AppContext.BaseDirectory, assemblyName, _options.ResourcesPath);
+        triedPaths.Add(tier1Path);
+        if (Directory.Exists(tier1Path))
         {
-            if (Directory.Exists(path))
-                return path;
+            _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 1 path: {Path}", assemblyName, tier1Path);
+            return tier1Path;
         }
 
-        // Fallback: return the first search path (will log "not found" when accessed)
-        return searchPaths[0];
+        // Tier 2: Source tree search (development/hot-reload mode)
+        var srcDir = Path.GetFullPath(Path.Combine(_applicationBasePath, "..", ".."));
+        if (Directory.Exists(srcDir))
+        {
+            // Tier 2a: Check in src/Core/
+            var corePath = Path.Combine(srcDir, "Core", assemblyName, _options.ResourcesPath);
+            triedPaths.Add(corePath);
+            if (Directory.Exists(corePath))
+            {
+                _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 2 (Core) path: {Path}", assemblyName, corePath);
+                return corePath;
+            }
+
+            // Tier 2b: Check in src/Modules/ dynamically scanning all modules
+            var modulesDir = Path.Combine(srcDir, "Modules");
+            if (Directory.Exists(modulesDir))
+            {
+                foreach (var moduleDir in Directory.GetDirectories(modulesDir))
+                {
+                    var modulePath = Path.Combine(moduleDir, assemblyName, _options.ResourcesPath);
+                    triedPaths.Add(modulePath);
+                    if (Directory.Exists(modulePath))
+                    {
+                        _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 2 (Module: {ModuleName}) path: {Path}", 
+                            assemblyName, Path.GetFileName(moduleDir), modulePath);
+                        return modulePath;
+                    }
+                }
+            }
+
+            // Tier 2c: Fallback check in src/ directly
+            var directPath = Path.Combine(srcDir, assemblyName, _options.ResourcesPath);
+            triedPaths.Add(directPath);
+            if (Directory.Exists(directPath))
+            {
+                _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 2 (Direct) path: {Path}", assemblyName, directPath);
+                return directPath;
+            }
+        }
+
+        // Tier 3: Fallback with warning log
+        var triedPathsStr = string.Join(Environment.NewLine + "  - ", triedPaths);
+        _logger.LogWarning("Failed to resolve localization resources for '{AssemblyName}'. Tried paths:{NewLine}  - {TriedPaths}", 
+            assemblyName, Environment.NewLine, triedPathsStr);
+            
+        return tier1Path;
     }
 }
 

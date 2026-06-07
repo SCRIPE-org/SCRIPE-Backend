@@ -167,8 +167,61 @@ public sealed class SmtpEmailSender : IEmailSender
                 "Your trial period has ended. Don't worry — your data is safe. Upgrade anytime to restore full access to all features."),
             "trial_reengagement" => BuildTrialTemplate(data, "We miss you!",
                 "It's been a while since your trial ended. We've been adding new features and would love to have you back. Check out what's new!"),
+            "MagicLinkLogin" => BuildMagicLinkTemplate(data),
             _ => ("Notification", $"You have a notification from SCRIPE. Reference: {code}"),
         };
+    }
+
+    private static (string Subject, string Body) BuildMagicLinkTemplate(
+        IDictionary<string, string> data)
+    {
+        var userName = data.TryGetValue("UserName", out var name) ? name : "User";
+        var magicLinkUrl = data.TryGetValue("MagicLinkUrl", out var url) ? url : "#";
+        var expiryMinutes = data.TryGetValue("ExpiryMinutes", out var exp) ? exp : "10";
+        var workspaceCount = data.TryGetValue("WorkspaceCount", out var count) ? count : "1";
+
+        var workspaceText = int.TryParse(workspaceCount, out var wc) && wc > 1 
+            ? $"access your {wc} workspaces" 
+            : "sign in to your workspace";
+
+        return (
+            "Your Magic Sign-In Link",
+            $"""
+            <html>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
+              <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
+                <div style="background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px 24px; text-align: center;">
+                  <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Sign In with Magic Link</h1>
+                  <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Instant passwordless authentication</p>
+                </div>
+                <div style="padding: 32px 24px;">
+                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
+                    Hi <strong>{userName}</strong>,
+                  </p>
+                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
+                    We received a request to sign in to SCRIPE using a magic link. Click the button below to {workspaceText} instantly.
+                  </p>
+                  <div style="text-align: center; margin: 0 0 24px;">
+                    <a href="{magicLinkUrl}" style="display: inline-block; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: 600;">
+                      Sign In Instantly
+                    </a>
+                  </div>
+                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 0 0 24px;">
+                    <p style="color: #6b7280; font-size: 13px; margin: 0 0 4px;">If the button doesn't work, copy this link:</p>
+                    <p style="color: #6366f1; font-size: 12px; margin: 0; word-break: break-all;">{magicLinkUrl}</p>
+                  </div>
+                  <p style="color: #9ca3af; font-size: 13px; margin: 0; text-align: center;">
+                    This link will expire in <strong>{expiryMinutes} minutes</strong> and can only be used once. If you did not make this request, you can safely ignore this email.
+                  </p>
+                </div>
+                <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
+                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE Security</p>
+                </div>
+              </div>
+            </body>
+            </html>
+            """
+        );
     }
 
     private static (string Subject, string Body) BuildPaymentLinkTemplate(

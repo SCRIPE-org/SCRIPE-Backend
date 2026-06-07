@@ -52,7 +52,7 @@ public class CustomizationController : ControllerBase
 
     /// <summary>
     /// Resolve a tenant by domain or code for pre-authentication branding.
-    /// Supports: ?domain=acme.scripe.com (production) or ?code=ACME (dev fallback).
+    /// Supports: ?domain=acme.scripe.org (production) or ?code=ACME (dev fallback).
     /// PUBLIC — no authentication required.
     /// </summary>
     [HttpGet("resolve")]

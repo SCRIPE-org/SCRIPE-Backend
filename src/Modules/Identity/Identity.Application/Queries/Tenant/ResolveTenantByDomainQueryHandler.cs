@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Tenant;
 /// <summary>
 /// Resolves a tenant by domain or code for pre-authentication branding.
 /// Supports two resolution modes:
-///   1. ?domain=acme.scripe.com  — production hostname lookup via TenantDomain entity
+///   1. ?domain=acme.scripe.org  — production hostname lookup via TenantDomain entity
 ///   2. ?code=ACME               — dev/testing code-based lookup (localhost fallback)
 /// Anonymous — no authentication required.
 /// </summary>

@@ -76,7 +76,7 @@ Navigate to `https://localhost:5001/swagger` — you'll see all 18 controllers w
 
 | Field | Value |
 |-------|-------|
-| Email | `superadmin@scripe.com` |
+| Email | `superadmin@scripe.org` |
 | Password | `P@ssw0rd` |
 
 ---

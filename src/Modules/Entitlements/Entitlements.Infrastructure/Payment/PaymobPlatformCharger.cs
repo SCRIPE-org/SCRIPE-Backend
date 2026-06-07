@@ -87,7 +87,7 @@ public sealed class PaymobPlatformCharger
                 billing_data = new
                 {
                     apartment = "N/A",
-                    email = "platform@scripe.com",
+                    email = "platform@scripe.org",
                     floor = "N/A",
                     first_name = "Platform",
                     street = "N/A",
