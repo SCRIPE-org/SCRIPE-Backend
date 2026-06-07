@@ -40,7 +40,7 @@ public class TenantDomain : AuditableEntity<Guid>
 
     /// <summary>
     /// 128-bit random token for DNS TXT record verification.
-    /// Tenants add: TXT _scr-verify.{domain} = "nxr_{token}"
+    /// Tenants add: TXT _scr-verify.{domain} = "scr_{token}"
     /// </summary>
     [MaxLength(200)]
     public string? VerificationToken { get; set; }

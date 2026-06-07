@@ -38,10 +38,10 @@ public sealed class TenancySettings
 
     /// <summary>
     /// Prefix for verification tokens.
-    /// e.g. "nxr_" → token: nxr_abc123...
+    /// e.g. "scr_" → token: scr_abc123...
     /// Change when rebranding (e.g. "myapp_").
     /// </summary>
-    public string TokenPrefix { get; init; } = "nxr_";
+    public string TokenPrefix { get; init; } = "scr_";
 
     /// <summary>
     /// Frontend base URL used for building account setup links,
