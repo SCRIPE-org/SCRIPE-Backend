@@ -109,7 +109,7 @@ public sealed class InvoicePaidEventHandler
             }
 
             // ── 4. Build login URL (subdomain-aware: production vs dev) ──
-            // Production: https://acme.scripe.com/login
+            // Production: https://acme.scripe.org/login
             // Dev:        http://localhost:3000/login?_tenant=ACME
             var loginUrl = await _urlResolver.GetLoginUrlAsync(@event.TenantId, tenantInfo.Code, ct);
 

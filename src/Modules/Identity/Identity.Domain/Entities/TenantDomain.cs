@@ -15,7 +15,7 @@ public class TenantDomain : AuditableEntity<Guid>
     public Guid TenantId { get; set; }
 
     /// <summary>
-    /// Fully-qualified domain name, e.g. "acme.scripe.com" or "app.acme.com".
+    /// Fully-qualified domain name, e.g. "acme.scripe.org" or "app.acme.com".
     /// Stored lowercase. Globally unique across all tenants.
     /// Must conform to RFC 1123 hostname rules (max 253 chars, labels max 63 chars).
     /// </summary>
@@ -25,7 +25,7 @@ public class TenantDomain : AuditableEntity<Guid>
 
     /// <summary>
     /// Domain type:
-    /// - "auto":   auto-generated at tenant creation ({code}.scripe.com), always verified, cannot be deleted.
+    /// - "auto":   auto-generated at tenant creation ({code}.scripe.org), always verified, cannot be deleted.
     /// - "custom": user-added custom domain, requires DNS verification.
     /// </summary>
     [Required]
