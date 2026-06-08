@@ -39,7 +39,8 @@ public sealed class EditionListProjection : IProjection<Edition, EditionListResp
                 .Where(p => p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly)
                 .Select(p => (decimal?)p.Amount)
                 .FirstOrDefault(),
-            e.Category,
+            e.EditionCategoryId != null ? e.EditionCategoryId.ToString() : null,
+            e.EditionCategory != null ? e.EditionCategory.DisplayNameEn : null,
             e.AllowMonthly,
             e.AllowYearly,
             e.AllowLifetime,

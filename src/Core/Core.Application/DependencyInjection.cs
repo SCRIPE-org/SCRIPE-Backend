@@ -206,9 +206,9 @@ public static class ApplicationServiceExtensions
 
         services.AddAstraFlowDiagnostics(opts =>
         {
-            opts.ValidateRequestCoverage  = diagnosticsOptions.ValidateRequestCoverage;
-            opts.ValidateMappingCatalog   = diagnosticsOptions.ValidateMappingCatalog;
-            opts.IncludeInfoFindings      = diagnosticsOptions.IncludeInfoFindings;
+            opts.ValidateRequestCoverage = diagnosticsOptions.ValidateRequestCoverage;
+            opts.ValidateMappingCatalog = diagnosticsOptions.ValidateMappingCatalog;
+            opts.IncludeInfoFindings = diagnosticsOptions.IncludeInfoFindings;
 
             opts.AssemblyMarkerTypes.Add(typeof(ApplicationServiceExtensions));
             foreach (var markerType in handlerAssemblyMarkerTypes)

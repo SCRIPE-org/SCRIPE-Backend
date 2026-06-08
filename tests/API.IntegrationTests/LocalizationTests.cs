@@ -28,7 +28,7 @@ public class LocalizationTests
         var ioptions = Options.Create(options);
         var loggerFactory = NullLoggerFactory.Instance;
         var logger = NullLogger<JsonStringLocalizerFactory>.Instance;
-        
+
         var envAccessor = Substitute.For<IWebHostEnvironmentAccessor>();
         // Set ContentRootPath to the directory containing API assembly output
         var baseDir = AppContext.BaseDirectory;
@@ -38,7 +38,7 @@ public class LocalizationTests
 
         // Act
         var localizer = factory.CreateSharedLocalizer();
-        
+
         // Save current culture so we can restore it
         var originalCulture = CultureInfo.CurrentCulture;
         var originalUiCulture = CultureInfo.CurrentUICulture;
@@ -78,7 +78,7 @@ public class LocalizationTests
         var ioptions = Options.Create(options);
         var loggerFactory = NullLoggerFactory.Instance;
         var logger = NullLogger<JsonStringLocalizerFactory>.Instance;
-        
+
         var envAccessor = Substitute.For<IWebHostEnvironmentAccessor>();
         // Point ContentRootPath to a non-existent dummy directory to disable Tier 2 source search
         var dummyPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
@@ -88,7 +88,7 @@ public class LocalizationTests
 
         // Act
         var localizer = factory.CreateSharedLocalizer();
-        
+
         var originalCulture = CultureInfo.CurrentCulture;
         var originalUiCulture = CultureInfo.CurrentUICulture;
 
@@ -133,7 +133,7 @@ public class LocalizationTests
         var tempPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         var hostApiDir = Path.Combine(tempPath, "src", "Host", "API");
         var fakeModuleResourcesDir = Path.Combine(tempPath, "src", "Modules", "FakeModule", "FakeModule.Application", "Resources");
-        
+
         Directory.CreateDirectory(hostApiDir);
         Directory.CreateDirectory(fakeModuleResourcesDir);
 

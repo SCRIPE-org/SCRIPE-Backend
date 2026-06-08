@@ -661,7 +661,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .ToListAsync(ct);
     }
 
-        /// <summary>
+    /// <summary>
     /// Finds ALL admin accounts for a given email across ALL tenants.
     /// Used by the workspace discovery flow to show users which organizations they belong to.
     /// Returns only active, non-deleted admins (including non-activated ones — shown as "setup pending").

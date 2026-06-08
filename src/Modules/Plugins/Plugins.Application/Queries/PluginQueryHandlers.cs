@@ -79,7 +79,7 @@ public class GetPluginDefinitionsQueryHandler(
 {
     public async Task<Result<List<PluginDefinitionResponse>>> Handle(GetPluginDefinitionsQuery request, CancellationToken ct)
     {
-        var definitions = await pluginRepo.GetAllAsync(ct);
+        var definitions = await pluginRepo.GetAllReadOnlyAsync(ct);
         var result = definitions.Select(p => new PluginDefinitionResponse(
             p.Id,
             p.Key,
@@ -113,7 +113,7 @@ public class GetPluginDetailsQueryHandler(
 {
     public async Task<Result<PluginDefinitionResponse>> Handle(GetPluginDetailsQuery request, CancellationToken ct)
     {
-        var plugin = await pluginRepo.GetByIdAsync(request.PluginDefinitionId, ct);
+        var plugin = await pluginRepo.GetByIdReadOnlyAsync(request.PluginDefinitionId, ct);
         if (plugin is null)
             return Result.Failure<PluginDefinitionResponse>(Error.NotFound("Plugin not found"));
 
@@ -152,8 +152,8 @@ public class GetPluginExecutionLogsQueryHandler(
 {
     public async Task<Result<PagedResult<PluginExecutionLogResponse>>> Handle(GetPluginExecutionLogsQuery request, CancellationToken ct)
     {
-        var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
-        if (installation is null || installation.TenantId != request.TenantId)
+        var installationExists = await installationRepo.ExistsForTenantAsync(request.InstallationId, request.TenantId, ct);
+        if (!installationExists)
             return Result.Failure<PagedResult<PluginExecutionLogResponse>>(Error.NotFound("Installation not found"));
 
         var logs = await logRepo.GetByInstallationAsync(request.InstallationId, request.Page, request.PageSize, ct);
@@ -188,8 +188,8 @@ public class GetPluginDataStoreQueryHandler(
 {
     public async Task<Result<List<PluginDataEntryResponse>>> Handle(GetPluginDataStoreQuery request, CancellationToken ct)
     {
-        var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
-        if (installation is null || installation.TenantId != request.TenantId)
+        var installationExists = await installationRepo.ExistsForTenantAsync(request.InstallationId, request.TenantId, ct);
+        if (!installationExists)
             return Result.Failure<List<PluginDataEntryResponse>>(Error.NotFound("Installation not found"));
 
         var entries = await dataStoreRepo.GetByNamespaceAsync(request.InstallationId, request.Namespace, ct);

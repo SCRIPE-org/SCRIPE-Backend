@@ -57,12 +57,22 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         RequiresPlatformContext: true
                     ),
                     new(
+                        Slug: "edition-categories",
+                        NameEn: "Edition Categories",
+                        NameAr: "فئات الإصدارات",
+                        Route: "/entitlements/edition-categories",
+                        Icon: "Tags",
+                        SortOrder: 2,
+                        Resource: "editions",
+                        RequiresPlatformContext: true
+                    ),
+                    new(
                         Slug: "features",
                         NameEn: "Features",
                         NameAr: "الميزات",
                         Route: "/entitlements/features",
                         Icon: "ToggleRight",
-                        SortOrder: 2,
+                        SortOrder: 3,
                         Resource: "features",
                         RequiresPlatformContext: true
                     ),
@@ -73,7 +83,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameAr: "الاشتراكات",
                         Route: "/entitlements/subscriptions",
                         Icon: "CreditCard",
-                        SortOrder: 3,
+                        SortOrder: 4,
                         Resource: "subscriptions",
                         RequiresPlatformContext: true
                     ),
@@ -83,7 +93,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameAr: "الفواتير",
                         Route: "/entitlements/invoices",
                         Icon: "Receipt",
-                        SortOrder: 4,
+                        SortOrder: 5,
                         Resource: "invoices"
                     ),
                     new(
@@ -92,7 +102,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameAr: "لوحة الإيرادات",
                         Route: "/entitlements/billing-dashboard",
                         Icon: "DollarSign",
-                        SortOrder: 5,
+                        SortOrder: 6,
                         Resource: "billing",
                         RequiresPlatformContext: true
                     ),
@@ -102,7 +112,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         NameAr: "تحليلات الإيرادات",
                         Route: "/entitlements/analytics",
                         Icon: "LineChart",
-                        SortOrder: 6,
+                        SortOrder: 7,
                         Resource: "revenue_analytics",
                         RequiresPlatformContext: true
                     ),

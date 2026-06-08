@@ -13,7 +13,7 @@ public sealed record CreateEditionRequest(
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
     // ── Category ──
-    [MaxLength(100)] string? Category = null,
+    string? EditionCategoryId = null,
     // ── Billing Controls ──
     bool AllowMonthly = true,
     bool AllowYearly = true,
@@ -41,7 +41,7 @@ public sealed record UpdateEditionRequest(
     string? FallbackEditionId,
     string? OverflowPolicy,
     // ── Category ──
-    [MaxLength(100)] string? Category = null,
+    string? EditionCategoryId = null,
     // ── Billing Controls ──
     bool? AllowMonthly = null,
     bool? AllowYearly = null,

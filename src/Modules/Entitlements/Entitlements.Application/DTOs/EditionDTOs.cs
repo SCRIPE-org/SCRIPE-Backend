@@ -23,6 +23,7 @@ public sealed record EditionResponse(
     DateTime CreatedAt,
     DateTime? ModifiedAt,
     // ── Category ──
+    string? EditionCategoryId,
     string? Category,
     // ── Billing Controls ──
     bool AllowMonthly,
@@ -55,6 +56,7 @@ public sealed record EditionListResponse(
     DateTime CreatedAt,
     decimal? BaseMonthlyPriceUsd,
     // ── Category ──
+    string? EditionCategoryId,
     string? Category,
     // ── Billing Controls ──
     bool AllowMonthly,

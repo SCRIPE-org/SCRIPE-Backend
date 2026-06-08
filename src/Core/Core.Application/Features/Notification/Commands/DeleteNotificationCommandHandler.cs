@@ -2,9 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
-using Core.Domain.Entities;
-using Core.Domain.Enums;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Notification.Commands;
 
@@ -16,14 +13,17 @@ public sealed class DeleteNotificationCommandHandler : IRequestHandler<DeleteNot
 {
     private readonly INotificationRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _l;
 
     public DeleteNotificationCommandHandler(
         INotificationRepository repo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
+        _l = localizer;
     }
 
     public async Task<Result> Handle(DeleteNotificationCommand request, CancellationToken cancellationToken)
@@ -32,7 +32,10 @@ public sealed class DeleteNotificationCommandHandler : IRequestHandler<DeleteNot
         if (decryptedId is null)
             return Result.Failure(new Error("Notification.InvalidId", "Invalid notification ID."));
 
-        await _repo.DeleteAsync(decryptedId.Value, cancellationToken);
+        var deleted = await _repo.DeleteAsync(decryptedId.Value, request.UserId, cancellationToken);
+        if (!deleted)
+            return Result.Failure(new Error("Notification.NotFound", _l.NotFound("notification")));
+
         return Result.Success();
     }
 }

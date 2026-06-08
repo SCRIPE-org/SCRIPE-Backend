@@ -59,12 +59,14 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
         try
         {
-            // Update cached Edition info on the Tenant Entity
+            // Update cached Edition info and suspension state on the Tenant entity
             var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
             if (tenant != null)
             {
                 tenant.EditionName = @event.EditionName;
                 tenant.EditionEndDate = @event.EndDate;
+                // Sync IsSuspended so the Identity tenant list reflects true suspension state
+                tenant.IsSuspended = @event.SubscriptionStatus is "Suspended";
                 _tenantRepository.Update(tenant);
             }
 

@@ -251,11 +251,9 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             var qualifiedTable = string.IsNullOrEmpty(schema)
                 ? $"\"{tableName}\""
                 : $"\"{schema}\".\"{tableName}\"";
-            await Context.Database.ExecuteSqlRawAsync(
-                $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = :p0 FOR UPDATE",
-                [tenantId],
-                ct
-            );
+            var sql =
+                $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = :p0 FOR UPDATE";
+            await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
         }
         else if (
             providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
@@ -266,11 +264,9 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             var qualifiedTable = string.IsNullOrEmpty(schema)
                 ? $"\"{tableName}\""
                 : $"\"{schema}\".\"{tableName}\"";
-            await Context.Database.ExecuteSqlRawAsync(
-                $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = {{0}} FOR UPDATE",
-                [tenantId],
-                ct
-            );
+            var sql =
+                $"SELECT \"{idColumn}\" FROM {qualifiedTable} WHERE \"{idColumn}\" = {{0}} FOR UPDATE";
+            await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
         }
         else
         {
@@ -278,11 +274,9 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             var qualifiedTable = string.IsNullOrEmpty(schema)
                 ? $"[{tableName}]"
                 : $"[{schema}].[{tableName}]";
-            await Context.Database.ExecuteSqlRawAsync(
-                $"SELECT [{idColumn}] FROM {qualifiedTable} WITH (UPDLOCK, ROWLOCK) WHERE [{idColumn}] = {{0}}",
-                [tenantId],
-                ct
-            );
+            var sql =
+                $"SELECT [{idColumn}] FROM {qualifiedTable} WITH (UPDLOCK, ROWLOCK) WHERE [{idColumn}] = {{0}}";
+            await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
         }
     }
 }

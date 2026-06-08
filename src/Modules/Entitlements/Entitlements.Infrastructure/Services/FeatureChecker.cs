@@ -145,6 +145,14 @@ public sealed class FeatureChecker : IFeatureChecker
                 if (feature.IsDeleted)
                     continue;
 
+                // Marketing-only features are for display purposes only — never enforced.
+                // Always return their DefaultValue so they cannot gate real functionality.
+                if (feature.IsMarketingOnly)
+                {
+                    resolved[feature.Name] = feature.DefaultValue;
+                    continue;
+                }
+
                 // Priority 1: Tenant override
                 if (overrideMap.TryGetValue(feature.Name, out var overrideValue))
                 {

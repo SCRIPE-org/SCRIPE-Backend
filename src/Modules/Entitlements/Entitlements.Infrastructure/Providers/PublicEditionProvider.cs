@@ -29,10 +29,11 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
             .Where(e => !e.IsDeleted)
             .Where(e => !e.IsRetired)
             .Where(e => e.IsSelfServiceEnabled)
+            .Include(e => e.EditionCategory)
             .Include(e => e.Prices)
             .Include(e => e.Features)
                 .ThenInclude(ef => ef.Feature)
-            .OrderBy(e => e.Category ?? "")  // Group by category, uncategorized first
+            .OrderBy(e => e.EditionCategory != null ? e.EditionCategory.DisplayNameEn : "")  // Group by category, uncategorized first
             .ThenBy(e => e.TierLevel)
             .ThenBy(e => e.Name)
             .ToListAsync(ct);
@@ -53,8 +54,8 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
 
         // Fallback to any currency if no USD price
         var monthlyPrice = usdMonthly ?? e.Prices.FirstOrDefault(p => p.BillingCycle == BillingCycle.Monthly);
-        var yearlyPrice  = usdYearly  ?? e.Prices.FirstOrDefault(p => p.BillingCycle == BillingCycle.Yearly);
-        var currency     = (monthlyPrice ?? yearlyPrice)?.Currency ?? Core.Domain.Enums.Currency.USD;
+        var yearlyPrice = usdYearly ?? e.Prices.FirstOrDefault(p => p.BillingCycle == BillingCycle.Yearly);
+        var currency = (monthlyPrice ?? yearlyPrice)?.Currency ?? Core.Domain.Enums.Currency.USD;
 
         // ── Features ─────────────────────────────────────────────────────────
         // Sort: category alphabetically, then by SortOrder, then by name
@@ -101,36 +102,36 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
         // ── Checkout mode ─────────────────────────────────────────────────────
         var hasPrices = e.Prices.Any(p => p.Amount > 0);
         string checkoutMode = e.IsContactSalesOnly ? "contact-sales"
-            : !hasPrices                            ? "free"
+            : !hasPrices ? "free"
             : e.AllowTrial && e.TrialDurationDays > 0 ? "trial"
-            :                                         "checkout";
+            : "checkout";
 
         return new PublicEditionDto(
-            Id:           EncryptId(e.Id),
-            Name:         e.DisplayNameEn ?? e.Name,
-            Tagline:      e.Tagline,
-            Tier:         e.TierLevel,
-            Category:     e.Category,
+            Id: EncryptId(e.Id),
+            Name: e.DisplayNameEn ?? e.Name,
+            Tagline: e.Tagline,
+            Tier: e.TierLevel,
+            Category: e.EditionCategory != null ? e.EditionCategory.DisplayNameEn : null,
             MonthlyPrice: monthlyPrice?.Amount,
-            AnnualPrice:  yearlyPrice?.Amount,
-            Currency:     currency.ToString(),
-            TrialDays:    e.AllowTrial ? e.TrialDurationDays : 0,
-            Badge:        badge,
-            TopFeatures:  topFeatures,
-            AllFeatures:  allFeatures,
+            AnnualPrice: yearlyPrice?.Amount,
+            Currency: currency.ToString(),
+            TrialDays: e.AllowTrial ? e.TrialDurationDays : 0,
+            Badge: badge,
+            TopFeatures: topFeatures,
+            AllFeatures: allFeatures,
             CheckoutMode: checkoutMode,
             IsRecommended: isRecommended
         );
     }
 
     private static PublicFeatureDto MapFeature(EditionFeature ef) => new(
-        Name:        ef.Feature.DisplayNameEn ?? ef.Feature.Name,
-        NameAr:      ef.Feature.DisplayNameAr,
+        Name: ef.Feature.DisplayNameEn ?? ef.Feature.Name,
+        NameAr: ef.Feature.DisplayNameAr,
         Description: ef.Feature.Description,
-        Category:    ef.Feature.Category ?? "General",
-        ValueType:   ef.Feature.ValueType.ToString(),
-        Value:       ef.Value,
-        SortOrder:   ef.Feature.SortOrder,
+        Category: ef.Feature.Category ?? "General",
+        ValueType: ef.Feature.ValueType.ToString(),
+        Value: ef.Value,
+        SortOrder: ef.Feature.SortOrder,
         DisplayLabelEn: ef.DisplayLabelEn,
         DisplayLabelAr: ef.DisplayLabelAr,
         IsMarketingOnly: ef.Feature.IsMarketingOnly

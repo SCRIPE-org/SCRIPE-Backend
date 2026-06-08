@@ -19,7 +19,7 @@ public sealed class ListingsByCategorySpec : Specification<AppListing>
     public ListingsByCategorySpec(Guid categoryId, bool includeUnpublished = false)
     {
         Query.Where(l => l.CategoryMappings.Any(c => c.AppCategoryId == categoryId));
-        
+
         if (!includeUnpublished)
         {
             Query.Where(l => l.IsPublished && l.WithdrawalReason == null);

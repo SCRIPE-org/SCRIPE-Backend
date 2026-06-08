@@ -136,6 +136,8 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         string value,
         string? displayLabelEn = null,
         string? displayLabelAr = null,
+        bool? isHighlight = null,
+        int? highlightOrder = null,
         CancellationToken ct = default
     )
     {
@@ -146,7 +148,9 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
             .ExecuteUpdateAsync(s => s
                 .SetProperty(p => p.Value, value)
                 .SetProperty(p => p.DisplayLabelEn, displayLabelEn)
-                .SetProperty(p => p.DisplayLabelAr, displayLabelAr), ct);
+                .SetProperty(p => p.DisplayLabelAr, displayLabelAr)
+                .SetProperty(p => p.IsHighlight, ef => isHighlight ?? ef.IsHighlight)
+                .SetProperty(p => p.HighlightOrder, ef => highlightOrder ?? ef.HighlightOrder), ct);
 
         if (rowsAffected == 0)
         {
@@ -159,6 +163,8 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
                     Value = value,
                     DisplayLabelEn = displayLabelEn,
                     DisplayLabelAr = displayLabelAr,
+                    IsHighlight = isHighlight ?? false,
+                    HighlightOrder = highlightOrder ?? 0,
                     IsActive = true,
                 },
                 ct

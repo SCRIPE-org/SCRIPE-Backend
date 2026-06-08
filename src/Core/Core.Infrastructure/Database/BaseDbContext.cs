@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Primitives;
@@ -267,7 +268,7 @@ public abstract class BaseDbContext : DbContext
     // ══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Apply tenant isolation filters to all entities implementing ITenantAwareEntity.
+    /// Apply tenant isolation filters to all entities with a Guid/Guid? TenantId property.
     /// Call this from derived context's OnModelCreating if tenant isolation is required.
     /// Note: Entities with TenantId = null will be visible to all (system/global data).
     ///
@@ -279,12 +280,10 @@ public abstract class BaseDbContext : DbContext
     {
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            // Handle entities that implement ITenantAwareEntity
-            if (
-                typeof(Core.Domain.Abstractions.ITenantAwareEntity).IsAssignableFrom(
-                    entityType.ClrType
-                )
-            )
+            var tenantIdProperty = entityType.FindProperty("TenantId");
+            var tenantIdClrType = tenantIdProperty?.ClrType;
+
+            if (tenantIdClrType == typeof(Guid) || tenantIdClrType == typeof(Guid?))
             {
                 var method = typeof(BaseDbContext)
                     .GetMethod(
@@ -294,7 +293,7 @@ public abstract class BaseDbContext : DbContext
                     )!
                     .MakeGenericMethod(entityType.ClrType);
 
-                method.Invoke(this, new object[] { modelBuilder });
+                method.Invoke(this, new object[] { modelBuilder, tenantIdClrType });
             }
         }
     }
@@ -304,19 +303,81 @@ public abstract class BaseDbContext : DbContext
     /// Uses expression that references DbContext properties for runtime evaluation.
     /// No bypass for any admin — must drill-down to access tenant data.
     /// </summary>
-    private void ApplyTenantFilterForEntity<TEntity>(ModelBuilder modelBuilder)
-        where TEntity : class, Core.Domain.Abstractions.ITenantAwareEntity
+    private void ApplyTenantFilterForEntity<TEntity>(
+        ModelBuilder modelBuilder,
+        Type tenantIdClrType
+    )
+        where TEntity : class
     {
         // This lambda references 'this.CurrentTenantId' which EF Core evaluates per-query.
         // System admins without drill-down context see only TenantId=null data.
         // With drill-down (X-Tenant-Context header), CurrentTenantId returns the context tenant.
-        modelBuilder
-            .Entity<TEntity>()
-            .HasQueryFilter(e =>
-                e.TenantId == null
-                || // Global data visible to all
-                e.TenantId == CurrentTenantId // Tenant-specific data (own or drilled-down)
-            );
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var tenantId = CreateTenantIdExpression(parameter, tenantIdClrType);
+        var currentTenantId = Expression.Property(
+            Expression.Constant(this),
+            typeof(BaseDbContext).GetProperty(
+                nameof(CurrentTenantId),
+                System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.NonPublic
+            )!
+        );
+
+        var tenantFilterBody = Expression.OrElse(
+            Expression.Equal(tenantId, Expression.Constant(null, typeof(Guid?))),
+            Expression.Equal(tenantId, currentTenantId)
+        );
+
+        var entityBuilder = modelBuilder.Entity<TEntity>();
+
+        foreach (var existingFilter in entityBuilder.Metadata.GetDeclaredQueryFilters())
+        {
+            var existingExpression = existingFilter.Expression;
+            if (existingExpression is null)
+            {
+                continue;
+            }
+
+            var existingBody = new ParameterReplaceVisitor(
+                existingExpression.Parameters[0],
+                parameter
+            ).Visit(existingExpression.Body)!;
+
+            tenantFilterBody = Expression.AndAlso(existingBody, tenantFilterBody);
+        }
+
+        entityBuilder.HasQueryFilter(
+            Expression.Lambda<Func<TEntity, bool>>(tenantFilterBody, parameter)
+        );
+    }
+
+    private static Expression CreateTenantIdExpression(
+        ParameterExpression parameter,
+        Type tenantIdClrType
+    )
+    {
+        var tenantId = Expression.Call(
+            typeof(EF),
+            nameof(EF.Property),
+            new[] { tenantIdClrType },
+            parameter,
+            Expression.Constant("TenantId")
+        );
+
+        return tenantIdClrType == typeof(Guid)
+            ? Expression.Convert(tenantId, typeof(Guid?))
+            : tenantId;
+    }
+
+    private sealed class ParameterReplaceVisitor(
+        ParameterExpression from,
+        ParameterExpression to
+    ) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node)
+        {
+            return node == from ? to : base.VisitParameter(node);
+        }
     }
 
     /// <summary>

@@ -778,11 +778,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("allow_yearly");
 
-                    b.Property<string>("Category")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("category");
-
                     b.Property<decimal?>("ConnectCommissionRate")
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("connect_commission_rate");
@@ -825,6 +820,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("display_name_en");
+
+                    b.Property<Guid?>("EditionCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edition_category_id");
 
                     b.Property<Guid?>("FallbackEditionId")
                         .HasColumnType("uuid")
@@ -919,9 +918,9 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Category");
-
                     b.HasIndex("CreatedByTenantId");
+
+                    b.HasIndex("EditionCategoryId");
 
                     b.HasIndex("FallbackEditionId");
 
@@ -933,6 +932,92 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .IsUnique();
 
                     b.ToTable("Editions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DisplayNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("display_name_ar");
+
+                    b.Property<string>("DisplayNameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("display_name_en");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_system");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("SortOrder");
+
+                    b.ToTable("EditionCategories", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>
@@ -3606,10 +3691,17 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
+                    b.HasOne("Entitlements.Domain.Entities.EditionCategory", "EditionCategory")
+                        .WithMany("Editions")
+                        .HasForeignKey("EditionCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
                         .WithMany()
                         .HasForeignKey("FallbackEditionId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("EditionCategory");
 
                     b.Navigation("FallbackEdition");
                 });
@@ -3872,6 +3964,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Navigation("Subscriptions");
 
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
+                {
+                    b.Navigation("Editions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>

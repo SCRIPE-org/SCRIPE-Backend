@@ -993,6 +993,77 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                     b.ToTable("RetentionPolicies", (string)null);
                 });
 
+            modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EVENTID");
+
+                    b.Property<string>("HandlerName")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("HANDLERNAME");
+
+                    b.Property<DateTime>("ProcessedOn")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSEDON");
+
+                    b.HasKey("EventId", "HandlerName");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasDatabaseName("IX_InboxMessages_ProcessedOn");
+
+                    b.ToTable("INBOXMESSAGES", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Core.Infrastructure.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("CLOB")
+                        .HasColumnName("CONTENT");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("ERROR");
+
+                    b.Property<DateTime>("OccurredOn")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("OCCURREDON");
+
+                    b.Property<DateTime?>("ProcessedOn")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("PROCESSEDON");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("RETRYCOUNT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("TYPE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasDatabaseName("IX_OutboxMessages_ProcessedOn");
+
+                    b.ToTable("OUTBOXMESSAGES", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Compliance.Domain.Entities.ComplianceReport", b =>
                 {
                     b.HasOne("Compliance.Domain.Entities.RegulationProfile", "RegulationProfile")

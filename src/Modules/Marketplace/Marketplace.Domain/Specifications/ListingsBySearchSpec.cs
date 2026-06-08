@@ -18,7 +18,7 @@ public sealed class ListingsBySearchSpec : Specification<AppListing>
     public ListingsBySearchSpec(string search)
     {
         Query.Where(l => l.IsPublished && l.WithdrawalReason == null);
-        
+
         if (!string.IsNullOrWhiteSpace(search))
         {
             Query.Where(l => l.Name.Contains(search) || l.Description.Contains(search) || l.Tagline.Contains(search));

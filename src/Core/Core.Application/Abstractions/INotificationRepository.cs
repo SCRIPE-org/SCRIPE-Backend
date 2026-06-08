@@ -49,9 +49,10 @@ public interface INotificationRepository
     Task AddAsync(UserNotification notification, CancellationToken ct = default);
 
     /// <summary>
-    /// Delete a notification.
+    /// Delete a notification for a user.
+    /// Returns true if a matching notification was found and deleted.
     /// </summary>
-    Task DeleteAsync(Guid notificationId, CancellationToken ct = default);
+    Task<bool> DeleteAsync(Guid notificationId, Guid userId, CancellationToken ct = default);
 }
 
 /// <summary>

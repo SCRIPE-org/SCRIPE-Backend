@@ -92,7 +92,7 @@ public static class WorkspaceSeeder
                     changed = true;
                 }
 
-if (existing.FeatureFlag != def.FeatureFlag)
+                if (existing.FeatureFlag != def.FeatureFlag)
                 {
                     existing.FeatureFlag = def.FeatureFlag;
                     changed = true;

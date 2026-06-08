@@ -45,13 +45,17 @@ public sealed class GetPublicTenantPlansQueryHandler
         var plans = await _plans.GetPublicActivePlansAsync(tenantInfo.Id, ct);
 
         // 3. Map to public DTOs (no internal IDs exposed except encrypted plan ID)
+        var isArabic = request.Language.Equals("ar", StringComparison.OrdinalIgnoreCase);
+
         var planResponses = plans
             .OrderBy(p => p.SortOrder)
             .ThenBy(p => p.TierLevel)
             .Select(p => new PublicTenantPlanResponse(
                 Id: _enc.Encrypt(p.Id),
                 Name: p.Name,
-                DisplayName: p.DisplayNameEn, // TODO: respect Accept-Language header
+                DisplayName: isArabic
+                    ? (p.DisplayNameAr ?? p.DisplayNameEn)
+                    : (p.DisplayNameEn ?? p.Name),
                 Description: p.Description,
                 Tagline: p.Tagline,
                 BadgeText: p.BadgeText,
@@ -71,7 +75,9 @@ public sealed class GetPublicTenantPlansQueryHandler
                         Key: f.TenantFeatureDefinition?.Key ?? "",
                         Value: f.Value,
                         ValueType: f.TenantFeatureDefinition?.ValueType.ToString() ?? "Boolean",
-                        DisplayName: f.TenantFeatureDefinition?.DisplayNameEn
+                        DisplayName: isArabic
+                            ? (f.TenantFeatureDefinition?.DisplayNameAr ?? f.TenantFeatureDefinition?.DisplayNameEn)
+                            : f.TenantFeatureDefinition?.DisplayNameEn
                     ))
                     .ToList(),
                 Prices: p.Prices

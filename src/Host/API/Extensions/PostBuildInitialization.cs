@@ -1,5 +1,8 @@
 using Core.Application;
+using Core.Application.Abstractions;
 using Core.Application.Diagnostics;
+using Core.Infrastructure.Features;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace API.Extensions;
@@ -42,5 +45,25 @@ public static class PostBuildInitialization
             .Value;
 
         AstraFlowStartupDiagnostics.RunAndLog(app.Services, diagnosticsOptions);
+
+        // ═══════════════════════════════════════════════════════════
+        // Entitlements safety check: warn if NoOpFeatureChecker is active
+        // NoOp makes ALL features appear enabled/unlimited — dangerous if
+        // the Entitlements module is supposed to be loaded but failed silently.
+        // ═══════════════════════════════════════════════════════════
+        var featureChecker = app.Services.GetService<IFeatureChecker>();
+        if (featureChecker is NoOpFeatureChecker)
+        {
+            var startupLogger = app.Services
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("SCRIPE.Startup");
+
+            startupLogger.LogCritical(
+                "ENTITLEMENTS SAFETY: IFeatureChecker is NoOpFeatureChecker. " +
+                "All features appear ENABLED and all quotas are UNLIMITED for every tenant. " +
+                "If the Entitlements module should be active, verify module loading, DB configuration, and DI registration. " +
+                "This is a production risk — subscriptions will NOT be enforced."
+            );
+        }
     }
 }

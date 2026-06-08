@@ -59,6 +59,7 @@ public static class DependencyInjection
         // ── Repositories ──
         services.AddScoped<IFeatureRepository, FeatureRepository>();
         services.AddScoped<IEditionRepository, EditionRepository>();
+        services.AddScoped<IEditionCategoryRepository, EditionCategoryRepository>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<IFeatureOverrideRepository, FeatureOverrideRepository>();
         services.AddScoped<ITrialSnapshotRepository, TrialSnapshotRepository>();

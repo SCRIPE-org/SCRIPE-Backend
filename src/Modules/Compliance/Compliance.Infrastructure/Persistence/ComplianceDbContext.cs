@@ -47,5 +47,6 @@ public abstract class ComplianceDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ComplianceDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
     }
 }

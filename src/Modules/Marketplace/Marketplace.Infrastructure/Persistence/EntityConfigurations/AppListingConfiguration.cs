@@ -23,7 +23,7 @@ public class AppListingConfiguration : IEntityTypeConfiguration<AppListing>
         builder.Property(x => x.Description).HasMaxLength(4000);
         builder.Property(x => x.IconUrl).HasMaxLength(1000);
         builder.Property(x => x.Version).HasMaxLength(50);
-        
+
         builder.Property(x => x.AverageRating).HasPrecision(3, 2);
 
         builder.HasIndex(x => x.PluginId).IsUnique();

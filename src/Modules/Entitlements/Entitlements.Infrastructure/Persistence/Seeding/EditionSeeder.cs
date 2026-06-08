@@ -32,6 +32,57 @@ public static class EditionSeeder
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("EditionSeeder");
 
+        // Seed default categories first
+        var categoryRepo = scope.ServiceProvider.GetRequiredService<IEditionCategoryRepository>();
+        var generalCategory = await categoryRepo.GetByNameAsync("general");
+        if (generalCategory == null)
+        {
+            generalCategory = new EditionCategory
+            {
+                Id = Guid.NewGuid(),
+                Name = "general",
+                DisplayNameEn = "General",
+                DisplayNameAr = "عام",
+                SortOrder = 1,
+                IsSystem = true,
+                IsActive = true
+            };
+            await categoryRepo.AddAsync(generalCategory);
+        }
+
+        var erpCategory = await categoryRepo.GetByNameAsync("erp");
+        if (erpCategory == null)
+        {
+            erpCategory = new EditionCategory
+            {
+                Id = Guid.NewGuid(),
+                Name = "erp",
+                DisplayNameEn = "ERP",
+                DisplayNameAr = "تخطيط موارد المؤسسات",
+                SortOrder = 2,
+                IsSystem = true,
+                IsActive = true
+            };
+            await categoryRepo.AddAsync(erpCategory);
+        }
+
+        var healthcareCategory = await categoryRepo.GetByNameAsync("healthcare");
+        if (healthcareCategory == null)
+        {
+            healthcareCategory = new EditionCategory
+            {
+                Id = Guid.NewGuid(),
+                Name = "healthcare",
+                DisplayNameEn = "Healthcare",
+                DisplayNameAr = "الرعاية الصحية",
+                SortOrder = 3,
+                IsSystem = true,
+                IsActive = true
+            };
+            await categoryRepo.AddAsync(healthcareCategory);
+        }
+        await unitOfWork.SaveChangesAsync();
+
         // Only seed if no editions exist
         var (existing, count) = await editionRepo.GetPagedAsync(1, 1, null, true);
         if (count > 0)
@@ -57,7 +108,8 @@ public static class EditionSeeder
             allowTrial: false, // Free never needs a trial — it IS the free tier
             GetFreeFeatureValues(featureByName),
             tagline: "Get started for free",
-            recommendationLabels: null
+            recommendationLabels: null,
+            category: generalCategory
         );
 
         // ── Seed Standard Edition ──
@@ -73,7 +125,8 @@ public static class EditionSeeder
             allowTrial: true,
             GetStandardFeatureValues(featureByName),
             tagline: "Scale your business",
-            recommendationLabels: "[\"Most Popular\"]"
+            recommendationLabels: "[\"Most Popular\"]",
+            category: generalCategory
         );
 
         // ── Seed Enterprise Edition ──
@@ -89,7 +142,8 @@ public static class EditionSeeder
             allowTrial: true,
             GetEnterpriseFeatureValues(featureByName),
             tagline: "Unlimited power for enterprises",
-            recommendationLabels: "[\"Best Value\"]"
+            recommendationLabels: "[\"Best Value\"]",
+            category: generalCategory
         );
 
         await editionRepo.AddAsync(freeEdition);
@@ -294,7 +348,7 @@ public static class EditionSeeder
         List<EditionFeature> features,
         string? tagline = null,
         string? recommendationLabels = null,
-        string? category = "General"
+        EditionCategory? category = null
     )
     {
         var editionId = Guid.NewGuid();
@@ -322,7 +376,7 @@ public static class EditionSeeder
             IsSystem = true,
             IsRetired = false,
             IsSelfServiceEnabled = true,
-            Category = category,
+            EditionCategoryId = category?.Id,
             Features = features,
         };
     }

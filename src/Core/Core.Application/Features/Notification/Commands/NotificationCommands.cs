@@ -35,9 +35,9 @@ public sealed record MarkAsReadCommand(string NotificationId, Guid UserId) : ICo
 public sealed record MarkAllAsReadCommand(Guid UserId) : ICommand;
 
 /// <summary>
-/// Delete a notification.
+/// Delete a notification for a user.
 /// </summary>
-public sealed record DeleteNotificationCommand(string NotificationId) : ICommand;
+public sealed record DeleteNotificationCommand(string NotificationId, Guid UserId) : ICommand;
 
 /// <summary>
 /// Update notification preferences for a user.

@@ -778,11 +778,6 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("AllowYearly");
 
-                    b.Property<string>("Category")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("Category");
-
                     b.Property<decimal?>("ConnectCommissionRate")
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("ConnectCommissionRate");
@@ -825,6 +820,10 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)")
                         .HasColumnName("DisplayNameEn");
+
+                    b.Property<Guid?>("EditionCategoryId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("EditionCategoryId");
 
                     b.Property<Guid?>("FallbackEditionId")
                         .HasColumnType("uniqueidentifier")
@@ -919,9 +918,9 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Category");
-
                     b.HasIndex("CreatedByTenantId");
+
+                    b.HasIndex("EditionCategoryId");
 
                     b.HasIndex("FallbackEditionId");
 
@@ -933,6 +932,92 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .IsUnique();
 
                     b.ToTable("Editions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Description");
+
+                    b.Property<string>("DisplayNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("DisplayNameAr");
+
+                    b.Property<string>("DisplayNameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("DisplayNameEn");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsSystem");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("SortOrder");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("SortOrder");
+
+                    b.ToTable("EditionCategories", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>
@@ -3607,10 +3692,17 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
+                    b.HasOne("Entitlements.Domain.Entities.EditionCategory", "EditionCategory")
+                        .WithMany("Editions")
+                        .HasForeignKey("EditionCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
                         .WithMany()
                         .HasForeignKey("FallbackEditionId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("EditionCategory");
 
                     b.Navigation("FallbackEdition");
                 });
@@ -3873,6 +3965,11 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                     b.Navigation("Subscriptions");
 
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
+                {
+                    b.Navigation("Editions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>

@@ -52,7 +52,7 @@ public sealed class SetEditionFeatureCommandHandler : IRequestHandler<SetEdition
         if (!featureExists)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("feature"));
 
-        await _editionRepo.UpsertFeatureValueAsync(editionId, featureId, request.Value, request.DisplayLabelEn, request.DisplayLabelAr, ct);
+        await _editionRepo.UpsertFeatureValueAsync(editionId, featureId, request.Value, request.DisplayLabelEn, request.DisplayLabelAr, request.IsHighlight, request.HighlightOrder, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Invalidate feature cache for all tenants on this edition

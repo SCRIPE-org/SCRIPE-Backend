@@ -778,11 +778,6 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ALLOWYEARLY");
 
-                    b.Property<string>("Category")
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
-                        .HasColumnName("CATEGORY");
-
                     b.Property<decimal?>("ConnectCommissionRate")
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("CONNECTCOMMISSIONRATE");
@@ -825,6 +820,10 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasMaxLength(300)
                         .HasColumnType("VARCHAR2(300)")
                         .HasColumnName("DISPLAYNAMEEN");
+
+                    b.Property<Guid?>("EditionCategoryId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("EDITIONCATEGORYID");
 
                     b.Property<Guid?>("FallbackEditionId")
                         .HasColumnType("RAW(16)")
@@ -919,9 +918,9 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Category");
-
                     b.HasIndex("CreatedByTenantId");
+
+                    b.HasIndex("EditionCategoryId");
 
                     b.HasIndex("FallbackEditionId");
 
@@ -933,6 +932,92 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .IsUnique();
 
                     b.ToTable("Editions", (string)null);
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATEDAT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATEDBY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETEDAT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETEDBY");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<string>("DisplayNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DISPLAYNAMEAR");
+
+                    b.Property<string>("DisplayNameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DISPLAYNAMEEN");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISDELETED");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ISSYSTEM");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIEDAT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIEDBY");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("NAME");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("SORTORDER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("SortOrder");
+
+                    b.ToTable("EditionCategories", (string)null);
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.EditionFeature", b =>
@@ -3607,10 +3692,17 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
                 {
+                    b.HasOne("Entitlements.Domain.Entities.EditionCategory", "EditionCategory")
+                        .WithMany("Editions")
+                        .HasForeignKey("EditionCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Entitlements.Domain.Entities.Edition", "FallbackEdition")
                         .WithMany()
                         .HasForeignKey("FallbackEditionId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("EditionCategory");
 
                     b.Navigation("FallbackEdition");
                 });
@@ -3873,6 +3965,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     b.Navigation("Subscriptions");
 
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.EditionCategory", b =>
+                {
+                    b.Navigation("Editions");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Feature", b =>

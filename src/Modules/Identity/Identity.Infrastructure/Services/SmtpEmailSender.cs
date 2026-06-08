@@ -180,8 +180,8 @@ public sealed class SmtpEmailSender : IEmailSender
         var expiryMinutes = data.TryGetValue("ExpiryMinutes", out var exp) ? exp : "10";
         var workspaceCount = data.TryGetValue("WorkspaceCount", out var count) ? count : "1";
 
-        var workspaceText = int.TryParse(workspaceCount, out var wc) && wc > 1 
-            ? $"access your {wc} workspaces" 
+        var workspaceText = int.TryParse(workspaceCount, out var wc) && wc > 1
+            ? $"access your {wc} workspaces"
             : "sign in to your workspace";
 
         return (

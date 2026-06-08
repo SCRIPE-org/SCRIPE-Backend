@@ -172,10 +172,11 @@ public class NotificationsController : ControllerBase
     [HttpDelete("{id}")]
     [PermissionRequired("notifications.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteNotification(string id)
     {
-        var result = await _mediator.Send(new DeleteNotificationCommand(id));
-        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        var result = await _mediator.Send(new DeleteNotificationCommand(id, _currentUser.Id!.Value));
+        return result.IsSuccess ? NoContent() : NotFound(result.Error);
     }
 
     /// <summary>

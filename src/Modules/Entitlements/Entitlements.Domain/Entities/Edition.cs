@@ -44,12 +44,15 @@ public class Edition : AuditableEntity<Guid>
     public bool IsRetired { get; set; }
 
     /// <summary>
-    /// Edition category for grouping in the signup plan picker.
-    /// E.g. "General", "ERP", "Healthcare", "Education".
+    /// Foreign key to EditionCategory for grouping in the signup plan picker.
     /// Null = uncategorized (shown in the default group).
     /// </summary>
-    [MaxLength(100)]
-    public string? Category { get; set; }
+    public Guid? EditionCategoryId { get; set; }
+
+    /// <summary>
+    /// Navigation property to the EditionCategory lookup.
+    /// </summary>
+    public virtual EditionCategory? EditionCategory { get; set; }
 
     /// <summary>
     /// Hierarchical tier level for feature/theme gating.

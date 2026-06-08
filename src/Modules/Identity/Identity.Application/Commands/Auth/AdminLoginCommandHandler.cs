@@ -274,11 +274,13 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
         }
 
-        // ── No password matched anywhere (all wrong passwords, none locked) ──────
-        // We still show the workspace picker — just with all cards locked (wrong pwd)
-        // so the user can pick the workspace and enter the correct password inline.
-        // This is the "hybrid picker" UX decision from brainstorming.
-        // NOTE: We only auto-login if exactly ONE workspace has a verified password.
+        // ── Security Check: If no password is verified for any workspace, return invalid credentials ──
+        if (passwordVerifiedAdmins.Count == 0)
+        {
+            await _auditService.LogLoginAttemptAsync(request.Identifier, false, false,
+                "Invalid credentials - no password verified for any workspace", ct);
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
 
         // ── Single password-verified workspace → authenticate directly ───────────
         if (passwordVerifiedAdmins.Count == 1 && workspaceResults.All(r => r.PwdVerified || r.IsLocked))

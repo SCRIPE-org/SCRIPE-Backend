@@ -21,16 +21,19 @@ public sealed class GetEditionsQueryHandler
     private readonly IEditionRepository _editionRepo;
     private readonly EditionListProjection _projection;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetEditionsQueryHandler(
         IEditionRepository editionRepo,
         EditionListProjection projection,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption
     )
     {
         _editionRepo = editionRepo;
         _projection = projection;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<PagedResult<EditionListResponse>>> Handle(
@@ -83,8 +86,15 @@ public sealed class GetEditionsQueryHandler
             .ProjectWith(_projection)
             .ToListAsync(ct);
 
+        // Encrypt IDs post-materialization (projections select raw GUIDs from database)
+        var encryptedItems = items.Select(e => e with
+        {
+            Id = _idEncryption.Encrypt(Guid.Parse(e.Id)),
+            EditionCategoryId = !string.IsNullOrEmpty(e.EditionCategoryId) ? _idEncryption.Encrypt(Guid.Parse(e.EditionCategoryId)) : null
+        }).ToList();
+
         return new PagedResult<EditionListResponse>(
-            items,
+            encryptedItems,
             totalCount,
             request.Page,
             request.PageSize

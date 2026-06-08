@@ -46,7 +46,7 @@ public sealed class ApplicationServiceExtensionsTests
             .ToList();
 
         var validationIdx = pipelineTypes.IndexOf(typeof(ValidationBehavior<,>));
-        var cachingIdx    = pipelineTypes.IndexOf(typeof(CachingBehavior<,>));
+        var cachingIdx = pipelineTypes.IndexOf(typeof(CachingBehavior<,>));
 
         validationIdx.Should().BeLessThan(cachingIdx,
             "Validation must run before Caching to prevent returning cached results for invalid requests.");
@@ -64,7 +64,7 @@ public sealed class ApplicationServiceExtensionsTests
             .ToList();
 
         var featureCheckIdx = pipelineTypes.IndexOf(typeof(FeatureCheckBehavior<,>));
-        var cachingIdx      = pipelineTypes.IndexOf(typeof(CachingBehavior<,>));
+        var cachingIdx = pipelineTypes.IndexOf(typeof(CachingBehavior<,>));
 
         featureCheckIdx.Should().BeLessThan(cachingIdx,
             "FeatureCheck must run before Caching to prevent serving cached responses to unauthorised feature requests.");

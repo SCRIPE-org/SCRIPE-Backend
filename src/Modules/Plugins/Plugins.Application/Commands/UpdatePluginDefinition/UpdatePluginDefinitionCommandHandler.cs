@@ -27,22 +27,22 @@ public sealed class UpdatePluginDefinitionCommandHandler(
             return Result.Failure<bool>(Error.NotFound($"Plugin definition {request.Id} not found"));
 
         // Update all mutable metadata fields
-        definition.Name             = request.Name;
-        definition.NameAr           = request.NameAr;
-        definition.Description      = request.Description;
-        definition.DescriptionAr    = request.DescriptionAr;
-        definition.Tier             = request.Tier;
-        definition.Scope            = request.Scope;
-        definition.ManifestJson     = request.ManifestJson;
-        definition.IconUrl          = request.IconUrl;
-        definition.ColorHue         = request.ColorHue;
-        definition.ColorChroma      = request.ColorChroma;
-        definition.WorkspaceKey     = request.WorkspaceKey;
-        definition.AssemblyName     = request.AssemblyName;
-        definition.EntryPointType   = request.EntryPointType;
-        definition.BaseUrl          = request.BaseUrl;
-        definition.FrontendUrl      = request.FrontendUrl;
-        definition.WebhookUrl       = request.WebhookUrl;
+        definition.Name = request.Name;
+        definition.NameAr = request.NameAr;
+        definition.Description = request.Description;
+        definition.DescriptionAr = request.DescriptionAr;
+        definition.Tier = request.Tier;
+        definition.Scope = request.Scope;
+        definition.ManifestJson = request.ManifestJson;
+        definition.IconUrl = request.IconUrl;
+        definition.ColorHue = request.ColorHue;
+        definition.ColorChroma = request.ColorChroma;
+        definition.WorkspaceKey = request.WorkspaceKey;
+        definition.AssemblyName = request.AssemblyName;
+        definition.EntryPointType = request.EntryPointType;
+        definition.BaseUrl = request.BaseUrl;
+        definition.FrontendUrl = request.FrontendUrl;
+        definition.WebhookUrl = request.WebhookUrl;
 
         pluginRepo.Update(definition);
         await uow.SaveChangesAsync(ct);

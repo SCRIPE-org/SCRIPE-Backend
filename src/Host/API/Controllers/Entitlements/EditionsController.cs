@@ -77,27 +77,27 @@ public class EditionsController : ControllerBase
     )
     {
         var command = new CreateEditionCommand(
-            request.Name,
-            request.DisplayNameEn,
-            request.DisplayNameAr,
-            request.Description,
-            request.Tagline,
-            request.RecommendationLabels,
-            request.FallbackEditionId,
-            request.Features,
-            request.Category,
-            request.AllowMonthly,
-            request.AllowYearly,
-            request.AllowLifetime,
-            request.AllowTrial,
-            request.TrialDurationDays,
-            request.TrialIsFree,
-            request.TrialDiscountPercent,
-            request.GracePeriodDays,
-            request.MaxActiveSubscriptions,
-            request.TierLevel,
-            request.IsSelfServiceEnabled,
-            request.IsContactSalesOnly
+            Name: request.Name,
+            DisplayNameEn: request.DisplayNameEn,
+            DisplayNameAr: request.DisplayNameAr,
+            Description: request.Description,
+            Tagline: request.Tagline,
+            RecommendationLabels: request.RecommendationLabels,
+            FallbackEditionId: request.FallbackEditionId,
+            Features: request.Features,
+            EditionCategoryId: request.EditionCategoryId,
+            AllowMonthly: request.AllowMonthly,
+            AllowYearly: request.AllowYearly,
+            AllowLifetime: request.AllowLifetime,
+            AllowTrial: request.AllowTrial,
+            TrialDurationDays: request.TrialDurationDays,
+            TrialIsFree: request.TrialIsFree,
+            TrialDiscountPercent: request.TrialDiscountPercent,
+            GracePeriodDays: request.GracePeriodDays,
+            MaxActiveSubscriptions: request.MaxActiveSubscriptions,
+            TierLevel: request.TierLevel,
+            IsSelfServiceEnabled: request.IsSelfServiceEnabled,
+            IsContactSalesOnly: request.IsContactSalesOnly
         );
 
         var result = await _mediator.Send(command, ct);
@@ -126,28 +126,28 @@ public class EditionsController : ControllerBase
     )
     {
         var command = new UpdateEditionCommand(
-            id,
-            request.Name,
-            request.DisplayNameEn,
-            request.DisplayNameAr,
-            request.Description,
-            request.Tagline,
-            request.RecommendationLabels,
-            request.FallbackEditionId,
-            request.OverflowPolicy,
-            request.Category,
-            request.AllowMonthly,
-            request.AllowYearly,
-            request.AllowLifetime,
-            request.AllowTrial,
-            request.TrialDurationDays,
-            request.TrialIsFree,
-            request.TrialDiscountPercent,
-            request.GracePeriodDays,
-            request.MaxActiveSubscriptions,
-            request.TierLevel,
-            request.IsSelfServiceEnabled,
-            request.IsContactSalesOnly
+            Id: id,
+            Name: request.Name,
+            DisplayNameEn: request.DisplayNameEn,
+            DisplayNameAr: request.DisplayNameAr,
+            Description: request.Description,
+            Tagline: request.Tagline,
+            RecommendationLabels: request.RecommendationLabels,
+            FallbackEditionId: request.FallbackEditionId,
+            OverflowPolicy: request.OverflowPolicy,
+            EditionCategoryId: request.EditionCategoryId,
+            AllowMonthly: request.AllowMonthly,
+            AllowYearly: request.AllowYearly,
+            AllowLifetime: request.AllowLifetime,
+            AllowTrial: request.AllowTrial,
+            TrialDurationDays: request.TrialDurationDays,
+            TrialIsFree: request.TrialIsFree,
+            TrialDiscountPercent: request.TrialDiscountPercent,
+            GracePeriodDays: request.GracePeriodDays,
+            MaxActiveSubscriptions: request.MaxActiveSubscriptions,
+            TierLevel: request.TierLevel,
+            IsSelfServiceEnabled: request.IsSelfServiceEnabled,
+            IsContactSalesOnly: request.IsContactSalesOnly
         );
 
         var result = await _mediator.Send(command, ct);
@@ -177,7 +177,10 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new SetEditionFeatureCommand(editionId, featureId, request.Value, request.DisplayLabelEn, request.DisplayLabelAr);
+        var command = new SetEditionFeatureCommand(
+            editionId, featureId, request.Value,
+            request.DisplayLabelEn, request.DisplayLabelAr,
+            request.IsHighlight, request.HighlightOrder);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : NotFound(new { error = result.Error.Message });
@@ -380,11 +383,13 @@ public class EditionsController : ControllerBase
     }
 }
 
-/// <summary>Request body for setting a feature value with optional display label overrides.</summary>
+/// <summary>Request body for setting a feature value with optional display label overrides and highlight config.</summary>
 public sealed record SetEditionFeatureValueRequest(
     string Value,
     string? DisplayLabelEn = null,
-    string? DisplayLabelAr = null
+    string? DisplayLabelAr = null,
+    bool? IsHighlight = null,
+    int? HighlightOrder = null
 );
 
 /// <summary>Request body for creating a version.</summary>

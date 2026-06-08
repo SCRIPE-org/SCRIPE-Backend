@@ -1,4 +1,5 @@
 using AstraFlow.Mapper;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
@@ -17,11 +18,17 @@ public sealed class GetFeaturesQueryHandler
 {
     private readonly IFeatureRepository _repository;
     private readonly FeatureListProjection _projection;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public GetFeaturesQueryHandler(IFeatureRepository repository, FeatureListProjection projection)
+    public GetFeaturesQueryHandler(
+        IFeatureRepository repository,
+        FeatureListProjection projection,
+        IIdEncryptionService idEncryption
+    )
     {
         _repository = repository;
         _projection = projection;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<PagedResult<FeatureListResponse>>> Handle(
@@ -50,8 +57,14 @@ public sealed class GetFeaturesQueryHandler
             .ProjectWith(_projection)
             .ToListAsync(ct);
 
+        // Encrypt IDs post-materialization (projections select raw GUIDs from database)
+        var encryptedItems = items.Select(f => f with
+        {
+            Id = _idEncryption.Encrypt(Guid.Parse(f.Id))
+        }).ToList();
+
         return new PagedResult<FeatureListResponse>(
-            items,
+            encryptedItems,
             totalCount,
             request.Page,
             request.PageSize

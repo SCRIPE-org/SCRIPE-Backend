@@ -18,6 +18,16 @@ public class PluginDefinitionRepository(PluginsDbContext context)
         => await AsNoTracking().FirstOrDefaultAsync(x => x.Key == key, cancellationToken);
 
     /// <inheritdoc/>
+    public async Task<PluginDefinition?> GetByIdReadOnlyAsync(Guid id, CancellationToken cancellationToken = default)
+        => await AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<List<PluginDefinition>> GetAllReadOnlyAsync(CancellationToken cancellationToken = default)
+        => await AsNoTracking()
+            .OrderBy(x => x.Name)
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc/>
     public async Task<List<PluginDefinition>> GetPublishedAsync(CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .Where(x => x.Status == PluginStatus.Published)
@@ -75,6 +85,11 @@ public class PluginInstallationRepository(PluginsDbContext context)
     public async Task<PluginInstallation?> GetByTenantAndPluginAsync(Guid tenantId, Guid pluginDefinitionId, CancellationToken cancellationToken = default)
         => await AsNoTracking()
             .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.PluginDefinitionId == pluginDefinitionId, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<bool> ExistsForTenantAsync(Guid installationId, Guid tenantId, CancellationToken cancellationToken = default)
+        => await AsNoTracking()
+            .AnyAsync(x => x.Id == installationId && x.TenantId == tenantId, cancellationToken);
 
     /// <inheritdoc/>
     public async Task<int> CountActiveByTenantAsync(Guid tenantId, CancellationToken cancellationToken = default)

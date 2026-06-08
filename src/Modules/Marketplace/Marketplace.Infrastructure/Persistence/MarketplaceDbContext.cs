@@ -60,5 +60,6 @@ public abstract class MarketplaceDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(MarketplaceDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
     }
 }

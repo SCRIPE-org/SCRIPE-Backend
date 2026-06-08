@@ -107,5 +107,27 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
             .ForMember(d => d.DisplayLabelEn, m => m.MapFrom(s => s.DisplayLabelEn))
             .ForMember(d => d.DisplayLabelAr, m => m.MapFrom(s => s.DisplayLabelAr))
             .ForMember(d => d.IsMarketingOnly, m => m.MapFrom(s => s.Feature.IsMarketingOnly));
+
+        // ── EditionCategory → EditionCategoryResponse ──────────────────────────
+        CreateMap<EditionCategory, EditionCategoryResponse>()
+            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Name, m => m.Required())
+            .ForMember(d => d.DisplayNameEn, m => m.Required())
+            .ForMember(d => d.DisplayNameAr, m => m.MapFrom(s => s.DisplayNameAr))
+            .ForMember(d => d.Description, m => m.MapFrom(s => s.Description))
+            .ForMember(d => d.SortOrder, m => m.Required())
+            .ForMember(d => d.IsSystem, m => m.Required())
+            .ForMember(d => d.CreatedAt, m => m.Required())
+            .ForMember(d => d.ModifiedAt, m => m.MapFrom(s => s.ModifiedAt));
+
+        // ── EditionCategory → EditionCategoryListResponse ──────────────────────
+        CreateMap<EditionCategory, EditionCategoryListResponse>()
+            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Name, m => m.Required())
+            .ForMember(d => d.DisplayNameEn, m => m.Required())
+            .ForMember(d => d.DisplayNameAr, m => m.MapFrom(s => s.DisplayNameAr))
+            .ForMember(d => d.SortOrder, m => m.Required())
+            .ForMember(d => d.IsSystem, m => m.Required())
+            .ForMember(d => d.CreatedAt, m => m.Required());
     }
 }

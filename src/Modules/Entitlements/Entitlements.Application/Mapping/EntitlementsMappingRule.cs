@@ -145,7 +145,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
                 : null,
             src.CreatedAt,
             src.ModifiedAt,
-            src.Category,
+            _ids.Encrypt(src.EditionCategoryId),
+            src.EditionCategory?.DisplayNameEn,
             src.AllowMonthly,
             src.AllowYearly,
             src.AllowLifetime,
@@ -184,7 +185,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
                     .Select(p => (decimal?)p.Amount)
                     .FirstOrDefault()
                 : null,
-            src.Category,
+            _ids.Encrypt(src.EditionCategoryId),
+            src.EditionCategory?.DisplayNameEn,
             src.AllowMonthly,
             src.AllowYearly,
             src.AllowLifetime,

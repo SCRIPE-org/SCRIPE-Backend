@@ -34,5 +34,6 @@ public abstract class PluginsDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PluginsDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
     }
 }

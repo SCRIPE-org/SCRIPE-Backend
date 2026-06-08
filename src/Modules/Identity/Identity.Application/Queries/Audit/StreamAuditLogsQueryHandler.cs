@@ -37,15 +37,15 @@ public sealed class StreamAuditLogsQueryHandler
 
         var filter = new AuditLogFilter
         {
-            TenantIds  = tenantIds,
-            EventType  = request.EventType,
-            Username   = request.Username,
+            TenantIds = tenantIds,
+            EventType = request.EventType,
+            Username = request.Username,
             EntityType = request.EntityType,
-            Search     = request.Search,
+            Search = request.Search,
             CorrelationId = request.CorrelationId,
-            DateFrom   = request.DateFrom,
-            DateTo     = request.DateTo,
-            IsSuccess  = request.IsSuccess,
+            DateFrom = request.DateFrom,
+            DateTo = request.DateTo,
+            IsSuccess = request.IsSuccess,
         };
 
         await foreach (var entry in _auditLogRepository.StreamAsync(filter, cancellationToken))

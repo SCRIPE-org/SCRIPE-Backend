@@ -17,7 +17,7 @@ public sealed record CreateEditionCommand(
     string? FallbackEditionId,
     List<SetEditionFeatureRequest>? Features,
     // ── Category ──
-    string? Category = null,
+    string? EditionCategoryId = null,
     // ── Billing Controls ──
     bool AllowMonthly = true,
     bool AllowYearly = true,
@@ -29,6 +29,10 @@ public sealed record CreateEditionCommand(
     int GracePeriodDays = 0,
     int MaxActiveSubscriptions = -1,
     int TierLevel = 0,
+    // ── Downgrade / Overflow ──
+    string? OverflowPolicy = null,
+    // ── Stripe Connect per-edition commission override ──
+    decimal? ConnectCommissionRate = null,
     // ── Self-Service Controls ──
     bool IsSelfServiceEnabled = true,
     bool IsContactSalesOnly = false
@@ -51,7 +55,7 @@ public sealed record UpdateEditionCommand(
     string? FallbackEditionId,
     string? OverflowPolicy,
     // ── Category ──
-    string? Category = null,
+    string? EditionCategoryId = null,
     // ── Billing Controls ──
     bool? AllowMonthly = null,
     bool? AllowYearly = null,
@@ -63,6 +67,8 @@ public sealed record UpdateEditionCommand(
     int? GracePeriodDays = null,
     int? MaxActiveSubscriptions = null,
     int? TierLevel = null,
+    // ── Stripe Connect per-edition commission override ──
+    decimal? ConnectCommissionRate = null,
     // ── Self-Service Controls ──
     bool? IsSelfServiceEnabled = null,
     bool? IsContactSalesOnly = null
@@ -72,13 +78,15 @@ public sealed record UpdateEditionCommand(
     public string WebhookEventType => "edition.updated";
 }
 
-/// <summary>Set a feature value on an edition (add or update), with optional display label overrides.</summary>
+/// <summary>Set a feature value on an edition (add or update), with optional display label and highlight overrides.</summary>
 public sealed record SetEditionFeatureCommand(
     string EditionId,
     string FeatureId,
     string Value,
     string? DisplayLabelEn = null,
-    string? DisplayLabelAr = null
+    string? DisplayLabelAr = null,
+    bool? IsHighlight = null,
+    int? HighlightOrder = null
 )
     : ICommand,
         IInvalidatesCache,

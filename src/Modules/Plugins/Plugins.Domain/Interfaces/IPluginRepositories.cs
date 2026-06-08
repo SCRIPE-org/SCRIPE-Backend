@@ -11,6 +11,10 @@ public interface IPluginDefinitionRepository : IRepository<PluginDefinition, Gui
 {
     /// <summary>Retrieves a plugin definition by its unique string key.</summary>
     Task<PluginDefinition?> GetByKeyAsync(string key, CancellationToken ct = default);
+    /// <summary>Retrieves a plugin definition for read-only detail views.</summary>
+    Task<PluginDefinition?> GetByIdReadOnlyAsync(Guid id, CancellationToken ct = default);
+    /// <summary>Returns all plugin definitions for read-only platform administration views.</summary>
+    Task<List<PluginDefinition>> GetAllReadOnlyAsync(CancellationToken ct = default);
     /// <summary>Returns all plugins with Published status for the marketplace catalog.</summary>
     Task<List<PluginDefinition>> GetPublishedAsync(CancellationToken ct = default);
     /// <summary>Checks if a key already exists, optionally excluding a specific definition ID.</summary>
@@ -39,6 +43,8 @@ public interface IPluginInstallationRepository : IRepository<PluginInstallation,
     Task<List<PluginInstallation>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default);
     /// <summary>Gets a tenant's installation of a specific plugin (unique combination).</summary>
     Task<PluginInstallation?> GetByTenantAndPluginAsync(Guid tenantId, Guid pluginDefinitionId, CancellationToken ct = default);
+    /// <summary>Checks whether an installation belongs to a tenant without loading the entity.</summary>
+    Task<bool> ExistsForTenantAsync(Guid installationId, Guid tenantId, CancellationToken ct = default);
     /// <summary>Counts active installations for a tenant (for quota enforcement).</summary>
     Task<int> CountActiveByTenantAsync(Guid tenantId, CancellationToken ct = default);
     /// <summary>Gets all installations in a specific status across all tenants.</summary>

@@ -17,13 +17,19 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.Property(e => e.Description).HasMaxLength(1000);
         builder.Property(e => e.Tagline).HasMaxLength(200);
         builder.Property(e => e.RecommendationLabels).HasMaxLength(1000);
-        builder.Property(e => e.Category).HasMaxLength(100);
+        builder.Property(e => e.EditionCategoryId).IsRequired(false);
 
         builder.HasIndex(e => e.Name).IsUnique();
         builder.HasIndex(e => e.CreatedByTenantId);
         builder.HasIndex(e => e.IsDeleted);
         builder.HasIndex(e => e.IsRetired);
-        builder.HasIndex(e => e.Category);
+        builder.HasIndex(e => e.EditionCategoryId);
+
+        builder
+            .HasOne(e => e.EditionCategory)
+            .WithMany(c => c.Editions)
+            .HasForeignKey(e => e.EditionCategoryId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder
             .HasMany(e => e.Features)

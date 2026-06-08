@@ -27,7 +27,7 @@ public sealed class NotificationRepository : INotificationRepository
         CancellationToken ct = default
     )
     {
-        var query = _db.UserNotifications.Where(new NotificationByUserSpec(userId));
+        var query = _db.UserNotifications.AsNoTracking().Where(new NotificationByUserSpec(userId));
 
         if (isRead.HasValue)
             query = query.Where(n => n.IsRead == isRead.Value);
@@ -68,35 +68,65 @@ public sealed class NotificationRepository : INotificationRepository
         CancellationToken ct = default
     )
     {
-        var notification = await _db.UserNotifications.FirstOrDefaultAsync(
-            n => n.Id == notificationId && n.UserId == userId && !n.IsRead,
-            ct
-        );
+        if (!SupportsSetBasedUpdates())
+        {
+            var notification = await _db.UserNotifications.FirstOrDefaultAsync(
+                n => n.Id == notificationId && n.UserId == userId && !n.IsRead,
+                ct
+            );
 
-        if (notification is null)
-            return false;
+            if (notification is null)
+                return false;
 
-        notification.IsRead = true;
-        notification.ReadAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(ct);
-        return true;
+            notification.IsRead = true;
+            notification.ReadAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+            return true;
+        }
+
+        var readAt = DateTime.UtcNow;
+
+        var updatedCount = await _db
+            .UserNotifications.Where(n => n.Id == notificationId && n.UserId == userId && !n.IsRead)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(n => n.IsRead, true)
+                    .SetProperty(n => n.ReadAt, readAt),
+                ct
+            );
+
+        return updatedCount > 0;
     }
 
     /// <inheritdoc />
     public async Task<int> MarkAllAsReadAsync(Guid userId, CancellationToken ct = default)
     {
-        var unread = await _db
-            .UserNotifications.Where(new UnreadNotificationSpec(userId))
-            .ToListAsync(ct);
-
-        foreach (var notification in unread)
+        if (!SupportsSetBasedUpdates())
         {
-            notification.IsRead = true;
-            notification.ReadAt = DateTime.UtcNow;
+            var unread = await _db
+                .UserNotifications.Where(new UnreadNotificationSpec(userId))
+                .ToListAsync(ct);
+
+            foreach (var notification in unread)
+            {
+                notification.IsRead = true;
+                notification.ReadAt = DateTime.UtcNow;
+            }
+
+            await _db.SaveChangesAsync(ct);
+            return unread.Count;
         }
 
-        await _db.SaveChangesAsync(ct);
-        return unread.Count;
+        var readAt = DateTime.UtcNow;
+
+        return await _db
+            .UserNotifications.Where(new UnreadNotificationSpec(userId))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(n => n.IsRead, true)
+                    .SetProperty(n => n.ReadAt, readAt),
+                ct
+            );
     }
 
     /// <inheritdoc />
@@ -107,14 +137,36 @@ public sealed class NotificationRepository : INotificationRepository
     }
 
     /// <inheritdoc />
-    public async Task DeleteAsync(Guid notificationId, CancellationToken ct = default)
+    public async Task<bool> DeleteAsync(
+        Guid notificationId,
+        Guid userId,
+        CancellationToken ct = default
+    )
     {
-        var notification = await _db.UserNotifications.FindAsync([notificationId], ct);
-        if (notification is not null)
+        if (SupportsSetBasedUpdates())
         {
-            _db.UserNotifications.Remove(notification);
-            await _db.SaveChangesAsync(ct);
+            var deletedCount = await _db
+                .UserNotifications.Where(n => n.Id == notificationId && n.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
+            return deletedCount > 0;
         }
+
+        var notification = await _db.UserNotifications.FirstOrDefaultAsync(
+            n => n.Id == notificationId && n.UserId == userId,
+            ct
+        );
+        if (notification is null)
+            return false;
+
+        _db.UserNotifications.Remove(notification);
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private bool SupportsSetBasedUpdates()
+    {
+        return _db is DbContext dbContext && dbContext.Database.IsRelational();
     }
 }
 
@@ -135,7 +187,8 @@ public sealed class NotificationPreferenceRepository : INotificationPreferenceRe
     )
     {
         return await _db
-            .NotificationPreferences.Where(new NotificationPreferenceByUserSpec(userId))
+            .NotificationPreferences.AsNoTracking()
+            .Where(new NotificationPreferenceByUserSpec(userId))
             .ToListAsync(ct);
     }
 

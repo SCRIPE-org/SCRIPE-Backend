@@ -17,6 +17,7 @@ public class TenantPaymentGatewayRepository : ITenantPaymentGatewayRepository
     public async Task<List<TenantPaymentGateway>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default)
     {
         return await _dbContext.Set<TenantPaymentGateway>()
+            .AsNoTracking()
             .Where(x => x.TenantId == tenantId)
             .ToListAsync(ct);
     }
@@ -24,12 +25,14 @@ public class TenantPaymentGatewayRepository : ITenantPaymentGatewayRepository
     public async Task<TenantPaymentGateway?> GetByTenantAndGatewayAsync(Guid tenantId, PaymentGatewayType gateway, CancellationToken ct = default)
     {
         return await _dbContext.Set<TenantPaymentGateway>()
+            .AsNoTracking()
             .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Gateway == gateway, ct);
     }
 
     public async Task<TenantPaymentGateway?> GetDefaultForTenantAsync(Guid tenantId, CancellationToken ct = default)
     {
         return await _dbContext.Set<TenantPaymentGateway>()
+            .AsNoTracking()
             .Where(x => x.TenantId == tenantId && x.IsEnabled)
             .OrderByDescending(x => x.IsDefault) // Prefer explicit default first
             .ThenByDescending(x => x.CreatedAt)  // Then newest configured

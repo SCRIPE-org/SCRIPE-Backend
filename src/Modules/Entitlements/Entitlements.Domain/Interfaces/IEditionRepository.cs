@@ -31,13 +31,15 @@ public interface IEditionRepository : IRepository<Edition, Guid>
     /// <summary>Get an edition with features AND versions, tracked for updates.</summary>
     Task<Edition?> GetWithFeaturesAndVersionsTrackedAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Atomically upsert a feature value for an edition, with optional display label overrides.</summary>
+    /// <summary>Atomically upsert a feature value for an edition, with optional display label and highlight overrides.</summary>
     Task UpsertFeatureValueAsync(
         Guid editionId,
         Guid featureId,
         string value,
         string? displayLabelEn = null,
         string? displayLabelAr = null,
+        bool? isHighlight = null,
+        int? highlightOrder = null,
         CancellationToken ct = default
     );
 

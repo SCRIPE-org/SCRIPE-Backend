@@ -27,6 +27,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<Feature> Features => Set<Feature>();
     public DbSet<Edition> Editions => Set<Edition>();
+    public DbSet<EditionCategory> EditionCategories => Set<EditionCategory>();
     public DbSet<EditionFeature> EditionFeatures => Set<EditionFeature>();
     public DbSet<TenantSubscription> TenantSubscriptions => Set<TenantSubscription>();
     public DbSet<TenantFeatureOverride> TenantFeatureOverrides => Set<TenantFeatureOverride>();
@@ -70,5 +71,6 @@ public abstract class EntitlementsDbContext : BaseDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EntitlementsDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
     }
 }

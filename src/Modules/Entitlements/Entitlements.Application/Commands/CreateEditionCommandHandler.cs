@@ -124,7 +124,13 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
             IsSelfServiceEnabled = request.IsSelfServiceEnabled,
             IsContactSalesOnly = request.IsContactSalesOnly,
             // ── Category ──
-            Category = request.Category,
+            EditionCategoryId = !string.IsNullOrEmpty(request.EditionCategoryId) && _idEncryption.Decrypt(request.EditionCategoryId) is var catId && catId != Guid.Empty ? catId : null,
+            // ── Downgrade Policy ──
+            OverflowPolicy = request.OverflowPolicy != null && Enum.TryParse<OverflowPolicy>(request.OverflowPolicy, true, out var parsedPolicy)
+                ? parsedPolicy
+                : OverflowPolicy.Block,
+            // ── Stripe Connect commission override ──
+            ConnectCommissionRate = request.ConnectCommissionRate,
         };
 
         // Set fallback edition if provided

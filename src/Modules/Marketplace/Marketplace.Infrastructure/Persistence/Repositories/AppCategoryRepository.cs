@@ -38,7 +38,6 @@ public class AppCategoryRepository : Repository<AppCategory, Guid>, IAppCategory
     public async Task<List<(AppCategory Category, int AppCount)>> GetAllWithAppCountAsync(CancellationToken ct = default)
     {
         var results = await AsNoTracking()
-            .Include(c => c.CategoryMappings)
             .OrderBy(c => c.SortOrder)
             .Select(c => new { Category = c, AppCount = c.CategoryMappings.Count })
             .ToListAsync(ct);

@@ -114,9 +114,9 @@ public static class AstraFlowStartupDiagnostics
         value.ToUpperInvariant() switch
         {
             "INFO" or "INFORMATION" => DiagnosticSeverity.Info,
-            "WARNING" or "WARN"     => DiagnosticSeverity.Warning,
-            "ERROR"                 => DiagnosticSeverity.Error,
-            "FATAL" or "CRITICAL"   => DiagnosticSeverity.Fatal,
-            _                       => DiagnosticSeverity.Warning,
+            "WARNING" or "WARN" => DiagnosticSeverity.Warning,
+            "ERROR" => DiagnosticSeverity.Error,
+            "FATAL" or "CRITICAL" => DiagnosticSeverity.Fatal,
+            _ => DiagnosticSeverity.Warning,
         };
 }

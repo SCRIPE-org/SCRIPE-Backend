@@ -144,7 +144,7 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
                     triedPaths.Add(modulePath);
                     if (Directory.Exists(modulePath))
                     {
-                        _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 2 (Module: {ModuleName}) path: {Path}", 
+                        _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 2 (Module: {ModuleName}) path: {Path}",
                             assemblyName, Path.GetFileName(moduleDir), modulePath);
                         return modulePath;
                     }
@@ -163,9 +163,9 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
 
         // Tier 3: Fallback with warning log
         var triedPathsStr = string.Join(Environment.NewLine + "  - ", triedPaths);
-        _logger.LogWarning("Failed to resolve localization resources for '{AssemblyName}'. Tried paths:{NewLine}  - {TriedPaths}", 
+        _logger.LogWarning("Failed to resolve localization resources for '{AssemblyName}'. Tried paths:{NewLine}  - {TriedPaths}",
             assemblyName, Environment.NewLine, triedPathsStr);
-            
+
         return tier1Path;
     }
 }

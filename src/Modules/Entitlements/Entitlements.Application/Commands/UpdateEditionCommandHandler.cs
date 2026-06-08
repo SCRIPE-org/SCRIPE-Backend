@@ -144,8 +144,21 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         if (request.IsContactSalesOnly.HasValue)
             edition.IsContactSalesOnly = request.IsContactSalesOnly.Value;
         // ── Category ──
-        if (request.Category != null)
-            edition.Category = string.IsNullOrEmpty(request.Category) ? null : request.Category;
+        if (request.EditionCategoryId != null)
+        {
+            if (string.IsNullOrEmpty(request.EditionCategoryId))
+            {
+                edition.EditionCategoryId = null;
+            }
+            else
+            {
+                var catId = _idEncryption.Decrypt(request.EditionCategoryId);
+                edition.EditionCategoryId = catId != Guid.Empty ? catId : null;
+            }
+        }
+        // ── Stripe Connect commission override (null = clear, value = set) ──
+        if (request.ConnectCommissionRate.HasValue)
+            edition.ConnectCommissionRate = request.ConnectCommissionRate.Value == 0 ? null : request.ConnectCommissionRate.Value;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

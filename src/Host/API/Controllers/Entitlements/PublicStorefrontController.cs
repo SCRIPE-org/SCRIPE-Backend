@@ -56,7 +56,9 @@ public class PublicStorefrontController : ControllerBase
         string tenantCode,
         CancellationToken ct = default)
     {
-        var query = new GetPublicTenantPlansQuery(tenantCode);
+        var acceptLang = Request.Headers["Accept-Language"].ToString();
+        var lang = acceptLang.StartsWith("ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en";
+        var query = new GetPublicTenantPlansQuery(tenantCode, lang);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess
