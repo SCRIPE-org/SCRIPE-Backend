@@ -9,7 +9,7 @@ namespace Core.Application.Settings;
 ///   - e.g. "scripe.org"  → tenants get "{code}.scripe.org"
 ///
 /// CnameTarget: Where custom domains should point their CNAME record.
-///   - e.g. "app.scripe.org" — this is shown in the DNS instructions UI.
+///   - e.g. "admin.scripe.org" — this is shown in the DNS instructions UI.
 /// </summary>
 public sealed class TenancySettings
 {
@@ -25,9 +25,9 @@ public sealed class TenancySettings
     /// <summary>
     /// CNAME target that custom domains should point to.
     /// Shown in the DNS instructions UI.
-    /// Default: "app.scripe.org".
+    /// Default: "admin.scripe.org".
     /// </summary>
-    public string CnameTarget { get; init; } = "app.scripe.org";
+    public string CnameTarget { get; init; } = "admin.scripe.org";
 
     /// <summary>
     /// DNS TXT record hostname prefix for domain verification.

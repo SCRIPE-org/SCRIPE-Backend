@@ -83,7 +83,7 @@ public static class CorsConfiguration
                                     return true;
                                 }
 
-                                // Check wildcard patterns (e.g., https://*.app.scripe.org)
+                                // Check wildcard patterns (e.g., https://*.admin.scripe.org)
                                 foreach (var allowed in corsSettings.AllowedOrigins)
                                 {
                                     if (origin != null && !string.IsNullOrEmpty(allowed) && allowed.Contains('*'))
@@ -92,7 +92,7 @@ public static class CorsConfiguration
                                         if (parts.Length == 2)
                                         {
                                             var prefix = parts[0]; // e.g., "https://"
-                                            var suffix = parts[1]; // e.g., ".app.scripe.org"
+                                            var suffix = parts[1]; // e.g., ".admin.scripe.org"
                                             if (origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                                                 && origin.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
                                                 && origin.Length > prefix.Length + suffix.Length)

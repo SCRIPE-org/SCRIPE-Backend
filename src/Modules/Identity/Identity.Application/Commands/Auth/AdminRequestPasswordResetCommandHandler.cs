@@ -91,7 +91,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
             );
 
             // Build reset link
-            var baseUrl = _configuration["App:FrontendUrl"]?.TrimEnd('/') ?? "https://app.scripe.org";
+            var baseUrl = _configuration["App:FrontendUrl"]?.TrimEnd('/') ?? "https://admin.scripe.org";
             var encodedEmail = Uri.EscapeDataString(request.Email);
             var resetLink = $"{baseUrl}/reset-password?otp={code}&email={encodedEmail}";
 

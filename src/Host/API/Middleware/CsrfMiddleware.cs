@@ -40,7 +40,7 @@ namespace API.Middleware;
 //              Reference: RFC 6265bis — Cookie Prefixes
 //
 // Token Delivery for Cross-Origin SPAs:
-//   Since frontend (app.scripe.org) cannot read backend (onrender.com) cookies
+//   Since frontend (admin.scripe.org) cannot read backend (onrender.com) cookies
 //   via document.cookie, the signed CSRF token is ALSO returned in the
 //   X-CSRF-Token response header on every request. The frontend stores this
 //   in memory and echoes it back as the X-CSRF-Token request header.
@@ -116,7 +116,7 @@ public class CsrfConfiguration
 /// Sec-Fetch-Metadata + Origin validation → Bearer bypass → HMAC token validation → __Host- cookie prefix.
 ///
 /// Cross-Origin SPA Architecture Support:
-///   When the frontend (e.g., app.scripe.org) and backend (e.g., scripe-backend.onrender.com)
+///   When the frontend (e.g., admin.scripe.org) and backend (e.g., scripe-backend.onrender.com)
 ///   are on different origins, Sec-Fetch-Site will ALWAYS be "cross-site". This is correct
 ///   browser behavior. Layer 1 handles this by checking Sec-Fetch-Mode alongside Sec-Fetch-Site:
 ///     - cross-site + cors → the browser performed a CORS preflight check → ALLOWED
@@ -328,7 +328,7 @@ public sealed class CsrfMiddleware
 
     /// <summary>
     /// Checks if the given origin is in the Cors:AllowedOrigins whitelist.
-    /// Supports exact matches and wildcard patterns (e.g., https://*.app.scripe.org).
+    /// Supports exact matches and wildcard patterns (e.g., https://*.admin.scripe.org).
     /// This mirrors the logic in CorsConfiguration.cs for consistency.
     /// </summary>
     private bool IsOriginTrusted(string origin)
@@ -340,7 +340,7 @@ public sealed class CsrfMiddleware
         if (_options.TrustedOrigins.Contains(origin))
             return true;
 
-        // Check wildcard patterns (e.g., "https://*.app.scripe.org")
+        // Check wildcard patterns (e.g., "https://*.admin.scripe.org")
         foreach (var trusted in _options.TrustedOrigins)
         {
             if (trusted.Contains('*'))
@@ -349,7 +349,7 @@ public sealed class CsrfMiddleware
                 if (parts.Length == 2)
                 {
                     var prefix = parts[0]; // e.g., "https://"
-                    var suffix = parts[1]; // e.g., ".app.scripe.org"
+                    var suffix = parts[1]; // e.g., ".admin.scripe.org"
                     if (origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                         && origin.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
                         && origin.Length > prefix.Length + suffix.Length)
