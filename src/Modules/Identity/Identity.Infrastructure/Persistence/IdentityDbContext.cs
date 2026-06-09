@@ -348,56 +348,14 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             .HasConversion<string>()
             .HasMaxLength(20);
 
-        // ─── Webhook Subscriptions ───────────────────────────────
-        modelBuilder.Entity<WebhookSubscription>(entity =>
+        // ─── Webhook Subscriptions (Provider Overrides) ───────────
+        if (Database.IsOracle())
         {
-            entity.ToTable("WebhookSubscriptions");
-            entity.HasKey(s => s.Id);
-            entity.Property(s => s.Url).IsRequired().HasMaxLength(2048);
-            entity.Property(s => s.Secret).IsRequired().HasMaxLength(128);
-            entity.Property(s => s.PreviousSecret).HasMaxLength(128);
-            entity.Property(s => s.Description).HasMaxLength(500);
-            entity.Property(s => s.LastDeliveryStatus).HasMaxLength(200);
-
-            // Store Events[] as JSON
-            entity
-                .Property(s => s.Events)
-                .HasConversion(
-                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                    v =>
-                        JsonSerializer.Deserialize<string[]>(v, (JsonSerializerOptions?)null)
-                        ?? Array.Empty<string>()
-                );
-
-            if (Database.IsOracle())
+            modelBuilder.Entity<WebhookSubscription>(entity =>
             {
                 entity.Property(s => s.Events).HasColumnType("NCLOB");
-            }
-
-            entity.HasIndex(s => s.TenantId);
-            entity.HasIndex(s => s.IsActive);
-            entity.HasIndex(s => s.IsDeleted);
-        });
-
-        // ─── Webhook Delivery Logs ───────────────────────────────
-        modelBuilder.Entity<WebhookDeliveryLog>(entity =>
-        {
-            entity.ToTable("WebhookDeliveryLogs");
-            entity.HasKey(l => l.Id);
-            entity.Property(l => l.EventType).IsRequired().HasMaxLength(200);
-            entity.Property(l => l.RequestUrl).IsRequired().HasMaxLength(2048);
-            entity.Property(l => l.ResponseBody).HasMaxLength(2048);
-            entity.Property(l => l.ErrorMessage).HasMaxLength(2000);
-
-            entity.HasIndex(l => new { l.SubscriptionId, l.CreatedAt });
-            entity.HasIndex(l => l.IsSuccess);
-
-            entity
-                .HasOne(l => l.Subscription)
-                .WithMany()
-                .HasForeignKey(l => l.SubscriptionId)
-                .OnDelete(DeleteBehavior.Cascade);
-        });
+            });
+        }
 
         // ─── ExternalLogin indexes ───────────────────────────────
         modelBuilder.Entity<ExternalLogin>(entity =>

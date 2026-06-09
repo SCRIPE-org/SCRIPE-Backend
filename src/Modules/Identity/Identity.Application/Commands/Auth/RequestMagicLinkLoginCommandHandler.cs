@@ -78,8 +78,11 @@ public sealed class RequestMagicLinkLoginCommandHandler
 
         if (tenantId.HasValue)
         {
-            // Tenant-scoped: find only that specific admin
-            var single = await _adminRepository.GetByEmailAsync(normalizedEmail, tenantId, ct);
+            // Tenant-scoped: find only that specific admin.
+            // Must use IgnoreQueryFilters path because the global tenant filter collapses to
+            // "WHERE TenantId IS NULL" on anonymous requests (CurrentTenantId = null), which
+            // silently excludes all tenant admins (TenantId != null).
+            var single = await _adminRepository.GetByEmailForPasswordResetAsync(normalizedEmail, tenantId, ct);
             admins = single is null ? [] : [single];
         }
         else

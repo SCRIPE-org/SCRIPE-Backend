@@ -384,6 +384,10 @@ public static class DatabaseExtensions
             options.EnableDetailedErrors();
         }
 
+        // Suppress expected warnings about query filters on required child relationships
+        options.ConfigureWarnings(warnings =>
+            warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
+
 #if DEBUG
         options.EnableSensitiveDataLogging();
 #endif
