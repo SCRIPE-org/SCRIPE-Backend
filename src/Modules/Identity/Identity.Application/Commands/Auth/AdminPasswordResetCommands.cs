@@ -30,11 +30,13 @@ public sealed record AdminVerifyResetOtpCommand(
 /// <summary>
 /// Command to reset an Admin's password using OTP code.
 /// Targets the Admins table — separate from the user reset flow.
-/// TenantId (encrypted) is optional — if provided, scopes the lookup to that tenant only.
+/// TenantIds (encrypted) is optional:
+///   - null / empty → reset password for ALL workspaces associated with the email
+///   - populated    → reset password for the specified workspaces only (multi-select)
 /// </summary>
 public sealed record AdminResetPasswordWithOtpCommand(
     string Email,
     string Code,
     string NewPassword,
-    string? TenantId = null
+    string[]? TenantIds = null
 ) : ICommand;

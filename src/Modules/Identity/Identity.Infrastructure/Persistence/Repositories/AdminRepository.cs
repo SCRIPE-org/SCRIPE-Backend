@@ -680,6 +680,41 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .ToListAsync(ct);
     }
 
+    public async Task<Admin?> GetByEmailForPasswordResetAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default)
+    {
+        var query = AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.Email == email);
+
+        if (tenantId.HasValue)
+        {
+            return await query
+                .FirstOrDefaultAsync(a => a.TenantId == tenantId.Value, ct);
+        }
+
+        // No tenant specified: platform admin first, then any match
+        return await query
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);   // No AsNoTracking — tracked so modifications can be saved
+    }
+
     /// <summary>
     /// Returns ALL admin records matching the given email across ALL tenants (platform + all tenants).
     /// Used by the credentials-first multi-workspace login flow:

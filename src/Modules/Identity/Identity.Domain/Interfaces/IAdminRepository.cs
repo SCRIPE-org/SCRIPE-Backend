@@ -248,4 +248,22 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Includes Tenant and Tenant.Settings navigation for workspace picker display.
     /// </summary>
     Task<IReadOnlyList<Admin>> FindByIdentifierAcrossTenantsAsync(string identifier, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get a single admin by email, bypassing the global tenant query filter.
+    /// Used for anonymous flows (password reset, account recovery) where CurrentTenantId is null
+    /// and the normal tenant filter would hide tenant admins.
+    /// When tenantId is provided: returns the admin for that specific tenant.
+    /// When tenantId is null: returns platform admin first, then any match.
+    /// Returns a tracked entity so modifications can be saved via UnitOfWork.
+    /// </summary>
+    Task<Admin?> GetByEmailForPasswordResetAsync(string email, Guid? tenantId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get ALL admins matching an email across ALL tenants, bypassing the global tenant query filter.
+    /// Returns tracked entities (no AsNoTracking) so they can be modified and saved.
+    /// Used for multi-workspace password reset where multiple admin records must be updated.
+    /// Includes Tenant navigation for display and scope validation.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(string email, CancellationToken ct = default);
 }

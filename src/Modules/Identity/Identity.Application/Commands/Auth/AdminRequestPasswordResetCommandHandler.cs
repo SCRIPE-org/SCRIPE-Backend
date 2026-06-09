@@ -59,9 +59,9 @@ public sealed class AdminRequestPasswordResetCommandHandler
             if (tenantId == Guid.Empty) tenantId = null;
         }
 
-        // Find admin by email — scoped to tenant if provided.
-        // Don't reveal whether admin exists (prevents enumeration).
-        var admin = await _adminRepository.GetByEmailAsync(request.Email, tenantId, ct);
+        // Find admin by email — bypasses global tenant filter so tenant admins are visible
+        // on anonymous requests (where CurrentTenantId is null and the normal filter would hide them).
+        var admin = await _adminRepository.GetByEmailForPasswordResetAsync(request.Email, tenantId, ct);
         if (admin is null)
         {
             // Anti-enumeration: always return "sent" even if no account found
@@ -103,7 +103,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
                 {
                     { "ResetLink", resetLink },
                     { "UserName", admin.FirstName ?? admin.Username },
-                    { "ExpiresInMinutes", "15" },
+                    { "ExpiresInMinutes", "10" },
                 },
                 ct
             );

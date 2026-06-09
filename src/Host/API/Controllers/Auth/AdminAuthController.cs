@@ -672,7 +672,7 @@ public class AdminAuthController : ControllerBase
             request.Email,
             request.Code,
             request.NewPassword,
-            request.TenantId
+            request.TenantIds
         );
         var result = await _mediator.Send(command);
 
@@ -700,8 +700,11 @@ public record AdminPasswordResetRequest(string Email, string? TenantId = null, s
 /// <summary>Request to verify OTP code during admin password reset.</summary>
 public record AdminVerifyResetOtpRequest(string Email, string Code);
 
-/// <summary>Request to reset admin password using OTP code.</summary>
-public record AdminResetPasswordRequest(string Email, string Code, string NewPassword, string? TenantId = null);
+/// <summary>
+/// Request to reset admin password using OTP code.
+/// TenantIds (encrypted): null/empty resets all workspaces; populated resets selected workspaces only.
+/// </summary>
+public record AdminResetPasswordRequest(string Email, string Code, string NewPassword, string[]? TenantIds = null);
 
 // ─── Workspace Discovery DTOs ─────────────────────────────
 

@@ -168,6 +168,7 @@ public sealed class SmtpEmailSender : IEmailSender
             "trial_reengagement" => BuildTrialTemplate(data, "We miss you!",
                 "It's been a while since your trial ended. We've been adding new features and would love to have you back. Check out what's new!"),
             "MagicLinkLogin" => BuildMagicLinkTemplate(data),
+            "PasswordResetMagicLink" => BuildPasswordResetMagicLinkTemplate(data),
             _ => ("Notification", $"You have a notification from SCRIPE. Reference: {code}"),
         };
     }
@@ -329,6 +330,53 @@ public sealed class SmtpEmailSender : IEmailSender
                 </div>
                 <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
                   <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE</p>
+                </div>
+              </div>
+            </body>
+            </html>
+            """
+        );
+    }
+
+    private static (string Subject, string Body) BuildPasswordResetMagicLinkTemplate(
+        IDictionary<string, string> data)
+    {
+        var userName = data.TryGetValue("UserName", out var name) ? name : "User";
+        var resetLink = data.TryGetValue("ResetLink", out var rl) ? rl : "#";
+        var expiryMinutes = data.TryGetValue("ExpiresInMinutes", out var exp) ? exp : "10";
+
+        return (
+            "Reset your password — SCRIPE",
+            $"""
+            <html>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
+              <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
+                <div style="background: linear-gradient(135deg, #ef4444, #f97316); padding: 32px 24px; text-align: center;">
+                  <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Password Reset Request</h1>
+                  <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Secure one-click reset link</p>
+                </div>
+                <div style="padding: 32px 24px;">
+                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
+                    Hi <strong>{userName}</strong>,
+                  </p>
+                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
+                    We received a request to reset your SCRIPE password. Click the button below to create a new password.
+                  </p>
+                  <div style="text-align: center; margin: 0 0 24px;">
+                    <a href="{resetLink}" style="display: inline-block; background: linear-gradient(135deg, #ef4444, #f97316); color: #fff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: 600;">
+                      Reset My Password
+                    </a>
+                  </div>
+                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 0 0 24px;">
+                    <p style="color: #6b7280; font-size: 13px; margin: 0 0 4px;">If the button doesn't work, copy this link:</p>
+                    <p style="color: #ef4444; font-size: 12px; margin: 0; word-break: break-all;">{resetLink}</p>
+                  </div>
+                  <p style="color: #9ca3af; font-size: 13px; margin: 0; text-align: center;">
+                    This link will expire in <strong>{expiryMinutes} minutes</strong> and can only be used once. If you didn't request a password reset, you can safely ignore this email — your password will not change.
+                  </p>
+                </div>
+                <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
+                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE Security</p>
                 </div>
               </div>
             </body>

@@ -49,47 +49,74 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
 
     public async Task<Result> Handle(AdminResetPasswordWithOtpCommand request, CancellationToken ct)
     {
-        // Verify OTP
-        var result = await _otpService.VerifyOtpAsync(
+        // Verify and consume OTP
+        var otpResult = await _otpService.VerifyOtpAsync(
             request.Email,
             request.Code,
             OtpPurpose.PasswordReset,
             ct
         );
 
-        if (!result.IsValid)
+        if (!otpResult.IsValid)
         {
             return Result.Failure(
                 Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
             );
         }
 
-        // Resolve tenant scope — decrypt the encrypted tenantId if provided
-        Guid? tenantId = null;
-        if (!string.IsNullOrWhiteSpace(request.TenantId))
-        {
-            tenantId = _idEncryption.Decrypt(request.TenantId);
-            if (tenantId == Guid.Empty) tenantId = null;
-        }
+        // Load ALL admin records for this email across all tenants (tracked — bypasses tenant filter).
+        var allAdmins = await _adminRepository.GetAllByEmailForPasswordResetAsync(request.Email, ct);
 
-        // Find admin by email — scoped to tenant if provided.
-        // This is the critical fix: without tenantId, a platform super admin would have
-        // their password reset when a tenant admin with the same email submits this request.
-        var admin = await _adminRepository.GetByEmailAsync(request.Email, tenantId, ct);
-        if (admin is null)
+        if (allAdmins.Count == 0)
         {
             return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")));
         }
 
-        // Update password hash
-        admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+        // Resolve which workspaces to reset:
+        //   - TenantIds null/empty → reset ALL workspaces (the "select all" case)
+        //   - TenantIds populated  → reset only the selected workspaces (multi-select)
+        IReadOnlyList<Domain.Entities.Admin> adminsToReset;
+        if (request.TenantIds != null && request.TenantIds.Length > 0)
+        {
+            // Decrypt the encrypted tenantIds provided by the frontend
+            var selectedTenantIds = request.TenantIds
+                .Select(tid => _idEncryption.Decrypt(tid))
+                .Where(id => id != Guid.Empty)
+                .ToHashSet();
 
-        // Invalidate all password reset OTPs for this email
+            // Also allow Guid.Empty to represent platform admin (TenantId == null)
+            var includePlatformAdmin = request.TenantIds
+                .Select(tid => _idEncryption.Decrypt(tid))
+                .Any(id => id == Guid.Empty);
+
+            adminsToReset = allAdmins
+                .Where(a =>
+                    (a.TenantId.HasValue && selectedTenantIds.Contains(a.TenantId.Value)) ||
+                    (!a.TenantId.HasValue && includePlatformAdmin))
+                .ToList();
+
+            if (adminsToReset.Count == 0)
+            {
+                return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")));
+            }
+        }
+        else
+        {
+            // No selection provided — reset all workspaces
+            adminsToReset = allAdmins;
+        }
+
+        // Apply the same new password hash to every selected admin record
+        var hashedPassword = _passwordHasher.Hash(request.NewPassword);
+        foreach (var admin in adminsToReset)
+        {
+            admin.PasswordHash = hashedPassword;
+            admin.FailedLoginAttempts = 0;
+            admin.LockoutEnd = null;
+        }
+
+        // Invalidate all password reset OTPs for this email (once, after all resets)
         await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.PasswordReset, ct);
-
-        // Reset lockout state
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
 
         await _unitOfWork.SaveChangesAsync(ct);
 
