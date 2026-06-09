@@ -35,8 +35,10 @@ public class CookieAuthOptions
             "/refresh",
             "/external-login",
             "/2fa/verify",
+            "/verify",              // magic-link/verify, phone-otp/verify (role segment stripped by GetRouteSuffix)
             "/impersonate",
             "/stop-impersonation",
+            "/authentication/verify", // passkeys/authentication/verify
         };
 
     /// <summary>
