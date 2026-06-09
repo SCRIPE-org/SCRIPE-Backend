@@ -266,4 +266,12 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Includes Tenant navigation for display and scope validation.
     /// </summary>
     Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Directly updates MagicLinkTokenHash and MagicLinkTokenExpiry for a set of admin IDs
+    /// via a single SQL UPDATE, bypassing EF change tracking.
+    /// Required because FindByEmailAcrossTenantsAsync returns AsNoTracking entities;
+    /// modifying them and calling SaveChanges silently writes nothing.
+    /// </summary>
+    Task UpdateMagicLinkTokenAsync(IReadOnlyList<Guid> adminIds, string tokenHash, DateTime expiry, CancellationToken ct = default);
 }

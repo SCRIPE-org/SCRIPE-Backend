@@ -716,6 +716,27 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     }
 
     /// <summary>
+    /// Directly updates MagicLinkTokenHash and MagicLinkTokenExpiry for a set of admin IDs
+    /// via a single SQL UPDATE, bypassing EF change tracking.
+    /// Used by RequestMagicLinkLoginCommandHandler because FindByEmailAcrossTenantsAsync
+    /// returns AsNoTracking entities — modifying them and calling SaveChanges silently does nothing.
+    /// </summary>
+    public async Task UpdateMagicLinkTokenAsync(
+        IReadOnlyList<Guid> adminIds,
+        string tokenHash,
+        DateTime expiry,
+        CancellationToken ct = default)
+    {
+        await AsQueryable()
+            .IgnoreQueryFilters()
+            .Where(a => adminIds.Contains(a.Id))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.MagicLinkTokenHash, tokenHash)
+                .SetProperty(a => a.MagicLinkTokenExpiry, expiry),
+                ct);
+    }
+
+    /// <summary>
     /// Returns ALL admin records matching the given email across ALL tenants (platform + all tenants).
     /// Used by the credentials-first multi-workspace login flow:
     ///   1. Validate credentials

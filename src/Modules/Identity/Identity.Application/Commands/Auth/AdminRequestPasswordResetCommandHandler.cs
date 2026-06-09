@@ -82,8 +82,8 @@ public sealed class AdminRequestPasswordResetCommandHandler
             // Generate a single-use OTP as the "token" embedded in the magic link.
             // The link format: /reset-password?otp=CODE&email=EMAIL
             var code = await _otpService.GenerateOtpAsync(
-                admin.Id,
-                null,
+                null,      // userId — null because this is an Admin, not a User
+                admin.Id,  // adminId
                 request.Email,
                 null,
                 OtpPurpose.PasswordReset,
@@ -112,8 +112,8 @@ public sealed class AdminRequestPasswordResetCommandHandler
         {
             // Default: OTP code
             var code = await _otpService.GenerateOtpAsync(
-                admin.Id,
-                null,
+                null,      // userId — null because this is an Admin, not a User
+                admin.Id,  // adminId
                 request.Email,
                 null,
                 OtpPurpose.PasswordReset,

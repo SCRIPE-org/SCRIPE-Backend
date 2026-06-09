@@ -114,14 +114,12 @@ public sealed class RequestMagicLinkLoginCommandHandler
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
         var expiry = DateTime.UtcNow.Add(TokenTtl);
 
-        // Store hash on all active admin records
-        foreach (var admin in activeAdmins)
-        {
-            admin.MagicLinkTokenHash = hash;
-            admin.MagicLinkTokenExpiry = expiry;
-        }
-
-        await _unitOfWork.SaveChangesAsync(ct);
+        // Store hash on all active admin records via direct SQL UPDATE.
+        // FindByEmailAcrossTenantsAsync returns AsNoTracking entities — any property
+        // changes on those objects are invisible to EF's change tracker, so SaveChanges
+        // would silently write nothing. ExecuteUpdateAsync bypasses tracking entirely.
+        var adminIds = activeAdmins.Select(a => a.Id).ToList();
+        await _adminRepository.UpdateMagicLinkTokenAsync(adminIds, hash, expiry, ct);
 
         // ── Send ONE email (same link works for all workspaces) ──────────────────
         // The email uses the first active admin's display name for personalization.
