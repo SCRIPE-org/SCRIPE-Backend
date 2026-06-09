@@ -37,6 +37,7 @@ public class CurrentUserService : ICurrentUser
     private IReadOnlyDictionary<string, List<string>>? _cachedRestrictedFields;
     private IReadOnlyDictionary<string, string>? _cachedPermissionScopes;
     private bool? _cachedIsSystemProtected;
+    private bool _isResolvingPermissions;
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
@@ -113,11 +114,20 @@ public class CurrentUserService : ICurrentUser
         get
         {
             if (!Id.HasValue) return false;
-            _cachedIsSystemProtected ??= _permissionCache
-                .GetIsSystemProtectedAdminAsync(Id.Value)
-                .GetAwaiter()
-                .GetResult();
-            return _cachedIsSystemProtected.Value;
+            if (_isResolvingPermissions) return false;
+            _isResolvingPermissions = true;
+            try
+            {
+                _cachedIsSystemProtected ??= _permissionCache
+                    .GetIsSystemProtectedAdminAsync(Id.Value)
+                    .GetAwaiter()
+                    .GetResult();
+                return _cachedIsSystemProtected.Value;
+            }
+            finally
+            {
+                _isResolvingPermissions = false;
+            }
         }
     }
 
@@ -166,8 +176,18 @@ public class CurrentUserService : ICurrentUser
         {
             if (!Id.HasValue)
                 return [];
-            _cachedRoles ??= _permissionCache.GetRolesAsync(Id.Value).GetAwaiter().GetResult();
-            return _cachedRoles;
+            if (_isResolvingPermissions)
+                return [];
+            _isResolvingPermissions = true;
+            try
+            {
+                _cachedRoles ??= _permissionCache.GetRolesAsync(Id.Value).GetAwaiter().GetResult();
+                return _cachedRoles;
+            }
+            finally
+            {
+                _isResolvingPermissions = false;
+            }
         }
     }
 
@@ -177,11 +197,21 @@ public class CurrentUserService : ICurrentUser
         {
             if (!Id.HasValue)
                 return [];
-            _cachedPermissions ??= _permissionCache
-                .GetPermissionsAsync(Id.Value)
-                .GetAwaiter()
-                .GetResult();
-            return _cachedPermissions;
+            if (_isResolvingPermissions)
+                return [];
+            _isResolvingPermissions = true;
+            try
+            {
+                _cachedPermissions ??= _permissionCache
+                    .GetPermissionsAsync(Id.Value)
+                    .GetAwaiter()
+                    .GetResult();
+                return _cachedPermissions;
+            }
+            finally
+            {
+                _isResolvingPermissions = false;
+            }
         }
     }
 
@@ -189,11 +219,24 @@ public class CurrentUserService : ICurrentUser
     {
         if (!Id.HasValue)
             return false;
-        _cachedPermissions ??= _permissionCache
-            .GetPermissionsAsync(Id.Value)
-            .GetAwaiter()
-            .GetResult();
-        return _cachedPermissions.Contains(permission);
+        if (_isResolvingPermissions)
+        {
+            _logger.LogWarning("Recursion detected in CurrentUserService.HasPermission for permission: {Permission}. Returning false to break recursion loop.", permission);
+            return false;
+        }
+        _isResolvingPermissions = true;
+        try
+        {
+            _cachedPermissions ??= _permissionCache
+                .GetPermissionsAsync(Id.Value)
+                .GetAwaiter()
+                .GetResult();
+            return _cachedPermissions.Contains(permission);
+        }
+        finally
+        {
+            _isResolvingPermissions = false;
+        }
     }
 
     public bool HasPermissionForTenant(string permission, Guid? targetTenantId)
@@ -254,11 +297,21 @@ public class CurrentUserService : ICurrentUser
         {
             if (!Id.HasValue)
                 return new Dictionary<string, List<string>>();
-            _cachedRestrictedFields ??= _permissionCache
-                .GetRestrictedFieldsAsync(Id.Value)
-                .GetAwaiter()
-                .GetResult();
-            return _cachedRestrictedFields;
+            if (_isResolvingPermissions)
+                return new Dictionary<string, List<string>>();
+            _isResolvingPermissions = true;
+            try
+            {
+                _cachedRestrictedFields ??= _permissionCache
+                    .GetRestrictedFieldsAsync(Id.Value)
+                    .GetAwaiter()
+                    .GetResult();
+                return _cachedRestrictedFields;
+            }
+            finally
+            {
+                _isResolvingPermissions = false;
+            }
         }
     }
 
@@ -272,11 +325,21 @@ public class CurrentUserService : ICurrentUser
         {
             if (!Id.HasValue)
                 return new Dictionary<string, string>();
-            _cachedPermissionScopes ??= _permissionCache
-                .GetPermissionScopesAsync(Id.Value)
-                .GetAwaiter()
-                .GetResult();
-            return _cachedPermissionScopes;
+            if (_isResolvingPermissions)
+                return new Dictionary<string, string>();
+            _isResolvingPermissions = true;
+            try
+            {
+                _cachedPermissionScopes ??= _permissionCache
+                    .GetPermissionScopesAsync(Id.Value)
+                    .GetAwaiter()
+                    .GetResult();
+                return _cachedPermissionScopes;
+            }
+            finally
+            {
+                _isResolvingPermissions = false;
+            }
         }
     }
 

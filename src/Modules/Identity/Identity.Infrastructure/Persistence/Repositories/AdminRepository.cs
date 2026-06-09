@@ -94,6 +94,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         var now = DateTime.UtcNow;
 
         var projection = await DbSet
+            .IgnoreQueryFilters()
             .Where(a => a.Id == id)
             .Select(a => new
             {
