@@ -140,15 +140,65 @@ public sealed class SmtpEmailSender : IEmailSender
                 """
             ),
             "PasswordReset" => (
-                "Reset your password",
+                "Reset your password — SCRIPE",
                 $"""
                 <html>
-                <body>
-                    <h2>Password Reset</h2>
-                    <p>Hi {userName},</p>
-                    <p>Your password reset code is: <strong>{code}</strong></p>
-                    <p>This code expires in 10 minutes.</p>
-                    <p>If you didn't request this, please ignore this email.</p>
+                <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
+                  <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
+                    <div style="background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px 24px; text-align: center;">
+                      <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Password Reset Code</h1>
+                      <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Secure verification code</p>
+                    </div>
+                    <div style="padding: 32px 24px;">
+                      <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
+                        Hi <strong>{userName}</strong>,
+                      </p>
+                      <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
+                        We received a request to reset your SCRIPE password. Use the verification code below to complete the reset process:
+                      </p>
+                      <div style="text-align: center; margin: 28px 0;">
+                        <span style="display: inline-block; background: #f3f4f6; border: 1px dashed #cbd5e1; border-radius: 12px; color: #6366f1; font-family: monospace; font-size: 36px; font-weight: 700; letter-spacing: 8px; padding: 14px 28px; text-align: center;">{code}</span>
+                      </div>
+                      <p style="color: #9ca3af; font-size: 13px; margin: 24px 0 0; text-align: center;">
+                        This code will expire in <strong>10 minutes</strong>. If you did not request a password reset, you can safely ignore this email — your password will not change.
+                      </p>
+                    </div>
+                    <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
+                      <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE Security</p>
+                    </div>
+                  </div>
+                </body>
+                </html>
+                """
+            ),
+            "SignupVerification" => (
+                "Verify your email address — SCRIPE",
+                $"""
+                <html>
+                <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
+                  <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
+                    <div style="background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px 24px; text-align: center;">
+                      <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Verify Your Email</h1>
+                      <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Welcome to SCRIPE</p>
+                    </div>
+                    <div style="padding: 32px 24px;">
+                      <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
+                        Hi <strong>{userName}</strong>,
+                      </p>
+                      <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
+                        Thank you for starting your signup request with SCRIPE. To verify your email address, please use the 6-digit verification code below:
+                      </p>
+                      <div style="text-align: center; margin: 28px 0;">
+                        <span style="display: inline-block; background: #f3f4f6; border: 1px dashed #cbd5e1; border-radius: 12px; color: #6366f1; font-family: monospace; font-size: 36px; font-weight: 700; letter-spacing: 8px; padding: 14px 28px; text-align: center;">{code}</span>
+                      </div>
+                      <p style="color: #9ca3af; font-size: 13px; margin: 24px 0 0; text-align: center;">
+                        This code will expire in <strong>10 minutes</strong>. If you did not make this request, you can safely ignore this email.
+                      </p>
+                    </div>
+                    <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
+                      <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE Security</p>
+                    </div>
+                  </div>
                 </body>
                 </html>
                 """

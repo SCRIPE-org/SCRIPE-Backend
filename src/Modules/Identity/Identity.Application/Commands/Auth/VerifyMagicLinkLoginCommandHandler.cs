@@ -168,13 +168,21 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         VerifyMagicLinkLoginCommand request,
         CancellationToken ct)
     {
-        // Find the specific admin for this tenant with this token
-        var admin = await _adminRepository.GetByMagicLinkTokenHashAsync(tokenHash, ct);
+        // Load ALL admins sharing this hash so we can:
+        //   (a) correctly locate the admin for the requested tenant (prevents wrong-admin
+        //       return when GetByMagicLinkTokenHashAsync returns an arbitrary first match), and
+        //   (b) consume the token on every workspace atomically — one click ends the
+        //       magic link for all workspaces, preventing cross-workspace replay.
+        var allAdmins = await _adminRepository.GetAllByMagicLinkTokenHashAsync(tokenHash, ct);
+
+        if (allAdmins.Count == 0)
+            return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.magicLink.invalidOrExpired"]);
+
+        var admin = allAdmins.FirstOrDefault(a => a.TenantId == tenantId);
 
         if (admin is null
             || admin.MagicLinkTokenExpiry is null
-            || admin.MagicLinkTokenExpiry < DateTime.UtcNow
-            || admin.TenantId != tenantId)
+            || admin.MagicLinkTokenExpiry < DateTime.UtcNow)
         {
             return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.magicLink.invalidOrExpired"]);
         }
@@ -185,9 +193,8 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         if (admin.Tenant?.IsSuspended == true)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
 
-        // Consume token on this one admin only — other workspaces retain their token
-        // (in case user picks a different workspace from the picker later)
-        return await AuthenticateAdminAsync(admin, [admin], request, ct);
+        // Consume token on ALL workspaces — prevents replay to any other workspace.
+        return await AuthenticateAdminAsync(admin, allAdmins, request, ct);
     }
 
     // ── Shared authentication logic ───────────────────────────────────────────────

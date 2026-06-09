@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -16,7 +17,6 @@ public sealed class OtpService : IOtpService
     private readonly IOtpCodeRepository _otpRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly VerificationSettings _settings;
-    private readonly Random _random = new();
 
     public OtpService(
         IOtpCodeRepository otpRepository,
@@ -38,6 +38,11 @@ public sealed class OtpService : IOtpService
         CancellationToken ct = default
     )
     {
+        // Invalidate any existing OTPs for this email+purpose so only one valid
+        // code exists at a time. Both invalidations and the new insert are committed
+        // in the single SaveChangesAsync below (atomic).
+        await _otpRepository.InvalidateAllAsync(email, (int)purpose, ct);
+
         // Generate random code
         var code = GenerateCode(_settings.CodeLength);
 
@@ -185,12 +190,12 @@ public sealed class OtpService : IOtpService
         await _unitOfWork.SaveChangesAsync(ct);
     }
 
-    private string GenerateCode(int length)
+    private static string GenerateCode(int length)
     {
         var code = new char[length];
         for (int i = 0; i < length; i++)
         {
-            code[i] = (char)('0' + _random.Next(10));
+            code[i] = (char)('0' + RandomNumberGenerator.GetInt32(10));
         }
         return new string(code);
     }

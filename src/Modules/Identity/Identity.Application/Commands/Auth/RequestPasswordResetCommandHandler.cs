@@ -5,6 +5,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -17,16 +18,19 @@ public sealed class RequestPasswordResetCommandHandler
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly IUserRepository _userRepository;
+    private readonly ILogger<RequestPasswordResetCommandHandler> _logger;
 
     public RequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
-        IUserRepository userRepository
+        IUserRepository userRepository,
+        ILogger<RequestPasswordResetCommandHandler> logger
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _userRepository = userRepository;
+        _logger = logger;
     }
 
     public async Task<Result<OtpSendResponse>> Handle(
@@ -60,17 +64,25 @@ public sealed class RequestPasswordResetCommandHandler
             ct
         );
 
-        // Send email
-        await _emailSender.SendTemplatedEmailAsync(
-            request.Email,
-            "PasswordReset",
-            new Dictionary<string, string>
-            {
-                { "Code", code },
-                { "UserName", user.FirstName ?? user.Username },
-            },
-            ct
-        );
+        try
+        {
+            await _emailSender.SendTemplatedEmailAsync(
+                request.Email,
+                "PasswordReset",
+                new Dictionary<string, string>
+                {
+                    { "Code", code },
+                    { "UserName", user.FirstName ?? user.Username },
+                },
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send password reset email");
+            // OTP is already persisted — the caller always receives success
+            // to prevent leaking whether an account with this email exists.
+        }
 
         return new OtpSendResponse(true, null, null);
     }

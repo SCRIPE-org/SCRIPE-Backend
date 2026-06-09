@@ -7,6 +7,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -30,13 +31,15 @@ public sealed class AdminRequestPasswordResetCommandHandler
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IConfiguration _configuration;
+    private readonly ILogger<AdminRequestPasswordResetCommandHandler> _logger;
 
     public AdminRequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IConfiguration configuration
+        IConfiguration configuration,
+        ILogger<AdminRequestPasswordResetCommandHandler> logger
     )
     {
         _otpService = otpService;
@@ -44,6 +47,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _configuration = configuration;
+        _logger = logger;
     }
 
     public async Task<Result<OtpSendResponse>> Handle(
@@ -95,18 +99,24 @@ public sealed class AdminRequestPasswordResetCommandHandler
             var encodedEmail = Uri.EscapeDataString(request.Email);
             var resetLink = $"{baseUrl}/reset-password?otp={code}&email={encodedEmail}";
 
-            // Send magic link email
-            await _emailSender.SendTemplatedEmailAsync(
-                request.Email,
-                "PasswordResetMagicLink",
-                new Dictionary<string, string>
-                {
-                    { "ResetLink", resetLink },
-                    { "UserName", admin.FirstName ?? admin.Username },
-                    { "ExpiresInMinutes", "10" },
-                },
-                ct
-            );
+            try
+            {
+                await _emailSender.SendTemplatedEmailAsync(
+                    request.Email,
+                    "PasswordResetMagicLink",
+                    new Dictionary<string, string>
+                    {
+                        { "ResetLink", resetLink },
+                        { "UserName", admin.FirstName ?? admin.Username },
+                        { "ExpiresInMinutes", "10" }
+                    },
+                    ct
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send admin password reset magic-link email");
+            }
         }
         else
         {
@@ -120,16 +130,23 @@ public sealed class AdminRequestPasswordResetCommandHandler
                 ct
             );
 
-            await _emailSender.SendTemplatedEmailAsync(
-                request.Email,
-                "PasswordReset",
-                new Dictionary<string, string>
-                {
-                    { "Code", code },
-                    { "UserName", admin.FirstName ?? admin.Username },
-                },
-                ct
-            );
+            try
+            {
+                await _emailSender.SendTemplatedEmailAsync(
+                    request.Email,
+                    "PasswordReset",
+                    new Dictionary<string, string>
+                    {
+                        { "Code", code },
+                        { "UserName", admin.FirstName ?? admin.Username }
+                    },
+                    ct
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send admin password reset OTP email");
+            }
         }
 
         return new OtpSendResponse(true, null, null);

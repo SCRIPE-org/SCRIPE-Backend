@@ -75,23 +75,15 @@ public class MagicLinkController : ControllerBase
         if (!result.IsSuccess)
             return Unauthorized(new { error = result.Error.Message });
 
-        // Use the same cookie-based refresh token pattern as password login
+        // Return the full auth response — CookieAuthMiddleware intercepts the body,
+        // moves refreshToken into the httpOnly scr_refresh_token cookie, and strips it
+        // from the response body. Same pattern as AdminAuthController.Login.
         var response = result.Value;
-        if (!string.IsNullOrEmpty(response.RefreshToken))
-        {
-            Response.Cookies.Append("refreshToken", response.RefreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.Lax,
-                Expires = DateTimeOffset.UtcNow.AddDays(7),
-                Path = "/",
-            });
-        }
 
         return Ok(new
         {
             accessToken = response.AccessToken,
+            refreshToken = response.RefreshToken,
             expiresAt = response.ExpiresAt,
             mustChangePassword = response.MustChangePassword,
             defaultRedirectPath = response.DefaultRedirectPath,

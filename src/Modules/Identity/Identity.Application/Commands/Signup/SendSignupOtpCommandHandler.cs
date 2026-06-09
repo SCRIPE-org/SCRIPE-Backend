@@ -61,25 +61,21 @@ public sealed class SendSignupOtpCommandHandler
             purpose: OtpPurpose.SignupEmailVerification,
             cancellationToken: ct);
 
-        // Send verification email
         try
         {
-            await _emailSender.SendEmailAsync(
+            await _emailSender.SendTemplatedEmailAsync(
                 email,
-                "Verify your email — Scripe",
-                $"""
-                <h2>Verify your email</h2>
-                <p>Your verification code is:</p>
-                <h1 style="font-family: monospace; font-size: 32px; letter-spacing: 8px; color: #7C3AED;">{code}</h1>
-                <p>This code expires in 10 minutes.</p>
-                <p>If you didn't request this code, you can safely ignore this email.</p>
-                """,
+                "SignupVerification",
+                new Dictionary<string, string>
+                {
+                    { "Code", code },
+                    { "UserName", email }
+                },
                 ct);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to send signup OTP email");
-            // Don't leak email delivery failure to caller
         }
 
         _logger.LogInformation("Signup OTP sent for email hash {EmailHash}", email.GetHashCode());
