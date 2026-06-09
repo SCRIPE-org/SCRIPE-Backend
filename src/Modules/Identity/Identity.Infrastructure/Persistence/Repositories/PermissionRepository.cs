@@ -43,6 +43,20 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Permission>> GetByIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        var distinctIds = ids.Distinct().ToArray();
+        if (distinctIds.Length == 0)
+            return Array.Empty<Permission>();
+
+        return await AsNoTracking()
+            .Where(p => distinctIds.Contains(p.Id))
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<Guid>> GetIdsByRequiredModuleAsync(
         string requiredModule,
         CancellationToken ct = default

@@ -21,14 +21,47 @@ public class AppCategoryRepository : Repository<AppCategory, Guid>, IAppCategory
     }
 
     /// <summary>
-    /// Retrieves a category by its URL-safe slug with eager-loaded category mappings.
-    /// Used for slug-based routing on the storefront browse page.
+    /// Retrieves a category by its URL-safe slug.
+    /// Used for slug uniqueness checks during category create/update operations.
     /// </summary>
     public async Task<AppCategory?> GetBySlugAsync(string slug, CancellationToken ct = default)
     {
+        return await AsNoTracking().FirstOrDefaultAsync(c => c.Slug == slug, ct);
+    }
+
+    /// <summary>
+    /// Returns existing IDs from a requested category set without tracking entities.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> GetExistingIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        var distinctIds = ids.Distinct().ToArray();
+        if (distinctIds.Length == 0)
+            return Array.Empty<Guid>();
+
         return await AsNoTracking()
-            .Include(c => c.CategoryMappings)
-            .FirstOrDefaultAsync(c => c.Slug == slug, ct);
+            .Where(c => distinctIds.Contains(c.Id))
+            .Select(c => c.Id)
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Retrieves a category by ID with a database-computed app count.
+    /// Used by category detail APIs to avoid relying on unloaded navigation collections.
+    /// </summary>
+    public async Task<(AppCategory Category, int AppCount)?> GetByIdWithAppCountAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
+    {
+        var result = await AsNoTracking()
+            .Where(c => c.Id == id)
+            .Select(c => new { Category = c, AppCount = c.CategoryMappings.Count })
+            .FirstOrDefaultAsync(ct);
+
+        return result is null ? null : (result.Category, result.AppCount);
     }
 
     /// <summary>

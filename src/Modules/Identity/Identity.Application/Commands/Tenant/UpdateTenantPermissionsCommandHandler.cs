@@ -7,6 +7,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Tenant;
@@ -83,20 +84,27 @@ public sealed class UpdateTenantPermissionsCommandHandler
             );
         }
 
-        // Get all permissions for lookup
-        var allPermissions = await _permissionRepository.GetAllAsync(ct);
-        var permissionLookup = allPermissions.ToDictionary(p => p.Id, p => p);
-
-        // Decrypt and validate requested permission IDs
+        // Decrypt and validate requested permission IDs.
+        // Preserve caller order while collapsing duplicates to avoid duplicate junction inserts.
         var requestedPermissionIds = new List<Guid>();
+        var seenPermissionIds = new HashSet<Guid>();
         foreach (var encryptedId in request.PermissionIds ?? new List<string>())
         {
             var permId = _idEncryption.Decrypt(encryptedId);
-            if (!permissionLookup.ContainsKey(permId))
+            if (seenPermissionIds.Add(permId))
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
+                requestedPermissionIds.Add(permId);
             }
-            requestedPermissionIds.Add(permId);
+        }
+
+        var requestedPermissions = await _permissionRepository.GetByIdsAsync(
+            requestedPermissionIds,
+            ct
+        );
+        var permissionLookup = requestedPermissions.ToDictionary(p => p.Id, p => p);
+        if (permissionLookup.Count != requestedPermissionIds.Count)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
         }
 
         // Validate permission inheritance:
@@ -198,16 +206,20 @@ public sealed class UpdateTenantPermissionsCommandHandler
         await _tenantPermissionRepository.RemoveAllDirectAsync(tenantId, ct);
 
         // Insert all requested permissions as fresh records
-        foreach (var permId in requestedPermissionIds)
+        if (requestedPermissionIds.Count > 0)
         {
-            var newTenantPerm = new Identity.Domain.Entities.TenantPermission
-            {
-                TenantId = tenantId,
-                PermissionId = permId,
-                AssignedBy = _currentUser.Id ?? Guid.Empty,
-                AssignedAt = DateTime.UtcNow,
-            };
-            await _tenantPermissionRepository.AddAsync(newTenantPerm, ct);
+            var assignedAt = DateTime.UtcNow;
+            var newTenantPermissions = requestedPermissionIds
+                .Select(permId => new TenantPermission
+                {
+                    TenantId = tenantId,
+                    PermissionId = permId,
+                    AssignedBy = _currentUser.Id ?? Guid.Empty,
+                    AssignedAt = assignedAt,
+                })
+                .ToList();
+
+            await _tenantPermissionRepository.AddRangeAsync(newTenantPermissions, ct);
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -233,14 +245,27 @@ public sealed class UpdateTenantPermissionsCommandHandler
         _permissionCache.InvalidateAll();
 
         // Publish domain event for cross-module integration
+        IReadOnlyList<Permission> removedPermissions =
+            removedPermissionIds.Count == 0
+                ? Array.Empty<Permission>()
+                : await _permissionRepository.GetByIdsAsync(removedPermissionIds, ct);
+        var eventPermissionLookup = requestedPermissions
+            .Concat(removedPermissions)
+            .GroupBy(p => p.Id)
+            .ToDictionary(g => g.Key, g => g.First());
+
         var addedCodes = requestedPermissionIds
             .Except(existingPermissionIds)
-            .Select(id => permissionLookup.TryGetValue(id, out var p) ? p.PermissionCode : null)
+            .Select(id =>
+                eventPermissionLookup.TryGetValue(id, out var p) ? p.PermissionCode : null
+            )
             .Where(c => c != null)
             .Select(c => c!)
             .ToList();
         var removedCodes = removedPermissionIds
-            .Select(id => permissionLookup.TryGetValue(id, out var p) ? p.PermissionCode : null)
+            .Select(id =>
+                eventPermissionLookup.TryGetValue(id, out var p) ? p.PermissionCode : null
+            )
             .Where(c => c != null)
             .Select(c => c!)
             .ToList();

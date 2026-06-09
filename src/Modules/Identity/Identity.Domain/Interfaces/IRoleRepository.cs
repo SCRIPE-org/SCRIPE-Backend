@@ -15,6 +15,24 @@ public interface IRoleRepository : IRepository<Role, Guid>
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
 
     /// <summary>
+    /// Returns the subset of requested role IDs that currently exists.
+    /// Used by assignment flows to batch validate IDs and avoid duplicate junction rows.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetExistingIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves active roles by ID in a single no-tracking query.
+    /// Used by assignment flows that need role metadata for validation.
+    /// </summary>
+    Task<IReadOnlyList<Role>> GetByIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Get paginated list of roles with server-side filtering.
     /// Supports tenant-scoped filtering via accessibleTenantIds.
     /// </summary>

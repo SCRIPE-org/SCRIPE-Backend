@@ -86,17 +86,36 @@ public sealed class AssignPermissionsToRoleCommandHandler
             StringComparer.OrdinalIgnoreCase
         );
 
-        var validAssignments =
+        var requestedAssignments =
             new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
+        var seenPermissionIds = new HashSet<Guid>();
+
         foreach (var assignment in request.Permissions)
         {
             var permissionId = _idEncryption.TryDecrypt(assignment.PermissionId);
             if (!permissionId.HasValue)
                 continue;
 
-            // Verify permission exists and user has it
-            var permission = await _permissionRepository.GetByIdAsync(permissionId.Value, ct);
-            if (permission == null)
+            if (!seenPermissionIds.Add(permissionId.Value))
+                continue;
+
+            requestedAssignments.Add(
+                (
+                    permissionId.Value,
+                    assignment.ScopeOverride,
+                    assignment.RestrictedFields?.ToList()
+                )
+            );
+        }
+
+        var permissionsById = (await _permissionRepository.GetByIdsAsync(seenPermissionIds, ct))
+            .ToDictionary(permission => permission.Id);
+
+        var validAssignments =
+            new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
+        foreach (var (permissionId, scope, restrictions) in requestedAssignments)
+        {
+            if (!permissionsById.TryGetValue(permissionId, out var permission))
                 continue;
 
             var permissionCode = $"{permission.Resource}.{permission.Action}";
@@ -110,9 +129,9 @@ public sealed class AssignPermissionsToRoleCommandHandler
 
             validAssignments.Add(
                 (
-                    permissionId.Value,
-                    assignment.ScopeOverride,
-                    assignment.RestrictedFields?.ToList()
+                    permissionId,
+                    scope,
+                    restrictions
                 )
             );
         }

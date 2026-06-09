@@ -19,6 +19,15 @@ public interface IPermissionRepository : IRepository<Permission, Guid>
     );
     Task<IReadOnlyList<Permission>> GetByRoleIdAsync(Guid roleId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Retrieves active permissions by ID in a single no-tracking query.
+    /// Used by role assignment flows to avoid per-permission lookups.
+    /// </summary>
+    Task<IReadOnlyList<Permission>> GetByIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    );
+
     /// <summary>Get all permission IDs where RequiredModule matches.</summary>
     Task<IReadOnlyList<Guid>> GetIdsByRequiredModuleAsync(
         string requiredModule,

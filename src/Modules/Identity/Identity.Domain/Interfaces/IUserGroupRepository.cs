@@ -29,6 +29,15 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
     Task<UserGroup?> GetByIdWithDetailsAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
+    /// Returns the subset of requested group IDs that currently exists.
+    /// Used by assignment flows to batch validate IDs and avoid duplicate junction rows.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetExistingIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Get all user groups for a specific tenant (lightweight, no members/roles loaded).
     /// </summary>
     Task<IReadOnlyList<UserGroup>> GetByTenantIdAsync(

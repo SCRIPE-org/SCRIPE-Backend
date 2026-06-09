@@ -138,10 +138,13 @@ public sealed class CreateAppListingCommandHandler(
         // Wire category mappings
         if (request.CategoryIds is { Count: > 0 })
         {
-            foreach (var categoryId in request.CategoryIds)
+            var requestedCategoryIds = request.CategoryIds.Distinct().ToList();
+            var existingCategoryIds = await categoryRepo.GetExistingIdsAsync(requestedCategoryIds, ct);
+            var existingCategoryIdSet = existingCategoryIds.ToHashSet();
+
+            foreach (var categoryId in requestedCategoryIds)
             {
-                var category = await categoryRepo.GetByIdAsync(categoryId, ct);
-                if (category is not null)
+                if (existingCategoryIdSet.Contains(categoryId))
                 {
                     var mapping = new AppCategoryMapping
                     {

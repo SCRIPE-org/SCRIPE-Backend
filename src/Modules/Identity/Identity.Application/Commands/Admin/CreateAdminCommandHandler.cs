@@ -138,12 +138,14 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
             foreach (var encryptedRoleId in request.RoleIds)
             {
                 var roleId = _idEncryption.Decrypt(encryptedRoleId);
-                var role = await _roleRepository.GetByIdAsync(roleId, ct);
-                if (role == null)
-                {
-                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-                }
                 roleIds.Add(roleId);
+            }
+
+            roleIds = roleIds.Distinct().ToList();
+            var existingRoleIds = await _roleRepository.GetExistingIdsAsync(roleIds, ct);
+            if (existingRoleIds.Count != roleIds.Count)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
         }
 
@@ -155,12 +157,14 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
             foreach (var encryptedGroupId in request.UserGroupIds)
             {
                 var groupId = _idEncryption.Decrypt(encryptedGroupId);
-                var group = await _userGroupRepository.GetByIdAsync(groupId, ct);
-                if (group == null)
-                {
-                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("userGroup"));
-                }
                 groupIds.Add(groupId);
+            }
+
+            groupIds = groupIds.Distinct().ToList();
+            var existingGroupIds = await _userGroupRepository.GetExistingIdsAsync(groupIds, ct);
+            if (existingGroupIds.Count != groupIds.Count)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("userGroup"));
             }
         }
 

@@ -81,6 +81,21 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             .FirstOrDefaultAsync(g => g.Id == id, ct);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetExistingIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        var distinctIds = ids.Distinct().ToArray();
+        if (distinctIds.Length == 0)
+            return Array.Empty<Guid>();
+
+        return await AsNoTracking()
+            .Where(g => distinctIds.Contains(g.Id))
+            .Select(g => g.Id)
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<UserGroup>> GetByTenantIdAsync(
         Guid tenantId,
         CancellationToken ct = default

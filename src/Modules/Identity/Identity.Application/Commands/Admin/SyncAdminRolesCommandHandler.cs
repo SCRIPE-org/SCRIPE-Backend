@@ -72,7 +72,7 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         // 3. Decrypt and validate all incoming RoleIds
-        var decryptedAssignments =
+        var requestedAssignments =
             new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
         foreach (var assignment in request.Assignments)
         {
@@ -97,9 +97,21 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
                 );
             }
 
-            // Validate role exists
-            var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
-            if (role == null)
+            requestedAssignments.Add((roleId.Value, tenantId, assignment.InheritToChildren));
+        }
+
+        var rolesById = (await _roleRepository.GetByIdsAsync(
+                requestedAssignments.Select(assignment => assignment.RoleId).Distinct(),
+                ct
+            ))
+            .ToDictionary(role => role.Id);
+
+        var decryptedAssignments =
+            new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
+        var seenAssignmentKeys = new HashSet<(Guid RoleId, Guid? TenantId)>();
+        foreach (var (roleId, tenantId, inheritToChildren) in requestedAssignments)
+        {
+            if (!rolesById.TryGetValue(roleId, out var role))
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
             // Validate role-tenant compatibility
@@ -111,7 +123,10 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
                 );
             }
 
-            decryptedAssignments.Add((roleId.Value, tenantId, assignment.InheritToChildren));
+            if (!seenAssignmentKeys.Add((roleId, tenantId)))
+                continue;
+
+            decryptedAssignments.Add((roleId, tenantId, inheritToChildren));
 
             // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
             if (role.Code == "SYSTEM_SUPER_ADMIN" && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null))
@@ -142,10 +157,10 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
 
             foreach (var (roleId, _, _) in decryptedAssignments)
             {
-                var roleToCheck = await _roleRepository.GetWithPermissionsAsync(roleId, ct);
+                var roleToCheck = rolesById[roleId];
                 // Allow assigning roles with EQUAL priority (e.g., System Admin assigning System Admin)
                 // Only block if role priority is strictly BETTER (lower number) than assigner's best
-                if (roleToCheck != null && roleToCheck.Priority < assignerBestPriority)
+                if (roleToCheck.Priority < assignerBestPriority)
                 {
                     return Error.Forbidden(
                         ErrorCodes.RoleInsufficientPriority,

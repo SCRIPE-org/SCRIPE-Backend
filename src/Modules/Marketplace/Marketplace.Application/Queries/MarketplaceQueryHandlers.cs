@@ -193,11 +193,11 @@ public sealed class GetAppCategoryByIdQueryHandler(
     /// <summary>Loads the category and computes app count from mappings.</summary>
     public async Task<Result<AppCategoryResponse>> Handle(GetAppCategoryByIdQuery request, CancellationToken ct)
     {
-        var category = await repo.GetByIdAsync(request.Id, ct);
-        if (category is null)
+        var categoryWithCount = await repo.GetByIdWithAppCountAsync(request.Id, ct);
+        if (categoryWithCount is null)
             return Result.Failure<AppCategoryResponse>(Error.NotFound("Category not found"));
 
-        var appCount = category.CategoryMappings?.Count ?? 0;
+        var (category, appCount) = categoryWithCount.Value;
         return Result.Success(new AppCategoryResponse(
             category.Id, category.NameEn, category.NameAr, category.Slug,
             category.Icon, category.Description, category.SortOrder, appCount

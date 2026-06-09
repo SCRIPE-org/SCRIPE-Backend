@@ -55,6 +55,35 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
             .AnyAsync(r => r.Code == code && (!excludeId.HasValue || r.Id != excludeId.Value), ct);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetExistingIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        var distinctIds = ids.Distinct().ToArray();
+        if (distinctIds.Length == 0)
+            return Array.Empty<Guid>();
+
+        return await AsNoTracking()
+            .Where(r => distinctIds.Contains(r.Id))
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Role>> GetByIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        var distinctIds = ids.Distinct().ToArray();
+        if (distinctIds.Length == 0)
+            return Array.Empty<Role>();
+
+        return await AsNoTracking()
+            .Where(r => distinctIds.Contains(r.Id))
+            .ToListAsync(ct);
+    }
+
     public async Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
