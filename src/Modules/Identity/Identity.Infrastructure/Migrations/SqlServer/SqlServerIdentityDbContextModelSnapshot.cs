@@ -606,8 +606,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("EventTenantId");
 
-                    b.HasIndex("IsSuccess");
-
                     b.HasIndex("SubscriptionId");
 
                     b.HasIndex("Status", "NextRetryAt");
@@ -737,8 +735,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive");
-
-                    b.HasIndex("IsDeleted");
 
                     b.HasIndex("TenantId");
 

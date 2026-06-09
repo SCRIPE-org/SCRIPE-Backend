@@ -606,15 +606,13 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("EventTenantId");
 
-                    b.HasIndex("IsSuccess");
-
                     b.HasIndex("SubscriptionId");
 
                     b.HasIndex("Status", "NextRetryAt");
 
                     b.HasIndex("SubscriptionId", "CreatedAt");
 
-                    b.ToTable("WebhookDeliveryLogs", (string)null);
+                    b.ToTable("WEBHOOKDELIVERYLOGS", (string)null);
                 });
 
             modelBuilder.Entity("Core.Domain.Entities.WebhookSubscription", b =>
@@ -738,13 +736,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("IsActive");
 
-                    b.HasIndex("IsDeleted");
-
                     b.HasIndex("TenantId");
 
                     b.HasIndex("IsActive", "TenantId");
 
-                    b.ToTable("WebhookSubscriptions", (string)null);
+                    b.ToTable("WEBHOOKSUBSCRIPTIONS", (string)null);
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
