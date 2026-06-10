@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Emails;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;  // IEntitlementsUnitOfWork
 using Entitlements.Domain.Entities;
@@ -7,6 +8,7 @@ using AstraFlow.Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Stripe;
+using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
 
@@ -252,13 +254,30 @@ public sealed class CommissionAutoChargeJob : IAutoRegisteredJob
 
             var billingUrl = await urlResolver.GetTenantUrlAsync(
                 invoice.TenantId, contact.TenantCode, "entitlements/commission-invoices", ct);
+            var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(""));
 
             var (subject, body) = type switch
             {
-                "paid" => ($"✅ Commission Invoice {invoice.InvoiceNumber} — Payment Confirmed",
-                    $"<p>Your commission invoice {invoice.InvoiceNumber} of {invoice.TotalCommission:F2} {invoice.Currency} has been paid. <a href='{billingUrl}'>View details</a>.</p>"),
-                "overdue" => ($"🚨 Commission Invoice {invoice.InvoiceNumber} — Account Access Suspended",
-                    $"<p>Your commission invoice {invoice.InvoiceNumber} of {invoice.TotalCommission:F2} {invoice.Currency} is overdue. After {invoice.AutoChargeAttempts} failed attempts, your account access has been suspended. <a href='{billingUrl}'>Pay now to restore access</a>.</p>"),
+                "paid" => (
+                    $"✅ Commission Invoice {invoice.InvoiceNumber} — Payment Confirmed",
+                    Page(
+                        "Payment confirmed ✅",
+                        $"Commission Invoice {invoice.InvoiceNumber}",
+                        P($"Your commission invoice {Strong(invoice.InvoiceNumber)} of {Em($"{invoice.TotalCommission:F2} {invoice.Currency}")} has been paid. Thank you!")
+                            + Button(billingUrl, "View Invoice Details →", EmailTone.Success),
+                        logoUrl,
+                        preheader: $"Commission invoice {invoice.InvoiceNumber} paid.")),
+                "overdue" => (
+                    $"🚨 Commission Invoice {invoice.InvoiceNumber} — Account Access Suspended",
+                    Page(
+                        "Account access suspended 🚨",
+                        "An overdue commission invoice requires payment",
+                        P($"Your commission invoice {Strong(invoice.InvoiceNumber)} of {Em($"{invoice.TotalCommission:F2} {invoice.Currency}")} is overdue.")
+                            + Callout($"After <strong>{invoice.AutoChargeAttempts} failed charge attempts</strong>, your account access has been suspended. Paying the invoice restores access immediately.", EmailTone.Danger)
+                            + Button(billingUrl, "Pay Now to Restore Access →", EmailTone.Danger)
+                            + Muted("Need help? Reply to this email and our support team will assist you."),
+                        logoUrl,
+                        preheader: $"Invoice {invoice.InvoiceNumber} overdue — account suspended.")),
                 _ => ("", "")
             };
 

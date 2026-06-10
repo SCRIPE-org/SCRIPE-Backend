@@ -1,24 +1,36 @@
 using System.Net;
 using System.Net.Mail;
 using Core.Application.Abstractions;
+using Core.Application.Emails;
+using Core.Application.Settings;
 using Identity.Infrastructure.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// SMTP email sender implementation.
+/// Built-in templates use the SCRIPE brand design system (<see cref="ScripeEmailTheme"/>):
+/// deep-space dark canvas, neon violet→blue gradient accents, and the SCRIPE logo
+/// served from the configured frontend ({FrontendBaseUrl}/app-logo.png).
 /// </summary>
 public sealed class SmtpEmailSender : IEmailSender
 {
     private readonly EmailSettings _settings;
     private readonly ILogger<SmtpEmailSender> _logger;
+    private readonly string? _logoUrl;
 
-    public SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<SmtpEmailSender> logger)
+    public SmtpEmailSender(
+        IOptions<EmailSettings> settings,
+        IOptions<TenancySettings> tenancySettings,
+        ILogger<SmtpEmailSender> logger
+    )
     {
         _settings = settings.Value;
         _logger = logger;
+        _logoUrl = ScripeEmailTheme.LogoUrl(tenancySettings.Value.FrontendBaseUrl);
     }
 
     public async Task SendEmailAsync(
@@ -116,7 +128,7 @@ public sealed class SmtpEmailSender : IEmailSender
         await SendEmailAsync(recipient, subject, body, cancellationToken);
     }
 
-    private static (string Subject, string Body) GetTemplate(
+    private (string Subject, string Body) GetTemplate(
         string templateName,
         IDictionary<string, string> data
     )
@@ -127,104 +139,116 @@ public sealed class SmtpEmailSender : IEmailSender
         return templateName switch
         {
             "EmailVerification" => (
-                "Verify your email address",
-                $"""
-                <html>
-                <body>
-                    <h2>Email Verification</h2>
-                    <p>Hi {userName},</p>
-                    <p>Your verification code is: <strong>{code}</strong></p>
-                    <p>This code expires in 10 minutes.</p>
-                </body>
-                </html>
-                """
+                "Verify your email address — SCRIPE",
+                BuildCodeEmail(
+                    title: "Verify your email",
+                    tagline: "One quick step to secure your account",
+                    userName: userName,
+                    intro: "Use the verification code below to confirm your email address:",
+                    code: code,
+                    expiryNote: "⏳ This code expires in <strong>10 minutes</strong>. Never share it with anyone.",
+                    preheader: "Your email verification code is inside."
+                )
             ),
             "PasswordReset" => (
                 "Reset your password — SCRIPE",
-                $"""
-                <html>
-                <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
-                  <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                    <div style="background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px 24px; text-align: center;">
-                      <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Password Reset Code</h1>
-                      <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Secure verification code</p>
-                    </div>
-                    <div style="padding: 32px 24px;">
-                      <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
-                        Hi <strong>{userName}</strong>,
-                      </p>
-                      <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
-                        We received a request to reset your SCRIPE password. Use the verification code below to complete the reset process:
-                      </p>
-                      <div style="text-align: center; margin: 28px 0;">
-                        <span style="display: inline-block; background: #f3f4f6; border: 1px dashed #cbd5e1; border-radius: 12px; color: #6366f1; font-family: monospace; font-size: 36px; font-weight: 700; letter-spacing: 8px; padding: 14px 28px; text-align: center;">{code}</span>
-                      </div>
-                      <p style="color: #9ca3af; font-size: 13px; margin: 24px 0 0; text-align: center;">
-                        This code will expire in <strong>10 minutes</strong>. If you did not request a password reset, you can safely ignore this email — your password will not change.
-                      </p>
-                    </div>
-                    <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                      <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE Security</p>
-                    </div>
-                  </div>
-                </body>
-                </html>
-                """
+                BuildCodeEmail(
+                    title: "Password reset code",
+                    tagline: "A secure code to get you back in",
+                    userName: userName,
+                    intro: "We received a request to reset your SCRIPE password. Use the verification code below to complete the reset:",
+                    code: code,
+                    expiryNote: "⏳ This code expires in <strong>10 minutes</strong>. If you didn't request a reset, you can safely ignore this email — your password will not change.",
+                    preheader: "Your password reset code is inside."
+                )
             ),
             "SignupVerification" => (
                 "Verify your email address — SCRIPE",
-                $"""
-                <html>
-                <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
-                  <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                    <div style="background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px 24px; text-align: center;">
-                      <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Verify Your Email</h1>
-                      <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Welcome to SCRIPE</p>
-                    </div>
-                    <div style="padding: 32px 24px;">
-                      <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
-                        Hi <strong>{userName}</strong>,
-                      </p>
-                      <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
-                        Thank you for starting your signup request with SCRIPE. To verify your email address, please use the 6-digit verification code below:
-                      </p>
-                      <div style="text-align: center; margin: 28px 0;">
-                        <span style="display: inline-block; background: #f3f4f6; border: 1px dashed #cbd5e1; border-radius: 12px; color: #6366f1; font-family: monospace; font-size: 36px; font-weight: 700; letter-spacing: 8px; padding: 14px 28px; text-align: center;">{code}</span>
-                      </div>
-                      <p style="color: #9ca3af; font-size: 13px; margin: 24px 0 0; text-align: center;">
-                        This code will expire in <strong>10 minutes</strong>. If you did not make this request, you can safely ignore this email.
-                      </p>
-                    </div>
-                    <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                      <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE Security</p>
-                    </div>
-                  </div>
-                </body>
-                </html>
-                """
+                BuildCodeEmail(
+                    title: "Welcome to SCRIPE 👋",
+                    tagline: "Let's verify your email to get started",
+                    userName: userName,
+                    intro: "Thanks for starting your signup with SCRIPE. Enter the 6-digit code below to verify your email address:",
+                    code: code,
+                    expiryNote: "⏳ This code expires in <strong>10 minutes</strong>. If you didn't make this request, you can safely ignore this email.",
+                    preheader: "Your SCRIPE signup verification code is inside."
+                )
             ),
             "AccountSetup" => BuildAccountSetupTemplate(data),
             "PaymentLink" => BuildPaymentLinkTemplate(data),
-            "trial_welcome" => BuildTrialTemplate(data, "Welcome to your trial!",
-                "Your trial has started. Explore all the features available in your plan and make the most of your trial period."),
-            "trial_midpoint" => BuildTrialTemplate(data, "How's your trial going?",
-                "You're halfway through your trial. We hope you're enjoying the experience! If you have any questions, we're here to help."),
-            "trial_3days_left" => BuildTrialTemplate(data, "Your trial ends in 3 days",
-                "Your trial is almost over — just 3 days left! Upgrade now to keep access to all features without interruption."),
-            "trial_last_day" => BuildTrialTemplate(data, "Last day of your trial!",
-                "Today is the last day of your trial. Upgrade now to continue with full access. Your data will be preserved when you upgrade."),
-            "trial_expired" => BuildTrialTemplate(data, "Your trial has ended",
-                "Your trial period has ended. Don't worry — your data is safe. Upgrade anytime to restore full access to all features."),
-            "trial_reengagement" => BuildTrialTemplate(data, "We miss you!",
-                "It's been a while since your trial ended. We've been adding new features and would love to have you back. Check out what's new!"),
+            "trial_welcome" => BuildTrialTemplate(
+                data,
+                "Welcome to your trial! 🚀",
+                "Your trial has started — explore everything your plan has to offer and make the most of it. We're glad you're here.",
+                EmailTone.Brand
+            ),
+            "trial_midpoint" => BuildTrialTemplate(
+                data,
+                "How's your trial going?",
+                "You're halfway through your trial. We hope you're enjoying the experience! If you have any questions, we're here to help.",
+                EmailTone.Brand
+            ),
+            "trial_3days_left" => BuildTrialTemplate(
+                data,
+                "Your trial ends in 3 days",
+                "Your trial is almost over — just 3 days left. Upgrade now to keep uninterrupted access to all your features and data.",
+                EmailTone.Warning
+            ),
+            "trial_last_day" => BuildTrialTemplate(
+                data,
+                "Last day of your trial!",
+                "Today is the final day of your trial. Upgrade now to continue with full access — everything you've set up will be preserved.",
+                EmailTone.Warning
+            ),
+            "trial_expired" => BuildTrialTemplate(
+                data,
+                "Your trial has ended",
+                "Your trial period has ended — but don't worry, your data is safe. Upgrade anytime to restore full access to all features.",
+                EmailTone.Danger
+            ),
+            "trial_reengagement" => BuildTrialTemplate(
+                data,
+                "We miss you! 💜",
+                "It's been a while since your trial ended. We've been shipping new features and would love to have you back — come see what's new!",
+                EmailTone.Brand
+            ),
             "MagicLinkLogin" => BuildMagicLinkTemplate(data),
             "PasswordResetMagicLink" => BuildPasswordResetMagicLinkTemplate(data),
-            _ => ("Notification", $"You have a notification from SCRIPE. Reference: {code}"),
+            _ => (
+                "Notification — SCRIPE",
+                Page(
+                    "You have a notification",
+                    "A message from SCRIPE",
+                    P($"You have a new notification from SCRIPE. Reference: {Strong(code)}"),
+                    _logoUrl
+                )
+            ),
         };
     }
 
-    private static (string Subject, string Body) BuildMagicLinkTemplate(
-        IDictionary<string, string> data)
+    /// <summary>Shared layout for all OTP/verification-code emails.</summary>
+    private string BuildCodeEmail(
+        string title,
+        string tagline,
+        string userName,
+        string intro,
+        string code,
+        string expiryNote,
+        string preheader
+    ) =>
+        Page(
+            title,
+            tagline,
+            P($"Hi {Strong(userName)},")
+                + P(intro)
+                + CodeBox(code)
+                + Callout(expiryNote)
+                + Muted("Sent by SCRIPE Security. Never share this code — our team will never ask for it."),
+            _logoUrl,
+            preheader: preheader
+        );
+
+    private (string Subject, string Body) BuildMagicLinkTemplate(IDictionary<string, string> data)
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
         var magicLinkUrl = data.TryGetValue("MagicLinkUrl", out var url) ? url : "#";
@@ -236,47 +260,23 @@ public sealed class SmtpEmailSender : IEmailSender
             : "sign in to your workspace";
 
         return (
-            "Your Magic Sign-In Link",
-            $"""
-            <html>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
-              <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                <div style="background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px 24px; text-align: center;">
-                  <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Sign In with Magic Link</h1>
-                  <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Instant passwordless authentication</p>
-                </div>
-                <div style="padding: 32px 24px;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
-                    Hi <strong>{userName}</strong>,
-                  </p>
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
-                    We received a request to sign in to SCRIPE using a magic link. Click the button below to {workspaceText} instantly.
-                  </p>
-                  <div style="text-align: center; margin: 0 0 24px;">
-                    <a href="{magicLinkUrl}" style="display: inline-block; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: 600;">
-                      Sign In Instantly
-                    </a>
-                  </div>
-                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 0 0 24px;">
-                    <p style="color: #6b7280; font-size: 13px; margin: 0 0 4px;">If the button doesn't work, copy this link:</p>
-                    <p style="color: #6366f1; font-size: 12px; margin: 0; word-break: break-all;">{magicLinkUrl}</p>
-                  </div>
-                  <p style="color: #9ca3af; font-size: 13px; margin: 0; text-align: center;">
-                    This link will expire in <strong>{expiryMinutes} minutes</strong> and can only be used once. If you did not make this request, you can safely ignore this email.
-                  </p>
-                </div>
-                <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE Security</p>
-                </div>
-              </div>
-            </body>
-            </html>
-            """
+            "Your magic sign-in link ✨ — SCRIPE",
+            Page(
+                "Sign in with a tap ✨",
+                "Instant passwordless authentication",
+                P($"Hi {Strong(userName)},")
+                    + P($"We received a request to sign in to SCRIPE with a magic link. Click the button below to {workspaceText} instantly — no password needed.")
+                    + Button(magicLinkUrl, "Sign In Instantly")
+                    + LinkFallback(magicLinkUrl)
+                    + Callout($"⏳ This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once.")
+                    + Muted("Didn't request this link? You can safely ignore this email — no one can sign in without it."),
+                _logoUrl,
+                preheader: "Your one-tap sign-in link is inside."
+            )
         );
     }
 
-    private static (string Subject, string Body) BuildPaymentLinkTemplate(
-        IDictionary<string, string> data)
+    private (string Subject, string Body) BuildPaymentLinkTemplate(IDictionary<string, string> data)
     {
         var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Organization";
         var editionName = data.TryGetValue("EditionName", out var en) ? en : "Subscription";
@@ -290,60 +290,33 @@ public sealed class SmtpEmailSender : IEmailSender
 
         return (
             $"Complete your payment — {editionName}",
-            $"""
-            <html>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
-              <div style="max-width: 560px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                <div style="background: linear-gradient(135deg, #0ea5e9, #6366f1); padding: 32px 24px; text-align: center;">
-                  <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Payment Required</h1>
-                  <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Complete your subscription setup</p>
-                </div>
-                <div style="padding: 32px 24px;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
-                    Hi,<br/>A subscription to <strong>{editionName}</strong> has been set up for <strong>{tenantName}</strong>. Please complete the payment to activate your plan.
-                  </p>
-
-                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin: 0 0 24px;">
-                    <table style="width: 100%; border-collapse: collapse;">
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 6px 0;">Plan</td>
-                        <td style="color: #111827; font-size: 14px; font-weight: 600; text-align: right; padding: 6px 0;">{editionName}</td>
-                      </tr>
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 6px 0;">Billing Cycle</td>
-                        <td style="color: #111827; font-size: 14px; font-weight: 600; text-align: right; padding: 6px 0;">{billingCycle}</td>
-                      </tr>
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 6px 0;">Amount</td>
-                        <td style="color: #111827; font-size: 18px; font-weight: 700; text-align: right; padding: 6px 0;">{amount} {currency}</td>
-                      </tr>
-                    </table>
-                  </div>
-
-                  <div style="text-align: center; margin: 0 0 24px;">
-                    <a href="{paymentUrl}" style="display: inline-block; background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; text-decoration: none; padding: 14px 40px; border-radius: 8px; font-size: 16px; font-weight: 600;">
-                      Complete Payment
-                    </a>
-                  </div>
-
-                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; margin: 0 0 16px;">
-                    <p style="color: #6b7280; font-size: 12px; margin: 0 0 4px;">If the button doesn't work, copy this link:</p>
-                    <p style="color: #6366f1; font-size: 11px; margin: 0; word-break: break-all;">{paymentUrl}</p>
-                </div>
-                <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">This is an automated payment notification from SCRIPE. If you didn't expect this email, please contact your administrator.</p>
-                </div>
-              </div>
-            </body>
-            </html>
-            """
+            Page(
+                "One step from launch 💳",
+                "Complete your payment to activate your subscription",
+                P($"Hi,<br/>A subscription to {Em(editionName)} has been set up for {Strong(tenantName)}. Complete the payment below to activate your plan:")
+                    + Card(
+                        Rows(
+                            Row("Plan", editionName),
+                            Row("Billing Cycle", billingCycle),
+                            Row("Amount", $"{amount} {currency}", highlight: true)
+                        ),
+                        "Order Summary"
+                    )
+                    + Button(paymentUrl, "Complete Payment →")
+                    + LinkFallback(paymentUrl)
+                    + Muted("If you didn't expect this email, please contact your administrator."),
+                _logoUrl,
+                preheader: $"Complete your {editionName} payment to activate your plan."
+            )
         );
     }
 
-    private static (string Subject, string Body) BuildTrialTemplate(
+    private (string Subject, string Body) BuildTrialTemplate(
         IDictionary<string, string> data,
         string headline,
-        string message)
+        string message,
+        EmailTone tone
+    )
     {
         var editionName = data.TryGetValue("EditionName", out var en) ? en : "Trial Plan";
         var daysRemaining = data.TryGetValue("DaysRemaining", out var dr) ? dr : "—";
@@ -351,45 +324,32 @@ public sealed class SmtpEmailSender : IEmailSender
 
         return (
             headline,
-            $"""
-            <html>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
-              <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                <div style="background: linear-gradient(135deg, #f59e0b, #ef4444); padding: 32px 24px; text-align: center;">
-                  <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">{headline}</h1>
-                </div>
-                <div style="padding: 32px 24px;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">{message}</p>
-                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 0 0 24px;">
-                    <table style="width: 100%; border-collapse: collapse;">
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Plan</td>
-                        <td style="color: #111827; font-size: 14px; font-weight: 600; text-align: right; padding: 4px 0;">{editionName}</td>
-                      </tr>
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Days Remaining</td>
-                        <td style="color: #111827; font-size: 14px; font-weight: 600; text-align: right; padding: 4px 0;">{daysRemaining}</td>
-                      </tr>
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 4px 0;">Trial Ends</td>
-                        <td style="color: #111827; font-size: 14px; font-weight: 600; text-align: right; padding: 4px 0;">{trialEndDate}</td>
-                      </tr>
-                    </table>
-                  </div>
-                  <p style="color: #9ca3af; font-size: 13px; text-align: center; margin: 0;">Contact your administrator to upgrade your plan.</p>
-                </div>
-                <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE</p>
-                </div>
-              </div>
-            </body>
-            </html>
-            """
+            Page(
+                headline,
+                "Your SCRIPE trial status",
+                P(message)
+                    + Card(
+                        Rows(
+                            Row("Plan", editionName),
+                            Row("Days Remaining", daysRemaining, highlight: true),
+                            Row("Trial Ends", trialEndDate)
+                        ),
+                        "Trial Summary"
+                    )
+                    + Callout(
+                        "💡 Upgrading keeps everything exactly as you've set it up — your data, your team, your configuration.",
+                        tone
+                    )
+                    + Muted("Contact your administrator to upgrade your plan."),
+                _logoUrl,
+                preheader: $"{editionName}: {daysRemaining} day(s) remaining in your trial."
+            )
         );
     }
 
-    private static (string Subject, string Body) BuildPasswordResetMagicLinkTemplate(
-        IDictionary<string, string> data)
+    private (string Subject, string Body) BuildPasswordResetMagicLinkTemplate(
+        IDictionary<string, string> data
+    )
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
         var resetLink = data.TryGetValue("ResetLink", out var rl) ? rl : "#";
@@ -397,46 +357,24 @@ public sealed class SmtpEmailSender : IEmailSender
 
         return (
             "Reset your password — SCRIPE",
-            $"""
-            <html>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
-              <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                <div style="background: linear-gradient(135deg, #ef4444, #f97316); padding: 32px 24px; text-align: center;">
-                  <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Password Reset Request</h1>
-                  <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Secure one-click reset link</p>
-                </div>
-                <div style="padding: 32px 24px;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
-                    Hi <strong>{userName}</strong>,
-                  </p>
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
-                    We received a request to reset your SCRIPE password. Click the button below to create a new password.
-                  </p>
-                  <div style="text-align: center; margin: 0 0 24px;">
-                    <a href="{resetLink}" style="display: inline-block; background: linear-gradient(135deg, #ef4444, #f97316); color: #fff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: 600;">
-                      Reset My Password
-                    </a>
-                  </div>
-                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 0 0 24px;">
-                    <p style="color: #6b7280; font-size: 13px; margin: 0 0 4px;">If the button doesn't work, copy this link:</p>
-                    <p style="color: #ef4444; font-size: 12px; margin: 0; word-break: break-all;">{resetLink}</p>
-                  </div>
-                  <p style="color: #9ca3af; font-size: 13px; margin: 0; text-align: center;">
-                    This link will expire in <strong>{expiryMinutes} minutes</strong> and can only be used once. If you didn't request a password reset, you can safely ignore this email — your password will not change.
-                  </p>
-                </div>
-                <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">Sent by SCRIPE Security</p>
-                </div>
-              </div>
-            </body>
-            </html>
-            """
+            Page(
+                "Reset your password",
+                "A secure one-click reset link",
+                P($"Hi {Strong(userName)},")
+                    + P("We received a request to reset your SCRIPE password. Click the button below to choose a new one:")
+                    + Button(resetLink, "Reset My Password")
+                    + LinkFallback(resetLink)
+                    + Callout($"⏳ This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once.")
+                    + Muted("Didn't request a reset? You can safely ignore this email — your password will not change."),
+                _logoUrl,
+                preheader: "Your secure password reset link is inside."
+            )
         );
     }
 
-    private static (string Subject, string Body) BuildAccountSetupTemplate(
-        IDictionary<string, string> data)
+    private (string Subject, string Body) BuildAccountSetupTemplate(
+        IDictionary<string, string> data
+    )
     {
         var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Organization";
         var username = data.TryGetValue("Username", out var un) ? un : "admin";
@@ -445,41 +383,18 @@ public sealed class SmtpEmailSender : IEmailSender
 
         return (
             $"Set up your account — {tenantName}",
-            $"""
-            <html>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0;">
-              <div style="max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                <div style="background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 32px 24px; text-align: center;">
-                  <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Welcome to {tenantName}</h1>
-                  <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Your administrator account is ready to be activated</p>
-                </div>
-                <div style="padding: 32px 24px;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px;">
-                    Hi <strong>{username}</strong>,
-                  </p>
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
-                    An administrator account has been created for you. Click the button below to set your password and activate your account.
-                  </p>
-                  <div style="text-align: center; margin: 0 0 24px;">
-                    <a href="{setupUrl}" style="display: inline-block; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: 600;">
-                      Activate My Account
-                    </a>
-                  </div>
-                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 0 0 24px;">
-                    <p style="color: #6b7280; font-size: 13px; margin: 0 0 4px;">If the button doesn't work, copy this link:</p>
-                    <p style="color: #6366f1; font-size: 12px; margin: 0; word-break: break-all;">{setupUrl}</p>
-                  </div>
-                  <p style="color: #9ca3af; font-size: 13px; margin: 0; text-align: center;">
-                    This link expires in <strong>{expiryHours} hours</strong>. If it expires, your administrator can resend the invitation.
-                  </p>
-                </div>
-                <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">If you didn't expect this email, you can safely ignore it.</p>
-                </div>
-              </div>
-            </body>
-            </html>
-            """
+            Page(
+                $"Welcome to {tenantName} 🚀",
+                "Your administrator account is ready to be activated",
+                P($"Hi {Strong(username)},")
+                    + P("An administrator account has been created for you. Click the button below to set your password and activate your account:")
+                    + Button(setupUrl, "Activate My Account →")
+                    + LinkFallback(setupUrl)
+                    + Callout($"⏳ This link expires in <strong>{expiryHours} hours</strong>. If it expires, your administrator can resend the invitation.")
+                    + Muted("If you didn't expect this email, you can safely ignore it."),
+                _logoUrl,
+                preheader: $"Activate your {tenantName} administrator account."
+            )
         );
     }
 }

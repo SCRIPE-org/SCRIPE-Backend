@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Emails;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -6,6 +7,7 @@ using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
 
@@ -43,6 +45,8 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
         var exportService = scope.ServiceProvider.GetRequiredService<IAnalyticsExportService>();
         var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
+        var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
+        var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(""));
 
         // Get all preferences with cadence != None
         var allPrefs = await prefRepo.GetAllActiveAsync(ct);
@@ -97,16 +101,18 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                 var cadenceLabel = pref.Cadence.ToString();
                 var email = string.IsNullOrWhiteSpace(pref.Email) ? "admin@scripe.org" : pref.Email;
                 var subject = $"SCRIPE {cadenceLabel} Analytics Report — {now:dd MMM yyyy}";
-                var body = $"""
-                    <h2>SCRIPE {cadenceLabel} Analytics Report</h2>
-                    <p>Your scheduled analytics report for {from:dd MMM yyyy} — {to:dd MMM yyyy} is attached.</p>
-                    <table style="border-collapse:collapse;margin:16px 0;">
-                      <tr><td style="padding:4px 12px;font-weight:bold;">Current MRR</td><td style="padding:4px 12px;">{pref.Currency} {exportData.CurrentMrr:N2}</td></tr>
-                      <tr><td style="padding:4px 12px;font-weight:bold;">Active Subscriptions</td><td style="padding:4px 12px;">{exportData.ActiveSubscriptions:N0}</td></tr>
-                      <tr><td style="padding:4px 12px;font-weight:bold;">ARPU</td><td style="padding:4px 12px;">{pref.Currency} {exportData.Arpu:N2}</td></tr>
-                    </table>
-                    <p style="color:#64748b;font-size:12px;">This is an automated report. To change your preferences, visit the Analytics → Reports tab.</p>
-                    """;
+                var body = Page(
+                    $"{cadenceLabel} analytics report 📊",
+                    $"{from:dd MMM yyyy} — {to:dd MMM yyyy}",
+                    P($"Your scheduled analytics report for {Strong($"{from:dd MMM yyyy} — {to:dd MMM yyyy}")} is ready. The full PDF is attached to this email.")
+                        + Metrics(
+                            ($"{pref.Currency} {exportData.CurrentMrr:N2}", "Current MRR", EmailTone.Brand),
+                            ($"{exportData.ActiveSubscriptions:N0}", "Active Subs", EmailTone.Success),
+                            ($"{pref.Currency} {exportData.Arpu:N2}", "ARPU", EmailTone.Info))
+                        + Callout("📎 The full report (PDF) is attached, including MRR movements and breakdowns.", EmailTone.Info)
+                        + Muted("This is an automated report. To change your preferences, visit the Analytics → Reports tab."),
+                    logoUrl,
+                    preheader: $"MRR {pref.Currency} {exportData.CurrentMrr:N2} · {exportData.ActiveSubscriptions:N0} active subscriptions.");
 
                 var attachment = new EmailAttachment(
                     $"scripe-analytics-{now:yyyyMMdd}.pdf",

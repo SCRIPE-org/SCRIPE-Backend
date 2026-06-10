@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
+using Core.Application.Emails;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;  // IEntitlementsUnitOfWork
 using Entitlements.Domain.Entities;
@@ -7,6 +8,7 @@ using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Stripe;
+using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
 
@@ -280,16 +282,17 @@ public sealed class CommissionInvoicingJob : IAutoRegisteredJob
 
             var billingUrl = await urlResolver.GetTenantUrlAsync(
                 invoice.TenantId, contact.TenantCode, "entitlements/commission-invoices", ct);
+            var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(""));
 
             var (subject, body) = type switch
             {
                 "paid" => (
                     $"✅ Commission Invoice {invoice.InvoiceNumber} — Payment Confirmed",
-                    BuildPaidReceiptEmail(contact.DisplayName, invoice, billingUrl)
+                    BuildPaidReceiptEmail(contact.DisplayName, invoice, billingUrl, logoUrl)
                 ),
                 "created" => (
                     $"📋 New Commission Invoice {invoice.InvoiceNumber} — {invoice.TotalCommission:F2} {invoice.Currency} Due {invoice.DueDate:MMM d, yyyy}",
-                    BuildInvoiceCreatedEmail(contact.DisplayName, invoice, billingUrl)
+                    BuildInvoiceCreatedEmail(contact.DisplayName, invoice, billingUrl, logoUrl)
                 ),
                 _ => ("", "")
             };
@@ -304,65 +307,47 @@ public sealed class CommissionInvoicingJob : IAutoRegisteredJob
         }
     }
 
-    private static string BuildPaidReceiptEmail(string adminName, CommissionInvoice invoice, string billingUrl) =>
-        $"""
-        <!DOCTYPE html>
-        <html lang="en">
-        <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #0f172a; padding: 0; margin: 0;">
-          <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-            <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
-              <h1 style="color: #ffffff; font-size: 24px; font-weight: 700; margin: 0;">✅ Payment Confirmed</h1>
-              <p style="color: rgba(255,255,255,0.85); font-size: 14px; margin: 8px 0 0;">Commission Invoice {invoice.InvoiceNumber}</p>
-            </div>
-            <div style="background: #ffffff; padding: 36px 32px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px;">
-              <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">Hi <strong>{adminName}</strong>,</p>
-              <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">
-                Your platform commission payment of <strong style="color: #059669;">{invoice.TotalCommission:F2} {invoice.Currency}</strong>
-                for the period {invoice.PeriodStart:MMM d} – {invoice.PeriodEnd:MMM d, yyyy} has been collected successfully.
-              </p>
-              <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
-                <p style="color: #166534; font-size: 14px; margin: 0;"><strong>Invoice:</strong> {invoice.InvoiceNumber} &nbsp;|&nbsp; <strong>Amount:</strong> {invoice.TotalCommission:F2} {invoice.Currency}</p>
-              </div>
-              <div style="text-align: center;">
-                <a href="{billingUrl}" style="display: inline-block; background: linear-gradient(135deg, #10b981, #059669); color: #fff; text-decoration: none; padding: 14px 32px; border-radius: 10px; font-weight: 600; font-size: 14px;">View Invoice Details →</a>
-              </div>
-            </div>
-          </div>
-        </body>
-        </html>
-        """;
+    private static string BuildPaidReceiptEmail(
+        string adminName, CommissionInvoice invoice, string billingUrl, string? logoUrl)
+    {
+        var content =
+            P($"Hi {Strong(adminName)},")
+            + P($"Your platform commission payment of {Em($"{invoice.TotalCommission:F2} {invoice.Currency}")} for the period {invoice.PeriodStart:MMM d} – {invoice.PeriodEnd:MMM d, yyyy} has been collected successfully.")
+            + Card(Rows(
+                Row("Invoice", invoice.InvoiceNumber),
+                Row("Amount", $"{invoice.TotalCommission:F2} {invoice.Currency}", highlight: true),
+                Row("Status", Badge("✓ Paid", EmailTone.Success))),
+                "Payment Summary")
+            + Button(billingUrl, "View Invoice Details →", EmailTone.Success);
 
-    private static string BuildInvoiceCreatedEmail(string adminName, CommissionInvoice invoice, string billingUrl) =>
-        $"""
-        <!DOCTYPE html>
-        <html lang="en">
-        <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #0f172a; padding: 0; margin: 0;">
-          <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-            <div style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
-              <h1 style="color: #ffffff; font-size: 24px; font-weight: 700; margin: 0;">📋 New Commission Invoice</h1>
-              <p style="color: rgba(255,255,255,0.85); font-size: 14px; margin: 8px 0 0;">{invoice.InvoiceNumber} — Due {invoice.DueDate:MMM d, yyyy}</p>
-            </div>
-            <div style="background: #ffffff; padding: 36px 32px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px;">
-              <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">Hi <strong>{adminName}</strong>,</p>
-              <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">
-                A platform commission invoice has been generated for the period
-                {invoice.PeriodStart:MMM d} – {invoice.PeriodEnd:MMM d, yyyy}.
-                The amount of <strong style="color: #4f46e5;">{invoice.TotalCommission:F2} {invoice.Currency}</strong>
-                will be automatically charged to your payment method on file.
-              </p>
-              <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
-                <p style="color: #3730a3; font-size: 14px; margin: 0;">
-                  Auto-charge will be attempted within 24 hours. Due date: <strong>{invoice.DueDate:MMM d, yyyy}</strong>
-                </p>
-              </div>
-              <div style="text-align: center;">
-                <a href="{billingUrl}" style="display: inline-block; background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; text-decoration: none; padding: 14px 32px; border-radius: 10px; font-weight: 600; font-size: 14px;">View Invoice →</a>
-              </div>
-            </div>
-          </div>
-        </body>
-        </html>
-        """;
+        return Page(
+            "Payment confirmed ✅",
+            $"Commission Invoice {invoice.InvoiceNumber}",
+            content,
+            logoUrl,
+            preheader: $"Commission invoice {invoice.InvoiceNumber} paid — thank you.");
+    }
+
+    private static string BuildInvoiceCreatedEmail(
+        string adminName, CommissionInvoice invoice, string billingUrl, string? logoUrl)
+    {
+        var content =
+            P($"Hi {Strong(adminName)},")
+            + P($"A platform commission invoice has been generated for the period {invoice.PeriodStart:MMM d} – {invoice.PeriodEnd:MMM d, yyyy}. The amount of {Em($"{invoice.TotalCommission:F2} {invoice.Currency}")} will be automatically charged to your payment method on file.")
+            + Card(Rows(
+                Row("Invoice", invoice.InvoiceNumber),
+                Row("Period", $"{invoice.PeriodStart:MMM d} – {invoice.PeriodEnd:MMM d, yyyy}"),
+                Row("Due Date", $"{invoice.DueDate:MMM d, yyyy}"),
+                Row("Amount", $"{invoice.TotalCommission:F2} {invoice.Currency}", highlight: true)),
+                "Invoice Summary")
+            + Callout($"Auto-charge will be attempted within 24 hours. Due date: <strong>{invoice.DueDate:MMM d, yyyy}</strong>.", EmailTone.Info)
+            + Button(billingUrl, "View Invoice →");
+
+        return Page(
+            "New commission invoice 📋",
+            $"{invoice.InvoiceNumber} — due {invoice.DueDate:MMM d, yyyy}",
+            content,
+            logoUrl,
+            preheader: $"Commission invoice {invoice.InvoiceNumber}: {invoice.TotalCommission:F2} {invoice.Currency} due {invoice.DueDate:MMM d, yyyy}.");
+    }
 }

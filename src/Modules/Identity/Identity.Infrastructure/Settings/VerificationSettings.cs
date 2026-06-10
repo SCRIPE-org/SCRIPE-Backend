@@ -16,10 +16,16 @@ public sealed class VerificationSettings
     public int CodeLength { get; set; } = 6;
 
     /// <summary>
-    /// OTP expiration in minutes.
+    /// OTP expiration in minutes for signup / email verification flows.
     /// </summary>
     [Range(1, 60)]
     public int ExpirationMinutes { get; set; } = 10;
+
+    /// <summary>
+    /// OTP expiration in minutes for password reset flows.
+    /// </summary>
+    [Range(1, 120)]
+    public int PasswordResetExpirationMinutes { get; set; } = 10;
 
     /// <summary>
     /// Maximum resend attempts before cooldown.

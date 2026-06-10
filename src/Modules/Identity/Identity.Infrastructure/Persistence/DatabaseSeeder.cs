@@ -115,7 +115,22 @@ public class DatabaseSeeder : IHostedService
         }
 
         // ── 6. Message Templates — seed once ────────────────────────────────
-        await MessageTemplateSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
+        //    Logo URL is baked from the configured frontend base URL so seeded
+        //    emails render the SCRIPE logo (served at {FrontendBaseUrl}/app-logo.png).
+        var tenancySettings = scope
+            .ServiceProvider.GetRequiredService<
+                Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings>
+            >()
+            .Value;
+        var emailLogoUrl = Core.Application.Emails.ScripeEmailTheme.LogoUrl(
+            tenancySettings.FrontendBaseUrl
+        );
+        await MessageTemplateSeeder.SeedIfEmptyAsync(
+            context,
+            _logger,
+            cancellationToken,
+            emailLogoUrl
+        );
 
         // ── 7. Login Themes — seed once ─────────────────────────────────────
         await LoginThemeSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);

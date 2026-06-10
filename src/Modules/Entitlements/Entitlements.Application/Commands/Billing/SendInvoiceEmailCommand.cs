@@ -1,11 +1,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Entitlements.Application.Queries;
 using Entitlements.Domain.Interfaces;
 
 using Microsoft.Extensions.Logging;
+using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Application.Commands.Billing;
 
@@ -26,6 +28,7 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
     private readonly IEmailSender _emailSender;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ISender _mediator;
+    private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<SendInvoiceEmailCommandHandler> _logger;
 
     public SendInvoiceEmailCommandHandler(
@@ -35,6 +38,7 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
         IEmailSender emailSender,
         IIdEncryptionService idEncryption,
         ISender mediator,
+        ITenantUrlResolver urlResolver,
         ILogger<SendInvoiceEmailCommandHandler> logger)
     {
         _invoiceRepo = invoiceRepo;
@@ -43,6 +47,7 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
         _emailSender = emailSender;
         _idEncryption = idEncryption;
         _mediator = mediator;
+        _urlResolver = urlResolver;
         _logger = logger;
     }
 
@@ -86,7 +91,8 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
 
         // ── Send email ──
         var subject = $"Invoice {invoice.InvoiceNumber} — Payment Confirmation";
-        var body = BuildEmailBody(tenantName, invoice.InvoiceNumber, invoice.Total);
+        var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
+        var body = BuildEmailBody(tenantName, invoice.InvoiceNumber, invoice.Total, logoUrl);
         var attachment = new EmailAttachment(
             $"invoice-{invoice.InvoiceNumber}.pdf",
             pdfResult.Value,
@@ -108,55 +114,25 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
         return Result.Success();
     }
 
-    private static string BuildEmailBody(string tenantName, string invoiceNumber, decimal amount)
+    private static string BuildEmailBody(
+        string tenantName, string invoiceNumber, decimal amount, string? logoUrl)
     {
-        return $"""
-            <html>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f4f5; padding: 40px 0; margin: 0;">
-              <div style="max-width: 560px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-                <div style="background: linear-gradient(135deg, #10b981, #059669); padding: 32px 24px; text-align: center;">
-                  <div style="display: inline-block; background: rgba(255,255,255,0.2); border-radius: 50%; padding: 12px; margin: 0 0 12px;">
-                    <span style="color: #fff; font-size: 28px;">✓</span>
-                  </div>
-                  <h1 style="color: #fff; margin: 0; font-size: 22px; font-weight: 600;">Payment Confirmed</h1>
-                  <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Thank you for your payment</p>
-                </div>
-                <div style="padding: 32px 24px;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
-                    Hi,<br/>Your payment for <strong>{tenantName}</strong> has been successfully processed. Here are the details:
-                  </p>
+        var content =
+            P($"Hi,<br/>Your payment for {Strong(tenantName)} has been processed successfully. Here are the details:")
+            + Card(Rows(
+                Row("Invoice Number", invoiceNumber),
+                Row("Amount Paid", $"${amount:N2}", highlight: true),
+                Row("Status", Badge("✓ Paid", EmailTone.Success))),
+                "Payment Summary")
+            + Callout("📎 A PDF copy of your invoice is attached to this email for your records.", EmailTone.Success)
+            + Muted("Questions about billing? Reply to this email and we'll sort it out.");
 
-                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin: 0 0 24px;">
-                    <table style="width: 100%; border-collapse: collapse;">
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 8px 0;">Invoice Number</td>
-                        <td style="color: #111827; font-size: 14px; font-weight: 600; text-align: right; padding: 8px 0;">{invoiceNumber}</td>
-                      </tr>
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 8px 0;">Amount Paid</td>
-                        <td style="color: #059669; font-size: 18px; font-weight: 700; text-align: right; padding: 8px 0;">${amount:N2}</td>
-                      </tr>
-                      <tr>
-                        <td style="color: #6b7280; font-size: 13px; padding: 8px 0;">Status</td>
-                        <td style="text-align: right; padding: 8px 0;">
-                          <span style="background: #d1fae5; color: #065f46; padding: 4px 14px; border-radius: 12px; font-size: 12px; font-weight: 600;">Paid</span>
-                        </td>
-                      </tr>
-                    </table>
-                  </div>
-
-                  <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 14px; margin: 0 0 16px;">
-                    <p style="color: #166534; font-size: 13px; margin: 0;">
-                      📎 A PDF copy of your invoice is attached to this email for your records.
-                    </p>
-                  </div>
-                </div>
-                <div style="border-top: 1px solid #e5e7eb; padding: 16px 24px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">This is an automated payment notification from SCRIPE. Please do not reply to this email.</p>
-                </div>
-              </div>
-            </body>
-            </html>
-            """;
+        return Page(
+            "Payment confirmed ✅",
+            "Thank you for your payment",
+            content,
+            logoUrl,
+            footerNote: "This is an automated payment notification from SCRIPE.",
+            preheader: $"Invoice {invoiceNumber} — payment received.");
     }
 }

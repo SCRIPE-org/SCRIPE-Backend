@@ -88,6 +88,8 @@ public class MagicLinkController : ControllerBase
             mustChangePassword = response.MustChangePassword,
             defaultRedirectPath = response.DefaultRedirectPath,
             userProfile = response.UserProfile,
+            requiresWorkspaceSelection = response.RequiresWorkspaceSelection,
+            availableWorkspaces = response.AvailableWorkspaces,
         });
     }
 }

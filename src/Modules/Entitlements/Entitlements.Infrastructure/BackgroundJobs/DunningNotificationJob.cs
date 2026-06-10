@@ -1,10 +1,12 @@
 using Core.Application.Abstractions;
+using Core.Application.Emails;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
 
@@ -131,11 +133,12 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         var editionName = sub.Edition?.DisplayNameEn ?? sub.Edition?.Name ?? "Your Plan";
         var billingUrl = await urlResolver.GetTenantUrlAsync(
             sub.TenantId, contact.TenantCode, "entitlements/billing-dashboard", ct);
+        var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(""));
 
         var (subject, body) = stage switch
         {
-            "GraceWarning" => BuildGraceWarningEmail(adminName, tenantName, editionName, daysRemaining, billingUrl),
-            "GraceFinalWarning" => BuildFinalWarningEmail(adminName, tenantName, editionName, daysRemaining, billingUrl),
+            "GraceWarning" => BuildGraceWarningEmail(adminName, tenantName, editionName, daysRemaining, billingUrl, logoUrl),
+            "GraceFinalWarning" => BuildFinalWarningEmail(adminName, tenantName, editionName, daysRemaining, billingUrl, logoUrl),
             _ => (string.Empty, string.Empty)
         };
 
@@ -162,142 +165,55 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
     }
 
     // ────────────────────────────────────────────────────────────────────────────
-    //  Email Templates
+    //  Email Templates (SCRIPE-branded via ScripeEmailTheme)
     // ────────────────────────────────────────────────────────────────────────────
 
     private static (string Subject, string Body) BuildGraceWarningEmail(
-        string adminName, string tenantName, string editionName, int daysRemaining, string billingUrl)
+        string adminName, string tenantName, string editionName, int daysRemaining,
+        string billingUrl, string? logoUrl)
     {
         var subject = $"⚠️ Action Required — Your {editionName} subscription payment is overdue";
-        var body = $$"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0f172a; padding: 0; margin: 0; -webkit-font-smoothing: antialiased;">
-              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+        var content =
+            P($"Hi {Strong(adminName)},")
+            + P($"We were unable to process the payment for your {Em(editionName)} subscription for {Strong(tenantName)}. Your account is still fully active, but you have {Strong($"{daysRemaining} day(s)")} remaining to resolve the payment.")
+            + Callout($"🕐 If the payment is not resolved within <strong>{daysRemaining} day(s)</strong>, your account features will be downgraded or suspended.", EmailTone.Warning)
+            + Button(billingUrl, "Update Payment Method →", EmailTone.Warning)
+            + Muted("Already updated your payment method? You can disregard this email — payment retries happen automatically.");
 
-                <!-- Header -->
-                <div style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%); border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
-                  <div style="display: inline-block; background: rgba(255,255,255,0.18); border-radius: 50%; width: 64px; height: 64px; line-height: 64px; margin: 0 0 16px; font-size: 28px;">
-                    ⚠️
-                  </div>
-                  <h1 style="color: #ffffff; font-size: 24px; font-weight: 700; margin: 0 0 6px;">Payment Overdue</h1>
-                  <p style="color: rgba(255,255,255,0.85); font-size: 14px; margin: 0;">Your subscription requires immediate attention</p>
-                </div>
-
-                <!-- Body -->
-                <div style="background: #ffffff; padding: 36px 32px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 24px;">
-                    Hi <strong>{{adminName}}</strong>,<br/><br/>
-                    We were unable to process the payment for your <strong style="color: #d97706;">{{editionName}}</strong> subscription
-                    for <strong>{{tenantName}}</strong>. Your account is still active, but you have
-                    <strong style="color: #dc2626;">{{daysRemaining}} day(s)</strong> remaining before your access is affected.
-                  </p>
-
-                  <!-- Warning Box -->
-                  <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
-                    <p style="color: #92400e; font-size: 14px; margin: 0; font-weight: 500;">
-                      🕐 If the payment is not resolved within {{daysRemaining}} day(s), your account features will be
-                      downgraded or suspended.
-                    </p>
-                  </div>
-
-                  <!-- CTA -->
-                  <div style="text-align: center; margin: 0 0 24px;">
-                    <a href="{{billingUrl}}" style="display: inline-block; background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4);">
-                      Update Payment Method →
-                    </a>
-                  </div>
-
-                  <p style="color: #6b7280; font-size: 13px; line-height: 1.6; margin: 0;">
-                    If you've already updated your payment method, you can disregard this email.
-                    Payment retries happen automatically.
-                  </p>
-                </div>
-
-                <!-- Footer -->
-                <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved.
-                  </p>
-                </div>
-
-              </div>
-            </body>
-            </html>
-            """;
+        var body = Page(
+            "Payment overdue",
+            "Your subscription needs attention",
+            content,
+            logoUrl,
+            preheader: $"{daysRemaining} day(s) left to update your payment method.");
         return (subject, body);
     }
 
     private static (string Subject, string Body) BuildFinalWarningEmail(
-        string adminName, string tenantName, string editionName, int daysRemaining, string billingUrl)
+        string adminName, string tenantName, string editionName, int daysRemaining,
+        string billingUrl, string? logoUrl)
     {
         var subject = $"🚨 URGENT — Your {editionName} subscription will be suspended in {daysRemaining} day(s)";
-        var body = $$"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0f172a; padding: 0; margin: 0; -webkit-font-smoothing: antialiased;">
-              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+        var content =
+            P($"Hi {Strong(adminName)},")
+            + P($"This is a {Strong("final notice")} regarding the overdue payment for your {Em(editionName)} subscription for {Strong(tenantName)}.")
+            + Callout($"⏰ Your account will be suspended in <strong>{daysRemaining} day(s)</strong> if payment is not received. You will lose access to all premium features.", EmailTone.Danger)
+            + Card(
+                $"<ul style=\"margin:0;padding:0 0 0 20px;font-family:{FontStack};font-size:13px;line-height:2;color:{TextBody};\">"
+                + "<li>All premium features will be disabled</li>"
+                + "<li>Your team's access will be restricted</li>"
+                + "<li>Your account may be downgraded to a free plan</li>"
+                + "</ul>",
+                "What happens if payment fails")
+            + Button(billingUrl, "Update Payment Now →", EmailTone.Danger)
+            + Muted("Need help? Reply to this email or contact our support team immediately.");
 
-                <!-- Header -->
-                <div style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%); border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
-                  <div style="display: inline-block; background: rgba(255,255,255,0.18); border-radius: 50%; width: 64px; height: 64px; line-height: 64px; margin: 0 0 16px; font-size: 28px;">
-                    🚨
-                  </div>
-                  <h1 style="color: #ffffff; font-size: 24px; font-weight: 700; margin: 0 0 6px;">Final Warning</h1>
-                  <p style="color: rgba(255,255,255,0.85); font-size: 14px; margin: 0;">Your account will be suspended unless action is taken</p>
-                </div>
-
-                <!-- Body -->
-                <div style="background: #ffffff; padding: 36px 32px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 24px;">
-                    Hi <strong>{{adminName}}</strong>,<br/><br/>
-                    This is a <strong style="color: #dc2626;">final notice</strong> regarding the overdue payment for your
-                    <strong>{{editionName}}</strong> subscription for <strong>{{tenantName}}</strong>.
-                  </p>
-
-                  <!-- Urgent Box -->
-                  <div style="background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #ef4444; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
-                    <p style="color: #991b1b; font-size: 14px; margin: 0; font-weight: 600;">
-                      ⏰ Your account will be suspended in {{daysRemaining}} day(s) if payment is not received. You will
-                      lose access to all premium features and your data may be affected.
-                    </p>
-                  </div>
-
-                  <!-- What happens -->
-                  <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 0 0 24px;">
-                    <h3 style="color: #374151; font-size: 14px; font-weight: 600; margin: 0 0 12px;">What happens if payment fails:</h3>
-                    <ul style="color: #6b7280; font-size: 13px; line-height: 2; margin: 0; padding: 0 0 0 20px;">
-                      <li>All premium features will be disabled</li>
-                      <li>Your team's access will be restricted</li>
-                      <li>Your account may be downgraded to a free plan</li>
-                    </ul>
-                  </div>
-
-                  <!-- CTA -->
-                  <div style="text-align: center; margin: 0 0 24px;">
-                    <a href="{{billingUrl}}" style="display: inline-block; background: linear-gradient(135deg, #ef4444, #dc2626); color: #ffffff; text-decoration: none; padding: 16px 40px; border-radius: 10px; font-size: 15px; font-weight: 700; letter-spacing: 0.3px; box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);">
-                      Update Payment Now →
-                    </a>
-                  </div>
-
-                  <p style="color: #6b7280; font-size: 13px; line-height: 1.6; margin: 0;">
-                    Need help? Reply to this email or contact our support team immediately.
-                  </p>
-                </div>
-
-                <!-- Footer -->
-                <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved.
-                  </p>
-                </div>
-
-              </div>
-            </body>
-            </html>
-            """;
+        var body = Page(
+            "Final warning 🚨",
+            "Your account will be suspended unless action is taken",
+            content,
+            logoUrl,
+            preheader: $"Suspension in {daysRemaining} day(s) — update your payment now.");
         return (subject, body);
     }
 }

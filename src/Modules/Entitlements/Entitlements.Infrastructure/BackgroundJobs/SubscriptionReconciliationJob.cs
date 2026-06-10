@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Emails;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
@@ -10,6 +11,7 @@ using Entitlements.Domain.Interfaces;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using static Core.Application.Emails.ScripeEmailTheme;
 
 namespace Entitlements.Infrastructure.BackgroundJobs;
 
@@ -517,7 +519,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 ? $"📦 Your {editionName} subscription has been downgraded to {fallbackEditionName}"
                 : $"⛔ Your {editionName} subscription has been suspended";
 
-            var body = BuildExpiredEmailBody(contact.DisplayName, contact.TenantName, editionName, fallbackEditionName, billingUrl);
+            var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(""));
+            var body = BuildExpiredEmailBody(contact.DisplayName, contact.TenantName, editionName, fallbackEditionName, billingUrl, logoUrl);
 
             await emailSender.SendEmailAsync(contact.Email, subject, body, ct);
 
@@ -547,89 +550,37 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
     private static string BuildExpiredEmailBody(
         string adminName, string tenantName, string editionName,
-        string? fallbackEditionName, string billingUrl)
+        string? fallbackEditionName, string billingUrl, string? logoUrl)
     {
         var isDowngrade = !string.IsNullOrEmpty(fallbackEditionName);
-        var headerGradient = isDowngrade
-            ? "linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%)"
-            : "linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)";
-        var headerIcon = isDowngrade ? "📦" : "⛔";
-        var headerTitle = isDowngrade ? "Plan Downgraded" : "Account Suspended";
+        var headerTitle = isDowngrade ? "Plan downgraded 📦" : "Account suspended ⛔";
         var headerSubtext = isDowngrade
             ? $"Your plan has been changed to {fallbackEditionName}"
             : "Your subscription has been suspended due to non-payment";
+        var tone = isDowngrade ? EmailTone.Brand : EmailTone.Danger;
 
         var actionSection = isDowngrade
-            ? $$"""
-                  <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-left: 4px solid #8b5cf6; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
-                    <p style="color: #5b21b6; font-size: 14px; margin: 0; font-weight: 500;">
-                      Your account has been moved to the <strong>{{fallbackEditionName}}</strong> plan. Some premium features
-                      may no longer be available. You can upgrade at any time to restore full access.
-                    </p>
-                  </div>
-              """
-            : $$"""
-                  <div style="background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #ef4444; border-radius: 8px; padding: 16px 20px; margin: 0 0 24px;">
-                    <p style="color: #991b1b; font-size: 14px; margin: 0; font-weight: 600;">
-                      Your account access has been suspended. Your data is safe, but you will not be able to use
-                      premium features until payment is resolved.
-                    </p>
-                  </div>
-              """;
+            ? Callout(
+                $"Your account has been moved to the <strong>{fallbackEditionName}</strong> plan. Some premium features may no longer be available. You can upgrade at any time to restore full access.",
+                EmailTone.Brand)
+            : Callout(
+                "Your account access has been suspended. Your data is safe, but you will not be able to use premium features until payment is resolved.",
+                EmailTone.Danger);
 
-        var ctaColor = isDowngrade
-            ? "linear-gradient(135deg, #8b5cf6, #7c3aed)"
-            : "linear-gradient(135deg, #ef4444, #dc2626)";
         var ctaText = isDowngrade ? "Upgrade Your Plan →" : "Reactivate Account →";
 
-        return $$"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0f172a; padding: 0; margin: 0; -webkit-font-smoothing: antialiased;">
-              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+        var content =
+            P($"Hi {Strong(adminName)},")
+            + P($"The grace period for your {Em(editionName)} subscription for {Strong(tenantName)} has ended.")
+            + actionSection
+            + Button(billingUrl, ctaText, tone)
+            + Muted("Need help? Reply to this email or contact our support team.");
 
-                <!-- Header -->
-                <div style="background: {{headerGradient}}; border-radius: 16px 16px 0 0; padding: 40px 32px; text-align: center;">
-                  <div style="display: inline-block; background: rgba(255,255,255,0.18); border-radius: 50%; width: 64px; height: 64px; line-height: 64px; margin: 0 0 16px; font-size: 28px;">
-                    {{headerIcon}}
-                  </div>
-                  <h1 style="color: #ffffff; font-size: 24px; font-weight: 700; margin: 0 0 6px;">{{headerTitle}}</h1>
-                  <p style="color: rgba(255,255,255,0.85); font-size: 14px; margin: 0;">{{headerSubtext}}</p>
-                </div>
-
-                <!-- Body -->
-                <div style="background: #ffffff; padding: 36px 32px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb;">
-                  <p style="color: #374151; font-size: 15px; line-height: 1.7; margin: 0 0 24px;">
-                    Hi <strong>{{adminName}}</strong>,<br/><br/>
-                    The grace period for your <strong>{{editionName}}</strong> subscription
-                    for <strong>{{tenantName}}</strong> has ended.
-                  </p>
-
-                  {{actionSection}}
-
-                  <!-- CTA -->
-                  <div style="text-align: center; margin: 0 0 24px;">
-                    <a href="{{billingUrl}}" style="display: inline-block; background: {{ctaColor}}; color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.2);">
-                      {{ctaText}}
-                    </a>
-                  </div>
-
-                  <p style="color: #6b7280; font-size: 13px; line-height: 1.6; margin: 0;">
-                    Need help? Reply to this email or contact our support team.
-                  </p>
-                </div>
-
-                <!-- Footer -->
-                <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 16px 16px; padding: 20px 32px; text-align: center;">
-                  <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                    © {{DateTime.UtcNow.Year}} SCRIPE. All rights reserved.
-                  </p>
-                </div>
-
-              </div>
-            </body>
-            </html>
-            """;
+        return Page(
+            headerTitle,
+            headerSubtext,
+            content,
+            logoUrl,
+            preheader: headerSubtext);
     }
 }

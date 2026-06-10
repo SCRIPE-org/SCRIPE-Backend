@@ -55,7 +55,7 @@ public sealed class OtpService : IOtpService
             Email = email,
             Code = code,
             Purpose = (int)purpose,
-            ExpiresAt = DateTime.UtcNow.AddMinutes(_settings.ExpirationMinutes),
+            ExpiresAt = DateTime.UtcNow.AddMinutes(GetExpirationMinutes(purpose)),
             MaxAttempts = _settings.MaxVerificationAttempts,
             Attempts = 0,
             IsUsed = false,
@@ -138,17 +138,18 @@ public sealed class OtpService : IOtpService
         if (otp.Attempts >= otp.MaxAttempts)
             return new OtpVerificationResult(false, "Maximum verification attempts exceeded", 0);
 
-        // Increment attempts without invalidating (just checking)
-        otp.Attempts++;
         if (otp.Code != code)
         {
+            // Only count wrong guesses — valid peeks (e.g. page reload with the correct
+            // URL token) must not burn attempt slots or the user gets locked after 5 reloads.
+            otp.Attempts++;
             await _unitOfWork.SaveChangesAsync(ct);
             var remaining = otp.MaxAttempts - otp.Attempts;
             return new OtpVerificationResult(false, "Invalid verification code", remaining);
         }
 
-        // Valid — do NOT call otp.Invalidate() — that happens in the final reset step
-        await _unitOfWork.SaveChangesAsync(ct);
+        // Valid peek — do NOT call otp.Invalidate() and do NOT increment Attempts.
+        // Consumption happens in the final VerifyOtpAsync call.
         return new OtpVerificationResult(true);
     }
 
@@ -158,7 +159,13 @@ public sealed class OtpService : IOtpService
         CancellationToken ct = default
     )
     {
-        var windowStart = DateTime.UtcNow.AddMinutes(-_settings.ResendWindowMinutes);
+        // CountRecentAsync filters by ExpiresAt > windowStart (no CreatedAt field on OtpCode).
+        // Since ExpiresAt = createdAt + expiryMinutes, to get an exact ResendWindowMinutes
+        // creation window we offset: windowStart = now - (ResendWindowMinutes - expiryMinutes).
+        // Then: ExpiresAt > windowStart  ↔  createdAt + expiry > now - window + expiry
+        //                                ↔  createdAt > now - ResendWindowMinutes  ✓
+        var expiryMinutes = GetExpirationMinutes(purpose);
+        var windowStart = DateTime.UtcNow.AddMinutes(-(_settings.ResendWindowMinutes - expiryMinutes));
         var recentCount = await _otpRepository.CountRecentAsync(
             email,
             (int)purpose,
@@ -189,6 +196,11 @@ public sealed class OtpService : IOtpService
         await _otpRepository.InvalidateAllAsync(email, (int)purpose, ct);
         await _unitOfWork.SaveChangesAsync(ct);
     }
+
+    private int GetExpirationMinutes(OtpPurpose purpose) =>
+        purpose == OtpPurpose.PasswordReset
+            ? _settings.PasswordResetExpirationMinutes
+            : _settings.ExpirationMinutes;
 
     private static string GenerateCode(int length)
     {
