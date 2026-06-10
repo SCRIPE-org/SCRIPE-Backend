@@ -13,9 +13,8 @@ using Microsoft.Extensions.Logging;
 using Entitlements.Application.Commands;
 
 namespace Entitlements.Application.Commands.Subscriptions;
-// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// ═════════════════════════════════════════════════════════════════════
 // CHANGE EDITION HANDLER
-// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 /// <summary>Handler for ChangeEditionCommand â€ swaps the base edition.</summary>
 public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionCommand, Result>
@@ -39,6 +38,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly ICurrencyExchangeService _currencyExchange;
+    private readonly ILogger<ChangeEditionCommandHandler> _logger;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -59,7 +59,8 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         ISubscriptionPricingService pricingService,
         IEditionPromotionRepository promoRepo,
         IFeatureOverrideRepository overrideRepo,
-        ICurrencyExchangeService currencyExchange
+        ICurrencyExchangeService currencyExchange,
+        ILogger<ChangeEditionCommandHandler> logger
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -81,6 +82,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         _promoRepo = promoRepo;
         _overrideRepo = overrideRepo;
         _currencyExchange = currencyExchange;
+        _logger = logger;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -134,7 +136,25 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             await _overflowExecutor.ExecuteAsync(tenantId, impact, newEdition.OverflowPolicy, ct);
         }
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ Trial-once-per-edition validation Ã¢â€â‚¬Ã¢â€â‚¬
+        // Find current base subscription (may be null after cancel/expiry)
+        var currentBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+
+        // GAP-M7 FIX: Also check for PendingPayment subscriptions to prevent double-activation.
+        // If a user was in checkout for edition A and admin changes to edition B, the old
+        // pending-payment subscription must be canceled now — otherwise the webhook would
+        // activate edition A after the user is already on edition B.
+        var pendingPayment = await _subscriptionRepo.GetPendingPaymentBaseAsync(tenantId, ct);
+        if (pendingPayment != null && (currentBase == null || pendingPayment.Id != currentBase.Id))
+        {
+            pendingPayment.Status = SubscriptionStatus.Canceled;
+            pendingPayment.IsActive = false;
+            pendingPayment.EndDate = DateTime.UtcNow;
+            _logger.LogWarning(
+                "GAP-M7: Canceled PendingPayment subscription {SubId} for tenant {TenantId} due to edition change.",
+                pendingPayment.Id, tenantId);
+        }
+
+        // ─── Trial-once-per-edition validation ───
         if (request.NewType == SubscriptionType.Trial)
         {
             var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
@@ -157,9 +177,6 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         );
         if (constraintResult.IsFailure)
             return constraintResult.Error;
-
-        // Find current base subscription (may be null after cancel/expiry)
-        var currentBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
 
         // If there IS an active subscription, validate it and cancel it
         if (currentBase != null)
@@ -190,10 +207,33 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
                 );
             }
 
-            // Ã¢â€â‚¬Ã¢â€â‚¬ Soft-delete old overrides â€ they belong to the old edition's features Ã¢â€â‚¬Ã¢â€â‚¬
-            await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
+            // ── GAP-M4 FIX: Selective override cleanup ──────────────────────────
+            // OLD behavior: SoftDeleteByTenantAsync nuked ALL overrides including
+            //              custom sales deals for features shared by both editions.
+            // NEW behavior: Only delete overrides for features that don't carry over.
+            //              Overrides for features in BOTH editions are preserved.
+            var oldEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(currentBase.EditionId, ct);
+            var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEditionId, ct);
 
-            // Ã¢â€â‚¬Ã¢â€â‚¬ IMPORTANT: Flush soft-delete to DB so pricing query sees updated state Ã¢â€â‚¬Ã¢â€â‚¬
+            var oldFeatureIds = oldEditionWithFeatures?.Features
+                .Where(f => !f.IsDeleted)
+                .Select(f => f.FeatureId)
+                .ToHashSet() ?? new HashSet<Guid>();
+
+            var newFeatureIds = newEditionWithFeatures?.Features
+                .Where(f => !f.IsDeleted)
+                .Select(f => f.FeatureId)
+                .ToHashSet() ?? new HashSet<Guid>();
+
+            // Only clean overrides for features in OLD edition NOT in NEW edition
+            var featureIdsToClean = oldFeatureIds.Except(newFeatureIds).ToHashSet();
+
+            if (featureIdsToClean.Count > 0)
+                await _overrideRepo.SoftDeleteByTenantAndFeaturesAsync(tenantId, featureIdsToClean, ct);
+            // Overrides for shared features are preserved ✅
+            // ────────────────────────────────────────────────────────────────────
+
+            // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
             await _unitOfWork.SaveChangesAsync(ct);
         }
         // If no active subscription (e.g. after cancel), we just assign a fresh one

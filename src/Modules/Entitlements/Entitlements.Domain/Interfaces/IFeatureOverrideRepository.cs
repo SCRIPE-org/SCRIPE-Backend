@@ -41,6 +41,18 @@ public interface IFeatureOverrideRepository : IRepository<TenantFeatureOverride,
     Task<int> SoftDeleteByTenantAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
+    /// Soft-deletes overrides for a specific set of feature IDs for a tenant.
+    /// GAP-M4: Used by ChangeEditionCommandHandler for selective cleanup —
+    /// only removes overrides for features NOT in the new edition, preserving
+    /// custom sales deals for features shared between old and new editions.
+    /// Returns the number of overrides that were soft-deleted.
+    /// </summary>
+    Task<int> SoftDeleteByTenantAndFeaturesAsync(
+        Guid tenantId,
+        ISet<Guid> featureIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Un-deletes ALL soft-deleted overrides (and their cost adjustments) for a tenant.
     /// Used when resuming/restoring from a downgrade to recover override pricing.
     /// Returns the number of overrides that were restored.

@@ -5,8 +5,9 @@ using Core.Application.Common;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Create a new tenant with available permissions, auto-created roles,
-/// and admin user with secure account setup token.
+/// Create a new tenant with auto-created roles, admin user, and edition subscription.
+/// Permissions are sourced exclusively from the assigned edition's features — no manual selection.
+/// Edition is REQUIRED even for free tiers — a tenant with no edition has no permissions.
 /// </summary>
 public sealed record CreateTenantCommand(
     // Step 1: Tenant Info
@@ -15,16 +16,16 @@ public sealed record CreateTenantCommand(
     string? ParentTenantId,
     string? Description,
     string? Address,
-    List<string>? AvailablePermissionIds,
+    // NOTE: AvailablePermissionIds removed — permissions flow from edition features via SubscriptionChangedEvent.
 
     // Step 2: Admin Setup
-    string AdminEmail,               // Required — for payment links & account setup
-    string? AdminUsername,            // null = auto-generate "{code}_admin", otherwise = "{code}_{input}"
+    string AdminEmail,               // Required — for account setup email
+    string? AdminUsername,           // null = auto-generate "{code}_admin", otherwise = "{code}_{input}"
 
-    // Step 3: Edition & Billing
-    string? EditionId,               // Encrypted edition ID
-    string? SubscriptionType,        // Monthly/Yearly/Lifetime/Trial
-    string? Currency,                // USD, EUR, etc.
+    // Step 3: Edition & Billing (EditionId is REQUIRED — even for free editions)
+    string EditionId,                // Encrypted edition ID — REQUIRED
+    string? SubscriptionType,        // Monthly/Yearly/Lifetime/Trial (null = edition default)
+    string? Currency,                // USD, EUR, etc. (null = USD)
     string? PromotionId,             // Encrypted promotion ID
     string? PromoCode,               // Promo code string
     bool SkipPayment = false         // Admin override — activates subscription without payment
@@ -35,15 +36,17 @@ public sealed record CreateTenantCommand(
 
 /// <summary>
 /// Result of tenant creation — includes admin info and account setup URL.
+/// SubscriptionId is always populated (edition is required).
+/// EditionAssignmentError is set if the Saga step 2 failed — admin can retry from subscription tab.
 /// </summary>
 public sealed record CreateTenantResult(
     string TenantId,                 // Encrypted
     string AdminId,                  // Encrypted
-    string AdminUsername,             // e.g., "acme_admin"
+    string AdminUsername,            // e.g., "acme_admin"
     string AdminEmail,               // e.g., "john@acme.com"
     string AccountSetupUrl,          // Token-based setup link for password creation
-    string? SubscriptionId,          // Encrypted (if edition was assigned)
-    string? EditionAssignmentError = null  // Error message if edition assignment failed
+    string? SubscriptionId,          // Encrypted subscription ID (null only if Saga step 2 failed)
+    string? EditionAssignmentError = null  // Set when edition assignment Saga step fails (non-fatal)
 );
 
 /// <summary>

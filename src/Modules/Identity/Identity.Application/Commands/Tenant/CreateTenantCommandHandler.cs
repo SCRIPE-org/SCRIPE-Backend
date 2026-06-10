@@ -11,27 +11,26 @@ using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
 /// Handler for CreateTenantCommand.
-/// Implements:
-/// - Permission validation (creator can only assign permissions they have)
-/// - Store TenantPermissions
-/// - Auto-create {CODE}_SUPER_ADMIN role with all selected permissions
-/// - Auto-create {CODE}_DEFAULT role with 0 permissions
-/// - Auto-create a locked admin user with setup token (no plaintext password)
-/// - Send account setup email with secure, time-limited activation link
+/// Implements a two-phase Saga pattern:
+///   Phase 1 (Identity): Create Tenant + TenantSettings + 2 Roles + Admin user (no permissions yet)
+///   Phase 2 (Saga / Entitlements): Assign edition via AssignEditionCommand
+///     → creates TenantSubscription → publishes SubscriptionChangedEvent
+///     → Identity.SubscriptionChangedEventHandler syncs permissions from edition features
+///     → SyncSuperAdminRolePermissionsAsync populates the super admin role
+/// Permissions come EXCLUSIVELY from the edition's features — no manual AvailablePermissionIds.
 /// </summary>
 public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, Result<CreateTenantResult>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;
-    private readonly IPermissionRepository _permissionRepository;
-    private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -43,13 +42,13 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
     private readonly ITenantUrlResolver _urlResolver;
+    private readonly IAuditService _auditService;
+    private readonly ILogger<CreateTenantCommandHandler> _logger;
 
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
-        IPermissionRepository permissionRepository,
-        ITenantPermissionRepository tenantPermissionRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
@@ -60,14 +59,14 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         ICurrentUser currentUser,
         ILocalizer localizer,
         IOptions<TenancySettings> tenancySettings,
-        ITenantUrlResolver urlResolver
+        ITenantUrlResolver urlResolver,
+        IAuditService auditService,
+        ILogger<CreateTenantCommandHandler> logger
     )
     {
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
         _adminRepository = adminRepository;
-        _permissionRepository = permissionRepository;
-        _tenantPermissionRepository = tenantPermissionRepository;
         _idEncryption = idEncryption;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
@@ -79,6 +78,8 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         _l = localizer;
         _tenancySettings = tenancySettings.Value;
         _urlResolver = urlResolver;
+        _auditService = auditService;
+        _logger = logger;
     }
 
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken ct)
@@ -164,44 +165,12 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
             }
         }
 
-        // === PERMISSION VALIDATION (before transaction — read-only, no lock needed) ===
-        var assignedPermissionIds = new List<Guid>();
-
-        if (request.AvailablePermissionIds != null && request.AvailablePermissionIds.Count > 0)
-        {
-            // 🔒 SECURITY: Validate permissions are subset of creator's permissions
-            var creatorPermissions = _currentUser.Permissions.ToHashSet(
-                StringComparer.OrdinalIgnoreCase
-            );
-            var allPermissions = await _permissionRepository.GetAllAsync(ct);
-            var permissionLookup = allPermissions.ToDictionary(p => p.Id, p => p);
-
-            foreach (var encryptedPermissionId in request.AvailablePermissionIds)
-            {
-                var permissionId = _idEncryption.Decrypt(encryptedPermissionId);
-                if (!permissionLookup.TryGetValue(permissionId, out var permission))
-                {
-                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
-                }
-
-                // System SuperAdmin (ClaimTenantId = null) can assign any permission
-                if (_currentUser.ClaimTenantId != null)
-                {
-                    if (!creatorPermissions.Contains(permission.PermissionCode))
-                    {
-                        return Error.Forbidden(
-                            ErrorCodes.PermissionEscalation,
-                            _l[
-                                "role.permissionEscalation",
-                                new { permission = permission.PermissionCode }
-                            ]
-                        );
-                    }
-                }
-
-                assignedPermissionIds.Add(permissionId);
-            }
-        }
+        // === PERMISSIONS ===
+        // GAP-C2 FIX: Permissions are no longer manually assigned during tenant creation.
+        // They flow exclusively from the edition's features via the SubscriptionChangedEvent bridge:
+        //   AssignEditionCommand → SubscriptionChangedEvent → SyncPermissionsForModulesAsync
+        //   → TenantPermissions populated → SyncSuperAdminRolePermissionsAsync → role gets all perms
+        // The super admin role starts with 0 permissions and is populated after edition assignment.
 
         // === GENERATE ACCOUNT SETUP TOKEN (before transaction — pure crypto) ===
         var rawToken = GenerateSecureToken();
@@ -253,22 +222,24 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                 };
                 tenant.Domains.Add(autoDomain);
 
-                // Store TenantPermissions
-                if (assignedPermissionIds.Count > 0)
+                // GAP-C3 FIX: Create TenantSettings eagerly — prevents NRE on tenant.Settings.X access.
+                // All quota and security defaults are handled by property initializers in TenantSettings.cs.
+                var tenantSettings = new TenantSettings
                 {
-                    var tenantPermissions = assignedPermissionIds.Select(pid => new TenantPermission
-                    {
-                        TenantId = tenant.Id,
-                        PermissionId = pid,
-                        AssignedBy = _currentUser.Id ?? Guid.Empty,
-                        AssignedAt = DateTime.UtcNow,
-                    });
-                    await _tenantPermissionRepository.AddRangeAsync(tenantPermissions, cancellationToken);
-                }
+                    Id = Guid.NewGuid(),
+                    TenantId = tenant.Id,
+                    CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null,
+                };
+                tenant.Settings = tenantSettings;
+
+                // GAP-C2 FIX: NO manual TenantPermissions here.
+                // Permissions are populated by the Entitlements bridge AFTER edition assignment.
 
                 // === AUTO-CREATE ROLES ===
 
-                // 1. Create {CODE}_SUPER_ADMIN role with ALL selected permissions
+                // 1. Create {CODE}_SUPER_ADMIN role — starts with 0 permissions.
+                // GAP-C2 FIX: Permissions are populated AFTER edition assignment via the bridge:
+                //   AssignEditionCommand → SubscriptionChangedEvent → SyncSuperAdminRolePermissionsAsync
                 var superAdminRole = new Identity.Domain.Entities.Role
                 {
                     Id = Guid.NewGuid(),
@@ -282,23 +253,9 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                     IsActive = true,
                     // Guardian protection flags
                     IsTenantSuperAdmin = true,
-                    IsPermissionLocked = false, // Phase 1: UNLOCKED so Guardian trigger allows permission inserts
+                    IsPermissionLocked = false, // Phase 1: UNLOCKED so Guardian trigger allows permission inserts later
                 };
-
-                // Assign all selected permissions to SuperAdmin role
-                foreach (var permissionId in assignedPermissionIds)
-                {
-                    superAdminRole.RolePermissions.Add(
-                        new Identity.Domain.Entities.RolePermission
-                        {
-                            Id = Guid.NewGuid(),
-                            RoleId = superAdminRole.Id,
-                            PermissionId = permissionId,
-                            ScopeOverride = "hierarchy",
-                            RestrictedFieldsJson = "[]",
-                        }
-                    );
-                }
+                // No RolePermissions added here — SubscriptionChangedEventHandler will populate them.
 
                 await _roleRepository.AddAsync(superAdminRole, cancellationToken);
 
@@ -380,6 +337,12 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
         if (resolvedParentId.HasValue)
             await _quotaService.OnResourceCreatedAsync(resolvedParentId.Value, "subtenant", ct);
 
+        // GAP-L2 FIX: Notify quota system of the auto-created admin and 2 roles within the new tenant.
+        // Without these calls, the tenant's admin/role counters start at 0 while the real count is 1/2.
+        await _quotaService.OnResourceCreatedAsync(tenant.Id, "admin", ct);
+        await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct);
+        await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct); // x2: super admin + default
+
         // === BUILD ACCOUNT SETUP URL (subdomain-aware: production vs dev) ===
         // Production: https://acme.scripe.org/setup-account?token=...
         // Dev: http://localhost:3000/setup-account?token=...&_tenant=ACME
@@ -404,19 +367,36 @@ public sealed class CreateTenantCommandHandler : IRequestHandler<CreateTenantCom
                     CancellationToken.None
                 );
             }
-            catch
+            catch (Exception emailEx)
             {
-                // Email failure is non-critical — admin can request resend
+                // GAP-L3 FIX: Log the failure instead of silently swallowing it.
+                // Email is non-critical — admin can resend from the tenant details page.
+                _logger.LogWarning(emailEx,
+                    "Failed to send account setup email for tenant {TenantId} to {Email}. " +
+                    "Admin can trigger a resend from the tenant details page.",
+                    tenant.Id, request.AdminEmail);
             }
         }, CancellationToken.None);
 
+        // GAP-L1 FIX: Audit log the tenant creation event (fire-and-forget).
+        // SubscriptionId is null here — controller will assign edition AFTER this returns.
+        _ = _auditService.LogSecurityEventAsync(
+            "tenant.admin_created",
+            $"Tenant '{tenant.Name}' ({tenant.Code}) created by admin {_currentUser.Id}. " +
+            $"AdminUser: {adminUsername} ({request.AdminEmail}). " +
+            $"Edition will be assigned by controller after this handler returns.",
+            CancellationToken.None);
+
+        // NOTE: SubscriptionId is null here — the TenantsController dispatches AssignEditionCommand
+        // after this handler returns and fills in the final SubscriptionId in the response.
         return new CreateTenantResult(
             TenantId: _idEncryption.Encrypt(tenant.Id),
             AdminId: _idEncryption.Encrypt(superAdminUser.Id),
             AdminUsername: adminUsername,
             AdminEmail: request.AdminEmail.Trim().ToLowerInvariant(),
             AccountSetupUrl: accountSetupUrl,
-            SubscriptionId: null // Will be populated when edition assignment is implemented
+            SubscriptionId: null,
+            EditionAssignmentError: null
         );
     }
 

@@ -28,4 +28,12 @@ public interface ITenantDomainRepository : IRepository<TenantDomain, Guid>
     /// Count custom domains for a tenant (excludes auto-generated).
     /// </summary>
     Task<int> CountCustomDomainsAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Soft-delete all domains belonging to a tenant.
+    /// GAP-M6: Used by DeleteTenantCommandHandler to release domain names on tenant deletion,
+    /// allowing those domains to be reclaimed and used by new tenants.
+    /// Returns the count of domains soft-deleted.
+    /// </summary>
+    Task<int> SoftDeleteAllForTenantAsync(Guid tenantId, CancellationToken ct = default);
 }

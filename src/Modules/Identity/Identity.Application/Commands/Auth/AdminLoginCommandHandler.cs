@@ -307,6 +307,12 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
                 isDisabled = true;
                 disabledReason = _l["auth.tenantSuspended"];
             }
+            // GAP-M5: Also disable workspaces for administratively deactivated tenants
+            else if (a.TenantId.HasValue && a.Tenant?.IsActive == false)
+            {
+                isDisabled = true;
+                disabledReason = _l["auth.tenantDeactivated"];
+            }
             else if (!a.IsActive)
             {
                 isDisabled = true;
@@ -367,6 +373,15 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
                 $"Tenant is {admin.Tenant.SuspensionType}: {reason}", ct);
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
+        }
+
+        // GAP-M5 FIX: Also block login when the tenant is administratively deactivated (IsActive = false).
+        // This is distinct from IsSuspended (payment-driven) — IsActive is a manual admin toggle.
+        if (admin.TenantId.HasValue && admin.Tenant != null && !admin.Tenant.IsActive)
+        {
+            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
+                "Tenant is deactivated (IsActive = false)", ct);
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
         }
 
         if (!admin.IsActive)

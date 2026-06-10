@@ -22,6 +22,7 @@ public sealed class SetFeatureOverrideCommandHandler
     private readonly ILocalizer _l;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ISubscriptionPricingService _pricingService;
+    private readonly ISender _mediator;
 
     public SetFeatureOverrideCommandHandler(
         IFeatureOverrideRepository overrideRepo,
@@ -31,7 +32,8 @@ public sealed class SetFeatureOverrideCommandHandler
         IFeatureCache featureCache,
         ILocalizer localizer,
         ISubscriptionRepository subscriptionRepo,
-        ISubscriptionPricingService pricingService
+        ISubscriptionPricingService pricingService,
+        ISender mediator
     )
     {
         _overrideRepo = overrideRepo;
@@ -42,6 +44,7 @@ public sealed class SetFeatureOverrideCommandHandler
         _l = localizer;
         _subscriptionRepo = subscriptionRepo;
         _pricingService = pricingService;
+        _mediator = mediator;
     }
 
     public async Task<Result<string>> Handle(
@@ -102,6 +105,11 @@ public sealed class SetFeatureOverrideCommandHandler
             await _unitOfWork.SaveChangesAsync(ct);
             _featureCache.InvalidateTenant(tenantId);
 
+            // GAP-L6 FIX: Boolean feature overrides gate permissions — resync TenantPermissions
+            // so the permission pool immediately reflects the new feature state.
+            if (feature.ValueType == FeatureValueType.Boolean)
+                await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);
+
             // Recalculate subscription pricing (override may have a cost adjustment)
             await RecalculateSubscriptionAsync(tenantId, ct);
 
@@ -123,6 +131,10 @@ public sealed class SetFeatureOverrideCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         _featureCache.InvalidateTenant(tenantId);
+
+        // GAP-L6 FIX: Boolean feature overrides gate permissions — resync TenantPermissions
+        if (feature.ValueType == FeatureValueType.Boolean)
+            await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);
 
         // Recalculate subscription pricing
         await RecalculateSubscriptionAsync(tenantId, ct);

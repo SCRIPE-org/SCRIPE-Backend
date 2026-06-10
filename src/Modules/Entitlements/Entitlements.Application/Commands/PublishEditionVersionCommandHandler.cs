@@ -26,6 +26,8 @@ public sealed class PublishEditionVersionCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IQuotaCounterProvisioner _quotaProvisioner;
+    private readonly ITenantHierarchyService _hierarchyService;
     private readonly ILogger<PublishEditionVersionCommandHandler> _logger;
 
     public PublishEditionVersionCommandHandler(
@@ -38,6 +40,8 @@ public sealed class PublishEditionVersionCommandHandler
         IPublisher publisher,
         ILocalizer localizer,
         ICurrentUser currentUser,
+        IQuotaCounterProvisioner quotaProvisioner,
+        ITenantHierarchyService hierarchyService,
         ILogger<PublishEditionVersionCommandHandler> logger
     )
     {
@@ -50,6 +54,8 @@ public sealed class PublishEditionVersionCommandHandler
         _publisher = publisher;
         _l = localizer;
         _currentUser = currentUser;
+        _quotaProvisioner = quotaProvisioner;
+        _hierarchyService = hierarchyService;
         _logger = logger;
     }
 
@@ -274,6 +280,21 @@ public sealed class PublishEditionVersionCommandHandler
                 ),
                 ct
             );
+
+            // GAP-M2 FIX: Re-provision QuotaCounter rows with new edition feature limits.
+            // Without this, quota limits (e.g. MaxAdminsPerTenant) don't update after rollout.
+            try
+            {
+                var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(sub.TenantId, ct);
+                await _quotaProvisioner.ProvisionAsync(sub.TenantId, effectiveFeatures, parentTenantId, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "GAP-M2: Failed to re-provision quota counters for tenant {TenantId} during edition version rollout.",
+                    sub.TenantId);
+                // Non-fatal: permissions will be correct; quotas may lag until next reconciliation job.
+            }
         }
 
         _logger.LogInformation(

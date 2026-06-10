@@ -28,6 +28,8 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly IQuotaCounterProvisioner _quotaProvisioner;
+    private readonly ITenantHierarchyService _hierarchyService;
     private readonly ILogger<DirectApplyEditionFeaturesCommandHandler> _logger;
 
     public DirectApplyEditionFeaturesCommandHandler(
@@ -39,6 +41,8 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         IPublisher publisher,
         ILocalizer localizer,
         ICurrentUser currentUser,
+        IQuotaCounterProvisioner quotaProvisioner,
+        ITenantHierarchyService hierarchyService,
         ILogger<DirectApplyEditionFeaturesCommandHandler> logger
     )
     {
@@ -50,6 +54,8 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         _publisher = publisher;
         _l = localizer;
         _currentUser = currentUser;
+        _quotaProvisioner = quotaProvisioner;
+        _hierarchyService = hierarchyService;
         _logger = logger;
     }
 
@@ -132,6 +138,21 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
                     ),
                     ct
                 );
+
+                // GAP-M3 FIX: Re-provision QuotaCounter rows when features are directly applied.
+                // Matches the fix in PublishEditionVersionCommandHandler (GAP-M2).
+                try
+                {
+                    var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(sub.TenantId, ct);
+                    await _quotaProvisioner.ProvisionAsync(sub.TenantId, effectiveFeatures, parentTenantId, ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "GAP-M3: Failed to re-provision quota counters for tenant {TenantId} after direct feature apply.",
+                        sub.TenantId);
+                    // Non-fatal: permissions will be correct; quotas may lag until next reconciliation.
+                }
             }
 
             _logger.LogInformation(

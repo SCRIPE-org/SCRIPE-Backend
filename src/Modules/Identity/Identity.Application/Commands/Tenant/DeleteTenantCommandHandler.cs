@@ -27,6 +27,8 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IFeatureChecker _featureChecker;
     private readonly ITenantQuotaService _quotaService;
+    private readonly ITenantPermissionRepository _tenantPermissionRepository;
+    private readonly ITenantDomainRepository _tenantDomainRepository;
     private readonly ILocalizer _l;
 
     public DeleteTenantCommandHandler(
@@ -42,6 +44,8 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         IAdminPermissionCache permissionCache,
         IFeatureChecker featureChecker,
         ITenantQuotaService quotaService,
+        ITenantPermissionRepository tenantPermissionRepository,
+        ITenantDomainRepository tenantDomainRepository,
         ILocalizer localizer
     )
     {
@@ -57,6 +61,8 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         _permissionCache = permissionCache;
         _featureChecker = featureChecker;
         _quotaService = quotaService;
+        _tenantPermissionRepository = tenantPermissionRepository;
+        _tenantDomainRepository = tenantDomainRepository;
         _l = localizer;
     }
 
@@ -183,6 +189,15 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             null,
             ct
         );
+
+        // GAP-M6 FIX: Clean up junction records that lack FK cascade delete.
+        // Without this: TenantPermission rows become orphaned (unique constraint issues),
+        // and TenantDomain rows keep domains "claimed" so new tenants can't use them.
+        foreach (var tenantId in targetTenantIds)
+        {
+            await _tenantPermissionRepository.RemoveAllDirectAsync(tenantId, ct);
+            await _tenantDomainRepository.SoftDeleteAllForTenantAsync(tenantId, ct);
+        }
 
         // Finally delete the target tenant
         _tenantRepository.Delete(tenant);

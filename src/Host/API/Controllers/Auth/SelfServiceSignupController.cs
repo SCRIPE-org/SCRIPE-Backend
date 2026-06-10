@@ -1,13 +1,17 @@
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands;
+using Entitlements.Domain.Entities;
 using Identity.Application.Commands.Signup;
 using Identity.Application.DTOs.Auth;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Logging;
 
 namespace API.Controllers;
 
@@ -34,13 +38,16 @@ public class SelfServiceSignupController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IPublicEditionProvider _editionProvider;
+    private readonly ILogger<SelfServiceSignupController> _logger;
 
     public SelfServiceSignupController(
         ISender mediator,
-        IPublicEditionProvider editionProvider)
+        IPublicEditionProvider editionProvider,
+        ILogger<SelfServiceSignupController> logger)
     {
         _mediator = mediator;
         _editionProvider = editionProvider;
+        _logger = logger;
     }
 
     /// <summary>
@@ -153,6 +160,50 @@ public class SelfServiceSignupController : ControllerBase
 
         if (!result.IsSuccess)
             return BadRequest(result.Error);
+
+        // ── Saga Phase 2: Assign Edition (Entitlements) ──────────────────────────
+        // The handler created Tenant + Roles + Admin (Identity-only, clean architecture).
+        // Now we dispatch AssignEditionCommand from the Host layer (which can reference both modules).
+        // AssignEditionCommand → SubscriptionChangedEvent → SyncPermissionsForModulesAsync
+        // → TenantPermissions populated from edition features → SyncSuperAdminRolePermissionsAsync
+        // Non-fatal: if this fails, the JWT is still returned and user can retry from account settings.
+        if (!string.IsNullOrWhiteSpace(body.EditionId))
+        {
+            try
+            {
+                var currency = Enum.TryParse<Currency>(body.Currency, true, out var cur)
+                    ? cur : Currency.USD;
+
+                var assignResult = await _mediator.Send(
+                    new AssignEditionCommand(
+                        TenantId: result.Value.TenantId,   // Already encrypted from handler
+                        EditionId: body.EditionId,
+                        Type: null,                         // Handler defaults to free/monthly
+                        EndDate: null,
+                        ExpiryBehavior: ExpiryBehavior.Fallback,
+                        Currency: currency,
+                        PromoCode: body.PromoCode,
+                        PromotionId: null,
+                        SkipPayment: false                  // Self-service always goes through payment
+                    ), ct);
+
+                if (!assignResult.IsSuccess)
+                {
+                    _logger.LogWarning(
+                        "Self-service: edition assignment failed for tenant {TenantId}: {Error}. " +
+                        "JWT issued. User can retry subscription from account settings.",
+                        result.Value.TenantId, assignResult.Error.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Self-service: edition assignment threw an exception for tenant {TenantId}. " +
+                    "JWT issued anyway — user can retry subscription from account settings.",
+                    result.Value.TenantId);
+            }
+        }
+        // ────────────────────────────────────────────────────────────────────────
 
         return Ok(result.Value);
     }

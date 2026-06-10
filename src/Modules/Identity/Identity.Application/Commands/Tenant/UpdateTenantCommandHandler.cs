@@ -17,6 +17,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
     public UpdateTenantCommandHandler(
@@ -24,6 +25,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
+        IAdminPermissionCache permissionCache,
         ILocalizer localizer
     )
     {
@@ -31,6 +33,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
+        _permissionCache = permissionCache;
         _l = localizer;
     }
 
@@ -64,12 +67,28 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             }
         }
 
+        // GAP-M5 FIX: Track whether IsActive is being turned OFF so we can invalidate the
+        // permission cache immediately after saving. Without this, deactivated-tenant admins
+        // can keep making API requests until their current permission cache entries expire
+        // (up to 10 min sliding / 30 min absolute).
+        var wasActive = tenant.IsActive;
+
         tenant.Name = request.Name;
         tenant.Description = request.Description;
         tenant.Address = request.Address;
         tenant.IsActive = request.IsActive;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // GAP-M5: If the tenant was deactivated, evict all cached permissions so that
+        // in-flight requests with existing tokens are rejected on their NEXT API call.
+        // JWT tokens themselves remain valid until expiry, but the permission cache
+        // check ensures they return 403 on any permission-gated endpoint.
+        if (wasActive && !request.IsActive)
+        {
+            _permissionCache.InvalidateAll();
+        }
+
         return Result.Success();
     }
 }

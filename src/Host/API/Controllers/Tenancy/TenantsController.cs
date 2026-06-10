@@ -450,7 +450,6 @@ public class TenantsController : ControllerBase
             request.ParentTenantId,
             request.Description,
             request.Address,
-            request.AvailablePermissionIds,
             request.AdminEmail,
             request.AdminUsername,
             request.EditionId,

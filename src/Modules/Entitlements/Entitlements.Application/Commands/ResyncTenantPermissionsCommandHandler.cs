@@ -85,6 +85,7 @@ public sealed class ResyncTenantPermissionsCommandHandler
                     EditionName: edition.Name,
                     EndDate: subscription.EndDate,
                     EffectiveFeatures: effectiveFeatures,
+                    SubscriptionStatus: subscription.Status.ToString(), // GAP-L5 FIX: use real status
                     AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
                     BundleExpansions: null
                 )

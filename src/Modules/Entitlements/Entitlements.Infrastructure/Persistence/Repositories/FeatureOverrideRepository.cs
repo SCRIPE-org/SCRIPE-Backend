@@ -96,6 +96,37 @@ public class FeatureOverrideRepository
     }
 
     /// <inheritdoc />
+    public async Task<int> SoftDeleteByTenantAndFeaturesAsync(
+        Guid tenantId,
+        ISet<Guid> featureIds,
+        CancellationToken ct = default)
+    {
+        // GAP-M4: Selective cleanup — only remove overrides for the specified features.
+        // This preserves custom sales deals for features shared between old and new edition.
+        var overrides = await DbSet
+            .Include(o => o.CostAdjustment)
+            .Where(o => o.TenantId == tenantId
+                     && featureIds.Contains(o.FeatureId)
+                     && !o.IsDeleted)
+            .ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        foreach (var ovr in overrides)
+        {
+            ovr.IsDeleted = true;
+            ovr.DeletedAt = now;
+
+            if (ovr.CostAdjustment != null && !ovr.CostAdjustment.IsDeleted)
+            {
+                ovr.CostAdjustment.IsDeleted = true;
+                ovr.CostAdjustment.DeletedAt = now;
+            }
+        }
+
+        return overrides.Count;
+    }
+
+    /// <inheritdoc />
     public async Task<int> UndeleteByTenantAsync(Guid tenantId, CancellationToken ct = default)
     {
         // Find all SOFT-DELETED overrides for this tenant (IsDeleted == true)

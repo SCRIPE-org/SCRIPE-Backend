@@ -42,6 +42,30 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             );
     }
 
+    /// <inheritdoc />
+    public async Task<TenantSubscription?> GetPendingPaymentBaseAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        // Tracked — caller will modify Status to Canceled
+        return await DbSet
+            .FirstOrDefaultAsync(
+                s =>
+                    s.TenantId == tenantId
+                    && s.Status == SubscriptionStatus.PendingPayment
+                    && (
+                        s.Type == SubscriptionType.Lifetime
+                        || s.Type == SubscriptionType.Monthly
+                        || s.Type == SubscriptionType.Yearly
+                        || s.Type == SubscriptionType.Trial
+                    )
+                    && !s.IsDeleted,
+                ct
+            );
+    }
+
+
     public async Task<IReadOnlyList<TenantSubscription>> GetActiveForTenantAsync(
         Guid tenantId,
         CancellationToken ct = default

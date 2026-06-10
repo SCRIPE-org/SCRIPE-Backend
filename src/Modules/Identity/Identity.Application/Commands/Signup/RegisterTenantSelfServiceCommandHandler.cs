@@ -22,15 +22,21 @@ namespace Identity.Application.Commands.Signup;
 /// <summary>
 /// Handler for RegisterTenantSelfServiceCommand.
 /// Orchestrates the full self-service tenant provisioning flow:
-///   1. Validate email verification token (HMAC-signed, 15-min TTL)
-///   2. Validate subdomain (format + reserved + uniqueness)
-///   3. Validate password strength (Argon2id hashing)
-///   4. Check email not already registered
-///   5. Create Tenant + TenantDomain
-///   6. Create Super Admin role + Default role
-///   7. Create Admin (owner) with activated account
-///   8. Issue JWT + refresh token
-///   9. Send welcome email
+///   Phase 1 (Identity — single transaction):
+///     1. Validate email verification token (HMAC-signed, 15-min TTL)
+///     2. Validate subdomain (format + reserved + uniqueness)
+///     3. Hash password (Argon2id)
+///     4. Create Tenant + TenantSettings (eager — GAP-C3)
+///     5. Create Super Admin role (0 permissions — populated by edition bridge)
+///     6. Create Default role (0 permissions)
+///     7. Create Admin (owner) with activated account
+///   Phase 2 (Saga — separate Entitlements transaction):
+///     8. AssignEditionCommand → SubscriptionChangedEvent → SyncPermissionsForModulesAsync
+///     9. TenantPermissions populated → SyncSuperAdminRolePermissionsAsync
+///   Phase 3:
+///     10. Issue JWT + refresh token
+///     11. Send welcome email (fire-and-forget)
+/// GAP-M1 FIX: Removed GetAllAsync permission grant — permissions come from edition features.
 /// </summary>
 public sealed class RegisterTenantSelfServiceCommandHandler
     : IRequestHandler<RegisterTenantSelfServiceCommand, Result<SelfServiceSignupResult>>
@@ -38,8 +44,6 @@ public sealed class RegisterTenantSelfServiceCommandHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;
-    private readonly IPermissionRepository _permissionRepository;
-    private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
@@ -59,8 +63,6 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
-        IPermissionRepository permissionRepository,
-        ITenantPermissionRepository tenantPermissionRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
@@ -79,8 +81,6 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
         _adminRepository = adminRepository;
-        _permissionRepository = permissionRepository;
-        _tenantPermissionRepository = tenantPermissionRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _passwordHasher = passwordHasher;
@@ -187,20 +187,21 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             };
             tenant.Domains.Add(autoDomain);
 
-            // ── Get ALL available permissions to assign to super admin ──
-            var allPermissions = await _permissionRepository.GetAllAsync(cancellationToken);
-
-            // ── Store TenantPermissions (all permissions available to this tenant) ──
-            var tenantPermissions = allPermissions.Select(p => new TenantPermission
+            // GAP-C3 FIX: Create TenantSettings eagerly — prevents NRE on tenant.Settings.X access.
+            var tenantSettings = new TenantSettings
             {
+                Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                PermissionId = p.Id,
-                AssignedBy = adminId, // Self-assigned during signup
-                AssignedAt = DateTime.UtcNow,
-            });
-            await _tenantPermissionRepository.AddRangeAsync(tenantPermissions, cancellationToken);
+            };
+            tenant.Settings = tenantSettings;
 
-            // ── Create Super Admin Role ──
+            // GAP-M1 FIX: Removed GetAllAsync — no longer dumping ALL permissions onto the tenant.
+            // Permissions come exclusively from the edition's features via the SubscriptionChangedEvent bridge.
+
+            // ── Create Super Admin Role (0 permissions — populated by edition bridge) ──
+            // GAP-M1 FIX: Super admin role starts empty. After the Saga step (AssignEditionCommand),
+            // SubscriptionChangedEventHandler syncs permissions from edition features and calls
+            // SyncSuperAdminRolePermissionsAsync to populate this role's RolePermissions.
             var superAdminRole = new Identity.Domain.Entities.Role
             {
                 Id = superAdminRoleId,
@@ -213,21 +214,9 @@ public sealed class RegisterTenantSelfServiceCommandHandler
                 IsDeletable = false,
                 IsActive = true,
                 IsTenantSuperAdmin = true,
-                IsPermissionLocked = false, // Phase 1: unlocked for permission inserts
+                IsPermissionLocked = false, // UNLOCKED so permission inserts work after bridge sync
             };
-
-            // Assign ALL permissions to super admin role
-            foreach (var permission in allPermissions)
-            {
-                superAdminRole.RolePermissions.Add(new RolePermission
-                {
-                    Id = Guid.NewGuid(),
-                    RoleId = superAdminRoleId,
-                    PermissionId = permission.Id,
-                    ScopeOverride = "hierarchy",
-                    RestrictedFieldsJson = "[]",
-                });
-            }
+            // No RolePermissions added here — SubscriptionChangedEventHandler will populate them.
 
             await _roleRepository.AddAsync(superAdminRole, cancellationToken);
 
@@ -283,13 +272,24 @@ public sealed class RegisterTenantSelfServiceCommandHandler
 
             await _adminRepository.AddAsync(superAdminUser, cancellationToken);
 
-            // ── Phase 1 save: permissions unlocked ──
+            // Save Phase 1 (Identity entities, no permissions yet)
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            // ── Phase 2: Lock the super admin role permissions ──
-            superAdminRole.IsPermissionLocked = true;
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            // NOTE: IsPermissionLocked stays false until SubscriptionChangedEventHandler populates
+            // permissions and then the bridge's SyncSuperAdminRolePermissionsAsync locks the role.
         }, ct);
+
+        // NOTE: Edition assignment (AssignEditionCommand) is handled by SelfServiceSignupController
+        // at the Host layer after this handler returns. This handler cannot reference
+        // Entitlements.Application due to Clean Architecture module boundaries.
+        // The controller reads TenantId from the result and dispatches AssignEditionCommand.
+        if (string.IsNullOrEmpty(request.EditionId))
+        {
+            _logger.LogWarning(
+                "Self-service signup: tenant {TenantId} ({Subdomain}) created without an EditionId. " +
+                "No permissions will be available until an edition is assigned.",
+                tenantId, subdomain);
+        }
 
         // ═══════════════════════════════════════════════════════════════════
         // Step 15: Issue JWT + Refresh Token

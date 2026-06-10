@@ -11,6 +11,13 @@ public interface ISubscriptionRepository : IRepository<TenantSubscription, Guid>
     /// <summary>Get the active base subscription for a tenant (should be at most one).</summary>
     Task<TenantSubscription?> GetActiveBaseAsync(Guid tenantId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Get the PendingPayment base subscription for a tenant.
+    /// GAP-M7: Used by ChangeEditionCommandHandler to cancel a pending payment before
+    /// creating a new subscription, preventing double-activation on webhook fire.
+    /// </summary>
+    Task<TenantSubscription?> GetPendingPaymentBaseAsync(Guid tenantId, CancellationToken ct = default);
+
     /// <summary>Get all active subscriptions for a tenant (base + trials + add-ons).</summary>
     Task<IReadOnlyList<TenantSubscription>> GetActiveForTenantAsync(
         Guid tenantId,

@@ -60,4 +60,23 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
             .Where(new TenantDomainCustomByTenantSpec(tenantId))
             .CountAsync(ct);
     }
+
+    /// <inheritdoc />
+    public async Task<int> SoftDeleteAllForTenantAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        // GAP-M6: Soft-delete all domains for the tenant so domain names are freed.
+        // Must use DbSet (tracked) — not AsNoTracking — so IsDeleted mutations persist.
+        var domains = await DbSet
+            .Where(d => d.TenantId == tenantId && !d.IsDeleted)
+            .ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        foreach (var domain in domains)
+        {
+            domain.IsDeleted = true;
+            domain.DeletedAt = now;
+        }
+
+        return domains.Count;
+    }
 }
