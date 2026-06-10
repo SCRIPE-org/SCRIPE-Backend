@@ -12,7 +12,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.HasKey(t => t.Id);
 
         builder.Property(t => t.Name).IsRequired().HasMaxLength(100);
-        builder.Property(t => t.Code).IsRequired().HasMaxLength(50);
+        builder.Property(t => t.Code).IsRequired().HasMaxLength(100);
         builder.Property(t => t.Description).HasMaxLength(500);
         builder.Property(t => t.Address).HasMaxLength(500);
         builder.Property(t => t.HierarchyPath).HasMaxLength(1000);

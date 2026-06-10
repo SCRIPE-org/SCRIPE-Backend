@@ -8,15 +8,15 @@ namespace Identity.Domain.Entities;
 public class Role : AuditableEntity<Guid>
 {
     [Required]
-    [MaxLength(100)]
+    [MaxLength(150)]
     public string NameEn { get; set; } = null!;
 
     [Required]
-    [MaxLength(100)]
+    [MaxLength(150)]
     public string NameAr { get; set; } = null!;
 
     [Required]
-    [MaxLength(50)]
+    [MaxLength(150)]
     public string Code { get; set; } = null!;
 
     [MaxLength(500)]

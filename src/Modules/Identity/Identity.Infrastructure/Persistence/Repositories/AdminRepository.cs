@@ -23,7 +23,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
     public async Task<Admin?> GetByIdentifierForLoginAsync(string identifier, Guid? tenantId, CancellationToken ct = default)
     {
-        var query = AsQueryable().Include(a => a.Tenant).AsQueryable();
+        // IgnoreQueryFilters: This method is called during unauthenticated login flows
+        // where CurrentTenantId is null, causing the global tenant filter to silently
+        // exclude ALL tenant-scoped admins. We bypass the global filter and apply our
+        // own explicit tenant scoping below (lines 30-37).
+        var query = AsQueryable().IgnoreQueryFilters().Include(a => a.Tenant).Where(a => !a.IsDeleted).AsQueryable();
 
         if (tenantId.HasValue)
         {

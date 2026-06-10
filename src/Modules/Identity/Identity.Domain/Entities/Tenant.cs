@@ -13,7 +13,7 @@ public class Tenant : AuditableEntity<Guid>
     public string Name { get; set; } = null!;
 
     [Required]
-    [MaxLength(50)]
+    [MaxLength(100)]
     public string Code { get; set; } = null!;
 
     public Guid? ParentTenantId { get; set; }

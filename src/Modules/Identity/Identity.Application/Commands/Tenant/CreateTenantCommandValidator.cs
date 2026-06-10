@@ -11,17 +11,17 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(v => v.Name)
             .NotEmpty()
             .WithMessage(l["validation.required", new { field = l["fields.tenantName"] }])
-            .MaximumLength(100)
+            .MaximumLength(150)
             .WithMessage(
-                l["validation.maxLength", new { field = l["fields.tenantName"], max = 100 }]
+                l["validation.maxLength", new { field = l["fields.tenantName"], max = 150 }]
             );
 
         RuleFor(v => v.Code)
             .NotEmpty()
             .WithMessage(l["validation.required", new { field = l["fields.tenantCode"] }])
-            .MaximumLength(50)
+            .MaximumLength(150)
             .WithMessage(
-                l["validation.maxLength", new { field = l["fields.tenantCode"], max = 50 }]
+                l["validation.maxLength", new { field = l["fields.tenantCode"], max = 150 }]
             )
             .Matches("^[a-zA-Z0-9_-]+$")
             .WithMessage(

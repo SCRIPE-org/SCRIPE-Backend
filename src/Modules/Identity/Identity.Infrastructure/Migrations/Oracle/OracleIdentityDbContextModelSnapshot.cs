@@ -2686,8 +2686,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
                         .HasColumnName("CODE");
 
                     b.Property<DateTime>("CreatedAt")
@@ -2754,14 +2754,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("NameAr")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
                         .HasColumnName("NAMEAR");
 
                     b.Property<string>("NameEn")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
                         .HasColumnName("NAMEEN");
 
                     b.Property<string>("Notes")
@@ -3157,8 +3157,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("VARCHAR2(50)")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("CODE");
 
                     b.Property<DateTime>("CreatedAt")

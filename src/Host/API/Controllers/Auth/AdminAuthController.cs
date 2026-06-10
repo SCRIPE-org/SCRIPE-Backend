@@ -668,9 +668,16 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResetPassword([FromBody] AdminResetPasswordRequest request)
     {
+        var code = !string.IsNullOrEmpty(request.Code) ? request.Code : request.Otp;
+        if (string.IsNullOrEmpty(code))
+        {
+            ModelState.AddModelError("Code", "The Code or Otp field is required.");
+            return ValidationProblem(ModelState);
+        }
+
         var command = new AdminResetPasswordWithOtpCommand(
             request.Email,
-            request.Code,
+            code,
             request.NewPassword,
             request.TenantIds
         );
@@ -704,7 +711,7 @@ public record AdminVerifyResetOtpRequest(string Email, string Code);
 /// Request to reset admin password using OTP code.
 /// TenantIds (encrypted): null/empty resets all workspaces; populated resets selected workspaces only.
 /// </summary>
-public record AdminResetPasswordRequest(string Email, string Code, string NewPassword, string[]? TenantIds = null);
+public record AdminResetPasswordRequest(string Email, string? Code, string NewPassword, string[]? TenantIds = null, string? Otp = null);
 
 // ─── Workspace Discovery DTOs ─────────────────────────────
 
