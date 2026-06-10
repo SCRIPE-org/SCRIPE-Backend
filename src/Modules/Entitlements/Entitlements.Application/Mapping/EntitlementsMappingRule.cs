@@ -158,7 +158,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.MaxActiveSubscriptions,
             src.TierLevel,
             src.IsSelfServiceEnabled,
-            src.IsContactSalesOnly);
+            src.IsContactSalesOnly,
+            src.IsFree);
 
     private EditionListResponse ToEditionList(Edition src) =>
         new(
@@ -194,7 +195,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.TierLevel,
             src.MaxActiveSubscriptions,
             src.IsSelfServiceEnabled,
-            src.IsContactSalesOnly);
+            src.IsContactSalesOnly,
+            src.IsFree);
 
     private SubscriptionResponse ToSubscription(TenantSubscription src) =>
         new(

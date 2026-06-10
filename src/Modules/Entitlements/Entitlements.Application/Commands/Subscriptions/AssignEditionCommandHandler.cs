@@ -101,11 +101,13 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
 
         // ── Auto-resolve subscription type from edition if not explicitly set ──
         // When no type is sent (null), pick the first type the edition permits,
-        // in priority order: Trial → Monthly → Yearly → Lifetime
+        // in priority order: Free-edition → Trial → Monthly → Yearly → Lifetime
         SubscriptionType? resolvedType = request.Type;
         if (resolvedType == null)
         {
-            if (edition.AllowTrial)
+            if (edition.IsFree)
+                resolvedType = SubscriptionType.Lifetime; // Free = permanent $0 subscription
+            else if (edition.AllowTrial)
                 resolvedType = SubscriptionType.Trial;
             else if (edition.AllowMonthly)
                 resolvedType = SubscriptionType.Monthly;
@@ -121,13 +123,17 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         }
         var finalType = resolvedType.Value;
 
-        // Ã¢â€ â‚¬Ã¢â€ â‚¬ Billing Type Validation (per-edition controls) Ã¢â€ â‚¬Ã¢â€ â‚¬
-        var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
-            edition,
-            finalType
-        );
-        if (billingTypeError != null)
-            return billingTypeError;
+        // ── Billing Type Validation (per-edition controls) ──
+        // Skip for free editions — they don't use billing type controls
+        if (!edition.IsFree)
+        {
+            var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
+                edition,
+                finalType
+            );
+            if (billingTypeError != null)
+                return billingTypeError;
+        }
 
         // ── E-09: MaxActiveSubscriptions quota check ──
         // -1 = unlimited, 0 = blocked, N = limit

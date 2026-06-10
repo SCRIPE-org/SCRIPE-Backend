@@ -11,6 +11,9 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.ToTable("Editions");
         builder.HasKey(e => e.Id);
 
+        // IsFree is a computed domain property (not a DB column)
+        builder.Ignore(e => e.IsFree);
+
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
         builder.Property(e => e.DisplayNameEn).HasMaxLength(300);
         builder.Property(e => e.DisplayNameAr).HasMaxLength(300);

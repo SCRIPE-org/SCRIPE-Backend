@@ -68,12 +68,16 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
         if (edition != null)
         {
-            var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
-                edition,
-                request.NewType
-            );
-            if (billingTypeError != null)
-                return billingTypeError;
+            // Skip billing type validation for free editions
+            if (!edition.IsFree)
+            {
+                var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
+                    edition,
+                    request.NewType
+                );
+                if (billingTypeError != null)
+                    return billingTypeError;
+            }
         }
 
         // â”€â”€ B2: CREATE NEW ROW instead of in-place overwrite (Stripe pattern) â”€â”€

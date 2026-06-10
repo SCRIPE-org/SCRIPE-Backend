@@ -38,7 +38,9 @@ public sealed record EditionResponse(
     int TierLevel,
     // ── Self-Service Controls ──
     bool IsSelfServiceEnabled,
-    bool IsContactSalesOnly
+    bool IsContactSalesOnly,
+    /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
+    bool IsFree
 );
 
 /// <summary>Response DTO for edition list items.</summary>
@@ -67,7 +69,9 @@ public sealed record EditionListResponse(
     int MaxActiveSubscriptions,
     // ── Self-Service Controls ──
     bool IsSelfServiceEnabled,
-    bool IsContactSalesOnly
+    bool IsContactSalesOnly,
+    /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
+    bool IsFree
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>

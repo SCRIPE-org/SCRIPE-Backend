@@ -48,6 +48,8 @@ public sealed class EditionListProjection : IProjection<Edition, EditionListResp
             e.TierLevel,
             e.MaxActiveSubscriptions,
             e.IsSelfServiceEnabled,
-            e.IsContactSalesOnly
+            e.IsContactSalesOnly,
+            // IsFree = edition has no billing cycles (permanently free)
+            !e.AllowTrial && !e.AllowMonthly && !e.AllowYearly && !e.AllowLifetime
         );
 }

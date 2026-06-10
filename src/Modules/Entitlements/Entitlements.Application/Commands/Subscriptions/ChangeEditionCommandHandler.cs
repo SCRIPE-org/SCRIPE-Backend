@@ -104,15 +104,19 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
                 "Cannot assign a retired edition."
             );
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ Billing Type Validation (per-edition controls) Ã¢â€â‚¬Ã¢â€â‚¬
-        var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
-            newEdition,
-            request.NewType
-        );
-        if (billingTypeError != null)
-            return billingTypeError;
+        // ── Billing Type Validation (per-edition controls) ──
+        // Skip for free editions — they don't use billing type controls
+        if (!newEdition.IsFree)
+        {
+            var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
+                newEdition,
+                request.NewType
+            );
+            if (billingTypeError != null)
+                return billingTypeError;
+        }
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ Downgrade Pre-Validation Ã¢â€â‚¬Ã¢â€â‚¬
+        // Ã¢â€ â‚¬Ã¢â€ â‚¬ Downgrade Pre-Validation Ã¢â€ â‚¬Ã¢â€ â‚¬
         // Compare current resource counts against the new edition's limits.
         var impact = await _downgradeValidator.ValidateAsync(tenantId, newEditionId, ct);
         if (impact.HasOverflow)
