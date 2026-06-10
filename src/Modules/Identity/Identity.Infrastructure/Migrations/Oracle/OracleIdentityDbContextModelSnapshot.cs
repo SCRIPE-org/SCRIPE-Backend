@@ -3223,8 +3223,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("NAME");
 
                     b.Property<string>("Notes")

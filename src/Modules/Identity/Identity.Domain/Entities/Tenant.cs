@@ -9,7 +9,7 @@ namespace Identity.Domain.Entities;
 public class Tenant : AuditableEntity<Guid>
 {
     [Required]
-    [MaxLength(200)]
+    [MaxLength(100)]
     public string Name { get; set; } = null!;
 
     [Required]

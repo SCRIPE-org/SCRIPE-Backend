@@ -11,9 +11,9 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(v => v.Name)
             .NotEmpty()
             .WithMessage(l["validation.required", new { field = l["fields.tenantName"] }])
-            .MaximumLength(200)
+            .MaximumLength(100)
             .WithMessage(
-                l["validation.maxLength", new { field = l["fields.tenantName"], max = 200 }]
+                l["validation.maxLength", new { field = l["fields.tenantName"], max = 100 }]
             );
 
         RuleFor(v => v.Code)
