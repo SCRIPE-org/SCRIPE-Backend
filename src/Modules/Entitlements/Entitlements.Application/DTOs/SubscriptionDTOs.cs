@@ -1,3 +1,5 @@
+
+
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Response DTO for subscription details.</summary>

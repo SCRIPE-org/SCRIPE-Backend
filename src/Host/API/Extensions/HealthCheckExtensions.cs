@@ -1,3 +1,4 @@
+
 using System.Text.Json;
 using API.Health;
 using Core.Infrastructure.Architecture;
@@ -33,7 +34,6 @@ public static class HealthCheckExtensions
             .AddCheck<StorageHealthCheck>("storage",
                 HealthStatus.Degraded,
                 tags: ["storage", "deep"])
-
 
             // ── Startup (DB migrated + seed data present) ──
             .AddCheck<StartupHealthCheck>("startup",

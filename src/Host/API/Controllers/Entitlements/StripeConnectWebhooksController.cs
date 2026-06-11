@@ -1,5 +1,6 @@
+using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands;
+
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 

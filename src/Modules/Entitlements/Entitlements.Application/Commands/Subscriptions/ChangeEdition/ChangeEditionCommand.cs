@@ -1,0 +1,32 @@
+using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using AstraFlow.Mediator;
+using Core.Domain.Enums;
+using Entitlements.Domain.Entities;
+using Core.Application.Common;
+
+namespace Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+
+/// <summary>Change a tenant's base edition to a different one.</summary>
+public sealed record ChangeEditionCommand(
+    string TenantId,
+    string NewEditionId,
+    SubscriptionType NewType,
+    ExpiryBehavior ExpiryBehavior = ExpiryBehavior.Fallback, // G3: configurable expiry behavior
+    Currency? Currency = null,
+    string? PromoCode = null,
+    string? PromotionId = null,
+    /// <summary>
+    /// When true, skips the payment-gated flow and activates the subscription immediately.
+    /// Use for admin-assisted billing, demos, or manual payment reconciliation.
+    /// Default false — paid editions require checkout completion.
+    /// </summary>
+    bool SkipPayment = false
+) : ICommand, IInvalidatesCache, IWebhookEmitterDynamic
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    // Upgrade vs downgrade is determined by handler at runtime — default to "upgraded"
+    // The handler can override via direct DispatchAsync if needed
+    public string ResolveWebhookEventType() => "subscription.upgraded";
+}

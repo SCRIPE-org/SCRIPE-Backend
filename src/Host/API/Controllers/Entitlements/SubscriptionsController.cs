@@ -1,11 +1,29 @@
+using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
+using Entitlements.Application.Commands.Overrides.SetOverrideCost;
+using Entitlements.Application.Commands.Pricing.ChangeCurrency;
+using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+using Entitlements.Application.Commands.Subscriptions.ConvertTrial;
+using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
+using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
+using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
+using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
+using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
+using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
+using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
+using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
+using Entitlements.Application.Queries.Subscriptions.GetSubscriptionById;
+using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands;
+
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries;
+
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -463,7 +481,7 @@ public class SubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var query = new Entitlements.Application.Queries.GenerateSubscriptionReceiptQuery(tenantId);
+        var query = new GenerateSubscriptionReceiptQuery(tenantId);
         var result = await _mediator.Send(query, ct);
 
         if (result.IsFailure)

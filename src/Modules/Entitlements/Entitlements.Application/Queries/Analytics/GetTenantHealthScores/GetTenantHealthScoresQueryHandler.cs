@@ -1,0 +1,90 @@
+using Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using AstraFlow.Mediator;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
+
+/// <summary>
+/// Handler for GetTenantHealthScoresQuery — paginated tenant health scores.
+/// </summary>
+public sealed class GetTenantHealthScoresQueryHandler
+    : IRequestHandler<GetTenantHealthScoresQuery, Result<TenantHealthScoresPagedResponse>>
+{
+    private readonly IAnalyticsSnapshotRepository _snapshotRepo;
+    private readonly ITenantInfoResolver _tenantInfo;
+
+    public GetTenantHealthScoresQueryHandler(
+        IAnalyticsSnapshotRepository snapshotRepo,
+        ITenantInfoResolver tenantInfo)
+    {
+        _snapshotRepo = snapshotRepo;
+        _tenantInfo = tenantInfo;
+    }
+
+    public async Task<Result<TenantHealthScoresPagedResponse>> Handle(
+        GetTenantHealthScoresQuery request, CancellationToken ct)
+    {
+        var pageSize = Math.Min(request.PageSize, 100);
+
+        var (items, totalCount) = await _snapshotRepo.GetLatestSnapshotsPagedAsync(
+            request.Page, pageSize, request.SortBy, request.SortDesc,
+            request.MinHealthScore, request.MaxHealthScore, ct);
+
+        if (items.Count == 0)
+        {
+            return Result.Success<TenantHealthScoresPagedResponse>(new TenantHealthScoresPagedResponse
+            {
+                Items = Array.Empty<TenantHealthScoreResponse>(),
+                TotalCount = 0,
+                Page = request.Page,
+                PageSize = pageSize,
+            });
+        }
+
+        // Batch resolve tenant names
+        var tenantIds = items.Select(s => s.TenantId).Distinct();
+        var tenantInfoMap = await _tenantInfo.GetByIdsAsync(tenantIds, ct);
+
+        var responses = items.Select(s =>
+        {
+            var info = tenantInfoMap.GetValueOrDefault(s.TenantId);
+            var scoreChange = s.HealthScore - s.PreviousHealthScore;
+            return new TenantHealthScoreResponse
+            {
+                TenantId = s.TenantId,
+                TenantName = info?.Name ?? "Unknown",
+                TenantCode = info?.Code ?? "",
+                HealthScore = s.HealthScore,
+                PreviousHealthScore = s.PreviousHealthScore,
+                ScoreChange = scoreChange,
+                RiskLevel = s.HealthScore >= 80 ? "Healthy" : s.HealthScore >= 40 ? "Moderate" : "AtRisk",
+                CurrentMrr = s.MrrEnd,
+                ActiveSubscriptions = s.ActiveSubscriptions,
+                AdminLoginCount = s.AdminLoginCount,
+                ActiveUserCount = s.ActiveUserCount,
+                TotalUserCount = s.TotalUserCount,
+                Currency = s.Currency,
+            };
+        }).ToList();
+
+        // Count by risk level from the full dataset (not just current page)
+        var allLatest = await _snapshotRepo.GetLatestSnapshotsPagedAsync(1, int.MaxValue, null, false, null, null, ct);
+        var atRisk = allLatest.Items.Count(s => s.HealthScore < 40);
+        var moderate = allLatest.Items.Count(s => s.HealthScore >= 40 && s.HealthScore < 80);
+        var healthy = allLatest.Items.Count(s => s.HealthScore >= 80);
+
+        return Result.Success<TenantHealthScoresPagedResponse>(new TenantHealthScoresPagedResponse
+        {
+            Items = responses,
+            TotalCount = totalCount,
+            Page = request.Page,
+            PageSize = pageSize,
+            AtRiskCount = atRisk,
+            ModerateCount = moderate,
+            HealthyCount = healthy,
+        });
+    }
+}

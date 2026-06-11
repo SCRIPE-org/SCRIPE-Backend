@@ -1,11 +1,16 @@
+using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
+using Entitlements.Application.Commands.Billing.CreateBillingPortal;
+using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
+using Entitlements.Application.Commands.Billing.CreatePaymentLink;
+using Entitlements.Application.Queries.Billing.GetBillingDashboard;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands.Billing;
+
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries;
+
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -184,7 +189,7 @@ public class BillingController : ControllerBase
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(
-            new Entitlements.Application.Queries.GetBillingDashboardQuery(currency), ct);
+            new GetBillingDashboardQuery(currency), ct);
 
         return result.IsSuccess
             ? Ok(result.Value)

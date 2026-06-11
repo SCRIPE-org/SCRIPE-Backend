@@ -1,3 +1,4 @@
+
 using Core.Application.Abstractions.Seeding;
 
 namespace Entitlements.Infrastructure.Providers;

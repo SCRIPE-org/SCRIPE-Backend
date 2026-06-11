@@ -1,3 +1,4 @@
+
 using Core.Application.Settings;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Constants;
@@ -283,7 +284,6 @@ public sealed partial class StripeConnectService : IStripeConnectService
             )
         };
     }
-
 
     public int GetPayoutDelayDays() => _settings.PayoutDelayDays;
 

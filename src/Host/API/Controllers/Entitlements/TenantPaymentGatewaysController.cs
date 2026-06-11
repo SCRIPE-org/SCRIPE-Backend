@@ -1,9 +1,13 @@
+using Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
+using Entitlements.Application.Commands.Billing.RemoveTenantGateway;
+using Entitlements.Application.Commands.Billing.VerifyTenantGateway;
+using Entitlements.Application.Queries.Billing.GetTenantGateways;
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Asp.Versioning;
-using Entitlements.Application.Commands.Billing;
+
 using Entitlements.Application.DTOs.Billing;
-using Entitlements.Application.Queries.Billing;
+
 using Core.Application.Authorization;
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;

@@ -1,7 +1,8 @@
+using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
 using Asp.Versioning;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries;
+
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

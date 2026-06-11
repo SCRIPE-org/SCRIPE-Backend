@@ -1,9 +1,11 @@
+using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands;
+
 using Entitlements.Domain.Entities;
 using Identity.Application.Commands.Signup;
 using Identity.Application.DTOs.Auth;

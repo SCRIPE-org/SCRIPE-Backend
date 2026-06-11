@@ -1,10 +1,11 @@
+using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using System.Reflection;
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Projections;
 using Entitlements.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
-
 
 namespace Entitlements.Application;
 
@@ -26,7 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
 
         // Required for AssignEditionSelfServiceCommandHandler composition pattern
-        services.AddScoped<Commands.Subscriptions.AssignEditionCommandHandler>();
+        services.AddScoped<AssignEditionCommandHandler>();
 
         // Webhook Orchestrator — shared post-verification processing pipeline for all gateways
         // NOTE: Also registered in Infrastructure DI. This ensures it's available even in

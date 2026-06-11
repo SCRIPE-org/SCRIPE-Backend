@@ -1,9 +1,17 @@
+using Entitlements.Application.Commands.Connect.CreateConnectAccount;
+using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
+using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
+using Entitlements.Application.Queries.Commissions.GetEligibleTenantsForConnect;
+using Entitlements.Application.Queries.Commissions.GetTenantPayouts;
+using Entitlements.Application.Queries.Connect;
+using Entitlements.Application.Queries.Connect.GetConnectAccount;
+using Entitlements.Application.Queries.Connect.GetConnectAccounts;
+using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands;
-using Entitlements.Application.Queries;
+
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -1,4 +1,4 @@
-using Entitlements.Application.Queries;
+using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 
 namespace Entitlements.Application.Abstractions;
 

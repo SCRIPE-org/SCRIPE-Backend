@@ -1,3 +1,4 @@
+
 using System.ComponentModel.DataAnnotations;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;

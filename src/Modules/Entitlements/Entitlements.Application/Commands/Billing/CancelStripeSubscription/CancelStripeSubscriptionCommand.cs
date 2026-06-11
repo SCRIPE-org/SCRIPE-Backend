@@ -1,0 +1,15 @@
+using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
+using AstraFlow.Mediator;
+using Core.Application.Common;
+
+namespace Entitlements.Application.Commands.Billing.CancelStripeSubscription;
+
+/// <summary>
+/// Cancels a tenant's Stripe subscription.
+/// If Immediately is true, cancels now and sets status to Canceled.
+/// If false, Stripe cancels at the end of the current billing period.
+/// </summary>
+public sealed record CancelStripeSubscriptionCommand(
+    string TenantId,
+    bool Immediately
+) : ICommand;

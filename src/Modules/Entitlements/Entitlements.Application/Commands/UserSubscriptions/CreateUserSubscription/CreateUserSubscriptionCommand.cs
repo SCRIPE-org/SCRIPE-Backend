@@ -1,0 +1,24 @@
+using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using AstraFlow.Mediator;
+using Entitlements.Application.DTOs;
+using Core.Application.Common;
+
+namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
+
+/// <summary>Assign a user to a tenant plan (creates a new subscription).</summary>
+public sealed record CreateUserSubscriptionCommand(
+    string TenantId,
+    string UserId,
+    string TenantPlanId,
+    string BillingCycle,
+    bool IsAutoRenew,
+    string? Notes,
+    string? PromotionCode
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
+{
+    public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
+    public string RequiredFeatureName => "Entitlements.UserSubscriptions.Enabled";
+    public string WebhookEventType => "user_subscription.created";
+}

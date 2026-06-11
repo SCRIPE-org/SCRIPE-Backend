@@ -1,3 +1,5 @@
+
+
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Response DTO for edition details (includes full prices array).</summary>

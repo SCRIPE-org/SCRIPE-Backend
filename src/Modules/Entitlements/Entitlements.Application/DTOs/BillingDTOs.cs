@@ -1,3 +1,5 @@
+
+
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Full invoice response (GET by ID).</summary>

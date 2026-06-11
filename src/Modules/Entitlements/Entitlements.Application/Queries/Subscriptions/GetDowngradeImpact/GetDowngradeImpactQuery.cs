@@ -1,0 +1,15 @@
+using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using AstraFlow.Mediator;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
+
+/// <summary>
+/// Query to retrieve a downgrade impact report before changing editions.
+/// Returns which resources would overflow if the tenant switches to the target edition.
+/// </summary>
+public sealed record GetDowngradeImpactQuery(string TenantId, string TargetEditionId)
+    : IQuery<Result<DowngradeImpactReport>>;

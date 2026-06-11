@@ -1,3 +1,4 @@
+
 using Entitlements.Application.Abstractions;
 using QRCoder;
 

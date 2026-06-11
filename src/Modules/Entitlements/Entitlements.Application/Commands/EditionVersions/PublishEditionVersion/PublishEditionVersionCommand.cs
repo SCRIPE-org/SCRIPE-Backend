@@ -1,0 +1,21 @@
+using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using AstraFlow.Mediator;
+using Entitlements.Application.DTOs;
+using Core.Application.Common;
+
+namespace Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+
+/// <summary>Publish an edition version with a rollout strategy.</summary>
+public sealed record PublishEditionVersionCommand(
+    string EditionId,
+    string VersionId,
+    string RolloutStrategy,
+    DateTime? ScheduledAt,
+    int? CanaryPercentage
+) : ICommand, IInvalidatesCache, IWebhookEmitter
+{
+    public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
+    public string WebhookEventType => "edition_version.published";
+}

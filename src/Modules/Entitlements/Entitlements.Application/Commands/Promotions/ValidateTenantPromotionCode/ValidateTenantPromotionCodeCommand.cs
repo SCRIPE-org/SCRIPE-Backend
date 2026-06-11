@@ -1,0 +1,15 @@
+using Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCode;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using AstraFlow.Mediator;
+using Entitlements.Application.DTOs;
+using Core.Application.Common;
+
+namespace Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCode;
+
+/// <summary>Validate a promotion code (rate-limited endpoint for end-users).</summary>
+public sealed record ValidateTenantPromotionCodeCommand(
+    string TenantId,
+    string Code,
+    string? TenantPlanId
+) : ICommand<TenantPlanPromotionResponse>;

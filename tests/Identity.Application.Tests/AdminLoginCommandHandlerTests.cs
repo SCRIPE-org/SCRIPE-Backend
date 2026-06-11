@@ -1,3 +1,4 @@
+
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -16,7 +17,6 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using TestCommon.Builders;
 using TestCommon.Helpers;
-
 
 namespace Identity.Application.Tests;
 

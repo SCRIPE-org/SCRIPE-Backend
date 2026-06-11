@@ -1,9 +1,19 @@
+using Entitlements.Application.Queries.Analytics.ExportAnalytics;
+using Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
+using Entitlements.Application.Queries.Analytics.GetCohortAnalysis;
+using Entitlements.Application.Queries.Analytics.GetLtvByEdition;
+using Entitlements.Application.Queries.Analytics.GetMrrMovement;
+using Entitlements.Application.Queries.Analytics.GetReportPreference;
+using Entitlements.Application.Queries.Analytics.GetRevenueAnalytics;
+using Entitlements.Application.Queries.Analytics.GetRevenueForecast;
+using Entitlements.Application.Queries.Analytics.GetTenantHealthById;
+using Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries;
+
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -1,3 +1,5 @@
+using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;

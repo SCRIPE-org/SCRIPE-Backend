@@ -1,0 +1,120 @@
+using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Events;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Events;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
+
+public sealed class RenewUserSubscriptionCommandHandler
+    : IRequestHandler<RenewUserSubscriptionCommand, Result>
+{
+    private readonly IUserSubscriptionRepository _subs;
+    private readonly ITenantPlanRepository _plans;
+    private readonly IIdEncryptionService _enc;
+    private readonly IEntitlementsUnitOfWork _uow;
+    private readonly ILocalizer _l;
+    private readonly IPublisher _publisher;
+
+    public RenewUserSubscriptionCommandHandler(
+        IUserSubscriptionRepository subs,
+        ITenantPlanRepository plans,
+        IIdEncryptionService enc,
+        IEntitlementsUnitOfWork uow,
+        ILocalizer localizer,
+        IPublisher publisher
+    )
+    {
+        _subs = subs;
+        _plans = plans;
+        _enc = enc;
+        _uow = uow;
+        _l = localizer;
+        _publisher = publisher;
+    }
+
+    public async Task<Result> Handle(RenewUserSubscriptionCommand request, CancellationToken ct)
+    {
+        var id = _enc.Decrypt(request.Id);
+        var tenantId = _enc.Decrypt(request.TenantId);
+
+        var sub = await _subs.GetByIdAsync(id, ct);
+        if (sub == null || sub.TenantId != tenantId)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Only Active, Trial, and PastDue subscriptions can be renewed.
+        // Cancelled → admin must create a new subscription (Cancel + Replace pattern).
+        if (sub.Status == UserSubscriptionStatus.Cancelled)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["subscription.alreadyCanceled"]);
+
+        // Expired → admin must create a new subscription for clean audit trail.
+        if (sub.Status == UserSubscriptionStatus.Expired)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["subscription.expired"]);
+
+        // Free → never expires, renewing makes no sense. Cancel and assign a paid plan instead.
+        if (sub.Status == UserSubscriptionStatus.Free)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "subscription" }]);
+
+        var plan = await _plans.GetWithFeaturesAndPricesAsync(sub.TenantPlanId, ct);
+        if (plan == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
+
+        // Block renewing if the underlying plan has been deactivated
+        if (!plan.IsActive)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "plan" }]);
+
+        // Determine the billing cycle from the plan's pricing matrix.
+        // Priority: Monthly > Yearly > Lifetime (most common renewal cycle)
+        var renewalCycle = plan.AllowMonthly ? PlanBillingCycle.Monthly
+            : plan.AllowYearly ? PlanBillingCycle.Yearly
+            : plan.AllowLifetime ? PlanBillingCycle.Lifetime
+            : PlanBillingCycle.Monthly;
+
+        // Extend from now or from current ExpiresAt (whichever is later)
+        var baseFrom = sub.ExpiresAt.HasValue && sub.ExpiresAt > DateTime.UtcNow
+            ? sub.ExpiresAt.Value
+            : DateTime.UtcNow;
+
+        sub.ExpiresAt = renewalCycle switch
+        {
+            PlanBillingCycle.Monthly => baseFrom.AddMonths(1),
+            PlanBillingCycle.Yearly => baseFrom.AddYears(1),
+            PlanBillingCycle.Lifetime => null,
+            PlanBillingCycle.Free => null,
+            _ => baseFrom.AddMonths(1),
+        };
+
+        sub.Status = UserSubscriptionStatus.Active;
+        sub.ModifiedAt = DateTime.UtcNow;
+
+        _subs.Update(sub);
+        await _uow.SaveChangesAsync(ct);
+
+        if (sub.ExpiresAt.HasValue)
+        {
+            await _publisher.Publish(
+                new DomainEventNotification<UserSubscriptionRenewedEvent>(
+                    new UserSubscriptionRenewedEvent(
+                        SubscriptionId: id,
+                        UserId: sub.UserId,
+                        TenantId: tenantId,
+                        PlanName: plan.Name,
+                        NewExpiresAt: sub.ExpiresAt.Value,
+                        IsAutoRenew: false
+                    )
+                ), ct);
+        }
+
+        return Result.Success();
+    }
+}

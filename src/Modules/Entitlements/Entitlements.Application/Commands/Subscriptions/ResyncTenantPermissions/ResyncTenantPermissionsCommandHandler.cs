@@ -1,0 +1,110 @@
+using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Events;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+
+namespace Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+
+/// <summary>
+/// Handler for ResyncTenantPermissionsCommand — re-publishes SubscriptionChangedEvent
+/// to force Identity module to resync TenantPermissions and super admin role permissions.
+/// Used for data backfill on older tenants that were created before the permission sync fix.
+/// </summary>
+public sealed class ResyncTenantPermissionsCommandHandler
+    : IRequestHandler<ResyncTenantPermissionsCommand, Result>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionRepository _editionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
+    private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
+    private readonly ILogger<ResyncTenantPermissionsCommandHandler> _logger;
+
+    public ResyncTenantPermissionsCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IEditionRepository editionRepo,
+        IIdEncryptionService idEncryption,
+        IFeatureCache featureCache,
+        IPublisher publisher,
+        ILocalizer localizer,
+        ICurrentUser currentUser,
+        ILogger<ResyncTenantPermissionsCommandHandler> logger
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _editionRepo = editionRepo;
+        _idEncryption = idEncryption;
+        _featureCache = featureCache;
+        _publisher = publisher;
+        _l = localizer;
+        _currentUser = currentUser;
+        _logger = logger;
+    }
+
+    public async Task<Result> Handle(ResyncTenantPermissionsCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
+
+        // Find the current active subscription
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["subscription.noActiveToResync"]
+            );
+
+        // Load the edition with features
+        var edition = await _editionRepo.GetWithFeaturesAsync(subscription.EditionId, ct);
+        if (edition == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        // Build effective features map
+        var effectiveFeatures = new Dictionary<string, string>();
+        foreach (var ef in edition.Features)
+        {
+            if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                effectiveFeatures[ef.Feature.Name] = ef.Value;
+        }
+
+        // Re-publish SubscriptionChangedEvent — Identity module will resync everything
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionChangedEvent>(
+                new SubscriptionChangedEvent(
+                    TenantId: tenantId,
+                    EditionId: edition.Id,
+                    EditionName: edition.Name,
+                    EndDate: subscription.EndDate,
+                    EffectiveFeatures: effectiveFeatures,
+                    SubscriptionStatus: subscription.Status.ToString(), // GAP-L5 FIX: use real status
+                    AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                    BundleExpansions: null
+                )
+            ),
+            ct
+        );
+
+        // Invalidate caches
+        _featureCache.InvalidateTenant(tenantId);
+
+        _logger.LogInformation(
+            "Resynced permissions for tenant {TenantId} from edition {EditionName} ({EditionId}). Features: {FeatureCount}",
+            tenantId,
+            edition.Name,
+            edition.Id,
+            effectiveFeatures.Count
+        );
+
+        return Result.Success();
+    }
+}

@@ -1,3 +1,4 @@
+using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Events;
@@ -123,7 +124,7 @@ public sealed class InvoicePaidEventHandler
             {
                 var encryptedId = _idEncryption.Encrypt(@event.InvoiceId);
                 var pdfResult = await _mediator.Send(
-                    new Queries.GetInvoicePdfQuery(encryptedId), ct);
+                    new GetInvoicePdfQuery(encryptedId), ct);
 
                 if (pdfResult.IsSuccess)
                     pdfBytes = pdfResult.Value;

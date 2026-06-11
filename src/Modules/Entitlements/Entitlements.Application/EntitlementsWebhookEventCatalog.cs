@@ -1,3 +1,4 @@
+
 using Core.Application.Abstractions;
 
 namespace Entitlements.Application;

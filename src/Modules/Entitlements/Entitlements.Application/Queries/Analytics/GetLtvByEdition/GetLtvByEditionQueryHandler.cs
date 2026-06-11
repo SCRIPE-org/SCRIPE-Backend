@@ -1,0 +1,106 @@
+using Entitlements.Application.Queries.Analytics.GetLtvByEdition;
+using Core.Application.Common;
+using AstraFlow.Mediator;
+using Entitlements.Application.DTOs;
+using Entitlements.Domain.Interfaces;
+
+namespace Entitlements.Application.Queries.Analytics.GetLtvByEdition;
+
+/// <summary>
+/// Handler for GetLtvByEditionQuery — LTV prediction per edition.
+/// LTV = Average Monthly Revenue × Average Lifetime (months).
+/// Requires minimum 3 months data and 10 subscriptions per edition.
+/// </summary>
+public sealed class GetLtvByEditionQueryHandler
+    : IRequestHandler<GetLtvByEditionQuery, Result<LtvAnalysisResponse>>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IEditionRepository _editionRepo;
+
+    public GetLtvByEditionQueryHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IEditionRepository editionRepo)
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _editionRepo = editionRepo;
+    }
+
+    public async Task<Result<LtvAnalysisResponse>> Handle(
+        GetLtvByEditionQuery request, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var allSubs = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
+
+        // Filter to specific tenant if requested
+        var subs = request.TenantId.HasValue
+            ? allSubs.Where(s => s.TenantId == request.TenantId.Value).ToList()
+            : allSubs.ToList();
+
+        // Group by edition
+        var editionGroups = subs.GroupBy(s => s.EditionId).ToList();
+        var (editions, _) = await _editionRepo.GetPagedAsync(1, 1000, ct: ct);
+        var editionMap = editions.ToDictionary(e => e.Id, e => e.Name);
+
+        var editionLtvs = new List<EditionLtv>();
+
+        foreach (var group in editionGroups)
+        {
+            var editionId = group.Key;
+            var editionName = editionMap.GetValueOrDefault(editionId, "Unknown");
+            var subsList = group.ToList();
+
+            // Minimum threshold check
+            var minMonths = 3;
+            var minSubs = 10;
+            var hasEnoughData = subsList.Count >= minSubs;
+
+            if (!hasEnoughData)
+            {
+                editionLtvs.Add(new EditionLtv(
+                    editionId, editionName, 0, 0, 0, subsList.Count, true));
+                continue;
+            }
+
+            // Calculate average lifetime (months)
+            var lifetimes = subsList.Select(s =>
+            {
+                var end = s.EndDate ?? now;
+                return Math.Max(1, (end - s.StartDate).TotalDays / 30.0);
+            }).ToList();
+
+            var avgLifetime = (decimal)lifetimes.Average();
+            var hasMinDuration = avgLifetime >= minMonths;
+
+            if (!hasMinDuration)
+            {
+                editionLtvs.Add(new EditionLtv(
+                    editionId, editionName, 0, 0, 0, subsList.Count, true));
+                continue;
+            }
+
+            // Calculate average monthly revenue (using TotalAmountUsd for normalization)
+            var avgMonthlyRevenue = subsList.Average(s =>
+            {
+                var months = Math.Max(1, (decimal)((s.EndDate ?? now) - s.StartDate).TotalDays / 30m);
+                return s.TotalAmountUsd / months;
+            });
+
+            var avgLtv = Math.Round(avgMonthlyRevenue * avgLifetime, 2);
+
+            editionLtvs.Add(new EditionLtv(
+                editionId,
+                editionName,
+                avgLtv,
+                Math.Round(avgMonthlyRevenue, 2),
+                Math.Round(avgLifetime, 1),
+                subsList.Count,
+                false
+            ));
+        }
+
+        return Result.Success<LtvAnalysisResponse>(new LtvAnalysisResponse
+        {
+            Editions = editionLtvs.OrderByDescending(e => e.AverageLtv).ToList(),
+        });
+    }
+}

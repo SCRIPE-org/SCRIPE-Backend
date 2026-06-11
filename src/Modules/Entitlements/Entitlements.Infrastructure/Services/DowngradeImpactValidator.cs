@@ -1,6 +1,7 @@
+using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Queries;
+
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;

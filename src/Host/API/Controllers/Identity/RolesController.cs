@@ -1,3 +1,4 @@
+
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -132,7 +133,6 @@ public class RolesController : ControllerBase
             ? Ok(result.Value)
             : BadRequest(new { error = result.Error.Message });
     }
-
 
     /// <summary>
     /// Get role by ID

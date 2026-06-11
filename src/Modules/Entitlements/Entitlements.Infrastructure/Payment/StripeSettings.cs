@@ -1,3 +1,5 @@
+
+
 namespace Entitlements.Infrastructure.Payment;
 
 /// <summary>
@@ -35,7 +37,6 @@ public class StripeSettings
     /// <summary>Separate webhook signing secret for Connect events (whsec_connect_...).</summary>
     public string ConnectWebhookSecret { get; set; } = string.Empty;
 
-
     /// <summary>Connect account type: "Express" or "Standard". Default Express.</summary>
     public string ConnectAccountType { get; set; } = "Express";
 
@@ -57,7 +58,6 @@ public class StripeSettings
 
     /// <summary>Whether Stripe Connect is independently enabled (separate from main Stripe billing).</summary>
     public bool ConnectEnabled { get; set; } = true;
-
 
     /// <summary>Maximum webhook payload size in bytes. Default 1MB — DoS protection (OWASP A04).</summary>
     public int MaxWebhookPayloadBytes { get; set; } = 1_048_576;

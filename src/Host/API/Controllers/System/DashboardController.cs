@@ -1,3 +1,4 @@
+using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -245,7 +246,7 @@ public class DashboardController : ControllerBase
     [ResponseCache(Duration = 60, VaryByHeader = "Authorization")]
     public async Task<IActionResult> GetSubscriptionDashboard(CancellationToken ct = default)
     {
-        var query = new Entitlements.Application.Queries.GetSubscriptionDashboardQuery();
+        var query = new GetSubscriptionDashboardQuery();
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess

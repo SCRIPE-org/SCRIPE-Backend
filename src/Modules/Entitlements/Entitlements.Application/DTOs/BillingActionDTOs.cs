@@ -1,3 +1,5 @@
+
+
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Response for creating a Stripe Checkout Session.</summary>

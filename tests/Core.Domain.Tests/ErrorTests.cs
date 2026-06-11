@@ -1,3 +1,4 @@
+
 using Core.Application.Common;
 using FluentAssertions;
 

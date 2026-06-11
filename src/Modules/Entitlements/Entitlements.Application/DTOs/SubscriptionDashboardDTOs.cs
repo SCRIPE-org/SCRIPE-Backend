@@ -1,3 +1,5 @@
+
+
 namespace Entitlements.Application.DTOs;
 
 /// <summary>Full subscription dashboard analytics.</summary>

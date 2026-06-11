@@ -1,9 +1,10 @@
+using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands;
+
 using global::Identity.Application.Commands.Tenant;
 using global::Identity.Application.Commands.TenantDomain;
 using global::Identity.Application.DTOs.Admin;
@@ -45,7 +46,6 @@ public class TenantsController : ControllerBase
         _idEncryption = idEncryption;
         _logger = logger;
     }
-
 
     // ═══════════════════════════════════════════════════════════════
     //  DOMAIN MANAGEMENT
@@ -250,7 +250,6 @@ public class TenantsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
     }
-
 
     /// <summary>
     /// Get direct children of a specific tenant (for sub-tenants tab)
@@ -649,6 +648,5 @@ public class TenantsController : ControllerBase
             ? Ok(new { url = result.Value })
             : BadRequest(new { error = result.Error.Message });
     }
-
 
 }

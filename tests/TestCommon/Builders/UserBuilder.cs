@@ -1,3 +1,4 @@
+
 using Identity.Domain.Entities;
 
 namespace TestCommon.Builders;

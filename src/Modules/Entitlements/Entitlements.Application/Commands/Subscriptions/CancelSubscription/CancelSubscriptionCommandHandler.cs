@@ -1,0 +1,172 @@
+using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Events;
+using Core.Application.Localization;
+using AstraFlow.Mediator;
+using Core.Domain.Abstractions;
+using Core.Domain.Enums;
+using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+
+namespace Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+
+/// <summary>Handler for CancelSubscriptionCommand - permanently cancels.</summary>
+public sealed class CancelSubscriptionCommandHandler : IRequestHandler<CancelSubscriptionCommand, Result>
+{
+    private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IEntitlementsUnitOfWork _unitOfWork;
+    private readonly IFeatureCache _featureCache;
+    private readonly IPublisher _publisher;
+    private readonly ILocalizer _l;
+    private readonly ILogger<CancelSubscriptionCommandHandler> _logger;
+    private readonly IFallbackDowngradeService _fallbackService;
+    private readonly IEditionPromotionRepository _promoRepo;
+    private readonly IFeatureOverrideRepository _overrideRepo;
+
+    public CancelSubscriptionCommandHandler(
+        ISubscriptionRepository subscriptionRepo,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        IFeatureCache featureCache,
+        IPublisher publisher,
+        ILocalizer localizer,
+        ILogger<CancelSubscriptionCommandHandler> logger,
+        IFallbackDowngradeService fallbackService,
+        IEditionPromotionRepository promoRepo,
+        IFeatureOverrideRepository overrideRepo
+    )
+    {
+        _subscriptionRepo = subscriptionRepo;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _featureCache = featureCache;
+        _publisher = publisher;
+        _l = localizer;
+        _logger = logger;
+        _fallbackService = fallbackService;
+        _promoRepo = promoRepo;
+        _overrideRepo = overrideRepo;
+    }
+
+    public async Task<Result> Handle(CancelSubscriptionCommand request, CancellationToken ct)
+    {
+        var tenantId = _idEncryption.Decrypt(request.TenantId);
+        if (tenantId == Guid.Empty)
+            return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
+
+        var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
+        if (subscription == null)
+        {
+            // Also look for suspended subscriptions
+            var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+            subscription = allSubs
+                .Where(s => s.Status == SubscriptionStatus.Suspended && !s.IsDeleted)
+                .OrderByDescending(s => s.StartDate)
+                .FirstOrDefault();
+        }
+
+        if (subscription == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (subscription.Status == SubscriptionStatus.Canceled)
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["subscription.alreadyCanceled"]
+            );
+
+        // -- FALLBACK DOWNGRADE (ARCH-02: delegated to shared service) --
+        if (request.UseFallback)
+        {
+            var fallbackResult = await _fallbackService.TryDowngradeToFallbackAsync(
+                subscription, tenantId,
+                request.RefundType, request.CustomRefundAmount,
+                request.Reason, ct);
+
+            if (fallbackResult.IsSuccess)
+                return Result.Success();
+
+            // If no valid fallback found, fall through to normal cancel
+        }
+
+        // -- NORMAL CANCEL (existing behavior) --
+        var tracked = await _subscriptionRepo.GetByIdAsync(subscription.Id, ct);
+        if (tracked == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        // Save original EndDate BEFORE mutation for pro-rata calc
+        var originalEndDate = tracked.EndDate;
+
+        tracked.Status = SubscriptionStatus.Canceled;
+        tracked.IsActive = false; // G2: mark inactive on cancel
+        tracked.EndDate = DateTime.UtcNow;
+
+        // -- Track refund --
+        if (request.RefundType != RefundType.None)
+        {
+            tracked.RefundType = request.RefundType;
+            tracked.RefundedAt = DateTime.UtcNow;
+            tracked.RefundReason = request.Reason;
+            tracked.RefundAmount = SubscriptionDateHelper.ResolveRefundAmount(
+                tracked,
+                request.RefundType,
+                request.CustomRefundAmount,
+                originalEndDate
+            );
+        }
+
+        // B7: Decrement promo CurrentRedemptions so the slot is freed
+        if (tracked.AppliedPromotionId.HasValue)
+        {
+            var promo = await _promoRepo.GetByIdAsync(tracked.AppliedPromotionId.Value, ct);
+            if (promo != null && promo.CurrentRedemptions > 0)
+            {
+                promo.CurrentRedemptions--;
+            }
+        }
+
+        // Soft-delete all tenant overrides AND their cost adjustments (tracked, not AsNoTracking)
+        var deletedCount = await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        _featureCache.InvalidateTenant(tenantId);
+
+        _logger.LogWarning(
+            "Subscription {SubscriptionId} for tenant {TenantId} CANCELED. Reason: {Reason}. {OverrideCount} override(s) soft-deleted.",
+            tracked.Id,
+            tenantId,
+            request.Reason ?? "No reason provided",
+            deletedCount
+        );
+
+        // Publish event to clear permissions (no edition active anymore)
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionCanceledEvent>(
+                new SubscriptionCanceledEvent(TenantId: tenantId, Reason: request.Reason)
+            ),
+            ct
+        );
+
+        // Publish subscription changed event to clear feature permissions
+        await _publisher.Publish(
+            new DomainEventNotification<SubscriptionChangedEvent>(
+                new SubscriptionChangedEvent(
+                    TenantId: tenantId,
+                    EditionId: null,
+                    EditionName: null,
+                    EndDate: null,
+                    EffectiveFeatures: new Dictionary<string, string>(),
+                    BundleExpansions: null
+                )
+            ),
+            ct
+        );
+
+        return Result.Success();
+    }
+}

@@ -1,10 +1,24 @@
+using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
+using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
+using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+using Entitlements.Application.Commands.Editions.CreateEdition;
+using Entitlements.Application.Commands.Editions.DeleteEdition;
+using Entitlements.Application.Commands.Editions.SetEditionFeature;
+using Entitlements.Application.Commands.Editions.SetEditionPrices;
+using Entitlements.Application.Commands.Editions.UpdateEdition;
+using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
+using Entitlements.Application.Queries.EditionVersions.GetEditionVersions;
+using Entitlements.Application.Queries.Editions.GetEditionById;
+using Entitlements.Application.Queries.Editions.GetEditionPrices;
+using Entitlements.Application.Queries.Editions.GetEditions;
+using Entitlements.Application.Queries.Pricing.PreviewPrice;
 using Asp.Versioning;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands;
+
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries;
+
 using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -316,7 +330,7 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var query = new Entitlements.Application.Queries.GetEditionPricesQuery(editionId);
+        var query = new GetEditionPricesQuery(editionId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error.Message });
@@ -334,14 +348,14 @@ public class EditionsController : ControllerBase
     )
     {
         var priceEntries = request
-            .Prices.Select(p => new Entitlements.Application.Commands.EditionPriceEntry(
+            .Prices.Select(p => new EditionPriceEntry(
                 p.Currency,
                 p.BillingCycle,
                 p.Amount
             ))
             .ToList();
 
-        var command = new Entitlements.Application.Commands.SetEditionPricesCommand(
+        var command = new SetEditionPricesCommand(
             editionId,
             priceEntries
         );
@@ -363,7 +377,7 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var query = new Entitlements.Application.Queries.PreviewPriceQuery(
+        var query = new PreviewPriceQuery(
             editionId,
             currency,
             type

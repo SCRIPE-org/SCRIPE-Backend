@@ -1,0 +1,19 @@
+using Entitlements.Application.Commands.Pricing.ChangeCurrency;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using AstraFlow.Mediator;
+using Core.Domain.Enums;
+using Entitlements.Domain.Entities;
+using Core.Application.Common;
+
+namespace Entitlements.Application.Commands.Pricing.ChangeCurrency;
+
+/// <summary>Change subscription billing currency. Recalculates all pricing.</summary>
+public sealed record ChangeCurrencyCommand(string TenantId, Currency NewCurrency)
+    : ICommand,
+        IInvalidatesCache,
+        IWebhookEmitter
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:"];
+    public string WebhookEventType => "subscription.currency_changed";
+}
