@@ -25,6 +25,9 @@ public static class DependencyInjection
         // Application Services
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
 
+        // Required for AssignEditionSelfServiceCommandHandler composition pattern
+        services.AddScoped<Commands.Subscriptions.AssignEditionCommandHandler>();
+
         // Webhook Orchestrator — shared post-verification processing pipeline for all gateways
         // NOTE: Also registered in Infrastructure DI. This ensures it's available even in
         // application-layer tests that don't load the Infrastructure layer.

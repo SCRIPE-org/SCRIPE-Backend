@@ -175,16 +175,11 @@ public class SelfServiceSignupController : ControllerBase
                     ? cur : Currency.USD;
 
                 var assignResult = await _mediator.Send(
-                    new AssignEditionCommand(
+                    new AssignEditionSelfServiceCommand(
                         TenantId: result.Value.TenantId,   // Already encrypted from handler
                         EditionId: body.EditionId,
-                        Type: null,                         // Handler defaults to free/monthly
-                        EndDate: null,
-                        ExpiryBehavior: ExpiryBehavior.Fallback,
                         Currency: currency,
-                        PromoCode: body.PromoCode,
-                        PromotionId: null,
-                        SkipPayment: false                  // Self-service always goes through payment
+                        PromoCode: body.PromoCode
                     ), ct);
 
                 if (!assignResult.IsSuccess)

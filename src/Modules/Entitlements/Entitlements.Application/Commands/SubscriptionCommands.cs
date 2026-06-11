@@ -30,6 +30,22 @@ public sealed record AssignEditionCommand(
     public string WebhookEventType => "subscription.created";
 }
 
+/// <summary>
+/// Assign an edition to a self-service tenant during signup.
+/// Same business logic as AssignEditionCommand but WITHOUT IRequireFeature,
+/// since the tenant has no subscription yet (chicken-and-egg).
+/// </summary>
+public sealed record AssignEditionSelfServiceCommand(
+    string TenantId,
+    string EditionId,
+    Currency Currency = Currency.USD,
+    string? PromoCode = null
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
+{
+    public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
+    public string WebhookEventType => "subscription.created";
+}
+
 /// <summary>Change a tenant's base edition to a different one.</summary>
 public sealed record ChangeEditionCommand(
     string TenantId,
