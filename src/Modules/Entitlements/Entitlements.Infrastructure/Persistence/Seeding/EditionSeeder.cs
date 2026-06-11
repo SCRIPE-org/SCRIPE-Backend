@@ -467,8 +467,8 @@ public static class EditionSeeder
             ["Tenancy.PermissionCustomize.Enabled"] = "false",
             ["Tenancy.Logo.Enabled"] = "false",
             ["Tenancy.Branding.Enabled"] = "false",
-            ["Tenancy.CustomDomain.Enabled"] = "false",
-            ["Tenancy.MaxCustomDomains"] = "0",
+            ["Tenancy.CustomDomain.Enabled"] = "true",
+            ["Tenancy.MaxCustomDomains"] = "-1",
 
             // ── Communication (all off) ──
             ["Communication.Enabled"] = "false",

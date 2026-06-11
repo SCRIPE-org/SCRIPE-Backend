@@ -19,7 +19,7 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     public async Task<TenantDomain?> GetByDomainAsync(string domain, CancellationToken ct = default)
     {
         var normalized = domain.Trim().ToLowerInvariant();
-        return await AsNoTracking()
+        return await AsNoTrackingIgnoreFilters()
             .Include(d => d.Tenant)
                 .ThenInclude(t => t.Settings)
             .Where(new TenantDomainByDomainSpec(domain))
@@ -31,7 +31,7 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     public async Task<IReadOnlyList<TenantDomain>> GetByTenantIdAsync(
         Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
+        return await AsNoTrackingIgnoreFilters()
             .Where(new TenantDomainByTenantSpec(tenantId))
             .OrderByDescending(d => d.IsPrimary)
             .ThenBy(d => d.CreatedAt)
@@ -42,7 +42,7 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     public async Task<bool> DomainExistsAsync(
         string domain, Guid? excludeId = null, CancellationToken ct = default)
     {
-        var query = AsNoTracking()
+        var query = AsNoTrackingIgnoreFilters()
             .Where(new TenantDomainByDomainSpec(domain));
 
         if (excludeId.HasValue)
@@ -56,7 +56,7 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     /// <inheritdoc />
     public async Task<int> CountCustomDomainsAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
+        return await AsNoTrackingIgnoreFilters()
             .Where(new TenantDomainCustomByTenantSpec(tenantId))
             .CountAsync(ct);
     }
@@ -67,6 +67,7 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         // GAP-M6: Soft-delete all domains for the tenant so domain names are freed.
         // Must use DbSet (tracked) — not AsNoTracking — so IsDeleted mutations persist.
         var domains = await DbSet
+            .IgnoreQueryFilters()
             .Where(d => d.TenantId == tenantId && !d.IsDeleted)
             .ToListAsync(ct);
 

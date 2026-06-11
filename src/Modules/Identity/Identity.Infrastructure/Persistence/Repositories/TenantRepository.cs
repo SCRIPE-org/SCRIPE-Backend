@@ -23,7 +23,10 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
     public async Task<Tenant?> GetByIdWithSettingsAsync(Guid id, CancellationToken ct = default)
     {
-        return await DbSet.Include(t => t.Settings).FirstOrDefaultAsync(t => t.Id == id, ct);
+        return await DbSet
+            .IgnoreQueryFilters()
+            .Include(t => t.Settings)
+            .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
     public async Task<bool> CodeExistsAsync(
