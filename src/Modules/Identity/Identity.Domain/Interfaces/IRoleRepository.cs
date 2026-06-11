@@ -12,6 +12,13 @@ public interface IRoleRepository : IRepository<Role, Guid>
     Task<Role?> GetWithPermissionsAsync(Guid id, CancellationToken ct = default);
     Task<IReadOnlyList<Role>> GetByTenantAsync(Guid? tenantId, CancellationToken ct = default);
     Task<Role?> GetTenantSuperAdminRoleAsync(Guid? tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets a role by ID bypassing tenant isolation filters.
+    /// Used by system-level event handlers (e.g. SubscriptionChangedEventHandler) that
+    /// operate on tenant data from a system admin context (CurrentTenantId = null).
+    /// </summary>
+    Task<Role?> GetByIdIgnoringFiltersAsync(Guid id, CancellationToken ct = default);
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
 
     /// <summary>

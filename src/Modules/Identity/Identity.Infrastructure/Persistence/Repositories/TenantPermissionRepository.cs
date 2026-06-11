@@ -20,9 +20,15 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         CancellationToken ct
     )
     {
+        // Must bypass tenant isolation filter — called from TenantPermissionManager
+        // during system-level operations (e.g. admin creating a new tenant where
+        // CurrentTenantId is null but we need to query the new tenant's permissions).
         return await _context
-            .TenantPermissions.AsNoTracking()
+            .TenantPermissions
+            .IgnoreQueryFilters()
+            .AsNoTracking()
             .Include(tp => tp.Permission)
+            .Where(tp => !tp.IsDeleted)
             .Where(new TenantPermissionByTenantSpec(tenantId))
             .ToListAsync(ct);
     }
@@ -32,8 +38,13 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         CancellationToken ct
     )
     {
+        // Must bypass tenant isolation filter — called from TenantPermissionManager
+        // during system-level subscription sync operations.
         return await _context
-            .TenantPermissions.AsNoTracking()
+            .TenantPermissions
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(tp => !tp.IsDeleted)
             .Where(new TenantPermissionByTenantSpec(tenantId))
             .Select(tp => tp.PermissionId)
             .ToListAsync(ct);
@@ -85,9 +96,12 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         CancellationToken ct
     )
     {
+        // Must bypass tenant isolation filter — may be called from system-level operations.
         return await _context
-            .TenantPermissions.AsNoTracking()
-            .AnyAsync(tp => tp.TenantId == tenantId && tp.PermissionId == permissionId, ct);
+            .TenantPermissions
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(tp => tp.TenantId == tenantId && tp.PermissionId == permissionId && !tp.IsDeleted, ct);
     }
 
     /// <summary>
@@ -134,8 +148,10 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             return [];
 
         return await _context
-            .TenantPermissions.Where(tp =>
-                tenantIdList.Contains(tp.TenantId) && permIdList.Contains(tp.PermissionId)
+            .TenantPermissions
+            .IgnoreQueryFilters()
+            .Where(tp =>
+                !tp.IsDeleted && tenantIdList.Contains(tp.TenantId) && permIdList.Contains(tp.PermissionId)
             )
             .Select(tp => tp.TenantId)
             .Distinct()

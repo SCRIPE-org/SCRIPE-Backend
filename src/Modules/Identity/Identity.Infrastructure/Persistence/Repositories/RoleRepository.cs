@@ -41,8 +41,24 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
-            .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.IsTenantSuperAdmin, ct);
+        // Must bypass tenant isolation filter — this is called from
+        // SubscriptionChangedEventHandler where the acting admin may be
+        // a system admin (CurrentTenantId = null) creating a NEW tenant.
+        // Without IgnoreQueryFilters, the EF filter blocks access to the
+        // new tenant's roles because TenantId != CurrentTenantId(null).
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.IsTenantSuperAdmin && !r.IsDeleted, ct);
+    }
+
+    public async Task<Role?> GetByIdIgnoringFiltersAsync(Guid id, CancellationToken ct = default)
+    {
+        // Bypasses tenant isolation filter for system-level event handlers
+        // that operate on tenant data from a system admin context.
+        return await DbSet
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted, ct);
     }
 
     public async Task<bool> CodeExistsAsync(
@@ -190,7 +206,11 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(new RoleByTenantSpec(tenantId)).CountAsync(ct);
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(r => r.TenantId == tenantId && !r.IsDeleted)
+            .CountAsync(ct);
     }
 
     public async Task<List<RolePermission>> GetRolePermissionsIncludingDeletedAsync(

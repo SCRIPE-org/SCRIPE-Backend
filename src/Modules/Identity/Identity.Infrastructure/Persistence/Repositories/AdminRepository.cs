@@ -445,7 +445,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(new AdminByTenantSpec(tenantId)).CountAsync(ct);
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => a.TenantId == tenantId && !a.IsDeleted)
+            .CountAsync(ct);
     }
 
     public async Task<int> CountSystemAdminsAsync(CancellationToken ct = default)

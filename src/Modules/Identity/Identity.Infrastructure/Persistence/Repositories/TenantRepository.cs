@@ -183,7 +183,10 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
     {
         var context = (IdentityDbContext)Context;
         return await context
-            .TenantPermissions.Where(new TenantPermissionByTenantSpec(tenantId))
+            .TenantPermissions
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(tp => tp.TenantId == tenantId && !tp.IsDeleted)
             .CountAsync(ct);
     }
 

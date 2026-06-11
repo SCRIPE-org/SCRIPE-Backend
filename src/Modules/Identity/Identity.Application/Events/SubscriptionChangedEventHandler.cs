@@ -196,7 +196,8 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
         // Unlock → Nuke → Add → Lock
         // 1. Unlock the role so Guardian triggers don't block permission changes
-        var trackedRole = await _roleRepository.GetByIdAsync(superAdminRole.Id, ct);
+        // Must use filter-bypassing method since this runs from system admin context
+        var trackedRole = await _roleRepository.GetByIdIgnoringFiltersAsync(superAdminRole.Id, ct);
         if (trackedRole == null)
             return;
 
