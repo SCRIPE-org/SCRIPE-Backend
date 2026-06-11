@@ -39,6 +39,7 @@ public class CookieAuthOptions
             "/impersonate",
             "/stop-impersonation",
             "/authentication/verify", // passkeys/authentication/verify
+            "/register",             // self-service signup — issues access + refresh tokens
         };
 
     /// <summary>

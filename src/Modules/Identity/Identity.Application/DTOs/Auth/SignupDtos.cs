@@ -48,7 +48,7 @@ public sealed record SelfServiceSignupResult(
     string TenantId,
     string TenantCode,
     string TenantName,
-    /// <summary>Redirect URL after signup — /dashboard or /onboarding</summary>
+    /// <summary>Redirect URL after signup — defaults to "/" (root/hub page)</summary>
     string RedirectUrl,
     /// <summary>The user profile of the newly created admin</summary>
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile

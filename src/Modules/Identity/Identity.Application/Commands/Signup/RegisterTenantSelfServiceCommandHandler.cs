@@ -385,7 +385,7 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             TenantId: _idEncryption.Encrypt(tenantId),
             TenantCode: tenantCode,
             TenantName: request.WorkspaceName.Trim(),
-            RedirectUrl: "/dashboard",
+            RedirectUrl: "/",
             UserProfile: userProfile
         );
     }
