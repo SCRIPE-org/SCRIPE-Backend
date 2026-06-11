@@ -27,6 +27,7 @@ public static class SubscriptionDateHelper
             SubscriptionType.Yearly => now.AddYears(1),
             SubscriptionType.Trial => explicitEndDate ?? now.AddDays(trialDurationDays),
             SubscriptionType.Lifetime => null,
+            SubscriptionType.Free => null,
             SubscriptionType.AddOn => explicitEndDate,
             _ => explicitEndDate,
         };
@@ -40,8 +41,8 @@ public static class SubscriptionDateHelper
         DateTime? currentEndDate
     )
     {
-        if (newType == SubscriptionType.Lifetime)
-            return null; // Lifetime = no end
+        if (newType == SubscriptionType.Lifetime || newType == SubscriptionType.Free)
+            return null; // Lifetime/Free = no end
 
         var baseDate =
             (currentEndDate.HasValue && currentEndDate.Value > DateTime.UtcNow)
@@ -77,6 +78,7 @@ public static class SubscriptionDateHelper
                 "BILLING_TYPE_NOT_ALLOWED",
                 "Trial subscriptions are not available for this edition."
             ),
+            SubscriptionType.Free => null,
             _ => null,
         };
     }
@@ -90,7 +92,7 @@ public static class SubscriptionDateHelper
     )
     {
         var endDate = originalEndDate ?? sub.EndDate;
-        if (!endDate.HasValue || sub.Type == SubscriptionType.Lifetime)
+        if (!endDate.HasValue || sub.Type == SubscriptionType.Lifetime || sub.Type == SubscriptionType.Free)
             return 0;
         var totalDays = (endDate.Value - sub.StartDate).TotalDays;
         if (totalDays <= 0)

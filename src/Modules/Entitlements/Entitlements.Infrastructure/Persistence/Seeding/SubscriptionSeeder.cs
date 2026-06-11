@@ -161,7 +161,7 @@ public static class SubscriptionSeeder
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     EditionId = edition.Id,
-                    Type = SubscriptionType.Lifetime,
+                    Type = edition.IsFree ? SubscriptionType.Free : SubscriptionType.Lifetime,
                     Status = SubscriptionStatus.Active,
                     StartDate = now.AddDays(-rng.Next(30, 365)),
                     EndDate = null,

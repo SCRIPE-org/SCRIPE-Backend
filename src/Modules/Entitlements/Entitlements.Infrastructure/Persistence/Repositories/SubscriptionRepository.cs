@@ -34,6 +34,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
                         || s.Type == SubscriptionType.Monthly
                         || s.Type == SubscriptionType.Yearly
                         || s.Type == SubscriptionType.Trial
+                        || s.Type == SubscriptionType.Free
                     )
                     // B4: include Trialing so handlers can find trial subscriptions
                     && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
@@ -59,6 +60,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
                         || s.Type == SubscriptionType.Monthly
                         || s.Type == SubscriptionType.Yearly
                         || s.Type == SubscriptionType.Trial
+                        || s.Type == SubscriptionType.Free
                     )
                     && !s.IsDeleted,
                 ct
@@ -210,6 +212,7 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
                     || s.Type == SubscriptionType.Monthly
                     || s.Type == SubscriptionType.Yearly
                     || s.Type == SubscriptionType.Trial
+                    || s.Type == SubscriptionType.Free
                 )
                 && (
                     s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing

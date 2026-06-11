@@ -91,21 +91,23 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         // ── Flush soft-delete to DB so pricing query sees updated state ──
         await _unitOfWork.SaveChangesAsync(ct);
 
+        var resolvedType = fallbackEdition.IsFree ? SubscriptionType.Free : SubscriptionType.Lifetime;
+
         // ── Calculate pricing for the fallback edition ──
         var fbPricing = await _pricingService.CalculateAsync(
             fallbackEdition.Id,
             subscription.Currency,
-            SubscriptionType.Lifetime,
+            resolvedType,
             tenantId,
             ct);
 
-        // ── Create new Lifetime subscription on fallback edition ──
+        // ── Create new Lifetime/Free subscription on fallback edition ──
         var fallbackSub = new TenantSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = fallbackEdition.Id,
-            Type = SubscriptionType.Lifetime,
+            Type = resolvedType,
             Status = SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
             EndDate = null, // Lifetime = no end

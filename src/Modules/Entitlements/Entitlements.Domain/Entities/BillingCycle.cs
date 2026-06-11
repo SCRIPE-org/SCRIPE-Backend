@@ -33,6 +33,7 @@ public static class BillingCycleHelper
             SubscriptionType.Lifetime => BillingCycle.Lifetime,
             SubscriptionType.Trial => BillingCycle.Lifetime, // Trials use the lifetime slot (always $0)
             SubscriptionType.AddOn => BillingCycle.Lifetime, // Add-ons use lifetime slot
+            SubscriptionType.Free => BillingCycle.Lifetime,  // Free plans use lifetime slot
             _ => BillingCycle.Lifetime,
         };
 }

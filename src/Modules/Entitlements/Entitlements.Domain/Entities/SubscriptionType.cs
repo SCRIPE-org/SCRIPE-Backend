@@ -17,4 +17,7 @@ public enum SubscriptionType
 
     /// <summary>Purchased module add-on.</summary>
     AddOn = 4,
+
+    /// <summary>Permanently free subscription.</summary>
+    Free = 5,
 }

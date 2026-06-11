@@ -75,6 +75,10 @@ public sealed class CreatePaymentLinkCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed,
                 "Payment links are not applicable for trial subscriptions.");
 
+        if (subType == SubscriptionType.Free)
+            return Error.Validation(ErrorCodes.ValidationFailed,
+                "Free subscriptions do not require payment or payment links.");
+
         // ── Parse currency ──
         var currency = Currency.USD; // Default
         if (!string.IsNullOrWhiteSpace(request.Currency))
@@ -102,6 +106,7 @@ public sealed class CreatePaymentLinkCommandHandler
             SubscriptionType.Monthly => "month",
             SubscriptionType.Yearly => "year",
             SubscriptionType.Lifetime => "one_time",
+            SubscriptionType.Free => "one_time",
             _ => "month"
         };
 

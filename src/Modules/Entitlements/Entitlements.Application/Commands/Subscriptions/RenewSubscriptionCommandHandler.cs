@@ -68,6 +68,12 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
         if (edition != null)
         {
+            if (edition.IsFree)
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Free subscriptions do not expire and cannot be renewed."
+                );
+
             // Skip billing type validation for free editions
             if (!edition.IsFree)
             {

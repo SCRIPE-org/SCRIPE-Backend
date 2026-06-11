@@ -248,22 +248,24 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
                 await dbContext.SaveChangesAsync(ct);
 
+                var resolvedType = fallbackEdition.IsFree ? SubscriptionType.Free : SubscriptionType.Lifetime;
+
                 // Calculate pricing for fallback edition
                 var fallbackPricing = await pricingService.CalculateAsync(
                     fallbackEdition.Id,
                     sub.Currency,
-                    SubscriptionType.Lifetime,
+                    resolvedType,
                     sub.TenantId,
                     ct
                 );
 
-                // Create new Lifetime subscription on fallback edition
+                // Create new Lifetime/Free subscription on fallback edition
                 var fallbackSub = new TenantSubscription
                 {
                     Id = Guid.NewGuid(),
                     TenantId = sub.TenantId,
                     EditionId = fallbackEdition.Id,
-                    Type = SubscriptionType.Lifetime,
+                    Type = resolvedType,
                     Status = SubscriptionStatus.Active,
                     StartDate = now,
                     EndDate = null,

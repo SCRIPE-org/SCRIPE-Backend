@@ -106,7 +106,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         if (resolvedType == null)
         {
             if (edition.IsFree)
-                resolvedType = SubscriptionType.Lifetime; // Free = permanent $0 subscription
+                resolvedType = SubscriptionType.Free; // Free = permanent $0 subscription
             else if (edition.AllowTrial)
                 resolvedType = SubscriptionType.Trial;
             else if (edition.AllowMonthly)
@@ -269,6 +269,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
                     SubscriptionType.Monthly => BillingCycle.Monthly,
                     SubscriptionType.Yearly => BillingCycle.Yearly,
                     SubscriptionType.Lifetime => BillingCycle.Lifetime,
+                    SubscriptionType.Free => BillingCycle.Lifetime,
                     _ => (BillingCycle?)null,
                 };
                 if (subBillingCycle != promo.ApplicableCycle.Value)

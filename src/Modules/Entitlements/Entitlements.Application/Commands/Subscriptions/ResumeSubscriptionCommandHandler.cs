@@ -185,6 +185,7 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
             SubscriptionType.Monthly => DateTime.UtcNow.AddMonths(1),
             SubscriptionType.Yearly => DateTime.UtcNow.AddYears(1),
             SubscriptionType.Lifetime => null,
+            SubscriptionType.Free => null,
             _ => DateTime.UtcNow.AddMonths(1), // Default to monthly
         };
 

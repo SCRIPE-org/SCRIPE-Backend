@@ -162,11 +162,11 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
             s.TrialEndsAt.Value >= currentMonthStart &&
             s.TrialEndsAt.Value < now);
 
-        // MRR computation: normalize subscription amount to monthly
         decimal MonthlyMrr(Entitlements.Domain.Entities.TenantSubscription s) => s.Type switch
         {
             SubscriptionType.Yearly => Math.Round(s.TotalAmountUsd / 12m, 2),
             SubscriptionType.Lifetime => 0m, // Lifetime subs don't contribute to MRR
+            SubscriptionType.Free => 0m,     // Free subs don't contribute to MRR
             _ => s.TotalAmountUsd, // Monthly, Trial, AddOn
         };
         var mrrEnd = activeSubs.Sum(MonthlyMrr);

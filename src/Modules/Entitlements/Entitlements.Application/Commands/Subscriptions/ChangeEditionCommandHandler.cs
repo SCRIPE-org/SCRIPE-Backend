@@ -104,13 +104,15 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
                 "Cannot assign a retired edition."
             );
 
+        var finalType = newEdition.IsFree ? SubscriptionType.Free : request.NewType;
+
         // ── Billing Type Validation (per-edition controls) ──
         // Skip for free editions — they don't use billing type controls
         if (!newEdition.IsFree)
         {
             var billingTypeError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
                 newEdition,
-                request.NewType
+                finalType
             );
             if (billingTypeError != null)
                 return billingTypeError;
@@ -159,7 +161,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         }
 
         // ─── Trial-once-per-edition validation ───
-        if (request.NewType == SubscriptionType.Trial)
+        if (finalType == SubscriptionType.Trial)
         {
             var history = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
             var alreadyTrialed = history.Any(s =>
@@ -242,19 +244,19 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         }
         // If no active subscription (e.g. after cancel), we just assign a fresh one
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ AUTO-CALCULATE EndDate for the new plan Ã¢â€â‚¬Ã¢â€â‚¬
+        // Ã¢â€ â‚¬Ã¢â€ â‚¬ AUTO-CALCULATE EndDate for the new plan Ã¢â€ â‚¬Ã¢â€ â‚¬
         var calculatedEndDate = SubscriptionDateHelper.CalculateEndDate(
-            request.NewType,
+            finalType,
             trialDurationDays: newEdition.TrialDurationDays
         );
 
-        // Ã¢â€â‚¬Ã¢â€â‚¬ CALCULATE PRICING (after override cleanup so stale overrides don't leak) Ã¢â€â‚¬Ã¢â€â‚¬
+        // Ã¢â€ â‚¬Ã¢â€ â‚¬ CALCULATE PRICING (after override cleanup so stale overrides don't leak) Ã¢â€ â‚¬Ã¢â€ â‚¬
         var effectiveCurrency =
             request.Currency ?? currentBase?.Currency ?? Core.Domain.Enums.Currency.USD;
         var pricing = await _pricingService.CalculateAsync(
             newEditionId,
             effectiveCurrency,
-            request.NewType,
+            finalType,
             tenantId,
             ct
         );
@@ -327,11 +329,12 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
                 );
             if (promo.ApplicableCycle.HasValue)
             {
-                var subBillingCycle = request.NewType switch
+                var subBillingCycle = finalType switch
                 {
                     SubscriptionType.Monthly => BillingCycle.Monthly,
                     SubscriptionType.Yearly => BillingCycle.Yearly,
                     SubscriptionType.Lifetime => BillingCycle.Lifetime,
+                    SubscriptionType.Free => BillingCycle.Lifetime,
                     _ => (BillingCycle?)null,
                 };
                 if (subBillingCycle != promo.ApplicableCycle.Value)
@@ -396,8 +399,8 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EditionId = newEditionId,
-            Type = request.NewType,
-            Status = request.NewType switch
+            Type = finalType,
+            Status = finalType switch
             {
                 SubscriptionType.Trial => SubscriptionStatus.Trialing,
                 // Free editions or admin-bypassed are immediately Active
@@ -407,12 +410,12 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             },
             StartDate = DateTime.UtcNow,
             EndDate = calculatedEndDate,
-            TrialEndsAt = request.NewType == SubscriptionType.Trial ? calculatedEndDate : null,
+            TrialEndsAt = finalType == SubscriptionType.Trial ? calculatedEndDate : null,
             GracePeriodEndsAt =
                 calculatedEndDate.HasValue && newEdition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(newEdition.GracePeriodDays)
                     : null,
-            IsActive = request.NewType == SubscriptionType.Trial || pricing.TotalAmount <= 0 || request.SkipPayment,
+            IsActive = finalType == SubscriptionType.Trial || pricing.TotalAmount <= 0 || request.SkipPayment,
             // Ã¢â€â‚¬Ã¢â€â‚¬ Pricing fields Ã¢â€â‚¬Ã¢â€â‚¬
             Currency = pricing.Currency,
             BaseAmount = pricing.BaseAmount,
@@ -436,7 +439,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         await _subscriptionRepo.AddAsync(newSubscription, ct);
 
         // Capture trial snapshot for overflow detection on trial expiry
-        if (request.NewType == SubscriptionType.Trial)
+        if (finalType == SubscriptionType.Trial)
         {
             var snapshot = new TrialSnapshot
             {
