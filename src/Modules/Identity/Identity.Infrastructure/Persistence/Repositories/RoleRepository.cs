@@ -110,7 +110,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking()
+        var query = AsNoTrackingIgnoreFilters()
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(r => r.RolePermissions)
             .ThenInclude(rp => rp.Permission)
@@ -276,7 +276,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().AsQueryable(); // NO Include()!
+        var query = AsNoTrackingIgnoreFilters(); // NO Include()!
 
         if (accessibleTenantIds != null)
         {

@@ -248,7 +248,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking()
+        var query = AsNoTrackingIgnoreFilters()
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(a => a.Tenant)
             .Include(a => a.AdminRoles)
@@ -579,7 +579,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().AsQueryable(); // NO Include()!
+        var query = AsNoTrackingIgnoreFilters(); // NO Include()!
 
         if (systemAdminsOnly)
         {

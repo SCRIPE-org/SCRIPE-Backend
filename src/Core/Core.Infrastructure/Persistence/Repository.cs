@@ -178,5 +178,15 @@ public class Repository<TEntity, TId> : IRepository<TEntity, TId>
         return DbSet.Where(e => !e.IsDeleted).AsNoTracking();
     }
 
+    public virtual IQueryable<TEntity> AsQueryableIgnoreFilters()
+    {
+        return DbSet.IgnoreQueryFilters().Where(e => !e.IsDeleted);
+    }
+
+    public virtual IQueryable<TEntity> AsNoTrackingIgnoreFilters()
+    {
+        return DbSet.IgnoreQueryFilters().Where(e => !e.IsDeleted).AsNoTracking();
+    }
+
     #endregion
 }

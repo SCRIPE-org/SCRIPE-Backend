@@ -19,51 +19,57 @@ public class InvoiceRepository : IInvoiceRepository
     public async Task<Invoice?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _db.Invoices
+            .IgnoreQueryFilters()
             .Include(i => i.LineItems)
             .Include(i => i.Transactions)
             .FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted, ct);
     }
-
+ 
     public async Task<IReadOnlyList<Invoice>> GetByTenantAsync(
         Guid tenantId, CancellationToken ct = default)
     {
         return await _db.Invoices
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(i => i.LineItems)
             .Where(i => i.TenantId == tenantId && !i.IsDeleted)
             .OrderByDescending(i => i.CreatedAt)
             .ToListAsync(ct);
     }
-
+ 
     public async Task<IReadOnlyList<Invoice>> GetBySubscriptionAsync(
         Guid subscriptionId, CancellationToken ct = default)
     {
         return await _db.Invoices
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(i => i.LineItems)
             .Where(i => i.SubscriptionId == subscriptionId && !i.IsDeleted)
             .OrderByDescending(i => i.CreatedAt)
             .ToListAsync(ct);
     }
-
+ 
     public async Task<Invoice?> GetByStripeInvoiceIdAsync(
         string stripeInvoiceId, CancellationToken ct = default)
     {
         return await _db.Invoices
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(i => i.StripeInvoiceId == stripeInvoiceId && !i.IsDeleted, ct);
     }
-
+ 
     public async Task<Invoice?> GetByInvoiceNumberAsync(
         string invoiceNumber, CancellationToken ct = default)
     {
         return await _db.Invoices
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(i => i.InvoiceNumber == invoiceNumber && !i.IsDeleted, ct);
     }
-
+ 
     public async Task<IReadOnlyList<Invoice>> GetOverdueInvoicesAsync(
         DateTime asOfUtc, CancellationToken ct = default)
     {
         return await _db.Invoices
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(i =>
                 i.Status == InvoiceStatus.Pending &&
@@ -73,7 +79,7 @@ public class InvoiceRepository : IInvoiceRepository
             .OrderBy(i => i.DueDate)
             .ToListAsync(ct);
     }
-
+ 
     public async Task<int> GetNextSequenceNumberAsync(CancellationToken ct = default)
     {
         // Best-effort pre-save estimate. The REAL atomicity guarantee comes from
@@ -84,14 +90,15 @@ public class InvoiceRepository : IInvoiceRepository
             .IgnoreQueryFilters()
             .Select(i => (int?)i.SequenceNumber)
             .MaxAsync(ct);
-
+ 
         return (maxSeq ?? 0) + 1;
     }
-
+ 
     public async Task<(IReadOnlyList<Invoice> Items, int TotalCount)> GetPagedByTenantAsync(
         Guid? tenantId, string? status, int page, int pageSize, CancellationToken ct = default)
     {
         var query = _db.Invoices
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(i => !i.IsDeleted);
 

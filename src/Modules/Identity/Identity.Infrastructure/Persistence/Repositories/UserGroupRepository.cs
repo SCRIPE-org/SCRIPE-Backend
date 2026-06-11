@@ -21,7 +21,7 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking()
+        var query = AsNoTrackingIgnoreFilters()
             .Include(g => g.AdminUserGroups)
             .Include(g => g.UserGroupRoles)
             .AsQueryable();
@@ -101,7 +101,7 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        return await AsNoTrackingIgnoreFilters()
             .Include(g => g.AdminUserGroups)
             .Include(g => g.UserGroupRoles)
             .Where(g => g.TenantId == tenantId)
@@ -315,7 +315,7 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking().CountAsync(g => g.TenantId == tenantId, ct);
+        return await AsNoTrackingIgnoreFilters().CountAsync(g => g.TenantId == tenantId, ct);
     }
 
     public async Task<IReadOnlyList<Guid>> GetMemberAdminIdsAsync(

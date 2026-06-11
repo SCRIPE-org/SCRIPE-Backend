@@ -42,7 +42,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking().Where(new TenantByParentSpec(parentId)).ToListAsync(ct);
+        return await AsNoTrackingIgnoreFilters().Where(new TenantByParentSpec(parentId)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Tenant>> GetHierarchyAsync(
@@ -92,7 +92,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().Include(t => t.ParentTenant).Where(new NotDeletedSpec<Tenant>());
+        var query = AsNoTrackingIgnoreFilters().Include(t => t.ParentTenant).Where(new NotDeletedSpec<Tenant>());
 
         // Apply tenant filtering if specified
         // accessibleTenantIds = null means no restriction (super admin)
@@ -149,7 +149,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             return 0;
 
         var pathPrefix = $"{tenant.HierarchyPath}{tenantId}/";
-        return await AsNoTracking()
+        return await AsNoTrackingIgnoreFilters()
             .Where(t => !t.IsDeleted && t.HierarchyPath.StartsWith(pathPrefix))
             .CountAsync(ct);
     }
@@ -164,7 +164,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
             return [];
 
         var pathPrefix = $"{tenant.HierarchyPath}{tenantId}/";
-        return await AsNoTracking()
+        return await AsNoTrackingIgnoreFilters()
             .Where(t => !t.IsDeleted && t.HierarchyPath.StartsWith(pathPrefix))
             .OrderByDescending(t => t.HierarchyLevel) // Bottom-up for proper cascade order
             .Select(t => t.Id)
@@ -173,7 +173,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
     public async Task<int> CountChildrenAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(new TenantByParentSpec(tenantId)).CountAsync(ct);
+        return await AsNoTrackingIgnoreFilters().Where(new TenantByParentSpec(tenantId)).CountAsync(ct);
     }
 
     public async Task<int> CountAvailablePermissionsAsync(
@@ -218,7 +218,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().AsQueryable(); // NO Include()!
+        var query = AsNoTrackingIgnoreFilters(); // NO Include()!
 
         if (accessibleTenantIds != null)
         {

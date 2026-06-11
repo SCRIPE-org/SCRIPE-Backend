@@ -11,4 +11,6 @@ public interface IRepository<TEntity, TId> : IReadRepository<TEntity, TId>, IWri
 {
     IQueryable<TEntity> AsQueryable();
     IQueryable<TEntity> AsNoTracking();
+    IQueryable<TEntity> AsQueryableIgnoreFilters();
+    IQueryable<TEntity> AsNoTrackingIgnoreFilters();
 }
